@@ -1,0 +1,7 @@
+.env
+node_modules
+.expo
+.DS_Store
+.env.*
+dist
+build

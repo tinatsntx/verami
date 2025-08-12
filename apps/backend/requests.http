@@ -1,0 +1,8 @@
+### health
+GET http://127.0.0.1:4000/health
+
+### concierge intake
+POST http://127.0.0.1:4000/v1/concierge/intake/start
+Content-Type: application/json
+
+{ "name": "Tina" }
