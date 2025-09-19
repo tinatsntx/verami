@@ -1,0 +1,307 @@
+openapi: 3.1.0
+info:
+  title: Duet Concierge API
+  version: 0.1.0
+  description: >-
+    Early-stage schema for Duet Concierge services. This file is authoritative for
+    request/response contracts and will be expanded as deterministic intake and matching
+    endpoints are implemented.
+servers:
+  - url: http://127.0.0.1:4000
+    description: Local development server
+paths:
+  /health:
+    get:
+      summary: Health probe
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - where
+                properties:
+                  ok:
+                    type: boolean
+                  where:
+                    type: string
+  /v1/concierge/intake/start:
+    post:
+      summary: Begin concierge intake chat session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeStartRequest'
+      responses:
+        '200':
+          description: Intake session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeStartResponse'
+  /v1/concierge/intake/reply:
+    post:
+      summary: Send a user message to the concierge intake thread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeReplyRequest'
+      responses:
+        '200':
+          description: Concierge reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeReplyResponse'
+  /v1/concierge/intake/complete:
+    post:
+      summary: Complete intake session and produce snapshot/match recommendations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeCompleteRequest'
+      responses:
+        '200':
+          description: Snapshot and matches summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeCompleteResponse'
+  /v1/matches/suggestions:
+    get:
+      summary: Fetch curated match suggestions derived from stored profiles
+      responses:
+        '200':
+          description: Suggestions payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - matches
+                  - suggestions
+                properties:
+                  ok:
+                    type: boolean
+                  matches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchSuggestion'
+                  suggestions:
+                    type: string
+  /v1/feedback:
+    post:
+      summary: Submit feedback after a date (currently echoes payload)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '200':
+          description: Feedback saved placeholder
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - saved
+                properties:
+                  ok:
+                    type: boolean
+                  saved:
+                    type: object
+components:
+  schemas:
+    ConciergeIntakeStartRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: User preferred name to personalize the concierge.
+    ConciergeIntakeStartResponse:
+      type: object
+      required:
+        - ok
+        - sessionId
+        - reply
+      properties:
+        ok:
+          type: boolean
+        sessionId:
+          type: string
+          format: uuid
+        reply:
+          type: string
+    ConciergeIntakeReplyRequest:
+      type: object
+      required:
+        - sessionId
+        - text
+      additionalProperties: false
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        text:
+          type: string
+    ConciergeIntakeReplyResponse:
+      type: object
+      required:
+        - ok
+        - reply
+      properties:
+        ok:
+          type: boolean
+        reply:
+          type: string
+    ConciergeIntakeCompleteRequest:
+      type: object
+      required:
+        - sessionId
+      additionalProperties: false
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+    ConciergeIntakeCompleteResponse:
+      type: object
+      required:
+        - ok
+        - summary
+        - matches
+        - transcript
+        - snapshot
+      properties:
+        ok:
+          type: boolean
+        summary:
+          type: string
+          nullable: true
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchRecommendationItem'
+        transcript:
+          type: string
+        snapshot:
+          type: object
+    MatchRecommendationItem:
+      type: object
+      required:
+        - id
+        - name
+        - age
+        - pronouns
+        - city
+        - neighborhood
+        - occupation
+        - tagline
+        - about
+        - sharedValues
+        - whyItWorks
+        - conversationStarter
+        - headline
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        pronouns:
+          type: string
+        city:
+          type: string
+        neighborhood:
+          type: string
+        occupation:
+          type: string
+        tagline:
+          type: string
+        about:
+          type: string
+        sharedValues:
+          type: array
+          items:
+            type: string
+        whyItWorks:
+          type: string
+        conversationStarter:
+          type: string
+        headline:
+          type: string
+        interests:
+          type: array
+          nullable: true
+          items:
+            type: string
+        readyFor:
+          type: array
+          nullable: true
+          items:
+            type: string
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        date_id:
+          type: string
+        scores:
+          type: object
+        notes:
+          type: string
+    MatchSuggestion:
+      type: object
+      required:
+        - id
+        - name
+        - reasons
+        - conflicts
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+          nullable: true
+        pronouns:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        neighborhood:
+          type: string
+          nullable: true
+        occupation:
+          type: string
+          nullable: true
+        tagline:
+          type: string
+          nullable: true
+        about:
+          type: string
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: string
+        conflicts:
+          type: array
+          items:
+            type: string

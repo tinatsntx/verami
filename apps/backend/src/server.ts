@@ -1,25 +1,13 @@
-import 'dotenv/config';
-import express from 'express';
-import cors from 'cors';
+import "dotenv/config";
 
-import { router as health } from './routes/health';
-import { router as concierge } from './routes/concierge';
-import { router as matches } from './routes/matches';
-import { router as stakes } from './routes/stakes';
-import { router as feedback } from './routes/feedback';
+import { env } from "@duet/config";
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+import { createApp } from "./app";
 
-app.use('/health', health);
-app.use('/v1/concierge', concierge);
-app.use('/v1/matches', matches);
-app.use('/v1', stakes);
-app.use('/v1', feedback);
+const app = createApp();
 
-const port = process.env.PORT || 4000;
-const host = '127.0.0.1';
-app.listen(port, host, () =>
-  console.log(`[duet] API listening on http://${host}:${port}`)
-);
+const port = env.PORT;
+const host = "127.0.0.1";
+app.listen(port, host, () => {
+  console.log(`[duet] API listening on http://${host}:${port}`);
+});

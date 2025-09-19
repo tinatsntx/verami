@@ -1,0 +1,23 @@
+{
+  "name": "duet-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace apps/backend",
+    "dev:backend": "npm run dev --workspace apps/backend",
+    "dev:mobile": "npm run start --workspace apps/mobile",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "fmt": "npm run fmt --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:api": "npm run test:api --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
+    "db:migrate": "npm run db:migrate --workspace apps/backend",
+    "db:seed": "npm run db:seed --workspace apps/backend"
+  }
+}

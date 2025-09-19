@@ -12,3 +12,5 @@ export type Candidate = {
   overlap: string[];
   blurb: string;
 };
+
+export * from "./schemas";

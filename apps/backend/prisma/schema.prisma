@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                      String       @id @default(uuid()) @db.Uuid
+  email                   String?      @unique
+  phone                   String?      @unique
+  passwordHash            String?      @map("password_hash")
+  createdAt               DateTime     @default(now()) @map("created_at")
+  isVerifiedToday         Boolean      @default(false) @map("is_verified_today")
+  verificationRefreshedAt DateTime?    @map("verification_refreshed_at")
+
+  profile                 Profile?
+  valuesMap               ValuesMap?
+  preferences             Preferences?
+  matchesInitiated        Match[]      @relation("MatchA")
+  matchesReceived         Match[]      @relation("MatchB")
+  reportsFiled            Report[]     @relation("ReportReporter")
+  reportsReceived         Report[]     @relation("ReportReported")
+  feedbackAuthored        Feedback[]   @relation("FeedbackAuthor")
+  stakes                  Stake[]
+
+  @@map("users")
+}
+
+model Profile {
+  userId     String   @id @db.Uuid @map("user_id")
+  displayName String  @map("display_name")
+  birthdate  DateTime @db.Date
+  gender     String?
+  location   Unsupported("geography(Point,4326)")?
+  bio        String?
+  photos     Json?
+  visibility String   @default("standard")
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model ValuesMap {
+  userId String @id @db.Uuid @map("user_id")
+  map    Json   @map("map")
+  embed  Unsupported("vector(768)")?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("values_map")
+}
+
+model Preferences {
+  userId        String  @id @db.Uuid @map("user_id")
+  ageMin        Int?    @map("age_min")
+  ageMax        Int?    @map("age_max")
+  maxDistanceKm Int?    @map("max_distance_km")
+  dealbreakers  Json?
+
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("preferences")
+}
+
+model Match {
+  id        String    @id @default(uuid()) @db.Uuid
+  a         String?   @db.Uuid
+  b         String?   @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at")
+  status    String?
+  closesAt  DateTime? @map("closes_at")
+
+  userA     User?     @relation("MatchA", fields: [a], references: [id])
+  userB     User?     @relation("MatchB", fields: [b], references: [id])
+  negotiations BotNegotiation[]
+  dates       DatePlan[]
+
+  @@unique([a, b])
+  @@map("matches")
+}
+
+model BotNegotiation {
+  id        String   @id @default(uuid()) @db.Uuid
+  matchId   String?  @db.Uuid @map("match_id")
+  proposal  Json?
+  rationale String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  match     Match?   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@map("bot_negotiations")
+}
+
+model DatePlan {
+  id        String    @id @default(uuid()) @db.Uuid
+  matchId   String?   @db.Uuid @map("match_id")
+  activity  String?
+  venue     String?
+  startsAt  DateTime? @map("starts_at")
+  status    String?
+
+  match     Match?    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  stakes    Stake[]
+  feedbacks Feedback[]
+
+  @@map("dates")
+}
+
+model Stake {
+  id          String    @id @default(uuid()) @db.Uuid
+  dateId      String?   @db.Uuid @map("date_id")
+  userId      String?   @db.Uuid @map("user_id")
+  amountCents Int       @map("amount_cents")
+  stripePi    String?   @map("stripe_pi")
+  state       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  date        DatePlan? @relation(fields: [dateId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("stakes")
+}
+
+model Report {
+  id        String   @id @default(uuid()) @db.Uuid
+  reporter  String?  @db.Uuid
+  reported  String?  @db.Uuid
+  reason    String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  reporterUser User? @relation("ReportReporter", fields: [reporter], references: [id])
+  reportedUser User? @relation("ReportReported", fields: [reported], references: [id])
+
+  @@map("reports")
+}
+
+model Feedback {
+  id        String    @id @default(uuid()) @db.Uuid
+  dateId    String?   @db.Uuid @map("date_id")
+  fromUser  String?   @db.Uuid @map("from_user")
+  scores    Json?
+  notes     String?
+  createdAt DateTime   @default(now()) @map("created_at")
+
+  date      DatePlan?  @relation(fields: [dateId], references: [id], onDelete: Cascade)
+  author    User?      @relation("FeedbackAuthor", fields: [fromUser], references: [id])
+
+  @@map("feedback")
+}
