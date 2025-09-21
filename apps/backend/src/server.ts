@@ -7,7 +7,7 @@ import { createApp } from "./app";
 const app = createApp();
 
 const port = env.PORT;
-const host = "127.0.0.1";
+const host = process.env.HOST ?? "0.0.0.0";
 app.listen(port, host, () => {
   console.log(`[duet] API listening on http://${host}:${port}`);
 });
