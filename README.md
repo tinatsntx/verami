@@ -1,6 +1,6 @@
 # Duet Concierge Monorepo
 
-AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo now runs as an npm workspace: backend API (Express + TypeScript), Expo mobile client, shared packages, and infra assets.
+AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo runs as an npm workspace: backend API (Express + TypeScript), web intake wizard (Vite + React), Expo mobile client, and shared packages.
 
 > Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**. Override via environment variables validated by `@duet/config`.
 
@@ -35,17 +35,20 @@ DATABASE_URL=postgresql://duet:duet@localhost:5432/duet
 STRIPE_SECRET_KEY=...
 STRIPE_PRICE_MONTHLY=price_123
 ```
-Mobile `.env` mirrors `API_URL` pointing to backend.
+Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
 ### 4. Run services
 ```bash
 # Terminal 1 - backend API
 npm run dev:backend
 
-# Terminal 2 - mobile client (Expo)
+# Terminal 2 - web intake wizard
+npm run dev --workspace apps/web
+
+# Terminal 3 (optional) - mobile client (Expo)
 npm run dev:mobile
 ```
-Backend listens on `http://127.0.0.1:4000` by default (configured via env loader). Expo opens the project dashboard for simulators or Expo Go.
+Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to this origin. Expo opens the project dashboard for simulators or Expo Go.
 
 ### Helpful scripts
 | Command | Description |
@@ -59,26 +62,27 @@ Backend listens on `http://127.0.0.1:4000` by default (configured via env loader
 | `npm run db:seed` | Reserved for deterministic seed data (currently TODO) |
 
 ## Repository Layout
-- `apps/backend`: Express API (now bootstrapped via `createApp`, typed env loader, deterministic match suggestions WIP)
-- `apps/mobile`: Expo React Native client
+- `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
+- `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
+- `apps/mobile`: Expo React Native client (legacy concierge chat flow)
 - `packages/config`: Zod-powered environment loader shared across services
-- `packages/shared`: Shared types and Zod schemas (intake validators, etc.)
-- `infra`: Docker compose + SQL migration seed
-- `docs`: Audit and refactor plan (+ future architecture/security/privacy docs)
+- `packages/shared`: Shared types and Zod schemas (intake, OTP, verification, etc.)
+- `infra`: Docker compose + SQL bootstrap
+- `docs`: Audit, refactor plan, architecture, security, privacy notes
 
-## Status & Next Steps
+## Current Status
 - ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)
-- ? Typed env loader consumed by backend
-- ? Intake routes now validate payloads with shared Zod schemas
-- ? `/v1/matches/suggestions` returns deterministic candidate reasons/conflicts
-- ? Replace LLM-based intake completion with deterministic engine + Prisma persistence
-- ? Implement multi-step intake wizard (web) and consent/verification flows
-- ? Wire automated tests (Vitest, Supertest, Playwright) and CI
+- ? Typed env loader consumed by backend & shared packages
+- ? Multi-step intake wizard (web) wired to shared schemas + draft persistence endpoint
+- ? Deterministic match engine (no LLM) + explainability reasons/conflicts
+- ? OTP + consent + mock verification endpoints with shared validation
+- ? Persist intake drafts beyond process memory (move to Prisma)
+- ? Wire automated tests (Vitest, Supertest, Playwright) and CI workflow
 
 ## Troubleshooting
-- `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` spec for local deps.
-- Expo cannot reach API ? confirm backend runs on `127.0.0.1` and update `API_URL` for simulators/emulators if needed.
-- Stripe/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence soon).
+- `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` specs for local deps.
+- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` for simulators/emulators if needed.
+- Stripe/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
 
 ---
-Starter scaffold originally generated 2025-08-08. This iteration adds typed env management, validation middleware, and deterministic match scaffolding.
+Starter scaffold originally generated 2025-08-08. This iteration adds typed env management, validation middleware, deterministic matching, OTP/verification endpoints, and the new web intake wizard.

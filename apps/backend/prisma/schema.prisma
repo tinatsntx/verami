@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  engineType = "library"
 }
 
 datasource db {
@@ -25,6 +26,7 @@ model User {
   reportsReceived         Report[]     @relation("ReportReported")
   feedbackAuthored        Feedback[]   @relation("FeedbackAuthor")
   stakes                  Stake[]
+  verificationStatus      VerificationStatus?
 
   @@map("users")
 }
@@ -38,6 +40,8 @@ model Profile {
   bio        String?
   photos     Json?
   visibility String   @default("standard")
+  consentMatchmaking Boolean @default(false) @map("consent_matchmaking")
+  consentVerification Boolean @default(false) @map("consent_verification")
 
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -151,4 +155,31 @@ model Feedback {
   author    User?      @relation("FeedbackAuthor", fields: [fromUser], references: [id])
 
   @@map("feedback")
+}
+
+model OtpToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at")
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("otp_tokens")
+}
+
+model VerificationStatus {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid @map("user_id")
+  provider   String
+  status     String
+  reference  String?
+  redactedUrl String? @map("redacted_url")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@map("verification_status")
 }

@@ -24,6 +24,8 @@ async function upsertCandidate(email: string, data: (typeof CANDIDATES)[number])
             bio: data.about,
             photos: [],
             visibility: "standard",
+            consentMatchmaking: true,
+            consentVerification: false,
           },
         },
         valuesMap: {
@@ -66,6 +68,8 @@ async function upsertCandidate(email: string, data: (typeof CANDIDATES)[number])
       bio: data.about,
       photos: [],
       visibility: "standard",
+      consentMatchmaking: true,
+      consentVerification: false,
     },
   });
 
