@@ -5,7 +5,6 @@
     "version":  "0.1.0",
     "scripts":  {
                     "dev":  "tsx watch src/server.ts",
-                    "build":  "tsc -p tsconfig.json",
                     "typecheck":  "tsc -p tsconfig.json --noEmit",
                     "lint":  "eslint \"src/**/*.{ts,tsx}\"",
                     "fmt":  "prettier --check \"src/**/*.{ts,tsx}\"",
@@ -17,7 +16,9 @@
                     "db:migrate":  "prisma migrate deploy",
                     "db:migrate:dev":  "prisma migrate dev",
                     "db:push":  "prisma db push",
-                    "db:seed":  "tsx prisma/seed.ts"
+                    "db:seed":  "tsx prisma/seed.ts",
+                    "build":  "tsc -p tsconfig.json",
+                    "start":  "node dist/server.js"
                 },
     "dependencies":  {
                          "stripe":  "^14.23.0",

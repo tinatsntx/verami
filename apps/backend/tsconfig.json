@@ -1,12 +1,18 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "outDir": "dist",
-    "rootDir": "src",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "types": ["node"]
-  },
-  "include": ["src/**/*.ts"],
-  "exclude": ["dist"]
+    "extends":  "../../tsconfig.base.json",
+    "compilerOptions":  {
+                            "moduleResolution":  "Bundler",
+                            "types":  [
+                                          "node"
+                                      ],
+                            "outDir":  "dist",
+                            "rootDir":  "src",
+                            "module":  "CommonJS"
+                        },
+    "include":  [
+                    "src"
+                ],
+    "exclude":  [
+                    "dist"
+                ]
 }
