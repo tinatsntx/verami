@@ -37,16 +37,28 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
 const SECTION_KEYS = Object.keys(intakeSectionSchemas) as Array<keyof IntakeDraft>;
 const SECTION_SET = new Set(SECTION_KEYS);
 
+const SUBMISSION_EMAIL_KEY = "duet:lastSubmittedEmail";
+
 type IssueLike = { path: (string | number)[]; message: string };
 
 const IntakeWizardContext = createContext<IntakeWizardContextValue | undefined>(undefined);
 
 export function IntakeWizardProvider({ children }: { children: ReactNode }) {
-  const [draft, setDraft] = useState<IntakeDraft>(() => createEmptyDraft());
+  const [draft, setDraft] = useState<IntakeDraft>(() => {
+    const base = createEmptyDraft();
+    const storedEmail = readStoredEmail();
+    if (storedEmail) {
+      base.account.email = storedEmail;
+    }
+    return base;
+  });
   const [saving, setSaving] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState("account");
-  const [lastLoadedEmail, setLastLoadedEmail] = useState<string | null>(null);
+  const [lastLoadedEmail, setLastLoadedEmail] = useState<string | null>(() => {
+    const stored = readStoredEmail();
+    return stored ? stored.toLowerCase() : null;
+  });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitStatus, setSubmitStatus] = useState<IntakeWizardContextValue["submitStatus"]>("idle");
@@ -158,8 +170,19 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }
 
       const data = await response.json();
+      const submission = data.submission as IntakeSubmitInput;
+      const normalizedEmail = submission.account.email.trim();
       clearIssues(SECTION_KEYS);
-      setSubmitResult({ submittedAt: data.submittedAt, submission: data.submission });
+      setSubmitResult({ submittedAt: data.submittedAt, submission });
+      persistSubmittedEmail(normalizedEmail);
+      setDraft((prev) => ({
+        ...prev,
+        account: {
+          ...prev.account,
+          email: normalizedEmail,
+        },
+      }));
+      setLastLoadedEmail(normalizedEmail.toLowerCase());
       setSubmitStatus("success");
     } catch (error) {
       if (error instanceof ZodError) {
@@ -178,6 +201,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     draft,
     updateDraft,
     resetDraft: () => {
+      persistSubmittedEmail(null);
       setDraft(createEmptyDraft());
       setValidationErrors({});
       setFieldErrors({});
@@ -313,6 +337,32 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }
     }
     return path.join(".");
+  }
+
+  function readStoredEmail(): string | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const value = window.sessionStorage.getItem(SUBMISSION_EMAIL_KEY);
+      if (!value) return null;
+      const trimmed = value.trim();
+      return trimmed.length ? trimmed : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function persistSubmittedEmail(email: string | null | undefined) {
+    if (typeof window === "undefined") return;
+    try {
+      const trimmed = typeof email === "string" ? email.trim() : "";
+      if (trimmed) {
+        window.sessionStorage.setItem(SUBMISSION_EMAIL_KEY, trimmed);
+      } else {
+        window.sessionStorage.removeItem(SUBMISSION_EMAIL_KEY);
+      }
+    } catch (error) {
+      // ignore storage errors in non-browser environments
+    }
   }
 
   function mergeWithDefaults(incoming: IntakeDraft): IntakeDraft {

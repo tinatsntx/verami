@@ -2,7 +2,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 
 import { StepIndicator, type Step } from "../../components/StepIndicator";
-import { IntakeWizardProvider, useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 export const INTAKE_STEPS: Step[] = [
   { id: "account", title: "Account", description: "Verify email & contact", path: "/intake/account" },
@@ -14,7 +14,7 @@ export const INTAKE_STEPS: Step[] = [
   { id: "review", title: "Review & Consent", description: "Confirm & submit", path: "/intake/review" },
 ];
 
-function IntakeLayoutInner() {
+export function IntakeLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { setCurrentStep, currentStep, validationErrors } = useIntakeWizard();
@@ -53,13 +53,5 @@ function IntakeLayoutInner() {
         </main>
       </div>
     </div>
-  );
-}
-
-export function IntakeLayout() {
-  return (
-    <IntakeWizardProvider>
-      <IntakeLayoutInner />
-    </IntakeWizardProvider>
   );
 }
