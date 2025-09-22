@@ -20,6 +20,11 @@
     "db:migrate": "npm run db:migrate --workspace apps/backend",
     "db:seed": "npm run db:seed --workspace apps/backend"
   },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "csurf": "^1.11.0",
+    "helmet": "^7.0.0"
+  },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^8.44.0",
     "@typescript-eslint/parser": "^8.44.0",
@@ -32,6 +37,8 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "prettier": "^3.6.2",
     "@axe-core/playwright": "^4.7.0",
-    "@playwright/test": "^1.48.0"
+    "@playwright/test": "^1.48.0",
+    "@types/cookie-parser": "^1.4.6",
+    "@types/csurf": "^1.11.2"
   }
 }

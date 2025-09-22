@@ -1,4 +1,8 @@
 import express, { Express } from "express";
+import type { Request, Response } from "express";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import csurf from "csurf";
 
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { router as health } from "./routes/health";
@@ -10,10 +14,39 @@ import { router as verification } from "./routes/verification";
 import { router as stakes } from "./routes/stakes";
 import { router as feedback } from "./routes/feedback";
 
+type CsrfRequest = Request & { csrfToken: () => string };
+
 export function createApp(): Express {
   const app = express();
+  const nodeEnv = process.env.NODE_ENV;
+  const isProduction = nodeEnv === "production";
+  const isCsrfEnabled = process.env.ENABLE_CSRF === "true" || isProduction;
+
+  if (isProduction) {
+    app.set("trust proxy", 1);
+    app.use(helmet());
+  }
 
   registerCoreMiddleware(app);
+
+  app.use(cookieParser() as any);
+
+  if (isCsrfEnabled) {
+    const csrfProtection = csurf({
+      cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isProduction,
+      },
+    });
+
+    app.use(csrfProtection as any);
+
+    app.get("/v1/csrf-token", (req: Request, res: Response) => {
+      const token = (req as CsrfRequest).csrfToken();
+      res.json({ ok: true, csrfToken: token });
+    });
+  }
 
   app.use("/health", health);
   app.use("/v1/auth", auth);

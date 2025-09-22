@@ -109,3 +109,10 @@ curl -X POST http://127.0.0.1:4000/v1/verification/document/start \\
 curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 ```
 
+
+## CI & Security
+- GitHub Actions workflow (.github/workflows/ci.yml) runs npm ci, typecheck, lint, backend API tests, installs Playwright browsers, and executes the Playwright E2E suite on pushes and pull requests targeting main, master, or develop.
+- Helmet automatically enables HTTP security headers when NODE_ENV=production; development builds remain unchanged.
+- CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
+- CSRF is disabled by default for local development and automated tests—set ENABLE_CSRF=true in your environment to exercise the flow locally.
+- In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
