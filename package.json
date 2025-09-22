@@ -18,7 +18,10 @@
     "test:api": "vitest run apps/backend/tests || jest --config apps/backend/jest.config.js",
     "test:e2e": "playwright test",
     "db:migrate": "npm run db:migrate --workspace apps/backend",
-    "db:seed": "npm run db:seed --workspace apps/backend"
+    "db:seed": "npm run db:seed --workspace apps/backend",
+    "seed:candidates": "cross-env NODE_ENV=development SEED_CANDIDATES=true tsx apps/backend/src/match/devSeed.ts",
+    "strict:on": "cross-env LIFESTYLE_STRICT=true LIFESTYLE_STRICT_KEYS=smoking npm run dev --workspace apps/backend",
+    "strict:off": "cross-env LIFESTYLE_STRICT=false npm run dev --workspace apps/backend"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

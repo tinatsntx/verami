@@ -116,3 +116,13 @@ curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 - CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
 - CSRF is disabled by default for local development and automated tests—set ENABLE_CSRF=true in your environment to exercise the flow locally.
 - In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
+
+## Lifestyle feature flag
+- LIFESTYLE_STRICT (default false): when true, strict keys act as hard filters (only when both sides have the field); missing data never rejects.
+- LIFESTYLE_STRICT_KEYS (CSV; default smoking): which lifestyle keys are strict (e.g., smoking,wantsKids).
+- LIFESTYLE_WEIGHT (default 0.30): soft scoring weight for lifestyle similarity.
+- Dev toggles:
+  - `npm run strict:on` (turns on strict mode for the backend dev server)
+  - `npm run strict:off` (returns to soft scoring only)
+- Seeding:
+  - `npm run seed:candidates` (dev-only; guarded by NODE_ENV !== 'production' and SEED_CANDIDATES=true)
