@@ -1,66 +1,128 @@
-# Duet + Concierge (MVP Starter)
+# Duet Concierge Monorepo
 
-AI-first dating app with an **AI concierge** front door and **Stake‑to‑Date** escrow to reduce ghosting.
-This starter gives you a runnable scaffold: React Native (Expo) client + TypeScript/Express API + SQL migrations + OpenAI + Stripe hooks.
+AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo runs as an npm workspace: backend API (Express + TypeScript), web intake wizard (Vite + React), Expo mobile client, and shared packages.
 
-> Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo with 7‑day trial**. Update in `apps/backend/src/config/defaults.ts`.
+> Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**. Override via environment variables validated by `@duet/config`.
 
 ## Quick Start
 
-### Prereqs
-- Node.js 18+ (recommend 20+)
-- npm or pnpm
+### Prerequisites
+- Node.js 20+
+- npm 10+
 - Docker (for Postgres + pgvector)
-- OpenAI API key, Stripe keys
+- OpenAI + Stripe credentials
 
-### 1) Infra: DB up
+### 1. Install dependencies
+```bash
+npm install
+```
+This resolves all workspace packages (`apps/*`, `packages/*`).
+
+### 2. Bring up infrastructure
 ```bash
 cd infra
 docker compose up -d
-# Postgres at localhost:5432 (user: duet, pass: duet, db: duet)
-# Adminer at http://localhost:8080 (System: PostgreSQL, Server: db, User: duet, Password: duet, Database: duet)
 psql postgresql://duet:duet@localhost:5432/duet -f migrations/001_init.sql
 ```
+- Postgres: `localhost:5432` (duet/duet)
+- Adminer: http://localhost:8080 (server: db)
 
-### 2) Backend
-```bash
-cd apps/backend
-cp .env.example .env
-# put keys in .env
-npm install
-npm run dev
-# API on http://localhost:4000
+### 3. Configure environment
+Backend expects `.env` (see `apps/backend/.env` for current values). Minimum keys:
 ```
-
-### 3) Mobile (Expo)
-```bash
-cd apps/mobile
-cp .env.example .env
-npm install
-npm run start
-# Press 'i' for iOS simulator or scan QR with Expo Go
+OPENAI_API_KEY=...
+DATABASE_URL=postgresql://duet:duet@localhost:5432/duet
+STRIPE_SECRET_KEY=...
+STRIPE_PRICE_MONTHLY=price_123
 ```
+Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
-### Environment Variables
-See `.env.example` in backend and mobile. At minimum set:
-- `OPENAI_API_KEY` – ChatGPT main brain
-- `STRIPE_SECRET_KEY` – Stripe server key
-- `STRIPE_PRICE_MONTHLY` – Price ID for $19/mo
-- `DATABASE_URL` – e.g. `postgresql://duet:duet@localhost:5432/duet`
+### 4. Run services
+```bash
+# Terminal 1 - backend API
+npm run dev:backend
 
-### What’s in here
-- **apps/backend** – Express + TypeScript API w/ minimal endpoints: auth, concierge, matches, dates/stakes, feedback
-- **apps/mobile** – Expo RN app w/ simple screens (Onboarding, Concierge Chat, Home, Match)
-- **packages/shared** – shared types & initial prompt snippets
-- **infra** – docker-compose for Postgres + pgvector, SQL migration from the spec
+# Terminal 2 - web intake wizard
+npm run dev --workspace apps/web
 
-### Next Steps
-- Wire real auth (passwordless email magic link or phone OTP)
-- Implement full bot‑to‑bot negotiation state & calendar invites
-- Connect Stripe Customer + Subscription creation on signup
-- Add moderation + safety queue in admin
-- Expand the OpenAI tool-calling functions as per PRD
+# Terminal 3 (optional) - mobile client (Expo)
+npm run dev:mobile
+```
+Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to this origin. Expo opens the project dashboard for simulators or Expo Go.
+
+### Helpful scripts
+| Command | Description |
+| --- | --- |
+| `npm run build` | Build all workspaces that define a `build` script |
+| `npm run typecheck` | Run TypeScript checks across workspaces |
+| `npm run lint` | Execute ESLint (placeholder until rules land) |
+| `npm run fmt` | Verify Prettier formatting |
+| `npm run test` | Aggregate unit test targets (backend wired, more TBD) |
+| `npm run db:migrate` | Reserved for Prisma migrations (currently TODO) |
+| `npm run db:seed` | Reserved for deterministic seed data (currently TODO) |
+
+### Tests
+Install Playwright browsers once (required for the E2E suite):
+```bash
+npx playwright install --with-deps
+```
+Run the backend API suite:
+```bash
+npm run test:api
+```
+Run the Playwright E2E suite:
+```bash
+npm run test:e2e
+```
+## Repository Layout
+- `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
+- `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
+- `apps/mobile`: Expo React Native client (legacy concierge chat flow)
+- `packages/config`: Zod-powered environment loader shared across services
+- `packages/shared`: Shared types and Zod schemas (intake, OTP, verification, etc.)
+- `infra`: Docker compose + SQL bootstrap
+- `docs`: Audit, refactor plan, architecture, security, privacy notes
+
+## Current Status
+- ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)
+- ? Typed env loader consumed by backend & shared packages
+- ? Multi-step intake wizard (web) wired to shared schemas + draft persistence endpoint
+- ? Deterministic match engine (no LLM) + explainability reasons/conflicts
+- ? OTP + consent + mock verification endpoints with shared validation
+- ? Persist intake drafts beyond process memory (move to Prisma)
+- ? Wire automated tests (Vitest, Supertest, Playwright) and CI workflow
+
+## Troubleshooting
+- `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` specs for local deps.
+- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` for simulators/emulators if needed.
+- Stripe/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
 
 ---
+Starter scaffold originally generated 2025-08-08. This iteration adds typed env management, validation middleware, deterministic matching, OTP/verification endpoints, and the new web intake wizard.
+## Verification (mock)
 
-_Starter generated 2025-08-08T13:38:51.759383._
+```bash
+curl -X POST http://127.0.0.1:4000/v1/verification/document/start \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"test@example.com","documentType":"drivers_license"}'
+
+curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
+```
+
+
+## CI & Security
+- GitHub Actions workflow (.github/workflows/ci.yml) runs npm ci, typecheck, lint, backend API tests, installs Playwright browsers, and executes the Playwright E2E suite on pushes and pull requests targeting main, master, or develop.
+- Helmet automatically enables HTTP security headers when NODE_ENV=production; development builds remain unchanged.
+- CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
+- CSRF is disabled by default for local development and automated tests—set ENABLE_CSRF=true in your environment to exercise the flow locally.
+- In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
+
+## Lifestyle feature flag
+- LIFESTYLE_STRICT (default false): when true, strict keys act as hard filters (only when both sides have the field); missing data never rejects.
+- LIFESTYLE_STRICT_KEYS (CSV; default smoking): which lifestyle keys are strict (e.g., smoking,wantsKids).
+- LIFESTYLE_WEIGHT (default 0.30): soft scoring weight for lifestyle similarity.
+- Dev toggles:
+  - `npm run strict:on` (turns on strict mode for the backend dev server)
+  - `npm run strict:off` (returns to soft scoring only)
+- Seeding:
+  - `npm run seed:candidates` (dev-only; guarded by NODE_ENV !== 'production' and SEED_CANDIDATES=true)

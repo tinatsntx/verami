@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
+import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+
+const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
+
+function useOptionalIntakeWizard() {
+  try {
+    return useIntakeWizard();
+  } catch (_error) {
+    return null;
+  }
+}
+
+type MatchResponse = {
+  ok: boolean;
+  items: MatchCardProps["item"][];
+  nextCursor?: string;
+};
+
+export function ResultsPage() {
+  const wizard = useOptionalIntakeWizard();
+  const email = wizard?.draft.account.email?.trim() ?? "";
+
+  const [items, setItems] = useState<MatchCardProps["item"][]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
+
+  const fetchMatches = useCallback(
+    async (cursor?: string, append = false) => {
+      if (!email) return;
+      setStatus("loading");
+      setError(null);
+      try {
+        const url = new URL(`${API_URL}/v1/matches`);
+        url.searchParams.set("email", email);
+        if (cursor) {
+          url.searchParams.set("cursor", cursor);
+        }
+        const response = await fetch(url.toString());
+        if (!response.ok) {
+          throw new Error(`matches_fetch_failed_${response.status}`);
+        }
+        const payload = (await response.json()) as MatchResponse;
+        setItems((current) => (append ? [...current, ...payload.items] : payload.items));
+        setNextCursor(payload.nextCursor ?? null);
+        setStatus("ready");
+      } catch (err: any) {
+        setStatus("error");
+        setError(typeof err?.message === "string" ? err.message : "Unable to load matches right now.");
+      }
+    },
+    [email],
+  );
+
+  useEffect(() => {
+    if (!email) return;
+    fetchMatches();
+  }, [email, fetchMatches]);
+
+  const handleLoadMore = useCallback(() => {
+    if (nextCursor) {
+      fetchMatches(nextCursor, true);
+    }
+  }, [fetchMatches, nextCursor]);
+
+  if (!email) {
+    return (
+      <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <p className="text-sm text-slate-600">Add an email in the intake wizard to see recommended matches.</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <p className="text-sm text-slate-600">Deterministic recommendations based on the preferences you shared.</p>
+      </header>
+
+      {status === "error" && error ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      ) : null}
+
+      {status === "loading" && items.length === 0 ? (
+        <div className="grid gap-4">
+          {skeletonItems.map((key) => (
+            <div key={key} className="h-32 animate-pulse rounded-xl bg-slate-200" aria-hidden />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {items.map((item) => (
+            <MatchCard key={item.id} item={item} />
+          ))}
+          {items.length === 0 && status === "ready" && (
+            <p className="text-sm text-slate-600">No matches yet. Update your intake details to surface more candidates.</p>
+          )}
+        </div>
+      )}
+
+      {nextCursor && status !== "loading" ? (
+        <button
+          type="button"
+          onClick={handleLoadMore}
+          className="self-start rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        >
+          Load more matches
+        </button>
+      ) : null}
+    </section>
+  );
+}

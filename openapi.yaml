@@ -1,0 +1,510 @@
+openapi: 3.1.0
+info:
+  title: Duet Concierge API
+  version: 0.1.0
+  description: >-
+    Early-stage schema for Duet Concierge services. This file is authoritative for
+    request/response contracts and will expand alongside deterministic intake, matching,
+    and verification features.
+servers:
+  - url: http://127.0.0.1:4000
+    description: Local development server
+paths:
+  /health:
+    get:
+      summary: Health probe
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, where]
+                properties:
+                  ok:
+                    type: boolean
+                  where:
+                    type: string
+  /v1/auth/request-otp:
+    post:
+      summary: Request a one-time passcode for email verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestOtp'
+      responses:
+        '200':
+          description: OTP created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, expiresAt]
+                properties:
+                  ok:
+                    type: boolean
+                  expiresAt:
+                    type: string
+                    format: date-time
+                  debugCode:
+                    type: string
+                    description: Present only in non-production environments.
+  /v1/auth/verify-otp:
+    post:
+      summary: Verify an OTP and upsert user record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtp'
+      responses:
+        '200':
+          description: OTP verified
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, userId]
+                properties:
+                  ok:
+                    type: boolean
+                  userId:
+                    type: string
+        '400':
+          description: OTP invalid or expired
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, error]
+                properties:
+                  ok:
+                    type: boolean
+                  error:
+                    type: string
+  /v1/auth/consent:
+    post:
+      summary: Capture matchmaking and verification consent for a user contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationConsent'
+      responses:
+        '200':
+          description: Consent stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, userId, consent]
+                properties:
+                  ok:
+                    type: boolean
+                  userId:
+                    type: string
+                  consent:
+                    type: object
+  /v1/concierge/intake/start:
+    post:
+      summary: Begin concierge intake chat session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeStartRequest'
+      responses:
+        '200':
+          description: Intake session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeStartResponse'
+  /v1/concierge/intake/reply:
+    post:
+      summary: Send a user message to the concierge intake thread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeReplyRequest'
+      responses:
+        '200':
+          description: Concierge reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeReplyResponse'
+  /v1/concierge/intake/complete:
+    post:
+      summary: Complete intake session and produce snapshot/match recommendations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConciergeIntakeCompleteRequest'
+      responses:
+        '200':
+          description: Snapshot and matches summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakeCompleteResponse'
+  /v1/verification/document/start:
+    post:
+      summary: Initiate optional document verification via mock provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationStart'
+      responses:
+        '200':
+          description: Verification started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, result]
+                properties:
+                  ok:
+                    type: boolean
+                  result:
+                    $ref: '#/components/schemas/VerificationResult'
+        '403':
+          description: Consent missing
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, error]
+                properties:
+                  ok:
+                    type: boolean
+                  error:
+                    type: string
+  /v1/verification/status:
+    get:
+      summary: Fetch latest verification status for a contact
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        '200':
+          description: Verification status (may be null)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, status]
+                properties:
+                  ok:
+                    type: boolean
+                  status:
+                    oneOf:
+                      - type: 'null'
+                      - $ref: '#/components/schemas/VerificationStore'
+  /v1/matches/suggestions:
+    get:
+      summary: Fetch curated match suggestions derived from stored profiles
+      responses:
+        '200':
+          description: Suggestions payload
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, matches, suggestions]
+                properties:
+                  ok:
+                    type: boolean
+                  matches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchSuggestion'
+                  suggestions:
+                    type: string
+  /v1/feedback:
+    post:
+      summary: Submit feedback after a date (currently echoes payload)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '200':
+          description: Feedback saved placeholder
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, saved]
+                properties:
+                  ok:
+                    type: boolean
+                  saved:
+                    type: object
+components:
+  schemas:
+    RequestOtp:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    VerifyOtp:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+    VerificationConsent:
+      type: object
+      additionalProperties: false
+      required: [email, consentMatchmaking, consentVerification]
+      properties:
+        email:
+          type: string
+          format: email
+        consentMatchmaking:
+          type: boolean
+        consentVerification:
+          type: boolean
+    VerificationStart:
+      type: object
+      additionalProperties: false
+      required: [email, documentType]
+      properties:
+        email:
+          type: string
+          format: email
+        documentType:
+          type: string
+          enum: [id_card, passport, driver_license]
+    VerificationResult:
+      type: object
+      required: [status, reference]
+      properties:
+        status:
+          type: string
+          enum: [approved, needs_review, rejected]
+        reference:
+          type: string
+        redactedUrl:
+          type: string
+          format: uri
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+    VerificationStore:
+      type: object
+      required: [id, userId, provider, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        provider:
+          type: string
+        status:
+          type: string
+        reference:
+          type: string
+          nullable: true
+        redactedUrl:
+          type: string
+          format: uri
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ConciergeIntakeStartRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: User preferred name to personalize the concierge.
+    ConciergeIntakeStartResponse:
+      type: object
+      required: [ok, sessionId, reply]
+      properties:
+        ok:
+          type: boolean
+        sessionId:
+          type: string
+          format: uuid
+        reply:
+          type: string
+    ConciergeIntakeReplyRequest:
+      type: object
+      required: [sessionId, text]
+      additionalProperties: false
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        text:
+          type: string
+    ConciergeIntakeReplyResponse:
+      type: object
+      required: [ok, reply]
+      properties:
+        ok:
+          type: boolean
+        reply:
+          type: string
+    ConciergeIntakeCompleteRequest:
+      type: object
+      required: [sessionId]
+      additionalProperties: false
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+    ConciergeIntakeCompleteResponse:
+      type: object
+      required: [ok, summary, matches, transcript, snapshot]
+      properties:
+        ok:
+          type: boolean
+        summary:
+          type: string
+          nullable: true
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchRecommendationItem'
+        transcript:
+          type: string
+        snapshot:
+          type: object
+    MatchRecommendationItem:
+      type: object
+      required:
+        - id
+        - name
+        - age
+        - pronouns
+        - city
+        - neighborhood
+        - occupation
+        - tagline
+        - about
+        - sharedValues
+        - whyItWorks
+        - conversationStarter
+        - headline
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+        pronouns:
+          type: string
+        city:
+          type: string
+        neighborhood:
+          type: string
+        occupation:
+          type: string
+        tagline:
+          type: string
+        about:
+          type: string
+        sharedValues:
+          type: array
+          items:
+            type: string
+        whyItWorks:
+          type: string
+        conversationStarter:
+          type: string
+        headline:
+          type: string
+        interests:
+          type: array
+          nullable: true
+          items:
+            type: string
+        readyFor:
+          type: array
+          nullable: true
+          items:
+            type: string
+    MatchSuggestion:
+      type: object
+      required: [id, name, reasons, conflicts]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        age:
+          type: integer
+          nullable: true
+        pronouns:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        neighborhood:
+          type: string
+          nullable: true
+        occupation:
+          type: string
+          nullable: true
+        tagline:
+          type: string
+          nullable: true
+        about:
+          type: string
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: string
+        conflicts:
+          type: array
+          items:
+            type: string
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        date_id:
+          type: string
+        scores:
+          type: object
+        notes:
+          type: string

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "composite": true,
+    "outDir": "dist/app",
+    "jsx": "react-jsx",
+    "allowJs": false,
+    "types": ["vite/client", "node"],
+    "baseUrl": "./src"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["src/**/*.test.*"]
+}

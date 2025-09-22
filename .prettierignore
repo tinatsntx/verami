@@ -1,0 +1,8 @@
+node_modules
+.dist
+dist
+build
+coverage
+*.log
+apps/mobile/.expo
+apps/**/node_modules

@@ -1,0 +1,95 @@
+import type { Prisma } from "@prisma/client";
+
+import type { CandidateSnapshot } from "./matchingEngine";
+import { prisma } from "../db/prisma";
+
+function jsonToStringArray(value: Prisma.JsonValue | null | undefined): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  return [];
+}
+
+function safeArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  return [];
+}
+
+function safeLifestyle(value: unknown): CandidateSnapshot["lifestyle"] {
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    return {
+      smoking: typeof record.smoking === "string" ? (record.smoking as any) : null,
+      drinking: typeof record.drinking === "string" ? (record.drinking as any) : null,
+      wantsKids: typeof record.wantsKids === "string"
+        ? (record.wantsKids as any)
+        : typeof record.wants_kids === "string"
+        ? (record.wants_kids as any)
+        : null,
+    };
+  }
+  return null;
+}
+
+function safeString(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function calculateAge(birthdate?: Date | null): number | null {
+  if (!birthdate) return null;
+  const now = new Date();
+  const diff = now.getTime() - birthdate.getTime();
+  const ageDate = new Date(diff);
+  return Math.abs(ageDate.getUTCFullYear() - 1970);
+}
+
+export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnapshot[]> {
+  const users = await prisma.user.findMany({
+    include: {
+      profile: true,
+      valuesMap: true,
+      preferences: true,
+    },
+    take: limit,
+    orderBy: { createdAt: "desc" },
+  });
+
+  const snapshots = users.map((user) => {
+    const profile = user.profile;
+    if (!profile) return null;
+
+    const mapData = (user.valuesMap?.map ?? {}) as Record<string, unknown>;
+    const values = safeArray(mapData.values);
+    if (values.length === 0) return null;
+
+    const interests = safeArray(mapData.interests);
+    const dealbreakersFromProfile = safeArray(mapData.dealbreakers);
+    const dealbreakers = dealbreakersFromProfile.length
+      ? dealbreakersFromProfile
+      : jsonToStringArray(user.preferences?.dealbreakers);
+    const readyFor = safeArray(mapData.readyFor);
+
+    const candidate: CandidateSnapshot = {
+      id: user.id,
+      name: profile.displayName,
+      age: calculateAge(profile.birthdate),
+      pronouns: safeString(mapData.pronouns),
+      city: safeString(mapData.city),
+      neighborhood: safeString(mapData.neighborhood),
+      occupation: safeString(mapData.occupation),
+      tagline: safeString(mapData.tagline) ?? safeString(profile.bio),
+      about: safeString(profile.bio),
+      values,
+      dealbreakers,
+      interests,
+      lifestyle: safeLifestyle(mapData.lifestyle),
+      readyFor: readyFor.length ? readyFor : null,
+    };
+
+    return candidate;
+  });
+
+  return snapshots.filter((candidate): candidate is CandidateSnapshot => candidate !== null);
+}

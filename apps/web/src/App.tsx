@@ -1,0 +1,34 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+
+import { IntakeWizardProvider } from "./hooks/useIntakeWizard";
+import { AccountStep } from "./routes/intake/AccountStep";
+import { BasicsStep } from "./routes/intake/BasicsStep";
+import { DealbreakersStep } from "./routes/intake/DealbreakersStep";
+import { IntakeLayout } from "./routes/intake/IntakeLayout";
+import { LocationAvailabilityStep } from "./routes/intake/LocationAvailabilityStep";
+import { MediaStep } from "./routes/intake/MediaStep";
+import { PreferencesStep } from "./routes/intake/PreferencesStep";
+import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
+import { ResultsPage } from "./routes/results/ResultsPage";
+
+export function App() {
+  return (
+    <IntakeWizardProvider>
+      <Routes>
+        <Route path="/" element={<Navigate to="/intake/account" replace />} />
+        <Route path="/intake" element={<IntakeLayout />}>
+          <Route index element={<Navigate to="account" replace />} />
+          <Route path="account" element={<AccountStep />} />
+          <Route path="basics" element={<BasicsStep />} />
+          <Route path="location" element={<LocationAvailabilityStep />} />
+          <Route path="preferences" element={<PreferencesStep />} />
+          <Route path="dealbreakers" element={<DealbreakersStep />} />
+          <Route path="media" element={<MediaStep />} />
+          <Route path="review" element={<ReviewConsentStep />} />
+        </Route>
+        <Route path="/results" element={<ResultsPage />} />
+        <Route path="*" element={<Navigate to="/intake/account" replace />} />
+      </Routes>
+    </IntakeWizardProvider>
+  );
+}
