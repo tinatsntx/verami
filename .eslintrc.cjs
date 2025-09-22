@@ -4,25 +4,21 @@ module.exports = {
     browser: true,
     es2021: true,
     node: true,
-    jest: false,
   },
+  parser: '@typescript-eslint/parser',
+  parserOptions: {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+  },
+  plugins: ['@typescript-eslint', 'react', 'react-hooks', 'jsx-a11y', 'import'],
   extends: [
     'eslint:recommended',
     'plugin:@typescript-eslint/recommended',
     'plugin:react/recommended',
     'plugin:react-hooks/recommended',
-    'plugin:react-native/all',
+    'plugin:jsx-a11y/recommended',
     'prettier',
   ],
-  parser: '@typescript-eslint/parser',
-  parserOptions: {
-    ecmaFeatures: {
-      jsx: true,
-    },
-    ecmaVersion: 'latest',
-    sourceType: 'module',
-  },
-  plugins: ['@typescript-eslint', 'react', 'react-hooks', 'react-native'],
   settings: {
     react: {
       version: 'detect',
@@ -31,20 +27,39 @@ module.exports = {
   rules: {
     '@typescript-eslint/no-explicit-any': 'warn',
     'react/prop-types': 'off',
-    'react-native/no-raw-text': 'off',
   },
   overrides: [
     {
-      files: ['*.ts', '*.tsx'],
+      files: ['apps/backend/**/*.{ts,tsx}'],
       parserOptions: {
-        project: null,
+        project: ['./apps/backend/tsconfig.json'],
+        tsconfigRootDir: __dirname,
+      },
+      env: {
+        node: true,
+        browser: false,
       },
     },
     {
-      files: ['apps/backend/**/*.ts'],
+      files: ['apps/web/**/*.{ts,tsx}'],
+      parserOptions: {
+        project: ['./apps/web/tsconfig.json'],
+        tsconfigRootDir: __dirname,
+      },
       env: {
-        browser: false,
-        node: true,
+        browser: true,
+        node: false,
+      },
+    },
+    {
+      files: ['apps/mobile/**/*.{ts,tsx}'],
+      parserOptions: {
+        project: ['./apps/mobile/tsconfig.json'],
+        tsconfigRootDir: __dirname,
+      },
+      env: {
+        browser: true,
+        node: false,
       },
     },
   ],

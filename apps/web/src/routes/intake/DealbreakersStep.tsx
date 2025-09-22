@@ -23,15 +23,13 @@ export function DealbreakersStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "dealbreakers");
   const previous = INTAKE_STEPS[currentIndex - 1];
   const next = INTAKE_STEPS[currentIndex + 1];
-  const canContinue = Boolean(
-    draft.dealbreakers.lifestyle.smoking &&
-    draft.dealbreakers.lifestyle.drinking &&
-    draft.dealbreakers.lifestyle.wantsKids,
-  );
+  const lifestyle = draft.dealbreakers.lifestyle ?? { smoking: undefined, drinking: undefined, wantsKids: undefined };
+  const canContinue = Boolean(lifestyle.smoking && lifestyle.drinking && lifestyle.wantsKids);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,20 +41,20 @@ export function DealbreakersStep() {
   };
 
   const toggleSafety = (value: string) => {
-    const exists = draft.dealbreakers.safety.includes(value);
+    const exists = (draft.dealbreakers.safety ?? []).includes(value);
     updateDraft("dealbreakers", {
       safety: exists
-        ? draft.dealbreakers.safety.filter((item) => item !== value)
-        : [...draft.dealbreakers.safety, value],
+        ? (draft.dealbreakers.safety ?? []).filter((item) => item !== value)
+        : [...(draft.dealbreakers.safety ?? []), value],
     });
   };
 
   const toggleMustNot = (value: string) => {
-    const exists = draft.dealbreakers.mustNot.includes(value);
+    const exists = (draft.dealbreakers.mustNot ?? []).includes(value);
     updateDraft("dealbreakers", {
       mustNot: exists
-        ? draft.dealbreakers.mustNot.filter((item) => item !== value)
-        : [...draft.dealbreakers.mustNot, value],
+        ? (draft.dealbreakers.mustNot ?? []).filter((item) => item !== value)
+        : [...(draft.dealbreakers.mustNot ?? []), value],
     });
   };
 
@@ -69,18 +67,18 @@ export function DealbreakersStep() {
           <span className="block text-sm font-medium text-slate-700">Must-not traits</span>
           <div className="flex flex-wrap gap-2">
             {["Daily smoker", "Heavy drinker", "Dismissive of kids", "Non-communicator"].map((item) => {
-              const active = draft.dealbreakers.mustNot.includes(item);
+              const active = (draft.dealbreakers.mustNot ?? []).includes(item);
               return (
                 <button
                   key={item}
                   type="button"
                   onClick={() => toggleMustNot(item)}
-                  className={
-                    "rounded-full border px-4 py-2 text-xs font-medium transition " +
-                    (active
+                  className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+                    active
                       ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300")
-                  }
+                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300"
+                  }`}
+                  aria-pressed={active}
                 >
                   {item}
                 </button>
@@ -101,12 +99,15 @@ export function DealbreakersStep() {
               <span className="mb-1 block font-medium">{label}</span>
               <select
                 required
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                value={draft.dealbreakers.lifestyle[field] ?? ""}
+                className={`w-full rounded-md border px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+                  fieldErrors[`dealbreakers.lifestyle.${field}`] ? "border-red-500" : "border-slate-300"
+                }`}
+                aria-invalid={fieldErrors[`dealbreakers.lifestyle.${field}`] ? "true" : undefined}
+                value={lifestyle[field] ?? ""}
                 onChange={(event) =>
                   updateDraft("dealbreakers", {
                     lifestyle: {
-                      ...draft.dealbreakers.lifestyle,
+                      ...lifestyle,
                       [field]: event.target.value,
                     },
                   })
@@ -121,12 +122,17 @@ export function DealbreakersStep() {
                   </>
                 ) : (
                   <>
-                    <option value="no">Doesn’t partake</option>
+                    <option value="no">Doesn't partake</option>
                     <option value="sometimes">Sometimes</option>
                     <option value="yes">Regularly</option>
                   </>
                 )}
               </select>
+              {fieldErrors[`dealbreakers.lifestyle.${field}`] && (
+                <p className="text-sm text-red-600" role="alert">
+                  {fieldErrors[`dealbreakers.lifestyle.${field}`]}
+                </p>
+              )}
             </label>
           ))}
         </div>
@@ -135,18 +141,18 @@ export function DealbreakersStep() {
           <span className="block text-sm font-medium text-slate-700">Safety preferences</span>
           <div className="flex flex-wrap gap-2">
             {SAFETY_PRESETS.map((item) => {
-              const active = draft.dealbreakers.safety.includes(item);
+              const active = (draft.dealbreakers.safety ?? []).includes(item);
               return (
                 <button
                   key={item}
                   type="button"
                   onClick={() => toggleSafety(item)}
-                  className={
-                    "rounded-full border px-4 py-2 text-xs font-medium transition " +
-                    (active
+                  className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+                    active
                       ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300")
-                  }
+                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300"
+                  }`}
+                  aria-pressed={active}
                 >
                   {item}
                 </button>

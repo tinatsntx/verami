@@ -2,7 +2,7 @@
     "compilerOptions":  {
                             "target":  "ES2021",
                             "module":  "ESNext",
-                            "moduleResolution":  "NodeNext",
+                            "moduleResolution":  "Node",
                             "resolveJsonModule":  true,
                             "strict":  true,
                             "forceConsistentCasingInFileNames":  true,
@@ -17,8 +17,8 @@
                                         "ES2023",
                                         "DOM"
                                     ],
-                            "types":  [
-
-                                      ]
+                            "types":  ["node"]
                         }
 }
+
+

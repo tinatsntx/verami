@@ -17,11 +17,12 @@ export function BasicsStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "basics");
   const previous = INTAKE_STEPS[currentIndex - 1];
   const next = INTAKE_STEPS[currentIndex + 1];
-  const canContinue = Boolean(draft.basics.displayName.trim() && draft.basics.relationshipIntent);
+  const canContinue = Boolean((draft.basics.displayName ?? '').trim() && draft.basics.relationshipIntent);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,10 +45,16 @@ export function BasicsStep() {
             required
             id="displayName"
             name="displayName"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-            value={draft.basics.displayName}
+            aria-invalid={fieldErrors["basics.displayName"] ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["basics.displayName"] ? "border-red-500" : "border-slate-300"}`}
+            value={draft.basics.displayName ?? ""}
             onChange={(event) => updateDraft("basics", { displayName: event.target.value })}
           />
+          {fieldErrors["basics.displayName"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["basics.displayName"]}
+            </p>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -63,6 +70,11 @@ export function BasicsStep() {
               value={draft.basics.birthdate ?? ""}
               onChange={(event) => updateDraft("basics", { birthdate: event.target.value })}
             />
+            {fieldErrors["basics.birthdate"] && (
+              <p className="text-sm text-red-600" role="alert">
+                {fieldErrors["basics.birthdate"]}
+              </p>
+            )}
           </div>
           <div className="space-y-1">
             <label htmlFor="pronouns" className="block text-sm font-medium text-slate-700">
@@ -80,6 +92,11 @@ export function BasicsStep() {
                 <option key={option} value={option} />
               ))}
             </datalist>
+            {fieldErrors["basics.pronouns"] && (
+              <p className="text-sm text-red-600" role="alert">
+                {fieldErrors["basics.pronouns"]}
+              </p>
+            )}
           </div>
         </div>
 
@@ -95,7 +112,9 @@ export function BasicsStep() {
             ].map((option) => (
               <label
                 key={option.value}
-                className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700 transition hover:border-brand-300"
+                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm text-slate-700 transition hover:border-brand-300 ${
+                  draft.basics.relationshipIntent === option.value ? "border-brand-500 bg-brand-50" : "border-slate-200"
+                }`}
               >
                 <input
                   required
@@ -114,6 +133,11 @@ export function BasicsStep() {
               </label>
             ))}
           </div>
+          {fieldErrors["basics.relationshipIntent"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["basics.relationshipIntent"]}
+            </p>
+          )}
         </div>
       </fieldset>
 

@@ -37,6 +37,7 @@ export function PreferencesStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "preferences");
   const previous = INTAKE_STEPS[currentIndex - 1];
@@ -52,20 +53,20 @@ export function PreferencesStep() {
   };
 
   const toggleValue = (value: string) => {
-    const exists = draft.preferences.values.includes(value);
+    const exists = (draft.preferences.values ?? []).includes(value);
     updateDraft("preferences", {
       values: exists
-        ? draft.preferences.values.filter((item) => item !== value)
-        : [...draft.preferences.values, value],
+        ? (draft.preferences.values ?? []).filter((item) => item !== value)
+        : [...(draft.preferences.values ?? []), value],
     });
   };
 
   const toggleInterest = (value: string) => {
-    const exists = draft.preferences.interests.includes(value);
+    const exists = (draft.preferences.interests ?? []).includes(value);
     updateDraft("preferences", {
       interests: exists
-        ? draft.preferences.interests.filter((item) => item !== value)
-        : [...draft.preferences.interests, value],
+        ? (draft.preferences.interests ?? []).filter((item) => item !== value)
+        : [...(draft.preferences.interests ?? []), value],
     });
   };
 
@@ -74,61 +75,64 @@ export function PreferencesStep() {
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Preferences</legend>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor="ageMin" className="block text-sm font-medium text-slate-700">
-              Preferred age range
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="ageMin"
-                name="ageMin"
-                type="number"
-                min={18}
-                max={99}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                value={draft.preferences.ageMin ?? ""}
-                onChange={(event) =>
-                  updateDraft("preferences", {
-                    ageMin: event.target.value ? Number(event.target.value) : null,
-                  })
-                }
-              />
-              <span className="text-sm text-slate-500">to</span>
-              <input
-                id="ageMax"
-                name="ageMax"
-                type="number"
-                min={18}
-                max={99}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                value={draft.preferences.ageMax ?? ""}
-                onChange={(event) =>
-                  updateDraft("preferences", {
-                    ageMax: event.target.value ? Number(event.target.value) : null,
-                  })
-                }
-              />
-            </div>
+        <div className="space-y-1">
+          <label className="block text-sm font-medium text-slate-700">Preferred age range</label>
+          <div className="flex items-center gap-2">
+            <input
+              id="ageMin"
+              name="ageMin"
+              type="number"
+              min={18}
+              max={99}
+              aria-invalid={fieldErrors["preferences.ageMin"] ? "true" : undefined}
+              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["preferences.ageMin"] ? "border-red-500" : "border-slate-300"}`}
+              value={draft.preferences.ageMin ?? ""}
+              onChange={(event) =>
+                updateDraft("preferences", {
+                  ageMin: event.target.value ? Number(event.target.value) : undefined,
+                })
+              }
+            />
+            <span className="text-sm text-slate-500">to</span>
+            <input
+              id="ageMax"
+              name="ageMax"
+              type="number"
+              min={18}
+              max={99}
+              aria-invalid={fieldErrors["preferences.ageMax"] ? "true" : undefined}
+              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["preferences.ageMax"] ? "border-red-500" : "border-slate-300"}`}
+              value={draft.preferences.ageMax ?? ""}
+              onChange={(event) =>
+                updateDraft("preferences", {
+                  ageMax: event.target.value ? Number(event.target.value) : undefined,
+                })
+              }
+            />
           </div>
+          {(fieldErrors["preferences.ageMin"] || fieldErrors["preferences.ageMax"]) && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["preferences.ageMin"] ?? fieldErrors["preferences.ageMax"]}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
-          <span className="block text-sm font-medium text-slate-700">Values you’d love to share</span>
+          <span className="block text-sm font-medium text-slate-700">Values you'd love to share</span>
           <div className="flex flex-wrap gap-2">
             {VALUES_POOL.map((value) => {
-              const active = draft.preferences.values.includes(value);
+              const active = (draft.preferences.values ?? []).includes(value);
               return (
                 <button
                   key={value}
                   type="button"
                   onClick={() => toggleValue(value)}
-                  className={
-                    "rounded-full border px-4 py-2 text-xs font-medium transition " +
-                    (active
+                  className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+                    active
                       ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300")
-                  }
+                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300"
+                  }`}
+                  aria-pressed={active}
                 >
                   {value}
                 </button>
@@ -138,21 +142,21 @@ export function PreferencesStep() {
         </div>
 
         <div className="space-y-2">
-          <span className="block text-sm font-medium text-slate-700">Interests you’d like to highlight</span>
+          <span className="block text-sm font-medium text-slate-700">Interests you'd like to highlight</span>
           <div className="flex flex-wrap gap-2">
             {INTEREST_POOL.map((value) => {
-              const active = draft.preferences.interests.includes(value);
+              const active = (draft.preferences.interests ?? []).includes(value);
               return (
                 <button
                   key={value}
                   type="button"
                   onClick={() => toggleInterest(value)}
-                  className={
-                    "rounded-full border px-4 py-2 text-xs font-medium transition " +
-                    (active
+                  className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+                    active
                       ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300")
-                  }
+                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300"
+                  }`}
+                  aria-pressed={active}
                 >
                   {value}
                 </button>

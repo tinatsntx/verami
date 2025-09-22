@@ -11,31 +11,14 @@ import {
   conciergeIntakeCompleteSchema,
   conciergeIntakeReplySchema,
   conciergeIntakeStartSchema,
-  intakeDraftPersistSchema,
-  intakeDraftQuerySchema,
 } from "@duet/shared";
 
 export const router = Router();
 
-// In-memory store for transient chat sessions (user/assistant pairs only)
 type ChatMsg = { role: "user" | "assistant"; content: string };
 const SESSIONS = new Map<string, { messages: ChatMsg[]; name?: string }>();
-const DRAFTS = new Map<string, { draft: unknown; updatedAt: string }>();
 
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
-
-router.post("/intake/draft", validate(intakeDraftPersistSchema), async (req, res) => {
-  const { email, draft } = req.body;
-  const updatedAt = new Date().toISOString();
-  DRAFTS.set(email.toLowerCase(), { draft, updatedAt });
-  res.json({ ok: true, updatedAt });
-});
-
-router.get("/intake/draft", validate(intakeDraftQuerySchema, "query"), async (req, res) => {
-  const email = String((req.query as { email: string }).email).toLowerCase();
-  const record = DRAFTS.get(email);
-  res.json({ ok: true, draft: record?.draft ?? null, updatedAt: record?.updatedAt ?? null });
-});
 
 router.post(
   "/intake/start",

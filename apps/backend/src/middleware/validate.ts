@@ -13,6 +13,7 @@ export function validate(schema: ZodSchema, target: ValidatorTarget = "body") {
         error: "validation_error",
         issues: result.error.issues.map((issue) => ({
           path: issue.path,
+          field: issue.path.join("."),
           message: issue.message,
           code: issue.code,
         })),
@@ -20,8 +21,7 @@ export function validate(schema: ZodSchema, target: ValidatorTarget = "body") {
       return;
     }
 
-    // Assign parsed data back for downstream handlers
-    (req as any)[target] = result.data;
+    (req as unknown as Record<string, unknown>)[target] = result.data;
     next();
   };
 }

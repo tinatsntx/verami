@@ -16,11 +16,12 @@ export function AccountStep() {
     loadingDraft,
     saving,
     validationErrors,
+    fieldErrors,
     loadDraft,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
-  const canContinue = Boolean(draft.account.email && draft.account.otpConsent);
+  const canContinue = Boolean((draft.account.email ?? '').trim() && draft.account.otpConsent);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -45,12 +46,18 @@ export function AccountStep() {
             name="email"
             type="email"
             autoComplete="email"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-            value={draft.account.email}
+            aria-invalid={fieldErrors["account.email"] ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["account.email"] ? "border-red-500" : "border-slate-300"}`}
+            value={draft.account.email ?? ""}
             onChange={(event) => updateDraft("account", { email: event.target.value })}
             onBlur={(event) => loadDraft(event.target.value)}
           />
-          <p className="text-xs text-slate-500">We’ll send a one-time code to confirm you own this inbox.</p>
+          <p className="text-xs text-slate-500">We'll send a one-time code to confirm you own this inbox.</p>
+          {fieldErrors["account.email"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["account.email"]}
+            </p>
+          )}
         </div>
         <div className="space-y-1">
           <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
@@ -61,21 +68,33 @@ export function AccountStep() {
             name="phone"
             type="tel"
             autoComplete="tel"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            aria-invalid={fieldErrors["account.phone"] ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["account.phone"] ? "border-red-500" : "border-slate-300"}`}
             value={draft.account.phone ?? ""}
             onChange={(event) => updateDraft("account", { phone: event.target.value })}
           />
-          <p className="text-xs text-slate-500">Optional: share if you’d like SMS updates or concierge outreach.</p>
+          <p className="text-xs text-slate-500">Optional: share if you'd like SMS updates or concierge outreach.</p>
+          {fieldErrors["account.phone"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["account.phone"]}
+            </p>
+          )}
         </div>
         <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           <input
             type="checkbox"
-            className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            checked={draft.account.otpConsent}
+            aria-invalid={fieldErrors["account.otpConsent"] ? "true" : undefined}
+            className={`mt-1 h-5 w-5 rounded border ${fieldErrors["account.otpConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+            checked={Boolean(draft.account.otpConsent)}
             onChange={(event) => updateDraft("account", { otpConsent: event.target.checked })}
           />
           <span>I consent to Duet sending one-time passcodes to verify this contact information.</span>
         </label>
+        {fieldErrors["account.otpConsent"] && (
+          <p className="text-sm text-red-600" role="alert">
+            {fieldErrors["account.otpConsent"]}
+          </p>
+        )}
       </fieldset>
 
       {validationErrors.account && (
@@ -83,7 +102,7 @@ export function AccountStep() {
           {validationErrors.account}
         </p>
       )}
-      {loadingDraft && <p className="text-sm text-slate-500">Loading any saved details…</p>}
+      {loadingDraft && <p className="text-sm text-slate-500">Loading any saved details.</p>}
 
       <WizardNavigation
         onNext={() => undefined}

@@ -33,11 +33,12 @@ export function LocationAvailabilityStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "location");
   const previous = INTAKE_STEPS[currentIndex - 1];
   const next = INTAKE_STEPS[currentIndex + 1];
-  const canContinue = Boolean(draft.location.city.trim() && draft.location.availability.timezone);
+  const canContinue = Boolean((draft.location.city ?? '').trim() && draft.location.availability?.timezone);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -49,7 +50,7 @@ export function LocationAvailabilityStep() {
   };
 
   const toggleAvailability = (value: string) => {
-    const current = draft.location.availability.typicalWeek;
+    const current = draft.location.availability?.typicalWeek ?? [];
     const exists = current.includes(value);
     const updated = exists ? current.filter((item) => item !== value) : [...current, value];
     updateDraft("location", {
@@ -72,10 +73,16 @@ export function LocationAvailabilityStep() {
             required
             id="city"
             name="city"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-            value={draft.location.city}
+            aria-invalid={fieldErrors["location.city"] ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.city"] ? "border-red-500" : "border-slate-300"}`}
+            value={draft.location.city ?? ""}
             onChange={(event) => updateDraft("location", { city: event.target.value })}
           />
+          {fieldErrors["location.city"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["location.city"]}
+            </p>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -87,8 +94,9 @@ export function LocationAvailabilityStep() {
               required
               id="timezone"
               name="timezone"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              value={draft.location.availability.timezone}
+              aria-invalid={fieldErrors["location.availability.timezone"] ? "true" : undefined}
+              className={`w-full rounded-md border px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.availability.timezone"] ? "border-red-500" : "border-slate-300"}`}
+              value={draft.location.availability?.timezone ?? ""}
               onChange={(event) =>
                 updateDraft("location", {
                   availability: {
@@ -107,6 +115,11 @@ export function LocationAvailabilityStep() {
                 </option>
               ))}
             </select>
+            {fieldErrors["location.availability.timezone"] && (
+              <p className="text-sm text-red-600" role="alert">
+                {fieldErrors["location.availability.timezone"]}
+              </p>
+            )}
           </div>
           <div className="space-y-1">
             <label htmlFor="budget" className="block text-sm font-medium text-slate-700">
@@ -116,15 +129,16 @@ export function LocationAvailabilityStep() {
               id="budget"
               name="budget"
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              value={draft.location.availability.budget}
-              onChange={(event) =>
+              value={draft.location.availability?.budget ?? ""}
+              onChange={(event) => {
+                const raw = event.target.value as "$" | "$" | "$$" | "$$" | "";
                 updateDraft("location", {
                   availability: {
-                    ...draft.location.availability,
-                    budget: event.target.value as (typeof draft.location.availability.budget),
+                    ...(draft.location.availability ?? {}),
+                    budget: raw === "" ? undefined : raw,
                   },
-                })
-              }
+                });
+              }}
             >
               <option value="">Select range</option>
               <option value="$">$ - Coffee walk</option>
@@ -139,18 +153,18 @@ export function LocationAvailabilityStep() {
           <span className="block text-sm font-medium text-slate-700">When do first meetings usually work?</span>
           <div className="flex flex-wrap gap-2">
             {AVAILABILITY_PRESETS.map((preset) => {
-              const active = draft.location.availability.typicalWeek.includes(preset);
+              const active = (draft.location.availability?.typicalWeek ?? []).includes(preset);
               return (
                 <button
                   type="button"
                   key={preset}
                   onClick={() => toggleAvailability(preset)}
-                  className={
-                    "rounded-full border px-4 py-2 text-xs font-medium transition " +
-                    (active
+                  className={`rounded-full border px-4 py-2 text-xs font-medium transition ${
+                    active
                       ? "border-brand-600 bg-brand-600 text-white"
-                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300")
-                  }
+                      : "border-slate-300 bg-white text-slate-600 hover:border-brand-300"
+                  }`}
+                  aria-pressed={active}
                 >
                   {preset}
                 </button>
@@ -169,12 +183,19 @@ export function LocationAvailabilityStep() {
             type="number"
             min={0}
             max={500}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.willingToTravelKm"] ? "border-red-500" : "border-slate-300"}`}
             value={draft.location.willingToTravelKm ?? ""}
             onChange={(event) =>
-              updateDraft("location", { willingToTravelKm: event.target.value ? Number(event.target.value) : null })
+              updateDraft("location", {
+                willingToTravelKm: event.target.value ? Number(event.target.value) : undefined,
+              })
             }
           />
+          {fieldErrors["location.willingToTravelKm"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["location.willingToTravelKm"]}
+            </p>
+          )}
         </div>
       </fieldset>
 
@@ -196,3 +217,4 @@ export function LocationAvailabilityStep() {
     </form>
   );
 }
+

@@ -15,10 +15,12 @@ export function MediaStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "media");
   const previous = INTAKE_STEPS[currentIndex - 1];
   const next = INTAKE_STEPS[currentIndex + 1];
+  const photoError = fieldErrors["media.photos"] ?? Object.entries(fieldErrors).find(([key]) => key.startsWith("media.photos."))?.[1];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -30,13 +32,13 @@ export function MediaStep() {
   };
 
   const removePhoto = (index: number) => {
-    const nextPhotos = draft.media.photos.filter((_, idx) => idx !== index);
+    const nextPhotos = (draft.media.photos ?? []).filter((_, idx) => idx !== index);
     updateDraft("media", { photos: nextPhotos });
   };
 
   const addPhoto = (value: string) => {
     if (!value.trim()) return;
-    updateDraft("media", { photos: [...draft.media.photos, value.trim()] });
+    updateDraft("media", { photos: [...(draft.media.photos ?? []), value.trim()] });
   };
 
   return (
@@ -54,8 +56,8 @@ export function MediaStep() {
               name="photoUrl"
               type="url"
               placeholder="https://..."
-              className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              aria-describedby="photo-help"
+              aria-invalid={photoError ? "true" : undefined}
+              className={`flex-1 rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${photoError ? "border-red-500" : "border-slate-300"}`}
             />
             <button
               type="button"
@@ -70,11 +72,14 @@ export function MediaStep() {
               Add
             </button>
           </div>
-          <p id="photo-help" className="text-xs text-slate-500">
-            Drag-and-drop coming soon. For now share a private link (Google Drive, Dropbox, etc.).
-          </p>
+          <p className="text-xs text-slate-500">Drag-and-drop coming soon. For now share a private link (Google Drive, Dropbox, etc.).</p>
+          {photoError && (
+            <p className="text-sm text-red-600" role="alert">
+              {photoError}
+            </p>
+          )}
           <ul className="space-y-2">
-            {draft.media.photos.map((photo, index) => (
+            {(draft.media.photos ?? []).map((photo, index) => (
               <li key={photo} className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm">
                 <span className="truncate text-slate-600" title={photo}>
                   {photo}
@@ -88,9 +93,7 @@ export function MediaStep() {
                 </button>
               </li>
             ))}
-            {!draft.media.photos.length && (
-              <li className="text-sm text-slate-500">No media added yet.</li>
-            )}
+            {!(draft.media.photos ?? []).length && <li className="text-sm text-slate-500">No media added yet.</li>}
           </ul>
         </div>
 
@@ -98,10 +101,10 @@ export function MediaStep() {
           <input
             type="checkbox"
             className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            checked={draft.media.selfieVerified}
+            checked={Boolean(draft.media.selfieVerified)}
             onChange={(event) => updateDraft("media", { selfieVerified: event.target.checked })}
           />
-          <span>I’m open to a quick selfie video check if a match requests it (never stored).</span>
+          <span>I'm open to a quick selfie video check if a match requests it (never stored).</span>
         </label>
       </fieldset>
 

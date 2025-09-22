@@ -86,3 +86,12 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 
 ---
 Starter scaffold originally generated 2025-08-08. This iteration adds typed env management, validation middleware, deterministic matching, OTP/verification endpoints, and the new web intake wizard.
+## Verification (mock)
+
+```bash
+curl -X POST http://127.0.0.1:4000/v1/verification/document/start \\
+  -H "Content-Type: application/json" \\
+  -d '{"email":"test@example.com","documentType":"drivers_license"}'
+
+curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
+```

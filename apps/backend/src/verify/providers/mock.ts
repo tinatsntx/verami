@@ -1,30 +1,46 @@
-export type VerificationInput = {
-  userId: string;
-  email: string;
-  documentType: "id_card" | "passport" | "driver_license";
+import type { VerificationDocumentType } from "../../schemas/verification";
+
+type StoredStatus = {
+  status: "pending" | "verified" | "failed";
+  redaction?: { docType: boolean; number: boolean };
+  updatedAt: string;
 };
 
-export type VerificationResult = {
-  status: "approved" | "needs_review" | "rejected";
-  reference: string;
-  redactedUrl?: string;
-  notes?: string;
+type StartResult = { ok: true; started: true };
+
+type Provider = {
+  start: (email: string, documentType: VerificationDocumentType) => Promise<StartResult>;
+  getStatus: (email: string) => Promise<StoredStatus | null>;
 };
 
-export interface VerificationProvider {
-  startCheck(input: VerificationInput): Promise<VerificationResult>;
-}
+const statuses = new Map<string, StoredStatus>();
 
-export class MockVerificationProvider implements VerificationProvider {
-  async startCheck(input: VerificationInput): Promise<VerificationResult> {
-    const hash = Math.random();
-    const status = hash > 0.1 ? "approved" : "needs_review";
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    return {
-      status,
-      reference: `mock-${Date.now()}`,
-      redactedUrl: status === "approved" ? `https://example.com/redacted/${input.userId}` : undefined,
-      notes: status === "needs_review" ? "Mock provider suggests concierge follow-up." : undefined,
+const mockProvider: Provider = {
+  async start(email, _documentType) {
+    const key = email.toLowerCase();
+    const pending: StoredStatus = { status: "pending", updatedAt: new Date().toISOString() };
+    statuses.set(key, pending);
+
+    await delay(1000);
+
+    const verified: StoredStatus = {
+      status: "verified",
+      redaction: { docType: true, number: true },
+      updatedAt: new Date().toISOString(),
     };
-  }
-}
+    statuses.set(key, verified);
+
+    return { ok: true, started: true };
+  },
+
+  async getStatus(email) {
+    const key = email.toLowerCase();
+    return statuses.get(key) ?? null;
+  },
+};
+
+export type { StoredStatus };
+export { mockProvider };
+

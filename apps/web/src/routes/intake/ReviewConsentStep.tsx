@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { SubmitErrorState } from "./SubmitErrorState";
+import { SubmitSuccessState } from "./SubmitSuccessState";
 import { INTAKE_STEPS } from "./IntakeLayout";
 
 export function ReviewConsentStep() {
@@ -15,39 +17,45 @@ export function ReviewConsentStep() {
     saveDraft,
     saving,
     validationErrors,
+    fieldErrors,
+    submitDraft,
+    submitStatus,
+    submitResult,
+    submitError,
   } = useIntakeWizard();
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "review");
   const previous = INTAKE_STEPS[currentIndex - 1];
-  const canSubmit = draft.review.consentToMatchmaking && draft.review.consentToVerification;
+  const canSubmit = Boolean(draft.review.matchmakingConsent && draft.review.verificationConsent);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("review")) return;
-    if (!canSubmit) return;
-    console.info("Submitting intake", draft);
-    // TODO: call /v1/concierge/intake completion endpoint once deterministic snapshot is ready
+    await submitDraft();
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      {submitStatus === "success" && submitResult && <SubmitSuccessState submittedAt={submitResult.submittedAt} />}
+      {submitStatus === "error" && submitError && <SubmitErrorState message={submitError} />}
+
       <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
         <h2 className="text-lg font-semibold text-slate-900">Quick review</h2>
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">Name</dt>
-            <dd className="text-sm text-slate-800">{draft.basics.displayName || "—"}</dd>
+            <dd className="text-sm text-slate-800">{draft.basics.displayName || "-"}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">Intent</dt>
-            <dd className="text-sm capitalize text-slate-800">{draft.basics.relationshipIntent || "—"}</dd>
+            <dd className="text-sm capitalize text-slate-800">{draft.basics.relationshipIntent || "-"}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">City</dt>
-            <dd className="text-sm text-slate-800">{draft.location.city || "—"}</dd>
+            <dd className="text-sm text-slate-800">{draft.location.city || "-"}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">Values focus</dt>
-            <dd className="text-sm text-slate-800">{draft.preferences.values.join(", ") || "—"}</dd>
+            <dd className="text-sm text-slate-800">{(draft.preferences.values ?? []).join(", ") || "-"}</dd>
           </div>
         </dl>
         <button
@@ -69,21 +77,33 @@ export function ReviewConsentStep() {
         <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
           <input
             type="checkbox"
-            className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            checked={draft.review.consentToMatchmaking}
-            onChange={(event) => updateDraft("review", { consentToMatchmaking: event.target.checked })}
+            aria-invalid={fieldErrors["review.matchmakingConsent"] ? "true" : undefined}
+            className={`mt-1 h-5 w-5 rounded border ${fieldErrors["review.matchmakingConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+            checked={Boolean(draft.review.matchmakingConsent)}
+            onChange={(event) => updateDraft("review", { matchmakingConsent: event.target.checked })}
           />
           <span>I consent to Duet using this information to surface matches and share a short intro with prospects.</span>
         </label>
+        {fieldErrors["review.matchmakingConsent"] && (
+          <p className="text-sm text-red-600" role="alert">
+            {fieldErrors["review.matchmakingConsent"]}
+          </p>
+        )}
         <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
           <input
             type="checkbox"
-            className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            checked={draft.review.consentToVerification}
-            onChange={(event) => updateDraft("review", { consentToVerification: event.target.checked })}
+            aria-invalid={fieldErrors["review.verificationConsent"] ? "true" : undefined}
+            className={`mt-1 h-5 w-5 rounded border ${fieldErrors["review.verificationConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+            checked={Boolean(draft.review.verificationConsent)}
+            onChange={(event) => updateDraft("review", { verificationConsent: event.target.checked })}
           />
-          <span>I consent to optional identity checks (selfie/video) through Duet’s verification partners.</span>
+          <span>I consent to optional identity checks (selfie/video) through Duet's verification partners.</span>
         </label>
+        {fieldErrors["review.verificationConsent"] && (
+          <p className="text-sm text-red-600" role="alert">
+            {fieldErrors["review.verificationConsent"]}
+          </p>
+        )}
         <div className="space-y-1">
           <label htmlFor="notes" className="block text-sm font-medium text-slate-700">
             Anything else you want your matchmaker to know?
@@ -92,10 +112,16 @@ export function ReviewConsentStep() {
             id="notes"
             name="notes"
             rows={4}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            aria-invalid={fieldErrors["review.notesForMatchmaker"] ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["review.notesForMatchmaker"] ? "border-red-500" : "border-slate-300"}`}
             value={draft.review.notesForMatchmaker ?? ""}
             onChange={(event) => updateDraft("review", { notesForMatchmaker: event.target.value })}
           />
+          {fieldErrors["review.notesForMatchmaker"] && (
+            <p className="text-sm text-red-600" role="alert">
+              {fieldErrors["review.notesForMatchmaker"]}
+            </p>
+          )}
         </div>
       </fieldset>
 
@@ -109,10 +135,10 @@ export function ReviewConsentStep() {
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
-        nextLabel="Submit intake"
+        nextLabel={submitStatus === "submitting" ? "Submitting" : "Submit intake"}
         onSave={saveDraft}
         saving={saving}
-        disableNext={!canSubmit}
+        disableNext={!canSubmit || submitStatus === "submitting"}
       />
     </form>
   );
