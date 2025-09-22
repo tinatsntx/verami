@@ -10,10 +10,10 @@ import {
 } from "../match/matchingEngine";
 
 const apiKey = process.env.OPENAI_API_KEY;
+const shouldUseStub = process.env.NODE_ENV === "test" || !apiKey;
 
-export const openai = apiKey
-  ? new OpenAI({ apiKey })
-  : ({
+export const openai = shouldUseStub
+  ? ({
       chat: {
         completions: {
           async create() {
@@ -29,7 +29,8 @@ export const openai = apiKey
           },
         },
       },
-    } as unknown as OpenAI);
+    } as unknown as OpenAI)
+  : new OpenAI({ apiKey: apiKey! });
 
 const INTAKE_SYSTEM = [
   "You are Duet Concierge (intake) for a values-first dating app.",

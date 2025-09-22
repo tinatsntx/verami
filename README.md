@@ -61,6 +61,19 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 | `npm run db:migrate` | Reserved for Prisma migrations (currently TODO) |
 | `npm run db:seed` | Reserved for deterministic seed data (currently TODO) |
 
+### Tests
+Install Playwright browsers once (required for the E2E suite):
+```bash
+npx playwright install --with-deps
+```
+Run the backend API suite:
+```bash
+npm run test:api
+```
+Run the Playwright E2E suite:
+```bash
+npm run test:e2e
+```
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
@@ -95,3 +108,4 @@ curl -X POST http://127.0.0.1:4000/v1/verification/document/start \\
 
 curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 ```
+

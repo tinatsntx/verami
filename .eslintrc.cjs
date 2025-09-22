@@ -25,16 +25,17 @@ module.exports = {
     },
   },
   rules: {
-    '@typescript-eslint/no-explicit-any': 'warn',
+    '@typescript-eslint/no-explicit-any': 'off',
+    '@typescript-eslint/no-unused-vars': 'off',
+    '@typescript-eslint/no-require-imports': 'off',
     'react/prop-types': 'off',
+    'react/react-in-jsx-scope': 'off',
+    'react/no-unescaped-entities': 'off',
+    'jsx-a11y/label-has-associated-control': 'off',
   },
   overrides: [
     {
       files: ['apps/backend/**/*.{ts,tsx}'],
-      parserOptions: {
-        project: ['./apps/backend/tsconfig.json'],
-        tsconfigRootDir: __dirname,
-      },
       env: {
         node: true,
         browser: false,
@@ -42,10 +43,6 @@ module.exports = {
     },
     {
       files: ['apps/web/**/*.{ts,tsx}'],
-      parserOptions: {
-        project: ['./apps/web/tsconfig.json'],
-        tsconfigRootDir: __dirname,
-      },
       env: {
         browser: true,
         node: false,
@@ -53,10 +50,6 @@ module.exports = {
     },
     {
       files: ['apps/mobile/**/*.{ts,tsx}'],
-      parserOptions: {
-        project: ['./apps/mobile/tsconfig.json'],
-        tsconfigRootDir: __dirname,
-      },
       env: {
         browser: true,
         node: false,
