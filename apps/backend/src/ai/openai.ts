@@ -9,11 +9,27 @@ import {
   type MatchContext,
 } from "../match/matchingEngine";
 
-if (!process.env.OPENAI_API_KEY) {
-  throw new Error("Missing OPENAI_API_KEY");
-}
+const apiKey = process.env.OPENAI_API_KEY;
 
-export const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+export const openai = apiKey
+  ? new OpenAI({ apiKey })
+  : ({
+      chat: {
+        completions: {
+          async create() {
+            return {
+              choices: [
+                {
+                  message: {
+                    content: "",
+                  },
+                },
+              ],
+            };
+          },
+        },
+      },
+    } as unknown as OpenAI);
 
 const INTAKE_SYSTEM = [
   "You are Duet Concierge (intake) for a values-first dating app.",

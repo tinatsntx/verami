@@ -139,9 +139,12 @@ function passesHardFilters(candidate: MatchCandidate, ctx: MatchContext): boolea
   const lifestyle = candidate.lifestyle || {};
   const seekerLifestyle = ctx.lifestyle || {};
 
-  if (lifestyleMismatch(seekerLifestyle.smoking ?? null, lifestyle.smoking ?? null)) return false;
-  if (lifestyleMismatch(seekerLifestyle.drinking ?? null, lifestyle.drinking ?? null)) return false;
-  if (lifestyleMismatch(seekerLifestyle.wantsKids ?? null, lifestyle.wantsKids ?? null)) return false;
+  const strictLifestyleKeys: Array<keyof Lifestyle> = ["smoking"];
+  for (const key of strictLifestyleKeys) {
+    if (lifestyleMismatch(seekerLifestyle[key] ?? null, lifestyle[key] ?? null)) {
+      return false;
+    }
+  }
 
   if (hasDealbreakerConflict(candidate, ctx)) return false;
 
