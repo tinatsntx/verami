@@ -18,7 +18,8 @@
                     "db:push":  "prisma db push",
                     "db:seed":  "tsx prisma/seed.ts",
                     "build":  "npm run prisma:generate \u0026\u0026 tsc -p tsconfig.json",
-                    "start":  "node dist/server.js"
+                    "start":  "node dist/server.js",
+                    "prebuild":  "npm --prefix ../../packages/config run build"
                 },
     "dependencies":  {
                          "stripe":  "^14.23.0",
