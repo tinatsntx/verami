@@ -48,7 +48,7 @@ export function createApp(): Express {
   };
 
   app.set("trust proxy", 1);
-  app.use((req, res, next) => {
+  app.use((_req, res, next) => {
     res.setHeader("Vary", "Origin");
     next();
   });
