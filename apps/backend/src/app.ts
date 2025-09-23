@@ -21,20 +21,16 @@ export function createApp(): Express {
   const app = express();
   const nodeEnv = process.env.NODE_ENV;
   const isProduction = nodeEnv === "production";
-  const isCsrfEnabled = process.env.ENABLE_CSRF === "true" || isProduction;
-  const frontendOrigins = (process.env.FRONTEND_ORIGIN ?? "")
+  const enableCsrf = process.env.ENABLE_CSRF === "true" || isProduction;
+
+  const rawOrigins = process.env.FRONTEND_ORIGIN ?? "";
+  const allowedOrigins = rawOrigins
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
-  const corsOrigins = frontendOrigins.length ? frontendOrigins : false;
   const corsOptions: cors.CorsOptions = {
     origin(origin, callback) {
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-
-      if (corsOrigins && corsOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
         return;
       }
@@ -44,7 +40,7 @@ export function createApp(): Express {
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "X-CSRF-Token", "Authorization"],
-    exposedHeaders: [],
+    optionsSuccessStatus: 204,
   };
 
   app.set("trust proxy", 1);
@@ -63,13 +59,13 @@ export function createApp(): Express {
 
   app.use(cookieParser() as any);
 
-  if (isCsrfEnabled) {
+  if (enableCsrf) {
     const csrfProtection = csurf({
       cookie: {
         httpOnly: true,
         // SameSite "none" required for cross-site XHR with credentials.
         sameSite: "none",
-        secure: isProduction,
+        secure: true,
       },
     });
 

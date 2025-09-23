@@ -137,3 +137,9 @@ curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 - STATIC SITE env: VITE_API_BASE_URL=https://<your-api>.onrender.com
 - Preflight must succeed because Access-Control-Allow-Origin is NOT '*' when credentials are used
 - /v1/csrf-token exists even when CSRF is disabled (returns null)
+
+## Cross-site CORS & CSRF
+- BACKEND: FRONTEND_ORIGIN must match the exact static-site URL (no trailing slash). Credentials require a non-wildcard CORS origin.
+- CSRF cookie uses SameSite=None and Secure to allow cross-site requests.
+- STATIC SITE: set VITE_API_BASE_URL to the deployed API URL.
+
