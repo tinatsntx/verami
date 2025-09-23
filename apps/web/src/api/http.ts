@@ -33,17 +33,27 @@ async function ensureCsrfToken(): Promise<string> {
 
   if (!csrfPromise) {
     csrfPromise = (async () => {
-      const response = await fetchWithCredentials(`${API}/v1/csrf-token`);
-      if (!response.ok) {
-        if (response.status === 404) {
-          cachedCsrfToken = "";
-          return cachedCsrfToken;
+      try {
+        const response = await fetchWithCredentials(`${API}/v1/csrf-token`);
+        if (!response.ok) {
+          if (response.status === 404) {
+            cachedCsrfToken = "";
+            return cachedCsrfToken;
+          }
+          throw new HttpError(response);
         }
-        throw new HttpError(response);
+        const payload = (await response.json()) as { csrfToken?: string | null };
+        const tokenFromPayload = payload?.csrfToken;
+        cachedCsrfToken =
+          typeof tokenFromPayload === "string" && tokenFromPayload ? tokenFromPayload : "";
+        return cachedCsrfToken;
+      } catch (error) {
+        if (error instanceof HttpError) {
+          throw error;
+        }
+        cachedCsrfToken = "";
+        return cachedCsrfToken;
       }
-      const payload = (await response.json()) as { csrfToken?: string };
-      cachedCsrfToken = typeof payload?.csrfToken === "string" ? payload.csrfToken : "";
-      return cachedCsrfToken;
     })().finally(() => {
       csrfPromise = null;
     });

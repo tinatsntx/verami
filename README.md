@@ -131,3 +131,9 @@ curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 - Set `FRONTEND_ORIGIN=https://<your-static-site>.onrender.com` so the backend accepts browser requests from the static domain.
 - CSRF protection is active when `ENABLE_CSRF=true` or `NODE_ENV=production`.
 - The frontend fetches `/v1/csrf-token` and includes the `X-CSRF-Token` header automatically for unsafe requests.
+
+## CORS & CSRF in production
+- BACKEND env: FRONTEND_ORIGIN (exact static URL, no trailing slash), ENABLE_CSRF=true
+- STATIC SITE env: VITE_API_BASE_URL=https://<your-api>.onrender.com
+- Preflight must succeed because Access-Control-Allow-Origin is NOT '*' when credentials are used
+- /v1/csrf-token exists even when CSRF is disabled (returns null)

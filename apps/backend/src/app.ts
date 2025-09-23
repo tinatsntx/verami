@@ -15,31 +15,47 @@ import { router as verification } from "./routes/verification";
 import { router as stakes } from "./routes/stakes";
 import { router as feedback } from "./routes/feedback";
 
-type CsrfRequest = Request & { csrfToken: () => string };
+type CsrfRequest = Request & { csrfToken?: () => string };
 
 export function createApp(): Express {
   const app = express();
   const nodeEnv = process.env.NODE_ENV;
   const isProduction = nodeEnv === "production";
   const isCsrfEnabled = process.env.ENABLE_CSRF === "true" || isProduction;
-  const corsOrigin = process.env.FRONTEND_ORIGIN;
+  const frontendOrigins = (process.env.FRONTEND_ORIGIN ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const corsOrigins = frontendOrigins.length ? frontendOrigins : false;
+  const corsOptions: cors.CorsOptions = {
+    origin(origin, callback) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
 
-  app.use(
-    cors({
-      origin: corsOrigin,
-      credentials: true,
-    }),
-  );
-  app.options(
-    "*",
-    cors({
-      origin: corsOrigin,
-      credentials: true,
-    }),
-  );
+      if (corsOrigins && corsOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("CORS"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Token", "Authorization"],
+    exposedHeaders: [],
+  };
+
+  app.set("trust proxy", 1);
+  app.use((req, res, next) => {
+    res.setHeader("Vary", "Origin");
+    next();
+  });
+  app.use(cors(corsOptions));
+  app.options("*", cors(corsOptions));
 
   if (isProduction) {
-    app.set("trust proxy", 1);
     app.use(helmet());
   }
 
@@ -57,12 +73,21 @@ export function createApp(): Express {
     });
 
     app.use(csrfProtection as any);
-
-    app.get("/v1/csrf-token", (req: Request, res: Response) => {
-      const token = (req as CsrfRequest).csrfToken();
-      res.json({ ok: true, csrfToken: token });
-    });
   }
+
+  app.get("/v1/csrf-token", (req: Request, res: Response) => {
+    const csrfRequest = req as CsrfRequest;
+    const token =
+      typeof csrfRequest.csrfToken === "function"
+        ? csrfRequest.csrfToken()
+        : null;
+
+    res.json({
+      ok: true,
+      csrfToken: token,
+      csrfEnabled: typeof csrfRequest.csrfToken === "function",
+    });
+  });
 
   app.use("/health", health);
   app.use("/v1/auth", auth);
