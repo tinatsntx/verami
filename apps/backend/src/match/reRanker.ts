@@ -149,7 +149,7 @@ function extractJson(content: string): PersonaRerankResult | null {
           conflicts: sanitizeStringList(item.conflicts, 5),
         };
       })
-      .filter((item) => item.id.length > 0);
+      .filter((item: PersonaRerankItem) => item.id.length > 0);
 
     const narrative = typeof (parsed as any).narrative === "string" ? (parsed as any).narrative.trim() : undefined;
 
