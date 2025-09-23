@@ -20,6 +20,7 @@ model User {
   profile                 Profile?
   valuesMap               ValuesMap?
   preferences             Preferences?
+  profileEmbedding        ProfileEmbedding?
   matchesInitiated        Match[]      @relation("MatchA")
   matchesReceived         Match[]      @relation("MatchB")
   reportsFiled            Report[]     @relation("ReportReporter")
