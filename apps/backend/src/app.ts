@@ -67,7 +67,8 @@ export function createApp(): Express {
     const csrfProtection = csurf({
       cookie: {
         httpOnly: true,
-        sameSite: "lax",
+        // SameSite "none" required for cross-site XHR with credentials.
+        sameSite: "none",
         secure: isProduction,
       },
     });
