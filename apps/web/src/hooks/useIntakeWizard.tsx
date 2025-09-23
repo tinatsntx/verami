@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 
 import { ZodError, type ZodIssue } from "zod";
 
+import { getJSON, postJSON, HttpError } from "../api/http";
+
 import {
   buildSubmitPayload,
   createEmptyDraft,
@@ -33,7 +35,6 @@ export type IntakeWizardContextValue = {
   validateSection: (section: keyof IntakeDraft) => boolean;
 };
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
 const SECTION_KEYS = Object.keys(intakeSectionSchemas) as Array<keyof IntakeDraft>;
 const SECTION_SET = new Set(SECTION_KEYS);
 
@@ -103,16 +104,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setSaving(true);
     try {
       const payload = pruneDraftForSave(draft);
-      const response = await fetch(`${API_URL}/v1/intake/save-draft`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, draft: payload }),
-      });
-
-      if (!response.ok) {
-        await handleErrorResponse(response, "account");
-        return;
-      }
+      await postJSON("/v1/intake/save-draft", { email, draft: payload });
 
       clearIssues(["account"]);
       setValidationErrors((prev) => {
@@ -121,8 +113,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         return next;
       });
     } catch (error) {
-      console.error("save draft error", error);
-      setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
+      if (error instanceof HttpError) {
+        await handleErrorResponse(error.response, "account");
+      } else {
+        console.error("save draft error", error);
+        setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
+      }
     } finally {
       setSaving(false);
     }
@@ -134,17 +130,18 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
 
     setLoadingDraft(true);
     try {
-      const response = await fetch(`${API_URL}/v1/intake/draft?email=${encodeURIComponent(normalized)}`);
-      if (!response.ok) {
-        return;
-      }
-      const payload = await response.json();
+      const payload = await getJSON<{ draft?: IntakeDraft }>(
+        `/v1/intake/draft?email=${encodeURIComponent(normalized)}`,
+      );
       if (payload?.draft) {
         const parsed = intakeDraftSchema.parse(payload.draft);
         setDraft(mergeWithDefaults(parsed));
         setLastLoadedEmail(normalized);
       }
     } catch (error) {
+      if (error instanceof HttpError && error.response.status === 404) {
+        return;
+      }
       console.error("load draft error", error);
     } finally {
       setLoadingDraft(false);
@@ -156,21 +153,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setSubmitError(null);
     try {
       const payload = buildSubmitPayload(draft);
-      const response = await fetch(`${API_URL}/v1/intake/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (!response.ok) {
-        await handleErrorResponse(response);
-        setSubmitStatus("error");
-        setSubmitError("We could not submit your intake yet. Please review the highlighted fields.");
-        return;
-      }
-
-      const data = await response.json();
-      const submission = data.submission as IntakeSubmitInput;
+      const data = await postJSON<{ submittedAt: string; submission: IntakeSubmitInput }>(
+        "/v1/intake/submit",
+        payload,
+      );
+      const submission = data.submission;
       const normalizedEmail = submission.account.email.trim();
       clearIssues(SECTION_KEYS);
       setSubmitResult({ submittedAt: data.submittedAt, submission });
@@ -189,6 +176,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         recordIssues("review", error.issues.map(normalizeIssue));
         setSubmitStatus("error");
         setSubmitError("Please resolve the highlighted fields.");
+        return;
+      }
+      if (error instanceof HttpError) {
+        await handleErrorResponse(error.response);
+        setSubmitStatus("error");
+        setSubmitError("We could not submit your intake yet. Please review the highlighted fields.");
         return;
       }
       console.error("submit intake error", error);

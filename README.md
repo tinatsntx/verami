@@ -126,3 +126,8 @@ curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
   - `npm run strict:off` (returns to soft scoring only)
 - Seeding:
   - `npm run seed:candidates` (dev-only; guarded by NODE_ENV !== 'production' and SEED_CANDIDATES=true)
+
+## CORS & CSRF
+- Set `FRONTEND_ORIGIN=https://<your-static-site>.onrender.com` so the backend accepts browser requests from the static domain.
+- CSRF protection is active when `ENABLE_CSRF=true` or `NODE_ENV=production`.
+- The frontend fetches `/v1/csrf-token` and includes the `X-CSRF-Token` header automatically for unsafe requests.

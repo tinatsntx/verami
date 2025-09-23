@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import csurf from "csurf";
+import cors from "cors";
 
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { router as health } from "./routes/health";
@@ -21,6 +22,21 @@ export function createApp(): Express {
   const nodeEnv = process.env.NODE_ENV;
   const isProduction = nodeEnv === "production";
   const isCsrfEnabled = process.env.ENABLE_CSRF === "true" || isProduction;
+  const corsOrigin = process.env.FRONTEND_ORIGIN;
+
+  app.use(
+    cors({
+      origin: corsOrigin,
+      credentials: true,
+    }),
+  );
+  app.options(
+    "*",
+    cors({
+      origin: corsOrigin,
+      credentials: true,
+    }),
+  );
 
   if (isProduction) {
     app.set("trust proxy", 1);
