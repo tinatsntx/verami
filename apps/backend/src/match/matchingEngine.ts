@@ -56,6 +56,7 @@ export type MatchAnalysis = {
   candidate: MatchCandidate;
   score: number;
   features: MatchFeatures;
+  breakdown: DeterministicScoreBreakdown;
 };
 
 export type MatchScore = {
@@ -63,6 +64,13 @@ export type MatchScore = {
   score: number;
   reasons: string[];
   conflicts: string[];
+};
+
+export type DeterministicScoreBreakdown = {
+  interestRatio: number;
+  availabilityRatio: number;
+  lifestyleAffinity: number;
+  distanceKm: number | null;
 };
 
 const WEIGHTS = {
@@ -209,7 +217,17 @@ function calculateScore(
   return clamped;
 }
 
-export function evaluateCandidate(candidate: MatchCandidate, ctx: MatchContext): MatchAnalysis | null {
+type CandidateMetrics = {
+  interestOverlap: string[];
+  availabilityOverlap: string[];
+  lifestyleSummary: ReturnType<typeof computeLifestyleAlignment>;
+  interestRatio: number;
+  availabilityRatio: number;
+  lifestyleAffinity: number;
+  distanceKm: number | null;
+};
+
+function computeCandidateMetrics(candidate: MatchCandidate, ctx: MatchContext): CandidateMetrics | null {
   if (!passesHardFilters(candidate, ctx)) {
     return null;
   }
@@ -237,16 +255,58 @@ export function evaluateCandidate(candidate: MatchCandidate, ctx: MatchContext):
   const lifestyleSummary = computeLifestyleAlignment(candidate, ctx);
   const lifestyleAffinity = lifestyleSummary.affinity;
 
-  const score = calculateScore(interestRatio, availabilityRatio, lifestyleAffinity);
+  const distance = ctx.location && candidate.location ? distanceKm(ctx.location, candidate.location) : null;
+
+  return {
+    interestOverlap,
+    availabilityOverlap,
+    lifestyleSummary,
+    interestRatio,
+    availabilityRatio,
+    lifestyleAffinity,
+    distanceKm: distance,
+  };
+}
+
+export function deterministicScoreBreakdown(
+  candidate: MatchCandidate,
+  ctx: MatchContext,
+): DeterministicScoreBreakdown | null {
+  const metrics = computeCandidateMetrics(candidate, ctx);
+  if (!metrics) {
+    return null;
+  }
+
+  return {
+    interestRatio: metrics.interestRatio,
+    availabilityRatio: metrics.availabilityRatio,
+    lifestyleAffinity: metrics.lifestyleAffinity,
+    distanceKm: metrics.distanceKm,
+  };
+}
+
+export function evaluateCandidate(candidate: MatchCandidate, ctx: MatchContext): MatchAnalysis | null {
+  const metrics = computeCandidateMetrics(candidate, ctx);
+  if (!metrics) {
+    return null;
+  }
+
+  const score = calculateScore(metrics.interestRatio, metrics.availabilityRatio, metrics.lifestyleAffinity);
 
   return {
     candidate,
     score,
     features: {
-      interestOverlap,
-      availabilityOverlap,
-      lifestyleAlignment: lifestyleSummary.aligned,
-      lifestyleDifferences: lifestyleSummary.differences,
+      interestOverlap: metrics.interestOverlap,
+      availabilityOverlap: metrics.availabilityOverlap,
+      lifestyleAlignment: metrics.lifestyleSummary.aligned,
+      lifestyleDifferences: metrics.lifestyleSummary.differences,
+    },
+    breakdown: {
+      interestRatio: metrics.interestRatio,
+      availabilityRatio: metrics.availabilityRatio,
+      lifestyleAffinity: metrics.lifestyleAffinity,
+      distanceKm: metrics.distanceKm,
     },
   };
 }

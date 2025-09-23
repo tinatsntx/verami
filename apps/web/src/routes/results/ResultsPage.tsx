@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
+import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
+
+type MatchResponse = {
+  ok: boolean;
+  items: MatchCardProps["item"][];
+  nextCursor?: string;
+};
+
+type FeedbackStatus = "idle" | "sending" | "sent" | "error";
+
+const FEEDBACK_OPTIONS: Array<{ action: FeedbackAction; label: string }> = [
+  { action: "more_like_this", label: "More like this" },
+  { action: "less_like_this", label: "Less like this" },
+  { action: "hard_no", label: "Hard no" },
+];
 
 function useOptionalIntakeWizard() {
   try {
@@ -13,12 +29,6 @@ function useOptionalIntakeWizard() {
   }
 }
 
-type MatchResponse = {
-  ok: boolean;
-  items: MatchCardProps["item"][];
-  nextCursor?: string;
-};
-
 export function ResultsPage() {
   const wizard = useOptionalIntakeWizard();
   const email = wizard?.draft.account.email?.trim() ?? "";
@@ -27,8 +37,19 @@ export function ResultsPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [feedbackStatus, setFeedbackStatus] = useState<Record<string, FeedbackStatus>>({});
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
+  const hasPersonaInsights = useMemo(
+    () =>
+      items.some((item) => {
+        const extras = item.explanations;
+        return Boolean(
+          extras?.personaNarrative?.trim() || extras?.personaReasons?.length || extras?.personaConflicts?.length,
+        );
+      }),
+    [items],
+  );
 
   const fetchMatches = useCallback(
     async (cursor?: string, append = false) => {
@@ -68,6 +89,21 @@ export function ResultsPage() {
     }
   }, [fetchMatches, nextCursor]);
 
+  const handleFeedback = useCallback(
+    async (matchId: string, action: FeedbackAction) => {
+      if (!email) return;
+      setFeedbackStatus((prev) => ({ ...prev, [matchId]: "sending" }));
+      try {
+        await sendFeedback(email, matchId, action);
+        setFeedbackStatus((prev) => ({ ...prev, [matchId]: "sent" }));
+      } catch (err) {
+        console.error("match_feedback_failed", err);
+        setFeedbackStatus((prev) => ({ ...prev, [matchId]: "error" }));
+      }
+    },
+    [email],
+  );
+
   if (!email) {
     return (
       <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
@@ -81,7 +117,11 @@ export function ResultsPage() {
     <section className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
-        <p className="text-sm text-slate-600">Deterministic recommendations based on the preferences you shared.</p>
+        <p className="text-sm text-slate-600">
+          {hasPersonaInsights
+            ? "Hybrid recommendations weaving in the Village Matchmaker's perspective."
+            : "Deterministic recommendations based on the preferences you shared."}
+        </p>
       </header>
 
       {status === "error" && error ? (
@@ -97,10 +137,58 @@ export function ResultsPage() {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4">
-          {items.map((item) => (
-            <MatchCard key={item.id} item={item} />
-          ))}
+        <div className="grid gap-6">
+          {items.map((item) => {
+            const personaNarrative = item.explanations?.personaNarrative;
+            const personaReasons = item.explanations?.personaReasons ?? [];
+            const personaConflicts = item.explanations?.personaConflicts ?? [];
+            const hasPersonaDetails = Boolean(
+              personaNarrative?.trim() || personaReasons.length || personaConflicts.length,
+            );
+            const feedbackState = feedbackStatus[item.id] ?? "idle";
+            const isSending = feedbackState === "sending";
+
+            return (
+              <div key={item.id} className="space-y-3">
+                <MatchCard item={item} />
+                {hasPersonaDetails ? (
+                  <div className="space-y-3">
+                    <MatchExplainCard
+                      narrative={personaNarrative ?? undefined}
+                      reasons={personaReasons}
+                      conflicts={personaConflicts}
+                    />
+                    <div
+                      className="flex flex-wrap gap-2"
+                      role="group"
+                      aria-label={`Feedback options for ${item.safeProfileSummary.displayName ?? "this match"}`}
+                    >
+                      {FEEDBACK_OPTIONS.map(({ action, label }) => (
+                        <button
+                          key={action}
+                          type="button"
+                          disabled={isSending}
+                          onClick={() => handleFeedback(item.id, action)}
+                          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-brand-500 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-60"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-600" aria-live="polite">
+                      {feedbackState === "sent"
+                        ? "Thanks for sharing that. We'll tune future matches."
+                        : feedbackState === "error"
+                        ? "We couldn't record that feedback just yet. Please try again."
+                        : feedbackState === "sending"
+                        ? "Sending your signal…"
+                        : ""}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
           {items.length === 0 && status === "ready" && (
             <p className="text-sm text-slate-600">No matches yet. Update your intake details to surface more candidates.</p>
           )}

@@ -1,8 +1,9 @@
 import { Router } from "express";
 
+import { ensureProfileEmbedding } from "../ai/embeddings";
 import { validate } from "../middleware/validate";
-import { loadCandidateSnapshots } from "../match/candidateRepository";
 import { buildExplanations } from "../match/explanations";
+import { loadCandidateSnapshots } from "../match/candidateRepository";
 import {
   evaluateCandidates,
   type MatchAnalysis,
@@ -11,8 +12,10 @@ import {
   type Lifestyle,
   type Coordinates,
 } from "../match/matchingEngine";
+import { reRankWithPersona, type PersonaRerankItem } from "../match/reRanker";
 import { prisma } from "../db/prisma";
 import { matchQuerySchema, type MatchQueryInput, type MatchItem } from "../schemas/match";
+import { isAIMatchmakerEnabled } from "../config/flags";
 
 export const router = Router();
 
@@ -33,6 +36,21 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
 
   const context = buildContext(seeker);
 
+  const personaEnabled = isAIMatchmakerEnabled() && Boolean(process.env.OPENAI_API_KEY);
+
+  if (personaEnabled) {
+    try {
+      await ensureProfileEmbedding({
+        userId: seeker.id,
+        values: context.values,
+        interests: context.interests,
+        bio: seeker.profile?.bio ?? null,
+      });
+    } catch (error) {
+      console.warn("ensure_profile_embedding_failed", error);
+    }
+  }
+
   let candidateSnapshots = (await loadCandidateSnapshots(Math.max(pageSize * 3, 50))) as unknown as SnapshotInput[];
   candidateSnapshots = candidateSnapshots.filter((snapshot) => snapshot.id !== seeker.id);
 
@@ -44,10 +62,48 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
 
   const analyses = evaluateCandidates(candidates, context);
 
-  const page = analyses.slice(offset, offset + pageSize);
-  const items: MatchItem[] = page.map((analysis) => toMatchItem(analysis, context));
+  let personaNarrative: string | undefined;
+  let mergedAnalyses: Array<{ analysis: MatchAnalysis; persona?: PersonaRerankItem; finalScore: number }> = analyses.map((analysis) => ({
+    analysis,
+    finalScore: analysis.score,
+  }));
 
-  const nextCursor = offset + pageSize < analyses.length ? String(offset + pageSize) : undefined;
+  if (personaEnabled && analyses.length > 0) {
+    const personaResult = await reRankWithPersona({ seeker: { context }, analyses });
+    if (personaResult) {
+      personaNarrative = personaResult.narrative ?? undefined;
+
+      const seen = new Set<string>();
+      const analysisById = new Map(analyses.map((entry) => [entry.candidate.id, entry]));
+      const reordered: Array<{ analysis: MatchAnalysis; persona?: PersonaRerankItem; finalScore: number }> = [];
+
+      for (const item of personaResult.items) {
+        const matched = analysisById.get(item.id);
+        if (!matched) continue;
+        const blended = Math.round(matched.score * 0.7 + clampScore(item.score) * 100 * 0.3);
+        reordered.push({ analysis: matched, persona: item, finalScore: blended });
+        seen.add(item.id);
+      }
+
+      for (const analysis of analyses) {
+        if (seen.has(analysis.candidate.id)) continue;
+        reordered.push({ analysis, finalScore: analysis.score });
+      }
+
+      mergedAnalyses = reordered;
+    }
+  }
+
+  const page = mergedAnalyses.slice(offset, offset + pageSize);
+  const items: MatchItem[] = page.map(({ analysis, persona, finalScore }) =>
+    toMatchItem(analysis, context, {
+      persona,
+      narrative: personaNarrative,
+      scoreOverride: finalScore,
+    }),
+  );
+
+  const nextCursor = offset + pageSize < mergedAnalyses.length ? String(offset + pageSize) : undefined;
 
   res.json({ ok: true, items, nextCursor });
 });
@@ -57,6 +113,13 @@ function parseCursor(cursor?: string) {
   const parsed = Number.parseInt(cursor, 10);
   if (Number.isNaN(parsed) || parsed < 0) return 0;
   return parsed;
+}
+
+function clampScore(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return value;
 }
 
 function buildContext(user: any): MatchContext {
@@ -136,17 +199,39 @@ function mapSnapshotToMatchCandidate(snapshot: SnapshotInput): MatchCandidate | 
     location: snapshot.location ?? null,
   };
 }
-function toMatchItem(analysis: MatchAnalysis, context: MatchContext): MatchItem {
+type MatchItemOptions = {
+  persona?: PersonaRerankItem;
+  narrative?: string;
+  scoreOverride?: number;
+};
+
+function toMatchItem(analysis: MatchAnalysis, context: MatchContext, options?: MatchItemOptions): MatchItem {
   const explanations = buildExplanations(analysis, context);
+  const computedScore = typeof options?.scoreOverride === "number" ? options.scoreOverride : analysis.score;
+  const finalScore = Math.max(0, Math.min(100, Math.round(computedScore)));
+
+  const personaReasons = options?.persona?.reasons ?? [];
+  const personaConflicts = options?.persona?.conflicts ?? [];
+  const personaNarrative = options?.narrative?.trim();
+
+  const hasPersonaDetails = Boolean(personaNarrative) || personaReasons.length > 0 || personaConflicts.length > 0;
+
   return {
     id: analysis.candidate.id,
-    score: analysis.score,
+    score: finalScore,
     reasons: explanations.reasons,
     conflicts: explanations.conflicts,
     safeProfileSummary: {
       displayName: analysis.candidate.displayName ?? undefined,
       city: analysis.candidate.city ?? undefined,
     },
+    explanations: hasPersonaDetails
+      ? {
+          personaNarrative: personaNarrative && personaNarrative.length > 0 ? personaNarrative : undefined,
+          personaReasons: personaReasons.length > 0 ? personaReasons : undefined,
+          personaConflicts: personaConflicts.length > 0 ? personaConflicts : undefined,
+        }
+      : undefined,
   };
 }
 

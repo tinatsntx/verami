@@ -10,6 +10,11 @@ export type MatchCardProps = {
       displayName?: string;
       city?: string;
     };
+    explanations?: {
+      personaNarrative?: string;
+      personaReasons?: string[];
+      personaConflicts?: string[];
+    };
   };
 };
 

@@ -70,6 +70,18 @@ model Preferences {
   @@map("preferences")
 }
 
+model ProfileEmbedding {
+  userId    String  @id @db.Uuid @map("user_id")
+  model     String
+  version   String
+  vector    Json?
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profile_embeddings")
+}
+
 model Match {
   id        String    @id @default(uuid()) @db.Uuid
   a         String?   @db.Uuid
@@ -155,6 +167,16 @@ model Feedback {
   author    User?      @relation("FeedbackAuthor", fields: [fromUser], references: [id])
 
   @@map("feedback")
+}
+
+model MatchFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String
+  matchId   String   @map("match_id")
+  action    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("match_feedback")
 }
 
 model OtpToken {

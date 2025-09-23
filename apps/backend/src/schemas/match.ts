@@ -24,6 +24,14 @@ export const matchItemSchema = z
         city: z.string().min(1).optional(),
       })
       .strict(),
+    explanations: z
+      .object({
+        personaNarrative: z.string().min(1).optional(),
+        personaReasons: z.array(z.string().min(1)).optional(),
+        personaConflicts: z.array(z.string().min(1)).optional(),
+      })
+      .partial()
+      .optional(),
   })
   .strict();
 
