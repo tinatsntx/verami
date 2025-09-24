@@ -24,13 +24,15 @@ export function createApp(): Express {
   const enableCsrf = process.env.ENABLE_CSRF === "true" || isProduction;
 
   const rawOrigins = process.env.FRONTEND_ORIGIN ?? "";
-  const allowedOrigins = rawOrigins
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set(
+    rawOrigins
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
   const corsOptions: cors.CorsOptions = {
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         callback(null, true);
         return;
       }
@@ -74,15 +76,13 @@ export function createApp(): Express {
 
   app.get("/v1/csrf-token", (req: Request, res: Response) => {
     const csrfRequest = req as CsrfRequest;
-    const token =
-      typeof csrfRequest.csrfToken === "function"
-        ? csrfRequest.csrfToken()
-        : null;
+    const maker = csrfRequest.csrfToken;
+    const token = typeof maker === "function" ? maker() : null;
 
     res.json({
       ok: true,
+      csrfEnabled: Boolean(maker),
       csrfToken: token,
-      csrfEnabled: typeof csrfRequest.csrfToken === "function",
     });
   });
 
