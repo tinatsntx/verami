@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
+import { Toast } from "../../components/Toast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
@@ -21,6 +22,28 @@ const FEEDBACK_OPTIONS: Array<{ action: FeedbackAction; label: string }> = [
   { action: "hard_no", label: "Hard no" },
 ];
 
+function deriveDisplayNameFromEmail(emailValue: string | null): string {
+  if (!emailValue) {
+    return "there";
+  }
+
+  const localPart = emailValue.split("@", 1)[0]?.trim() ?? "";
+  if (!localPart) {
+    return "there";
+  }
+
+  const segments = localPart.split(/[._+\s-]+/).filter(Boolean);
+  if (segments.length === 0) {
+    return "there";
+  }
+
+  const formatted = segments.map((segment) =>
+    segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase(),
+  );
+
+  return formatted.join(" ");
+}
+
 function useOptionalIntakeWizard() {
   try {
     return useIntakeWizard();
@@ -38,6 +61,8 @@ export function ResultsPage() {
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [feedbackStatus, setFeedbackStatus] = useState<Record<string, FeedbackStatus>>({});
+  const [welcomeName, setWelcomeName] = useState("there");
+  const [showWelcomeToast, setShowWelcomeToast] = useState(false);
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
   const hasPersonaInsights = useMemo(
@@ -83,6 +108,37 @@ export function ResultsPage() {
     fetchMatches();
   }, [email, fetchMatches]);
 
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const storedEmail = sessionStorage.getItem("duet:lastSubmittedEmail");
+      const derivedName = deriveDisplayNameFromEmail(storedEmail);
+      if (!cancelled) {
+        setWelcomeName(derivedName);
+      }
+
+      const hasSeenToast = sessionStorage.getItem("duet:seenResultsToast");
+      if (!hasSeenToast && !cancelled) {
+        setShowWelcomeToast(true);
+      }
+    } catch (_error) {
+      // Ignore storage access issues (e.g., SSR or privacy settings).
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleDismissToast = useCallback(() => {
+    setShowWelcomeToast(false);
+    try {
+      sessionStorage.setItem("duet:seenResultsToast", "1");
+    } catch (_error) {
+      // Ignore storage access issues.
+    }
+  }, []);
+
   const handleLoadMore = useCallback(() => {
     if (nextCursor) {
       fetchMatches(nextCursor, true);
@@ -123,6 +179,14 @@ export function ResultsPage() {
             : "Deterministic recommendations based on the preferences you shared."}
         </p>
       </header>
+
+      {showWelcomeToast ? (
+        <Toast
+          message={`Welcome, ${welcomeName} \u2014 here are your first matches \u2728`}
+          onClose={handleDismissToast}
+          durationMs={5000}
+        />
+      ) : null}
 
       {status === "error" && error ? (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -181,7 +245,7 @@ export function ResultsPage() {
                         : feedbackState === "error"
                         ? "We couldn't record that feedback just yet. Please try again."
                         : feedbackState === "sending"
-                        ? "Sending your signal…"
+                        ? "Sending your signal \u2026"
                         : ""}
                     </p>
                   </div>
