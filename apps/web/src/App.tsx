@@ -10,6 +10,9 @@ import { MediaStep } from "./routes/intake/MediaStep";
 import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
 import { ResultsPage } from "./routes/results/ResultsPage";
+import { PreferencesPage } from "./routes/static/PreferencesPage";
+import { PrivacyPage } from "./routes/static/PrivacyPage";
+import { UnsubscribePage } from "./routes/static/UnsubscribePage";
 
 export function App() {
   return (
@@ -27,8 +30,12 @@ export function App() {
           <Route path="review" element={<ReviewConsentStep />} />
         </Route>
         <Route path="/results" element={<ResultsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/unsubscribe" element={<UnsubscribePage />} />
+        <Route path="/preferences" element={<PreferencesPage />} />
         <Route path="*" element={<Navigate to="/intake/account" replace />} />
       </Routes>
     </IntakeWizardProvider>
   );
 }
+
