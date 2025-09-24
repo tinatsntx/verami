@@ -1,0 +1,102 @@
+{
+  "brand": "Verami",
+  "colors": {
+    "primary_indigo": "#4F46E5",
+    "accent_coral": "#FF6B57",
+    "neutral_dark": "#1F2937",
+    "neutral_light": "#F3F4F6",
+    "support_mint": "#2ED7B5",
+    "white": "#FFFFFF"
+  },
+  "typography": {
+    "logotype_family": "Poppins",
+    "ui_family": "Inter",
+    "scale": {
+      "H1": {
+        "size_px": 36,
+        "line_px": 44,
+        "family": "Poppins",
+        "weight": "600"
+      },
+      "H2": {
+        "size_px": 28,
+        "line_px": 36,
+        "family": "Poppins",
+        "weight": "600"
+      },
+      "H3": {
+        "size_px": 22,
+        "line_px": 28,
+        "family": "Poppins",
+        "weight": "500"
+      },
+      "H4": {
+        "size_px": 18,
+        "line_px": 24,
+        "family": "Poppins",
+        "weight": "500"
+      },
+      "Body": {
+        "size_px": 16,
+        "line_px": 24,
+        "family": "Inter",
+        "weight": "400"
+      },
+      "Caption": {
+        "size_px": 14,
+        "line_px": 20,
+        "family": "Inter",
+        "weight": "400"
+      },
+      "Button": {
+        "size_px": 16,
+        "line_px": 20,
+        "family": "Inter",
+        "weight": "700",
+        "transform": "uppercase (optional)"
+      }
+    },
+    "icon_specs": {
+      "grid_px": 24,
+      "stroke_at_24_px": 1.75,
+      "corner_radius_px": 2.0,
+      "min_padding_px": 8,
+      "align_to_grid_px": 4
+    }
+  },
+  "accessibility": {
+    "contrast_pairs": [
+      {
+        "fg": "#1F2937",
+        "bg": "#F3F4F6",
+        "note": "AA body pass"
+      },
+      {
+        "fg": "#FFFFFF",
+        "bg": "#4F46E5",
+        "note": "AA headings/buttons pass"
+      },
+      {
+        "fg": "#FF6B57",
+        "bg": "#FFFFFF",
+        "note": "Use for icons/headings \u226524px; avoid small body text."
+      }
+    ],
+    "min_contrast": {
+      "body": "\u2265 4.5:1",
+      "large": "\u2265 3:1"
+    }
+  },
+  "notes": {
+    "do": [
+      "Keep icons flat at small sizes",
+      "Minimum padding = 8px",
+      "Align edges to 4px grid"
+    ],
+    "dont": [
+      "No gradients at 16\u201324px sizes",
+      "Avoid script fonts",
+      "Don\u2019t crowd the app icon \u2014 one mark, one color"
+    ]
+  }
+}

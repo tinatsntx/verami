@@ -29,12 +29,19 @@ export function IntakeLayout() {
   }, [location.pathname, navigate, setCurrentStep]);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[var(--verami-color-neutral-light)]">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <header className="mb-8 space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Duet Concierge</p>
-          <h1 className="text-3xl font-bold text-slate-900">Tell us what partnership looks like for you</h1>
-          <p className="max-w-3xl text-slate-600">
+        <header className="mb-8 space-y-4">
+          <div className="flex items-center gap-3">
+            <img
+              src="/media/verami/verami_logo_mark.svg"
+              alt="Verami logo"
+              className="h-10 w-10 rounded-[2px] bg-white p-2 shadow-sm"
+            />
+            <span className="text-sm font-semibold uppercase tracking-wide text-brand-600">Verami Concierge</span>
+          </div>
+          <h1 className="text-3xl font-bold text-neutral-900">Tell us what partnership looks like for you</h1>
+          <p className="max-w-3xl text-neutral-700">
             This guided intake takes about 7 minutes. You can save at any time and pick up later. We only use this
             information to surface values-aligned matches and keep both sides safe.
           </p>

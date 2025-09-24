@@ -1,0 +1,31 @@
+Verami — Color & Type Tokens
+
+Colors (HEX):
+  primary_indigo: #4F46E5
+  accent_coral: #FF6B57
+  neutral_dark: #1F2937
+  neutral_light: #F3F4F6
+  support_mint: #2ED7B5
+  white: #FFFFFF
+
+Typography:
+  H1: 36/44 px — Poppins 600
+  H2: 28/36 px — Poppins 600
+  H3: 22/28 px — Poppins 500
+  H4: 18/24 px — Poppins 500
+  Body: 16/24 px — Inter 400
+  Caption: 14/20 px — Inter 400
+  Button: 16/20 px — Inter 700
+
+Icon specs:
+  grid_px: 24
+  stroke_at_24_px: 1.75
+  corner_radius_px: 2.0
+  min_padding_px: 8
+  align_to_grid_px: 4
+
+Accessibility notes:
+  #1F2937 on #F3F4F6: AA body pass
+  #FFFFFF on #4F46E5: AA headings/buttons pass
+  #FF6B57 on #FFFFFF: Use for icons/headings ≥24px; avoid small body text.
+  Minimum contrast: body ≥4.5:1; large text/icons ≥3:1
