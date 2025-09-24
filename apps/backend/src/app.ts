@@ -24,15 +24,17 @@ export function createApp(): Express {
   const enableCsrf = process.env.ENABLE_CSRF === "true" || isProduction;
 
   const rawOrigins = process.env.FRONTEND_ORIGIN ?? "";
-  const allowedOrigins = new Set(
+  const ALLOWED = new Set(
     rawOrigins
       .split(",")
       .map((origin) => origin.trim())
       .filter(Boolean),
   );
-  const corsOptions: cors.CorsOptions = {
+  console.log("[duet] CORS ALLOWED:", [...ALLOWED]);
+
+  const corsOpts: cors.CorsOptions = {
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin)) {
+      if (!origin || ALLOWED.has(origin)) {
         callback(null, true);
         return;
       }
@@ -50,9 +52,8 @@ export function createApp(): Express {
     res.setHeader("Vary", "Origin");
     next();
   });
-  app.use(cors(corsOptions));
-  app.options("*", cors(corsOptions));
-
+  app.use(cors(corsOpts));
+  app.options("*", cors(corsOpts));
   if (isProduction) {
     app.use(helmet());
   }
