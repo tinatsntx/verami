@@ -1,9 +1,7 @@
-import type { Prisma } from "@prisma/client";
-
 import type { CandidateSnapshot } from "./matchingEngine";
 import { prisma } from "../db/prisma";
 
-function jsonToStringArray(value: Prisma.JsonValue | null | undefined): string[] {
+function jsonToStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === "string");
   }
@@ -56,7 +54,7 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
     orderBy: { createdAt: "desc" },
   });
 
-  const snapshots = users.map((user) => {
+  const snapshots = users.map((user): CandidateSnapshot | null => {
     const profile = user.profile;
     if (!profile) return null;
 
