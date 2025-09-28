@@ -1,0 +1,1 @@
+-- Baseline migration to capture existing production schema prior to Prisma Migrate adoption.
