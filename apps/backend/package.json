@@ -19,7 +19,7 @@
         "db:seed": "tsx prisma/seed.ts",
         "build": "npm run prisma:generate && tsc -p tsconfig.json --noEmit false",
         "start": "node dist/server.js",
-        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../web run build"
+        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../web install --include=dev && npm --prefix ../web run build"
     },
     "dependencies": {
         "@duet/config": "file:../../packages/config",
