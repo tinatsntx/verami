@@ -17,7 +17,7 @@
         "db:migrate:dev": "prisma migrate dev",
         "db:push": "prisma db push",
         "db:seed": "tsx prisma/seed.ts",
-        "build": "tsc -p tsconfig.json --noEmit false",
+        "build": "npm run prisma:generate && tsc -p tsconfig.json --noEmit false",
         "start": "node dist/server.js",
         "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build"
     },
