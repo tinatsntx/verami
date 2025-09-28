@@ -1,5 +1,14 @@
+import type { Prisma } from "@prisma/client";
 import type { CandidateSnapshot } from "./matchingEngine";
 import { prisma } from "../db/prisma";
+
+type CandidateSource = Prisma.UserGetPayload<{
+  include: {
+    profile: true;
+    valuesMap: true;
+    preferences: true;
+  };
+}>;
 
 function jsonToStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -21,11 +30,12 @@ function safeLifestyle(value: unknown): CandidateSnapshot["lifestyle"] {
     return {
       smoking: typeof record.smoking === "string" ? (record.smoking as any) : null,
       drinking: typeof record.drinking === "string" ? (record.drinking as any) : null,
-      wantsKids: typeof record.wantsKids === "string"
-        ? (record.wantsKids as any)
-        : typeof record.wants_kids === "string"
-        ? (record.wants_kids as any)
-        : null,
+      wantsKids:
+        typeof record.wantsKids === "string"
+          ? (record.wantsKids as any)
+          : typeof record.wants_kids === "string"
+          ? (record.wants_kids as any)
+          : null,
     };
   }
   return null;
@@ -44,7 +54,7 @@ function calculateAge(birthdate?: Date | null): number | null {
 }
 
 export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnapshot[]> {
-  const users = await prisma.user.findMany({
+  const users: CandidateSource[] = await prisma.user.findMany({
     include: {
       profile: true,
       valuesMap: true,
@@ -54,7 +64,7 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
     orderBy: { createdAt: "desc" },
   });
 
-  const snapshots = users.map((user): CandidateSnapshot | null => {
+  const snapshots = users.map((user: CandidateSource): CandidateSnapshot | null => {
     const profile = user.profile;
     if (!profile) return null;
 
@@ -89,5 +99,5 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
     return candidate;
   });
 
-  return snapshots.filter((candidate): candidate is CandidateSnapshot => candidate !== null);
+  return snapshots.filter((candidate: CandidateSnapshot | null): candidate is CandidateSnapshot => candidate !== null);
 }
