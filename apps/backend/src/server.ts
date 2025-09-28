@@ -15,6 +15,9 @@ app.use((_, res, next) => {
   next();
 });
 
+// Lightweight health route
+app.get("/healthz", (_req, res) => res.status(200).send("ok"));
+
 mountEmailRoutes(app);
 
 const clientDir = path.join(process.cwd(), process.env.CLIENT_DIR || "dist");
@@ -22,7 +25,13 @@ app.use(express.static(clientDir, { index: false, maxAge: "1y" }));
 
 // Keep API routes above; this catch-all serves index.html for deep links.
 app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api/") || req.path === "/api" || req.path.startsWith("/v1/") || req.path === "/v1" || req.path.startsWith("/health")) {
+  if (
+    req.path.startsWith("/api/") ||
+    req.path === "/api" ||
+    req.path.startsWith("/v1/") ||
+    req.path === "/v1" ||
+    req.path.startsWith("/health")
+  ) {
     return next();
   }
 

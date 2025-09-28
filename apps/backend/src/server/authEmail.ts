@@ -9,11 +9,10 @@ sg.setApiKey(process.env.SENDGRID_API_KEY || "");
 
 const EMAIL_JWT_SECRET = process.env.EMAIL_JWT_SECRET || "dev-secret";
 const MAIL_FROM = process.env.MAIL_FROM || "no-reply@verami.app";
-const MAIL_REPLY_TO = process.env.MAIL_REPLY_TO || "support@verami.app";
 const VERIFY_BASE_URL = process.env.VERIFY_BASE_URL || "https://www.verami.app";
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000; // two minutes
 
-const verifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
+const verifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }) as unknown as express.RequestHandler;
 const jsonBody = express.json();
 
 function isValidEmail(email: string): boolean {
@@ -38,9 +37,9 @@ async function sendVerificationEmail(email: string) {
   const verifyUrl = `${VERIFY_BASE_URL}/api/auth/verify?token=${encodeURIComponent(token)}`;
 
   await sg.send({
+    replyTo: process.env.MAIL_REPLY_TO || "support@verami.app",
     to: email,
     from: MAIL_FROM,
-    replyTo: MAIL_REPLY_TO,
     subject: "Verify your email - Verami",
     html: buildVerifyHtml(email, verifyUrl),
   });
