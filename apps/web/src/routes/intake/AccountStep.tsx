@@ -1,12 +1,27 @@
-import { FormEvent, useCallback, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Toast } from "../../components/Toast";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useEmailVerifyToast } from "../../hooks/useEmailVerifyToast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { requestEmailVerification } from "../../utils/emailVerify";
+import {
+  EMAIL_COOLDOWN_MS,
+  EmailVerificationError,
+  requestEmailVerification,
+  resendEmailVerification,
+} from "../../utils/emailVerify";
 import { INTAKE_STEPS } from "./IntakeLayout";
+
+const COOLDOWN_POLL_INTERVAL = 1000;
+
+function formatSeconds(seconds: number) {
+  if (seconds <= 0) return "0s";
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  return remainingSeconds ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
+}
 
 export function AccountStep() {
   const navigate = useNavigate();
@@ -24,12 +39,40 @@ export function AccountStep() {
   } = useIntakeWizard();
 
   const [sendingVerification, setSendingVerification] = useState(false);
-  const { toast, showSuccess, showError, dismiss } = useEmailVerifyToast();
+  const [hasRequested, setHasRequested] = useState(false);
+  const [cooldownExpiresAt, setCooldownExpiresAt] = useState<number | null>(null);
+  const [cooldownRemainingMs, setCooldownRemainingMs] = useState(0);
+
+  const { toast, showSuccess, showError, showInfo, dismiss } = useEmailVerifyToast();
 
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
   const emailValue = (draft.account.email ?? "").trim();
   const canContinue = Boolean(emailValue && draft.account.otpConsent);
+
+  useEffect(() => {
+    if (!cooldownExpiresAt) {
+      setCooldownRemainingMs(0);
+      return;
+    }
+
+    const tick = () => {
+      setCooldownRemainingMs(Math.max(0, cooldownExpiresAt - Date.now()));
+    };
+
+    tick();
+    const intervalId = window.setInterval(tick, COOLDOWN_POLL_INTERVAL);
+    return () => window.clearInterval(intervalId);
+  }, [cooldownExpiresAt]);
+
+  useEffect(() => {
+    setHasRequested(false);
+    setCooldownExpiresAt(null);
+    setCooldownRemainingMs(0);
+  }, [emailValue]);
+
+  const cooldownActive = cooldownRemainingMs > 0;
+  const cooldownSeconds = Math.ceil(cooldownRemainingMs / 1000);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -48,15 +91,54 @@ export function AccountStep() {
 
     try {
       setSendingVerification(true);
-      await requestEmailVerification(emailValue);
-      showSuccess("Verification email sent. Check your inbox.");
+      const action = hasRequested ? resendEmailVerification : requestEmailVerification;
+      const result = await action(emailValue);
+
+      if (!result.ok) {
+        setHasRequested(true);
+        setCooldownExpiresAt(Date.now() + result.cooldownMs);
+        setCooldownRemainingMs(result.cooldownMs);
+        showInfo(`We just sent a link. You can resend in ${formatSeconds(Math.ceil(result.cooldownMs / 1000))}.`);
+        return;
+      }
+
+      setHasRequested(true);
+
+      if (result.alreadyVerified) {
+        setCooldownExpiresAt(null);
+        setCooldownRemainingMs(0);
+        showInfo("That email is already verified. You're good to go!");
+      } else {
+        const nextWindowMs = EMAIL_COOLDOWN_MS;
+        setCooldownExpiresAt(Date.now() + nextWindowMs);
+        setCooldownRemainingMs(nextWindowMs);
+        showSuccess("Verification email sent. Check your inbox.");
+      }
     } catch (error) {
       console.error(error);
+      if (error instanceof EmailVerificationError) {
+        if (error.code === "invalid_email") {
+          showError("That email looks invalid. Double-check the address and try again.");
+          return;
+        }
+        if (error.code === "not_found") {
+          showError("Save this email first, then request a verification link.");
+          return;
+        }
+      }
       showError("We couldn't send the verification email. Try again in a moment.");
     } finally {
       setSendingVerification(false);
     }
-  }, [emailValue, showError, showSuccess]);
+  }, [emailValue, hasRequested, showError, showInfo, showSuccess]);
+
+  const buttonLabel = sendingVerification
+    ? "Sending..."
+    : hasRequested
+    ? "Resend verification email"
+    : "Send verification email";
+
+  const disableSendButton = !emailValue || sendingVerification || cooldownActive;
 
   return (
     <>
@@ -84,12 +166,16 @@ export function AccountStep() {
               <button
                 type="button"
                 onClick={handleSendVerification}
-                disabled={!emailValue || sendingVerification}
+                disabled={disableSendButton}
                 className="inline-flex items-center rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
               >
-                {sendingVerification ? "Sending..." : "Send verification email"}
+                {buttonLabel}
               </button>
-              <span className="text-xs text-slate-500">Sent from no-reply@verami.app.</span>
+              <span className="text-xs text-slate-500">
+                {cooldownActive
+                  ? `You can resend in ${formatSeconds(cooldownSeconds)}.`
+                  : "Sent from no-reply@verami.app."}
+              </span>
             </div>
             {fieldErrors["account.email"] && (
               <p className="text-sm text-red-600" role="alert">
