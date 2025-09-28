@@ -7,8 +7,9 @@ import { prisma } from "../db/prisma";
 
 sg.setApiKey(process.env.SENDGRID_API_KEY || "");
 
+const MAIL_FROM = process.env.MAIL_FROM || process.env.SENDGRID_SINGLE_SENDER || "no-reply@verami.app";
+const MAIL_REPLY_TO = process.env.MAIL_REPLY_TO || "support@verami.app";
 const EMAIL_JWT_SECRET = process.env.EMAIL_JWT_SECRET || "dev-secret";
-const MAIL_FROM = process.env.MAIL_FROM || "no-reply@verami.app";
 const VERIFY_BASE_URL = process.env.VERIFY_BASE_URL || "https://www.verami.app";
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000; // two minutes
 
@@ -35,13 +36,14 @@ async function sendVerificationEmail(email: string) {
     expiresIn: "15m",
   });
   const verifyUrl = `${VERIFY_BASE_URL}/api/auth/verify?token=${encodeURIComponent(token)}`;
+  const html = buildVerifyHtml(email, verifyUrl);
 
   await sg.send({
-    replyTo: process.env.MAIL_REPLY_TO || "support@verami.app",
     to: email,
     from: MAIL_FROM,
-    subject: "Verify your email - Verami",
-    html: buildVerifyHtml(email, verifyUrl),
+    replyTo: MAIL_REPLY_TO,
+    subject: "Verify your email \u2022 Verami",
+    html,
   });
 }
 
@@ -52,6 +54,28 @@ function remainingCooldownMs(lastSentAt: Date | null | undefined, now: Date) {
 }
 
 export function mountEmailRoutes(app: express.Express) {
+  app.get("/api/_debug/ping-email", async (req, res) => {
+    const testTo = String(req.query.to || "").trim();
+    if (!testTo) {
+      return res.status(400).json({ error: "to required ?to=you@example.com" });
+    }
+
+    try {
+      await sg.send({
+        to: testTo,
+        from: MAIL_FROM,
+        replyTo: MAIL_REPLY_TO,
+        subject: "Verami debug email",
+        html: "<p>This is a test from /api/_debug/ping-email</p>",
+      });
+      return res.json({ ok: true, to: testTo, from: MAIL_FROM });
+    } catch (err) {
+      const detail = (err as any)?.response?.body || err;
+      console.error("DEBUG SEND ERROR", detail);
+      return res.status(500).json({ error: "send_failed", detail });
+    }
+  });
+
   // Issue initial verification email
   app.post("/api/auth/request-email", verifyLimiter, jsonBody, async (req, res) => {
     const { email } = (req.body ?? {}) as { email?: string };
@@ -85,9 +109,9 @@ export function mountEmailRoutes(app: express.Express) {
 
       return res.json({ ok: true });
     } catch (err) {
-      const error = err as any;
-      console.error("request-email error", error?.response?.body ?? error);
-      return res.status(500).json({ error: "send_failed" });
+      const detail = (err as any)?.response?.body || err;
+      console.error("REQUEST SEND ERROR", detail);
+      return res.status(500).json({ error: "send_failed", detail });
     }
   });
 
@@ -126,9 +150,9 @@ export function mountEmailRoutes(app: express.Express) {
 
       return res.json({ ok: true });
     } catch (err) {
-      const error = err as any;
-      console.error("resend-email error", error?.response?.body ?? error);
-      return res.status(500).json({ error: "send_failed" });
+      const detail = (err as any)?.response?.body || err;
+      console.error("RESEND SEND ERROR", detail);
+      return res.status(500).json({ error: "send_failed", detail });
     }
   });
 

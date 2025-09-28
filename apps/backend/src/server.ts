@@ -23,15 +23,9 @@ mountEmailRoutes(app);
 const clientDir = path.join(process.cwd(), process.env.CLIENT_DIR || "dist");
 app.use(express.static(clientDir, { index: false, maxAge: "1y" }));
 
-// Keep API routes above; this catch-all serves index.html for deep links.
+// keep API routes above this; fallback for non-API routes
 app.get("*", (req, res, next) => {
-  if (
-    req.path.startsWith("/api/") ||
-    req.path === "/api" ||
-    req.path.startsWith("/v1/") ||
-    req.path === "/v1" ||
-    req.path.startsWith("/health")
-  ) {
+  if (req.path.startsWith("/api/") || req.path === "/api" || req.path === "/healthz") {
     return next();
   }
 
