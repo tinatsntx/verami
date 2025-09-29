@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Toast } from "../../components/Toast";
@@ -40,22 +40,7 @@ export function AccountStep() {
     loadDraft,
   } = useIntakeWizard();
 
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const emailParam = params.get("email");
-    if (emailParam) {
-      const trimmed = emailParam.trim();
-      if (trimmed.length) {
-        updateDraft("account", { email: trimmed });
-        loadDraft(trimmed);
-      }
-      params.delete("email");
-      const nextSearch = params.toString();
-      const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}`;
-      window.history.replaceState({}, "", nextUrl);
-    }
-  }, [location.pathname, location.search, loadDraft, updateDraft]);
-
+  const [emailLocked, setEmailLocked] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
   const [hasRequested, setHasRequested] = useState(false);
   const [cooldownExpiresAt, setCooldownExpiresAt] = useState<number | null>(null);
@@ -65,8 +50,25 @@ export function AccountStep() {
 
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
-  const emailValue = (draft.account.email ?? "").trim();
+  const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
   const canContinue = Boolean(emailValue && draft.account.otpConsent);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const emailParam = params.get("email");
+    if (emailParam) {
+      const trimmed = emailParam.trim();
+      if (trimmed.length) {
+        updateDraft("account", { email: trimmed });
+        loadDraft(trimmed);
+        setEmailLocked(true);
+      }
+      params.delete("email");
+      const nextSearch = params.toString();
+      const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, [location.pathname, location.search, loadDraft, updateDraft]);
 
   useEffect(() => {
     if (!cooldownExpiresAt) {
@@ -101,6 +103,30 @@ export function AccountStep() {
     }
   };
 
+  const handleEmailChange = useCallback(
+    (value: string) => {
+      if (emailLocked) return;
+      updateDraft("account", { email: value });
+    },
+    [emailLocked, updateDraft],
+  );
+
+  const handleEmailBlur = useCallback(
+    (value: string) => {
+      if (emailLocked) return;
+      loadDraft(value);
+    },
+    [emailLocked, loadDraft],
+  );
+
+  const handleUnlockEmail = useCallback(() => {
+    setEmailLocked(false);
+    setHasRequested(false);
+    setCooldownExpiresAt(null);
+    setCooldownRemainingMs(0);
+    updateDraft("account", { otpConsent: false });
+  }, [updateDraft]);
+
   const handleSendVerification = useCallback(async () => {
     if (!emailValue) {
       showError("Enter your email before requesting verification.");
@@ -125,6 +151,7 @@ export function AccountStep() {
       if (result.alreadyVerified) {
         setCooldownExpiresAt(null);
         setCooldownRemainingMs(0);
+        setEmailLocked(true);
         showInfo("That email is already verified. You're good to go!");
       } else {
         const nextWindowMs = EMAIL_COOLDOWN_MS;
@@ -150,13 +177,19 @@ export function AccountStep() {
     }
   }, [emailValue, hasRequested, showError, showInfo, showSuccess]);
 
-  const buttonLabel = sendingVerification
+  const buttonLabel = emailLocked
+    ? "Email verified"
+    : sendingVerification
     ? "Sending..."
     : hasRequested
     ? "Resend verification email"
     : "Send verification email";
 
-  const disableSendButton = !emailValue || sendingVerification || cooldownActive;
+  const disableSendButton = emailLocked || !emailValue || sendingVerification || cooldownActive;
+
+  const emailInputClasses = `w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+    fieldErrors["account.email"] ? "border-red-500" : "border-slate-300"
+  } ${emailLocked ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`;
 
   return (
     <>
@@ -174,10 +207,12 @@ export function AccountStep() {
               type="email"
               autoComplete="email"
               aria-invalid={fieldErrors["account.email"] ? "true" : undefined}
-              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["account.email"] ? "border-red-500" : "border-slate-300"}`}
+              className={emailInputClasses}
               value={draft.account.email ?? ""}
-              onChange={(event) => updateDraft("account", { email: event.target.value })}
-              onBlur={(event) => loadDraft(event.target.value)}
+              onChange={(event) => handleEmailChange(event.target.value)}
+              onBlur={(event) => handleEmailBlur(event.target.value)}
+              disabled={emailLocked}
+              readOnly={emailLocked}
             />
             <p className="text-xs text-slate-500">We'll send a verification link to confirm you own this inbox.</p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -185,15 +220,28 @@ export function AccountStep() {
                 type="button"
                 onClick={handleSendVerification}
                 disabled={disableSendButton}
-                className="inline-flex items-center rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
+                  disableSendButton ? "bg-slate-300 text-slate-600" : "bg-brand-600 text-white hover:bg-brand-700"
+                }`}
               >
                 {buttonLabel}
               </button>
               <span className="text-xs text-slate-500">
                 {cooldownActive
                   ? `You can resend in ${formatSeconds(cooldownSeconds)}.`
+                  : emailLocked
+                  ? "Email verified."
                   : "Sent from no-reply@verami.app."}
               </span>
+              {emailLocked && (
+                <button
+                  type="button"
+                  onClick={handleUnlockEmail}
+                  className="text-xs font-medium text-brand-600 underline-offset-2 hover:underline"
+                >
+                  Change email
+                </button>
+              )}
             </div>
             {fieldErrors["account.email"] && (
               <p className="text-sm text-red-600" role="alert">
