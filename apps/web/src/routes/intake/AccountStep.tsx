@@ -99,6 +99,7 @@ export function AccountStep() {
     if (!validateSection("account")) return;
     if (next) {
       setCurrentStep(next.id);
+      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -297,7 +298,7 @@ export function AccountStep() {
         <WizardNavigation
           onNext={() => undefined}
           nextLabel={next ? `Continue to ${next.title}` : "Next"}
-          onSave={saveDraft}
+          onSave={() => saveDraft()}
           saving={saving}
           disableNext={!canContinue}
         />

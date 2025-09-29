@@ -36,6 +36,7 @@ export function DealbreakersStep() {
     if (!validateSection("dealbreakers")) return;
     if (next) {
       setCurrentStep(next.id);
+      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -173,7 +174,7 @@ export function DealbreakersStep() {
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
         nextLabel={next ? `Continue to ${next.title}` : "Next"}
-        onSave={saveDraft}
+        onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
       />

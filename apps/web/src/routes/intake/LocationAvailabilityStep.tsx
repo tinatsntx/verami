@@ -45,6 +45,7 @@ export function LocationAvailabilityStep() {
     if (!validateSection("location")) return;
     if (next) {
       setCurrentStep(next.id);
+      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -210,7 +211,7 @@ export function LocationAvailabilityStep() {
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
         nextLabel={next ? `Continue to ${next.title}` : "Next"}
-        onSave={saveDraft}
+        onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
       />

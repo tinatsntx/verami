@@ -136,7 +136,7 @@ export function ReviewConsentStep() {
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
         nextLabel={submitStatus === "submitting" ? "Submitting" : "Submit intake"}
-        onSave={saveDraft}
+        onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canSubmit || submitStatus === "submitting"}
       />

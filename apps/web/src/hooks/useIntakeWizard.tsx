@@ -16,13 +16,17 @@ import {
   type IntakeSubmitInput,
 } from "../schemas/intake";
 
+type SaveDraftOptions = {
+  background?: boolean;
+};
+
 export type IntakeWizardContextValue = {
   draft: IntakeDraft;
   updateDraft: <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => void;
   resetDraft: () => void;
   saving: boolean;
   loadingDraft: boolean;
-  saveDraft: () => Promise<void>;
+  saveDraft: (options?: SaveDraftOptions) => Promise<void>;
   loadDraft: (email: string) => Promise<void>;
   submitDraft: () => Promise<void>;
   submitStatus: "idle" | "submitting" | "success" | "error";
@@ -105,14 +109,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const saveDraft = async () => {
+  const saveDraft = async (options?: SaveDraftOptions) => {
+    const background = options?.background ?? false;
     const email = (draft.account.email ?? "").trim().toLowerCase();
     if (!email) {
       setValidationErrors((prev) => ({ ...prev, account: "Add an email before saving" }));
       return;
     }
 
-    setSaving(true);
+    if (!background) {
+      setSaving(true);
+    }
     try {
       const payload = pruneDraftForSave(draft);
       await postJSON("/v1/intake/save-draft", { email, draft: payload });
@@ -131,7 +138,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
       }
     } finally {
-      setSaving(false);
+      if (!background) {
+        setSaving(false);
+      }
     }
   };
 

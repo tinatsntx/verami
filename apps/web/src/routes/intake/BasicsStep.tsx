@@ -29,6 +29,7 @@ export function BasicsStep() {
     if (!validateSection("basics")) return;
     if (next) {
       setCurrentStep(next.id);
+      void saveDraft({ background: true });
       navigate(next.path);
     }
   };
@@ -150,7 +151,7 @@ export function BasicsStep() {
       <WizardNavigation
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
         onNext={() => undefined}
-        onSave={saveDraft}
+        onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
         nextLabel={next ? `Continue to ${next.title}` : "Next"}
