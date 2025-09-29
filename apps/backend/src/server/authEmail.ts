@@ -44,6 +44,12 @@ async function sendVerificationEmail(email: string) {
     replyTo: MAIL_REPLY_TO,
     subject: "Verify your email \u2022 Verami",
     html,
+    trackingSettings: {
+      clickTracking: {
+        enable: false,
+        enableText: false,
+      },
+    },
   });
 }
 
@@ -67,6 +73,12 @@ export function mountEmailRoutes(app: express.Express) {
         replyTo: MAIL_REPLY_TO,
         subject: "Verami debug email",
         html: "<p>This is a test from /api/_debug/ping-email</p>",
+        trackingSettings: {
+          clickTracking: {
+            enable: false,
+            enableText: false,
+          },
+        },
       });
       return res.json({ ok: true, to: testTo, from: MAIL_FROM });
     } catch (err) {
