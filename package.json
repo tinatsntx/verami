@@ -1,4 +1,4 @@
-{
+﻿{
     "name":  "duet-monorepo",
     "private":  true,
     "version":  "0.1.0",
@@ -44,6 +44,7 @@
                             "@axe-core/playwright":  "^4.7.0",
                             "@playwright/test":  "^1.48.0",
                             "@types/cookie-parser":  "^1.4.6",
-                            "@types/csurf":  "^1.11.2"
+                            "@types/csurf":  "^1.11.2",
+                            "@eslint/js":  "^9.14.0"
                         }
 }
