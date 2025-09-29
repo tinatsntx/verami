@@ -1,11 +1,10 @@
-import request from "supertest";
+﻿import request from "supertest";
 import { intakeWizardDraftSchema } from "@duet/shared";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("../src/ai/openai", () => ({
   conciergeChat: vi.fn().mockResolvedValue("hello"),
   extractSnapshotFromTranscript: vi.fn().mockResolvedValue({}),
-  generateMatchRecommendations: vi.fn().mockResolvedValue({ summary: "", matches: [] }),
 }));
 
 vi.mock("../src/services/otpService", () => ({

@@ -1,39 +1,25 @@
-import "dotenv/config";
-
-import path from "path";
+﻿import "dotenv/config";
 import express from "express";
+import cors from "cors";
 
-import { env } from "@duet/config";
+import { router as health } from "./routes/health";
+import { router as concierge } from "./routes/concierge";
+import { router as matches } from "./routes/matches";
+import { router as stakes } from "./routes/stakes";
+import { router as feedback } from "./routes/feedback";
 
-import { createApp } from "./app";
-import { mountEmailRoutes } from "./server/authEmail";
+const app = express();
+app.use(cors());
+app.use(express.json());
 
-const app = createApp();
+app.use("/health", health);
+app.use("/v1/concierge", concierge);
+app.use("/v1/matches", matches);
+app.use("/v1", stakes);
+app.use("/v1", feedback);
 
-app.use((_, res, next) => {
-  res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-  next();
-});
-
-// Lightweight health route
-app.get("/healthz", (_req, res) => res.status(200).send("ok"));
-
-mountEmailRoutes(app);
-
-const clientDir = path.join(process.cwd(), process.env.CLIENT_DIR || "dist");
-app.use(express.static(clientDir, { index: false, maxAge: "1y" }));
-
-// keep API routes above this; fallback for non-API routes
-app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api/") || req.path === "/api" || req.path === "/healthz") {
-    return next();
-  }
-
-  res.sendFile(path.join(clientDir, "index.html"));
-});
-
-const port = env.PORT;
-const host = process.env.HOST ?? "0.0.0.0";
+const port = Number(process.env.PORT) || 4000;
+const host = process.env.HOST || "127.0.0.1";
 app.listen(port, host, () => {
   console.log(`[duet] API listening on http://${host}:${port}`);
 });
