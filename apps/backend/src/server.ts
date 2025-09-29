@@ -19,7 +19,8 @@ app.use("/v1", stakes);
 app.use("/v1", feedback);
 
 const port = Number(process.env.PORT) || 4000;
-const host = process.env.HOST || "127.0.0.1";
+const host = process.env.HOST ?? "0.0.0.0";
 app.listen(port, host, () => {
-  console.log(`[duet] API listening on http://${host}:${port}`);
+  const displayHost = host === "0.0.0.0" ? "localhost" : host;
+  console.log(`[duet] API listening on http://${displayHost}:${port} (bound to ${host})`);
 });
