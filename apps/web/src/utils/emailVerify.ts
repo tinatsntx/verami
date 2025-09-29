@@ -25,12 +25,16 @@ class EmailVerificationError extends Error {
 }
 
 let cachedCsrfToken: string | null | undefined;
-let csrfTokenPromise: Promise<string | null> | null = null;
 
-async function fetchCsrfToken(): Promise<string | null> {
+async function loadCsrfToken(forceRefresh = false): Promise<string | null> {
+  if (!forceRefresh && cachedCsrfToken !== undefined) {
+    return cachedCsrfToken;
+  }
+
   try {
     const response = await fetch("/v1/csrf-token", { credentials: "include" });
     if (!response.ok) {
+      cachedCsrfToken = null;
       return null;
     }
 
@@ -41,42 +45,24 @@ async function fetchCsrfToken(): Promise<string | null> {
     };
 
     if (data?.csrfEnabled === false) {
+      cachedCsrfToken = null;
       return null;
     }
 
-    const token = typeof data?.csrfToken === "string" && data.csrfToken.length > 0 ? data.csrfToken : null;
-    return token;
+    cachedCsrfToken = typeof data?.csrfToken === "string" && data.csrfToken.length > 0 ? data.csrfToken : null;
+    return cachedCsrfToken;
   } catch (error) {
     console.error("Failed to fetch CSRF token", error);
+    cachedCsrfToken = null;
     return null;
   }
 }
 
-async function ensureCsrfToken(): Promise<string | null> {
-  if (cachedCsrfToken !== undefined) {
-    return cachedCsrfToken;
-  }
-
-  if (!csrfTokenPromise) {
-    csrfTokenPromise = (async () => {
-      const token = await fetchCsrfToken();
-      cachedCsrfToken = token ?? null;
-      return cachedCsrfToken;
-    })();
-
-    csrfTokenPromise.finally(() => {
-      csrfTokenPromise = null;
-    });
-  }
-
-  return csrfTokenPromise;
-}
-
 async function postEmailVerification(path: string, email: string): Promise<EmailVerificationResult> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const csrfToken = await ensureCsrfToken();
-  if (csrfToken) {
-    headers["X-CSRF-Token"] = csrfToken;
+  const token = await loadCsrfToken();
+  if (token) {
+    headers["X-CSRF-Token"] = token;
   }
 
   let response = await fetch(path, {
@@ -87,8 +73,7 @@ async function postEmailVerification(path: string, email: string): Promise<Email
   });
 
   if (response.status === 403) {
-    cachedCsrfToken = undefined;
-    const retryToken = await ensureCsrfToken();
+    const retryToken = await loadCsrfToken(true);
     if (retryToken) {
       headers["X-CSRF-Token"] = retryToken;
       response = await fetch(path, {
