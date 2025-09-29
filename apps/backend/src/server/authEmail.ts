@@ -195,7 +195,8 @@ export function mountEmailRoutes(app: express.Express) {
         },
       });
 
-      return res.redirect("/intake/account?verified=1");
+      const redirectParams = new URLSearchParams({ verified: "1", email });
+      return res.redirect(`/intake/account?${redirectParams.toString()}`);
     } catch (err) {
       const error = err as any;
       console.error("verify error", error?.message ?? error);

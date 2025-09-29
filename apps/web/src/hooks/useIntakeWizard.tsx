@@ -67,6 +67,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
+    if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
+      const nextEmailRaw = (updates as Partial<IntakeDraft["account"]>).email ?? "";
+      persistSubmittedEmail(nextEmailRaw);
+
+      const currentNormalized = (draft.account.email ?? "").trim().toLowerCase();
+      const nextNormalized = typeof nextEmailRaw === "string" ? nextEmailRaw.trim().toLowerCase() : "";
+      if (nextNormalized !== currentNormalized) {
+        setLastLoadedEmail(null);
+      }
+    }
+
     setDraft((prev) => ({
       ...prev,
       [section]: {

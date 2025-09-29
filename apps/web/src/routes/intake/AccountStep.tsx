@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { Toast } from "../../components/Toast";
 import { WizardNavigation } from "../../components/WizardNavigation";
@@ -25,6 +25,8 @@ function formatSeconds(seconds: number) {
 
 export function AccountStep() {
   const navigate = useNavigate();
+  const location = useLocation();
+
   const {
     draft,
     updateDraft,
@@ -37,6 +39,22 @@ export function AccountStep() {
     fieldErrors,
     loadDraft,
   } = useIntakeWizard();
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const emailParam = params.get("email");
+    if (emailParam) {
+      const trimmed = emailParam.trim();
+      if (trimmed.length) {
+        updateDraft("account", { email: trimmed });
+        loadDraft(trimmed);
+      }
+      params.delete("email");
+      const nextSearch = params.toString();
+      const nextUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ""}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, [location.pathname, location.search, loadDraft, updateDraft]);
 
   const [sendingVerification, setSendingVerification] = useState(false);
   const [hasRequested, setHasRequested] = useState(false);
