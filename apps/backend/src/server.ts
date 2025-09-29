@@ -18,6 +18,10 @@ app.use("/v1/matches", matches);
 app.use("/v1", stakes);
 app.use("/v1", feedback);
 
+app.get("/", (_req, res) => {
+  res.type("text/plain").send("Duet Concierge backend is running. See /health for status.");
+});
+
 const port = Number(process.env.PORT) || 4000;
 const host = process.env.HOST ?? "0.0.0.0";
 app.listen(port, host, () => {
