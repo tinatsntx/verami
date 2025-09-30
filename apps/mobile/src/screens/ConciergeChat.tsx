@@ -29,7 +29,7 @@ export default function ConciergeChat() {
       const j = await fetchPreviousByEmail(e);
       if (j.ok && j.snapshot) {
         setSnapshot(j.snapshot);
-        setMsgs([{ role:"assistant", text:"Welcome back - your saved profile is loaded. Tap 'See Matches', or Begin to update." }]);
+        setMsgs([{ role:"assistant", text:"Welcome back — your saved profile is loaded. Tap ‘See Matches’, or Begin to update." }]);
       } else {
         setMsgs([{ role:"assistant", text:"No saved profile found. Tap Begin to start." }]);
       }
@@ -48,7 +48,7 @@ export default function ConciergeChat() {
         setSessionId(j.sessionId);
         if (j.savedSnapshot) {
           setSnapshot(j.savedSnapshot);
-          setMsgs([{ role:"assistant", text:"Welcome back - saved profile ready. You can See Matches or continue the intake." }]);
+          setMsgs([{ role:"assistant", text:"Welcome back — saved profile ready. You can See Matches or continue the intake." }]);
         } else {
           setMsgs([{ role:"assistant", text:j.reply }]);
         }
@@ -78,7 +78,7 @@ export default function ConciergeChat() {
       const j = await completeIntake(sessionId, email.trim() || undefined);
       if (j.ok) {
         setSnapshot(j.snapshot);
-        setMsgs(m => [...m, { role:"assistant", text:"Profile saved. Tap 'See Matches' to view suggestions." }]);
+        setMsgs(m => [...m, { role:"assistant", text:"Profile saved. Tap ‘See Matches’ to view suggestions." }]);
       } else {
         setMsgs(m => [...m, { role:"assistant", text: j.error || "Could not build snapshot." }]);
       }
@@ -152,7 +152,7 @@ export default function ConciergeChat() {
           />
           <View style={{ flexDirection:"row", gap:8 }}>
             <TextInput
-              placeholder="Type your reply..." value={input} onChangeText={setInput} onSubmitEditing={send}
+              placeholder="Type your reply…" value={input} onChangeText={setInput} onSubmitEditing={send}
               style={{ flex:1, borderWidth:1, borderColor:"#ccc", borderRadius:8, padding:10 }} editable={!busy}
             />
             <TouchableOpacity onPress={send} disabled={busy} style={{ backgroundColor:"#1e90ff", padding:12, borderRadius:10 }}>
@@ -176,7 +176,7 @@ export default function ConciergeChat() {
           <Text style={{ fontSize:18, fontWeight:"700" }}>Suggestions</Text>
           {suggestions.map(s => (
             <View key={s.id} style={{ borderWidth:1, borderColor:"#eee", borderRadius:10, padding:12 }}>
-              <Text style={{ fontWeight:"700" }}>{s.name} ? {s.age} ? {s.distance_km} km away</Text>
+              <Text style={{ fontWeight:"700" }}>{s.name} • {s.age} • {s.distance_km} km away</Text>
               <Text style={{ marginTop:6 }}>Score: {s.score}/100</Text>
               <Text style={{ marginTop:6 }}>{s.brief}</Text>
               <View style={{ flexDirection:"row", gap:8, marginTop:10 }}>
@@ -200,7 +200,7 @@ export default function ConciergeChat() {
                 <View style={{ marginTop:8, backgroundColor:"#f0fdf4", padding:10, borderRadius:8 }}>
                   <Text style={{ fontWeight:"700" }}>Intro Draft</Text>
                   <Text>Opener: {introDrafts[s.id].opener}</Text>
-                  <Text>Plan: {introDrafts[s.id].plan?.day} ? {introDrafts[s.id].plan?.window} ? {introDrafts[s.id].plan?.vibe} ? {introDrafts[s.id].plan?.area}</Text>
+                  <Text>Plan: {introDrafts[s.id].plan?.day} • {introDrafts[s.id].plan?.window} • {introDrafts[s.id].plan?.vibe} • {introDrafts[s.id].plan?.area}</Text>
                 </View>
               ) : null}
             </View>
