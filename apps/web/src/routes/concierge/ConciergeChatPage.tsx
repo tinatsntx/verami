@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   completeConciergeIntake,
@@ -399,7 +399,7 @@ function SnapshotPreview({
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
         {loading && !hasAnyDetails ? (
           <div className="animate-pulse rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-            Loading saved snapshot…
+            Loading saved snapshot...
           </div>
         ) : (
           <>
@@ -569,25 +569,25 @@ export function ConciergeChatPage() {
       const {
         sessionId: newSessionId,
         reply,
-        existingSnapshot,
-        existingSnapshotUpdatedAt,
-        existingIntakeSummary,
+        savedSnapshot,
+        savedSnapshotUpdatedAt,
+        savedIntakeSummary,
       } = await startConciergeIntake(
         name.trim(),
         summaryForRequest,
         conciergeEmail ?? undefined,
       );
       setSessionId(newSessionId);
-      if (existingSnapshot) {
-        const snapshotPayload = existingSnapshot as Snapshot;
+      if (savedSnapshot) {
+        const snapshotPayload = savedSnapshot as Snapshot;
         setPersistedSnapshot(snapshotPayload);
         setSnapshot(snapshotPayload);
       }
-      if (existingSnapshotUpdatedAt) {
-        setSnapshotUpdatedAt(existingSnapshotUpdatedAt);
+      if (savedSnapshotUpdatedAt) {
+        setSnapshotUpdatedAt(savedSnapshotUpdatedAt);
       }
-      if (existingIntakeSummary) {
-        setStoredSummary(existingIntakeSummary);
+      if (savedIntakeSummary) {
+        setStoredSummary(savedIntakeSummary);
       }
       if (reply) {
         pushMessage("assistant", reply);
@@ -625,7 +625,7 @@ export function ConciergeChatPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = (await completeConciergeIntake(sessionId)) as Snapshot;
+      const result = (await completeConciergeIntake(sessionId, conciergeEmail ?? undefined)) as Snapshot;
       setSnapshot(result);
       setPersistedSnapshot(result);
       setSnapshotUpdatedAt(new Date().toISOString());
@@ -671,7 +671,7 @@ export function ConciergeChatPage() {
                   onClick={begin}
                   disabled={busy}
                 >
-                  {busy ? "Starting…" : "Begin"}
+                  {busy ? "Starting..." : "Begin"}
                 </button>
               </div>
             </div>

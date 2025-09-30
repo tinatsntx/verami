@@ -4,9 +4,9 @@ type IntakeStartResponse = {
   ok: true;
   sessionId: string;
   reply?: string;
-  existingSnapshot?: Record<string, unknown> | null;
-  existingSnapshotUpdatedAt?: string | null;
-  existingIntakeSummary?: string | null;
+  savedSnapshot?: Record<string, unknown> | null;
+  savedUpdatedAt?: string | null;
+  savedIntakeSummary?: string | null;
 };
 
 type IntakeReplyResponse = {
@@ -37,9 +37,9 @@ export async function startConciergeIntake(name: string, intakeSummary?: string,
   return {
     sessionId: payload.sessionId,
     reply: payload.reply ?? "",
-    existingSnapshot: payload.existingSnapshot ?? null,
-    existingSnapshotUpdatedAt: payload.existingSnapshotUpdatedAt ?? null,
-    existingIntakeSummary: payload.existingIntakeSummary ?? null,
+    savedSnapshot: payload.savedSnapshot ?? null,
+    savedSnapshotUpdatedAt: payload.savedUpdatedAt ?? null,
+    savedIntakeSummary: payload.savedIntakeSummary ?? null,
   };
 }
 
@@ -51,8 +51,12 @@ export async function sendConciergeReply(sessionId: string, text: string) {
   return payload.reply ?? "";
 }
 
-export async function completeConciergeIntake(sessionId: string) {
-  const payload = await postJSON<IntakeCompleteResponse>("/v1/concierge/intake/complete", { sessionId });
+export async function completeConciergeIntake(sessionId: string, email?: string) {
+  const body: Record<string, unknown> = { sessionId };
+  if (typeof email === "string" && email.trim()) {
+    body.email = email.trim().toLowerCase();
+  }
+  const payload = await postJSON<IntakeCompleteResponse>("/v1/concierge/intake/complete", body);
   return payload.snapshot ?? {};
 }
 
@@ -66,9 +70,9 @@ type ConciergePreviousResponse = {
 
 export async function fetchPreviousConciergeSnapshot(email: string) {
   const normalized = email.trim().toLowerCase();
-  const payload = await getJSON<ConciergePreviousResponse>(
-    `/v1/concierge/intake/previous?email=${encodeURIComponent(normalized)}`,
-  );
+  const payload = await postJSON<ConciergePreviousResponse>("/v1/concierge/intake/previous", {
+    email: normalized,
+  });
   return {
     snapshot: payload.snapshot ?? null,
     intakeSummary: payload.intakeSummary ?? null,

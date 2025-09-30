@@ -84,6 +84,7 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
       reply,
       savedSnapshot: existingSnapshot,
       savedUpdatedAt: existingUpdatedAt,
+      savedIntakeSummary: persistedSummary,
     });
   } catch (err: any) {
     console.error("concierge start error:", err?.message || err);
@@ -208,4 +209,3 @@ router.post("/intake/previous", async (req, res) => {
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
 });
-
