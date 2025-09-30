@@ -94,3 +94,72 @@ export async function extractSnapshotFromTranscript(transcript: string) {
     return { raw: text };
   }
 }
+
+export async function whyThisCouldWork(you: any, them: any) {
+  const sys = {
+    role: "system" as const,
+    content:
+      "You are Duet Matchmaker. Write a concise, warm 'Why This Could Work' (70–100 words) " +
+      "focused on shared values and practical compatibility (distance, availability, lifestyle). Avoid sensitive traits. " +
+      "End with one specific next-step suggestion.",
+  };
+  const user = {
+    role: "user" as const,
+    content: `YOU:\n${JSON.stringify(you)}\n\nCANDIDATE:\n${JSON.stringify(them)}\n\nRespond with one paragraph.`,
+  };
+  const resp = await openai.chat.completions.create({
+    model: MODEL,
+    temperature: 0.5,
+    messages: [sys, user],
+  });
+  return resp.choices[0]?.message?.content?.trim() || "";
+}
+
+export async function firstMessageOpeners(youName: string, themName: string, brief: string) {
+  const sys = {
+    role: "system" as const,
+    content: "You are a respectful dating coach. Create 3 crisp openers (<=18 words each). No clichés or pickup lines.",
+  };
+  const user = {
+    role: "user" as const,
+    content: `Your user: ${youName}. Recipient: ${themName}. Context:\n${brief}\nReturn STRICT JSON: {"openers":["...","...","..."]}`,
+  };
+  const resp = await openai.chat.completions.create({
+    model: MODEL,
+    temperature: 0.7,
+    messages: [sys, user],
+  });
+  try {
+    const text = resp.choices[0]?.message?.content || "{}";
+    const json = JSON.parse(text);
+    return Array.isArray(json.openers) ? json.openers.slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function draftIntroPlan(city: string, youName: string, themName: string, brief: string) {
+  const sys = {
+    role: "system" as const,
+    content:
+      "You are an intro concierge. Draft a polite opener and a simple, low-friction plan " +
+      "(day window + vibe + general area). Keep it practical and respectful.",
+  };
+  const user = {
+    role: "user" as const,
+    content:
+      `City: ${city}\nYou: ${youName}\nMatch: ${themName}\nContext:\n${brief}\n` +
+      `Return STRICT JSON: {"opener":"...","plan":{"day":"Fri/Sat/Sun","window":"e.g., 10–12","vibe":"coffee walk/quiet cafe/park","area":"neighborhood"}}`,
+  };
+  const resp = await openai.chat.completions.create({
+    model: MODEL,
+    temperature: 0.6,
+    messages: [sys, user],
+  });
+  try {
+    const text = resp.choices[0]?.message?.content || "{}";
+    return JSON.parse(text);
+  } catch {
+    return { opener: `Want to meet for a quick coffee?`, plan: { day: "Sat", window: "10–12", vibe: "coffee walk", area: "central" } };
+  }
+}
