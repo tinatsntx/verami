@@ -18,6 +18,39 @@ type ChatMessage = {
 
 type Snapshot = Record<string, unknown>;
 
+type SnapshotValuesMap = {
+  intent?: 'long_term' | 'casual' | 'exploring' | null;
+  dealbreakers?: string[] | null;
+  distance_km?: number | null;
+  age_range?: {
+    min?: number | null;
+    max?: number | null;
+  } | null;
+  lifestyle?: {
+    smoking?: 'yes' | 'no' | 'sometimes' | null;
+    drinking?: 'yes' | 'no' | 'sometimes' | null;
+  } | null;
+  family?: {
+    wants_kids?: 'yes' | 'no' | 'open' | null;
+  } | null;
+  faith_values_edge?: string | null;
+  availability?: string[] | null;
+  budget?: '$' | '$$' | '$$$' | '$$$$' | null;
+  safety_prefs?: string[] | null;
+};
+
+type SnapshotPreferences = {
+  must_haves?: string[] | null;
+  nice_to_haves?: string[] | null;
+};
+
+type SnapshotPayload = Snapshot & {
+  valuesMap?: SnapshotValuesMap | null;
+  preferences?: SnapshotPreferences | null;
+  notes?: string | null;
+  raw?: unknown;
+};
+
 const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
 conversation, gather the highlights, and distill a profile snapshot ready for matching.`;
 
@@ -208,6 +241,56 @@ function formatIntakeSummary(source?: IntakeSummarySource | null): string {
 
 }
 
+function cleanString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+}
+
+function stringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const items = value
+    .map((item) => cleanString(item))
+    .filter((item): item is string => Boolean(item));
+  return items.length ? items : null;
+}
+
+function formatDistance(distanceKm: number | null | undefined): string | null {
+  if (typeof distanceKm !== 'number' || Number.isNaN(distanceKm)) return null;
+  const miles = Math.round(distanceKm / KM_PER_MILE);
+  return `Up to ${miles} miles (${distanceKm} km)`;
+}
+
+function formatAgeRange(range: SnapshotValuesMap['age_range']): string | null {
+  if (!range) return null;
+  const { min, max } = range;
+  const parts: string[] = [];
+  if (typeof min === 'number') {
+    parts.push('Min ' + min);
+  }
+  if (typeof max === 'number') {
+    parts.push('Max ' + max);
+  }
+  return parts.length ? parts.join(', ') : null;
+}
+
+function capitalize(value: string | null): string | null {
+  if (!value) return null;
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+type FieldValue = string | string[] | null;
+
+function hasContent(value: FieldValue): value is string | string[] {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+  return false;
+}
+
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -223,22 +306,112 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 }
 
 function SnapshotPreview({ snapshot }: { snapshot: Snapshot }) {
-  const entries = useMemo(() => Object.entries(snapshot), [snapshot]);
-  if (!entries.length) {
+  const payload = snapshot as SnapshotPayload;
+  const valuesMap = payload.valuesMap ?? null;
+  const preferences = payload.preferences ?? null;
+  const notes = cleanString(payload.notes);
+
+  const intent = formatIntent(valuesMap?.intent ?? null);
+  const dealbreakers = stringList(valuesMap?.dealbreakers ?? null);
+  const safety = stringList(valuesMap?.safety_prefs ?? null);
+  const distance = formatDistance(valuesMap?.distance_km ?? null);
+  const ageRange = formatAgeRange(valuesMap?.age_range ?? null);
+  const availability = stringList(valuesMap?.availability ?? null);
+  const budget = formatBudget(valuesMap?.budget ?? null);
+  const lifestyleSmoking = formatLifestyleState(valuesMap?.lifestyle?.smoking ?? null);
+  const lifestyleDrinking = formatLifestyleState(valuesMap?.lifestyle?.drinking ?? null);
+  const lifestyleParts = [
+    lifestyleSmoking ? 'Smoking ' + lifestyleSmoking : null,
+    lifestyleDrinking ? 'Drinking ' + lifestyleDrinking : null,
+  ].filter((item): item is string => Boolean(item));
+  const lifestyle = lifestyleParts.length ? lifestyleParts.join(', ') : null;
+  const family = capitalize(formatWantsKids(valuesMap?.family?.wants_kids ?? null));
+  const faithEdge = cleanString(valuesMap?.faith_values_edge ?? null);
+  const mustHaves = stringList(preferences?.must_haves ?? null);
+  const niceToHaves = stringList(preferences?.nice_to_haves ?? null);
+
+  const sections = [
+    {
+      title: 'Intent & Priorities',
+      fields: [
+        { label: 'Relationship intent', value: intent },
+        { label: 'Deal-breakers', value: dealbreakers },
+        { label: 'Must-haves', value: mustHaves },
+        { label: 'Nice-to-haves', value: niceToHaves },
+      ],
+    },
+    {
+      title: 'Lifestyle & Values',
+      fields: [
+        { label: 'Lifestyle', value: lifestyle },
+        { label: 'Family goals', value: family },
+        { label: 'Faith or values edges', value: faithEdge },
+        { label: 'Safety preferences', value: safety },
+      ],
+    },
+    {
+      title: 'Logistics',
+      fields: [
+        { label: 'Travel radius', value: distance },
+        { label: 'Preferred ages', value: ageRange },
+        { label: 'Availability windows', value: availability },
+        { label: 'Typical date spend', value: budget },
+      ],
+    },
+  ].map((section) => ({
+    ...section,
+    fields: section.fields.filter((field) => hasContent(field.value)),
+  })).filter((section) => section.fields.length);
+
+  const hasAnyDetails = sections.length > 0 || Boolean(notes);
+  if (!hasAnyDetails) {
     return null;
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
-      <dl className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
-        {entries.map(([key, value]) => (
-          <div key={key}>
-            <dt className="text-xs uppercase tracking-wide text-slate-500">{key}</dt>
-            <dd className="break-words">{typeof value === "string" ? value : JSON.stringify(value)}</dd>
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
+        <div className="grid gap-5 md:grid-cols-2">
+          {sections.map((section) => (
+            <div key={section.title} className="space-y-2">
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.title}</h4>
+              <dl className="space-y-1">
+                {section.fields.map((field) => (
+                  <div key={field.label} className="rounded-lg bg-slate-50 px-3 py-2">
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{field.label}</dt>
+                    <dd className="mt-1 text-sm text-slate-700">
+                      {Array.isArray(field.value) ? (
+                        <ul className="list-disc space-y-1 pl-4">
+                          {field.value.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        field.value
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+
+        {notes ? (
+          <div className="space-y-1 rounded-xl bg-indigo-50 px-4 py-3 text-slate-800">
+            <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Concierge notes</div>
+            <p className="text-sm leading-relaxed">{notes}</p>
           </div>
-        ))}
-      </dl>
+        ) : null}
+
+        <details className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+          <summary className="cursor-pointer font-medium text-slate-600">View raw snapshot JSON</summary>
+          <pre className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap text-[11px] leading-5 text-slate-600">
+            {JSON.stringify(snapshot, null, 2)}
+          </pre>
+        </details>
+      </div>
     </div>
   );
 }
