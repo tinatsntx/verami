@@ -1,4 +1,4 @@
-﻿import { Router } from "express";
+import { Router } from "express";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
 import { randomUUID } from "crypto";
 import { validate } from "../middleware/validate";
@@ -32,11 +32,9 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     const kickoff = summary
       ? "Hi, I'm " +
         name +
-        ". Here's what I've already shared in my intake
-" +
+        ". Here's what I've already shared in my intake\n" +
         summary +
-        "
-Please greet me by name and only ask about missing or unclear details. Start with the biggest gap."
+        "\nPlease greet me by name and only ask about missing or unclear details. Start with the biggest gap."
       : "My name is " + name + ". Help me start.";
 
     const messages: Msg[] = [{ role: "user", content: kickoff }];
@@ -85,8 +83,7 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
     const transcript = session.messages
       .filter((m) => m.role !== "system")
       .map((m) => (m.role === "user" ? "U: " + m.content : "A: " + m.content))
-      .join("
-");
+      .join("\n");
 
     const snapshot = await extractSnapshotFromTranscript(transcript);
     SESSIONS.delete(sessionId);
@@ -96,4 +93,3 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
 });
-
