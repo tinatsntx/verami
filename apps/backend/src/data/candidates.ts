@@ -4,10 +4,10 @@ export type Candidate = {
   age: number;
   distance_km: number;
   lifestyle: {
-    smoking: "yes" | "no" | "sometimes" | "null";
-    drinking: "yes" | "no" | "sometimes" | "null";
+    smoking: "yes" | "no" | "sometimes";
+    drinking: "yes" | "no" | "sometimes";
   };
-  tags?: string[];
+  tags: string[];
 };
 
 export const CANDIDATES: Candidate[] = [

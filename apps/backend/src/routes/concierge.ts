@@ -11,7 +11,6 @@ import {
   type ConciergeIntakeStartInput,
   type ConciergeIntakeReplyInput,
   type ConciergeIntakeCompleteInput,
-  type ConciergeIntakeLookupInput,
 } from "@duet/shared";
 
 export const router = Router();
@@ -28,40 +27,47 @@ const generateSessionId = () =>
   globalThis.crypto?.randomUUID?.() ??
   (typeof randomUUID === "function" ? randomUUID() : Math.random().toString(36).slice(2));
 
+const normalizeEmail = (value?: string) => {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().toLowerCase();
+  return trimmed.length ? trimmed : undefined;
+};
+
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
 
 router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
-    const { name: providedName, intakeSummary, email: rawEmail } = req.body as ConciergeIntakeStartInput;
-    const name = providedName && providedName.trim() ? providedName.trim() : "there";
-    const email = typeof rawEmail === "string" && rawEmail.trim().length ? rawEmail.trim().toLowerCase() : undefined;
-    let existing: Awaited<ReturnType<typeof prisma.conciergeSnapshot.findUnique>> | null = null;
+    const { name: providedName, intakeSummary, email: providedEmail } = req.body as ConciergeIntakeStartInput;
+    const name = providedName && providedName.trim().length ? providedName.trim() : "there";
+    const email = normalizeEmail(providedEmail);
+
+    let existingSnapshot: any = null;
+    let existingUpdatedAt: Date | null = null;
+    let persistedSummary: string | null = null;
+
     if (email) {
       try {
-        existing = await prisma.conciergeSnapshot.findUnique({
-          where: { email },
-        });
+        const record = await prisma.conciergeSnapshot.findUnique({ where: { email } });
+        if (record) {
+          existingSnapshot = record.snapshot ?? null;
+          existingUpdatedAt = record.updatedAt ?? null;
+          persistedSummary = record.intakeSummary ?? null;
+        }
       } catch (lookupError: any) {
         console.warn("concierge snapshot lookup failed:", lookupError?.message || lookupError);
-        existing = null;
       }
     }
 
-    const providedSummary = typeof intakeSummary === "string" ? intakeSummary.trim() : "";
-    const summary = providedSummary || existing?.intakeSummary?.trim() || "";
+    const suppliedSummary = typeof intakeSummary === "string" ? intakeSummary.trim() : "";
+    const summary = suppliedSummary || persistedSummary || "";
 
     const sessionId = generateSessionId();
 
     const kickoff = summary
-      ? "Hi, I'm " +
-        name +
-        ". Here's what I've already shared in my intake\n" +
-        summary +
-        "\nPlease greet me by name and only ask about missing or unclear details. Start with the biggest gap."
-      : "My name is " + name + ". Help me start.";
+      ? `Hi, I'm ${name}. Here's what I've already shared in my intake\n${summary}\nPlease greet me by name and only ask about missing or unclear details. Start with the biggest gap.`
+      : `My name is ${name}. Help me start.`;
 
     const messages: Msg[] = [{ role: "user", content: kickoff }];
-
     const reply = await conciergeChat("Intake", messages);
     messages.push({ role: "assistant", content: reply });
 
@@ -71,13 +77,13 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
       intakeSummary: summary || undefined,
       email,
     });
+
     res.json({
       ok: true,
       sessionId,
       reply,
-      existingSnapshot: existing?.snapshot ?? null,
-      existingSnapshotUpdatedAt: existing?.updatedAt ?? null,
-      existingIntakeSummary: existing?.intakeSummary ?? null,
+      savedSnapshot: existingSnapshot,
+      savedUpdatedAt: existingUpdatedAt,
     });
   } catch (err: any) {
     console.error("concierge start error:", err?.message || err);
@@ -108,11 +114,16 @@ router.post("/intake/reply", validate(conciergeIntakeReplySchema), async (req, r
 
 router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (req, res) => {
   try {
-    const { sessionId } = req.body as ConciergeIntakeCompleteInput;
+    const { sessionId, email: providedEmail } = req.body as ConciergeIntakeCompleteInput;
     const session = SESSIONS.get(sessionId);
     if (!session) {
       res.status(400).json({ ok: false, error: "invalid sessionId" });
       return;
+    }
+
+    const normalizedEmail = normalizeEmail(providedEmail);
+    if (normalizedEmail) {
+      session.email = normalizedEmail;
     }
 
     const transcript = session.messages
@@ -121,29 +132,35 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
       .join("\n");
 
     const snapshot = await extractSnapshotFromTranscript(transcript);
+    const emailToPersist = session.email;
+    const intakeSummary = session.intakeSummary ?? null;
+    const storedName = session.name ?? null;
+
     SESSIONS.delete(sessionId);
-    if (session.email) {
+
+    if (emailToPersist) {
       try {
         await prisma.conciergeSnapshot.upsert({
-          where: { email: session.email },
+          where: { email: emailToPersist },
           create: {
-            email: session.email,
-            name: session.name,
-            intakeSummary: session.intakeSummary ?? null,
+            email: emailToPersist,
+            name: storedName,
+            intakeSummary,
             snapshot,
             lastSessionAt: new Date(),
           },
           update: {
-            name: session.name,
-            intakeSummary: session.intakeSummary ?? null,
+            name: storedName,
+            intakeSummary,
             snapshot,
             lastSessionAt: new Date(),
           },
         });
-      } catch (error) {
-        console.error("concierge snapshot persist error:", error);
+      } catch (persistError: any) {
+        console.error("concierge snapshot persist error:", persistError?.message || persistError);
       }
     }
+
     res.json({ ok: true, snapshot });
   } catch (err: any) {
     console.error("concierge complete error:", err?.message || err);
@@ -151,37 +168,44 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
   }
 });
 
-router.get(
-  "/intake/previous",
-  validate(conciergeIntakeLookupSchema, "query"),
-  async (req, res) => {
-    try {
-      const { email: rawEmail } = req.query as ConciergeIntakeLookupInput;
-      const email = rawEmail.trim().toLowerCase();
-      let record: Awaited<ReturnType<typeof prisma.conciergeSnapshot.findUnique>> | null = null;
-      try {
-        record = await prisma.conciergeSnapshot.findUnique({ where: { email } });
-      } catch (lookupError: any) {
-        console.warn("concierge snapshot lookup failed (previous):", lookupError?.message || lookupError);
-        record = null;
-      }
-      if (!record) {
-        res.status(404).json({ ok: false, error: "not_found" });
-        return;
-      }
-
-      res.json({
-        ok: true,
-        snapshot: record.snapshot,
-        intakeSummary: record.intakeSummary,
-        name: record.name,
-        updatedAt: record.updatedAt,
-      });
-    } catch (err: any) {
-      console.error("concierge previous error:", err?.message || err);
-      res.status(500).json({ ok: false, error: err?.message || "server error" });
+router.post("/intake/previous", async (req, res) => {
+  try {
+    const { email: rawEmail } = req.body ?? {};
+    if (!rawEmail || (typeof rawEmail === "string" && !rawEmail.trim().length)) {
+      res.status(400).json({ ok: false, error: "missing email" });
+      return;
     }
-  },
-);
 
+    const parsed = conciergeIntakeLookupSchema.safeParse({ email: rawEmail });
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: "invalid email" });
+      return;
+    }
+
+    const email = parsed.data.email.trim().toLowerCase();
+
+    let record: Awaited<ReturnType<typeof prisma.conciergeSnapshot.findUnique>> | null = null;
+    try {
+      record = await prisma.conciergeSnapshot.findUnique({ where: { email } });
+    } catch (lookupError: any) {
+      console.warn("concierge snapshot lookup failed (previous):", lookupError?.message || lookupError);
+    }
+
+    if (!record) {
+      res.json({ ok: true, snapshot: null });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      snapshot: record.snapshot ?? null,
+      updatedAt: record.updatedAt ?? null,
+      intakeSummary: record.intakeSummary ?? null,
+      name: record.name ?? null,
+    });
+  } catch (err: any) {
+    console.error("concierge previous error:", err?.message || err);
+    res.status(500).json({ ok: false, error: err?.message || "server error" });
+  }
+});
 

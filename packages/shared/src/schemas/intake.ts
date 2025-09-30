@@ -18,6 +18,7 @@ export const conciergeIntakeReplySchema = z
 export const conciergeIntakeCompleteSchema = z
   .object({
     sessionId: z.string().uuid(),
+    email: z.string().trim().email().max(254).optional(),
   })
   .strict();
 

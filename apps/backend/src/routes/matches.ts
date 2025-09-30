@@ -1,46 +1,107 @@
 import { Router } from "express";
-import { CANDIDATES } from "../data/candidates";
+import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
 
 export const router = Router();
 
-function scoreSnapshot(snapshot: any, cand: any) {
-  let s = 0;
-  const max = snapshot?.valuesMap?.distance_km ?? 30;
-  const d = cand.distance_km ?? 999;
-  if (d <= max) s += 40 * (1 - d / Math.max(max, 1));
-  const minA = snapshot?.valuesMap?.age_range?.min ?? 18;
-  const maxA = snapshot?.valuesMap?.age_range?.max ?? 99;
-  if (cand.age >= minA && cand.age <= maxA) s += 35;
-  const life = snapshot?.valuesMap?.lifestyle || {};
-  if (life.smoking && life.smoking === cand.lifestyle.smoking) s += 15;
-  if (life.drinking && life.drinking === cand.lifestyle.drinking) s += 10;
-  return Math.max(0, Math.round(s));
+function asNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function scoreSnapshot(snapshot: any, cand: Candidate) {
+  const values = snapshot?.valuesMap ?? {};
+
+  const maxDistancePref = asNumber(values.distance_km) ?? 30;
+  const candidateDistance = cand.distance_km;
+  let distanceScore = 0;
+  if (maxDistancePref > 0) {
+    if (candidateDistance <= maxDistancePref) {
+      const ratio = 1 - candidateDistance / Math.max(maxDistancePref, 1);
+      distanceScore = Math.max(0, Math.round(40 * ratio));
+    }
+  } else {
+    distanceScore = 20;
+  }
+
+  const ageRange = values.age_range ?? {};
+  const minAgePref = asNumber(ageRange?.min);
+  const maxAgePref = asNumber(ageRange?.max);
+  let ageScore = 0;
+  if (minAgePref == null && maxAgePref == null) {
+    ageScore = 20;
+  } else if (
+    (minAgePref == null || cand.age >= minAgePref) &&
+    (maxAgePref == null || cand.age <= maxAgePref)
+  ) {
+    ageScore = 35;
+  } else {
+    const target = cand.age < (minAgePref ?? cand.age) ? minAgePref ?? cand.age : maxAgePref ?? cand.age;
+    const gap = Math.abs(cand.age - target);
+    ageScore = Math.max(0, 35 - gap);
+  }
+
+  const lifestyle = values.lifestyle ?? {};
+  const smokingScore = lifestyle.smoking && lifestyle.smoking === cand.lifestyle.smoking ? 15 : 0;
+  const drinkingScore = lifestyle.drinking && lifestyle.drinking === cand.lifestyle.drinking ? 10 : 0;
+
+  const total = distanceScore + ageScore + smokingScore + drinkingScore;
+  return Math.max(0, Math.min(100, Math.round(total)));
+}
+
+function ensureSnapshot(input: any) {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  return input;
 }
 
 router.post("/suggestions", async (req, res) => {
   try {
-    const { snapshot, yourName } = req.body || {};
-    if (!snapshot) return res.status(400).json({ ok: false, error: "missing snapshot" });
-
-    const ranked = CANDIDATES.map((c) => ({ cand: c, score: scoreSnapshot(snapshot, c) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 5);
-
-    const results = [] as Array<Record<string, unknown>>;
-
-    for (const { cand, score } of ranked) {
-      let brief = "";
-      try {
-        brief = await whyThisCouldWork(snapshot?.valuesMap, cand);
-      } catch {
-        brief = `You and ${cand.name} align on distance and lifestyle. A simple coffee nearby could work.`;
-      }
-      results.push({ ...cand, score, brief });
+    const { snapshot: rawSnapshot, yourName } = req.body || {};
+    const snapshot = ensureSnapshot(rawSnapshot);
+    if (!snapshot) {
+      res.status(400).json({ ok: false, error: "missing snapshot" });
+      return;
     }
 
-    res.json({ ok: true, suggestions: results });
+    const ranked = CANDIDATES.map((candidate) => ({
+      candidate,
+      score: scoreSnapshot(snapshot, candidate),
+    }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.min(5, CANDIDATES.length));
+
+    const results: Array<Record<string, unknown>> = [];
+
+    for (const { candidate, score } of ranked) {
+      let brief = "";
+      try {
+        brief = await whyThisCouldWork(snapshot, candidate);
+      } catch (briefError) {
+        console.warn("whyThisCouldWork failed:", (briefError as any)?.message || briefError);
+      }
+      if (!brief || !brief.trim().length) {
+        brief = `You and ${candidate.name} share compatible pacing and priorities. Suggest a relaxed coffee nearby to confirm the vibe.`;
+      }
+
+      results.push({
+        ...candidate,
+        score,
+        brief,
+        yourName: yourName || null,
+      });
+    }
+
+    const limited = results.length >= 3 ? results : CANDIDATES.slice(0, 3).map((candidate) => ({
+      ...candidate,
+      score: scoreSnapshot(snapshot, candidate),
+      brief:
+        `You and ${candidate.name} share compatible pacing and priorities. Suggest a relaxed coffee nearby to confirm the vibe.`,
+      yourName: yourName || null,
+    }));
+
+    res.json({ ok: true, suggestions: limited });
   } catch (error: any) {
     console.error("suggestions error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
