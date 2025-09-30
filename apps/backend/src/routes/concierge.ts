@@ -35,11 +35,17 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     const { name: providedName, intakeSummary, email: rawEmail } = req.body as ConciergeIntakeStartInput;
     const name = providedName && providedName.trim() ? providedName.trim() : "there";
     const email = typeof rawEmail === "string" && rawEmail.trim().length ? rawEmail.trim().toLowerCase() : undefined;
-    const existing = email
-      ? await prisma.conciergeSnapshot.findUnique({
+    let existing: Awaited<ReturnType<typeof prisma.conciergeSnapshot.findUnique>> | null = null;
+    if (email) {
+      try {
+        existing = await prisma.conciergeSnapshot.findUnique({
           where: { email },
-        })
-      : null;
+        });
+      } catch (lookupError: any) {
+        console.warn("concierge snapshot lookup failed:", lookupError?.message || lookupError);
+        existing = null;
+      }
+    }
 
     const providedSummary = typeof intakeSummary === "string" ? intakeSummary.trim() : "";
     const summary = providedSummary || existing?.intakeSummary?.trim() || "";
@@ -152,7 +158,13 @@ router.get(
     try {
       const { email: rawEmail } = req.query as ConciergeIntakeLookupInput;
       const email = rawEmail.trim().toLowerCase();
-      const record = await prisma.conciergeSnapshot.findUnique({ where: { email } });
+      let record: Awaited<ReturnType<typeof prisma.conciergeSnapshot.findUnique>> | null = null;
+      try {
+        record = await prisma.conciergeSnapshot.findUnique({ where: { email } });
+      } catch (lookupError: any) {
+        console.warn("concierge snapshot lookup failed (previous):", lookupError?.message || lookupError);
+        record = null;
+      }
       if (!record) {
         res.status(404).json({ ok: false, error: "not_found" });
         return;
@@ -171,3 +183,5 @@ router.get(
     }
   },
 );
+
+
