@@ -4,9 +4,9 @@
     "private":  true,
     "type":  "module",
     "scripts":  {
-                    "dev":  "vite --host 0.0.0.0 --port 5173",
-                    "build":  "vite build",
-                    "preview":  "vite preview",
+                    "dev":  "node ../../node_modules/vite/bin/vite.js --host 0.0.0.0 --port 5173",
+                    "build":  "node ../../node_modules/vite/bin/vite.js build",
+                    "preview":  "node ../../node_modules/vite/bin/vite.js preview",
                     "typecheck":  "tsc --noEmit",
                     "lint":  "eslint \"src/**/*.{ts,tsx}\"",
                     "fmt":  "prettier --check \"src/**/*.{ts,tsx,css}\"",
@@ -20,7 +20,6 @@
                          "react":  "^18.3.1",
                          "@duet/shared":  "file:../../packages/shared",
                          "zod":  "^3.23.8",
-                         "@tanstack/react-query":  "^5.51.1",
                          "react-dom":  "^18.3.1",
                          "@duet/config":  "file:../../packages/config",
                          "@heroicons/react":  "^2.1.5"

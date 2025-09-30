@@ -9,6 +9,7 @@ import { LocationAvailabilityStep } from "./routes/intake/LocationAvailabilitySt
 import { MediaStep } from "./routes/intake/MediaStep";
 import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
+import { ConciergeChatPage } from "./routes/concierge/ConciergeChatPage";
 import { ResultsPage } from "./routes/results/ResultsPage";
 import { PreferencesPage } from "./routes/static/PreferencesPage";
 import { PrivacyPage } from "./routes/static/PrivacyPage";
@@ -29,6 +30,7 @@ export function App() {
           <Route path="media" element={<MediaStep />} />
           <Route path="review" element={<ReviewConsentStep />} />
         </Route>
+        <Route path="/concierge" element={<ConciergeChatPage />} />
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/unsubscribe" element={<UnsubscribePage />} />
@@ -38,4 +40,3 @@ export function App() {
     </IntakeWizardProvider>
   );
 }
-
