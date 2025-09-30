@@ -216,9 +216,11 @@ model ConciergeSnapshot {
   name          String?
   intakeSummary String?  @map("intake_summary")
   snapshot      Json?
+  data          Json?
   lastSessionAt DateTime? @map("last_session_at")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@map("concierge_snapshots")
 }
+

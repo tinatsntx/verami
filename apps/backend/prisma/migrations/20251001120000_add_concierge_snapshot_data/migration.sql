@@ -1,0 +1,1 @@
+ALTER TABLE "concierge_snapshots" ADD COLUMN IF NOT EXISTS "data" JSONB;

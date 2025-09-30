@@ -44,6 +44,7 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     let existingSnapshot: any = null;
     let existingUpdatedAt: Date | null = null;
     let persistedSummary: string | null = null;
+    let persistedData: any = null;
 
     if (email) {
       try {
@@ -52,6 +53,7 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
           existingSnapshot = record.snapshot ?? null;
           existingUpdatedAt = record.updatedAt ?? null;
           persistedSummary = record.intakeSummary ?? null;
+          persistedData = record.data ?? null;
         }
       } catch (lookupError: any) {
         console.warn("concierge snapshot lookup failed:", lookupError?.message || lookupError);
@@ -85,6 +87,7 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
       savedSnapshot: existingSnapshot,
       savedUpdatedAt: existingUpdatedAt,
       savedIntakeSummary: persistedSummary,
+      savedData: persistedData,
     });
   } catch (err: any) {
     console.error("concierge start error:", err?.message || err);
@@ -200,6 +203,7 @@ router.post("/intake/previous", async (req, res) => {
     res.json({
       ok: true,
       snapshot: record.snapshot ?? null,
+      data: record.data ?? null,
       updatedAt: record.updatedAt ?? null,
       intakeSummary: record.intakeSummary ?? null,
       name: record.name ?? null,
@@ -209,3 +213,4 @@ router.post("/intake/previous", async (req, res) => {
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
 });
+

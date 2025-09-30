@@ -1,9 +1,14 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 
 import { createApp } from "./app";
+import { router as verify } from "./routes/verify";
+import { router as photos } from "./routes/photos";
 import { mountEmailRoutes } from "./server/authEmail";
 
 const app = createApp();
+
+app.use("/v1/verify", verify);
+app.use("/v1/photos", photos);
 
 mountEmailRoutes(app);
 
