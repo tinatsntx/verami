@@ -1,10 +1,19 @@
 ﻿import { Router } from "express";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
 import { randomUUID } from "crypto";
+import { validate } from "../middleware/validate";
+import {
+  conciergeIntakeStartSchema,
+  conciergeIntakeReplySchema,
+  conciergeIntakeCompleteSchema,
+  type ConciergeIntakeStartInput,
+  type ConciergeIntakeReplyInput,
+  type ConciergeIntakeCompleteInput,
+} from "@duet/shared";
 
 export const router = Router();
 
-type Session = { messages: Msg[]; name?: string };
+type Session = { messages: Msg[]; name?: string; intakeSummary?: string };
 const SESSIONS = new Map<string, Session>();
 
 const generateSessionId = () =>
@@ -13,20 +22,29 @@ const generateSessionId = () =>
 
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
 
-router.post("/intake/start", async (req, res) => {
+router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
-    const rawName = req.body?.name;
-    const name = typeof rawName === "string" && rawName.trim() ? rawName.trim() : "there";
+    const { name: providedName, intakeSummary } = req.body as ConciergeIntakeStartInput;
+    const name = providedName && providedName.trim() ? providedName.trim() : "there";
+    const summary = typeof intakeSummary === "string" ? intakeSummary.trim() : "";
     const sessionId = generateSessionId();
 
-    const messages: Msg[] = [
-      { role: "user", content: `My name is ${name}. Help me start.` },
-    ];
+    const kickoff = summary
+      ? "Hi, I'm " +
+        name +
+        ". Here's what I've already shared in my intake
+" +
+        summary +
+        "
+Please greet me by name and only ask about missing or unclear details. Start with the biggest gap."
+      : "My name is " + name + ". Help me start.";
+
+    const messages: Msg[] = [{ role: "user", content: kickoff }];
 
     const reply = await conciergeChat("Intake", messages);
     messages.push({ role: "assistant", content: reply });
 
-    SESSIONS.set(sessionId, { messages, name });
+    SESSIONS.set(sessionId, { messages, name, intakeSummary: summary || undefined });
     res.json({ ok: true, sessionId, reply });
   } catch (err: any) {
     console.error("concierge start error:", err?.message || err);
@@ -34,20 +52,16 @@ router.post("/intake/start", async (req, res) => {
   }
 });
 
-router.post("/intake/reply", async (req, res) => {
+router.post("/intake/reply", validate(conciergeIntakeReplySchema), async (req, res) => {
   try {
-    const { sessionId, text } = req.body || {};
-    const session = typeof sessionId === "string" ? SESSIONS.get(sessionId) : undefined;
+    const { sessionId, text: userText } = req.body as ConciergeIntakeReplyInput;
+    const session = SESSIONS.get(sessionId);
     if (!session) {
       res.status(400).json({ ok: false, error: "invalid sessionId" });
       return;
     }
-    const msg = typeof text === "string" ? text.trim() : "";
-    if (!msg) {
-      res.status(400).json({ ok: false, error: "empty text" });
-      return;
-    }
 
+    const msg = userText.trim();
     session.messages.push({ role: "user", content: msg });
     const reply = await conciergeChat("Intake", session.messages);
     session.messages.push({ role: "assistant", content: reply });
@@ -59,10 +73,10 @@ router.post("/intake/reply", async (req, res) => {
   }
 });
 
-router.post("/intake/complete", async (req, res) => {
+router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (req, res) => {
   try {
-    const { sessionId } = req.body || {};
-    const session = typeof sessionId === "string" ? SESSIONS.get(sessionId) : undefined;
+    const { sessionId } = req.body as ConciergeIntakeCompleteInput;
+    const session = SESSIONS.get(sessionId);
     if (!session) {
       res.status(400).json({ ok: false, error: "invalid sessionId" });
       return;
@@ -70,8 +84,9 @@ router.post("/intake/complete", async (req, res) => {
 
     const transcript = session.messages
       .filter((m) => m.role !== "system")
-      .map((m) => (m.role === "user" ? `U: ${m.content}` : `A: ${m.content}`))
-      .join("\n");
+      .map((m) => (m.role === "user" ? "U: " + m.content : "A: " + m.content))
+      .join("
+");
 
     const snapshot = await extractSnapshotFromTranscript(transcript);
     SESSIONS.delete(sessionId);

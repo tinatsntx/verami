@@ -3,6 +3,7 @@ import { z } from "zod";
 export const conciergeIntakeStartSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
+    intakeSummary: z.string().trim().min(1).max(2000).optional(),
   })
   .strict();
 

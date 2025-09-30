@@ -39,6 +39,7 @@ const INTAKE_SYSTEM =
   "(4) lifestyle (smoking/drinking), (5) family goals/kids, (6) faith/values edges, " +
   "(7) availability windows & budget, (8) safety preferences. " +
   "After each answer, acknowledge shortly and ask the next most useful question. " +
+  "If the user shares prior intake answers, acknowledge them and skip straight to uncovered topics or clarifications. " +
   "Keep momentum toward a complete snapshot.";
 
 export async function conciergeChat(

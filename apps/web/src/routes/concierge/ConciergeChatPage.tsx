@@ -6,6 +6,7 @@ import {
   startConciergeIntake,
 } from "../../api/concierge";
 import { HttpError } from "../../api/http";
+import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 type ChatRole = "user" | "assistant";
 
@@ -19,6 +20,194 @@ type Snapshot = Record<string, unknown>;
 
 const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
 conversation, gather the highlights, and distill a profile snapshot ready for matching.`;
+
+const KM_PER_MILE = 1.60934;
+type IntakeSummarySource = {
+  basics?: {
+    relationshipIntent?: 'long_term' | 'casual' | 'exploring' | null;
+  } | null;
+  location?: {
+    city?: string | null;
+    willingToTravelKm?: number | null;
+    availability?: {
+      typicalWeek?: string[] | null;
+      timezone?: string | null;
+      budget?: '$' | '$$' | '$$$' | '$$$$' | null;
+    } | null;
+  } | null;
+  preferences?: {
+    ageMin?: number | null;
+    ageMax?: number | null;
+    values?: string[] | null;
+    interests?: string[] | null;
+  } | null;
+  dealbreakers?: {
+    mustNot?: string[] | null;
+    lifestyle?: {
+      smoking?: 'yes' | 'no' | 'sometimes' | null;
+      drinking?: 'yes' | 'no' | 'sometimes' | null;
+      wantsKids?: 'yes' | 'no' | 'open' | null;
+    } | null;
+    safety?: string[] | null;
+  } | null;
+  review?: {
+    notesForMatchmaker?: string | null;
+  } | null;
+};
+
+function formatList(values: unknown): string | null {
+  if (!Array.isArray(values)) return null;
+  const filtered = values
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+    .filter((value) => value.length);
+  return filtered.length ? filtered.join(', ') : null;
+}
+
+function formatIntent(intent: 'long_term' | 'casual' | 'exploring' | null | undefined) {
+  switch (intent) {
+    case 'long_term':
+      return 'Serious, long-term partnership';
+    case 'casual':
+      return 'Casual connection';
+    case 'exploring':
+      return 'Open to exploring';
+    default:
+      return null;
+  }
+}
+
+function formatLifestyleState(value: 'yes' | 'no' | 'sometimes' | null | undefined) {
+  switch (value) {
+    case 'yes':
+      return 'yes';
+    case 'no':
+      return 'no';
+    case 'sometimes':
+      return 'sometimes';
+    default:
+      return null;
+  }
+}
+
+function formatWantsKids(value: 'yes' | 'no' | 'open' | null | undefined) {
+  switch (value) {
+    case 'yes':
+      return 'yes';
+    case 'no':
+      return 'no';
+    case 'open':
+      return 'open to kids';
+    default:
+      return null;
+  }
+}
+
+function formatBudget(value: '$' | '$$' | '$$$' | '$$$$' | null | undefined) {
+  switch (value) {
+    case '$':
+      return '$ (coffee / casual dates)';
+    case '$$':
+      return '$$ (dinners & experiences)';
+    case '$$$':
+      return '$$$ (premium evenings)';
+    case '$$$$':
+      return '$$$$ (luxe outings)';
+    default:
+      return null;
+  }
+}
+
+function formatIntakeSummary(source?: IntakeSummarySource | null): string {
+  if (!source) return '';
+  const lines: string[] = [];
+
+  const intent = formatIntent(source.basics?.relationshipIntent ?? null);
+  if (intent) {
+    lines.push('Intent: ' + intent + '.');
+  }
+
+  const dealbreakers = formatList(source.dealbreakers?.mustNot ?? null);
+  if (dealbreakers) {
+    lines.push('Deal-breakers: ' + dealbreakers + '.');
+  }
+
+  const smoking = formatLifestyleState(source.dealbreakers?.lifestyle?.smoking ?? null);
+  const drinking = formatLifestyleState(source.dealbreakers?.lifestyle?.drinking ?? null);
+  const wantsKids = formatWantsKids(source.dealbreakers?.lifestyle?.wantsKids ?? null);
+  const lifestyleParts = [
+    smoking ? 'smoking: ' + smoking : null,
+    drinking ? 'drinking: ' + drinking : null,
+    wantsKids ? 'family goals: ' + wantsKids : null,
+  ].filter((item): item is string => Boolean(item));
+  if (lifestyleParts.length) {
+    lines.push('Lifestyle: ' + lifestyleParts.join(', ') + '.');
+  }
+
+  const safetyPrefs = formatList(source.dealbreakers?.safety ?? null);
+  if (safetyPrefs) {
+    lines.push('Safety preferences: ' + safetyPrefs + '.');
+  }
+
+  const city = typeof source.location?.city === 'string' && source.location.city.trim().length ? source.location.city.trim() : null;
+  if (city) {
+    lines.push('Based in: ' + city + '.');
+  }
+
+  const distanceKm = typeof source.location?.willingToTravelKm === 'number' ? source.location.willingToTravelKm : null;
+  if (distanceKm !== null) {
+    const miles = Math.round(distanceKm / KM_PER_MILE);
+    lines.push('Travel radius: up to ' + miles + ' miles (' + distanceKm + ' km).');
+  }
+
+  const ageMin = typeof source.preferences?.ageMin === 'number' ? source.preferences.ageMin : null;
+  const ageMax = typeof source.preferences?.ageMax === 'number' ? source.preferences.ageMax : null;
+  if (ageMin !== null || ageMax !== null) {
+    const parts = [
+      ageMin !== null ? 'min ' + ageMin : null,
+      ageMax !== null ? 'max ' + ageMax : null,
+    ].filter((item): item is string => Boolean(item));
+    lines.push('Preferred age range: ' + parts.join(', ') + '.');
+  }
+
+  const values = formatList(source.preferences?.values ?? null);
+  if (values) {
+    lines.push('Values focus: ' + values + '.');
+  }
+
+  const interests = formatList(source.preferences?.interests ?? null);
+  if (interests) {
+    lines.push('Interests: ' + interests + '.');
+  }
+
+  const availability = formatList(source.location?.availability?.typicalWeek ?? null);
+  if (availability) {
+    lines.push('Availability: ' + availability + '.');
+  }
+
+  const timezone = typeof source.location?.availability?.timezone === 'string' && source.location.availability?.timezone.trim().length
+    ? source.location.availability.timezone.trim()
+    : null;
+  if (timezone) {
+    lines.push('Timezone: ' + timezone + '.');
+  }
+
+  const budget = formatBudget(source.location?.availability?.budget ?? null);
+  if (budget) {
+    lines.push('Typical date spend: ' + budget + '.');
+  }
+
+  const notes = typeof source.review?.notesForMatchmaker === 'string' && source.review.notesForMatchmaker.trim().length
+    ? source.review.notesForMatchmaker.trim()
+    : null;
+  if (notes) {
+    lines.push('Extra notes: ' + notes);
+  }
+
+  return lines.join("\n");
+
+
+}
+
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
@@ -63,6 +252,9 @@ export function ConciergeChatPage() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const { draft, submitResult } = useIntakeWizard();
+
+  const intakeSummary = useMemo(() => formatIntakeSummary(submitResult?.submission ?? draft), [submitResult?.submission, draft]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -90,7 +282,7 @@ export function ConciergeChatPage() {
     setSnapshot(null);
     setMessages([]);
     try {
-      const { sessionId: newSessionId, reply } = await startConciergeIntake(name.trim());
+      const { sessionId: newSessionId, reply } = await startConciergeIntake(name.trim(), intakeSummary || undefined);
       setSessionId(newSessionId);
       if (reply) {
         pushMessage("assistant", reply);

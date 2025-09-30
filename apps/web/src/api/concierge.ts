@@ -16,8 +16,15 @@ type IntakeCompleteResponse = {
   snapshot?: Record<string, unknown>;
 };
 
-export async function startConciergeIntake(name: string) {
-  const payload = await postJSON<IntakeStartResponse>("/v1/concierge/intake/start", { name });
+export async function startConciergeIntake(name: string, intakeSummary?: string) {
+  const body: Record<string, unknown> = { name };
+  if (typeof intakeSummary === 'string') {
+    const trimmed = intakeSummary.trim();
+    if (trimmed) {
+      body.intakeSummary = trimmed;
+    }
+  }
+  const payload = await postJSON<IntakeStartResponse>("/v1/concierge/intake/start", body);
   return {
     sessionId: payload.sessionId,
     reply: payload.reply ?? "",
