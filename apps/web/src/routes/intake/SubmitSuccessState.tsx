@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 const formatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat(undefined, {
   year: "numeric",
   month: "short",
@@ -11,9 +13,20 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   return (
     <div
       role="status"
-      className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+      className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
     >
-      <strong className="font-semibold">Intake submitted.</strong> We received your answers{readable ? ` on ${readable}` : "."}
+      <p>
+        <strong className="font-semibold">Intake submitted.</strong> We received your answers{readable ? ` on ${readable}` : "."}
+      </p>
+      <p className="text-emerald-900">
+        Our concierge now takes over. Start the guided chat to turn your responses into a match-ready snapshot.
+      </p>
+      <Link
+        to="/concierge"
+        className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
+      >
+        Launch concierge chat
+      </Link>
     </div>
   );
 }

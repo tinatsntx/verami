@@ -23,6 +23,9 @@ const AVAILABILITY_PRESETS = [
   "Flexible",
 ];
 
+const KM_PER_MILE = 1.60934;
+const MAX_TRAVEL_MILES = 310;
+
 export function LocationAvailabilityStep() {
   const navigate = useNavigate();
   const {
@@ -61,6 +64,11 @@ export function LocationAvailabilityStep() {
       },
     });
   };
+
+  const travelMiles =
+    draft.location.willingToTravelKm == null
+      ? ""
+      : Math.round(draft.location.willingToTravelKm / KM_PER_MILE);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
@@ -176,22 +184,32 @@ export function LocationAvailabilityStep() {
 
         <div className="space-y-1">
           <label htmlFor="travel" className="block text-sm font-medium text-slate-700">
-            How far are you open to traveling for intros? (km)
+            How far are you open to traveling for intros? (mi)
           </label>
           <input
             id="travel"
             name="travel"
             type="number"
             min={0}
-            max={500}
+            max={MAX_TRAVEL_MILES}
             className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.willingToTravelKm"] ? "border-red-500" : "border-slate-300"}`}
-            value={draft.location.willingToTravelKm ?? ""}
-            onChange={(event) =>
-              updateDraft("location", {
-                willingToTravelKm: event.target.value ? Number(event.target.value) : undefined,
-              })
-            }
+            value={travelMiles}
+            onChange={(event) => {
+              const raw = event.target.value;
+              if (!raw) {
+                updateDraft("location", { willingToTravelKm: undefined });
+                return;
+              }
+              const miles = Number(raw);
+              if (Number.isNaN(miles)) {
+                updateDraft("location", { willingToTravelKm: undefined });
+                return;
+              }
+              const km = Math.round(Math.min(500, miles * KM_PER_MILE));
+              updateDraft("location", { willingToTravelKm: km });
+            }}
           />
+          <p className="text-xs text-slate-500">We convert miles to kilometers behind the scenes so matching stays consistent.</p>
           {fieldErrors["location.willingToTravelKm"] && (
             <p className="text-sm text-red-600" role="alert">
               {fieldErrors["location.willingToTravelKm"]}
