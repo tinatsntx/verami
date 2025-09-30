@@ -1,4 +1,15 @@
+import { API } from "../api/http";
+
 export const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
+
+const API_BASE = API && API.trim().length > 0 ? API.trim() : "";
+
+function buildApiUrl(path: string): string {
+  if (/^https?:/i.test(path)) {
+    return path;
+  }
+  return API_BASE ? `${API_BASE}${path}` : path;
+}
 
 type EmailVerificationSuccess = {
   ok: true;
@@ -32,7 +43,9 @@ async function loadCsrfToken(forceRefresh = false): Promise<string | null> {
   }
 
   try {
-    const response = await fetch("/v1/csrf-token", { credentials: "include" });
+    const response = await fetch(buildApiUrl("/v1/csrf-token"), {
+      credentials: "include",
+    });
     if (!response.ok) {
       cachedCsrfToken = null;
       return null;
@@ -65,7 +78,9 @@ async function postEmailVerification(path: string, email: string): Promise<Email
     headers["X-CSRF-Token"] = token;
   }
 
-  let response = await fetch(path, {
+  const url = buildApiUrl(path);
+
+  let response = await fetch(url, {
     method: "POST",
     headers,
     body: JSON.stringify({ email }),
@@ -76,7 +91,7 @@ async function postEmailVerification(path: string, email: string): Promise<Email
     const retryToken = await loadCsrfToken(true);
     if (retryToken) {
       headers["X-CSRF-Token"] = retryToken;
-      response = await fetch(path, {
+      response = await fetch(url, {
         method: "POST",
         headers,
         body: JSON.stringify({ email }),
