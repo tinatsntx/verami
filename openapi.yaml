@@ -158,6 +158,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ConciergeIntakeCompleteResponse'
+  /v1/concierge/intake/previous:
+    get:
+      summary: Fetch the latest concierge snapshot for a returning user
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        '200':
+          description: Stored concierge snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConciergeIntakePreviousResponse'
+        '404':
+          description: No stored snapshot for that email
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, error]
+                properties:
+                  ok:
+                    type: boolean
+                  error:
+                    type: string
   /v1/verification/document/start:
     post:
       summary: Initiate optional document verification via mock provider
@@ -352,6 +381,15 @@ components:
         name:
           type: string
           description: User preferred name to personalize the concierge.
+        intakeSummary:
+          type: string
+          description: Optional intake summary to seed the concierge prompt.
+          nullable: true
+        email:
+          type: string
+          format: email
+          description: Email used to recall stored concierge context.
+          nullable: true
     ConciergeIntakeStartResponse:
       type: object
       required: [ok, sessionId, reply]
@@ -363,6 +401,19 @@ components:
           format: uuid
         reply:
           type: string
+        existingSnapshot:
+          type: object
+          description: Previously saved concierge snapshot, if any.
+          nullable: true
+        existingSnapshotUpdatedAt:
+          type: string
+          format: date-time
+          description: When the stored snapshot was last updated.
+          nullable: true
+        existingIntakeSummary:
+          type: string
+          description: Intake summary text tied to the stored snapshot.
+          nullable: true
     ConciergeIntakeReplyRequest:
       type: object
       required: [sessionId, text]
@@ -406,6 +457,25 @@ components:
           type: string
         snapshot:
           type: object
+    ConciergeIntakePreviousResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+        snapshot:
+          type: object
+          nullable: true
+        intakeSummary:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
     MatchRecommendationItem:
       type: object
       required:

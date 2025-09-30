@@ -2,6 +2,7 @@
 
 import {
   completeConciergeIntake,
+  fetchPreviousConciergeSnapshot,
   sendConciergeReply,
   startConciergeIntake,
 } from "../../api/concierge";
@@ -241,6 +242,13 @@ function formatIntakeSummary(source?: IntakeSummarySource | null): string {
 
 }
 
+function formatUpdatedAt(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 function cleanString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -305,7 +313,15 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   );
 }
 
-function SnapshotPreview({ snapshot }: { snapshot: Snapshot }) {
+function SnapshotPreview({
+  snapshot,
+  updatedAt,
+  loading,
+}: {
+  snapshot: Snapshot;
+  updatedAt?: string | null;
+  loading?: boolean;
+}) {
   const payload = snapshot as SnapshotPayload;
   const valuesMap = payload.valuesMap ?? null;
   const preferences = payload.preferences ?? null;
@@ -364,46 +380,63 @@ function SnapshotPreview({ snapshot }: { snapshot: Snapshot }) {
   })).filter((section) => section.fields.length);
 
   const hasAnyDetails = sections.length > 0 || Boolean(notes);
-  if (!hasAnyDetails) {
+  const updatedCopy = formatUpdatedAt(updatedAt);
+
+  if (!hasAnyDetails && !loading) {
     return null;
   }
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
-        <div className="grid gap-5 md:grid-cols-2">
-          {sections.map((section) => (
-            <div key={section.title} className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.title}</h4>
-              <dl className="space-y-1">
-                {section.fields.map((field) => (
-                  <div key={field.label} className="rounded-lg bg-slate-50 px-3 py-2">
-                    <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{field.label}</dt>
-                    <dd className="mt-1 text-sm text-slate-700">
-                      {Array.isArray(field.value) ? (
-                        <ul className="list-disc space-y-1 pl-4">
-                          {field.value.map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        field.value
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ))}
-        </div>
-
-        {notes ? (
-          <div className="space-y-1 rounded-xl bg-indigo-50 px-4 py-3 text-slate-800">
-            <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Concierge notes</div>
-            <p className="text-sm leading-relaxed">{notes}</p>
-          </div>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
+        {updatedCopy ? (
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+            Updated {updatedCopy}
+          </span>
         ) : null}
+      </div>
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
+        {loading && !hasAnyDetails ? (
+          <div className="animate-pulse rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+            Loading saved snapshot…
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-5 md:grid-cols-2">
+              {sections.map((section) => (
+                <div key={section.title} className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.title}</h4>
+                  <dl className="space-y-1">
+                    {section.fields.map((field) => (
+                      <div key={field.label} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
+                        <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{field.label}</dt>
+                        <dd className="mt-1 text-sm text-slate-700">
+                          {Array.isArray(field.value) ? (
+                            <ul className="list-disc space-y-1 pl-4">
+                              {field.value.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            field.value
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+
+            {notes ? (
+              <div className="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-slate-800">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Concierge notes</div>
+                <p className="text-sm leading-relaxed">{notes}</p>
+              </div>
+            ) : null}
+          </>
+        )}
 
         <details className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
           <summary className="cursor-pointer font-medium text-slate-600">View raw snapshot JSON</summary>
@@ -423,20 +456,95 @@ export function ConciergeChatPage() {
   const [busy, setBusy] = useState(false);
   const [input, setInput] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [persistedSnapshot, setPersistedSnapshot] = useState<Snapshot | null>(null);
+  const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<string | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+  const [storedSummary, setStoredSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const preloadedEmailRef = useRef<string | null>(null);
   const { draft, submitResult } = useIntakeWizard();
 
   const intakeSummary = useMemo(() => formatIntakeSummary(submitResult?.submission ?? draft), [submitResult?.submission, draft]);
+  const conciergeEmail = useMemo(() => {
+    const submittedEmail = submitResult?.submission?.account?.email?.trim();
+    if (submittedEmail) {
+      return submittedEmail.toLowerCase();
+    }
+    const draftEmail = typeof draft.account.email === 'string' ? draft.account.email.trim() : '';
+    return draftEmail ? draftEmail.toLowerCase() : null;
+  }, [submitResult?.submission?.account?.email, draft.account.email]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  useEffect(() => {
+    if (!conciergeEmail) {
+      preloadedEmailRef.current = null;
+      return;
+    }
+
+    if (preloadedEmailRef.current === conciergeEmail) {
+      return;
+    }
+
+    preloadedEmailRef.current = conciergeEmail;
+    let cancelled = false;
+
+    setSnapshotLoading(true);
+    setStoredSummary(null);
+    if (!sessionId) {
+      setSnapshot(null);
+    }
+    setPersistedSnapshot(null);
+    setSnapshotUpdatedAt(null);
+
+    fetchPreviousConciergeSnapshot(conciergeEmail)
+      .then((data) => {
+        if (cancelled) return;
+        if (data.snapshot) {
+          const snapshotPayload = data.snapshot as Snapshot;
+          setPersistedSnapshot(snapshotPayload);
+          setSnapshot((current) => current ?? snapshotPayload);
+        }
+        if (data.intakeSummary) {
+          setStoredSummary(data.intakeSummary);
+        }
+        if (data.updatedAt) {
+          setSnapshotUpdatedAt(data.updatedAt);
+        }
+        if (data.name) {
+          setName((prev) => {
+            if (prev.trim().length) {
+              return prev;
+            }
+            return data.name ?? prev;
+          });
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof HttpError && err.response.status === 404) {
+          return;
+        }
+        console.error("load concierge snapshot error", err);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSnapshotLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [conciergeEmail, sessionId]);
+
   const resetSession = () => {
     setMessages([]);
     setSessionId(null);
-    setSnapshot(null);
+    setSnapshot(persistedSnapshot);
     setInput("");
     setError(null);
   };
@@ -444,6 +552,8 @@ export function ConciergeChatPage() {
   const pushMessage = (role: ChatRole, text: string) => {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
   };
+
+  const snapshotToDisplay = snapshot ?? persistedSnapshot;
 
   const begin = async () => {
     if (!name.trim()) {
@@ -455,8 +565,30 @@ export function ConciergeChatPage() {
     setSnapshot(null);
     setMessages([]);
     try {
-      const { sessionId: newSessionId, reply } = await startConciergeIntake(name.trim(), intakeSummary || undefined);
+      const summaryForRequest = intakeSummary || storedSummary || undefined;
+      const {
+        sessionId: newSessionId,
+        reply,
+        existingSnapshot,
+        existingSnapshotUpdatedAt,
+        existingIntakeSummary,
+      } = await startConciergeIntake(
+        name.trim(),
+        summaryForRequest,
+        conciergeEmail ?? undefined,
+      );
       setSessionId(newSessionId);
+      if (existingSnapshot) {
+        const snapshotPayload = existingSnapshot as Snapshot;
+        setPersistedSnapshot(snapshotPayload);
+        setSnapshot(snapshotPayload);
+      }
+      if (existingSnapshotUpdatedAt) {
+        setSnapshotUpdatedAt(existingSnapshotUpdatedAt);
+      }
+      if (existingIntakeSummary) {
+        setStoredSummary(existingIntakeSummary);
+      }
       if (reply) {
         pushMessage("assistant", reply);
       }
@@ -493,8 +625,13 @@ export function ConciergeChatPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await completeConciergeIntake(sessionId);
+      const result = (await completeConciergeIntake(sessionId)) as Snapshot;
       setSnapshot(result);
+      setPersistedSnapshot(result);
+      setSnapshotUpdatedAt(new Date().toISOString());
+      if (intakeSummary || storedSummary) {
+        setStoredSummary(intakeSummary || storedSummary);
+      }
       pushMessage("assistant", "Thanks! Snapshot locked. Ready for matching next.");
     } catch (err) {
       const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
@@ -514,28 +651,38 @@ export function ConciergeChatPage() {
         </div>
 
         {!sessionId ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-col gap-4">
-              <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
-                Your name
-              </label>
-              <input
-                id="concierge-name"
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
-                placeholder="How should the concierge greet you?"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                disabled={busy}
-              />
-              <button
-                type="button"
-                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={begin}
-                disabled={busy}
-              >
-                {busy ? "Starting…" : "Begin"}
-              </button>
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-col gap-4">
+                <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
+                  Your name
+                </label>
+                <input
+                  id="concierge-name"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
+                  placeholder="How should the concierge greet you?"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  disabled={busy}
+                />
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={begin}
+                  disabled={busy}
+                >
+                  {busy ? "Starting…" : "Begin"}
+                </button>
+              </div>
             </div>
+
+            {snapshotToDisplay || snapshotLoading ? (
+              <SnapshotPreview
+                snapshot={(snapshotToDisplay ?? {}) as Snapshot}
+                updatedAt={snapshotUpdatedAt}
+                loading={snapshotLoading}
+              />
+            ) : null}
           </div>
         ) : (
           <div className="flex flex-col gap-6">
@@ -600,7 +747,13 @@ export function ConciergeChatPage() {
               </div>
             </div>
 
-            {snapshot ? <SnapshotPreview snapshot={snapshot} /> : null}
+            {snapshotToDisplay || snapshotLoading ? (
+              <SnapshotPreview
+                snapshot={(snapshotToDisplay ?? {}) as Snapshot}
+                updatedAt={snapshotUpdatedAt}
+                loading={snapshotLoading}
+              />
+            ) : null}
           </div>
         )}
 
