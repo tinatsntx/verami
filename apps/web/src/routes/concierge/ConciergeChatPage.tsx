@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   completeConciergeIntake,
@@ -7,6 +7,13 @@ import {
   startConciergeIntake,
 } from "../../api/concierge";
 import { HttpError } from "../../api/http";
+import {
+  fetchIntroDraft,
+  fetchMatchOpeners,
+  fetchMatchSuggestions,
+  type IntroDraft,
+  type MatchSuggestion,
+} from "../../api/matches";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 type ChatRole = "user" | "assistant";
@@ -160,6 +167,12 @@ function formatIntakeSummary(source?: IntakeSummarySource | null): string {
     lines.push('Intent: ' + intent + '.');
   }
 
+function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toLowerCase();
+  return trimmed.length ? trimmed : null;
+}
+
   const dealbreakers = formatList(source.dealbreakers?.mustNot ?? null);
   if (dealbreakers) {
     lines.push('Deal-breakers: ' + dealbreakers + '.');
@@ -311,7 +324,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       {message.text}
     </div>
   );
+
 }
+
 
 function SnapshotPreview({
   snapshot,
@@ -447,7 +462,9 @@ function SnapshotPreview({
       </div>
     </div>
   );
+
 }
+
 
 export function ConciergeChatPage() {
   const [name, setName] = useState("");
@@ -461,52 +478,91 @@ export function ConciergeChatPage() {
   const [snapshotLoading, setSnapshotLoading] = useState(false);
   const [storedSummary, setStoredSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<MatchSuggestion[]>([]);
+  const [openersById, setOpenersById] = useState<Record<string, string[]>>({});
+  const [introDraftsById, setIntroDraftsById] = useState<Record<string, IntroDraft>>({});
+  const [matchesBusy, setMatchesBusy] = useState(false);
+  const [matchesError, setMatchesError] = useState<string | null>(null);
+  const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
+  const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const preloadedEmailRef = useRef<string | null>(null);
+  const resetMatches = useCallback(() => {
+    setSuggestions([]);
+    setOpenersById({});
+    setIntroDraftsById({});
+    setMatchesError(null);
+    setOpenersLoadingId(null);
+    setIntroLoadingId(null);
+  }, []);
   const { draft, submitResult } = useIntakeWizard();
 
   const intakeSummary = useMemo(() => formatIntakeSummary(submitResult?.submission ?? draft), [submitResult?.submission, draft]);
-  const conciergeEmail = useMemo(() => {
-    const submittedEmail = submitResult?.submission?.account?.email?.trim();
+  const wizardEmail = useMemo(() => {
+    const submittedEmail = normalizeEmail(submitResult?.submission?.account?.email);
     if (submittedEmail) {
-      return submittedEmail.toLowerCase();
+      return submittedEmail;
     }
-    const draftEmail = typeof draft.account.email === 'string' ? draft.account.email.trim() : '';
-    return draftEmail ? draftEmail.toLowerCase() : null;
+    return normalizeEmail(draft.account.email);
   }, [submitResult?.submission?.account?.email, draft.account.email]);
+
+  useEffect(() => {
+    if (!emailInput && wizardEmail) {
+      setEmailInput(wizardEmail);
+    }
+  }, [wizardEmail, emailInput]);
+
+  const activeEmail = useMemo(() => {
+    const manual = normalizeEmail(emailInput);
+    if (manual) {
+      return manual;
+    }
+    return wizardEmail;
+  }, [emailInput, wizardEmail]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  useEffect(() => {
-    if (!conciergeEmail) {
-      preloadedEmailRef.current = null;
-      return;
-    }
+  const loadSnapshotForEmail = useCallback(
+    async (email: string, { showMessages = false }: { showMessages?: boolean } = {}) => {
+      const normalized = normalizeEmail(email);
+      if (!normalized) {
+        if (showMessages) {
+          setNotice("Enter your email so we can look up your saved profile.");
+          setMatchesError(null);
+        }
+        return;
+      }
 
-    if (preloadedEmailRef.current === conciergeEmail) {
-      return;
-    }
+      preloadedEmailRef.current = normalized;
+      setSnapshotLoading(true);
+      setStoredSummary(null);
+      setNotice(null);
+      setError(null);
+      if (!sessionId) {
+        setSnapshot(null);
+      }
+      setPersistedSnapshot(null);
+      setSnapshotUpdatedAt(null);
+      resetMatches();
 
-    preloadedEmailRef.current = conciergeEmail;
-    let cancelled = false;
-
-    setSnapshotLoading(true);
-    setStoredSummary(null);
-    if (!sessionId) {
-      setSnapshot(null);
-    }
-    setPersistedSnapshot(null);
-    setSnapshotUpdatedAt(null);
-
-    fetchPreviousConciergeSnapshot(conciergeEmail)
-      .then((data) => {
-        if (cancelled) return;
-        if (data.snapshot) {
-          const snapshotPayload = data.snapshot as Snapshot;
+      try {
+        const data = await fetchPreviousConciergeSnapshot(normalized);
+        if (preloadedEmailRef.current !== normalized) {
+          return;
+        }
+        const snapshotPayload = (data.snapshot ?? null) as Snapshot | null;
+        if (snapshotPayload) {
           setPersistedSnapshot(snapshotPayload);
           setSnapshot((current) => current ?? snapshotPayload);
+          if (showMessages) {
+            setNotice("Welcome back! Your saved profile is ready. Tap \"See Matches\" or begin to refresh it.");
+          }
+        } else if (showMessages) {
+          setNotice("No saved profile found. Start a new intake to build one.");
         }
         if (data.intakeSummary) {
           setStoredSummary(data.intakeSummary);
@@ -515,31 +571,53 @@ export function ConciergeChatPage() {
           setSnapshotUpdatedAt(data.updatedAt);
         }
         if (data.name) {
-          setName((prev) => {
-            if (prev.trim().length) {
-              return prev;
-            }
-            return data.name ?? prev;
-          });
+          setName((prev) => (prev.trim().length ? prev : data.name ?? prev));
         }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof HttpError && err.response.status === 404) {
+      } catch (err) {
+        if (preloadedEmailRef.current !== normalized) {
           return;
         }
-        console.error("load concierge snapshot error", err);
-      })
-      .finally(() => {
-        if (!cancelled) {
+        if (err instanceof HttpError && err.response.status === 404) {
+          if (showMessages) {
+            setNotice("No saved profile found. Start a new intake to build one.");
+          }
+        } else {
+          console.error("load concierge snapshot error:", err);
+          if (showMessages) {
+            setError("Could not load your saved profile. Please try again.");
+          }
+        }
+      } finally {
+        if (preloadedEmailRef.current === normalized) {
           setSnapshotLoading(false);
         }
-      });
+      }
+    },
+    [resetMatches, sessionId],
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [conciergeEmail, sessionId]);
+  useEffect(() => {
+    if (!activeEmail || sessionId) {
+      return;
+    }
+    if (preloadedEmailRef.current === activeEmail) {
+      return;
+    }
+    loadSnapshotForEmail(activeEmail).catch((err) => {
+      console.error("load concierge snapshot error:", err);
+    });
+  }, [activeEmail, sessionId, loadSnapshotForEmail]);
+
+  const checkSavedProfile = async () => {
+    const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
+    if (!targetEmail) {
+      setNotice("Enter your email so we can look up your saved profile.");
+      setMatchesError(null);
+      return;
+    }
+    setEmailInput(targetEmail);
+    await loadSnapshotForEmail(targetEmail, { showMessages: true });
+  };
 
   const resetSession = () => {
     setMessages([]);
@@ -547,6 +625,8 @@ export function ConciergeChatPage() {
     setSnapshot(persistedSnapshot);
     setInput("");
     setError(null);
+    setNotice(null);
+    resetMatches();
   };
 
   const pushMessage = (role: ChatRole, text: string) => {
@@ -562,8 +642,10 @@ export function ConciergeChatPage() {
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     setSnapshot(null);
     setMessages([]);
+    resetMatches();
     try {
       const summaryForRequest = intakeSummary || storedSummary || undefined;
       const {
@@ -572,16 +654,13 @@ export function ConciergeChatPage() {
         savedSnapshot,
         savedSnapshotUpdatedAt,
         savedIntakeSummary,
-      } = await startConciergeIntake(
-        name.trim(),
-        summaryForRequest,
-        conciergeEmail ?? undefined,
-      );
+      } = await startConciergeIntake(name.trim(), summaryForRequest, activeEmail ?? undefined);
       setSessionId(newSessionId);
       if (savedSnapshot) {
         const snapshotPayload = savedSnapshot as Snapshot;
         setPersistedSnapshot(snapshotPayload);
         setSnapshot(snapshotPayload);
+        setNotice("Welcome back! Your saved profile is loaded. You can tap \"See Matches\" anytime or continue the intake.");
       }
       if (savedSnapshotUpdatedAt) {
         setSnapshotUpdatedAt(savedSnapshotUpdatedAt);
@@ -607,6 +686,7 @@ export function ConciergeChatPage() {
     pushMessage("user", text);
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const reply = await sendConciergeReply(sessionId, text);
       if (reply) {
@@ -625,14 +705,17 @@ export function ConciergeChatPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = (await completeConciergeIntake(sessionId, conciergeEmail ?? undefined)) as Snapshot;
+      const result = (await completeConciergeIntake(sessionId, activeEmail ?? undefined)) as Snapshot;
       setSnapshot(result);
       setPersistedSnapshot(result);
       setSnapshotUpdatedAt(new Date().toISOString());
       if (intakeSummary || storedSummary) {
         setStoredSummary(intakeSummary || storedSummary);
       }
-      pushMessage("assistant", "Thanks! Snapshot locked. Ready for matching next.");
+      setNotice("Profile saved. Tap \"See Matches\" to explore your suggestions.");
+      resetMatches();
+      setSessionId(null);
+      setMessages([]);
     } catch (err) {
       const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
       setError(message);
@@ -640,6 +723,61 @@ export function ConciergeChatPage() {
       setBusy(false);
     }
   };
+
+  const seeMatches = async () => {
+    if (!snapshotToDisplay) {
+      setMatchesError("Build or load your profile to see matches.");
+      return;
+    }
+    setMatchesBusy(true);
+    setMatchesError(null);
+    resetMatches();
+    try {
+      const results = await fetchMatchSuggestions(snapshotToDisplay, name.trim() || "You");
+      setSuggestions(results);
+      if (!results.length) {
+        setMatchesError("No matches ready yet. Update your snapshot and try again.");
+      }
+    } catch (err) {
+      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not load matches right now.";
+      setMatchesError(message);
+    } finally {
+      setMatchesBusy(false);
+    }
+  };
+
+  const handleOpeners = async (suggestion: MatchSuggestion) => {
+    const yourName = name.trim() || "You";
+    setOpenersLoadingId(suggestion.id);
+    setMatchesError(null);
+    try {
+      const result = await fetchMatchOpeners(yourName, suggestion.name, suggestion.brief);
+      setOpenersById((prev) => ({ ...prev, [suggestion.id]: result }));
+    } catch (err) {
+      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not fetch openers right now.";
+      setMatchesError(message);
+    } finally {
+      setOpenersLoadingId(null);
+    }
+  };
+
+    const handleIntroDraft = async (suggestion: MatchSuggestion) => {
+    const yourName = name.trim() || "You";
+    setIntroLoadingId(suggestion.id);
+    setMatchesError(null);
+    try {
+      const draftResult = await fetchIntroDraft(yourName, suggestion.name, suggestion.brief);
+      setIntroDraftsById((prev) => ({ ...prev, [suggestion.id]: draftResult }));
+    } catch (err) {
+      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not draft an intro right now.";
+      setMatchesError(message);
+    } finally {
+      setIntroLoadingId(null);
+    }
+  };
+
+  const canCheckProfile = Boolean(normalizeEmail(emailInput) ?? wizardEmail);
+  const hasSnapshot = Boolean(snapshotToDisplay);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -650,119 +788,235 @@ export function ConciergeChatPage() {
           <p className="max-w-2xl text-base text-slate-600">{INTRO_COPY}</p>
         </div>
 
-        {!sessionId ? (
-          <div className="space-y-6">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-col gap-4">
-                <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
-                  Your name
-                </label>
-                <input
-                  id="concierge-name"
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
-                  placeholder="How should the concierge greet you?"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  disabled={busy}
-                />
-                <button
-                  type="button"
-                  className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  onClick={begin}
-                  disabled={busy}
-                >
-                  {busy ? "Starting..." : "Begin"}
-                </button>
-              </div>
-            </div>
-
-            {snapshotToDisplay || snapshotLoading ? (
-              <SnapshotPreview
-                snapshot={(snapshotToDisplay ?? {}) as Snapshot}
-                updatedAt={snapshotUpdatedAt}
-                loading={snapshotLoading}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
+            <div className="flex-1">
+              <label className="text-sm font-medium text-slate-700" htmlFor="concierge-email">
+                Contact email
+              </label>
+              <input
+                id="concierge-email"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
+                placeholder="email@example.com"
+                value={emailInput}
+                onChange={(event) => setEmailInput(event.target.value)}
+                disabled={snapshotLoading || busy}
+                autoComplete="email"
               />
-            ) : null}
+              <p className="mt-2 text-xs text-slate-500">
+                We'll use this to restore any concierge snapshot you've already saved.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={checkSavedProfile}
+              disabled={snapshotLoading || busy || !canCheckProfile}
+            >
+              {snapshotLoading ? "Checking..." : "Check My Saved Profile"}
+            </button>
+          </div>
+        </div>
+
+        {!sessionId ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-4">
+              <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
+                Your name
+              </label>
+              <input
+                id="concierge-name"
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
+                placeholder="How should the concierge greet you?"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                disabled={busy}
+              />
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={begin}
+                disabled={busy}
+              >
+                {busy ? "Starting..." : "Begin"}
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-6">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="text-sm text-slate-500">Session {sessionId.slice(0, 8)}</div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="text-sm text-slate-500">Session {sessionId.slice(0, 8)}</div>
+                <button
+                  type="button"
+                  className="text-sm font-medium text-indigo-600 hover:text-indigo-500 disabled:opacity-60"
+                  onClick={resetSession}
+                  disabled={busy}
+                >
+                  Start over
+                </button>
+              </div>
+              <div className="flex max-h-[360px] flex-col gap-3 overflow-y-auto pr-2">
+                {messages.map((message) => (
+                  <MessageBubble key={message.id} message={message} />
+                ))}
+                <div ref={chatEndRef} />
+              </div>
+              <div className="flex flex-col gap-3">
+                <label className="text-sm font-medium text-slate-700" htmlFor="concierge-reply">
+                  Your reply
+                </label>
+                <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                  <input
+                    id="concierge-reply"
+                    className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
+                    placeholder="Share details, ask for clarity, or guide the chat."
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        send();
+                      }
+                    }}
+                    disabled={busy}
+                  />
                   <button
                     type="button"
-                    className="text-sm font-medium text-indigo-600 hover:text-indigo-500"
-                    onClick={resetSession}
-                    disabled={busy}
+                    className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={send}
+                    disabled={busy || !input.trim()}
                   >
-                    Start over
+                    Send
                   </button>
                 </div>
-                <div className="flex max-h-[360px] flex-col gap-3 overflow-y-auto pr-2">
-                  {messages.map((message) => (
-                    <MessageBubble key={message.id} message={message} />
-                  ))}
-                  <div ref={chatEndRef} />
-                </div>
-                <div className="flex flex-col gap-3">
-                  <label className="text-sm font-medium text-slate-700" htmlFor="concierge-reply">
-                    Your reply
-                  </label>
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center">
-                    <input
-                      id="concierge-reply"
-                      className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
-                      placeholder="Share details, ask for clarity, or guide the chat."
-                      value={input}
-                      onChange={(event) => setInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey) {
-                          event.preventDefault();
-                          send();
-                        }
-                      }}
-                      disabled={busy}
-                    />
-                    <button
-                      type="button"
-                      className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-                      onClick={send}
-                      disabled={busy || !input.trim()}
-                    >
-                      Send
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <button
-                      type="button"
-                      className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-                      onClick={finish}
-                      disabled={busy}
-                    >
-                      Finish & Build Snapshot
-                    </button>
-                  </div>
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <button
+                    type="button"
+                    className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={finish}
+                    disabled={busy}
+                  >
+                    Finish & Save Profile
+                  </button>
                 </div>
               </div>
             </div>
-
-            {snapshotToDisplay || snapshotLoading ? (
-              <SnapshotPreview
-                snapshot={(snapshotToDisplay ?? {}) as Snapshot}
-                updatedAt={snapshotUpdatedAt}
-                loading={snapshotLoading}
-              />
-            ) : null}
           </div>
         )}
+
+        {snapshotToDisplay || snapshotLoading ? (
+          <SnapshotPreview
+            snapshot={(snapshotToDisplay ?? {}) as Snapshot}
+            updatedAt={snapshotUpdatedAt}
+            loading={snapshotLoading}
+          />
+        ) : null}
+
+        {notice ? (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-700">
+            {notice}
+          </div>
+        ) : null}
 
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </div>
         ) : null}
+
+        {(hasSnapshot || suggestions.length > 0 || matchesError) ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-slate-600">
+                {hasSnapshot ? "Ready to see how your profile pairs?" : "Save a snapshot to unlock tailored matches."}
+              </p>
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={seeMatches}
+                disabled={!hasSnapshot || matchesBusy || snapshotLoading}
+              >
+                {matchesBusy ? "Loading matches..." : "See Matches"}
+              </button>
+            </div>
+            {matchesError ? (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                {matchesError}
+              </div>
+            ) : null}
+            {suggestions.length ? (
+              <div className="mt-4 grid gap-4">
+                {suggestions.map((suggestion) => {
+                  const openers = openersById[suggestion.id] ?? [];
+                  const intro = introDraftsById[suggestion.id];
+                  const distance = formatDistance(suggestion.distance_km) ?? `${suggestion.distance_km} km away`;
+                  return (
+                    <div key={suggestion.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-base font-semibold text-slate-900">
+                            {suggestion.name} - {suggestion.age}
+                          </p>
+                          <p className="text-xs text-slate-500">{distance}</p>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-2xl font-semibold text-indigo-600">{suggestion.score}</div>
+                          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Match score</div>
+                        </div>
+                      </div>
+                      <p className="text-sm leading-6 text-slate-700">{suggestion.brief}</p>
+                      <div className="flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleOpeners(suggestion)}
+                          disabled={matchesBusy || openersLoadingId === suggestion.id}
+                        >
+                          {openersLoadingId === suggestion.id ? "Loading..." : "Get 3 Openers"}
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleIntroDraft(suggestion)}
+                          disabled={matchesBusy || introLoadingId === suggestion.id}
+                        >
+                          {introLoadingId === suggestion.id ? "Drafting..." : "Draft Intro"}
+                        </button>
+                      </div>
+                      {openers.length ? (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Openers</p>
+                          <ul className="space-y-2">
+                            {openers.map((opener, index) => (
+                              <li key={index} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                                {opener}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {intro ? (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Intro Plan</p>
+                          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                            <p className="font-medium text-slate-800">Opener: {intro.opener}</p>
+                            <p className="mt-1 text-slate-600">
+                              Plan: {intro.plan.day} - {intro.plan.window} - {intro.plan.vibe} - {intro.plan.area}
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </main>
     </div>
   );
+
 }
+
