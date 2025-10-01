@@ -21,7 +21,85 @@ async function withSnapshot(email: string, mut: (data: any) => any) {
   return next;
 }
 
-/* -------------------- CREATE / LIST / CANCEL (existing) -------------------- */
+/* ========================= Helpers (dates & parsing) ========================= */
+
+const DOW: Record<string, number> = { sun:0, mon:1, tue:2, wed:3, thu:4, fri:5, sat:6 };
+
+function pad2(n: number) { return String(n).padStart(2, "0"); }
+function icsUtc(dt: Date) {
+  return `${dt.getUTCFullYear()}${pad2(dt.getUTCMonth()+1)}${pad2(dt.getUTCDate())}` +
+         `T${pad2(dt.getUTCHours())}${pad2(dt.getUTCMinutes())}${pad2(dt.getUTCSeconds())}Z`;
+}
+function icsNow() { return icsUtc(new Date()); }
+function escapeICSText(s: string) {
+  return String(s || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function nextDateForDayLabel(label?: string): Date {
+  const now = new Date();
+  if (!label) {
+    const t = new Date(now); t.setDate(now.getDate() + 1); t.setHours(0,0,0,0); return t;
+  }
+  const tokens = String(label).toLowerCase().split(/[\/|, ]+/).filter(Boolean);
+  const k = tokens[0]?.slice(0,3) || "";
+  const target = (k in DOW) ? DOW[k] : ((now.getDay()+1)%7);
+  const res = new Date(now);
+  const delta = (target - now.getDay() + 7) % 7 || 7; // upcoming (not “today”)
+  res.setDate(now.getDate() + delta);
+  res.setHours(0,0,0,0);
+  return res;
+}
+
+/** parse "10–12", "6-8 pm", "10am-12pm", "18:30–20" ? [h1,m1,h2,m2] */
+function parseWindow(win?: string): [number, number, number, number] {
+  const def: [number, number, number, number] = [10,0,11,0];
+  if (!win) return def;
+  const s = String(win).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
+  const m = s.match(re);
+  if (!m) return def;
+  let [ , h1, m1, ap1, h2, m2, ap2 ] = m;
+  let H1 = parseInt(h1,10), M1 = m1 ? parseInt(m1,10) : 0;
+  let H2 = parseInt(h2,10), M2 = m2 ? parseInt(m2,10) : 0;
+
+  function to24(h: number, ap?: string | null) {
+    if (!ap) return h; // assume 24h
+    const A = ap.toLowerCase();
+    if (A === "am") return h === 12 ? 0 : h;
+    if (A === "pm") return h === 12 ? 12 : h + 12;
+    return h;
+  }
+  H1 = to24(H1, ap1 as any);
+  H2 = to24(H2, ap2 as any);
+  if (!ap1 && ap2) H1 = to24(parseInt(h1,10), ap2 as any);
+  if ((H2 < H1) || (H2 === H1 && M2 <= M1)) H2 = H1 + 1; // ensure end > start
+  return [H1, M1, H2, M2];
+}
+
+/** local start/end (dates) + ICS ready strings */
+function computeEventTimes(dayLabel?: string, win?: string) {
+  const date = nextDateForDayLabel(dayLabel || "");
+  const [h1,m1,h2,m2] = parseWindow(win);
+  const startLocal = new Date(date); startLocal.setHours(h1, m1, 0, 0);
+  const endLocal   = new Date(date); endLocal.setHours(h2, m2, 0, 0);
+  return { startLocal, endLocal, dtStartUtc: icsUtc(startLocal), dtEndUtc: icsUtc(endLocal) };
+}
+
+function minutesFromPreset(preset: string | number): number {
+  if (typeof preset === "number") return Math.max(1, Math.floor(preset));
+  const p = String(preset).toLowerCase();
+  if (p === "30m") return 30;
+  if (p === "1h") return 60;
+  if (p === "2h") return 120;
+  if (p === "1d") return 1440;
+  return 60; // default 1h
+}
+
+/* ========================= CREATE / LIST / CANCEL ========================= */
 
 /** POST /v1/calendar/confirm  body: { email, withName, plan:{ day, window, vibe, area }, notes? } */
 router.post("/confirm", async (req, res) => {
@@ -50,6 +128,7 @@ router.post("/confirm", async (req, res) => {
       notes: notes || null,
       status: "confirmed",
       createdAt,
+      reminder: null as any, // { minutesBefore, preset, triggerAtUtc, dismissed, createdAt }
     };
 
     await withSnapshot(email, (data: any) => {
@@ -101,93 +180,100 @@ router.post("/cancel", async (req, res) => {
   }
 });
 
-/* ---------------------------- ICS GENERATION ---------------------------- */
+/* =============================== REMINDERS =============================== */
 
-const DOW: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+/** POST /v1/calendar/reminder/set  body: { email, id, minutesBefore?:number, preset?: "30m"|"1h"|"2h"|"1d" } */
+router.post("/reminder/set", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const id = String(req.body?.id || "");
+    const minutesBefore = minutesFromPreset(req.body?.minutesBefore ?? req.body?.preset ?? "1h");
+    if (!email || !id) return res.status(400).json({ ok: false, error: "missing email/id" });
 
-function pad2(n: number) {
-  return String(n).padStart(2, "0");
-}
+    let updated: any = null;
+    await withSnapshot(email, (data: any) => {
+      const cal = data.calendar || {};
+      const arr = Array.isArray(cal.confirmations) ? cal.confirmations : [];
+      const now = new Date().toISOString();
+      const mapped = arr.map((e: any) => {
+        if (e.id !== id) return e;
+        const { startLocal } = computeEventTimes(e.day, e.window);
+        const triggerAt = new Date(startLocal.getTime() - minutesBefore * 60000);
+        const reminder = {
+          minutesBefore,
+          preset: typeof req.body?.preset === "string" ? req.body.preset : null,
+          triggerAtUtc: triggerAt.toISOString(),
+          dismissed: false,
+          createdAt: now,
+        };
+        const ev = { ...e, reminder };
+        updated = ev;
+        return ev;
+      });
+      return { ...data, calendar: { ...cal, confirmations: mapped } };
+    });
 
-function icsUtc(dt: Date) {
-  return `${dt.getUTCFullYear()}${pad2(dt.getUTCMonth() + 1)}${pad2(dt.getUTCDate())}` +
-    `T${pad2(dt.getUTCHours())}${pad2(dt.getUTCMinutes())}${pad2(dt.getUTCSeconds())}Z`;
-}
-
-function icsNow() {
-  return icsUtc(new Date());
-}
-
-function escapeICSText(s: string) {
-  return String(s || "")
-    .replace(/\\/g, "\\\\")
-    .replace(/\n/g, "\\n")
-    .replace(/,/g, "\\,")
-    .replace(/;/g, "\\;");
-}
-
-/** choose the next upcoming date for a given day label ("Fri" or "Fri/Sat/Sun") */
-function nextDateForDayLabel(label: string): Date {
-  const now = new Date();
-  const lc = (label || "").toLowerCase();
-  const tokens = lc.split(/[\/|, ]+/).filter(Boolean);
-  const days: number[] = [];
-  for (const t of tokens) {
-    const k = t.slice(0, 3);
-    if (k in DOW) days.push(DOW[k]);
+    res.json({ ok: true, event: updated });
+  } catch (err: any) {
+    console.error("calendar reminder set error:", err?.message || err);
+    res.status(500).json({ ok: false, error: "server error" });
   }
-  const targetDow = days.length ? days[0] : ((now.getDay() + 1) % 7);
-  const res = new Date(now);
-  const delta = (targetDow - now.getDay() + 7) % 7 || 7;
-  res.setDate(now.getDate() + delta);
-  res.setHours(0, 0, 0, 0);
-  return res;
-}
+});
 
-/** parse "10â€“12", "6-8 pm", "10am-12pm", "18:30â€“20" â†’ [h1,m1,h2,m2] */
-function parseWindow(win?: string): [number, number, number, number] {
-  const def: [number, number, number, number] = [10, 0, 11, 0];
-  if (!win) return def;
-  const s = String(win).toLowerCase().replace(/[â€“â€”]/g, "-").replace(/\s+/g, " ").trim();
-  const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
-  const m = s.match(re);
-  if (!m) return def;
-  let [, h1, m1, ap1, h2, m2, ap2] = m;
-  let H1 = parseInt(h1, 10);
-  let M1 = m1 ? parseInt(m1, 10) : 0;
-  let H2 = parseInt(h2, 10);
-  let M2 = m2 ? parseInt(m2, 10) : 0;
+/** POST /v1/calendar/reminder/clear  body: { email, id } */
+router.post("/reminder/clear", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const id = String(req.body?.id || "");
+    if (!email || !id) return res.status(400).json({ ok: false, error: "missing email/id" });
 
-  function to24(h: number, ap?: string | null) {
-    if (!ap) return h;
-    const A = ap.toLowerCase();
-    if (A === "am") return h === 12 ? 0 : h;
-    if (A === "pm") return h === 12 ? 12 : h + 12;
-    return h;
+    let updated: any = null;
+    await withSnapshot(email, (data: any) => {
+      const cal = data.calendar || {};
+      const arr = Array.isArray(cal.confirmations) ? cal.confirmations : [];
+      const mapped = arr.map((e: any) => (e.id === id ? { ...e, reminder: null } : e));
+      updated = mapped.find((e: any) => e.id === id);
+      return { ...data, calendar: { ...cal, confirmations: mapped } };
+    });
+
+    res.json({ ok: true, event: updated });
+  } catch (err: any) {
+    console.error("calendar reminder clear error:", err?.message || err);
+    res.status(500).json({ ok: false, error: "server error" });
   }
+});
 
-  H1 = to24(H1, ap1 as any);
-  H2 = to24(H2, ap2 as any);
-  if (!ap1 && ap2) {
-    H1 = to24(parseInt(h1, 10), ap2 as any);
+/** POST /v1/calendar/reminder/dismiss  body: { email, id } */
+router.post("/reminder/dismiss", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const id = String(req.body?.id || "");
+    if (!email || !id) return res.status(400).json({ ok: false, error: "missing email/id" });
+
+    let updated: any = null;
+    await withSnapshot(email, (data: any) => {
+      const cal = data.calendar || {};
+      const arr = Array.isArray(cal.confirmations) ? cal.confirmations : [];
+      const mapped = arr.map((e: any) => {
+        if (e.id !== id) return e;
+        const reminder = e.reminder ? { ...e.reminder, dismissed: true } : null;
+        const ev = { ...e, reminder };
+        return ev;
+      });
+      updated = mapped.find((e: any) => e.id === id);
+      return { ...data, calendar: { ...cal, confirmations: mapped } };
+    });
+
+    res.json({ ok: true, event: updated });
+  } catch (err: any) {
+    console.error("calendar reminder dismiss error:", err?.message || err);
+    res.status(500).json({ ok: false, error: "server error" });
   }
-  if (H2 < H1 || (H2 === H1 && M2 <= M1)) {
-    H2 = H1 + 1;
-  }
-  return [H1, M1, H2, M2];
-}
+});
 
-function computeEventTimes(dayLabel?: string, win?: string) {
-  const date = nextDateForDayLabel(dayLabel || "");
-  const [h1, m1, h2, m2] = parseWindow(win);
-  const startLocal = new Date(date);
-  startLocal.setHours(h1, m1, 0, 0);
-  const endLocal = new Date(date);
-  endLocal.setHours(h2, m2, 0, 0);
-  return { dtStartUtc: icsUtc(startLocal), dtEndUtc: icsUtc(endLocal) };
-}
+/* ============================== ICS EXPORT ============================== */
 
-/** GET /v1/calendar/ics?email=...&id=... â†’ .ics download */
+/** GET /v1/calendar/ics?email=...&id=... ? .ics download (adds VALARM if reminder exists) */
 router.get("/ics", async (req, res) => {
   try {
     const email = normalizeEmail(String(req.query?.email || ""));
@@ -202,11 +288,24 @@ router.get("/ics", async (req, res) => {
     const { dtStartUtc, dtEndUtc } = computeEventTimes(ev.day, ev.window);
     const summary = ev.title || `Plan with ${ev.withName}`;
     const city = DEFAULTS.pilotCity || "";
-    const location = [ev.vibe, ev.area, city].filter(Boolean).join(" â€¢ ");
+    const location = [ev.vibe, ev.area, city].filter(Boolean).join(" • ");
     const descParts = [
       `Organizer: ${email}`,
       ev.notes ? `Notes: ${ev.notes}` : null,
+      ev.reminder?.minutesBefore ? `Reminder: ${ev.reminder.minutesBefore} minutes before` : null
     ].filter(Boolean);
+
+    // Optional VALARM
+    const alarm =
+      ev.reminder?.minutesBefore
+        ? (
+          "BEGIN:VALARM\r\n" +
+          `TRIGGER:-PT${Math.max(1, Number(ev.reminder.minutesBefore))}M\r\n` +
+          "ACTION:DISPLAY\r\n" +
+          "DESCRIPTION:Reminder\r\n" +
+          "END:VALARM\r\n"
+        )
+        : "";
 
     const ics =
       "BEGIN:VCALENDAR\r\n" +
@@ -220,9 +319,10 @@ router.get("/ics", async (req, res) => {
       `DTSTART:${dtStartUtc}\r\n` +
       `DTEND:${dtEndUtc}\r\n` +
       `SUMMARY:${escapeICSText(summary)}\r\n` +
-      `DESCRIPTION:${escapeICSText(descParts.join("\n"))}\r\n` +
+      `DESCRIPTION:${escapeICSText(descParts.join("\\n"))}\r\n` +
       (location ? `LOCATION:${escapeICSText(location)}\r\n` : "") +
       "STATUS:CONFIRMED\r\n" +
+      alarm +
       "END:VEVENT\r\n" +
       "END:VCALENDAR\r\n";
 

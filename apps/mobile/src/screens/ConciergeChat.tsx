@@ -4,7 +4,7 @@ import { fetchPreviousByEmail, startIntake, replyIntake, completeIntake } from "
 import { getSuggestions, getOpeners, draftIntro } from "../api/matches";
 import { startVerification, completeMock, getVerifyStatus } from "../api/verify";
 import { analyzePhotoUrl } from "../api/photos";
-import { confirmPlan, listPlans, cancelPlan, planIcsUrl, planGoogleUrl, planAppleUrl } from "../api/calendar";
+import { confirmPlan, listPlans, cancelPlan, planIcsUrl, planGoogleUrl, planAppleUrl, setReminder, clearReminder, dismissReminder } from "../api/calendar";
 
 type Msg = { role: "user" | "assistant"; text: string };
 type Suggestion = { id:string; name:string; age:number; distance_km:number; score:number; brief:string };
@@ -13,6 +13,7 @@ type PlanEvent = {
   id: string; withName: string; title: string;
   day: string | null; window: string | null; vibe: string | null; area: string | null;
   notes: string | null; status: "confirmed" | "canceled"; createdAt: string;
+  reminder?: { minutesBefore: number; preset?: string | null; triggerAtUtc: string; dismissed?: boolean; createdAt: string } | null;
 };
 
 export default function ConciergeChat() {
@@ -44,6 +45,18 @@ export default function ConciergeChat() {
   const [planNote, setPlanNote] = useState<Record<string,string>>({}); // note per suggestion
 
   const hasSavedNoSession = !!snapshot && !sessionId;
+
+  function localTime(iso?: string | null) {
+    if (!iso) return "—";
+    try {
+      const d = new Date(iso);
+      const dd = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const tt = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+      return `${dd} • ${tt}`;
+    } catch {
+      return iso || "—";
+    }
+  }
 
   // cross-platform copy helper
   async function copy(text: string) {
@@ -231,6 +244,27 @@ export default function ConciergeChat() {
     </View>
   );
 
+  const setRem = async (ev: PlanEvent, preset: "30m"|"1h"|"2h"|"1d") => {
+    const e = email.trim();
+    if (!e) return;
+    const j = await setReminder(e, ev.id, preset);
+    if (j.ok) setPlans(p => p.map(x => x.id === ev.id ? j.event : x));
+  };
+
+  const clearRem = async (ev: PlanEvent) => {
+    const e = email.trim();
+    if (!e) return;
+    const j = await clearReminder(e, ev.id);
+    if (j.ok) setPlans(p => p.map(x => x.id === ev.id ? j.event : x));
+  };
+
+  const dismissRem = async (ev: PlanEvent) => {
+    const e = email.trim();
+    if (!e) return;
+    const j = await dismissReminder(e, ev.id);
+    if (j.ok) setPlans(p => p.map(x => x.id === ev.id ? j.event : x));
+  };
+
   return (
     <View style={{ flex:1, padding:16, gap:12 }}>
       {/* Email remember-me */}
@@ -370,12 +404,48 @@ export default function ConciergeChat() {
                 <Text style={{ marginTop:2, color: ev.status === "confirmed" ? "#065f46" : "#991b1b" }}>
                   Status: {ev.status}
                 </Text>
-                <View style={{ flexDirection:"row", gap:8, marginTop:8, flexWrap:"wrap" }}>
+                <View style={{ marginTop:8, gap:6 }}>
+                  <Text style={{ fontWeight:"600" }}>Reminder</Text>
+                  <View style={{ flexDirection:"row", gap:8, flexWrap:"wrap" }}>
+                    <TouchableOpacity onPress={() => clearRem(ev)} style={{ backgroundColor:"#e5e7eb", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+                      <Text>None</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setRem(ev, "30m")} style={{ backgroundColor:"#f3f4f6", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+                      <Text>30m</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setRem(ev, "1h")} style={{ backgroundColor:"#f3f4f6", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+                      <Text>1h</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setRem(ev, "2h")} style={{ backgroundColor:"#f3f4f6", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+                      <Text>2h</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setRem(ev, "1d")} style={{ backgroundColor:"#f3f4f6", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+                      <Text>1d</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ flexDirection:"row", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                    <Text style={{ color:"#334155" }}>
+                      Next: {ev.reminder?.triggerAtUtc ? localTime(ev.reminder.triggerAtUtc) : "—"}
+                      {ev.reminder?.dismissed ? " • dismissed" : ""}
+                    </Text>
+                    {ev.reminder && !ev.reminder.dismissed && (
+                      <TouchableOpacity onPress={() => dismissRem(ev)} style={{ backgroundColor:"#fde68a", paddingVertical:4, paddingHorizontal:8, borderRadius:6 }}>
+                        <Text>Mark Done</Text>
+                      </TouchableOpacity>
+                    )}
+                    {ev.reminder && (
+                      <TouchableOpacity onPress={() => clearRem(ev)} style={{ backgroundColor:"#fee2e2", paddingVertical:4, paddingHorizontal:8, borderRadius:6 }}>
+                        <Text>Cancel Reminder</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection:"row", gap:8, marginTop:10, flexWrap:"wrap" }}>
                   <TouchableOpacity onPress={() => copyPlanSummary(ev)} style={{ backgroundColor:"#334155", padding:8, borderRadius:8 }}>
                     <Text style={{ color:"white", fontWeight:"600" }}>Copy</Text>
                   </TouchableOpacity>
-
-                  {/* NEW: Add to Google Calendar */}
                   <TouchableOpacity
                     onPress={() => {
                       const url = planGoogleUrl(ev);
@@ -385,8 +455,6 @@ export default function ConciergeChat() {
                   >
                     <Text style={{ color:"white", fontWeight:"600" }}>Add to Google</Text>
                   </TouchableOpacity>
-
-                  {/* NEW: Add to Apple Calendar (webcal to ICS) */}
                   <TouchableOpacity
                     onPress={() => {
                       const url = planAppleUrl(email.trim(), ev.id);
@@ -396,8 +464,6 @@ export default function ConciergeChat() {
                   >
                     <Text style={{ color:"white", fontWeight:"600" }}>Add to Apple</Text>
                   </TouchableOpacity>
-
-                  {/* existing: Download .ics */}
                   <TouchableOpacity
                     onPress={() => {
                       const url = planIcsUrl(email.trim(), ev.id);
@@ -407,7 +473,6 @@ export default function ConciergeChat() {
                   >
                     <Text style={{ color:"white", fontWeight:"600" }}>Download .ics</Text>
                   </TouchableOpacity>
-
                   {ev.status === "confirmed" && (
                     <TouchableOpacity onPress={() => cancelPlanById(ev.id)} style={{ backgroundColor:"#991b1b", padding:8, borderRadius:8 }}>
                       <Text style={{ color:"white", fontWeight:"600" }}>Cancel</Text>
@@ -613,3 +678,4 @@ export default function ConciergeChat() {
     </View>
   );
 }
+
