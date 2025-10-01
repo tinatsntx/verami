@@ -17,7 +17,7 @@
                     "db:migrate:dev":  "prisma migrate dev",
                     "db:push":  "prisma db push",
                     "db:seed":  "tsx prisma/seed.ts",
-                    "build":  "tsc -p tsconfig.json \u0026\u0026 echo \u0027--- DIST TREE ---\u0027 \u0026\u0026 (command -v tree \u003e/dev/null 2\u003e\u00261 \u0026\u0026 tree -a dist || ls -R dist) \u0026\u0026 node -e \"const fs=require(\u0027fs\u0027); if(!fs.existsSync(\u0027dist/server.js\u0027)){console.error(\u0027BUILD OK BUT dist/server.js MISSING\u0027); process.exit(2);}\"",
+                    "build":  "tsc -p tsconfig.json && node scripts/verify-dist.cjs",
                     "start":  "node dist/server.js",
                     "prebuild":  "npm --prefix ../../packages/config run build \u0026\u0026 npm --prefix ../../packages/shared run build \u0026\u0026 npm --prefix ../web install --include=dev \u0026\u0026 npm --prefix ../web run build \u0026\u0026 npx prisma generate"
                 },
