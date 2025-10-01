@@ -101,7 +101,7 @@ function minutesFromPreset(preset: string | number): number {
 
 /* ========================= CREATE / LIST / CANCEL ========================= */
 
-/** POST /v1/calendar/confirm  body: { email, withName, plan:{ day, window, vibe, area }, notes? } */
+/** POST /v1/calendar/confirm */
 router.post("/confirm", async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
@@ -182,7 +182,6 @@ router.post("/cancel", async (req, res) => {
 
 /* =============================== REMINDERS =============================== */
 
-/** POST /v1/calendar/reminder/set  body: { email, id, minutesBefore?:number, preset?: "30m"|"1h"|"2h"|"1d" } */
 router.post("/reminder/set", async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
@@ -220,7 +219,6 @@ router.post("/reminder/set", async (req, res) => {
   }
 });
 
-/** POST /v1/calendar/reminder/clear  body: { email, id } */
 router.post("/reminder/clear", async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
@@ -243,7 +241,6 @@ router.post("/reminder/clear", async (req, res) => {
   }
 });
 
-/** POST /v1/calendar/reminder/dismiss  body: { email, id } */
 router.post("/reminder/dismiss", async (req, res) => {
   try {
     const email = normalizeEmail(req.body?.email);
@@ -271,9 +268,65 @@ router.post("/reminder/dismiss", async (req, res) => {
   }
 });
 
+/* =============================== RESCHEDULE =============================== */
+
+/** POST /v1/calendar/reschedule
+ * body: { email, id, day?, window?, vibe?, area?, notes? }
+ * updates provided fields; re-computes reminder.triggerAtUtc if reminder exists and not dismissed
+ */
+router.post("/reschedule", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const id = String(req.body?.id || "");
+    if (!email || !id) return res.status(400).json({ ok: false, error: "missing email/id" });
+
+    const updates = {
+      day: req.body?.day,
+      window: req.body?.window,
+      vibe: req.body?.vibe,
+      area: req.body?.area,
+      notes: req.body?.notes,
+    };
+
+    let updated: any = null;
+    await withSnapshot(email, (data: any) => {
+      const cal = data.calendar || {};
+      const arr = Array.isArray(cal.confirmations) ? cal.confirmations : [];
+      const mapped = arr.map((e: any) => {
+        if (e.id !== id) return e;
+
+        const next = { ...e };
+        // Only apply provided keys (undefined means keep; empty string -> null)
+        for (const k of Object.keys(updates) as (keyof typeof updates)[]) {
+          const v = (updates as any)[k];
+          if (v === undefined) continue;
+          (next as any)[k] = (typeof v === "string" && v.trim() === "") ? null : v;
+        }
+
+        // If there is an active reminder, re-compute trigger from new start time
+        if (next.reminder && !next.reminder.dismissed) {
+          const { startLocal } = computeEventTimes(next.day, next.window);
+          const minutesBefore = Number(next.reminder.minutesBefore || 60);
+          const triggerAt = new Date(startLocal.getTime() - minutesBefore * 60000);
+          next.reminder = { ...next.reminder, triggerAtUtc: triggerAt.toISOString() };
+        }
+
+        updated = next;
+        return next;
+      });
+      return { ...data, calendar: { ...cal, confirmations: mapped } };
+    });
+
+    res.json({ ok: true, event: updated });
+  } catch (err: any) {
+    console.error("calendar reschedule error:", err?.message || err);
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
+
 /* ============================== ICS EXPORT ============================== */
 
-/** GET /v1/calendar/ics?email=...&id=... ? .ics download (adds VALARM if reminder exists) */
+/** GET /v1/calendar/ics?email=...&id=... ? .ics download (includes VALARM if reminder exists) */
 router.get("/ics", async (req, res) => {
   try {
     const email = normalizeEmail(String(req.query?.email || ""));
@@ -295,7 +348,6 @@ router.get("/ics", async (req, res) => {
       ev.reminder?.minutesBefore ? `Reminder: ${ev.reminder.minutesBefore} minutes before` : null
     ].filter(Boolean);
 
-    // Optional VALARM
     const alarm =
       ev.reminder?.minutesBefore
         ? (

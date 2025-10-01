@@ -36,7 +36,7 @@ export function planIcsUrl(email: string, id: string) {
   return u.toString();
 }
 
-/* existing (from prior shift) */
+/* existing */
 export function planAppleUrl(email: string, id: string) {
   const httpUrl = planIcsUrl(email, id);
   try {
@@ -48,7 +48,7 @@ export function planAppleUrl(email: string, id: string) {
   }
 }
 
-/* existing (from prior shift) */
+/* existing */
 export function planGoogleUrl(ev: any) {
   const { title, day, window, vibe, area, notes } = ev || {};
   const DOW: Record<string, number> = { sun:0, mon:1, tue:2, wed:3, thu:4, fri:5, sat:6 };
@@ -102,28 +102,13 @@ export function planGoogleUrl(ev: any) {
   return u.toString();
 }
 
-/* ------------------------ NEW: Reminder API calls ------------------------ */
-
-export async function setReminder(email: string, id: string, minutesBeforeOrPreset: number | string) {
-  const body: any = { email, id };
-  if (typeof minutesBeforeOrPreset === "number") body.minutesBefore = minutesBeforeOrPreset;
-  else body.preset = minutesBeforeOrPreset;
-  const r = await fetch(`${API_URL}/v1/calendar/reminder/set`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  return r.json();
-}
-
-export async function clearReminder(email: string, id: string) {
-  const r = await fetch(`${API_URL}/v1/calendar/reminder/clear`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
-  });
-  return r.json();
-}
-
-export async function dismissReminder(email: string, id: string) {
-  const r = await fetch(`${API_URL}/v1/calendar/reminder/dismiss`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+/* ------------------------ NEW: Reschedule API ------------------------ */
+export async function reschedulePlan(email: string, id: string, fields: { day?: string | null; window?: string | null; vibe?: string | null; area?: string | null; notes?: string | null }) {
+  const body: any = { email, id, ...fields };
+  const r = await fetch(`${API_URL}/v1/calendar/reschedule`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
   return r.json();
 }
