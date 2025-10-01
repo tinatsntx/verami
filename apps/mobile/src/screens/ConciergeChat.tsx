@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView } from "react-native";
+import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView, Linking } from "react-native";
 import { fetchPreviousByEmail, startIntake, replyIntake, completeIntake } from "../api/concierge";
 import { getSuggestions, getOpeners, draftIntro } from "../api/matches";
 import { startVerification, completeMock, getVerifyStatus } from "../api/verify";
 import { analyzePhotoUrl } from "../api/photos";
-import { confirmPlan, listPlans, cancelPlan } from "../api/calendar";
+import { confirmPlan, listPlans, cancelPlan, planIcsUrl } from "../api/calendar";
 
 type Msg = { role: "user" | "assistant"; text: string };
 type Suggestion = { id:string; name:string; age:number; distance_km:number; score:number; brief:string };
@@ -370,10 +370,22 @@ export default function ConciergeChat() {
                 <Text style={{ marginTop:2, color: ev.status === "confirmed" ? "#065f46" : "#991b1b" }}>
                   Status: {ev.status}
                 </Text>
-                <View style={{ flexDirection:"row", gap:8, marginTop:8 }}>
+                <View style={{ flexDirection:"row", gap:8, marginTop:8, flexWrap:"wrap" }}>
                   <TouchableOpacity onPress={() => copyPlanSummary(ev)} style={{ backgroundColor:"#334155", padding:8, borderRadius:8 }}>
                     <Text style={{ color:"white", fontWeight:"600" }}>Copy</Text>
                   </TouchableOpacity>
+
+                  {/* NEW: Download .ics */}
+                  <TouchableOpacity
+                    onPress={() => {
+                      const url = planIcsUrl(email.trim(), ev.id);
+                      Linking.openURL(url);
+                    }}
+                    style={{ backgroundColor:"#0ea5e9", padding:8, borderRadius:8 }}
+                  >
+                    <Text style={{ color:"white", fontWeight:"600" }}>Download .ics</Text>
+                  </TouchableOpacity>
+
                   {ev.status === "confirmed" && (
                     <TouchableOpacity onPress={() => cancelPlanById(ev.id)} style={{ backgroundColor:"#991b1b", padding:8, borderRadius:8 }}>
                       <Text style={{ color:"white", fontWeight:"600" }}>Cancel</Text>
