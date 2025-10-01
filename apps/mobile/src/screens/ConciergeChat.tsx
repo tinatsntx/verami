@@ -4,7 +4,7 @@ import { fetchPreviousByEmail, startIntake, replyIntake, completeIntake } from "
 import { getSuggestions, getOpeners, draftIntro } from "../api/matches";
 import { startVerification, completeMock, getVerifyStatus } from "../api/verify";
 import { analyzePhotoUrl } from "../api/photos";
-import { confirmPlan, listPlans, cancelPlan, planIcsUrl } from "../api/calendar";
+import { confirmPlan, listPlans, cancelPlan, planIcsUrl, planGoogleUrl, planAppleUrl } from "../api/calendar";
 
 type Msg = { role: "user" | "assistant"; text: string };
 type Suggestion = { id:string; name:string; age:number; distance_km:number; score:number; brief:string };
@@ -375,7 +375,29 @@ export default function ConciergeChat() {
                     <Text style={{ color:"white", fontWeight:"600" }}>Copy</Text>
                   </TouchableOpacity>
 
-                  {/* NEW: Download .ics */}
+                  {/* NEW: Add to Google Calendar */}
+                  <TouchableOpacity
+                    onPress={() => {
+                      const url = planGoogleUrl(ev);
+                      Linking.openURL(url);
+                    }}
+                    style={{ backgroundColor:"#22c55e", padding:8, borderRadius:8 }}
+                  >
+                    <Text style={{ color:"white", fontWeight:"600" }}>Add to Google</Text>
+                  </TouchableOpacity>
+
+                  {/* NEW: Add to Apple Calendar (webcal to ICS) */}
+                  <TouchableOpacity
+                    onPress={() => {
+                      const url = planAppleUrl(email.trim(), ev.id);
+                      Linking.openURL(url);
+                    }}
+                    style={{ backgroundColor:"#111827", padding:8, borderRadius:8 }}
+                  >
+                    <Text style={{ color:"white", fontWeight:"600" }}>Add to Apple</Text>
+                  </TouchableOpacity>
+
+                  {/* existing: Download .ics */}
                   <TouchableOpacity
                     onPress={() => {
                       const url = planIcsUrl(email.trim(), ev.id);
