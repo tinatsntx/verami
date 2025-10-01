@@ -1,13 +1,19 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, FlatList, ScrollView } from "react-native";
 import { fetchPreviousByEmail, startIntake, replyIntake, completeIntake } from "../api/concierge";
 import { getSuggestions, getOpeners, draftIntro } from "../api/matches";
 import { startVerification, completeMock, getVerifyStatus } from "../api/verify";
 import { analyzePhotoUrl } from "../api/photos";
+import { confirmPlan, listPlans, cancelPlan } from "../api/calendar";
 
 type Msg = { role: "user" | "assistant"; text: string };
 type Suggestion = { id:string; name:string; age:number; distance_km:number; score:number; brief:string };
 type ThreadMsg = { from: "you" | "them"; text: string };
+type PlanEvent = {
+  id: string; withName: string; title: string;
+  day: string | null; window: string | null; vibe: string | null; area: string | null;
+  notes: string | null; status: "confirmed" | "canceled"; createdAt: string;
+};
 
 export default function ConciergeChat() {
   const [name, setName] = useState("Tina");
@@ -22,7 +28,7 @@ export default function ConciergeChat() {
   const [openers, setOpeners] = useState<Record<string,string[]>>({});
   const [introDrafts, setIntroDrafts] = useState<Record<string, any>>({});
 
-  // Identity & Photo states
+  // Identity & Photo
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
   const [verifyStatus, setVerifyStatus] = useState<{ verified_today: boolean; verified_at: string | null } | null>(null);
   const [photoUrl, setPhotoUrl] = useState("");
@@ -33,9 +39,13 @@ export default function ConciergeChat() {
   const [introThreads, setIntroThreads] = useState<Record<string, ThreadMsg[]>>({});
   const [introComposer, setIntroComposer] = useState<Record<string, string>>({});
 
+  // NEW: My Plans
+  const [plans, setPlans] = useState<PlanEvent[]>([]);
+  const [planNote, setPlanNote] = useState<Record<string,string>>({}); // note per suggestion
+
   const hasSavedNoSession = !!snapshot && !sessionId;
 
-  // Simple cross‑platform copy helper
+  // cross-platform copy helper
   async function copy(text: string) {
     try {
       if (typeof navigator !== "undefined" && (navigator as any).clipboard?.writeText) {
@@ -49,7 +59,7 @@ export default function ConciergeChat() {
     }
   }
 
-  // Concierge preload / chat
+  // concierge preload / chat
   const preload = async () => {
     const e = email.trim();
     if (!e) {
@@ -65,6 +75,8 @@ export default function ConciergeChat() {
         setSnapshot(null);
         setMsgs([{ role:"assistant", text:"No saved profile found. Tap Begin to start." }]);
       }
+      // always refresh plans after lookup
+      await refreshPlans();
     } catch {
       setMsgs([{ role:"assistant", text:"Could not check saved profile." }]);
     }
@@ -107,7 +119,7 @@ export default function ConciergeChat() {
       const j = await completeIntake(sessionId, email.trim() || undefined);
       if (j.ok) {
         setSnapshot(j.snapshot);
-        setSessionId(null); // return to fast‑path panel
+        setSessionId(null); // go back to fast-path panel
         setMsgs(m => [...m, { role:"assistant", text:"Profile saved. Tap ‘See Matches’ to view suggestions." }]);
       } else {
         setMsgs(m => [...m, { role:"assistant", text: j.error || "Could not build snapshot." }]);
@@ -115,7 +127,7 @@ export default function ConciergeChat() {
     } finally { setBusy(false); }
   };
 
-  // Matches
+  // matches
   const seeMatches = async () => {
     if (!snapshot || busy) return;
     setBusy(true);
@@ -139,7 +151,7 @@ export default function ConciergeChat() {
     return null;
   };
 
-  // Start Intro panel logic
+  // intro thread
   const startIntro = async (s: Suggestion) => {
     let draft = introDrafts[s.id];
     if (!draft) draft = await fetchIntroDraftFor(s);
@@ -148,21 +160,17 @@ export default function ConciergeChat() {
       (openers[s.id]?.[0] ?? `Hi ${s.name} — up for a quick coffee nearby?`);
     setIntroComposer(prev => ({ ...prev, [s.id]: seed }));
     setIntroOpen(prev => ({ ...prev, [s.id]: true }));
-    // ensure thread exists
     setIntroThreads(prev => prev[s.id] ? prev : { ...prev, [s.id]: [] });
   };
 
   const sendIntro = async (s: Suggestion) => {
     const text = (introComposer[s.id] || "").trim();
     if (!text) return;
-    // add "you" message
     setIntroThreads(prev => ({
       ...prev,
       [s.id]: [...(prev[s.id] || []), { from: "you", text }],
     }));
     setIntroComposer(prev => ({ ...prev, [s.id]: "" }));
-
-    // simulated reply using the plan
     const plan = introDrafts[s.id]?.plan || {};
     const reply = `That works for me — ${plan.day ?? "this week"} ${plan.window ?? ""} is good. ${plan.vibe ? `A ${plan.vibe}` : "A coffee"} in ${plan.area ?? "a convenient spot"} sounds nice.`;
     setIntroThreads(prev => ({
@@ -171,19 +179,47 @@ export default function ConciergeChat() {
     }));
   };
 
-  const copyFullIntro = async (sId: string) => {
-    const d = introDrafts[sId];
-    const line = `${d?.opener ?? ""} — ${d?.plan?.day ?? ""} • ${d?.plan?.window ?? ""} • ${d?.plan?.vibe ?? ""} • ${d?.plan?.area ?? ""}`.trim();
+  // calendar helpers
+  const refreshPlans = async () => {
+    const e = email.trim();
+    if (!e) return;
+    const j = await listPlans(e);
+    if (j.ok) setPlans(j.events || []);
+  };
+
+  const confirmOnCalendar = async (s: Suggestion) => {
+    const e = email.trim();
+    if (!e) { setMsgs(m => [...m, { role:"assistant", text:"Add your email first." }]); return; }
+    let draft = introDrafts[s.id];
+    if (!draft) draft = await fetchIntroDraftFor(s);
+    const plan = draft?.plan;
+    if (!plan) { setMsgs(m => [...m, { role:"assistant", text:"No plan available yet — tap Draft Intro first." }]); return; }
+    const note = (planNote[s.id] || "").trim() || undefined;
+    const resp = await confirmPlan(e, s.name, plan, note);
+    if (resp.ok) {
+      setMsgs(m => [...m, { role:"assistant", text:`Added to plans: ${resp.event?.title || "Plan"}.` }]);
+      await refreshPlans();
+    } else {
+      setMsgs(m => [...m, { role:"assistant", text: resp.error || "Could not confirm plan." }]);
+    }
+  };
+
+  const cancelPlanById = async (id: string) => {
+    const e = email.trim();
+    if (!e || !id) return;
+    const j = await cancelPlan(e, id);
+    if (j.ok) {
+      setPlans(p => p.map(ev => ev.id === id ? { ...ev, status: "canceled" } : ev));
+      setMsgs(m => [...m, { role:"assistant", text:"Plan canceled." }]);
+    }
+  };
+
+  const copyPlanSummary = async (ev: PlanEvent) => {
+    const line = `${ev.title} — ${ev.day ?? ""} • ${ev.window ?? ""} • ${ev.vibe ?? ""} • ${ev.area ?? ""}`.trim();
     await copy(line);
   };
 
-  const copyThread = async (sId: string) => {
-    const t = introThreads[sId] || [];
-    const joined = t.map(m => (m.from === "you" ? "You: " : "Them: ") + m.text).join("\n");
-    await copy(joined || ""); 
-  };
-
-  // Score bar UI
+  // score bar
   const ScoreBar = ({ score }: { score: number }) => (
     <View style={{ height: 8, backgroundColor: "#e5e7eb", borderRadius: 999, marginTop: 4 }}>
       <View style={{
@@ -197,7 +233,7 @@ export default function ConciergeChat() {
 
   return (
     <View style={{ flex:1, padding:16, gap:12 }}>
-      {/* Email remember‑me */}
+      {/* Email remember-me */}
       <View style={{ gap:8 }}>
         <Text style={{ fontSize:16, fontWeight:"600" }}>Your email (to remember you)</Text>
         <TextInput
@@ -314,8 +350,44 @@ export default function ConciergeChat() {
         </View>
       </View>
 
-      {/* Fast‑path Resume panel */}
-      {hasSavedNoSession && (
+      {/* My Plans */}
+      <View style={{ gap:8, marginTop: 4 }}>
+        <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center" }}>
+          <Text style={{ fontSize:16, fontWeight:"700" }}>My Plans</Text>
+          <TouchableOpacity onPress={refreshPlans} style={{ backgroundColor:"#e5e7eb", paddingVertical:6, paddingHorizontal:10, borderRadius:8 }}>
+            <Text>Refresh</Text>
+          </TouchableOpacity>
+        </View>
+        {plans.length === 0 ? (
+          <Text style={{ color:"#64748b" }}>No confirmed plans yet.</Text>
+        ) : (
+          <View style={{ gap:8 }}>
+            {plans.map(ev => (
+              <View key={ev.id} style={{ borderWidth:1, borderColor:"#eee", borderRadius:10, padding:10, backgroundColor:"#fafafa" }}>
+                <Text style={{ fontWeight:"700" }}>{ev.title}</Text>
+                <Text style={{ marginTop:4 }}>{ev.day ?? "—"} • {ev.window ?? "—"}</Text>
+                <Text style={{ marginTop:2 }}>{ev.vibe ?? "—"} • {ev.area ?? "—"}</Text>
+                <Text style={{ marginTop:2, color: ev.status === "confirmed" ? "#065f46" : "#991b1b" }}>
+                  Status: {ev.status}
+                </Text>
+                <View style={{ flexDirection:"row", gap:8, marginTop:8 }}>
+                  <TouchableOpacity onPress={() => copyPlanSummary(ev)} style={{ backgroundColor:"#334155", padding:8, borderRadius:8 }}>
+                    <Text style={{ color:"white", fontWeight:"600" }}>Copy</Text>
+                  </TouchableOpacity>
+                  {ev.status === "confirmed" && (
+                    <TouchableOpacity onPress={() => cancelPlanById(ev.id)} style={{ backgroundColor:"#991b1b", padding:8, borderRadius:8 }}>
+                      <Text style={{ color:"white", fontWeight:"600" }}>Cancel</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      {/* Fast-path Resume panel */}
+      {!!snapshot && !sessionId && (
         <View style={{ gap:8, padding:12, borderWidth:1, borderColor:"#e5e7eb", borderRadius:10, backgroundColor:"#fafafa" }}>
           <Text style={{ fontWeight:"700" }}>Welcome back — your saved profile is ready.</Text>
           <View style={{ flexDirection:"row", gap:8 }}>
@@ -385,7 +457,7 @@ export default function ConciergeChat() {
         </>
       )}
 
-      {/* Suggestions + Start Intro panel */}
+      {/* Suggestions + actions */}
       {suggestions.length > 0 && (
         <ScrollView contentContainerStyle={{ gap:12, marginTop:12 }}>
           <Text style={{ fontSize:18, fontWeight:"700" }}>Suggestions</Text>
@@ -395,6 +467,14 @@ export default function ConciergeChat() {
               <Text style={{ marginTop:6 }}>Score: {s.score}/100</Text>
               <ScoreBar score={s.score} />
               <Text style={{ marginTop:6 }}>{s.brief}</Text>
+
+              {/* Optional note for the plan */}
+              <TextInput
+                placeholder="Optional note for this plan…"
+                value={planNote[s.id] ?? ""}
+                onChangeText={(t) => setPlanNote(prev => ({ ...prev, [s.id]: t }))}
+                style={{ marginTop:8, borderWidth:1, borderColor:"#e5e7eb", borderRadius:8, padding:8 }}
+              />
 
               <View style={{ flexDirection:"row", gap:8, marginTop:10, flexWrap:"wrap" }}>
                 <TouchableOpacity onPress={() => fetchOpenersFor(s)} style={{ backgroundColor:"#1e90ff", padding:10, borderRadius:8 }}>
@@ -406,9 +486,12 @@ export default function ConciergeChat() {
                 <TouchableOpacity onPress={() => startIntro(s)} style={{ backgroundColor:"#7c3aed", padding:10, borderRadius:8 }}>
                   <Text style={{ color:"white", fontWeight:"600" }}>Start Intro</Text>
                 </TouchableOpacity>
+                <TouchableOpacity onPress={() => confirmOnCalendar(s)} style={{ backgroundColor:"#0ea5e9", padding:10, borderRadius:8 }}>
+                  <Text style={{ color:"white", fontWeight:"600" }}>Confirm on Calendar</Text>
+                </TouchableOpacity>
               </View>
 
-              {/* Openers list */}
+              {/* Openers */}
               {openers[s.id]?.length ? (
                 <View style={{ marginTop:8, gap:6 }}>
                   {openers[s.id].map((o, i) => (
@@ -422,7 +505,7 @@ export default function ConciergeChat() {
                 </View>
               ) : null}
 
-              {/* Draft details with Copy */}
+              {/* Intro Draft */}
               {introDrafts[s.id] ? (
                 <View style={{ marginTop:8, backgroundColor:"#f0fdf4", padding:10, borderRadius:8, gap:6 }}>
                   <Text style={{ fontWeight:"700" }}>Intro Draft</Text>
@@ -441,11 +524,10 @@ export default function ConciergeChat() {
                 </View>
               ) : null}
 
-              {/* Start Intro panel (simulated DM thread) */}
+              {/* Start Intro panel */}
               {introOpen[s.id] && (
                 <View style={{ marginTop:8, borderWidth:1, borderColor:"#e5e7eb", borderRadius:10, padding:10, backgroundColor:"#fafafa", gap:8 }}>
                   <Text style={{ fontWeight:"700" }}>Intro Thread</Text>
-                  {/* Thread bubbles */}
                   {(introThreads[s.id] || []).map((m, idx) => (
                     <View key={idx} style={{
                       alignSelf: m.from === "you" ? "flex-end" : "flex-start",
@@ -455,8 +537,6 @@ export default function ConciergeChat() {
                       <Text>{m.text}</Text>
                     </View>
                   ))}
-
-                  {/* Composer */}
                   <View style={{ flexDirection:"row", gap:8 }}>
                     <TextInput
                       placeholder="Type your intro…"
@@ -468,16 +548,22 @@ export default function ConciergeChat() {
                       <Text style={{ color:"white", fontWeight:"600" }}>Send</Text>
                     </TouchableOpacity>
                   </View>
-
-                  {/* Copy / Close actions */}
                   <View style={{ flexDirection:"row", gap:8, flexWrap:"wrap" }}>
                     <TouchableOpacity onPress={() => copy(introComposer[s.id] ?? "")} style={{ backgroundColor:"#334155", padding:10, borderRadius:8 }}>
                       <Text style={{ color:"white", fontWeight:"600" }}>Copy Opener</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => copyFullIntro(s.id)} style={{ backgroundColor:"#065f46", padding:10, borderRadius:8 }}>
+                    <TouchableOpacity onPress={() => {
+                      const d = introDrafts[s.id];
+                      const line = `${d?.opener ?? ""} — ${d?.plan?.day ?? ""} • ${d?.plan?.window ?? ""} • ${d?.plan?.vibe ?? ""} • ${d?.plan?.area ?? ""}`.trim();
+                      copy(line);
+                    }} style={{ backgroundColor:"#065f46", padding:10, borderRadius:8 }}>
                       <Text style={{ color:"white", fontWeight:"600" }}>Copy Full Intro</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity onPress={() => copyThread(s.id)} style={{ backgroundColor:"#0f172a", padding:10, borderRadius:8 }}>
+                    <TouchableOpacity onPress={() => {
+                      const t = introThreads[s.id] || [];
+                      const joined = t.map(m => (m.from === "you" ? "You: " : "Them: ") + m.text).join("\n");
+                      copy(joined);
+                    }} style={{ backgroundColor:"#0f172a", padding:10, borderRadius:8 }}>
                       <Text style={{ color:"white", fontWeight:"600" }}>Copy Thread</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => setIntroOpen(prev => ({ ...prev, [s.id]: false }))} style={{ backgroundColor:"#9ca3af", padding:10, borderRadius:8 }}>
