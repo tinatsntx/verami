@@ -7,7 +7,7 @@ export const router = Router();
 
 const VERIFY_MODE = (process.env.VERIFY_MODE || "mock").toLowerCase();
 const stripeSecret = process.env.STRIPE_SECRET;
-const stripe = stripeSecret ? new Stripe(stripeSecret, { apiVersion: "2024-06-20" }) : null;
+const stripe = stripeSecret ? new Stripe(stripeSecret, { apiVersion: "2023-10-16" }) : null;
 
 const TOKENS = new Map<string, string>();
 
@@ -79,7 +79,7 @@ router.post("/webhook", express.raw({ type: "application/json" }), async (req, r
     const secret = process.env.STRIPE_IDENTITY_WEBHOOK_SECRET!;
     const event = stripe.webhooks.constructEvent(req.body, sig, secret);
     if (event.type === "identity.verification_session.verified") {
-      const session = event.data.object as Stripe.IdentityVerificationSession;
+      const session = event.data.object as Stripe.Identity.VerificationSession;
       const email = normalizeEmail(session.metadata?.email || "");
       if (email) {
         const now = new Date().toISOString();
