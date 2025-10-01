@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../db/prisma";
 import crypto from "crypto";
 import { DEFAULTS } from "../config/defaults";
+import { openai } from "../ai/openai";
 
 export const router = Router();
 
@@ -48,17 +49,17 @@ function nextDateForDayLabel(label?: string): Date {
   const k = tokens[0]?.slice(0,3) || "";
   const target = (k in DOW) ? DOW[k] : ((now.getDay()+1)%7);
   const res = new Date(now);
-  const delta = (target - now.getDay() + 7) % 7 || 7; // upcoming (not “today”)
+  const delta = (target - now.getDay() + 7) % 7 || 7; // upcoming (not â€œtodayâ€)
   res.setDate(now.getDate() + delta);
   res.setHours(0,0,0,0);
   return res;
 }
 
-/** parse "10–12", "6-8 pm", "10am-12pm", "18:30–20" ? [h1,m1,h2,m2] */
+/** parse "10â€“12", "6-8 pm", "10am-12pm", "18:30â€“20" ? [h1,m1,h2,m2] */
 function parseWindow(win?: string): [number, number, number, number] {
   const def: [number, number, number, number] = [10,0,11,0];
   if (!win) return def;
-  const s = String(win).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  const s = String(win).toLowerCase().replace(/[â€“â€”]/g, "-").replace(/\s+/g, " ").trim();
   const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
   const m = s.match(re);
   if (!m) return def;
@@ -89,6 +90,39 @@ function computeEventTimes(dayLabel?: string, win?: string) {
   return { startLocal, endLocal, dtStartUtc: icsUtc(startLocal), dtEndUtc: icsUtc(endLocal) };
 }
 
+function fmtAmPm(h: number, m: number) {
+  const ap = h >= 12 ? "pm" : "am";
+  let hh = h % 12; if (hh === 0) hh = 12;
+  return m ? `${hh}:${String(m).padStart(2,"0")} ${ap}` : `${hh} ${ap}`;
+}
+function formatWindow(h1:number,m1:number,h2:number,m2:number){
+  const ap1 = h1 >= 12 ? "pm" : "am";
+  const ap2 = h2 >= 12 ? "pm" : "am";
+  const left = fmtAmPm(h1,m1).replace(" am","").replace(" pm","");
+  if (ap1 === ap2 && m1===0 && m2===0) return `${left}-${(h2%12)||12} ${ap2}`;
+  const right = fmtAmPm(h2,m2);
+  return `${fmtAmPm(h1,m1)}-${right}`;
+}
+function shiftWindow(win?: string, hours=0) {
+  const [H1,M1,H2,M2] = parseWindow(win);
+  return formatWindow(H1+hours, M1, H2+hours, M2);
+}
+function dayLabelAfter(label?: string) {
+  const now = new Date();
+  const labels = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  if (!label) return labels[(now.getDay()+1)%7];
+  const idx = labels.findIndex(d => d.toLowerCase() === label.slice(0,3).toLowerCase());
+  const next = idx < 0 ? (now.getDay()+1)%7 : (idx+1)%7;
+  return labels[next];
+}
+function weekendFallback() {
+  const now = new Date();
+  const labels = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  // pick upcoming Fri or Sat
+  let d = (now.getDay()+1)%7;
+  while (labels[d] !== "Fri" && labels[d] !== "Sat") d = (d+1)%7;
+  return labels[d];
+}
 function minutesFromPreset(preset: string | number): number {
   if (typeof preset === "number") return Math.max(1, Math.floor(preset));
   const p = String(preset).toLowerCase();
@@ -324,6 +358,106 @@ router.post("/reschedule", async (req, res) => {
   }
 });
 
+/** POST /v1/calendar/suggest
+ * body: {
+ *   email: string, withName: string,
+ *   base?: { day?:string|null, window?:string|null, vibe?:string|null, area?:string|null, notes?:string|null },
+ *   constraints?: { yourWindows?:string[], theirWindows?:string[], area?:string }
+ * }
+ * returns: { ok, suggestions: { day, window, vibe, area, why }[] }
+ */
+router.post("/suggest", async (req, res) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    const withName = String(req.body?.withName || "").trim();
+    const base = req.body?.base || {};
+    const cons = req.body?.constraints || {};
+    if (!email || !withName) return res.status(400).json({ ok:false, error:"missing email/withName" });
+
+    const yourWins: string[] = Array.isArray(cons.yourWindows) ? cons.yourWindows.filter(Boolean) : [];
+    const theirWins: string[] = Array.isArray(cons.theirWindows) ? cons.theirWindows.filter(Boolean) : [];
+    const area = (cons.area || base.area || "").toString();
+
+    // Build a small candidate set around the base
+    const Bday = (base.day as string|undefined) || weekendFallback();
+    const Bwin = (base.window as string|undefined) || "6-8 pm";
+    const Bvibe = (base.vibe as string|undefined) || "casual";
+    const Barea = area || (base.area as string|undefined) || "";
+
+    const cands = [
+      { day: Bday, window: shiftWindow(Bwin,-1), vibe: Bvibe, area: Barea, why: "Slightly earlier slot for easier logistics." },
+      { day: Bday, window: shiftWindow(Bwin, 1), vibe: Bvibe, area: Barea, why: "Slightly later slot to avoid rush." },
+      { day: dayLabelAfter(Bday), window: Bwin, vibe: Bvibe, area: Barea, why: "Same window on the next day." },
+      { day: weekendFallback(), window: "7-9 pm", vibe: Bvibe, area: Barea, why: "Popular evening window." }
+    ];
+
+    // Try model-guided selection; strict JSON
+    async function modelPick(): Promise<any[]> {
+      if (!process.env.OPENAI_API_KEY) return [];
+      const sys = {
+        role: "system" as const,
+        content:
+          "You are a scheduling assistant for a dating app. " +
+          "Pick the best 2â€“3 options that satisfy overlap between BOTH people's typical windows when provided. " +
+          "Prefer short travel and clear times. Output STRICT JSON:\n" +
+          '{"suggestions":[{"day":"","window":"","vibe":"","area":"","why":""}]}' +
+          "\n" +
+          "Rules: day must be one of Sun/Mon/Tue/Wed/Thu/Fri/Sat; window like '6-8 pm'; 'why' â‰¤ 20 words; keep area unchanged; never include sensitive traits."
+      };
+      const usr = {
+        role: "user" as const,
+        content: JSON.stringify({
+          base: { day: Bday, window: Bwin, vibe: Bvibe, area: Barea },
+          yourWindows: yourWins,
+          theirWindows: theirWins,
+          candidates: cands
+        })
+      };
+      const resp = await openai.chat.completions.create({
+        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        temperature: 0,
+        messages: [sys as any, usr as any]
+      });
+      try {
+        const txt = resp.choices?.[0]?.message?.content || "{}";
+        const obj = JSON.parse(txt);
+        return Array.isArray(obj?.suggestions) ? obj.suggestions : [];
+      } catch {
+        return [];
+      }
+    }
+
+    let chosen = await modelPick();
+
+    // Fallback: top 3 heuristics
+    if (!Array.isArray(chosen) || chosen.length === 0) {
+      chosen = cands.slice(0,3);
+    }
+
+    // Sanitize & dedupe
+    const validDay = new Set(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]);
+    const seen = new Set<string>();
+    const suggestions = [];
+    for (const s of chosen) {
+      const day = (s?.day || Bday).toString().slice(0,3);
+      if (!validDay.has(day)) continue;
+      const window = (s?.window || Bwin).toString();
+      const vibe = (s?.vibe ?? Bvibe) || null;
+      const outArea = (s?.area ?? Barea) || null;
+      const why = (s?.why || "Good overlap and simple logistics.").toString().slice(0,160);
+      const key = `${day}|${window}|${vibe}|${outArea}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      suggestions.push({ day, window, vibe, area: outArea, why });
+      if (suggestions.length >= 3) break;
+    }
+
+    return res.json({ ok: true, suggestions });
+  } catch (err:any) {
+    console.error("calendar suggest error:", err?.message || err);
+    return res.status(500).json({ ok:false, error:"server error" });
+  }
+});
 /* ============================== ICS EXPORT ============================== */
 
 /** GET /v1/calendar/ics?email=...&id=... ? .ics download (includes VALARM if reminder exists) */
@@ -341,7 +475,7 @@ router.get("/ics", async (req, res) => {
     const { dtStartUtc, dtEndUtc } = computeEventTimes(ev.day, ev.window);
     const summary = ev.title || `Plan with ${ev.withName}`;
     const city = DEFAULTS.pilotCity || "";
-    const location = [ev.vibe, ev.area, city].filter(Boolean).join(" • ");
+    const location = [ev.vibe, ev.area, city].filter(Boolean).join(" â€¢ ");
     const descParts = [
       `Organizer: ${email}`,
       ev.notes ? `Notes: ${ev.notes}` : null,

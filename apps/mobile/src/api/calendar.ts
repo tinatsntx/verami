@@ -72,7 +72,7 @@ export function planGoogleUrl(ev: any) {
   function parseWindow(win?: string): [number, number, number, number] {
     const def: [number, number, number, number] = [10,0,11,0];
     if (!win) return def;
-    const s = String(win).toLowerCase().replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+    const s = String(win).toLowerCase().replace(/[â€“â€”]/g, "-").replace(/\s+/g, " ").trim();
     const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
     const m = s.match(re);
     if (!m) return def;
@@ -90,7 +90,7 @@ export function planGoogleUrl(ev: any) {
   const end   = new Date(base); end.setHours(h2,m2,0,0);
   const ds = fmtUtc(start), de = fmtUtc(end);
   const summary = title || "Plan";
-  const location = [vibe, area].filter(Boolean).join(" • ");
+  const location = [vibe, area].filter(Boolean).join(" â€¢ ");
   const details = [notes ? `Notes: ${notes}` : null].filter(Boolean).join("\n");
   const u = new URL("https://calendar.google.com/calendar/render");
   u.searchParams.set("action","TEMPLATE");
@@ -102,13 +102,46 @@ export function planGoogleUrl(ev: any) {
   return u.toString();
 }
 
-/* ------------------------ NEW: Reschedule API ------------------------ */
+/* existing (reminders) */
+export async function setReminder(email: string, id: string, minutesBeforeOrPreset: number | string) {
+  const body: any = { email, id };
+  if (typeof minutesBeforeOrPreset === "number") body.minutesBefore = minutesBeforeOrPreset;
+  else body.preset = minutesBeforeOrPreset;
+  const r = await fetch(`${API_URL}/v1/calendar/reminder/set`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  return r.json();
+}
+export async function clearReminder(email: string, id: string) {
+  const r = await fetch(`${API_URL}/v1/calendar/reminder/clear`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+  });
+  return r.json();
+}
+export async function dismissReminder(email: string, id: string) {
+  const r = await fetch(`${API_URL}/v1/calendar/reminder/dismiss`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+  });
+  return r.json();
+}
+
+/* existing */
 export async function reschedulePlan(email: string, id: string, fields: { day?: string | null; window?: string | null; vibe?: string | null; area?: string | null; notes?: string | null }) {
   const body: any = { email, id, ...fields };
   const r = await fetch(`${API_URL}/v1/calendar/reschedule`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+  return r.json();
+}
+
+/* NEW: request model-guided suggestions */
+export async function suggestTimes(email: string, withName: string, base: any, constraints?: any) {
+  const r = await fetch(`${API_URL}/v1/calendar/suggest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, withName, base, constraints }),
   });
   return r.json();
 }
