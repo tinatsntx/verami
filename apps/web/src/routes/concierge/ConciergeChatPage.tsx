@@ -1,480 +1,687 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-import {
-  completeConciergeIntake,
-  fetchPreviousConciergeSnapshot,
-  sendConciergeReply,
-  startConciergeIntake,
-} from "../../api/concierge";
-import { HttpError } from "../../api/http";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import {
+  completeConciergeIntake,
+  fetchPreviousConciergeSnapshot,
+  sendConciergeReply,
+  startConciergeIntake,
+} from '../../api/concierge';
+
+import { HttpError } from '../../api/http';
 import {
   fetchIntroDraft,
   fetchMatchOpeners,
   fetchMatchSuggestions,
   type IntroDraft,
   type MatchSuggestion,
-} from "../../api/matches";
-import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-
-type ChatRole = "user" | "assistant";
-
-type ChatMessage = {
-  id: string;
-  role: ChatRole;
-  text: string;
-};
-
-type Snapshot = Record<string, unknown>;
-
-type SnapshotValuesMap = {
-  intent?: 'long_term' | 'casual' | 'exploring' | null;
-  dealbreakers?: string[] | null;
-  distance_km?: number | null;
-  age_range?: {
-    min?: number | null;
-    max?: number | null;
-  } | null;
-  lifestyle?: {
-    smoking?: 'yes' | 'no' | 'sometimes' | null;
-    drinking?: 'yes' | 'no' | 'sometimes' | null;
-  } | null;
-  family?: {
-    wants_kids?: 'yes' | 'no' | 'open' | null;
-  } | null;
-  faith_values_edge?: string | null;
-  availability?: string[] | null;
-  budget?: '$' | '$$' | '$$$' | '$$$$' | null;
-  safety_prefs?: string[] | null;
-};
-
-type SnapshotPreferences = {
-  must_haves?: string[] | null;
-  nice_to_haves?: string[] | null;
-};
-
-type SnapshotPayload = Snapshot & {
-  valuesMap?: SnapshotValuesMap | null;
-  preferences?: SnapshotPreferences | null;
-  notes?: string | null;
-  raw?: unknown;
-};
-
-const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
-conversation, gather the highlights, and distill a profile snapshot ready for matching.`;
-
-const KM_PER_MILE = 1.60934;
-type IntakeSummarySource = {
-  basics?: {
-    relationshipIntent?: 'long_term' | 'casual' | 'exploring' | null;
-  } | null;
-  location?: {
-    city?: string | null;
-    willingToTravelKm?: number | null;
-    availability?: {
-      typicalWeek?: string[] | null;
-      timezone?: string | null;
-      budget?: '$' | '$$' | '$$$' | '$$$$' | null;
-    } | null;
-  } | null;
-  preferences?: {
-    ageMin?: number | null;
-    ageMax?: number | null;
-    values?: string[] | null;
-    interests?: string[] | null;
-  } | null;
-  dealbreakers?: {
-    mustNot?: string[] | null;
-    lifestyle?: {
-      smoking?: 'yes' | 'no' | 'sometimes' | null;
-      drinking?: 'yes' | 'no' | 'sometimes' | null;
-      wantsKids?: 'yes' | 'no' | 'open' | null;
-    } | null;
-    safety?: string[] | null;
-  } | null;
-  review?: {
-    notesForMatchmaker?: string | null;
-  } | null;
-};
-
-function formatList(values: unknown): string | null {
-  if (!Array.isArray(values)) return null;
-  const filtered = values
-    .map((value) => (typeof value === 'string' ? value.trim() : ''))
-    .filter((value) => value.length);
-  return filtered.length ? filtered.join(', ') : null;
-}
-
-function formatIntent(intent: 'long_term' | 'casual' | 'exploring' | null | undefined) {
-  switch (intent) {
-    case 'long_term':
-      return 'Serious, long-term partnership';
-    case 'casual':
-      return 'Casual connection';
-    case 'exploring':
-      return 'Open to exploring';
-    default:
-      return null;
-  }
-}
-
-function formatLifestyleState(value: 'yes' | 'no' | 'sometimes' | null | undefined) {
-  switch (value) {
-    case 'yes':
-      return 'yes';
-    case 'no':
-      return 'no';
-    case 'sometimes':
-      return 'sometimes';
-    default:
-      return null;
-  }
-}
-
-function formatWantsKids(value: 'yes' | 'no' | 'open' | null | undefined) {
-  switch (value) {
-    case 'yes':
-      return 'yes';
-    case 'no':
-      return 'no';
-    case 'open':
-      return 'open to kids';
-    default:
-      return null;
-  }
-}
-
-function formatBudget(value: '$' | '$$' | '$$$' | '$$$$' | null | undefined) {
-  switch (value) {
-    case '$':
-      return '$ (coffee / casual dates)';
-    case '$$':
-      return '$$ (dinners & experiences)';
-    case '$$$':
-      return '$$$ (premium evenings)';
-    case '$$$$':
-      return '$$$$ (luxe outings)';
-    default:
-      return null;
-  }
-}
-
-function formatIntakeSummary(source?: IntakeSummarySource | null): string {
-  if (!source) return '';
-  const lines: string[] = [];
-
-  const intent = formatIntent(source.basics?.relationshipIntent ?? null);
-  if (intent) {
-    lines.push('Intent: ' + intent + '.');
-  }
-
-  const smoking = formatLifestyleState(source.dealbreakers?.lifestyle?.smoking ?? null);
-  const drinking = formatLifestyleState(source.dealbreakers?.lifestyle?.drinking ?? null);
-  const wantsKids = formatWantsKids(source.dealbreakers?.lifestyle?.wantsKids ?? null);
-  const lifestyleParts = [
-    smoking ? 'smoking: ' + smoking : null,
-    drinking ? 'drinking: ' + drinking : null,
-    wantsKids ? 'family goals: ' + wantsKids : null,
-  ].filter((item): item is string => Boolean(item));
-  if (lifestyleParts.length) {
-    lines.push('Lifestyle: ' + lifestyleParts.join(', ') + '.');
-  }
-
-  const safetyPrefs = formatList(source.dealbreakers?.safety ?? null);
-  if (safetyPrefs) {
-    lines.push('Safety preferences: ' + safetyPrefs + '.');
-  }
-
-  const city = typeof source.location?.city === 'string' && source.location.city.trim().length ? source.location.city.trim() : null;
-  if (city) {
-    lines.push('Based in: ' + city + '.');
-  }
-
-  const distanceKm = typeof source.location?.willingToTravelKm === 'number' ? source.location.willingToTravelKm : null;
-  if (distanceKm !== null) {
-    const miles = Math.round(distanceKm / KM_PER_MILE);
-    lines.push('Travel radius: up to ' + miles + ' miles (' + distanceKm + ' km).');
-  }
-
-  const ageMin = typeof source.preferences?.ageMin === 'number' ? source.preferences.ageMin : null;
-  const ageMax = typeof source.preferences?.ageMax === 'number' ? source.preferences.ageMax : null;
-  if (ageMin !== null || ageMax !== null) {
-    const parts = [
-      ageMin !== null ? 'min ' + ageMin : null,
-      ageMax !== null ? 'max ' + ageMax : null,
-    ].filter((item): item is string => Boolean(item));
-    lines.push('Preferred age range: ' + parts.join(', ') + '.');
-  }
-
-  const values = formatList(source.preferences?.values ?? null);
-  if (values) {
-    lines.push('Values focus: ' + values + '.');
-  }
-
-  const interests = formatList(source.preferences?.interests ?? null);
-  if (interests) {
-    lines.push('Interests: ' + interests + '.');
-  }
-
-  const availability = formatList(source.location?.availability?.typicalWeek ?? null);
-  if (availability) {
-    lines.push('Availability: ' + availability + '.');
-  }
-
-  const timezone = typeof source.location?.availability?.timezone === 'string' && source.location.availability?.timezone.trim().length
-    ? source.location.availability.timezone.trim()
-    : null;
-  if (timezone) {
-    lines.push('Timezone: ' + timezone + '.');
-  }
-
-  const budget = formatBudget(source.location?.availability?.budget ?? null);
-  if (budget) {
-    lines.push('Typical date spend: ' + budget + '.');
-  }
-
-  const notes = typeof source.review?.notesForMatchmaker === 'string' && source.review.notesForMatchmaker.trim().length
-    ? source.review.notesForMatchmaker.trim()
-    : null;
-  if (notes) {
-    lines.push('Extra notes: ' + notes);
-  }
-
-  return lines.join("\n");
-
-
-
-}
-
+} from '../../api/matches';
+import {
+  cancelPlan,
+  clearReminder,
+  dismissReminder,
+  listPlans,
+  planAppleUrl,
+  planGoogleUrl,
+  planIcsUrl,
+  reschedulePlan,
+  setReminder,
+  suggestTimes,
+  type PlanEvent,
+  type SuggestedTimeOption,
+} from '../../api/calendar';
+import { useIntakeWizard } from '../../hooks/useIntakeWizard';
+
+type ChatRole = 'user' | 'assistant';
+
+type ChatMessage = {
+  id: string;
+
+  role: ChatRole;
+
+  text: string;
+};
+
+type ReminderPreset = '30m' | '1h' | '2h' | '1d';
+
+type RescheduleFormValues = {
+  day: string;
+
+  window: string;
+
+  vibe: string;
+
+  area: string;
+
+  notes: string;
+};
+
+const REMINDER_OPTIONS: Array<{ label: string; value: ReminderPreset }> = [
+  { label: '30m', value: '30m' },
+
+  { label: '1h', value: '1h' },
+
+  { label: '2h', value: '2h' },
+
+  { label: '1d', value: '1d' },
+];
+
+const REMINDER_PRESET_MINUTES: Record<ReminderPreset, number> = {
+  '30m': 30,
+  '1h': 60,
+  '2h': 120,
+  '1d': 1440,
+};
+
+type Snapshot = Record<string, unknown>;
+
+type SnapshotValuesMap = {
+  intent?: 'long_term' | 'casual' | 'exploring' | null;
+
+  dealbreakers?: string[] | null;
+
+  distance_km?: number | null;
+
+  age_range?: {
+    min?: number | null;
+
+    max?: number | null;
+  } | null;
+
+  lifestyle?: {
+    smoking?: 'yes' | 'no' | 'sometimes' | null;
+
+    drinking?: 'yes' | 'no' | 'sometimes' | null;
+  } | null;
+
+  family?: {
+    wants_kids?: 'yes' | 'no' | 'open' | null;
+  } | null;
+
+  faith_values_edge?: string | null;
+
+  availability?: string[] | null;
+
+  budget?: '$' | '$$' | '$$$' | '$$$$' | null;
+
+  safety_prefs?: string[] | null;
+};
+
+type SnapshotPreferences = {
+  must_haves?: string[] | null;
+
+  nice_to_haves?: string[] | null;
+};
+
+type SnapshotPayload = Snapshot & {
+  valuesMap?: SnapshotValuesMap | null;
+
+  preferences?: SnapshotPreferences | null;
+
+  notes?: string | null;
+
+  raw?: unknown;
+};
+
+const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
+
+conversation, gather the highlights, and distill a profile snapshot ready for matching.`;
+
+const KM_PER_MILE = 1.60934;
+
+type IntakeSummarySource = {
+  basics?: {
+    relationshipIntent?: 'long_term' | 'casual' | 'exploring' | null;
+  } | null;
+
+  location?: {
+    city?: string | null;
+
+    willingToTravelKm?: number | null;
+
+    availability?: {
+      typicalWeek?: string[] | null;
+
+      timezone?: string | null;
+
+      budget?: '$' | '$$' | '$$$' | '$$$$' | null;
+    } | null;
+  } | null;
+
+  preferences?: {
+    ageMin?: number | null;
+
+    ageMax?: number | null;
+
+    values?: string[] | null;
+
+    interests?: string[] | null;
+  } | null;
+
+  dealbreakers?: {
+    mustNot?: string[] | null;
+
+    lifestyle?: {
+      smoking?: 'yes' | 'no' | 'sometimes' | null;
+
+      drinking?: 'yes' | 'no' | 'sometimes' | null;
+
+      wantsKids?: 'yes' | 'no' | 'open' | null;
+    } | null;
+
+    safety?: string[] | null;
+  } | null;
+
+  review?: {
+    notesForMatchmaker?: string | null;
+  } | null;
+};
+
+function formatList(values: unknown): string | null {
+  if (!Array.isArray(values)) return null;
+
+  const filtered = values
+
+    .map((value) => (typeof value === 'string' ? value.trim() : ''))
+
+    .filter((value) => value.length);
+
+  return filtered.length ? filtered.join(', ') : null;
+}
+
+function formatIntent(intent: 'long_term' | 'casual' | 'exploring' | null | undefined) {
+  switch (intent) {
+    case 'long_term':
+      return 'Serious, long-term partnership';
+
+    case 'casual':
+      return 'Casual connection';
+
+    case 'exploring':
+      return 'Open to exploring';
+
+    default:
+      return null;
+  }
+}
+
+function formatLifestyleState(value: 'yes' | 'no' | 'sometimes' | null | undefined) {
+  switch (value) {
+    case 'yes':
+      return 'yes';
+
+    case 'no':
+      return 'no';
+
+    case 'sometimes':
+      return 'sometimes';
+
+    default:
+      return null;
+  }
+}
+
+function formatWantsKids(value: 'yes' | 'no' | 'open' | null | undefined) {
+  switch (value) {
+    case 'yes':
+      return 'yes';
+
+    case 'no':
+      return 'no';
+
+    case 'open':
+      return 'open to kids';
+
+    default:
+      return null;
+  }
+}
+
+function formatBudget(value: '$' | '$$' | '$$$' | '$$$$' | null | undefined) {
+  switch (value) {
+    case '$':
+      return '$ (coffee / casual dates)';
+
+    case '$$':
+      return '$$ (dinners & experiences)';
+
+    case '$$$':
+      return '$$$ (premium evenings)';
+
+    case '$$$$':
+      return '$$$$ (luxe outings)';
+
+    default:
+      return null;
+  }
+}
+
+function formatIntakeSummary(source?: IntakeSummarySource | null): string {
+  if (!source) return '';
+
+  const lines: string[] = [];
+
+  const intent = formatIntent(source.basics?.relationshipIntent ?? null);
+
+  if (intent) {
+    lines.push('Intent: ' + intent + '.');
+  }
+
+  const smoking = formatLifestyleState(source.dealbreakers?.lifestyle?.smoking ?? null);
+
+  const drinking = formatLifestyleState(source.dealbreakers?.lifestyle?.drinking ?? null);
+
+  const wantsKids = formatWantsKids(source.dealbreakers?.lifestyle?.wantsKids ?? null);
+
+  const lifestyleParts = [
+    smoking ? 'smoking: ' + smoking : null,
+
+    drinking ? 'drinking: ' + drinking : null,
+
+    wantsKids ? 'family goals: ' + wantsKids : null,
+  ].filter((item): item is string => Boolean(item));
+
+  if (lifestyleParts.length) {
+    lines.push('Lifestyle: ' + lifestyleParts.join(', ') + '.');
+  }
+
+  const safetyPrefs = formatList(source.dealbreakers?.safety ?? null);
+
+  if (safetyPrefs) {
+    lines.push('Safety preferences: ' + safetyPrefs + '.');
+  }
+
+  const city =
+    typeof source.location?.city === 'string' && source.location.city.trim().length
+      ? source.location.city.trim()
+      : null;
+
+  if (city) {
+    lines.push('Based in: ' + city + '.');
+  }
+
+  const distanceKm =
+    typeof source.location?.willingToTravelKm === 'number'
+      ? source.location.willingToTravelKm
+      : null;
+
+  if (distanceKm !== null) {
+    const miles = Math.round(distanceKm / KM_PER_MILE);
+
+    lines.push('Travel radius: up to ' + miles + ' miles (' + distanceKm + ' km).');
+  }
+
+  const ageMin = typeof source.preferences?.ageMin === 'number' ? source.preferences.ageMin : null;
+
+  const ageMax = typeof source.preferences?.ageMax === 'number' ? source.preferences.ageMax : null;
+
+  if (ageMin !== null || ageMax !== null) {
+    const parts = [
+      ageMin !== null ? 'min ' + ageMin : null,
+
+      ageMax !== null ? 'max ' + ageMax : null,
+    ].filter((item): item is string => Boolean(item));
+
+    lines.push('Preferred age range: ' + parts.join(', ') + '.');
+  }
+
+  const values = formatList(source.preferences?.values ?? null);
+
+  if (values) {
+    lines.push('Values focus: ' + values + '.');
+  }
+
+  const interests = formatList(source.preferences?.interests ?? null);
+
+  if (interests) {
+    lines.push('Interests: ' + interests + '.');
+  }
+
+  const availability = formatList(source.location?.availability?.typicalWeek ?? null);
+
+  if (availability) {
+    lines.push('Availability: ' + availability + '.');
+  }
+
+  const timezone =
+    typeof source.location?.availability?.timezone === 'string' &&
+    source.location.availability?.timezone.trim().length
+      ? source.location.availability.timezone.trim()
+      : null;
+
+  if (timezone) {
+    lines.push('Timezone: ' + timezone + '.');
+  }
+
+  const budget = formatBudget(source.location?.availability?.budget ?? null);
+
+  if (budget) {
+    lines.push('Typical date spend: ' + budget + '.');
+  }
+
+  const notes =
+    typeof source.review?.notesForMatchmaker === 'string' &&
+    source.review.notesForMatchmaker.trim().length
+      ? source.review.notesForMatchmaker.trim()
+      : null;
+
+  if (notes) {
+    lines.push('Extra notes: ' + notes);
+  }
+
+  return lines.join('\n');
+}
 
 function normalizeEmail(value: unknown): string | null {
-  if (typeof value !== "string") return null;
+  if (typeof value !== 'string') return null;
   const trimmed = value.trim().toLowerCase();
   return trimmed.length ? trimmed : null;
 }
-function formatUpdatedAt(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
-function cleanString(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length ? trimmed : null;
-}
-
-function stringList(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const items = value
-    .map((item) => cleanString(item))
-    .filter((item): item is string => Boolean(item));
-  return items.length ? items : null;
-}
-
-function formatDistance(distanceKm: number | null | undefined): string | null {
-  if (typeof distanceKm !== 'number' || Number.isNaN(distanceKm)) return null;
-  const miles = Math.round(distanceKm / KM_PER_MILE);
-  return `Up to ${miles} miles (${distanceKm} km)`;
-}
-
-function formatAgeRange(range: SnapshotValuesMap['age_range']): string | null {
-  if (!range) return null;
-  const { min, max } = range;
-  const parts: string[] = [];
-  if (typeof min === 'number') {
-    parts.push('Min ' + min);
-  }
-  if (typeof max === 'number') {
-    parts.push('Max ' + max);
-  }
-  return parts.length ? parts.join(', ') : null;
-}
-
-function capitalize(value: string | null): string | null {
-  if (!value) return null;
-  return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-type FieldValue = string | string[] | null;
-
-function hasContent(value: FieldValue): value is string | string[] {
-  if (Array.isArray(value)) {
-    return value.length > 0;
-  }
-  if (typeof value === 'string') {
-    return value.trim().length > 0;
-  }
-  return false;
-}
-
-
-function MessageBubble({ message }: { message: ChatMessage }) {
-  const isUser = message.role === "user";
-  return (
-    <div
-      className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
-        isUser ? "self-end bg-indigo-600 text-white" : "self-start bg-slate-100 text-slate-900"
-      }`}
-    >
-      {message.text}
-    </div>
-  );
-
-}
-
-
-function SnapshotPreview({
-  snapshot,
-  updatedAt,
-  loading,
-}: {
-  snapshot: Snapshot;
-  updatedAt?: string | null;
-  loading?: boolean;
-}) {
-  const payload = snapshot as SnapshotPayload;
-  const valuesMap = payload.valuesMap ?? null;
-  const preferences = payload.preferences ?? null;
-  const notes = cleanString(payload.notes);
-
-  const intent = formatIntent(valuesMap?.intent ?? null);
-  const dealbreakers = stringList(valuesMap?.dealbreakers ?? null);
-  const safety = stringList(valuesMap?.safety_prefs ?? null);
-  const distance = formatDistance(valuesMap?.distance_km ?? null);
-  const ageRange = formatAgeRange(valuesMap?.age_range ?? null);
-  const availability = stringList(valuesMap?.availability ?? null);
-  const budget = formatBudget(valuesMap?.budget ?? null);
-  const lifestyleSmoking = formatLifestyleState(valuesMap?.lifestyle?.smoking ?? null);
-  const lifestyleDrinking = formatLifestyleState(valuesMap?.lifestyle?.drinking ?? null);
-  const lifestyleParts = [
-    lifestyleSmoking ? 'Smoking ' + lifestyleSmoking : null,
-    lifestyleDrinking ? 'Drinking ' + lifestyleDrinking : null,
-  ].filter((item): item is string => Boolean(item));
-  const lifestyle = lifestyleParts.length ? lifestyleParts.join(', ') : null;
-  const family = capitalize(formatWantsKids(valuesMap?.family?.wants_kids ?? null));
-  const faithEdge = cleanString(valuesMap?.faith_values_edge ?? null);
-  const mustHaves = stringList(preferences?.must_haves ?? null);
-  const niceToHaves = stringList(preferences?.nice_to_haves ?? null);
-
-  const sections = [
-    {
-      title: 'Intent & Priorities',
-      fields: [
-        { label: 'Relationship intent', value: intent },
-        { label: 'Deal-breakers', value: dealbreakers },
-        { label: 'Must-haves', value: mustHaves },
-        { label: 'Nice-to-haves', value: niceToHaves },
-      ],
-    },
-    {
-      title: 'Lifestyle & Values',
-      fields: [
-        { label: 'Lifestyle', value: lifestyle },
-        { label: 'Family goals', value: family },
-        { label: 'Faith or values edges', value: faithEdge },
-        { label: 'Safety preferences', value: safety },
-      ],
-    },
-    {
-      title: 'Logistics',
-      fields: [
-        { label: 'Travel radius', value: distance },
-        { label: 'Preferred ages', value: ageRange },
-        { label: 'Availability windows', value: availability },
-        { label: 'Typical date spend', value: budget },
-      ],
-    },
-  ].map((section) => ({
-    ...section,
-    fields: section.fields.filter((field) => hasContent(field.value)),
-  })).filter((section) => section.fields.length);
-
-  const hasAnyDetails = sections.length > 0 || Boolean(notes);
-  const updatedCopy = formatUpdatedAt(updatedAt);
-
-  if (!hasAnyDetails && !loading) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
-        {updatedCopy ? (
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Updated {updatedCopy}
-          </span>
-        ) : null}
-      </div>
-      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
-        {loading && !hasAnyDetails ? (
-          <div className="animate-pulse rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+function formatUpdatedAt(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  const parsed = new Date(value);
+
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  return parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function cleanString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+
+  const trimmed = value.trim();
+
+  return trimmed.length ? trimmed : null;
+}
+
+function stringList(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+
+  const items = value
+
+    .map((item) => cleanString(item))
+
+    .filter((item): item is string => Boolean(item));
+
+  return items.length ? items : null;
+}
+
+function formatDistance(distanceKm: number | null | undefined): string | null {
+  if (typeof distanceKm !== 'number' || Number.isNaN(distanceKm)) return null;
+
+  const miles = Math.round(distanceKm / KM_PER_MILE);
+
+  return `Up to ${miles} miles (${distanceKm} km)`;
+}
+
+function formatAgeRange(range: SnapshotValuesMap['age_range']): string | null {
+  if (!range) return null;
+
+  const { min, max } = range;
+
+  const parts: string[] = [];
+
+  if (typeof min === 'number') {
+    parts.push('Min ' + min);
+  }
+
+  if (typeof max === 'number') {
+    parts.push('Max ' + max);
+  }
+
+  return parts.length ? parts.join(', ') : null;
+}
+
+function capitalize(value: string | null): string | null {
+  if (!value) return null;
+
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+type FieldValue = string | string[] | null;
+
+function hasContent(value: FieldValue): value is string | string[] {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+
+  return false;
+}
+
+function MessageBubble({ message }: { message: ChatMessage }) {
+  const isUser = message.role === 'user';
+
+  return (
+    <div
+      className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+        isUser ? 'self-end bg-indigo-600 text-white' : 'self-start bg-slate-100 text-slate-900'
+      }`}
+    >
+      {message.text}
+    </div>
+  );
+}
+
+function SnapshotPreview({
+  snapshot,
+
+  updatedAt,
+
+  loading,
+}: {
+  snapshot: Snapshot;
+
+  updatedAt?: string | null;
+
+  loading?: boolean;
+}) {
+  const payload = snapshot as SnapshotPayload;
+
+  const valuesMap = payload.valuesMap ?? null;
+
+  const preferences = payload.preferences ?? null;
+
+  const notes = cleanString(payload.notes);
+
+  const intent = formatIntent(valuesMap?.intent ?? null);
+
+  const dealbreakers = stringList(valuesMap?.dealbreakers ?? null);
+
+  const safety = stringList(valuesMap?.safety_prefs ?? null);
+
+  const distance = formatDistance(valuesMap?.distance_km ?? null);
+
+  const ageRange = formatAgeRange(valuesMap?.age_range ?? null);
+
+  const availability = stringList(valuesMap?.availability ?? null);
+
+  const budget = formatBudget(valuesMap?.budget ?? null);
+
+  const lifestyleSmoking = formatLifestyleState(valuesMap?.lifestyle?.smoking ?? null);
+
+  const lifestyleDrinking = formatLifestyleState(valuesMap?.lifestyle?.drinking ?? null);
+
+  const lifestyleParts = [
+    lifestyleSmoking ? 'Smoking ' + lifestyleSmoking : null,
+
+    lifestyleDrinking ? 'Drinking ' + lifestyleDrinking : null,
+  ].filter((item): item is string => Boolean(item));
+
+  const lifestyle = lifestyleParts.length ? lifestyleParts.join(', ') : null;
+
+  const family = capitalize(formatWantsKids(valuesMap?.family?.wants_kids ?? null));
+
+  const faithEdge = cleanString(valuesMap?.faith_values_edge ?? null);
+
+  const mustHaves = stringList(preferences?.must_haves ?? null);
+
+  const niceToHaves = stringList(preferences?.nice_to_haves ?? null);
+
+  const sections = [
+    {
+      title: 'Intent & Priorities',
+
+      fields: [
+        { label: 'Relationship intent', value: intent },
+
+        { label: 'Deal-breakers', value: dealbreakers },
+
+        { label: 'Must-haves', value: mustHaves },
+
+        { label: 'Nice-to-haves', value: niceToHaves },
+      ],
+    },
+
+    {
+      title: 'Lifestyle & Values',
+
+      fields: [
+        { label: 'Lifestyle', value: lifestyle },
+
+        { label: 'Family goals', value: family },
+
+        { label: 'Faith or values edges', value: faithEdge },
+
+        { label: 'Safety preferences', value: safety },
+      ],
+    },
+
+    {
+      title: 'Logistics',
+
+      fields: [
+        { label: 'Travel radius', value: distance },
+
+        { label: 'Preferred ages', value: ageRange },
+
+        { label: 'Availability windows', value: availability },
+
+        { label: 'Typical date spend', value: budget },
+      ],
+    },
+  ]
+    .map((section) => ({
+      ...section,
+
+      fields: section.fields.filter((field) => hasContent(field.value)),
+    }))
+    .filter((section) => section.fields.length);
+
+  const hasAnyDetails = sections.length > 0 || Boolean(notes);
+
+  const updatedCopy = formatUpdatedAt(updatedAt);
+
+  if (!hasAnyDetails && !loading) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
+
+        {updatedCopy ? (
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+            Updated {updatedCopy}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
+        {loading && !hasAnyDetails ? (
+          <div className="animate-pulse rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
             Loading saved snapshot...
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-5 md:grid-cols-2">
-              {sections.map((section) => (
-                <div key={section.title} className="space-y-2">
-                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{section.title}</h4>
-                  <dl className="space-y-1">
-                    {section.fields.map((field) => (
-                      <div key={field.label} className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                        <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{field.label}</dt>
-                        <dd className="mt-1 text-sm text-slate-700">
-                          {Array.isArray(field.value) ? (
-                            <ul className="list-disc space-y-1 pl-4">
-                              {field.value.map((item) => (
-                                <li key={item}>{item}</li>
-                              ))}
-                            </ul>
-                          ) : (
-                            field.value
-                          )}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-            </div>
-
-            {notes ? (
-              <div className="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-slate-800">
-                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Concierge notes</div>
-                <p className="text-sm leading-relaxed">{notes}</p>
-              </div>
-            ) : null}
-          </>
-        )}
-
-        <details className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          <summary className="cursor-pointer font-medium text-slate-600">View raw snapshot JSON</summary>
-          <pre className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap text-[11px] leading-5 text-slate-600">
-            {JSON.stringify(snapshot, null, 2)}
-          </pre>
-        </details>
-      </div>
-    </div>
-  );
-
-}
-
-
-export function ConciergeChatPage() {
-  const [name, setName] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [input, setInput] = useState("");
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [persistedSnapshot, setPersistedSnapshot] = useState<Snapshot | null>(null);
-  const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<string | null>(null);
-  const [snapshotLoading, setSnapshotLoading] = useState(false);
-  const [storedSummary, setStoredSummary] = useState<string | null>(null);
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-5 md:grid-cols-2">
+              {sections.map((section) => (
+                <div key={section.title} className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {section.title}
+                  </h4>
+
+                  <dl className="space-y-1">
+                    {section.fields.map((field) => (
+                      <div
+                        key={field.label}
+                        className="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                      >
+                        <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                          {field.label}
+                        </dt>
+
+                        <dd className="mt-1 text-sm text-slate-700">
+                          {Array.isArray(field.value) ? (
+                            <ul className="list-disc space-y-1 pl-4">
+                              {field.value.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            field.value
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+
+            {notes ? (
+              <div className="space-y-1 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-slate-800">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-500">
+                  Concierge notes
+                </div>
+
+                <p className="text-sm leading-relaxed">{notes}</p>
+              </div>
+            ) : null}
+          </>
+        )}
+
+        <details className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+          <summary className="cursor-pointer font-medium text-slate-600">
+            View raw snapshot JSON
+          </summary>
+
+          <pre className="mt-3 max-h-60 overflow-y-auto whitespace-pre-wrap text-[11px] leading-5 text-slate-600">
+            {JSON.stringify(snapshot, null, 2)}
+          </pre>
+        </details>
+      </div>
+    </div>
+  );
+}
+
+export function ConciergeChatPage() {
+  const [name, setName] = useState('');
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+
+  const [sessionId, setSessionId] = useState<string | null>(null);
+
+  const [busy, setBusy] = useState(false);
+
+  const [input, setInput] = useState('');
+
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+
+  const [persistedSnapshot, setPersistedSnapshot] = useState<Snapshot | null>(null);
+
+  const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<string | null>(null);
+
+  const [snapshotLoading, setSnapshotLoading] = useState(false);
+
+  const [storedSummary, setStoredSummary] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
-  const [emailInput, setEmailInput] = useState("");
+  const [emailInput, setEmailInput] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<MatchSuggestion[]>([]);
   const [openersById, setOpenersById] = useState<Record<string, string[]>>({});
@@ -483,8 +690,26 @@ export function ConciergeChatPage() {
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const [plans, setPlans] = useState<PlanEvent[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
+  const [reminderBusyId, setReminderBusyId] = useState<string | null>(null);
+  const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
+  const [suggestBusyId, setSuggestBusyId] = useState<string | null>(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState<Record<string, boolean>>({});
+  const [rescheduleValues, setRescheduleValues] = useState<Record<string, RescheduleFormValues>>(
+    {},
+  );
+  const [yourWindowsById, setYourWindowsById] = useState<Record<string, string>>({});
+  const [theirWindowsById, setTheirWindowsById] = useState<Record<string, string>>({});
+  const [timeSuggestionsById, setTimeSuggestionsById] = useState<
+    Record<string, SuggestedTimeOption[]>
+  >({});
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
   const preloadedEmailRef = useRef<string | null>(null);
+  const plansEmailRef = useRef<string | null>(null);
   const resetMatches = useCallback(() => {
     setSuggestions([]);
     setOpenersById({});
@@ -493,9 +718,42 @@ export function ConciergeChatPage() {
     setOpenersLoadingId(null);
     setIntroLoadingId(null);
   }, []);
-  const { draft, submitResult } = useIntakeWizard();
-
-  const intakeSummary = useMemo(() => formatIntakeSummary(submitResult?.submission ?? draft), [submitResult?.submission, draft]);
+
+  const refreshPlansForEmail = useCallback(async (emailValue?: string | null) => {
+    const normalized = normalizeEmail(emailValue ?? null);
+    plansEmailRef.current = normalized;
+    if (!normalized) {
+      setPlans([]);
+      setPlansError(null);
+      setPlansLoading(false);
+      return;
+    }
+    setPlansLoading(true);
+    setPlansError(null);
+    try {
+      const events = await listPlans(normalized);
+      if (plansEmailRef.current !== normalized) {
+        return;
+      }
+      setPlans(events);
+    } catch (err) {
+      console.error('load concierge plans error:', err);
+      if (plansEmailRef.current === normalized) {
+        setPlansError('Could not load your plans. Try refreshing.');
+      }
+    } finally {
+      if (plansEmailRef.current === normalized) {
+        setPlansLoading(false);
+      }
+    }
+  }, []);
+
+  const { draft, submitResult } = useIntakeWizard();
+
+  const intakeSummary = useMemo(
+    () => formatIntakeSummary(submitResult?.submission ?? draft),
+    [submitResult?.submission, draft],
+  );
   const wizardEmail = useMemo(() => {
     const submittedEmail = normalizeEmail(submitResult?.submission?.account?.email);
     if (submittedEmail) {
@@ -519,7 +777,7 @@ export function ConciergeChatPage() {
   }, [emailInput, wizardEmail]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const loadSnapshotForEmail = useCallback(
@@ -527,13 +785,14 @@ export function ConciergeChatPage() {
       const normalized = normalizeEmail(email);
       if (!normalized) {
         if (showMessages) {
-          setNotice("Enter your email so we can look up your saved profile.");
+          setNotice('Enter your email so we can look up your saved profile.');
           setMatchesError(null);
         }
         return;
       }
 
       preloadedEmailRef.current = normalized;
+      void refreshPlansForEmail(normalized);
       setSnapshotLoading(true);
       setStoredSummary(null);
       setNotice(null);
@@ -555,10 +814,12 @@ export function ConciergeChatPage() {
           setPersistedSnapshot(snapshotPayload);
           setSnapshot((current) => current ?? snapshotPayload);
           if (showMessages) {
-            setNotice("Welcome back! Your saved profile is ready. Tap \"See Matches\" or begin to refresh it.");
+            setNotice(
+              'Welcome back! Your saved profile is ready. Tap "See Matches" or begin to refresh it.',
+            );
           }
         } else if (showMessages) {
-          setNotice("No saved profile found. Start a new intake to build one.");
+          setNotice('No saved profile found. Start a new intake to build one.');
         }
         if (data.intakeSummary) {
           setStoredSummary(data.intakeSummary);
@@ -567,7 +828,7 @@ export function ConciergeChatPage() {
           setSnapshotUpdatedAt(data.updatedAt);
         }
         if (data.name) {
-          setName((prev) => (prev.trim().length ? prev : data.name ?? prev));
+          setName((prev) => (prev.trim().length ? prev : (data.name ?? prev)));
         }
       } catch (err) {
         if (preloadedEmailRef.current !== normalized) {
@@ -575,12 +836,12 @@ export function ConciergeChatPage() {
         }
         if (err instanceof HttpError && err.response.status === 404) {
           if (showMessages) {
-            setNotice("No saved profile found. Start a new intake to build one.");
+            setNotice('No saved profile found. Start a new intake to build one.');
           }
         } else {
-          console.error("load concierge snapshot error:", err);
+          console.error('load concierge snapshot error:', err);
           if (showMessages) {
-            setError("Could not load your saved profile. Please try again.");
+            setError('Could not load your saved profile. Please try again.');
           }
         }
       } finally {
@@ -600,14 +861,18 @@ export function ConciergeChatPage() {
       return;
     }
     loadSnapshotForEmail(activeEmail).catch((err) => {
-      console.error("load concierge snapshot error:", err);
+      console.error('load concierge snapshot error:', err);
     });
   }, [activeEmail, sessionId, loadSnapshotForEmail]);
+
+  useEffect(() => {
+    refreshPlansForEmail(activeEmail);
+  }, [activeEmail, refreshPlansForEmail]);
 
   const checkSavedProfile = async () => {
     const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
     if (!targetEmail) {
-      setNotice("Enter your email so we can look up your saved profile.");
+      setNotice('Enter your email so we can look up your saved profile.');
       setMatchesError(null);
       return;
     }
@@ -619,10 +884,284 @@ export function ConciergeChatPage() {
     setMessages([]);
     setSessionId(null);
     setSnapshot(persistedSnapshot);
-    setInput("");
+    setInput('');
     setError(null);
     setNotice(null);
     resetMatches();
+  };
+
+  const requireEmailForPlans = () => {
+    const normalized = activeEmail;
+    if (!normalized) {
+      setNotice('Add your email so we can look up your plans.');
+      return null;
+    }
+    return normalized;
+  };
+
+  const applyPlanUpdate = (updated: PlanEvent | null) => {
+    if (!updated) return;
+    setPlans((prev) => {
+      const exists = prev.some((plan) => plan.id === updated.id);
+      if (!exists) return prev;
+      return prev.map((plan) => (plan.id === updated.id ? updated : plan));
+    });
+    setRescheduleValues((prev) => {
+      if (!prev[updated.id]) return prev;
+      return {
+        ...prev,
+        [updated.id]: {
+          day: updated.day ?? '',
+          window: updated.window ?? '',
+          vibe: updated.vibe ?? '',
+          area: updated.area ?? '',
+          notes: updated.notes ?? '',
+        },
+      };
+    });
+  };
+
+  const formatLocalDateTime = (iso?: string | null) => {
+    if (!iso) return 'N/A';
+    try {
+      const date = new Date(iso);
+      if (Number.isNaN(date.getTime())) return 'N/A';
+      return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    } catch {
+      return 'N/A';
+    }
+  };
+
+  const copyToClipboard = async (text: string, successMessage: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setNotice(successMessage);
+      } else {
+        throw new Error('clipboard unavailable');
+      }
+    } catch (err) {
+      console.error('clipboard error:', err);
+      setError('Copy not available in this browser.');
+    }
+  };
+
+  const openExternalUrl = (url: string) => {
+    if (typeof window === 'undefined') {
+      console.error('window unavailable for url:', url);
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleRefreshPlans = () => {
+    void refreshPlansForEmail(activeEmail);
+  };
+
+  const handleCancelPlan = async (plan: PlanEvent) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    setCancelBusyId(plan.id);
+    try {
+      const updated = await cancelPlan(email, plan.id);
+      applyPlanUpdate(updated);
+      setNotice('Plan canceled.');
+    } catch (err) {
+      console.error('cancel plan error:', err);
+      setError('Could not cancel the plan. Please try again.');
+    } finally {
+      setCancelBusyId(null);
+    }
+  };
+
+  const handleReminderPreset = async (plan: PlanEvent, preset: ReminderPreset | null) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    setReminderBusyId(plan.id);
+    try {
+      const updated = preset
+        ? await setReminder(email, plan.id, { preset })
+        : await clearReminder(email, plan.id);
+      applyPlanUpdate(updated);
+    } catch (err) {
+      console.error('reminder update error:', err);
+      setError('Could not update the reminder. Please try again.');
+    } finally {
+      setReminderBusyId(null);
+    }
+  };
+
+  const handleDismissReminder = async (plan: PlanEvent) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    setReminderBusyId(plan.id);
+    try {
+      const updated = await dismissReminder(email, plan.id);
+      applyPlanUpdate(updated);
+      setNotice('Marked as done.');
+    } catch (err) {
+      console.error('dismiss reminder error:', err);
+      setError('Could not mark the reminder as done.');
+    } finally {
+      setReminderBusyId(null);
+    }
+  };
+
+  const handleToggleReschedule = (plan: PlanEvent) => {
+    setRescheduleOpen((prev) => ({ ...prev, [plan.id]: !prev[plan.id] }));
+    setRescheduleValues((prev) => {
+      if (prev[plan.id]) return prev;
+      return {
+        ...prev,
+        [plan.id]: {
+          day: plan.day ?? '',
+          window: plan.window ?? '',
+          vibe: plan.vibe ?? '',
+          area: plan.area ?? '',
+          notes: plan.notes ?? '',
+        },
+      };
+    });
+  };
+
+  const handleRescheduleFieldChange = (
+    plan: PlanEvent,
+    field: keyof RescheduleFormValues,
+    value: string,
+  ) => {
+    setRescheduleValues((prev) => ({
+      ...prev,
+      [plan.id]: {
+        ...(prev[plan.id] ?? {
+          day: plan.day ?? '',
+          window: plan.window ?? '',
+          vibe: plan.vibe ?? '',
+          area: plan.area ?? '',
+          notes: plan.notes ?? '',
+        }),
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleApplyReschedule = async (plan: PlanEvent) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    const values = rescheduleValues[plan.id] ?? {
+      day: plan.day ?? '',
+      window: plan.window ?? '',
+      vibe: plan.vibe ?? '',
+      area: plan.area ?? '',
+      notes: plan.notes ?? '',
+    };
+    setRescheduleBusyId(plan.id);
+    try {
+      const payload = {
+        day: values.day.trim() === '' ? null : values.day.trim(),
+        window: values.window.trim() === '' ? null : values.window.trim(),
+        vibe: values.vibe.trim() === '' ? null : values.vibe.trim(),
+        area: values.area.trim() === '' ? null : values.area.trim(),
+        notes: values.notes.trim() === '' ? null : values.notes.trim(),
+      };
+      const updated = await reschedulePlan(email, plan.id, payload);
+      applyPlanUpdate(updated);
+      setRescheduleOpen((prev) => ({ ...prev, [plan.id]: false }));
+      setNotice('Plan updated.');
+    } catch (err) {
+      console.error('reschedule error:', err);
+      setError('Could not update the plan.');
+    } finally {
+      setRescheduleBusyId(null);
+    }
+  };
+
+  const handleSuggestTimes = async (plan: PlanEvent) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    setSuggestBusyId(plan.id);
+    try {
+      const base = {
+        day: plan.day,
+        window: plan.window,
+        vibe: plan.vibe,
+        area: plan.area,
+        notes: plan.notes,
+      };
+      const parseWindows = (value?: string) =>
+        value
+          ? value
+              .split(/[;,]+/)
+              .map((item) => item.trim())
+              .filter(Boolean)
+          : [];
+      const constraints = {
+        yourWindows: parseWindows(yourWindowsById[plan.id]),
+        theirWindows: parseWindows(theirWindowsById[plan.id]),
+        area: plan.area ?? undefined,
+      };
+      const suggestions = await suggestTimes(email, plan.withName, base, constraints);
+      setTimeSuggestionsById((prev) => ({ ...prev, [plan.id]: suggestions }));
+    } catch (err) {
+      console.error('suggest times error:', err);
+      setError('Could not suggest new times right now.');
+    } finally {
+      setSuggestBusyId(null);
+    }
+  };
+
+  const handleApplySuggested = async (plan: PlanEvent, suggestion: SuggestedTimeOption) => {
+    const email = requireEmailForPlans();
+    if (!email) return;
+    setRescheduleBusyId(plan.id);
+    try {
+      const updated = await reschedulePlan(email, plan.id, {
+        day: suggestion.day,
+        window: suggestion.window,
+        vibe: suggestion.vibe ?? null,
+        area: suggestion.area ?? null,
+      });
+      applyPlanUpdate(updated);
+      setNotice('Plan updated to a suggested time.');
+    } catch (err) {
+      console.error('apply suggestion error:', err);
+      setError('Could not apply the suggested time.');
+    } finally {
+      setRescheduleBusyId(null);
+    }
+  };
+
+  const handleCopyPlan = (plan: PlanEvent) => {
+    const summaryParts = [
+      plan.title,
+      plan.day ?? '',
+      plan.window ?? '',
+      [plan.vibe, plan.area].filter(Boolean).join(' - '),
+    ]
+      .map((part) => (part ?? '').toString().trim())
+      .filter((part) => part.length);
+    const summary = summaryParts.join(' - ');
+    copyToClipboard(summary.length ? summary : plan.title, 'Plan details copied.');
+  };
+
+  const handleCopySuggestion = (planId: string, suggestion: SuggestedTimeOption) => {
+    const line =
+      `${suggestion.day} - ${suggestion.window} - ${suggestion.vibe ?? ''} - ${suggestion.area ?? ''} - ${suggestion.why}`
+        .replace(/\s+/g, ' ')
+        .trim();
+    copyToClipboard(line, 'Suggestion copied.');
+  };
+
+  const handleCopyAllSuggestions = (planId: string) => {
+    const list = timeSuggestionsById[planId] ?? [];
+    if (!list.length) return;
+    const lines = list
+      .map((item) =>
+        `${item.day} - ${item.window} - ${item.vibe ?? ''} - ${item.area ?? ''} - ${item.why}`
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+      .join('\n');
+    copyToClipboard(lines, 'Suggestions copied.');
   };
 
   const pushMessage = (role: ChatRole, text: string) => {
@@ -633,7 +1172,7 @@ export function ConciergeChatPage() {
 
   const begin = async () => {
     if (!name.trim()) {
-      setError("Share your name so the concierge can greet you.");
+      setError('Share your name so the concierge can greet you.');
       return;
     }
     setBusy(true);
@@ -656,7 +1195,9 @@ export function ConciergeChatPage() {
         const snapshotPayload = savedSnapshot as Snapshot;
         setPersistedSnapshot(snapshotPayload);
         setSnapshot(snapshotPayload);
-        setNotice("Welcome back! Your saved profile is loaded. You can tap \"See Matches\" anytime or continue the intake.");
+        setNotice(
+          'Welcome back! Your saved profile is loaded. You can tap "See Matches" anytime or continue the intake.',
+        );
       }
       if (savedSnapshotUpdatedAt) {
         setSnapshotUpdatedAt(savedSnapshotUpdatedAt);
@@ -665,10 +1206,11 @@ export function ConciergeChatPage() {
         setStoredSummary(savedIntakeSummary);
       }
       if (reply) {
-        pushMessage("assistant", reply);
+        pushMessage('assistant', reply);
       }
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
+      const message =
+        err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
       setError(message);
     } finally {
       setBusy(false);
@@ -678,18 +1220,19 @@ export function ConciergeChatPage() {
   const send = async () => {
     if (!sessionId || !input.trim()) return;
     const text = input.trim();
-    setInput("");
-    pushMessage("user", text);
+    setInput('');
+    pushMessage('user', text);
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const reply = await sendConciergeReply(sessionId, text);
       if (reply) {
-        pushMessage("assistant", reply);
+        pushMessage('assistant', reply);
       }
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
+      const message =
+        err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
       setError(message);
     } finally {
       setBusy(false);
@@ -701,19 +1244,23 @@ export function ConciergeChatPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = (await completeConciergeIntake(sessionId, activeEmail ?? undefined)) as Snapshot;
+      const result = (await completeConciergeIntake(
+        sessionId,
+        activeEmail ?? undefined,
+      )) as Snapshot;
       setSnapshot(result);
       setPersistedSnapshot(result);
       setSnapshotUpdatedAt(new Date().toISOString());
       if (intakeSummary || storedSummary) {
         setStoredSummary(intakeSummary || storedSummary);
       }
-      setNotice("Profile saved. Tap \"See Matches\" to explore your suggestions.");
+      setNotice('Profile saved. Tap "See Matches" to explore your suggestions.');
       resetMatches();
       setSessionId(null);
       setMessages([]);
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
+      const message =
+        err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
       setError(message);
     } finally {
       setBusy(false);
@@ -722,20 +1269,23 @@ export function ConciergeChatPage() {
 
   const seeMatches = async () => {
     if (!snapshotToDisplay) {
-      setMatchesError("Build or load your profile to see matches.");
+      setMatchesError('Build or load your profile to see matches.');
       return;
     }
     setMatchesBusy(true);
     setMatchesError(null);
     resetMatches();
     try {
-      const results = await fetchMatchSuggestions(snapshotToDisplay, name.trim() || "You");
+      const results = await fetchMatchSuggestions(snapshotToDisplay, name.trim() || 'You');
       setSuggestions(results);
       if (!results.length) {
-        setMatchesError("No matches ready yet. Update your snapshot and try again.");
+        setMatchesError('No matches ready yet. Update your snapshot and try again.');
       }
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not load matches right now.";
+      const message =
+        err instanceof HttpError
+          ? `Request failed (${err.response.status}).`
+          : 'Could not load matches right now.';
       setMatchesError(message);
     } finally {
       setMatchesBusy(false);
@@ -743,29 +1293,35 @@ export function ConciergeChatPage() {
   };
 
   const handleOpeners = async (suggestion: MatchSuggestion) => {
-    const yourName = name.trim() || "You";
+    const yourName = name.trim() || 'You';
     setOpenersLoadingId(suggestion.id);
     setMatchesError(null);
     try {
       const result = await fetchMatchOpeners(yourName, suggestion.name, suggestion.brief);
       setOpenersById((prev) => ({ ...prev, [suggestion.id]: result }));
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not fetch openers right now.";
+      const message =
+        err instanceof HttpError
+          ? `Request failed (${err.response.status}).`
+          : 'Could not fetch openers right now.';
       setMatchesError(message);
     } finally {
       setOpenersLoadingId(null);
     }
   };
 
-    const handleIntroDraft = async (suggestion: MatchSuggestion) => {
-    const yourName = name.trim() || "You";
+  const handleIntroDraft = async (suggestion: MatchSuggestion) => {
+    const yourName = name.trim() || 'You';
     setIntroLoadingId(suggestion.id);
     setMatchesError(null);
     try {
       const draftResult = await fetchIntroDraft(yourName, suggestion.name, suggestion.brief);
       setIntroDraftsById((prev) => ({ ...prev, [suggestion.id]: draftResult }));
     } catch (err) {
-      const message = err instanceof HttpError ? `Request failed (${err.response.status}).` : "Could not draft an intro right now.";
+      const message =
+        err instanceof HttpError
+          ? `Request failed (${err.response.status}).`
+          : 'Could not draft an intro right now.';
       setMatchesError(message);
     } finally {
       setIntroLoadingId(null);
@@ -779,7 +1335,9 @@ export function ConciergeChatPage() {
     <div className="min-h-screen bg-slate-50">
       <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10">
         <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">Concierge</p>
+          <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">
+            Concierge
+          </p>
           <h1 className="text-3xl font-semibold text-slate-900">Concierge Intake Chat</h1>
           <p className="max-w-2xl text-base text-slate-600">{INTRO_COPY}</p>
         </div>
@@ -809,7 +1367,7 @@ export function ConciergeChatPage() {
               onClick={checkSavedProfile}
               disabled={snapshotLoading || busy || !canCheckProfile}
             >
-              {snapshotLoading ? "Checking..." : "Check My Saved Profile"}
+              {snapshotLoading ? 'Checking...' : 'Check My Saved Profile'}
             </button>
           </div>
         </div>
@@ -834,7 +1392,7 @@ export function ConciergeChatPage() {
                 onClick={begin}
                 disabled={busy}
               >
-                {busy ? "Starting..." : "Begin"}
+                {busy ? 'Starting...' : 'Begin'}
               </button>
             </div>
           </div>
@@ -870,7 +1428,7 @@ export function ConciergeChatPage() {
                     value={input}
                     onChange={(event) => setInput(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
+                      if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         send();
                       }
@@ -909,6 +1467,398 @@ export function ConciergeChatPage() {
           />
         ) : null}
 
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-900">My Plans</h2>
+              <p className="text-sm text-slate-500">
+                Manage confirmed plans, reminders, reschedules, and new time suggestions with the
+                concierge.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={handleRefreshPlans}
+              disabled={plansLoading}
+            >
+              {plansLoading ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
+
+          {!activeEmail ? (
+            <p className="mt-3 text-sm text-slate-500">
+              Add your email above to load any plans saved by the concierge.
+            </p>
+          ) : null}
+
+          {plansError ? (
+            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {plansError}
+            </div>
+          ) : null}
+
+          {plansLoading ? <p className="mt-3 text-sm text-slate-500">Loading plans...</p> : null}
+
+          {activeEmail && !plansLoading && !plans.length && !plansError ? (
+            <p className="mt-3 text-sm text-slate-500">
+              No confirmed plans yet. Draft an intro and ask the concierge to lock one in.
+            </p>
+          ) : null}
+
+          {plans.length ? (
+            <div className="mt-4 space-y-4">
+              {plans.map((plan) => {
+                const reminder = plan.reminder ?? null;
+                const formValues = rescheduleValues[plan.id] ?? {
+                  day: plan.day ?? '',
+                  window: plan.window ?? '',
+                  vibe: plan.vibe ?? '',
+                  area: plan.area ?? '',
+                  notes: plan.notes ?? '',
+                };
+                const suggestionsList = timeSuggestionsById[plan.id] ?? [];
+                const isRescheduleOpen = Boolean(rescheduleOpen[plan.id]);
+                const isReminderBusy = reminderBusyId === plan.id;
+                const isRescheduleBusy = rescheduleBusyId === plan.id;
+                const isSuggestBusy = suggestBusyId === plan.id;
+                const isCancelBusy = cancelBusyId === plan.id;
+                const matchedPreset: ReminderPreset | null = (() => {
+                  if (!reminder) {
+                    return null;
+                  }
+                  if (
+                    reminder.preset &&
+                    REMINDER_OPTIONS.some((option) => option.value === reminder.preset)
+                  ) {
+                    return reminder.preset as ReminderPreset;
+                  }
+                  const entry = Object.entries(REMINDER_PRESET_MINUTES).find(
+                    ([, minutes]) => minutes === reminder.minutesBefore,
+                  );
+                  return (entry?.[0] as ReminderPreset | undefined) ?? null;
+                })();
+                const isNoneSelected = !reminder;
+                const googleUrl = planGoogleUrl(plan);
+                const locationSummary = [plan.vibe, plan.area].filter(Boolean).join(' - ');
+                return (
+                  <div
+                    key={plan.id}
+                    className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-5"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          With {plan.withName}
+                        </p>
+                        <h3 className="text-lg font-semibold text-slate-900">
+                          {plan.title || 'Plan'}
+                        </h3>
+                        <p className="text-sm text-slate-600">
+                          {[plan.day, plan.window].filter(Boolean).join(' - ') ||
+                            'Day and time TBD'}
+                        </p>
+                        <p className="text-sm text-slate-500">
+                          {locationSummary || 'Details coming soon'}
+                        </p>
+                        {plan.notes ? (
+                          <p className="mt-2 rounded-lg bg-white px-3 py-2 text-sm text-slate-600">
+                            {plan.notes}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-col items-start gap-2 text-left sm:items-end sm:text-right">
+                        <span
+                          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                            plan.status === 'confirmed'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {plan.status === 'confirmed' ? 'Confirmed' : 'Canceled'}
+                        </span>
+                        <p className="text-xs text-slate-500">
+                          Created {formatLocalDateTime(plan.createdAt)}
+                        </p>
+                        {reminder ? (
+                          <p className="text-xs text-slate-500">
+                            Reminder {reminder.dismissed ? 'marked done' : 'set for'}{' '}
+                            {formatLocalDateTime(reminder.triggerAtUtc)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-sm font-semibold text-slate-700">Reminder</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                            isNoneSelected
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900'
+                          }`}
+                          onClick={() => handleReminderPreset(plan, null)}
+                          disabled={isReminderBusy}
+                        >
+                          None
+                        </button>
+                        {REMINDER_OPTIONS.map((option) => {
+                          const isSelected = matchedPreset === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                                isSelected
+                                  ? 'border-indigo-600 bg-indigo-600 text-white'
+                                  : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900'
+                              }`}
+                              onClick={() => handleReminderPreset(plan, option.value)}
+                              disabled={isReminderBusy}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span>
+                          Next:{' '}
+                          {reminder
+                            ? formatLocalDateTime(reminder.triggerAtUtc)
+                            : 'No reminder set'}
+                        </span>
+                        {reminder && reminder.dismissed ? (
+                          <span className="text-amber-600">Marked done</span>
+                        ) : null}
+                        {reminder && !reminder.dismissed ? (
+                          <button
+                            type="button"
+                            className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 transition hover:border-amber-300 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            onClick={() => handleDismissReminder(plan)}
+                            disabled={isReminderBusy}
+                          >
+                            Mark done
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => handleToggleReschedule(plan)}
+                        disabled={isRescheduleBusy}
+                      >
+                        {isRescheduleOpen ? 'Close reschedule' : 'Reschedule'}
+                      </button>
+                      {isRescheduleOpen ? (
+                        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <input
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                              placeholder="Day (e.g., Fri or Sat/Sun)"
+                              value={formValues.day}
+                              onChange={(event) =>
+                                handleRescheduleFieldChange(plan, 'day', event.target.value)
+                              }
+                            />
+                            <input
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                              placeholder="Window (e.g., 6-8 pm)"
+                              value={formValues.window}
+                              onChange={(event) =>
+                                handleRescheduleFieldChange(plan, 'window', event.target.value)
+                              }
+                            />
+                            <input
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                              placeholder="Vibe (e.g., casual wine)"
+                              value={formValues.vibe}
+                              onChange={(event) =>
+                                handleRescheduleFieldChange(plan, 'vibe', event.target.value)
+                              }
+                            />
+                            <input
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                              placeholder="Area (e.g., downtown)"
+                              value={formValues.area}
+                              onChange={(event) =>
+                                handleRescheduleFieldChange(plan, 'area', event.target.value)
+                              }
+                            />
+                          </div>
+                          <textarea
+                            className="h-24 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                            placeholder="Notes (optional)"
+                            value={formValues.notes}
+                            onChange={(event) =>
+                              handleRescheduleFieldChange(plan, 'notes', event.target.value)
+                            }
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                              onClick={() => handleApplyReschedule(plan)}
+                              disabled={isRescheduleBusy}
+                            >
+                              {isRescheduleBusy ? 'Saving...' : 'Apply changes'}
+                            </button>
+                            <button
+                              type="button"
+                              className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                              onClick={() => handleToggleReschedule(plan)}
+                              disabled={isRescheduleBusy}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="space-y-3">
+                      <p className="text-sm font-semibold text-slate-700">Suggest new times</p>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <input
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                          placeholder="Your windows (e.g., Sat 6-8 pm; Sun brunch)"
+                          value={yourWindowsById[plan.id] ?? ''}
+                          onChange={(event) =>
+                            setYourWindowsById((prev) => ({
+                              ...prev,
+                              [plan.id]: event.target.value,
+                            }))
+                          }
+                        />
+                        <input
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                          placeholder="Their windows (optional)"
+                          value={theirWindowsById[plan.id] ?? ''}
+                          onChange={(event) =>
+                            setTheirWindowsById((prev) => ({
+                              ...prev,
+                              [plan.id]: event.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleSuggestTimes(plan)}
+                          disabled={isSuggestBusy}
+                        >
+                          {isSuggestBusy ? 'Suggesting...' : 'Suggest new times'}
+                        </button>
+                        {suggestionsList.length ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+                            onClick={() => handleCopyAllSuggestions(plan.id)}
+                          >
+                            Copy all
+                          </button>
+                        ) : null}
+                      </div>
+                      {suggestionsList.length ? (
+                        <div className="space-y-3">
+                          {suggestionsList.map((suggestion, index) => (
+                            <div
+                              key={`${plan.id}-suggestion-${index}`}
+                              className="rounded-lg border border-slate-200 bg-white p-4"
+                            >
+                              <div className="text-sm font-semibold text-slate-900">
+                                {suggestion.day} - {suggestion.window}
+                              </div>
+                              <div className="text-sm text-slate-600">
+                                {[suggestion.vibe ?? '', suggestion.area ?? '']
+                                  .filter(Boolean)
+                                  .join(' - ') || 'Details TBD'}
+                              </div>
+                              <p className="mt-2 text-xs text-slate-500">{suggestion.why}</p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                  onClick={() => handleApplySuggested(plan, suggestion)}
+                                  disabled={isRescheduleBusy}
+                                >
+                                  {isRescheduleBusy ? 'Applying...' : 'Apply'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900"
+                                  onClick={() => handleCopySuggestion(plan.id, suggestion)}
+                                >
+                                  Copy
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => handleCopyPlan(plan)}
+                      >
+                        Copy summary
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => openExternalUrl(googleUrl)}
+                      >
+                        Add to Google
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-lg bg-slate-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => {
+                          const email = requireEmailForPlans();
+                          if (!email) return;
+                          openExternalUrl(planAppleUrl(email, plan.id));
+                        }}
+                      >
+                        Add to Apple
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => {
+                          const email = requireEmailForPlans();
+                          if (!email) return;
+                          openExternalUrl(planIcsUrl(email, plan.id));
+                        }}
+                      >
+                        Download .ics
+                      </button>
+                      {plan.status === 'confirmed' ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleCancelPlan(plan)}
+                          disabled={isCancelBusy}
+                        >
+                          {isCancelBusy ? 'Canceling...' : 'Cancel plan'}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
         {notice ? (
           <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-700">
             {notice}
@@ -921,11 +1871,13 @@ export function ConciergeChatPage() {
           </div>
         ) : null}
 
-        {(hasSnapshot || suggestions.length > 0 || matchesError) ? (
+        {hasSnapshot || suggestions.length > 0 || matchesError ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-slate-600">
-                {hasSnapshot ? "Ready to see how your profile pairs?" : "Save a snapshot to unlock tailored matches."}
+                {hasSnapshot
+                  ? 'Ready to see how your profile pairs?'
+                  : 'Save a snapshot to unlock tailored matches.'}
               </p>
               <button
                 type="button"
@@ -933,7 +1885,7 @@ export function ConciergeChatPage() {
                 onClick={seeMatches}
                 disabled={!hasSnapshot || matchesBusy || snapshotLoading}
               >
-                {matchesBusy ? "Loading matches..." : "See Matches"}
+                {matchesBusy ? 'Loading matches...' : 'See Matches'}
               </button>
             </div>
             {matchesError ? (
@@ -946,9 +1898,13 @@ export function ConciergeChatPage() {
                 {suggestions.map((suggestion) => {
                   const openers = openersById[suggestion.id] ?? [];
                   const intro = introDraftsById[suggestion.id];
-                  const distance = formatDistance(suggestion.distance_km) ?? `${suggestion.distance_km} km away`;
+                  const distance =
+                    formatDistance(suggestion.distance_km) ?? `${suggestion.distance_km} km away`;
                   return (
-                    <div key={suggestion.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div
+                      key={suggestion.id}
+                      className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-base font-semibold text-slate-900">
@@ -957,8 +1913,12 @@ export function ConciergeChatPage() {
                           <p className="text-xs text-slate-500">{distance}</p>
                         </div>
                         <div className="text-right">
-                          <div className="text-2xl font-semibold text-indigo-600">{suggestion.score}</div>
-                          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Match score</div>
+                          <div className="text-2xl font-semibold text-indigo-600">
+                            {suggestion.score}
+                          </div>
+                          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                            Match score
+                          </div>
                         </div>
                       </div>
                       <p className="text-sm leading-6 text-slate-700">{suggestion.brief}</p>
@@ -969,7 +1929,7 @@ export function ConciergeChatPage() {
                           onClick={() => handleOpeners(suggestion)}
                           disabled={matchesBusy || openersLoadingId === suggestion.id}
                         >
-                          {openersLoadingId === suggestion.id ? "Loading..." : "Get 3 Openers"}
+                          {openersLoadingId === suggestion.id ? 'Loading...' : 'Get 3 Openers'}
                         </button>
                         <button
                           type="button"
@@ -977,15 +1937,20 @@ export function ConciergeChatPage() {
                           onClick={() => handleIntroDraft(suggestion)}
                           disabled={matchesBusy || introLoadingId === suggestion.id}
                         >
-                          {introLoadingId === suggestion.id ? "Drafting..." : "Draft Intro"}
+                          {introLoadingId === suggestion.id ? 'Drafting...' : 'Draft Intro'}
                         </button>
                       </div>
                       {openers.length ? (
                         <div className="space-y-2">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Openers</p>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Openers
+                          </p>
                           <ul className="space-y-2">
                             {openers.map((opener, index) => (
-                              <li key={index} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                              <li
+                                key={index}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+                              >
                                 {opener}
                               </li>
                             ))}
@@ -994,11 +1959,14 @@ export function ConciergeChatPage() {
                       ) : null}
                       {intro ? (
                         <div className="space-y-2">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Intro Plan</p>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Intro Plan
+                          </p>
                           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
                             <p className="font-medium text-slate-800">Opener: {intro.opener}</p>
                             <p className="mt-1 text-slate-600">
-                              Plan: {intro.plan.day} - {intro.plan.window} - {intro.plan.vibe} - {intro.plan.area}
+                              Plan: {intro.plan.day} - {intro.plan.window} - {intro.plan.vibe} -{' '}
+                              {intro.plan.area}
                             </p>
                           </div>
                         </div>
@@ -1012,12 +1980,5 @@ export function ConciergeChatPage() {
         ) : null}
       </main>
     </div>
-  );
-
-}
-
-
-
-
-
-
+  );
+}

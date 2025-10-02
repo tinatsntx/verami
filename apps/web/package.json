@@ -1,41 +1,42 @@
 {
-    "name":  "duet-web",
-    "version":  "0.1.0",
-    "private":  true,
-    "type":  "module",
-    "scripts":  {
-                    "dev":  "node ../../node_modules/vite/bin/vite.js --host 0.0.0.0 --port 5173",
-                    "build":  "node ../../node_modules/vite/bin/vite.js build",
-                    "preview":  "node ../../node_modules/vite/bin/vite.js preview",
-                    "typecheck":  "tsc --noEmit",
-                    "lint":  "eslint \"src/**/*.{ts,tsx}\"",
-                    "fmt":  "prettier --check \"src/**/*.{ts,tsx,css}\"",
-                    "fmt:write":  "prettier --write \"src/**/*.{ts,tsx,css}\""
-                },
-    "dependencies":  {
-                         "axios":  "^1.7.7",
-                         "react-router-dom":  "^6.27.0",
-                         "clsx":  "^2.1.1",
-                         "@headlessui/react":  "^2.1.10",
-                         "react":  "^18.3.1",
-                         "@duet/shared":  "file:../../packages/shared",
-                         "zod":  "^3.23.8",
-                         "react-dom":  "^18.3.1",
-                         "@duet/config":  "file:../../packages/config",
-                         "@heroicons/react":  "^2.1.5"
-                     },
-    "devDependencies":  {
-                            "@vitejs/plugin-react":  "^4.3.1",
-                            "eslint-plugin-react-hooks":  "^5.2.0",
-                            "typescript":  "^5.4.5",
-                            "@types/react-dom":  "^18.3.2",
-                            "eslint-plugin-react":  "^7.37.5",
-                            "tailwindcss":  "^3.4.13",
-                            "@types/node":  "^20.16.5",
-                            "eslint":  "^9.36.0",
-                            "autoprefixer":  "^10.4.20",
-                            "@types/react":  "^18.3.4",
-                            "postcss":  "^8.4.44",
-                            "vite":  "^5.4.10"
-                        }
+    "name": "duet-web",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "node ../../node_modules/vite/bin/vite.js --host 0.0.0.0 --port 5173",
+        "build": "node ../../node_modules/vite/bin/vite.js build",
+        "preview": "node ../../node_modules/vite/bin/vite.js preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint \"src/**/*.{ts,tsx}\"",
+        "fmt": "prettier --check \"src/**/*.{ts,tsx,css}\"",
+        "fmt:write": "prettier --write \"src/**/*.{ts,tsx,css}\""
+    },
+    "dependencies": {
+        "@duet/config": "file:../../packages/config",
+        "@duet/shared": "file:../../packages/shared",
+        "@headlessui/react": "^2.1.10",
+        "@heroicons/react": "^2.1.5",
+        "axios": "^1.7.7",
+        "clsx": "^2.1.1",
+        "duet-backend": "file:../backend",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "react-router-dom": "^6.27.0",
+        "zod": "^3.23.8"
+    },
+    "devDependencies": {
+        "@types/node": "^20.16.5",
+        "@types/react": "^18.3.4",
+        "@types/react-dom": "^18.3.2",
+        "@vitejs/plugin-react": "^4.3.1",
+        "autoprefixer": "^10.4.20",
+        "eslint": "^9.36.0",
+        "eslint-plugin-react": "^7.37.5",
+        "eslint-plugin-react-hooks": "^5.2.0",
+        "postcss": "^8.4.44",
+        "tailwindcss": "^3.4.13",
+        "typescript": "^5.4.5",
+        "vite": "^5.4.10"
+    }
 }
