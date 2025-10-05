@@ -1,4 +1,4 @@
-import { getJSON, postJSON } from "./http";
+import { postJSON } from "./http";
 
 type IntakeStartResponse = {
   ok: true;

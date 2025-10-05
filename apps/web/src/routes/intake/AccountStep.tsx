@@ -51,7 +51,8 @@ export function AccountStep() {
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
-  const canContinue = Boolean(emailValue && draft.account.otpConsent);
+  const canContinue = Boolean(emailValue && draft.account.otpConsent && emailLocked);
+  const verificationPending = Boolean(emailValue) && !emailLocked;
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -97,6 +98,10 @@ export function AccountStep() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("account")) return;
+    if (!emailLocked) {
+      showError('Verify your email before continuing.');
+      return;
+    }
     if (next) {
       setCurrentStep(next.id);
       void saveDraft({ background: true });
@@ -234,6 +239,9 @@ export function AccountStep() {
                   ? "Email verified."
                   : "Sent from no-reply@verami.app."}
               </span>
+              {verificationPending && (
+                <span className="text-xs font-semibold text-amber-600">Verify your email to continue.</span>
+              )}
               {emailLocked && (
                 <button
                   type="button"
@@ -308,3 +316,4 @@ export function AccountStep() {
     </>
   );
 }
+
