@@ -33,6 +33,19 @@ const normalizeEmail = (value?: string) => {
   return trimmed.length ? trimmed : undefined;
 };
 
+const asObject = (value: unknown): Record<string, any> | null => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+  return value as Record<string, any>;
+};
+
+const asString = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+};
+
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
 
 router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
@@ -54,6 +67,17 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
           existingUpdatedAt = record.updatedAt ?? null;
           persistedSummary = record.intakeSummary ?? null;
           persistedData = record.data ?? null;
+
+          const legacy = asObject(persistedData);
+          if (!existingSnapshot && legacy?.snapshot) {
+            existingSnapshot = legacy.snapshot;
+          }
+          if (!persistedSummary) {
+            const legacySummary = asString(legacy?.intakeSummary) ?? asString(legacy?.summary);
+            if (legacySummary) {
+              persistedSummary = legacySummary;
+            }
+          }
         }
       } catch (lookupError: any) {
         console.warn("concierge snapshot lookup failed:", lookupError?.message || lookupError);
@@ -200,13 +224,27 @@ router.post("/intake/previous", async (req, res) => {
       return;
     }
 
+    const legacy = asObject(record.data);
+    const legacyProfile = asObject(legacy?.profile);
+    const snapshot = record.snapshot ?? legacy?.snapshot ?? null;
+    const intakeSummary =
+      asString(record.intakeSummary) ??
+      asString(legacy?.intakeSummary) ??
+      asString(legacy?.summary) ??
+      null;
+    const storedName =
+      asString(record.name) ??
+      asString(legacy?.name) ??
+      asString(legacyProfile?.name) ??
+      null;
+
     res.json({
       ok: true,
-      snapshot: record.snapshot ?? null,
+      snapshot,
       data: record.data ?? null,
       updatedAt: record.updatedAt ?? null,
-      intakeSummary: record.intakeSummary ?? null,
-      name: record.name ?? null,
+      intakeSummary,
+      name: storedName,
     });
   } catch (err: any) {
     console.error("concierge previous error:", err?.message || err);
