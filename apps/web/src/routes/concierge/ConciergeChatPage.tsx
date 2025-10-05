@@ -376,6 +376,31 @@ function normalizeEmail(value: unknown): string | null {
   const trimmed = value.trim().toLowerCase();
   return trimmed.length ? trimmed : null;
 }
+
+const CONCIERGE_EMAIL_STORAGE_KEY = 'duet:conciergeEmail';
+
+function readStoredConciergeEmail(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CONCIERGE_EMAIL_STORAGE_KEY);
+    return normalizeEmail(raw);
+  } catch {
+    return null;
+  }
+}
+
+function persistConciergeEmail(value: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (value) {
+      window.localStorage.setItem(CONCIERGE_EMAIL_STORAGE_KEY, value);
+    } else {
+      window.localStorage.removeItem(CONCIERGE_EMAIL_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors in non-browser environments
+  }
+}
 function formatUpdatedAt(value: string | null | undefined): string | null {
   if (!value) return null;
 
@@ -681,7 +706,7 @@ export function ConciergeChatPage() {
   const [storedSummary, setStoredSummary] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
-  const [emailInput, setEmailInput] = useState('');
+  const [emailInput, setEmailInput] = useState(() => readStoredConciergeEmail() ?? '');
   const [notice, setNotice] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<MatchSuggestion[]>([]);
   const [openersById, setOpenersById] = useState<Record<string, string[]>>({});
@@ -775,6 +800,10 @@ export function ConciergeChatPage() {
     }
     return wizardEmail;
   }, [emailInput, wizardEmail]);
+
+  useEffect(() => {
+    persistConciergeEmail(activeEmail ?? null);
+  }, [activeEmail]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1171,6 +1200,12 @@ export function ConciergeChatPage() {
   const snapshotToDisplay = snapshot ?? persistedSnapshot;
 
   const begin = async () => {
+    const email = activeEmail;
+    if (!email) {
+      setNotice('Add your email above so we can personalize the concierge and keep your progress saved.');
+      setMatchesError(null);
+      return;
+    }
     if (!name.trim()) {
       setError('Share your name so the concierge can greet you.');
       return;
@@ -1189,7 +1224,7 @@ export function ConciergeChatPage() {
         savedSnapshot,
         savedSnapshotUpdatedAt,
         savedIntakeSummary,
-      } = await startConciergeIntake(name.trim(), summaryForRequest, activeEmail ?? undefined);
+      } = await startConciergeIntake(name.trim(), summaryForRequest, email);
       setSessionId(newSessionId);
       if (savedSnapshot) {
         const snapshotPayload = savedSnapshot as Snapshot;
@@ -1241,12 +1276,17 @@ export function ConciergeChatPage() {
 
   const finish = async () => {
     if (!sessionId) return;
+    const email = activeEmail;
+    if (!email) {
+      setNotice('Add your email above so we can save your profile and load it next time.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const result = (await completeConciergeIntake(
         sessionId,
-        activeEmail ?? undefined,
+        email,
       )) as Snapshot;
       setSnapshot(result);
       setPersistedSnapshot(result);
@@ -1390,7 +1430,7 @@ export function ConciergeChatPage() {
                 type="button"
                 className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 onClick={begin}
-                disabled={busy}
+                disabled={busy || !activeEmail}
               >
                 {busy ? 'Starting...' : 'Begin'}
               </button>
@@ -1449,7 +1489,7 @@ export function ConciergeChatPage() {
                     type="button"
                     className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                     onClick={finish}
-                    disabled={busy}
+                    disabled={busy || !activeEmail}
                   >
                     Finish & Save Profile
                   </button>
@@ -1982,3 +2022,4 @@ export function ConciergeChatPage() {
     </div>
   );
 }
+
