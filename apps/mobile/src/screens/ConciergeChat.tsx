@@ -19,6 +19,8 @@ type PlanEvent = {
   reminder?: { minutesBefore: number; preset?: string | null; triggerAtUtc: string; dismissed?: boolean; createdAt: string } | null;
 };
 
+type ConciergeDirective = "skip" | "refine" | "date_idea";
+
 export default function ConciergeChat() {
   const [name, setName] = useState("Tina");
   const [email, setEmail] = useState("");
@@ -56,6 +58,9 @@ export default function ConciergeChat() {
   const [theirWins, setTheirWins] = useState<Record<string,string>>({});
   const [timeSuggests, setTimeSuggests] = useState<Record<string, { day:string; window:string; vibe:string|null; area:string|null; why:string }[]>>({});
 
+  const [quickAction, setQuickAction] = useState<ConciergeDirective | null>(null);
+  const [quickContext, setQuickContext] = useState("");
+
   const hasSavedNoSession = !!snapshot && !sessionId;
 
   function localTime(iso?: string | null) {
@@ -80,6 +85,71 @@ export default function ConciergeChat() {
       setMsgs(m => [...m, { role: "assistant", text: "Could not copy." }]);
     }
   }
+
+  const resetQuickAction = () => {
+    setQuickAction(null);
+    setQuickContext("");
+  };
+
+  const buildDirectivePrompt = (directive: ConciergeDirective, contextValue: string) => {
+    const hint = contextValue.trim();
+    if (directive === "skip") {
+      return "Let's skip that and move ahead.";
+    }
+    if (directive === "refine") {
+      return hint.length ? "Could you ask that another way? " + hint : "Could you ask that another way?";
+    }
+    return hint.length
+      ? "Could you suggest a date idea that fits " + hint + "?"
+      : "Could you suggest a date idea based on what I've shared?";
+  };
+
+  const sendDirective = async (directive: ConciergeDirective, context?: string) => {
+    if (busy) return;
+    if (!sessionId) {
+      setMsgs(m => [...m, { role: "assistant", text: "Start the concierge to use quick actions." }]);
+      return;
+    }
+    const trimmed = (context ?? "").trim();
+    setMsgs(m => [...m, { role: "user", text: buildDirectivePrompt(directive, trimmed) }]);
+    setBusy(true);
+    try {
+      const response = await replyIntake(sessionId, {
+        directive,
+        context: trimmed || undefined,
+      });
+      if (response.ok) {
+        setMsgs(m => [...m, { role: "assistant", text: response.reply }]);
+      } else {
+        setMsgs(m => [...m, { role: "assistant", text: response.error || "Hmm, try again." }]);
+      }
+    } catch {
+      setMsgs(m => [...m, { role: "assistant", text: "Could not reach the concierge." }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSkipDirective = () => {
+    resetQuickAction();
+    void sendDirective("skip");
+  };
+
+  const submitQuickAction = async () => {
+    if (!quickAction) return;
+    await sendDirective(quickAction, quickContext);
+    resetQuickAction();
+  };
+
+  const openQuickAction = (action: ConciergeDirective) => {
+    if (busy) return;
+    if (!sessionId) {
+      setMsgs(m => [...m, { role: "assistant", text: "Start the concierge to use quick actions." }]);
+      return;
+    }
+    setQuickAction(action);
+    setQuickContext("");
+  };
 
   // Concierge preload / chat
   const preload = async () => {
@@ -106,8 +176,14 @@ export default function ConciergeChat() {
   const begin = async () => {
     if (busy) return;
     setBusy(true);
-    setMsgs([]); setSuggestions([]); setOpeners({}); setIntroDrafts({});
-    setIntroOpen({}); setIntroThreads({}); setIntroComposer({});
+    resetQuickAction();
+    setMsgs([]);
+    setSuggestions([]);
+    setOpeners({});
+    setIntroDrafts({});
+    setIntroOpen({});
+    setIntroThreads({});
+    setIntroComposer({});
     try {
       const j = await startIntake(name, email.trim() || undefined);
       if (j.ok) {
@@ -124,10 +200,11 @@ export default function ConciergeChat() {
     if (!sessionId || !input.trim() || busy) return;
     const userText = input.trim();
     setInput("");
+    resetQuickAction();
     setMsgs(m => [...m, { role:"user", text:userText }]);
     setBusy(true);
     try {
-      const j = await replyIntake(sessionId, userText);
+      const j = await replyIntake(sessionId, { text: userText });
       if (j.ok) setMsgs(m => [...m, { role:"assistant", text: j.reply }]);
       else setMsgs(m => [...m, { role:"assistant", text: j.error || "Hmm, try again." }]);
     } finally { setBusy(false); }
@@ -142,6 +219,7 @@ export default function ConciergeChat() {
         setSnapshot(j.snapshot);
         setSessionId(null);
         setMsgs(m => [...m, { role:"assistant", text:"Profile saved. Tap ‘See Matches’ to view suggestions." }]);
+        resetQuickAction();
       } else {
         setMsgs(m => [...m, { role:"assistant", text: j.error || "Could not build snapshot." }]);
       }
@@ -270,6 +348,200 @@ export default function ConciergeChat() {
       </View>
 
       {/* Identity & Photo section — keep from previous shift */}
+
+      <View style={{ gap:12, backgroundColor:"#ffffff", borderRadius:12, padding:12, borderWidth:1, borderColor:"#e2e8f0" }}>
+        <Text style={{ fontSize:18, fontWeight:"700" }}>Concierge Intake Chat</Text>
+        <View style={{ maxHeight:220 }}>
+          <ScrollView contentContainerStyle={{ gap:8, paddingVertical:4 }}>
+            {msgs.length === 0 ? (
+              <Text style={{ color:"#64748b" }}>Share a few details so the concierge can guide your profile.</Text>
+            ) : (
+              msgs.map((msg, index) => (
+                <View
+                  key={`${msg.role}-${index}`}
+                  style={{
+                    alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
+                    backgroundColor: msg.role === "user" ? "#6366f1" : "#e2e8f0",
+                    padding:10,
+                    borderRadius:12,
+                    maxWidth:"85%",
+                  }}
+                >
+                  <Text style={{ color: msg.role === "user" ? "#ffffff" : "#1f2937" }}>{msg.text}</Text>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+
+        {sessionId ? (
+          <View style={{ gap:10 }}>
+            <View style={{ flexDirection:"row", flexWrap:"wrap", gap:8 }}>
+              <TouchableOpacity
+                onPress={handleSkipDirective}
+                disabled={busy}
+                style={{
+                  backgroundColor:"#e2e8f0",
+                  paddingVertical:8,
+                  paddingHorizontal:12,
+                  borderRadius:999,
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color:"#334155", fontWeight:"600" }}>Skip question</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openQuickAction("refine")}
+                disabled={busy}
+                style={{
+                  backgroundColor:"#eef2ff",
+                  paddingVertical:8,
+                  paddingHorizontal:12,
+                  borderRadius:999,
+                  borderWidth:1,
+                  borderColor:"#c7d2fe",
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color:"#4338ca", fontWeight:"600" }}>Ask differently</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openQuickAction("date_idea")}
+                disabled={busy}
+                style={{
+                  backgroundColor:"#ecfdf5",
+                  paddingVertical:8,
+                  paddingHorizontal:12,
+                  borderRadius:999,
+                  borderWidth:1,
+                  borderColor:"#a7f3d0",
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color:"#047857", fontWeight:"600" }}>Spark a date idea</Text>
+              </TouchableOpacity>
+            </View>
+
+            {quickAction ? (
+              <View style={{ gap:8, backgroundColor:"#f8fafc", borderRadius:10, padding:10, borderWidth:1, borderColor:"#e2e8f0" }}>
+                <Text style={{ fontSize:12, fontWeight:"600", color:"#475569" }}>
+                  {quickAction === "refine"
+                    ? "Add how you’d like the concierge to rephrase (optional)"
+                    : "Share vibe, budget, or timing for the idea (optional)"}
+                </Text>
+                <TextInput
+                  value={quickContext}
+                  onChangeText={setQuickContext}
+                  placeholder={
+                    quickAction === "refine"
+                      ? "Example: focus on weekday availability or distance"
+                      : "Example: budget-friendly weekday spot near Bishop Arts"
+                  }
+                  editable={!busy}
+                  style={{
+                    borderWidth:1,
+                    borderColor:"#cbd5f5",
+                    borderRadius:8,
+                    padding:10,
+                    backgroundColor:"#ffffff",
+                  }}
+                />
+                <View style={{ flexDirection:"row", gap:8 }}>
+                  <TouchableOpacity
+                    onPress={submitQuickAction}
+                    disabled={busy}
+                    style={{
+                      flex:1,
+                      backgroundColor:"#0f172a",
+                      paddingVertical:10,
+                      borderRadius:8,
+                      opacity: busy ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ color:"#ffffff", fontWeight:"600", textAlign:"center" }}>Send request</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={resetQuickAction}
+                    disabled={busy}
+                    style={{
+                      flex:1,
+                      backgroundColor:"#e2e8f0",
+                      paddingVertical:10,
+                      borderRadius:8,
+                      opacity: busy ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ color:"#334155", fontWeight:"600", textAlign:"center" }}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            <TextInput
+              placeholder="Share details or steer the chat"
+              value={input}
+              onChangeText={setInput}
+              editable={!busy}
+              style={{ borderWidth:1, borderColor:"#cbd5f5", borderRadius:8, padding:10 }}
+            />
+            <View style={{ flexDirection:"row", gap:8 }}>
+              <TouchableOpacity
+                onPress={send}
+                disabled={busy || !input.trim()}
+                style={{
+                  flex:1,
+                  backgroundColor:"#6366f1",
+                  paddingVertical:10,
+                  borderRadius:8,
+                  opacity: busy || !input.trim() ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color:"#ffffff", fontWeight:"600", textAlign:"center" }}>Send</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={finish}
+                disabled={busy}
+                style={{
+                  flex:1,
+                  backgroundColor:"#059669",
+                  paddingVertical:10,
+                  borderRadius:8,
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                <Text style={{ color:"#ffffff", fontWeight:"600", textAlign:"center" }}>Finish & Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <View style={{ gap:10 }}>
+            <TextInput
+              placeholder="How should the concierge greet you?"
+              value={name}
+              onChangeText={setName}
+              editable={!busy}
+              style={{ borderWidth:1, borderColor:"#cbd5f5", borderRadius:8, padding:10 }}
+            />
+            <TouchableOpacity
+              onPress={begin}
+              disabled={busy || !email.trim()}
+              style={{
+                backgroundColor:"#4f46e5",
+                paddingVertical:12,
+                borderRadius:8,
+                opacity: busy || !email.trim() ? 0.6 : 1,
+              }}
+            >
+              <Text style={{ color:"#ffffff", fontWeight:"600", textAlign:"center" }}>Begin</Text>
+            </TouchableOpacity>
+            {hasSavedNoSession ? (
+              <Text style={{ fontSize:12, color:"#64748b" }}>
+                Your saved profile is loaded below — start a new chat or tap See Matches.
+              </Text>
+            ) : null}
+          </View>
+        )}
+      </View>
 
       {/* My Plans (with reminders, reschedule, and NEW suggestions) */}
       <View style={{ gap:8, marginTop:4 }}>

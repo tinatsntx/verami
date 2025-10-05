@@ -18,11 +18,37 @@ export async function startIntake(name: string, email?: string) {
   return r.json();
 }
 
-export async function replyIntake(sessionId: string, text: string) {
-  const r = await fetch(`${API_URL}/v1/concierge/intake/reply`, {
+export type ConciergeReplyOptions = {
+  text?: string;
+  directive?: "skip" | "refine" | "date_idea";
+  context?: string;
+};
+
+export async function replyIntake(sessionId: string, input: string | ConciergeReplyOptions) {
+  const body: Record<string, unknown> = { sessionId };
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (trimmed) {
+      body.text = trimmed;
+    }
+  } else {
+    if (input.text && input.text.trim()) {
+      body.text = input.text.trim();
+    }
+    if (input.directive) {
+      body.directive = input.directive;
+    }
+    if (input.context && input.context.trim()) {
+      body.context = input.context.trim();
+    }
+  }
+  if (!body.text && !body.directive) {
+    throw new Error("Concierge reply requires text or directive");
+  }
+  const r = await fetch(API_URL + "/v1/concierge/intake/reply", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId, text }),
+    body: JSON.stringify(body),
   });
   return r.json();
 }
