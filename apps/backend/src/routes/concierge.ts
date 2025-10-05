@@ -95,7 +95,6 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     let existingSnapshot: any = null;
     let existingUpdatedAt: Date | null = null;
     let persistedSummary: string | null = null;
-    let persistedData: any = null;
 
     if (email) {
       try {
@@ -104,9 +103,8 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
           existingSnapshot = record.snapshot ?? null;
           existingUpdatedAt = record.updatedAt ?? null;
           persistedSummary = record.intakeSummary ?? null;
-          persistedData = record.data ?? null;
 
-          const legacy = asObject(persistedData);
+          const legacy = asObject(record.data);
           if (!existingSnapshot && legacy?.snapshot) {
             existingSnapshot = legacy.snapshot;
           }
@@ -149,7 +147,6 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
       savedSnapshot: existingSnapshot,
       savedUpdatedAt: existingUpdatedAt,
       savedIntakeSummary: persistedSummary,
-      savedData: persistedData,
     });
   } catch (err: any) {
     console.error("concierge start error:", err?.message || err);
