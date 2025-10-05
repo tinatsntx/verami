@@ -47,6 +47,8 @@ type ChatMessage = {
   text: string;
 };
 
+type ConciergeDirective = 'skip' | 'refine' | 'date_idea';
+
 type ReminderPreset = '30m' | '1h' | '2h' | '1d';
 
 type RescheduleFormValues = {
@@ -1088,6 +1090,8 @@ export function ConciergeChatPage() {
   const [timeSuggestionsById, setTimeSuggestionsById] = useState<
     Record<string, SuggestedTimeOption[]>
   >({});
+  const [quickAction, setQuickAction] = useState<ConciergeDirective | null>(null);
+  const [quickContext, setQuickContext] = useState('');
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const preloadedEmailRef = useRef<string | null>(null);
@@ -1273,6 +1277,7 @@ export function ConciergeChatPage() {
     setSessionId(null);
     setSnapshot(persistedSnapshot);
     setInput('');
+    resetQuickActionState();
     setError(null);
     setNotice(null);
     resetMatches();
@@ -1558,6 +1563,79 @@ export function ConciergeChatPage() {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
   };
 
+
+  const resetQuickActionState = () => {
+    setQuickAction(null);
+    setQuickContext('');
+  };
+
+  const buildDirectiveEcho = (directive: ConciergeDirective, contextValue: string) => {
+    const guidance = contextValue.trim();
+    if (directive === 'skip') {
+      return "Let's skip that and move ahead to the next helpful topic.";
+    }
+    if (directive === 'refine') {
+      return guidance.length
+        ? 'Could you ask that a different way? ' + guidance
+        : 'Could you ask that a different way?';
+    }
+    return guidance.length
+      ? 'Could you suggest a date idea that fits ' + guidance + '?'
+      : "Could you suggest a date idea based on what I've shared?";
+  };
+
+  const sendDirective = async (directive: ConciergeDirective, rawContext?: string) => {
+    if (busy) return;
+    if (!sessionId) {
+      setNotice('Start the concierge to use quick actions.');
+      return;
+    }
+    const trimmedContext = (rawContext ?? '').trim();
+    pushMessage('user', buildDirectiveEcho(directive, trimmedContext));
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const reply = await sendConciergeReply(sessionId, {
+        directive,
+        context: trimmedContext || undefined,
+      });
+      if (reply) {
+        pushMessage('assistant', reply);
+      }
+    } catch (err) {
+      const message =
+        err instanceof HttpError
+          ? 'Request failed (' + err.response.status + ').'
+          : String(err);
+      setError(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openQuickAction = (action: ConciergeDirective) => {
+    if (busy) return;
+    if (!sessionId) {
+      setNotice('Start the concierge to use quick actions.');
+      return;
+    }
+    setQuickAction(action);
+    setQuickContext('');
+    setError(null);
+  };
+
+  const handleSkipPrompt = () => {
+    resetQuickActionState();
+    void sendDirective('skip');
+  };
+
+  const handleQuickActionSubmit = async () => {
+    if (!quickAction) return;
+    await sendDirective(quickAction, quickContext);
+    resetQuickActionState();
+  };
+
   const snapshotToDisplay = snapshot ?? persistedSnapshot;
 
   const snapshotIdentityDefaults = useMemo(() => {
@@ -1687,6 +1765,7 @@ export function ConciergeChatPage() {
     setNotice(null);
     setSnapshot(null);
     setMessages([]);
+    resetQuickActionState();
     resetMatches();
     try {
       const summaryForRequest = intakeSummary || storedSummary || undefined;
@@ -1728,12 +1807,13 @@ export function ConciergeChatPage() {
     if (!sessionId || !input.trim()) return;
     const text = input.trim();
     setInput('');
+    resetQuickActionState();
     pushMessage('user', text);
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const reply = await sendConciergeReply(sessionId, text);
+      const reply = await sendConciergeReply(sessionId, { text });
       if (reply) {
         pushMessage('assistant', reply);
       }
@@ -1770,6 +1850,7 @@ export function ConciergeChatPage() {
       resetMatches();
       setSessionId(null);
       setMessages([]);
+      resetQuickActionState();
     } catch (err) {
       const message =
         err instanceof HttpError ? `Request failed (${err.response.status}).` : String(err);
@@ -1955,6 +2036,72 @@ export function ConciergeChatPage() {
                   >
                     Send
                   </button>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      onClick={handleSkipPrompt}
+                      disabled={busy}
+                    >
+                      Skip question
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      onClick={() => openQuickAction('refine')}
+                      disabled={busy}
+                    >
+                      Ask differently
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      onClick={() => openQuickAction('date_idea')}
+                      disabled={busy}
+                    >
+                      Spark a date idea
+                    </button>
+                  </div>
+                  {quickAction ? (
+                    <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <label className="text-xs font-medium text-slate-600">
+                        {quickAction === 'refine'
+                          ? 'Add context for how you want it rephrased (optional)'
+                          : 'Share vibe, budget, or timing for the idea (optional)'}
+                      </label>
+                      <input
+                        className="rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-60"
+                        value={quickContext}
+                        onChange={(event) => setQuickContext(event.target.value)}
+                        placeholder={
+                          quickAction === 'refine'
+                            ? 'Example: focus on weekday availability or distance'
+                            : 'Example: budget-friendly weekday spot near Bishop Arts'
+                        }
+                        disabled={busy}
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={handleQuickActionSubmit}
+                          disabled={busy}
+                        >
+                          Send request
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={resetQuickActionState}
+                          disabled={busy}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <button

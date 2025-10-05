@@ -12,6 +12,7 @@ import {
   type ConciergeIntakeStartInput,
   type ConciergeIntakeReplyInput,
   type ConciergeIntakeCompleteInput,
+  type ConciergeIntakeDirective,
 } from "@duet/shared";
 
 export const router = Router();
@@ -21,6 +22,8 @@ type Session = {
   name?: string;
   intakeSummary?: string;
   email?: string;
+  lastAssistant?: string;
+  highlights: string[];
 };
 const SESSIONS = new Map<string, Session>();
 
@@ -64,6 +67,91 @@ const normalizeStringArray = (value: unknown): string[] => {
     }
   }
   return Array.from(unique.values());
+};
+
+const MAX_HIGHLIGHTS = 8;
+
+const sanitizeInline = (value: string, max = 200) => {
+  const collapsed = value.replace(/\s+/g, " ").trim();
+  if (!collapsed.length) {
+    return "";
+  }
+  return collapsed.length > max ? `${collapsed.slice(0, max - 1).trimEnd()}...` : collapsed;
+};
+
+const pushHighlight = (session: Session, highlight?: string | null) => {
+  if (!highlight) return;
+  const sanitized = sanitizeInline(highlight);
+  if (!sanitized) return;
+  session.highlights.push(sanitized);
+  if (session.highlights.length > MAX_HIGHLIGHTS) {
+    session.highlights.splice(0, session.highlights.length - MAX_HIGHLIGHTS);
+  }
+};
+
+const buildDirectiveMessage = (
+  directive: ConciergeIntakeDirective,
+  options: { lastAssistant?: string; context?: string },
+) => {
+  const lastPrompt = sanitizeInline(options.lastAssistant ?? "", 160);
+  const context = sanitizeInline(options.context ?? "", 180);
+  const promptLine = lastPrompt ? `You just asked: "${lastPrompt}".` : "";
+  const contextLine = context ? `Here is extra context: ${context}.` : "";
+
+  if (directive === "skip") {
+    return [
+      contextLine,
+      promptLine,
+      "I'd like to skip that topic. Please move to the next most useful question we haven't covered yet.",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (directive === "refine") {
+    return [
+      contextLine,
+      promptLine,
+      "Could you rephrase that in a different way or ask a clarifying follow-up that fits what I've already shared?",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  return [
+    contextLine,
+    promptLine,
+    "Could you suggest one or two specific date ideas that fit what I've shared so far, then keep guiding the intake?",
+  ]
+    .filter(Boolean)
+    .join("\n");
+};
+
+const noteUserReply = (session: Session, text: string) => {
+  const cleaned = sanitizeInline(text, 180);
+  if (!cleaned) return;
+  const question = sanitizeInline(session.lastAssistant ?? "", 140);
+  pushHighlight(session, question ? `${question} → ${cleaned}` : cleaned);
+};
+
+const noteDirective = (session: Session, directive: ConciergeIntakeDirective, context?: string) => {
+  const details = sanitizeInline(context ?? "", 140);
+  const base =
+    directive === "skip"
+      ? "User skipped the last prompt"
+      : directive === "refine"
+      ? "User asked for a different framing"
+      : "User requested a tailored date idea";
+  pushHighlight(session, details ? `${base} (${details})` : base);
+};
+
+const buildContextMemo = (session: Session): string | undefined => {
+  const chunks: string[] = [];
+  if (session.intakeSummary) {
+    chunks.push(`Intake summary from earlier:\n${session.intakeSummary.trim()}`);
+  }
+  if (session.highlights.length) {
+    chunks.push(`Recent answers:\n- ${session.highlights.join("\n- ")}`);
+  }
+  return chunks.length ? chunks.join("\n\n") : undefined;
 };
 
 const identityArraySchema = z
@@ -129,16 +217,25 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
       ? `Hi, I'm ${name}. Here's what I've already shared in my intake\n${summary}\nPlease greet me by name and only ask about missing or unclear details. Start with the biggest gap.`
       : `My name is ${name}. Help me start.`;
 
-    const messages: Msg[] = [{ role: "user", content: kickoff }];
-    const reply = await conciergeChat("Intake", messages);
-    messages.push({ role: "assistant", content: reply });
-
-    SESSIONS.set(sessionId, {
-      messages,
+    const session: Session = {
+      messages: [{ role: "user", content: kickoff }],
       name,
       intakeSummary: summary || undefined,
       email,
+      highlights: [],
+    };
+
+    if (summary) {
+      pushHighlight(session, `Intake summary shared: ${sanitizeInline(summary, 200)}`);
+    }
+
+    const reply = await conciergeChat("Intake", session.messages, {
+      memo: buildContextMemo(session),
     });
+    session.messages.push({ role: "assistant", content: reply });
+    session.lastAssistant = reply;
+
+    SESSIONS.set(sessionId, session);
 
     res.json({
       ok: true,
@@ -156,17 +253,45 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
 
 router.post("/intake/reply", validate(conciergeIntakeReplySchema), async (req, res) => {
   try {
-    const { sessionId, text: userText } = req.body as ConciergeIntakeReplyInput;
+    const { sessionId, text: rawText, directive, context } =
+      req.body as ConciergeIntakeReplyInput;
     const session = SESSIONS.get(sessionId);
     if (!session) {
       res.status(400).json({ ok: false, error: "invalid sessionId" });
       return;
     }
 
-    const msg = userText.trim();
-    session.messages.push({ role: "user", content: msg });
-    const reply = await conciergeChat("Intake", session.messages);
+    const text = typeof rawText === "string" ? rawText.trim() : "";
+    const trimmedContext = typeof context === "string" ? context.trim() : "";
+
+    const parts: string[] = [];
+    if (text) {
+      parts.push(text);
+      noteUserReply(session, text);
+    }
+    if (directive) {
+      const directiveMessage = buildDirectiveMessage(directive, {
+        lastAssistant: session.lastAssistant,
+        context: trimmedContext,
+      });
+      if (directiveMessage) {
+        parts.push(directiveMessage);
+      }
+      noteDirective(session, directive, trimmedContext);
+    }
+
+    const combined = parts.join("\n\n").trim();
+    if (!combined) {
+      res.status(400).json({ ok: false, error: "missing content" });
+      return;
+    }
+
+    session.messages.push({ role: "user", content: combined });
+    const reply = await conciergeChat("Intake", session.messages, {
+      memo: buildContextMemo(session),
+    });
     session.messages.push({ role: "assistant", content: reply });
+    session.lastAssistant = reply;
 
     res.json({ ok: true, reply });
   } catch (err: any) {

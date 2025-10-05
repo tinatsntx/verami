@@ -43,11 +43,39 @@ export async function startConciergeIntake(name: string, intakeSummary?: string,
   };
 }
 
-export async function sendConciergeReply(sessionId: string, text: string) {
-  const payload = await postJSON<IntakeReplyResponse>("/v1/concierge/intake/reply", {
-    sessionId,
-    text,
-  });
+type ConciergeDirective = "skip" | "refine" | "date_idea";
+
+export type ConciergeReplyOptions = {
+  text?: string;
+  directive?: ConciergeDirective;
+  context?: string;
+};
+
+export async function sendConciergeReply(sessionId: string, input: string | ConciergeReplyOptions) {
+  const body: Record<string, unknown> = { sessionId };
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (trimmed) {
+      body.text = trimmed;
+    }
+  } else {
+    const { text, directive, context } = input;
+    if (typeof text === "string" && text.trim()) {
+      body.text = text.trim();
+    }
+    if (directive) {
+      body.directive = directive;
+    }
+    if (typeof context === "string" && context.trim()) {
+      body.context = context.trim();
+    }
+  }
+
+  if (!body.text && !body.directive) {
+    throw new Error("Concierge reply requires text or directive");
+  }
+
+  const payload = await postJSON<IntakeReplyResponse>("/v1/concierge/intake/reply", body);
   return payload.reply ?? "";
 }
 
@@ -113,4 +141,3 @@ export async function updateConciergeSnapshotIdentity(
   }
   return response.snapshot;
 }
-

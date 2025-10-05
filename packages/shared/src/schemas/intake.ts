@@ -8,10 +8,30 @@ export const conciergeIntakeStartSchema = z
   })
   .strict();
 
+export const conciergeIntakeDirectiveSchema = z.enum(["skip", "refine", "date_idea"]);
+
 export const conciergeIntakeReplySchema = z
   .object({
     sessionId: z.string().uuid(),
-    text: z.string().trim().min(1),
+    text: z.string().trim().min(1).max(2000).optional(),
+    directive: conciergeIntakeDirectiveSchema.optional(),
+    context: z.string().trim().min(1).max(400).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.text && !value.directive) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "text or directive is required",
+        path: ["text"],
+      });
+    }
+    if (value.context && !value.directive) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "context requires a directive",
+        path: ["context"],
+      });
+    }
   })
   .strict();
 
@@ -29,6 +49,7 @@ export const conciergeIntakeLookupSchema = z
   .strict();
 
 export type ConciergeIntakeStartInput = z.infer<typeof conciergeIntakeStartSchema>;
+export type ConciergeIntakeDirective = z.infer<typeof conciergeIntakeDirectiveSchema>;
 export type ConciergeIntakeReplyInput = z.infer<typeof conciergeIntakeReplySchema>;
 export type ConciergeIntakeCompleteInput = z.infer<typeof conciergeIntakeCompleteSchema>;
 export type ConciergeIntakeLookupInput = z.infer<typeof conciergeIntakeLookupSchema>;
