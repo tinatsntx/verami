@@ -80,3 +80,37 @@ export async function fetchPreviousConciergeSnapshot(email: string) {
     updatedAt: payload.updatedAt ?? null,
   };
 }
+
+
+export async function updateConciergeSnapshotIdentity(
+  email: string,
+  identity: {
+    pronouns: string | null;
+    genderIdentities: string[];
+    sexualOrientations: string[];
+    relationshipStyles: string[];
+  },
+) {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    throw new Error("Email is required to update the snapshot");
+  }
+  const payload = {
+    email: normalizedEmail,
+    identity: {
+      pronouns: identity.pronouns,
+      genderIdentities: identity.genderIdentities,
+      sexualOrientations: identity.sexualOrientations,
+      relationshipStyles: identity.relationshipStyles,
+    },
+  };
+  const response = await postJSON<{ ok: boolean; snapshot?: Record<string, unknown>; error?: string }>(
+    "/v1/concierge/snapshot/update",
+    payload,
+  );
+  if (!response.ok || !response.snapshot) {
+    throw new Error(response.error ?? "Unable to update concierge snapshot");
+  }
+  return response.snapshot;
+}
+

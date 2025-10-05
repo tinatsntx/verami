@@ -5,6 +5,7 @@ import {
   fetchPreviousConciergeSnapshot,
   sendConciergeReply,
   startConciergeIntake,
+  updateConciergeSnapshotIdentity,
 } from '../../api/concierge';
 
 import { HttpError } from '../../api/http';
@@ -29,6 +30,11 @@ import {
   type PlanEvent,
   type SuggestedTimeOption,
 } from '../../api/calendar';
+import {
+  GENDER_IDENTITY_OPTIONS,
+  RELATIONSHIP_STYLE_OPTIONS,
+  SEXUAL_ORIENTATION_OPTIONS,
+} from '../../constants/identity';
 import { useIntakeWizard } from '../../hooks/useIntakeWizard';
 
 type ChatRole = 'user' | 'assistant';
@@ -77,6 +83,14 @@ type Snapshot = Record<string, unknown>;
 type SnapshotValuesMap = {
   intent?: 'long_term' | 'casual' | 'exploring' | null;
 
+  pronouns?: string | null;
+
+  gender_identities?: string[] | null;
+
+  orientation?: string[] | null;
+
+  relationship_styles?: string[] | null;
+
   dealbreakers?: string[] | null;
 
   distance_km?: number | null;
@@ -115,12 +129,80 @@ type SnapshotPreferences = {
 type SnapshotPayload = Snapshot & {
   valuesMap?: SnapshotValuesMap | null;
 
+  identity?: {
+    pronouns?: string | null;
+
+    genderIdentities?: string[] | null;
+
+    sexualOrientations?: string[] | null;
+
+    relationshipStyles?: string[] | null;
+  } | null;
+
   preferences?: SnapshotPreferences | null;
 
   notes?: string | null;
 
   raw?: unknown;
 };
+
+type IdentityField = 'genderIdentities' | 'sexualOrientations' | 'relationshipStyles';
+
+const IDENTITY_MAX_ITEMS = 10;
+
+function identityValueKey(value: string) {
+  return value.trim().toLowerCase();
+}
+
+function toggleIdentityList(list: string[], value: string): string[] {
+  const trimmed = value.trim();
+  const key = identityValueKey(value);
+  const filtered = list.filter((item) => identityValueKey(item) !== key);
+  if (filtered.length !== list.length) {
+    return filtered;
+  }
+  if (!trimmed) {
+    return filtered;
+  }
+  if (filtered.length >= IDENTITY_MAX_ITEMS) {
+    return filtered;
+  }
+  return [...filtered, trimmed];
+}
+
+function ensureIdentityValue(list: string[], value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return list;
+  }
+  const key = identityValueKey(trimmed);
+  if (list.some((item) => identityValueKey(item) === key)) {
+    return list;
+  }
+  if (list.length >= IDENTITY_MAX_ITEMS) {
+    return list;
+  }
+  return [...list, trimmed];
+}
+
+function normalizeIdentityArray(values: unknown): string[] {
+  if (!Array.isArray(values)) {
+    return [];
+  }
+  const unique = new Map<string, string>();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const trimmed = value.trim();
+    if (!trimmed) continue;
+    const key = identityValueKey(trimmed);
+    if (unique.has(key)) continue;
+    unique.set(key, trimmed);
+    if (unique.size >= IDENTITY_MAX_ITEMS) {
+      break;
+    }
+  }
+  return Array.from(unique.values());
+}
 
 const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
 
@@ -130,6 +212,10 @@ const KM_PER_MILE = 1.60934;
 
 type IntakeSummarySource = {
   basics?: {
+    pronouns?: string | null;
+    genderIdentities?: string[] | null;
+    sexualOrientations?: string[] | null;
+    relationshipStyles?: string[] | null;
     relationshipIntent?: 'long_term' | 'casual' | 'exploring' | null;
   } | null;
 
@@ -259,6 +345,29 @@ function formatIntakeSummary(source?: IntakeSummarySource | null): string {
   if (!source) return '';
 
   const lines: string[] = [];
+
+  const pronouns =
+    typeof source.basics?.pronouns === 'string' && source.basics.pronouns.trim().length
+      ? source.basics.pronouns.trim()
+      : null;
+  if (pronouns) {
+    lines.push('Pronouns: ' + pronouns + '.');
+  }
+
+  const genderIdentities = formatList(source.basics?.genderIdentities ?? null);
+  if (genderIdentities) {
+    lines.push('Gender identity: ' + genderIdentities + '.');
+  }
+
+  const sexualOrientations = formatList(source.basics?.sexualOrientations ?? null);
+  if (sexualOrientations) {
+    lines.push('Orientation: ' + sexualOrientations + '.');
+  }
+
+  const relationshipStyles = formatList(source.basics?.relationshipStyles ?? null);
+  if (relationshipStyles) {
+    lines.push('Relationship style: ' + relationshipStyles + '.');
+  }
 
   const intent = formatIntent(source.basics?.relationshipIntent ?? null);
 
@@ -497,12 +606,20 @@ function SnapshotPreview({
   updatedAt,
 
   loading,
+
+  onEditIdentity,
+
+  identityEditing,
 }: {
   snapshot: Snapshot;
 
   updatedAt?: string | null;
 
   loading?: boolean;
+
+  onEditIdentity?: () => void;
+
+  identityEditing?: boolean;
 }) {
   const payload = snapshot as SnapshotPayload;
 
@@ -510,7 +627,23 @@ function SnapshotPreview({
 
   const preferences = payload.preferences ?? null;
 
+  const identity = payload.identity ?? null;
+
   const notes = cleanString(payload.notes);
+
+  const pronounsValue = cleanString(identity?.pronouns ?? valuesMap?.pronouns ?? null);
+
+  const genderIdentitiesValue = stringList(
+    identity?.genderIdentities ?? valuesMap?.gender_identities ?? null,
+  );
+
+  const sexualOrientationsValue = stringList(
+    identity?.sexualOrientations ?? valuesMap?.orientation ?? null,
+  );
+
+  const relationshipStylesValue = stringList(
+    identity?.relationshipStyles ?? valuesMap?.relationship_styles ?? null,
+  );
 
   const intent = formatIntent(valuesMap?.intent ?? null);
 
@@ -547,6 +680,20 @@ function SnapshotPreview({
   const niceToHaves = stringList(preferences?.nice_to_haves ?? null);
 
   const sections = [
+    {
+      title: 'Identity',
+
+      fields: [
+        { label: 'Pronouns', value: pronounsValue },
+
+        { label: 'Gender identity', value: genderIdentitiesValue },
+
+        { label: 'Orientation', value: sexualOrientationsValue },
+
+        { label: 'Relationship style', value: relationshipStylesValue },
+      ],
+    },
+
     {
       title: 'Intent & Priorities',
 
@@ -606,13 +753,26 @@ function SnapshotPreview({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-semibold text-slate-800">Snapshot</h3>
 
-        {updatedCopy ? (
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Updated {updatedCopy}
-          </span>
+          {updatedCopy ? (
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+              Updated {updatedCopy}
+            </span>
+          ) : null}
+        </div>
+
+        {onEditIdentity ? (
+          <button
+            type="button"
+            className="inline-flex items-center justify-center rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:text-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+            onClick={onEditIdentity}
+            disabled={identityEditing}
+          >
+            {identityEditing ? 'Editing...' : 'Edit identity'}
+          </button>
         ) : null}
       </div>
 
@@ -684,6 +844,200 @@ function SnapshotPreview({
   );
 }
 
+function IdentityEditor({
+  initialPronouns,
+  initialGenderIdentities,
+  initialSexualOrientations,
+  initialRelationshipStyles,
+  onSave,
+  onCancel,
+  saving,
+}: {
+  initialPronouns: string;
+  initialGenderIdentities: string[];
+  initialSexualOrientations: string[];
+  initialRelationshipStyles: string[];
+  onSave: (values: {
+    pronouns: string | null;
+    genderIdentities: string[];
+    sexualOrientations: string[];
+    relationshipStyles: string[];
+  }) => void;
+  onCancel: () => void;
+  saving?: boolean;
+}) {
+  const [pronouns, setPronouns] = useState(initialPronouns);
+  const [genderIdentities, setGenderIdentities] = useState(initialGenderIdentities);
+  const [sexualOrientations, setSexualOrientations] = useState(initialSexualOrientations);
+  const [relationshipStyles, setRelationshipStyles] = useState(initialRelationshipStyles);
+  const [customGender, setCustomGender] = useState('');
+  const [customOrientation, setCustomOrientation] = useState('');
+  const [customRelationshipStyle, setCustomRelationshipStyle] = useState('');
+
+  const toggleSelection = (field: IdentityField, value: string) => {
+    if (!value.trim()) return;
+    if (field === 'genderIdentities') {
+      setGenderIdentities((prev) => toggleIdentityList(prev, value));
+    } else if (field === 'sexualOrientations') {
+      setSexualOrientations((prev) => toggleIdentityList(prev, value));
+    } else {
+      setRelationshipStyles((prev) => toggleIdentityList(prev, value));
+    }
+  };
+
+  const addCustom = (field: IdentityField, value: string, reset: (next: string) => void) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    if (field === 'genderIdentities') {
+      setGenderIdentities((prev) => ensureIdentityValue(prev, trimmed));
+    } else if (field === 'sexualOrientations') {
+      setSexualOrientations((prev) => ensureIdentityValue(prev, trimmed));
+    } else {
+      setRelationshipStyles((prev) => ensureIdentityValue(prev, trimmed));
+    }
+    reset('');
+  };
+
+  const buildOptionButtons = (field: IdentityField, options: readonly string[]) =>
+    options.map((option) => {
+      const selected =
+        field === 'genderIdentities'
+          ? genderIdentities.some((item) => identityValueKey(item) === identityValueKey(option))
+          : field === 'sexualOrientations'
+          ? sexualOrientations.some((item) => identityValueKey(item) === identityValueKey(option))
+          : relationshipStyles.some((item) => identityValueKey(item) === identityValueKey(option));
+
+      return (
+        <button
+          key={option}
+          type="button"
+          className={`rounded-full border px-3 py-1 text-sm font-medium transition ${
+            selected
+              ? 'border-brand-600 bg-brand-50 text-brand-700'
+              : 'border-slate-300 bg-white text-slate-700 hover:border-brand-300 hover:text-brand-600'
+          }`}
+          onClick={() => toggleSelection(field, option)}
+          aria-pressed={selected}
+        >
+          {option}
+        </button>
+      );
+    });
+
+  const disableSave =
+    !genderIdentities.length || !sexualOrientations.length || !relationshipStyles.length || saving;
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="text-base font-semibold text-slate-900">Edit identity details</h4>
+        <button
+          type="button"
+          className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+          onClick={onCancel}
+          disabled={saving}
+        >
+          Cancel
+        </button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2">
+          <label htmlFor="identity-editor-pronouns" className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            Pronouns
+          </label>
+          <input
+            id="identity-editor-pronouns"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            value={pronouns}
+            onChange={(event) => setPronouns(event.target.value)}
+          />
+          <p className="text-xs text-slate-500">Leave blank if you prefer not to share.</p>
+        </div>
+        <div className="space-y-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Gender identity</span>
+          <div className="flex flex-wrap gap-2">{buildOptionButtons('genderIdentities', GENDER_IDENTITY_OPTIONS)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="min-w-[160px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              value={customGender}
+              onChange={(event) => setCustomGender(event.target.value)}
+              placeholder="Add another term"
+            />
+            <button
+              type="button"
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+              onClick={() => addCustom('genderIdentities', customGender, setCustomGender)}
+              disabled={!customGender.trim() || saving}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Sexual orientation</span>
+          <div className="flex flex-wrap gap-2">{buildOptionButtons('sexualOrientations', SEXUAL_ORIENTATION_OPTIONS)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="min-w-[160px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              value={customOrientation}
+              onChange={(event) => setCustomOrientation(event.target.value)}
+              placeholder="Add another term"
+            />
+            <button
+              type="button"
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+              onClick={() => addCustom('sexualOrientations', customOrientation, setCustomOrientation)}
+              disabled={!customOrientation.trim() || saving}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Relationship style</span>
+          <div className="flex flex-wrap gap-2">{buildOptionButtons('relationshipStyles', RELATIONSHIP_STYLE_OPTIONS)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="min-w-[160px] flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+              value={customRelationshipStyle}
+              onChange={(event) => setCustomRelationshipStyle(event.target.value)}
+              placeholder="Add another term"
+            />
+            <button
+              type="button"
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-60"
+              onClick={() => addCustom('relationshipStyles', customRelationshipStyle, setCustomRelationshipStyle)}
+              disabled={!customRelationshipStyle.trim() || saving}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() =>
+            onSave({
+              pronouns: pronouns.trim() ? pronouns.trim() : null,
+              genderIdentities,
+              sexualOrientations,
+              relationshipStyles,
+            })
+          }
+          disabled={disableSave}
+        >
+          {saving ? 'Saving...' : 'Save changes'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+
 export function ConciergeChatPage() {
   const [name, setName] = useState('');
 
@@ -702,6 +1056,9 @@ export function ConciergeChatPage() {
   const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<string | null>(null);
 
   const [snapshotLoading, setSnapshotLoading] = useState(false);
+
+  const [identityEditorOpen, setIdentityEditorOpen] = useState(false);
+  const [identitySaving, setIdentitySaving] = useState(false);
 
   const [storedSummary, setStoredSummary] = useState<string | null>(null);
 
@@ -773,7 +1130,7 @@ export function ConciergeChatPage() {
     }
   }, []);
 
-  const { draft, submitResult } = useIntakeWizard();
+  const { draft, submitResult, updateDraft, saveDraft } = useIntakeWizard();
 
   const intakeSummary = useMemo(
     () => formatIntakeSummary(submitResult?.submission ?? draft),
@@ -822,6 +1179,8 @@ export function ConciergeChatPage() {
 
       preloadedEmailRef.current = normalized;
       void refreshPlansForEmail(normalized);
+      setIdentityEditorOpen(false);
+      setIdentitySaving(false);
       setSnapshotLoading(true);
       setStoredSummary(null);
       setNotice(null);
@@ -917,6 +1276,8 @@ export function ConciergeChatPage() {
     setError(null);
     setNotice(null);
     resetMatches();
+    setIdentityEditorOpen(false);
+    setIdentitySaving(false);
   };
 
   const requireEmailForPlans = () => {
@@ -1198,6 +1559,117 @@ export function ConciergeChatPage() {
   };
 
   const snapshotToDisplay = snapshot ?? persistedSnapshot;
+
+  const snapshotIdentityDefaults = useMemo(() => {
+    const payload = (snapshotToDisplay ?? null) as SnapshotPayload | null;
+    const valuesMap = payload?.valuesMap ?? null;
+    const identity = payload?.identity ?? null;
+
+    const valuesPronouns =
+      typeof valuesMap?.pronouns === 'string' ? valuesMap.pronouns.trim() : '';
+    const identityPronouns =
+      typeof identity?.pronouns === 'string' ? identity.pronouns.trim() : '';
+
+    return {
+      pronouns: identityPronouns || valuesPronouns,
+      genderIdentities: normalizeIdentityArray(
+        identity?.genderIdentities ?? valuesMap?.gender_identities ?? [],
+      ),
+      sexualOrientations: normalizeIdentityArray(
+        identity?.sexualOrientations ?? valuesMap?.orientation ?? [],
+      ),
+      relationshipStyles: normalizeIdentityArray(
+        identity?.relationshipStyles ?? valuesMap?.relationship_styles ?? [],
+      ),
+    };
+  }, [snapshotToDisplay]);
+
+  const identityInitialValues = useMemo(() => {
+    const draftPronouns = (draft.basics.pronouns ?? '').trim();
+    const genderDraft = normalizeIdentityArray(draft.basics.genderIdentities ?? []);
+    const orientationDraft = normalizeIdentityArray(draft.basics.sexualOrientations ?? []);
+    const relationshipDraft = normalizeIdentityArray(draft.basics.relationshipStyles ?? []);
+
+    return {
+      pronouns: draftPronouns || snapshotIdentityDefaults.pronouns,
+      genderIdentities:
+        genderDraft.length ? genderDraft : snapshotIdentityDefaults.genderIdentities,
+      sexualOrientations:
+        orientationDraft.length ? orientationDraft : snapshotIdentityDefaults.sexualOrientations,
+      relationshipStyles:
+        relationshipDraft.length ? relationshipDraft : snapshotIdentityDefaults.relationshipStyles,
+    };
+  }, [
+    draft.basics.pronouns,
+    draft.basics.genderIdentities,
+    draft.basics.sexualOrientations,
+    draft.basics.relationshipStyles,
+    snapshotIdentityDefaults,
+  ]);
+
+  const openIdentityEditor = () => {
+    if (!activeEmail) {
+      setNotice('Add your email above so we can save updates.');
+      return;
+    }
+    setIdentityEditorOpen(true);
+    setError(null);
+  };
+
+  const handleIdentitySave = async ({
+    pronouns,
+    genderIdentities,
+    sexualOrientations,
+    relationshipStyles,
+  }: {
+    pronouns: string | null;
+    genderIdentities: string[];
+    sexualOrientations: string[];
+    relationshipStyles: string[];
+  }) => {
+    const email = activeEmail;
+    if (!email) {
+      setNotice('Add your email above so we can save updates.');
+      return;
+    }
+    const normalized = {
+      pronouns: pronouns && pronouns.trim().length ? pronouns.trim() : null,
+      genderIdentities: normalizeIdentityArray(genderIdentities),
+      sexualOrientations: normalizeIdentityArray(sexualOrientations),
+      relationshipStyles: normalizeIdentityArray(relationshipStyles),
+    };
+    if (
+      !normalized.genderIdentities.length ||
+      !normalized.sexualOrientations.length ||
+      !normalized.relationshipStyles.length
+    ) {
+      setError('Add at least one option to save your identity details.');
+      return;
+    }
+    setIdentitySaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updatedSnapshot = (await updateConciergeSnapshotIdentity(email, normalized)) as Snapshot;
+      setSnapshot(updatedSnapshot);
+      setPersistedSnapshot(updatedSnapshot);
+      setSnapshotUpdatedAt(new Date().toISOString());
+      updateDraft('basics', {
+        pronouns: normalized.pronouns ?? undefined,
+        genderIdentities: normalized.genderIdentities,
+        sexualOrientations: normalized.sexualOrientations,
+        relationshipStyles: normalized.relationshipStyles,
+      });
+      await saveDraft({ background: true });
+      setNotice('Identity updated.');
+      setIdentityEditorOpen(false);
+    } catch (err) {
+      console.error('identity update error:', err);
+      setError('Could not update identity. Please try again.');
+    } finally {
+      setIdentitySaving(false);
+    }
+  };
 
   const begin = async () => {
     const email = activeEmail;
@@ -1500,12 +1972,32 @@ export function ConciergeChatPage() {
         )}
 
         {snapshotToDisplay || snapshotLoading ? (
-          <SnapshotPreview
-            snapshot={(snapshotToDisplay ?? {}) as Snapshot}
-            updatedAt={snapshotUpdatedAt}
-            loading={snapshotLoading}
-          />
+          <>
+            <SnapshotPreview
+              snapshot={(snapshotToDisplay ?? {}) as Snapshot}
+              updatedAt={snapshotUpdatedAt}
+              loading={snapshotLoading}
+              onEditIdentity={openIdentityEditor}
+              identityEditing={identitySaving}
+            />
+            {identityEditorOpen ? (
+              <IdentityEditor
+                initialPronouns={identityInitialValues.pronouns}
+                initialGenderIdentities={identityInitialValues.genderIdentities}
+                initialSexualOrientations={identityInitialValues.sexualOrientations}
+                initialRelationshipStyles={identityInitialValues.relationshipStyles}
+                onSave={handleIdentitySave}
+                onCancel={() => {
+                  if (!identitySaving) {
+                    setIdentityEditorOpen(false);
+                  }
+                }}
+                saving={identitySaving}
+              />
+            ) : null}
+          </>
         ) : null}
+
 
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -2022,4 +2514,5 @@ export function ConciergeChatPage() {
     </div>
   );
 }
+
 

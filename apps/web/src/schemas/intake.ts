@@ -77,12 +77,27 @@ const basicsDraftSchema = z
       .optional(),
     pronouns: z.string().trim().max(64, "Pronouns must be 64 characters or fewer").optional(),
     relationshipIntent: relationshipIntentSchema.optional(),
+    genderIdentities: z.array(z.string().trim().min(1)).max(10).optional(),
+    sexualOrientations: z.array(z.string().trim().min(1)).max(10).optional(),
+    relationshipStyles: z.array(z.string().trim().min(1)).max(10).optional(),
   })
   .strict();
 
 const basicsSubmitSchema = basicsDraftSchema.extend({
   displayName: z.string().trim().min(1, "Display name is required"),
   relationshipIntent: relationshipIntentSchema,
+  genderIdentities: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one gender identity")
+    .max(10),
+  sexualOrientations: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one orientation")
+    .max(10),
+  relationshipStyles: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one relationship style")
+    .max(10),
 });
 
 const locationDraftSchema = z
@@ -206,6 +221,9 @@ export function createEmptyDraft(): IntakeDraft {
       birthdate: undefined,
       pronouns: undefined,
       relationshipIntent: undefined,
+      genderIdentities: [],
+      sexualOrientations: [],
+      relationshipStyles: [],
     },
     location: {
       city: undefined,

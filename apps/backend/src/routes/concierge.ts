@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
 import { randomUUID } from "crypto";
 import { prisma } from "../db/prisma";
@@ -46,6 +47,43 @@ const asString = (value: unknown): string | null => {
   return trimmed.length ? trimmed : null;
 };
 
+const normalizeStringArray = (value: unknown): string[] => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const unique = new Map<string, string>();
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (unique.has(key)) continue;
+    unique.set(key, trimmed);
+    if (unique.size >= 10) {
+      break;
+    }
+  }
+  return Array.from(unique.values());
+};
+
+const identityArraySchema = z
+  .array(z.string().trim().min(1))
+  .min(1)
+  .max(10);
+
+const conciergeSnapshotUpdateSchema = z
+  .object({
+    email: z.string().trim().min(1).email(),
+    identity: z
+      .object({
+        pronouns: z.string().trim().max(64).optional().nullable(),
+        genderIdentities: identityArraySchema,
+        sexualOrientations: identityArraySchema,
+        relationshipStyles: identityArraySchema,
+      })
+      .strict(),
+  })
+  .strict();
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
 
 router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
@@ -196,6 +234,77 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
   }
 });
 
+router.post("/snapshot/update", validate(conciergeSnapshotUpdateSchema), async (req, res) => {
+  try {
+    const { email, identity } = req.body as {
+      email: string;
+      identity: {
+        pronouns?: string | null;
+        genderIdentities: string[];
+        sexualOrientations: string[];
+        relationshipStyles: string[];
+      };
+    };
+
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+      return res.status(400).json({ ok: false, error: "invalid_email" });
+    }
+
+    const record = await prisma.conciergeSnapshot.findUnique({ where: { email: normalizedEmail } });
+    if (!record) {
+      return res.status(404).json({ ok: false, error: "not_found" });
+    }
+
+    const sanitizedIdentity = {
+      pronouns:
+        typeof identity.pronouns === 'string' && identity.pronouns.trim().length
+          ? identity.pronouns.trim()
+          : null,
+      genderIdentities: normalizeStringArray(identity.genderIdentities),
+      sexualOrientations: normalizeStringArray(identity.sexualOrientations),
+      relationshipStyles: normalizeStringArray(identity.relationshipStyles),
+    };
+
+    if (
+      !sanitizedIdentity.genderIdentities.length ||
+      !sanitizedIdentity.sexualOrientations.length ||
+      !sanitizedIdentity.relationshipStyles.length
+    ) {
+      return res.status(400).json({ ok: false, error: "invalid_identity" });
+    }
+
+    const currentSnapshot = (record.snapshot ?? {}) as Record<string, any>;
+    const currentValuesMap = asObject(currentSnapshot.valuesMap) ?? {};
+    const nextSnapshot = {
+      ...currentSnapshot,
+      identity: sanitizedIdentity,
+      valuesMap: {
+        ...currentValuesMap,
+        pronouns: sanitizedIdentity.pronouns,
+        gender_identities: sanitizedIdentity.genderIdentities,
+        orientation: sanitizedIdentity.sexualOrientations,
+        relationship_styles: sanitizedIdentity.relationshipStyles,
+      },
+    };
+
+    const nextData = asObject(record.data) ?? {};
+    nextData.identity = sanitizedIdentity;
+
+    await prisma.conciergeSnapshot.update({
+      where: { email: normalizedEmail },
+      data: {
+        snapshot: nextSnapshot,
+        data: nextData,
+      },
+    });
+
+    res.json({ ok: true, snapshot: nextSnapshot });
+  } catch (err: any) {
+    console.error("concierge snapshot update error:", err?.message || err);
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
 router.post("/intake/previous", async (req, res) => {
   try {
     const { email: rawEmail } = req.body ?? {};
@@ -251,4 +360,3 @@ router.post("/intake/previous", async (req, res) => {
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
 });
-
