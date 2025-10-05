@@ -76,12 +76,27 @@ const basicsDraftSchema = z
       .regex(/\d{4}-\d{2}-\d{2}/, "Use the YYYY-MM-DD format")
       .optional(),
     pronouns: z.string().trim().max(64, "Pronouns must be 64 characters or fewer").optional(),
+    genderIdentities: z.array(z.string().trim().min(1)).max(10).optional(),
+    sexualOrientations: z.array(z.string().trim().min(1)).max(10).optional(),
+    relationshipStyles: z.array(z.string().trim().min(1)).max(10).optional(),
     relationshipIntent: relationshipIntentSchema.optional(),
   })
   .strict();
 
 const basicsSubmitSchema = basicsDraftSchema.extend({
   displayName: z.string().trim().min(1, "Display name is required"),
+  genderIdentities: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one gender identity")
+    .max(10),
+  sexualOrientations: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one orientation")
+    .max(10),
+  relationshipStyles: z
+    .array(z.string().trim().min(1))
+    .min(1, "Select at least one relationship style")
+    .max(10),
   relationshipIntent: relationshipIntentSchema,
 });
 

@@ -18,6 +18,9 @@ export const intakeWizardDraftSchema = z.object({
     displayName: z.string().min(1, "Name is required"),
     birthdate: z.string().optional(),
     pronouns: z.string().optional(),
+    genderIdentities: z.array(z.string()).default([]),
+    sexualOrientations: z.array(z.string()).default([]),
+    relationshipStyles: z.array(z.string()).default([]),
     relationshipIntent: z.enum(["long_term", "casual", "exploring", ""], {
       invalid_type_error: "Choose one",
     }),
