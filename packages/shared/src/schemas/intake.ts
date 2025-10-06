@@ -10,14 +10,17 @@ export const conciergeIntakeStartSchema = z
 
 export const conciergeIntakeDirectiveSchema = z.enum(["skip", "refine", "date_idea"]);
 
-export const conciergeIntakeReplySchema = z
+const conciergeIntakeReplyBaseSchema = z
   .object({
     sessionId: z.string().uuid(),
     text: z.string().trim().min(1).max(2000).optional(),
     directive: conciergeIntakeDirectiveSchema.optional(),
     context: z.string().trim().min(1).max(400).optional(),
   })
-  .superRefine((value, ctx) => {
+  .strict();
+
+export const conciergeIntakeReplySchema = conciergeIntakeReplyBaseSchema.superRefine(
+  (value, ctx) => {
     if (!value.text && !value.directive) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -32,8 +35,8 @@ export const conciergeIntakeReplySchema = z
         path: ["context"],
       });
     }
-  })
-  .strict();
+  },
+);
 
 export const conciergeIntakeCompleteSchema = z
   .object({
