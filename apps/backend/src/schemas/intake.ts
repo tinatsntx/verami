@@ -88,15 +88,18 @@ const basicsSubmitSchema = basicsDraftSchema.extend({
   genderIdentities: z
     .array(z.string().trim().min(1))
     .min(1, "Select at least one gender identity")
-    .max(10),
+    .max(10)
+    .optional(),
   sexualOrientations: z
     .array(z.string().trim().min(1))
     .min(1, "Select at least one orientation")
-    .max(10),
+    .max(10)
+    .optional(),
   relationshipStyles: z
     .array(z.string().trim().min(1))
     .min(1, "Select at least one relationship style")
-    .max(10),
+    .max(10)
+    .optional(),
   relationshipIntent: relationshipIntentSchema,
 });
 

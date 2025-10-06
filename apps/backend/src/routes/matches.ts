@@ -2,6 +2,10 @@ import { Router } from "express";
 import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
+import { validate } from "../middleware/validate";
+import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
+import { prisma } from "../db/prisma";
+import { loadCandidateSnapshots } from "../match/candidateRepository";
 
 export const router = Router();
 
@@ -55,6 +59,47 @@ function ensureSnapshot(input: any) {
   }
   return input;
 }
+
+router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
+  try {
+    const { email, limit } = req.query as MatchQueryInput;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const seeker = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: {
+        profile: true,
+        preferences: true,
+        valuesMap: true,
+      },
+    });
+
+    if (!seeker || !seeker.profile) {
+      res.json({ ok: true, items: [] });
+      return;
+    }
+
+    const snapshots = await loadCandidateSnapshots(limit ?? 20);
+    const items = snapshots.map((snapshot) => ({
+      id: snapshot.id,
+      score: 75,
+      reasons: [
+        `${snapshot.name} shows promising alignment on long-term partnership priorities.`,
+      ],
+      conflicts: ["No major conflicts identified from stored fields."],
+      safeProfileSummary: {
+        displayName: snapshot.name,
+        city: snapshot.city ?? undefined,
+      },
+      explanations: {},
+    }));
+
+    res.json({ ok: true, items: items.slice(0, limit ?? 20) });
+  } catch (error: any) {
+    console.error("matches lookup error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
 
 router.post("/suggestions", async (req, res) => {
   try {

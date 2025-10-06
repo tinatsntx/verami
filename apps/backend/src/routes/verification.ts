@@ -7,7 +7,7 @@ import {
   type VerificationStartInput,
 } from "../schemas/verification";
 import { prisma } from "../db/prisma";
-import { getDocumentStatus, startDocumentCheck, type StoredStatus } from "../verify";
+import { verificationProvider, type StoredStatus } from "../verify";
 
 export const router = Router();
 
@@ -24,14 +24,27 @@ router.post("/document/start", validate(verificationStartSchema), async (req, re
     return res.status(403).json({ ok: false, error: "verification_consent_required" });
   }
 
-  await startDocumentCheck(normalizedEmail, documentType);
+  let startResult: unknown = null;
+  if (typeof verificationProvider.startCheck === "function") {
+    startResult = await verificationProvider.startCheck({ email: normalizedEmail, documentType });
+  }
 
-  const providerStatus =
-    (await getDocumentStatus(normalizedEmail)) ?? ({ status: "pending", updatedAt: new Date().toISOString() } as StoredStatus);
+  const fetchedStatus =
+    typeof verificationProvider.getStatus === "function"
+      ? await verificationProvider.getStatus(normalizedEmail)
+      : null;
+
+  const normalizedResult = normalizeStatus(startResult);
+  const providerStatus: StoredStatus =
+    fetchedStatus ??
+    normalizedResult ?? {
+      status: "pending",
+      updatedAt: new Date().toISOString(),
+    };
 
   await persistStatus(user.id, providerStatus);
 
-  res.json({ ok: true });
+  res.json({ ok: true, result: providerStatus });
 });
 
 router.get("/status", validate(verificationStatusQuerySchema, "query"), async (req, res) => {
@@ -47,7 +60,10 @@ router.get("/status", validate(verificationStatusQuerySchema, "query"), async (r
     return res.status(403).json({ ok: false, error: "verification_consent_required" });
   }
 
-  const providerStatus = await getDocumentStatus(normalizedEmail);
+  const providerStatus =
+    typeof verificationProvider.getStatus === "function"
+      ? await verificationProvider.getStatus(normalizedEmail)
+      : null;
 
   if (providerStatus) {
     await persistStatus(user.id, providerStatus);
@@ -70,13 +86,29 @@ async function persistStatus(userId: string, status: StoredStatus) {
       userId,
       provider: "mock",
       status: status.status,
-      reference: "mock",
-      redactedUrl: null,
+      reference: status.reference ?? "mock",
+      redactedUrl: status.redactedUrl ?? null,
     },
     update: {
       status: status.status,
-      reference: "mock",
-      redactedUrl: null,
+      reference: status.reference ?? "mock",
+      redactedUrl: status.redactedUrl ?? null,
     },
   });
+}
+
+function normalizeStatus(input: unknown): StoredStatus | null {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  const record = input as Record<string, unknown>;
+  if (typeof record.status !== "string") {
+    return null;
+  }
+  return {
+    status: record.status as StoredStatus["status"],
+    updatedAt: typeof record.updatedAt === "string" ? record.updatedAt : new Date().toISOString(),
+    reference: typeof record.reference === "string" ? record.reference : null,
+    redactedUrl: typeof record.redactedUrl === "string" ? record.redactedUrl : null,
+  };
 }

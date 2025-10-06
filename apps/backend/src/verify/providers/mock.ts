@@ -4,6 +4,8 @@ type StoredStatus = {
   status: "pending" | "verified" | "failed";
   redaction?: { docType: boolean; number: boolean };
   updatedAt: string;
+  reference?: string | null;
+  redactedUrl?: string | null;
 };
 
 type StartResult = { ok: true; started: true };
@@ -29,6 +31,8 @@ const mockProvider: Provider = {
       status: "verified",
       redaction: { docType: true, number: true },
       updatedAt: new Date().toISOString(),
+      reference: "mock-ref",
+      redactedUrl: "https://example.com/redacted",
     };
     statuses.set(key, verified);
 

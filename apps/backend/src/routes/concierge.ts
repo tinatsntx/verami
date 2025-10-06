@@ -13,8 +13,8 @@ import {
   type ConciergeIntakeReplyInput,
   type ConciergeIntakeCompleteInput,
   type ConciergeIntakeDirective,
+  intakeWizardDraftSchema,
 } from "@duet/shared";
-
 export const router = Router();
 
 type Session = {
@@ -26,6 +26,14 @@ type Session = {
   highlights: string[];
 };
 const SESSIONS = new Map<string, Session>();
+const conciergeDrafts = new Map<string, { draft: any; updatedAt: string }>();
+
+const conciergeDraftSaveSchema = z
+  .object({
+    email: z.string().trim().email().max(254),
+    draft: intakeWizardDraftSchema,
+  })
+  .strict();
 
 const generateSessionId = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -173,6 +181,29 @@ const conciergeSnapshotUpdateSchema = z
   })
   .strict();
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
+
+router.get("/intake/draft", validate(conciergeIntakeLookupSchema, "query"), (req, res) => {
+  const { email } = req.query as { email: string };
+  const normalized = email.trim().toLowerCase();
+  const record = conciergeDrafts.get(normalized);
+
+  res.json({
+    ok: true,
+    draft: record?.draft ?? null,
+    updatedAt: record?.updatedAt ?? null,
+  });
+});
+
+router.post("/intake/draft", validate(conciergeDraftSaveSchema), (req, res) => {
+  const { email, draft } = req.body as { email: string; draft: unknown };
+  const normalized = email.trim().toLowerCase();
+  const storedDraft = JSON.parse(JSON.stringify(draft));
+  const updatedAt = new Date().toISOString();
+
+  conciergeDrafts.set(normalized, { draft: storedDraft, updatedAt });
+
+  res.json({ ok: true, updatedAt });
+});
 
 router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
