@@ -134,6 +134,62 @@ export async function conciergeChat(
   return content?.length ? content : replyFallback;
 }
 
+export async function extractSnapshotFromTranscript(transcript: string) {
+  if (shouldUseStub) {
+    return {
+      valuesMap: {
+        intent: null,
+        dealbreakers: [],
+        distance_km: 30,
+        age_range: { min: null, max: null },
+        lifestyle: { smoking: null, drinking: null },
+        family: { wants_kids: null },
+        faith_values_edge: null,
+        availability: [],
+        budget: null,
+        safety_prefs: [],
+      },
+      preferences: { must_haves: [], nice_to_haves: [] },
+      notes: transcript.slice(-400),
+    };
+  }
+
+  const schema = `{
+    "valuesMap": {
+      "intent": "casual|long_term|exploring|null",
+      "dealbreakers": [string],
+      "distance_km": number|null,
+      "age_range": {"min": number|null, "max": number|null},
+      "lifestyle": {"smoking": "yes|no|sometimes|null", "drinking": "yes|no|sometimes|null"},
+      "family": {"wants_kids": "yes|no|open|null"},
+      "faith_values_edge": string|null,
+      "availability": [string],
+      "budget": "$|$$|$$$|$$$$|null",
+      "safety_prefs": [string]
+    },
+    "preferences": {"must_haves": [string], "nice_to_haves": [string]},
+    "notes": string
+  }`;
+
+  const resp = await openai.chat.completions.create({
+    model: MODEL,
+    temperature: 0,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You extract a concise, normalized snapshot from a user/assistant transcript. " +
+          "Output VALID JSON ONLY. If unknown, use null or [].",
+      },
+      { role: "user", content: `TRANSCRIPT:\n${transcript}\n\nSCHEMA:\n${schema}` },
+    ],
+  });
+
+  const text = resp.choices[0]?.message?.content?.trim() ?? "{}";
+  const parsed = parseJsonOr(text, { raw: text });
+  return parsed;
+}
+
 export async function firstMessageOpeners(youName: string, themName: string, brief: string) {
   const fallback = buildFallbackOpeners(themName);
   if (shouldUseStub) {
@@ -212,5 +268,34 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
     };
   } catch {
     return fallback;
+  }
+}
+
+export async function whyThisCouldWork(you: any, them: any) {
+  const briefFallback = fallbackBrief(them?.name || "your match");
+  if (shouldUseStub) {
+    return briefFallback;
+  }
+  const sys = {
+    role: "system" as const,
+    content:
+      "You are Duet Matchmaker. Write a concise, warm 'Why This Could Work' (70-100 words) " +
+      "focused on shared values and practical compatibility (distance, availability, lifestyle). Avoid sensitive traits. " +
+      "End with one specific next-step suggestion.",
+  };
+  const user = {
+    role: "user" as const,
+    content: `YOU:\n${JSON.stringify(you)}\n\nCANDIDATE:\n${JSON.stringify(them)}\n\nRespond with one paragraph.`,
+  };
+  try {
+    const resp = await openai.chat.completions.create({
+      model: MODEL,
+      temperature: 0.5,
+      messages: [sys, user],
+    });
+    const content = resp.choices[0]?.message?.content?.trim();
+    return content?.length ? content : briefFallback;
+  } catch {
+    return briefFallback;
   }
 }
