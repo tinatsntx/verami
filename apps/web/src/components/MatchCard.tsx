@@ -67,16 +67,7 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
       setMessagesLoading(false);
       previousMatchIdRef.current = nextMatchId;
     }
-  }, [
-    item.id,
-    item.chat?.matchId,
-    item.chat?.youConfirmed,
-    item.chat?.themConfirmed,
-    item.chat?.canChat,
-    item.chat?.chatOpenedAt,
-    item.chat?.lastMessage?.body,
-    item.chat?.lastMessage?.createdAt,
-  ]);
+  }, [item.id, item.chat]);
 
   useEffect(() => {
     if (!chat?.matchId || !chat.canChat) {
