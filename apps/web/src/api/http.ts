@@ -1,4 +1,20 @@
-const API = import.meta.env.VITE_API_BASE_URL ?? "";
+const resolvedBaseUrl = (() => {
+  const configured = import.meta.env.VITE_API_BASE_URL;
+  if (typeof configured === "string" && configured.trim().length) {
+    return configured.trim();
+  }
+
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (host === "verami.app" || host === "www.verami.app") {
+      return "https://api.verami.app";
+    }
+  }
+
+  return "";
+})();
+
+const API = resolvedBaseUrl;
 
 export class HttpError extends Error {
   readonly response: Response;
