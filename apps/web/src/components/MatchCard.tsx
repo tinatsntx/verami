@@ -82,14 +82,15 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
     fetchMatchChatMessages(viewerEmail, chat.matchId)
       .then((response) => {
         if (cancelled) return;
-        const latest = response.messages.at(-1) ?? null;
+        const list = response.messages;
+        const last = list.length ? list[list.length - 1] : null;
         setChat({
           ...response.chat,
-          lastMessage: latest
-            ? { body: latest.body, senderId: latest.senderId, createdAt: latest.createdAt }
+          lastMessage: last
+            ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt }
             : null,
         });
-        setMessages(response.messages);
+        setMessages(list);
         setMessagesLoaded(true);
       })
       .catch((error) => {

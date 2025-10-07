@@ -2020,17 +2020,19 @@ export function ConciergeChatPage() {
       try {
         const response = await fetchMatchChatMessages(email, chat.matchId);
         setChatMessagesById((prev) => ({ ...prev, [suggestion.id]: response.messages }));
-        const latestFromResponse = response.chat.lastMessage
+        const lastMessage = response.chat.lastMessage
           ? response.chat.lastMessage
           : (() => {
-              const last = response.messages.at(-1);
+              const list = response.messages;
+              if (!list.length) return null;
+              const last = list[list.length - 1];
               return last
                 ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt }
                 : null;
             })();
         setSuggestionChat(suggestion.id, () => ({
           ...response.chat,
-          lastMessage: latestFromResponse,
+          lastMessage,
         }));
         setChatLoadedById((prev) => ({ ...prev, [suggestion.id]: true }));
       } catch (err) {
