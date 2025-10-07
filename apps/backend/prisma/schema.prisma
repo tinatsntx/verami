@@ -26,6 +26,7 @@ model User {
   profileEmbedding        ProfileEmbedding?
   matchesInitiated        Match[]      @relation("MatchA")
   matchesReceived         Match[]      @relation("MatchB")
+  matchMessagesSent       MatchMessage[] @relation("MatchMessageSender")
   reportsFiled            Report[]     @relation("ReportReporter")
   reportsReceived         Report[]     @relation("ReportReported")
   feedbackAuthored        Feedback[]   @relation("FeedbackAuthor")
@@ -195,7 +196,7 @@ model MatchMessage {
   createdAt DateTime @default(now()) @map("created_at")
 
   match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  sender User  @relation("MatchMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([matchId], map: "match_messages_match_id_idx")
   @@map("match_messages")
