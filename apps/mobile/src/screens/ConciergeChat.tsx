@@ -405,21 +405,6 @@ export default function ConciergeChat() {
               >
                 <Text style={{ color:"#4338ca", fontWeight:"600" }}>Ask differently</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => openQuickAction("date_idea")}
-                disabled={busy}
-                style={{
-                  backgroundColor:"#ecfdf5",
-                  paddingVertical:8,
-                  paddingHorizontal:12,
-                  borderRadius:999,
-                  borderWidth:1,
-                  borderColor:"#a7f3d0",
-                  opacity: busy ? 0.6 : 1,
-                }}
-              >
-                <Text style={{ color:"#047857", fontWeight:"600" }}>Spark a date idea</Text>
-              </TouchableOpacity>
             </View>
 
             {quickAction ? (

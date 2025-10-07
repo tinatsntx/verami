@@ -1074,6 +1074,7 @@ export function ConciergeChatPage() {
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
+  const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
   const [plans, setPlans] = useState<PlanEvent[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -1103,6 +1104,7 @@ export function ConciergeChatPage() {
     setMatchesError(null);
     setOpenersLoadingId(null);
     setIntroLoadingId(null);
+    setDateIdeaLoadingId(null);
   }, []);
 
   const refreshPlansForEmail = useCallback(async (emailValue?: string | null) => {
@@ -1903,22 +1905,48 @@ export function ConciergeChatPage() {
     }
   };
 
-  const handleIntroDraft = async (suggestion: MatchSuggestion) => {
+  const loadIntroDraftForSuggestion = async (
+    suggestion: MatchSuggestion,
+    setLoadingId: (value: string | null) => void,
+    options?: { force?: boolean; errorMessage?: string },
+  ) => {
+    if (!options?.force) {
+      const existing = introDraftsById[suggestion.id];
+      if (existing) {
+        return existing;
+      }
+    }
     const yourName = name.trim() || 'You';
-    setIntroLoadingId(suggestion.id);
+    setLoadingId(suggestion.id);
     setMatchesError(null);
     try {
       const draftResult = await fetchIntroDraft(yourName, suggestion.name, suggestion.brief);
       setIntroDraftsById((prev) => ({ ...prev, [suggestion.id]: draftResult }));
+      return draftResult;
     } catch (err) {
       const message =
         err instanceof HttpError
           ? `Request failed (${err.response.status}).`
-          : 'Could not draft an intro right now.';
+          : options?.errorMessage ?? 'Could not draft an intro right now.';
       setMatchesError(message);
+      return null;
     } finally {
-      setIntroLoadingId(null);
+      setLoadingId(null);
     }
+  };
+
+  const handleDateIdea = async (suggestion: MatchSuggestion) => {
+    await loadIntroDraftForSuggestion(suggestion, setDateIdeaLoadingId, {
+      force: true,
+      errorMessage: 'Could not suggest a date idea right now.',
+    });
+  };
+
+  const handleIntroDraft = async (suggestion: MatchSuggestion) => {
+    await loadIntroDraftForSuggestion(suggestion, setIntroLoadingId, {
+      force: true,
+      errorMessage: 'Could not draft an intro right now.',
+    });
   };
 
   const canCheckProfile = Boolean(normalizeEmail(emailInput) ?? wizardEmail);
@@ -2054,14 +2082,6 @@ export function ConciergeChatPage() {
                       disabled={busy}
                     >
                       Ask differently
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-600 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      onClick={() => openQuickAction('date_idea')}
-                      disabled={busy}
-                    >
-                      Spark a date idea
                     </button>
                   </div>
                   {quickAction ? (
@@ -2577,6 +2597,19 @@ export function ConciergeChatPage() {
                 {suggestions.map((suggestion) => {
                   const openers = openersById[suggestion.id] ?? [];
                   const intro = introDraftsById[suggestion.id];
+                  const hasIntro = Boolean(intro);
+                  const dateIdeaTiming = intro
+                    ? [intro.plan.day, intro.plan.window]
+                        .map((value) => (value ?? '').toString().trim())
+                        .filter((value) => value.length > 0)
+                        .join(' • ') || 'Timing TBD'
+                    : '';
+                  const dateIdeaDetails = intro
+                    ? [intro.plan.vibe, intro.plan.area]
+                        .map((value) => (value ?? '').toString().trim())
+                        .filter((value) => value.length > 0)
+                        .join(' • ') || 'Details coming soon'
+                    : '';
                   const distance =
                     formatDistance(suggestion.distance_km) ?? `${suggestion.distance_km} km away`;
                   return (
@@ -2612,11 +2645,35 @@ export function ConciergeChatPage() {
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-                          onClick={() => handleIntroDraft(suggestion)}
-                          disabled={matchesBusy || introLoadingId === suggestion.id}
+                          className="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleDateIdea(suggestion)}
+                          disabled={
+                            matchesBusy ||
+                            dateIdeaLoadingId === suggestion.id ||
+                            introLoadingId === suggestion.id
+                          }
                         >
-                          {introLoadingId === suggestion.id ? 'Drafting...' : 'Draft Intro'}
+                          {dateIdeaLoadingId === suggestion.id
+                            ? 'Finding idea...'
+                            : hasIntro
+                            ? 'Refresh Date Idea'
+                            : 'Spark Date Idea'}
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => handleIntroDraft(suggestion)}
+                          disabled={
+                            matchesBusy ||
+                            introLoadingId === suggestion.id ||
+                            dateIdeaLoadingId === suggestion.id
+                          }
+                        >
+                          {introLoadingId === suggestion.id
+                            ? 'Drafting...'
+                            : hasIntro
+                            ? 'Refresh Intro Draft'
+                            : 'Draft Intro'}
                         </button>
                       </div>
                       {openers.length ? (
@@ -2639,13 +2696,14 @@ export function ConciergeChatPage() {
                       {intro ? (
                         <div className="space-y-2">
                           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                            Intro Plan
+                            Date Idea & Intro
                           </p>
                           <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                            <p className="font-medium text-slate-800">Opener: {intro.opener}</p>
-                            <p className="mt-1 text-slate-600">
-                              Plan: {intro.plan.day} - {intro.plan.window} - {intro.plan.vibe} -{' '}
-                              {intro.plan.area}
+                            <p className="font-medium text-slate-800">Date idea</p>
+                            <p className="mt-1 text-slate-600">{dateIdeaTiming}</p>
+                            <p className="text-sm text-slate-600">{dateIdeaDetails}</p>
+                            <p className="mt-2 text-sm text-slate-600">
+                              Suggested opener: {intro.opener}
                             </p>
                           </div>
                         </div>
@@ -2661,5 +2719,3 @@ export function ConciergeChatPage() {
     </div>
   );
 }
-
-
