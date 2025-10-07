@@ -12,3 +12,4 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     </BrowserRouter>
   </React.StrictMode>,
 );
+import 'core-js/es/object/assign';
