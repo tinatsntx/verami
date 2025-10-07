@@ -1296,17 +1296,6 @@ export function ConciergeChatPage() {
     refreshPlansForEmail(activeEmail);
   }, [activeEmail, refreshPlansForEmail]);
 
-  useEffect(() => {
-    if (!activeEmail) {
-      return;
-    }
-    suggestions.forEach((suggestion) => {
-      if (suggestion.chat?.canChat && !chatLoadedById[suggestion.id]) {
-        void loadChatMessages(suggestion);
-      }
-    });
-  }, [activeEmail, suggestions, chatLoadedById, loadChatMessages]);
-
   const checkSavedProfile = async () => {
     const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
     if (!targetEmail) {
@@ -2047,6 +2036,17 @@ export function ConciergeChatPage() {
     },
     [chatLoadedById, ensureChatEmail, setSuggestionChat],
   );
+
+  useEffect(() => {
+    if (!activeEmail) {
+      return;
+    }
+    suggestions.forEach((suggestion) => {
+      if (suggestion.chat?.canChat && !chatLoadedById[suggestion.id]) {
+        void loadChatMessages(suggestion);
+      }
+    });
+  }, [activeEmail, suggestions, chatLoadedById, loadChatMessages]);
 
   const handleChatConsent = useCallback(
     async (suggestion: MatchSuggestion, confirm = true) => {
