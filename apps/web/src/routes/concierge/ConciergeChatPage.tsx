@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 
 import {
   completeConciergeIntake,
@@ -1109,6 +1109,7 @@ export function ConciergeChatPage() {
 
   const preloadedEmailRef = useRef<string | null>(null);
   const plansEmailRef = useRef<string | null>(null);
+  const emailEditedRef = useRef(false);
   const resetMatches = useCallback(() => {
     setSuggestions([]);
     setOpenersById({});
@@ -1287,14 +1288,29 @@ export function ConciergeChatPage() {
     if (preloadedEmailRef.current === activeEmail) {
       return;
     }
+    if (emailEditedRef.current && activeEmail !== wizardEmail) {
+      return;
+    }
     loadSnapshotForEmail(activeEmail).catch((err) => {
       console.error('load concierge snapshot error:', err);
     });
-  }, [activeEmail, sessionId, loadSnapshotForEmail]);
+  }, [activeEmail, sessionId, wizardEmail, loadSnapshotForEmail]);
 
   useEffect(() => {
+    if (!activeEmail) {
+      return;
+    }
+    if (emailEditedRef.current && activeEmail !== wizardEmail) {
+      return;
+    }
     refreshPlansForEmail(activeEmail);
-  }, [activeEmail, refreshPlansForEmail]);
+  }, [activeEmail, wizardEmail, refreshPlansForEmail]);
+
+  const handleEmailInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const nextValue = event.target.value;
+    emailEditedRef.current = nextValue.trim().length === 0 ? false : true;
+    setEmailInput(nextValue);
+  }, []);
 
   const checkSavedProfile = async () => {
     const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
@@ -2162,7 +2178,7 @@ export function ConciergeChatPage() {
                 className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
                 placeholder="email@example.com"
                 value={emailInput}
-                onChange={(event) => setEmailInput(event.target.value)}
+                onChange={handleEmailInputChange}
                 disabled={snapshotLoading || busy}
                 autoComplete="email"
               />
