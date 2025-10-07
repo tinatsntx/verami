@@ -10,11 +10,16 @@ import {
 
 import { HttpError } from '../../api/http';
 import {
+  confirmMatchChat,
   fetchIntroDraft,
+  fetchMatchChatMessages,
   fetchMatchOpeners,
   fetchMatchSuggestions,
   type IntroDraft,
+  type MatchChatMessage,
+  type MatchChatState,
   type MatchSuggestion,
+  sendMatchChatMessage,
 } from '../../api/matches';
 import {
   cancelPlan,
@@ -1075,6 +1080,13 @@ export function ConciergeChatPage() {
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
+  const [chatMessagesById, setChatMessagesById] = useState<Record<string, MatchChatMessage[]>>({});
+  const [chatLoadedById, setChatLoadedById] = useState<Record<string, boolean>>({});
+  const [chatInputById, setChatInputById] = useState<Record<string, string>>({});
+  const [chatLoadingId, setChatLoadingId] = useState<string | null>(null);
+  const [chatBusyId, setChatBusyId] = useState<string | null>(null);
+  const [chatSendBusyId, setChatSendBusyId] = useState<string | null>(null);
+  const [chatErrorById, setChatErrorById] = useState<Record<string, string | null>>({});
   const [plans, setPlans] = useState<PlanEvent[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -1105,7 +1117,28 @@ export function ConciergeChatPage() {
     setOpenersLoadingId(null);
     setIntroLoadingId(null);
     setDateIdeaLoadingId(null);
+    setChatMessagesById({});
+    setChatLoadedById({});
+    setChatInputById({});
+    setChatErrorById({});
+    setChatLoadingId(null);
+    setChatBusyId(null);
+    setChatSendBusyId(null);
   }, []);
+
+  const setSuggestionChat = useCallback(
+    (
+      suggestionId: string,
+      builder: (previous: MatchChatState | null) => MatchChatState | null,
+    ) => {
+      setSuggestions((prev) =>
+        prev.map((item) =>
+          item.id === suggestionId ? { ...item, chat: builder(item.chat ?? null) } : item,
+        ),
+      );
+    },
+    [],
+  );
 
   const refreshPlansForEmail = useCallback(async (emailValue?: string | null) => {
     const normalized = normalizeEmail(emailValue ?? null);
@@ -1263,6 +1296,17 @@ export function ConciergeChatPage() {
     refreshPlansForEmail(activeEmail);
   }, [activeEmail, refreshPlansForEmail]);
 
+  useEffect(() => {
+    if (!activeEmail) {
+      return;
+    }
+    suggestions.forEach((suggestion) => {
+      if (suggestion.chat?.canChat && !chatLoadedById[suggestion.id]) {
+        void loadChatMessages(suggestion);
+      }
+    });
+  }, [activeEmail, suggestions, chatLoadedById, loadChatMessages]);
+
   const checkSavedProfile = async () => {
     const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
     if (!targetEmail) {
@@ -1295,6 +1339,15 @@ export function ConciergeChatPage() {
     }
     return normalized;
   };
+
+  const ensureChatEmail = useCallback(() => {
+    if (!activeEmail) {
+      setNotice('Add your email so you can chat with a match.');
+      setMatchesError(null);
+      return null;
+    }
+    return activeEmail;
+  }, [activeEmail]);
 
   const applyPlanUpdate = (updated: PlanEvent | null) => {
     if (!updated) return;
@@ -1948,6 +2001,139 @@ export function ConciergeChatPage() {
       errorMessage: 'Could not draft an intro right now.',
     });
   };
+
+  const loadChatMessages = useCallback(
+    async (suggestion: MatchSuggestion, options: { force?: boolean } = {}) => {
+      const chat = suggestion.chat;
+      if (!chat || !chat.canChat) {
+        return;
+      }
+      if (!options.force && chatLoadedById[suggestion.id]) {
+        return;
+      }
+      const email = ensureChatEmail();
+      if (!email) {
+        return;
+      }
+      setChatLoadingId(suggestion.id);
+      setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
+      try {
+        const response = await fetchMatchChatMessages(email, chat.matchId);
+        setChatMessagesById((prev) => ({ ...prev, [suggestion.id]: response.messages }));
+        const latestFromResponse = response.chat.lastMessage
+          ? response.chat.lastMessage
+          : (() => {
+              const last = response.messages.at(-1);
+              return last
+                ? { body: last.body, senderId: last.senderId, createdAt: last.createdAt }
+                : null;
+            })();
+        setSuggestionChat(suggestion.id, () => ({
+          ...response.chat,
+          lastMessage: latestFromResponse,
+        }));
+        setChatLoadedById((prev) => ({ ...prev, [suggestion.id]: true }));
+      } catch (err) {
+        console.error('load chat messages error:', err);
+        setChatErrorById((prev) => ({
+          ...prev,
+          [suggestion.id]: 'Could not load messages. Try again.',
+        }));
+      } finally {
+        setChatLoadingId(null);
+      }
+    },
+    [chatLoadedById, ensureChatEmail, setSuggestionChat],
+  );
+
+  const handleChatConsent = useCallback(
+    async (suggestion: MatchSuggestion, confirm = true) => {
+      const email = ensureChatEmail();
+      if (!email) {
+        return;
+      }
+      setChatBusyId(suggestion.id);
+      setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
+      try {
+        const chatState = await confirmMatchChat(email, suggestion.id, { confirm });
+        setSuggestionChat(suggestion.id, (previous) => ({
+          ...chatState,
+          lastMessage: chatState.lastMessage ?? previous?.lastMessage ?? null,
+        }));
+        if (!confirm) {
+          setChatMessagesById((prev) => {
+            const next = { ...prev };
+            delete next[suggestion.id];
+            return next;
+          });
+          setChatLoadedById((prev) => ({ ...prev, [suggestion.id]: false }));
+          setChatInputById((prev) => {
+            const next = { ...prev };
+            delete next[suggestion.id];
+            return next;
+          });
+        } else if (chatState.canChat) {
+          setChatLoadedById((prev) => ({ ...prev, [suggestion.id]: false }));
+          await loadChatMessages({ ...suggestion, chat: chatState }, { force: true });
+        }
+      } catch (err) {
+        console.error('chat consent error:', err);
+        setChatErrorById((prev) => ({
+          ...prev,
+          [suggestion.id]:
+            err instanceof Error ? err.message : 'Could not update chat preference.',
+        }));
+      } finally {
+        setChatBusyId(null);
+      }
+    },
+    [ensureChatEmail, loadChatMessages, setSuggestionChat],
+  );
+
+  const handleChatSend = useCallback(
+    async (suggestion: MatchSuggestion) => {
+      const chat = suggestion.chat;
+      if (!chat || !chat.canChat) {
+        setNotice('Confirm the chat with this match to start messaging.');
+        return;
+      }
+      const email = ensureChatEmail();
+      if (!email) {
+        return;
+      }
+      const draftMessage = (chatInputById[suggestion.id] ?? '').trim();
+      if (!draftMessage || chatSendBusyId === suggestion.id) {
+        return;
+      }
+      setChatSendBusyId(suggestion.id);
+      setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
+      try {
+        const response = await sendMatchChatMessage(email, chat.matchId, draftMessage);
+        setChatMessagesById((prev) => ({
+          ...prev,
+          [suggestion.id]: [...(prev[suggestion.id] ?? []), response.message],
+        }));
+        setChatInputById((prev) => ({ ...prev, [suggestion.id]: '' }));
+        setSuggestionChat(suggestion.id, (previous) => ({
+          ...(previous ?? chat),
+          lastMessage: {
+            body: response.message.body,
+            senderId: response.message.senderId,
+            createdAt: response.message.createdAt,
+          },
+        }));
+      } catch (err) {
+        console.error('chat message send error:', err);
+        setChatErrorById((prev) => ({
+          ...prev,
+          [suggestion.id]: 'Could not send message. Try again.',
+        }));
+      } finally {
+        setChatSendBusyId(null);
+      }
+    },
+    [chatInputById, chatSendBusyId, ensureChatEmail, setSuggestionChat],
+  );
 
   const canCheckProfile = Boolean(normalizeEmail(emailInput) ?? wizardEmail);
   const hasSnapshot = Boolean(snapshotToDisplay);
@@ -2610,6 +2796,34 @@ export function ConciergeChatPage() {
                         .filter((value) => value.length > 0)
                         .join(' • ') || 'Details coming soon'
                     : '';
+                  const chat = suggestion.chat ?? null;
+                  const chatMessages = chatMessagesById[suggestion.id] ?? [];
+                  const chatInput = chatInputById[suggestion.id] ?? '';
+                  const chatError = chatErrorById[suggestion.id] ?? null;
+                  const isChatLoading = chatLoadingId === suggestion.id;
+                  const isChatBusy = chatBusyId === suggestion.id;
+                  const isChatSendBusy = chatSendBusyId === suggestion.id;
+                  const chatStatus = (() => {
+                    if (!chat) {
+                      return 'Signal you are ready to chat whenever the match is.';
+                    }
+                    if (chat.canChat) {
+                      return 'Chat unlocked — say hello!';
+                    }
+                    if (chat.youConfirmed && !chat.themConfirmed) {
+                      return 'Waiting for them to confirm.';
+                    }
+                    if (!chat.youConfirmed && chat.themConfirmed) {
+                      return 'They are ready — confirm to open chat.';
+                    }
+                    if (!chat.youConfirmed) {
+                      return 'Confirm to request a chat.';
+                    }
+                    return 'Waiting for confirmation.';
+                  })();
+                  const lastChatMessageLabel = chat?.lastMessage
+                    ? formatLocalDateTime(chat.lastMessage.createdAt)
+                    : null;
                   const distance =
                     formatDistance(suggestion.distance_km) ?? `${suggestion.distance_km} km away`;
                   return (
@@ -2708,6 +2922,125 @@ export function ConciergeChatPage() {
                           </div>
                         </div>
                       ) : null}
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          Chat
+                        </p>
+                        <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-700">
+                          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                              <p className="font-medium text-slate-800">Chat readiness</p>
+                              <p className="text-sm text-slate-600">{chatStatus}</p>
+                            </div>
+                            {lastChatMessageLabel ? (
+                              <span className="text-xs text-slate-500 sm:text-right">
+                                Last message {lastChatMessageLabel}
+                              </span>
+                            ) : null}
+                          </div>
+                          {chatError ? (
+                            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                              {chatError}
+                            </div>
+                          ) : null}
+                          <div className="flex flex-wrap gap-2">
+                            {(!chat || !chat.youConfirmed) && (
+                              <button
+                                type="button"
+                                className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={() => handleChatConsent(suggestion, true)}
+                                disabled={isChatBusy}
+                              >
+                                {isChatBusy ? 'Saving...' : 'Confirm chat'}
+                              </button>
+                            )}
+                            {chat?.youConfirmed && !chat.canChat && (
+                              <button
+                                type="button"
+                                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={() => handleChatConsent(suggestion, false)}
+                                disabled={isChatBusy}
+                              >
+                                {isChatBusy ? 'Updating...' : 'Cancel request'}
+                              </button>
+                            )}
+                            {chat?.canChat ? (
+                              <button
+                                type="button"
+                                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={() => loadChatMessages(suggestion, { force: true })}
+                                disabled={isChatLoading}
+                              >
+                                {isChatLoading ? 'Refreshing...' : 'Refresh chat'}
+                              </button>
+                            ) : null}
+                          </div>
+                          {chat?.canChat ? (
+                            <div className="space-y-3">
+                              <div className="max-h-56 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-3">
+                                {isChatLoading ? (
+                                  <p className="text-sm text-slate-500">Loading messages...</p>
+                                ) : chatMessages.length ? (
+                                  chatMessages.map((message) => {
+                                    const alignmentClass = message.isYou ? 'justify-end' : 'justify-start';
+                                    const bubbleClass = message.isYou
+                                      ? 'bg-indigo-600 text-white'
+                                      : 'bg-white text-slate-800 border border-slate-200';
+                                    return (
+                                      <div
+                                        key={message.id}
+                                        className={`mb-2 flex ${alignmentClass}`}
+                                      >
+                                        <div
+                                          className={`max-w-[80%] rounded-lg px-3 py-2 text-sm shadow-sm ${bubbleClass}`}
+                                        >
+                                          <p>{message.body}</p>
+                                          <span className="mt-1 block text-[11px] opacity-70">
+                                            {formatLocalDateTime(message.createdAt)}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })
+                                ) : (
+                                  <p className="text-sm text-slate-500">
+                                    No messages yet. Say hello to get things started.
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
+                                  placeholder="Send a quick hello"
+                                  value={chatInput}
+                                  onChange={(event) =>
+                                    setChatInputById((prev) => ({
+                                      ...prev,
+                                      [suggestion.id]: event.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(event) => {
+                                    if (event.key === 'Enter' && !event.shiftKey) {
+                                      event.preventDefault();
+                                      void handleChatSend(suggestion);
+                                    }
+                                  }}
+                                  disabled={isChatSendBusy}
+                                />
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                  onClick={() => void handleChatSend(suggestion)}
+                                  disabled={isChatSendBusy || !chatInput.trim()}
+                                >
+                                  {isChatSendBusy ? 'Sending...' : 'Send'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
                     </div>
                   );
                 })}

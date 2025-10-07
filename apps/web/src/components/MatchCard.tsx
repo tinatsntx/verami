@@ -8,14 +8,6 @@ import {
   type MatchChatState,
 } from "../api/matches";
 
-export type MatchChatPreview = MatchChatState & {
-  lastMessage?: {
-    body: string;
-    senderId: string;
-    createdAt: string;
-  } | null;
-};
-
 export type MatchCardProps = {
   viewerEmail: string;
   item: {
@@ -32,7 +24,7 @@ export type MatchCardProps = {
       personaReasons?: string[];
       personaConflicts?: string[];
     };
-    chat?: MatchChatPreview | null;
+    chat?: MatchChatState | null;
   };
 };
 
@@ -51,7 +43,7 @@ function formatTimestamp(value: string) {
 
 export function MatchCard({ item, viewerEmail }: MatchCardProps) {
   const [open, setOpen] = useState(false);
-  const [chat, setChat] = useState<MatchChatPreview | null>(item.chat ?? null);
+  const [chat, setChat] = useState<MatchChatState | null>(item.chat ?? null);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [messages, setMessages] = useState<MatchChatMessage[]>([]);

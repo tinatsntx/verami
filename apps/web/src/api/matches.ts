@@ -1,5 +1,26 @@
 import { getJSON, postJSON } from "./http";
 
+export type MatchChatState = {
+  matchId: string;
+  youConfirmed: boolean;
+  themConfirmed: boolean;
+  canChat: boolean;
+  chatOpenedAt: string | null;
+  lastMessage?: {
+    body: string;
+    senderId: string;
+    createdAt: string;
+  } | null;
+};
+
+export type MatchChatMessage = {
+  id: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  isYou: boolean;
+};
+
 export type MatchSuggestion = {
   id: string;
   name: string;
@@ -7,6 +28,7 @@ export type MatchSuggestion = {
   distance_km: number;
   score: number;
   brief: string;
+  chat?: MatchChatState | null;
 };
 
 export type IntroDraft = {
@@ -32,27 +54,6 @@ type OpenersResponse = {
 type IntroDraftResponse = {
   ok: boolean;
   draft?: IntroDraft;
-};
-
-export type MatchChatState = {
-  matchId: string;
-  youConfirmed: boolean;
-  themConfirmed: boolean;
-  canChat: boolean;
-  chatOpenedAt: string | null;
-  lastMessage?: {
-    body: string;
-    senderId: string;
-    createdAt: string;
-  } | null;
-};
-
-export type MatchChatMessage = {
-  id: string;
-  senderId: string;
-  body: string;
-  createdAt: string;
-  isYou: boolean;
 };
 
 export async function fetchMatchSuggestions(snapshot: unknown, yourName: string) {
