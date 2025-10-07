@@ -21,6 +21,7 @@
         "clsx": "^2.1.1",
         "core-js": "^3.45.1",
         "duet-backend": "file:../backend",
+        "duet-monorepo": "file:../..",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "react-router-dom": "^6.27.0",
