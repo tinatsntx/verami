@@ -93,11 +93,15 @@ model Match {
   createdAt DateTime  @default(now()) @map("created_at")
   status    String?
   closesAt  DateTime? @map("closes_at")
+  aChatConfirmedAt DateTime? @map("a_chat_confirmed_at")
+  bChatConfirmedAt DateTime? @map("b_chat_confirmed_at")
+  chatOpenedAt     DateTime? @map("chat_opened_at")
 
   userA     User?     @relation("MatchA", fields: [a], references: [id])
   userB     User?     @relation("MatchB", fields: [b], references: [id])
   negotiations BotNegotiation[]
   dates       DatePlan[]
+  messages    MatchMessage[]
 
   @@unique([a, b])
   @@map("matches")
@@ -181,6 +185,20 @@ model MatchFeedback {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("match_feedback")
+}
+
+model MatchMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  matchId   String   @db.Uuid @map("match_id")
+  senderId  String   @db.Uuid @map("sender_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([matchId], map: "match_messages_match_id_idx")
+  @@map("match_messages")
 }
 
 model OtpToken {

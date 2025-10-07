@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { z } from "zod";
+
 import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
@@ -8,6 +10,30 @@ import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
 
 export const router = Router();
+
+const chatConsentSchema = z
+  .object({
+    email: z.string().trim().min(1).email(),
+    targetUserId: z.string().trim().min(1),
+    confirm: z.boolean().optional().default(true),
+  })
+  .strict();
+
+const chatMessagesQuerySchema = z
+  .object({
+    email: z.string().trim().min(1).email(),
+    matchId: z.string().trim().min(1),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+
+const chatMessageSendSchema = z
+  .object({
+    email: z.string().trim().min(1).email(),
+    matchId: z.string().trim().min(1),
+    body: z.string().trim().min(1).max(1000),
+  })
+  .strict();
 
 function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -60,6 +86,53 @@ function ensureSnapshot(input: any) {
   return input;
 }
 
+async function findMatchBetween(userId: string, otherUserId: string) {
+  return prisma.match.findFirst({
+    where: {
+      OR: [
+        { a: userId, b: otherUserId },
+        { a: otherUserId, b: userId },
+      ],
+    },
+  });
+}
+
+async function ensureMatch(userId: string, otherUserId: string) {
+  const existing = await findMatchBetween(userId, otherUserId);
+  if (existing) {
+    return existing;
+  }
+  return prisma.match.create({
+    data: {
+      a: userId,
+      b: otherUserId,
+      status: "chat_pending",
+    },
+  });
+}
+
+function buildChatState(match: {
+  id: string;
+  a: string | null;
+  b: string | null;
+  aChatConfirmedAt: Date | null;
+  bChatConfirmedAt: Date | null;
+  chatOpenedAt: Date | null;
+},
+viewerId: string,
+) {
+  const viewerIsA = match.a === viewerId;
+  const youConfirmed = Boolean(viewerIsA ? match.aChatConfirmedAt : match.bChatConfirmedAt);
+  const themConfirmed = Boolean(viewerIsA ? match.bChatConfirmedAt : match.aChatConfirmedAt);
+  return {
+    matchId: match.id,
+    youConfirmed,
+    themConfirmed,
+    canChat: youConfirmed && themConfirmed,
+    chatOpenedAt: match.chatOpenedAt ? match.chatOpenedAt.toISOString() : null,
+  };
+}
+
 router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
   try {
     const { email, limit } = req.query as MatchQueryInput;
@@ -80,21 +153,76 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     }
 
     const snapshots = await loadCandidateSnapshots(limit ?? 20);
-    const items = snapshots.map((snapshot) => ({
-      id: snapshot.id,
-      score: 75,
-      reasons: [
-        `${snapshot.name} shows promising alignment on long-term partnership priorities.`,
-      ],
-      conflicts: ["No major conflicts identified from stored fields."],
-      safeProfileSummary: {
-        displayName: snapshot.name,
-        city: snapshot.city ?? undefined,
-      },
-      explanations: {},
-    }));
+    const limitedSnapshots = snapshots.slice(0, limit ?? 20);
+    const candidateIds = limitedSnapshots.map((snapshot) => snapshot.id);
 
-    res.json({ ok: true, items: items.slice(0, limit ?? 20) });
+    const matches = candidateIds.length
+      ? await prisma.match.findMany({
+          where: {
+            OR: [
+              { a: seeker.id, b: { in: candidateIds } },
+              { b: seeker.id, a: { in: candidateIds } },
+            ],
+          },
+          include: {
+            messages: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: {
+                body: true,
+                createdAt: true,
+                senderId: true,
+              },
+            },
+          },
+        })
+      : [];
+
+    const matchMap = new Map<string, typeof matches[number]>();
+    for (const match of matches) {
+      if (!match.a || !match.b) continue;
+      if (match.a === seeker.id && match.b) {
+        matchMap.set(match.b, match);
+      } else if (match.b === seeker.id && match.a) {
+        matchMap.set(match.a, match);
+      }
+    }
+
+    const items = limitedSnapshots.map((snapshot) => {
+      const match = matchMap.get(snapshot.id);
+      let chat: Record<string, unknown> | null = null;
+      if (match) {
+        const chatState = buildChatState(match, seeker.id);
+        const lastMessage = match.messages?.[0];
+        chat = {
+          ...chatState,
+          lastMessage: lastMessage
+            ? {
+                body: lastMessage.body,
+                senderId: lastMessage.senderId,
+                createdAt: lastMessage.createdAt.toISOString(),
+              }
+            : null,
+        };
+      }
+
+      return {
+        id: snapshot.id,
+        score: 75,
+        reasons: [
+          `${snapshot.name} shows promising alignment on long-term partnership priorities.`,
+        ],
+        conflicts: ["No major conflicts identified from stored fields."],
+        safeProfileSummary: {
+          displayName: snapshot.name,
+          city: snapshot.city ?? undefined,
+        },
+        explanations: {},
+        chat,
+      };
+    });
+
+    res.json({ ok: true, items });
   } catch (error: any) {
     console.error("matches lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
@@ -173,5 +301,191 @@ router.post("/intro/draft", async (req, res) => {
   } catch (error: any) {
     console.error("intro draft error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
+  }
+});
+
+router.post("/chat/consent", validate(chatConsentSchema), async (req, res) => {
+  const payload = req.body as z.infer<typeof chatConsentSchema>;
+  const normalizedEmail = payload.email.toLowerCase();
+
+  try {
+    const viewer = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!viewer) {
+      res.status(404).json({ ok: false, error: "viewer_not_found" });
+      return;
+    }
+
+    if (viewer.id === payload.targetUserId) {
+      res.status(400).json({ ok: false, error: "cannot_chat_with_self" });
+      return;
+    }
+
+    const target = await prisma.user.findUnique({ where: { id: payload.targetUserId } });
+    if (!target) {
+      res.status(404).json({ ok: false, error: "target_not_found" });
+      return;
+    }
+
+    let match = await ensureMatch(viewer.id, target.id);
+    const viewerIsA = match.a === viewer.id;
+    const now = new Date();
+    const confirm = payload.confirm ?? true;
+
+    const updateData: Record<string, unknown> = {
+      status: "chat_pending",
+    };
+
+    if (viewerIsA) {
+      updateData.aChatConfirmedAt = confirm ? now : null;
+    } else {
+      updateData.bChatConfirmedAt = confirm ? now : null;
+    }
+
+    const otherConfirmed = Boolean(
+      viewerIsA ? match.bChatConfirmedAt : match.aChatConfirmedAt,
+    );
+
+    if (confirm && otherConfirmed) {
+      updateData.chatOpenedAt = match.chatOpenedAt ?? now;
+      updateData.status = "chat_open";
+    } else if (!confirm) {
+      updateData.chatOpenedAt = null;
+    }
+
+    match = await prisma.match.update({
+      where: { id: match.id },
+      data: updateData,
+    });
+
+    const chat = buildChatState(match, viewer.id);
+    res.json({ ok: true, chat });
+  } catch (error) {
+    console.error("chat consent error", error);
+    res.status(500).json({ ok: false, error: "chat_consent_failed" });
+  }
+});
+
+router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (req, res) => {
+  const payload = req.query as z.infer<typeof chatMessagesQuerySchema>;
+  const normalizedEmail = payload.email.toLowerCase();
+
+  try {
+    const viewer = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+    if (!viewer) {
+      res.status(404).json({ ok: false, error: "viewer_not_found" });
+      return;
+    }
+
+    const match = await prisma.match.findUnique({
+      where: { id: payload.matchId },
+      include: {
+        messages: {
+          orderBy: { createdAt: "asc" },
+          take: payload.limit ?? 100,
+        },
+      },
+    });
+
+    if (!match) {
+      res.status(404).json({ ok: false, error: "match_not_found" });
+      return;
+    }
+
+    if (match.a !== viewer.id && match.b !== viewer.id) {
+      res.status(403).json({ ok: false, error: "not_part_of_match" });
+      return;
+    }
+
+    const chat = buildChatState(match, viewer.id);
+    const messages = match.messages.map((message) => ({
+      id: message.id,
+      senderId: message.senderId,
+      body: message.body,
+      createdAt: message.createdAt.toISOString(),
+      isYou: message.senderId === viewer.id,
+    }));
+
+    res.json({ ok: true, chat, messages });
+  } catch (error) {
+    console.error("chat messages fetch error", error);
+    res.status(500).json({ ok: false, error: "chat_messages_failed" });
+  }
+});
+
+router.post("/chat/messages", validate(chatMessageSendSchema), async (req, res) => {
+  const payload = req.body as z.infer<typeof chatMessageSendSchema>;
+  const normalizedEmail = payload.email.toLowerCase();
+
+  try {
+    const viewer = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+    if (!viewer) {
+      res.status(404).json({ ok: false, error: "viewer_not_found" });
+      return;
+    }
+
+    const match = await prisma.match.findUnique({ where: { id: payload.matchId } });
+    if (!match) {
+      res.status(404).json({ ok: false, error: "match_not_found" });
+      return;
+    }
+
+    if (match.a !== viewer.id && match.b !== viewer.id) {
+      res.status(403).json({ ok: false, error: "not_part_of_match" });
+      return;
+    }
+
+    const viewerIsA = match.a === viewer.id;
+    const youConfirmed = Boolean(
+      viewerIsA ? match.aChatConfirmedAt : match.bChatConfirmedAt,
+    );
+    const themConfirmed = Boolean(
+      viewerIsA ? match.bChatConfirmedAt : match.aChatConfirmedAt,
+    );
+
+    if (!(youConfirmed && themConfirmed)) {
+      res.status(403).json({ ok: false, error: "chat_not_ready" });
+      return;
+    }
+
+    const trimmedBody = payload.body.trim();
+    if (!trimmedBody) {
+      res.status(400).json({ ok: false, error: "empty_message" });
+      return;
+    }
+
+    if (!match.chatOpenedAt) {
+      await prisma.match.update({
+        where: { id: match.id },
+        data: { chatOpenedAt: new Date(), status: "chat_open" },
+      });
+    }
+
+    const message = await prisma.matchMessage.create({
+      data: {
+        matchId: match.id,
+        senderId: viewer.id,
+        body: trimmedBody,
+      },
+    });
+
+    res.json({
+      ok: true,
+      message: {
+        id: message.id,
+        senderId: message.senderId,
+        body: message.body,
+        createdAt: message.createdAt.toISOString(),
+        isYou: true,
+      },
+    });
+  } catch (error) {
+    console.error("chat message send error", error);
+    res.status(500).json({ ok: false, error: "chat_message_failed" });
   }
 });

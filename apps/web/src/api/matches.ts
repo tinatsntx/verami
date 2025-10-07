@@ -1,4 +1,4 @@
-import { postJSON } from "./http";
+import { getJSON, postJSON } from "./http";
 
 export type MatchSuggestion = {
   id: string;
@@ -34,6 +34,27 @@ type IntroDraftResponse = {
   draft?: IntroDraft;
 };
 
+export type MatchChatState = {
+  matchId: string;
+  youConfirmed: boolean;
+  themConfirmed: boolean;
+  canChat: boolean;
+  chatOpenedAt: string | null;
+  lastMessage?: {
+    body: string;
+    senderId: string;
+    createdAt: string;
+  } | null;
+};
+
+export type MatchChatMessage = {
+  id: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  isYou: boolean;
+};
+
 export async function fetchMatchSuggestions(snapshot: unknown, yourName: string) {
   const payload = await postJSON<SuggestionsResponse>("/v1/matches/suggestions", {
     snapshot,
@@ -67,4 +88,60 @@ export async function fetchIntroDraft(yourName: string, theirName: string, brief
     throw new Error("Unable to draft an intro.");
   }
   return payload.draft;
+}
+
+type ChatConsentResponse = {
+  ok: boolean;
+  chat: MatchChatState;
+};
+
+export async function confirmMatchChat(
+  email: string,
+  targetUserId: string,
+  options?: { confirm?: boolean },
+) {
+  const payload = await postJSON<ChatConsentResponse>("/v1/matches/chat/consent", {
+    email,
+    targetUserId,
+    confirm: options?.confirm ?? true,
+  });
+  if (!payload.ok) {
+    throw new Error("Unable to update chat preference.");
+  }
+  return payload.chat;
+}
+
+type ChatMessagesResponse = {
+  ok: boolean;
+  chat: MatchChatState;
+  messages: MatchChatMessage[];
+};
+
+export async function fetchMatchChatMessages(email: string, matchId: string, limit?: number) {
+  const params = new URLSearchParams({ email, matchId });
+  if (limit) {
+    params.set("limit", String(limit));
+  }
+  const payload = await getJSON<ChatMessagesResponse>(`/v1/matches/chat/messages?${params.toString()}`);
+  if (!payload.ok) {
+    throw new Error("Unable to load chat messages.");
+  }
+  return payload;
+}
+
+type ChatMessageSendResponse = {
+  ok: boolean;
+  message: MatchChatMessage;
+};
+
+export async function sendMatchChatMessage(email: string, matchId: string, body: string) {
+  const payload = await postJSON<ChatMessageSendResponse>("/v1/matches/chat/messages", {
+    email,
+    matchId,
+    body,
+  });
+  if (!payload.ok) {
+    throw new Error("Unable to send chat message.");
+  }
+  return payload;
 }

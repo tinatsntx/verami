@@ -214,7 +214,7 @@ export function ResultsPage() {
 
             return (
               <div key={item.id} className="space-y-3">
-                <MatchCard item={item} />
+                <MatchCard item={item} viewerEmail={email} />
                 {hasPersonaDetails ? (
                   <div className="space-y-3">
                     <MatchExplainCard

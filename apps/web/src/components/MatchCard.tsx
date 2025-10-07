@@ -1,6 +1,23 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import {
+  confirmMatchChat,
+  fetchMatchChatMessages,
+  sendMatchChatMessage,
+  type MatchChatMessage,
+  type MatchChatState,
+} from "../api/matches";
+
+export type MatchChatPreview = MatchChatState & {
+  lastMessage?: {
+    body: string;
+    senderId: string;
+    createdAt: string;
+  } | null;
+};
 
 export type MatchCardProps = {
+  viewerEmail: string;
   item: {
     id: string;
     score: number;
@@ -15,14 +32,188 @@ export type MatchCardProps = {
       personaReasons?: string[];
       personaConflicts?: string[];
     };
+    chat?: MatchChatPreview | null;
   };
 };
 
-export function MatchCard({ item }: MatchCardProps) {
+function formatTimestamp(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function MatchCard({ item, viewerEmail }: MatchCardProps) {
   const [open, setOpen] = useState(false);
+  const [chat, setChat] = useState<MatchChatPreview | null>(item.chat ?? null);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [messages, setMessages] = useState<MatchChatMessage[]>([]);
+  const [messagesLoaded, setMessagesLoaded] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageInput, setMessageInput] = useState("");
+  const [sendBusy, setSendBusy] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const previousMatchIdRef = useRef<string | null>(item.chat?.matchId ?? null);
+
+  useEffect(() => {
+    const nextChat = item.chat ?? null;
+    const nextMatchId = nextChat?.matchId ?? null;
+    const previousMatchId = previousMatchIdRef.current;
+
+    setChat(nextChat);
+
+    if (nextMatchId !== previousMatchId) {
+      setMessages([]);
+      setMessagesLoaded(false);
+      setMessagesLoading(false);
+      previousMatchIdRef.current = nextMatchId;
+    }
+  }, [
+    item.id,
+    item.chat?.matchId,
+    item.chat?.youConfirmed,
+    item.chat?.themConfirmed,
+    item.chat?.canChat,
+    item.chat?.chatOpenedAt,
+    item.chat?.lastMessage?.body,
+    item.chat?.lastMessage?.createdAt,
+  ]);
+
+  useEffect(() => {
+    if (!chat?.matchId || !chat.canChat) {
+      return;
+    }
+    if (messagesLoaded || messagesLoading) {
+      return;
+    }
+    let cancelled = false;
+    setMessagesLoading(true);
+    setChatError(null);
+    fetchMatchChatMessages(viewerEmail, chat.matchId)
+      .then((response) => {
+        if (cancelled) return;
+        const latest = response.messages.at(-1) ?? null;
+        setChat({
+          ...response.chat,
+          lastMessage: latest
+            ? { body: latest.body, senderId: latest.senderId, createdAt: latest.createdAt }
+            : null,
+        });
+        setMessages(response.messages);
+        setMessagesLoaded(true);
+      })
+      .catch((error) => {
+        console.error("chat messages load failed", error);
+        if (!cancelled) {
+          setChatError("Could not load chat messages. Try again.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setMessagesLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [chat?.matchId, chat?.canChat, viewerEmail, messagesLoaded, messagesLoading]);
+
+  useEffect(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages]);
+
+  const updateConsent = useCallback(
+    async (confirm: boolean) => {
+      if (chatBusy) return;
+      setChatBusy(true);
+      setChatError(null);
+      try {
+        const newChat = await confirmMatchChat(viewerEmail, item.id, { confirm });
+        setChat({
+          ...newChat,
+          lastMessage: chat?.lastMessage ?? null,
+        });
+        if (!newChat.canChat) {
+          setMessages([]);
+          setMessagesLoaded(false);
+        } else {
+          setMessagesLoaded(false);
+        }
+      } catch (error) {
+        console.error("chat consent failed", error);
+        setChatError(confirm ? "Could not confirm chat right now." : "Could not update chat preference.");
+      } finally {
+        setChatBusy(false);
+      }
+    },
+    [chat?.lastMessage, chatBusy, item.id, viewerEmail],
+  );
+
+  const handleSend = useCallback(async () => {
+    if (!chat?.matchId || !chat.canChat) {
+      return;
+    }
+    const trimmed = messageInput.trim();
+    if (!trimmed || sendBusy) {
+      return;
+    }
+    setSendBusy(true);
+    setChatError(null);
+    try {
+      const response = await sendMatchChatMessage(viewerEmail, chat.matchId, trimmed);
+      setMessages((prev) => [...prev, response.message]);
+      setMessageInput("");
+      setChat((prev) =>
+        prev
+          ? {
+              ...prev,
+              lastMessage: {
+                body: response.message.body,
+                senderId: response.message.senderId,
+                createdAt: response.message.createdAt,
+              },
+            }
+          : prev,
+      );
+    } catch (error) {
+      console.error("chat message send failed", error);
+      setChatError("Could not send message. Try again.");
+    } finally {
+      setSendBusy(false);
+    }
+  }, [chat?.matchId, chat?.canChat, messageInput, sendBusy, viewerEmail]);
+
+  const chatStatus = useMemo(() => {
+    if (!chat) {
+      return "Let us know when you are ready to connect.";
+    }
+    if (chat.canChat) {
+      return "You are both ready — say hello!";
+    }
+    if (chat.youConfirmed && !chat.themConfirmed) {
+      return "You are ready. Waiting for them to confirm.";
+    }
+    if (!chat.youConfirmed && chat.themConfirmed) {
+      return "They are ready. Confirm to unlock chat.";
+    }
+    return "Confirm to request a chat.";
+  }, [chat]);
 
   const name = item.safeProfileSummary.displayName ?? "Potential match";
   const city = item.safeProfileSummary.city;
+
+  const canConfirm = !chat || !chat.youConfirmed;
+  const canCancel = chat?.youConfirmed && !chat.canChat;
 
   return (
     <article
@@ -42,14 +233,14 @@ export function MatchCard({ item }: MatchCardProps) {
         onClick={() => setOpen((current) => !current)}
         className="inline-flex items-center gap-2 self-start rounded-md border border-slate-300 px-3 py-1 text-sm font-medium text-slate-700 transition hover:border-brand-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         aria-expanded={open}
-        aria-controls={`match-${item.id}-details`}
+        aria-controls={"match-" + item.id + "-details"}
       >
         Why this match
         <span aria-hidden>{open ? "Hide" : "Show"}</span>
       </button>
 
       {open ? (
-        <div id={`match-${item.id}-details`} className="space-y-3" aria-live="polite">
+        <div id={"match-" + item.id + "-details"} className="space-y-3" aria-live="polite">
           <section>
             <h4 className="text-sm font-semibold text-slate-800">Reasons</h4>
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
@@ -64,7 +255,129 @@ export function MatchCard({ item }: MatchCardProps) {
           </section>
         </div>
       ) : null}
+
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-semibold text-slate-800">Chat readiness</h4>
+            <p className="text-sm text-slate-600">{chatStatus}</p>
+          </div>
+          {chat?.lastMessage ? (
+            <span className="text-xs text-slate-500">
+              Last message {formatTimestamp(chat.lastMessage.createdAt)}
+            </span>
+          ) : null}
+        </div>
+
+        {chatError ? (
+          <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            {chatError}
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          {canConfirm ? (
+            <button
+              type="button"
+              className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
+              onClick={() => updateConsent(true)}
+              disabled={chatBusy}
+            >
+              {chatBusy ? "Saving..." : "Confirm chat"}
+            </button>
+          ) : null}
+
+          {canCancel ? (
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+              onClick={() => updateConsent(false)}
+              disabled={chatBusy}
+            >
+              {chatBusy ? "Updating..." : "Cancel request"}
+            </button>
+          ) : null}
+        </div>
+
+        {chat && chat.canChat ? (
+          <div className="space-y-3">
+            <div className="max-h-64 overflow-y-auto rounded-md border border-slate-200 bg-white p-3">
+              {messagesLoading ? (
+                <p className="text-sm text-slate-500">Loading messages...</p>
+              ) : messages.length ? (
+                messages.map((message) => {
+                  const alignmentClass = message.isYou ? "justify-end" : "justify-start";
+                  const bubbleClass = message.isYou
+                    ? "bg-indigo-600 text-white"
+                    : "bg-slate-100 text-slate-800";
+                  return (
+                    <div
+                      key={message.id}
+                      className={["mb-2 flex", alignmentClass].join(" ")}
+                    >
+                      <div
+                        className={[
+                          "max-w-[80%]",
+                          "rounded-lg",
+                          "px-3",
+                          "py-2",
+                          "text-sm",
+                          "shadow-sm",
+                          bubbleClass,
+                        ].join(" ")}
+                      >
+                        <p>{message.body}</p>
+                        <span className="mt-1 block text-[11px] opacity-70">
+                          {formatTimestamp(message.createdAt)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-sm text-slate-500">No messages yet. Say hello to get things started.</p>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60"
+                placeholder="Send a quick hello"
+                value={messageInput}
+                onChange={(event) => setMessageInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void handleSend();
+                  }
+                }}
+                disabled={sendBusy}
+              />
+              <button
+                type="button"
+                className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
+                onClick={() => void handleSend()}
+                disabled={sendBusy || !messageInput.trim()}
+              >
+                {sendBusy ? "Sending..." : "Send"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {!chat ? (
+          <button
+            type="button"
+            className="w-full rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
+            onClick={() => updateConsent(true)}
+            disabled={chatBusy}
+          >
+            {chatBusy ? "Saving..." : "Signal I am ready to chat"}
+          </button>
+        ) : null}
+      </div>
     </article>
   );
 }
-
