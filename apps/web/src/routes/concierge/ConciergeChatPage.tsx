@@ -2830,7 +2830,7 @@ export function ConciergeChatPage() {
                   const isChatSendBusy = chatSendBusyId === suggestion.id;
                   const chatStatus = (() => {
                     if (!chat) {
-                      return 'Signal you are ready to chat whenever the match is.';
+                      return 'Draft an intro so the concierge can introduce you.';
                     }
                     if (chat.canChat) {
                       return 'Chat unlocked — say hello!';
@@ -2968,11 +2968,20 @@ export function ConciergeChatPage() {
                               {chatError}
                             </div>
                           ) : null}
-                          <div className="flex flex-wrap gap-2">
+                          <div className="flex flex-wrap items-center gap-3">
                             {!chat ? (
-                              <p className="text-sm text-slate-500">
-                                Chat will unlock once the concierge introduces you to this match.
-                              </p>
+                              <>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                                  disabled
+                                >
+                                  Confirm chat
+                                </button>
+                                <span className="text-sm text-slate-500">
+                                  Draft an intro and ask the concierge to introduce you. We'll open chat once both of you confirm.
+                                </span>
+                              </>
                             ) : (
                               <>
                                 {!chat.youConfirmed && (
