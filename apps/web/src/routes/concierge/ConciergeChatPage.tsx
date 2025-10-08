@@ -2070,6 +2070,13 @@ export function ConciergeChatPage() {
       if (!email) {
         return;
       }
+      if (!suggestion.chat && confirm) {
+        setChatErrorById((prev) => ({
+          ...prev,
+          [suggestion.id]: 'Chat will unlock once the concierge introduces you to this match.',
+        }));
+        return;
+      }
       setChatBusyId(suggestion.id);
       setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
       try {
@@ -2962,36 +2969,44 @@ export function ConciergeChatPage() {
                             </div>
                           ) : null}
                           <div className="flex flex-wrap gap-2">
-                            {(!chat || !chat.youConfirmed) && (
-                              <button
-                                type="button"
-                                className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-                                onClick={() => handleChatConsent(suggestion, true)}
-                                disabled={isChatBusy}
-                              >
-                                {isChatBusy ? 'Saving...' : 'Confirm chat'}
-                              </button>
+                            {!chat ? (
+                              <p className="text-sm text-slate-500">
+                                Chat will unlock once the concierge introduces you to this match.
+                              </p>
+                            ) : (
+                              <>
+                                {!chat.youConfirmed && (
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                    onClick={() => handleChatConsent(suggestion, true)}
+                                    disabled={isChatBusy}
+                                  >
+                                    {isChatBusy ? 'Saving...' : 'Confirm chat'}
+                                  </button>
+                                )}
+                                {chat.youConfirmed && !chat.canChat && (
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                                    onClick={() => handleChatConsent(suggestion, false)}
+                                    disabled={isChatBusy}
+                                  >
+                                    {isChatBusy ? 'Updating...' : 'Cancel request'}
+                                  </button>
+                                )}
+                                {chat.canChat ? (
+                                  <button
+                                    type="button"
+                                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                                    onClick={() => loadChatMessages(suggestion, { force: true })}
+                                    disabled={isChatLoading}
+                                  >
+                                    {isChatLoading ? 'Refreshing...' : 'Refresh chat'}
+                                  </button>
+                                ) : null}
+                              </>
                             )}
-                            {chat?.youConfirmed && !chat.canChat && (
-                              <button
-                                type="button"
-                                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-                                onClick={() => handleChatConsent(suggestion, false)}
-                                disabled={isChatBusy}
-                              >
-                                {isChatBusy ? 'Updating...' : 'Cancel request'}
-                              </button>
-                            )}
-                            {chat?.canChat ? (
-                              <button
-                                type="button"
-                                className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-                                onClick={() => loadChatMessages(suggestion, { force: true })}
-                                disabled={isChatLoading}
-                              >
-                                {isChatLoading ? 'Refreshing...' : 'Refresh chat'}
-                              </button>
-                            ) : null}
                           </div>
                           {chat?.canChat ? (
                             <div className="space-y-3">
