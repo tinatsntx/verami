@@ -15,6 +15,9 @@ model User {
   verifiedAt              DateTime?    @map("verified_at")
   verificationEmailSentAt DateTime?    @map("verification_email_sent_at")
   phone                   String?      @unique
+  phoneVerifiedAt         DateTime?    @map("phone_verified_at")
+  phoneCarrierType        String?      @map("phone_carrier_type")
+  phoneCarrierName        String?      @map("phone_carrier_name")
   passwordHash            String?      @map("password_hash")
   createdAt               DateTime     @default(now()) @map("created_at")
   isVerifiedToday         Boolean      @default(false) @map("is_verified_today")
@@ -32,6 +35,7 @@ model User {
   feedbackAuthored        Feedback[]   @relation("FeedbackAuthor")
   stakes                  Stake[]
   verificationStatus      VerificationStatus?
+  phoneVerification       PhoneVerification?
 
   @@map("users")
 }
@@ -227,6 +231,27 @@ model VerificationStatus {
 
   @@unique([userId])
   @@map("verification_status")
+}
+
+model PhoneVerification {
+  id                    String   @id @default(uuid()) @db.Uuid
+  userId                String   @db.Uuid @map("user_id")
+  phone                 String
+  lineType              String?  @map("line_type")
+  carrierName           String?  @map("carrier_name")
+  status                String   @default("pending")
+  latestVerificationSid String?  @map("latest_verification_sid")
+  latestCheckSid        String?  @map("latest_check_sid")
+  lastCodeSentAt        DateTime? @map("last_code_sent_at")
+  verifiedAt            DateTime? @map("verified_at")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId])
+  @@index([phone])
+  @@map("phone_verifications")
 }
 
 model ConciergeSnapshot {

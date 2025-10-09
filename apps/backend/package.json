@@ -35,7 +35,8 @@
                          "helmet":  "^7.0.0",
                          "jsonwebtoken":  "^9.0.2",
                          "openai":  "^4.55.0",
-                         "stripe":  "^14.23.0"
+                         "stripe":  "^14.23.0",
+                         "twilio":  "^4.21.0"
                      },
     "devDependencies":  {
                             "@types/cookie-parser":  "^1.4.6",

@@ -11,9 +11,17 @@ import {
   requestEmailVerification,
   resendEmailVerification,
 } from "../../utils/emailVerify";
+import {
+  checkPhoneVerification,
+  getPhoneVerificationStatus,
+  startPhoneVerification,
+  type PhoneVerificationStatus,
+} from "../../api/verification";
 import { INTAKE_STEPS } from "./IntakeLayout";
 
 const COOLDOWN_POLL_INTERVAL = 1000;
+const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
+const IS_DEV_MODE = import.meta.env.MODE !== "production";
 
 function formatSeconds(seconds: number) {
   if (seconds <= 0) return "0s";
@@ -45,14 +53,24 @@ export function AccountStep() {
   const [hasRequested, setHasRequested] = useState(false);
   const [cooldownExpiresAt, setCooldownExpiresAt] = useState<number | null>(null);
   const [cooldownRemainingMs, setCooldownRemainingMs] = useState(0);
+  const [phoneStatus, setPhoneStatus] = useState<PhoneVerificationStatus | null>(null);
+  const [phoneCode, setPhoneCode] = useState("");
+  const [sendingPhoneCode, setSendingPhoneCode] = useState(false);
+  const [verifyingPhoneCode, setVerifyingPhoneCode] = useState(false);
+  const [phoneDebugCode, setPhoneDebugCode] = useState<string | null>(null);
 
   const { toast, showSuccess, showError, showInfo, dismiss } = useEmailVerifyToast();
 
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
-  const canContinue = Boolean(emailValue && draft.account.otpConsent && emailLocked);
+  const phoneValue = useMemo(() => (draft.account.phone ?? "").trim(), [draft.account.phone]);
+  const phoneVerified = phoneStatus?.status === "approved";
+  const canContinue = Boolean(
+    emailValue && draft.account.otpConsent && emailLocked && (!phoneValue || phoneVerified),
+  );
   const verificationPending = Boolean(emailValue) && !emailLocked;
+  const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -90,8 +108,46 @@ export function AccountStep() {
     setHasRequested(false);
     setCooldownExpiresAt(null);
     setCooldownRemainingMs(0);
+    setPhoneStatus(null);
+    setPhoneCode("");
+    setPhoneDebugCode(null);
   }, [emailValue]);
 
+  useEffect(() => {
+    if (!emailLocked || !emailValue) {
+      if (!emailLocked) {
+        setPhoneStatus(null);
+        setPhoneCode("");
+        setPhoneDebugCode(null);
+      }
+      return;
+    }
+    if (phoneStatus) {
+      return;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const status = await getPhoneVerificationStatus(emailValue);
+        if (cancelled) return;
+        setPhoneStatus(status);
+        if (status?.phone && status.phone !== phoneValue) {
+          updateDraft("account", { phone: status.phone });
+        }
+        if (status?.mockCode) {
+          setPhoneDebugCode(status.mockCode);
+        }
+      } catch (error) {
+        console.error("load phone verification status error", error);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [emailLocked, emailValue, phoneStatus, phoneValue, updateDraft]);
   const cooldownActive = cooldownRemainingMs > 0;
   const cooldownSeconds = Math.ceil(cooldownRemainingMs / 1000);
 
@@ -100,6 +156,10 @@ export function AccountStep() {
     if (!validateSection("account")) return;
     if (!emailLocked) {
       showError('Verify your email before continuing.');
+      return;
+    }
+    if (phoneValue && !phoneVerified) {
+      showError("Verify your phone before continuing.");
       return;
     }
     if (next) {
@@ -130,6 +190,9 @@ export function AccountStep() {
     setHasRequested(false);
     setCooldownExpiresAt(null);
     setCooldownRemainingMs(0);
+    setPhoneStatus(null);
+    setPhoneCode("");
+    setPhoneDebugCode(null);
     updateDraft("account", { otpConsent: false });
   }, [updateDraft]);
 
@@ -197,6 +260,159 @@ export function AccountStep() {
     fieldErrors["account.email"] ? "border-red-500" : "border-slate-300"
   } ${emailLocked ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`;
 
+  const handlePhoneChange = useCallback(
+    (value: string) => {
+      if (phoneVerified) return;
+      setPhoneStatus(null);
+      setPhoneCode("");
+      setPhoneDebugCode(null);
+      updateDraft("account", { phone: value });
+    },
+    [phoneVerified, updateDraft],
+  );
+
+  const handleUnlockPhone = useCallback(() => {
+    setPhoneStatus(null);
+    setPhoneCode("");
+    setPhoneDebugCode(null);
+  }, []);
+
+  const resolvePhoneErrorMessage = useCallback(
+    (code: string | null | undefined) => {
+      switch (code) {
+        case "invalid_phone":
+          return "Enter a valid mobile number, including area code.";
+        case "phone_not_mobile":
+          return "That number looks like a landline or VoIP. Use a mobile number for SMS.";
+        case "verification_code_invalid":
+          return "That code didn't match. Enter the latest 6-digit code we texted you.";
+        case "phone_verification_not_started":
+          return "Request a code first, then enter it here.";
+        case "phone_mismatch":
+          return "This code is for a different number. Request a new code for this phone.";
+        case "phone_already_in_use":
+          return "That phone number is already linked to another account.";
+        case "twilio_not_configured":
+          return "Phone verification isn't available right now. Please contact support.";
+        default:
+          if (code && code.toString().startsWith("twilio")) {
+            return "We couldn't reach the phone service. Try again in a moment.";
+          }
+          return "We couldn't verify that number. Try again.";
+      }
+    },
+    [],
+  );
+
+  const handleSendPhoneCode = useCallback(async () => {
+    if (!emailValue) {
+      showError("Add your email before requesting a phone code.");
+      return;
+    }
+    if (!emailLocked) {
+      showError("Verify your email before verifying your phone.");
+      return;
+    }
+    if (!phoneValue) {
+      showError("Enter a mobile number before requesting a code.");
+      return;
+    }
+    try {
+      setSendingPhoneCode(true);
+      const result = await startPhoneVerification(emailValue, phoneValue, PHONE_DEFAULT_COUNTRY);
+      setPhoneStatus(result);
+      setPhoneDebugCode(result?.mockCode ?? null);
+      if (result?.phone && result.phone !== phoneValue) {
+        updateDraft("account", { phone: result.phone });
+      }
+      setPhoneCode("");
+      if (result?.status === "pending") {
+        showInfo("We just sent a 6-digit code. Enter it below.");
+      } else {
+        showSuccess("Phone verification started.");
+      }
+    } catch (error: any) {
+      console.error("send phone verification error", error);
+      const message = resolvePhoneErrorMessage(error?.code ?? error?.message);
+      showError(message);
+    } finally {
+      setSendingPhoneCode(false);
+    }
+  }, [
+    emailLocked,
+    emailValue,
+    phoneValue,
+    resolvePhoneErrorMessage,
+    showError,
+    showInfo,
+    showSuccess,
+    updateDraft,
+  ]);
+
+  const handleVerifyPhoneCode = useCallback(async () => {
+    if (!phoneStatus) {
+      showError("Request a code before entering it.");
+      return;
+    }
+    if (!phoneCode.trim()) {
+      showError("Enter the code we texted you.");
+      return;
+    }
+    try {
+      setVerifyingPhoneCode(true);
+      const result = await checkPhoneVerification(
+        emailValue,
+        phoneValue,
+        phoneCode.trim(),
+        PHONE_DEFAULT_COUNTRY,
+      );
+      setPhoneStatus(result);
+      if (result?.status === "approved") {
+        setPhoneDebugCode(null);
+        setPhoneCode("");
+        if (result?.phone && result.phone !== phoneValue) {
+          updateDraft("account", { phone: result.phone });
+        }
+        showSuccess("Phone verified! You can continue.");
+      } else {
+        showInfo("Enter the latest code we sent.");
+      }
+    } catch (error: any) {
+      console.error("verify phone code error", error);
+      const message = resolvePhoneErrorMessage(error?.code ?? error?.message);
+      showError(message);
+    } finally {
+      setVerifyingPhoneCode(false);
+    }
+  }, [
+    checkPhoneVerification,
+    emailValue,
+    phoneCode,
+    phoneStatus,
+    phoneValue,
+    resolvePhoneErrorMessage,
+    showError,
+    showInfo,
+    showSuccess,
+    updateDraft,
+  ]);
+
+  const phoneButtonLabel = phoneVerified
+    ? "Phone verified"
+    : sendingPhoneCode
+    ? "Sending..."
+    : phoneStatus
+    ? "Resend code"
+    : "Text me a code";
+
+  const disablePhoneButton = Boolean(
+    phoneVerified || sendingPhoneCode || !emailLocked || !emailValue || !phoneValue,
+  );
+
+  const phoneInputClasses = `w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+    fieldErrors["account.phone"] ? "border-red-500" : "border-slate-300"
+  } ${phoneVerified ? "bg-slate-100 text-slate-500 cursor-not-allowed" : ""}`;
+
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
@@ -260,7 +476,7 @@ export function AccountStep() {
           </div>
           <div className="space-y-1">
             <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
-              Mobile number <span className="text-slate-400">(optional)</span>
+              Mobile number {phoneValue ? null : <span className="text-slate-400">(optional)</span>}
             </label>
             <input
               id="phone"
@@ -268,11 +484,88 @@ export function AccountStep() {
               type="tel"
               autoComplete="tel"
               aria-invalid={fieldErrors["account.phone"] ? "true" : undefined}
-              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["account.phone"] ? "border-red-500" : "border-slate-300"}`}
+              className={phoneInputClasses}
               value={draft.account.phone ?? ""}
-              onChange={(event) => updateDraft("account", { phone: event.target.value })}
+              onChange={(event) => handlePhoneChange(event.target.value)}
+              disabled={phoneVerified}
+              readOnly={phoneVerified}
             />
-            <p className="text-xs text-slate-500">Optional: share if you'd like SMS updates or concierge outreach.</p>
+            <p className="text-xs text-slate-500">
+              We'll text a code to confirm this is your mobile line (no VoIP numbers).
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleSendPhoneCode}
+                disabled={disablePhoneButton}
+                className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
+                  disablePhoneButton ? "bg-slate-300 text-slate-600" : "bg-brand-600 text-white hover:bg-brand-700"
+                }`}
+              >
+                {phoneButtonLabel}
+              </button>
+              {phoneVerificationPending ? (
+                <span className="text-xs font-semibold text-amber-600">Verify your phone to continue.</span>
+              ) : phoneVerified ? (
+                <span className="text-xs text-slate-500">
+                  Verified{phoneStatus?.verifiedAt ? ` ${new Date(phoneStatus.verifiedAt).toLocaleString()}` : ""}.
+                </span>
+              ) : (
+                <span className="text-xs text-slate-500">
+                  Include country code if you're outside {PHONE_DEFAULT_COUNTRY}.
+                </span>
+              )}
+              {phoneVerified && (
+                <button
+                  type="button"
+                  onClick={handleUnlockPhone}
+                  className="text-xs font-medium text-brand-600 underline-offset-2 hover:underline"
+                >
+                  Change number
+                </button>
+              )}
+            </div>
+            {phoneStatus && phoneStatus.status !== "approved" && (
+              <div className="space-y-1 pt-2">
+                <label htmlFor="phone-code" className="block text-xs font-medium text-slate-700">
+                  Enter the 6-digit code we sent
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    id="phone-code"
+                    name="phone-code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]*"
+                    className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                    value={phoneCode}
+                    onChange={(event) => setPhoneCode(event.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleVerifyPhoneCode}
+                    disabled={verifyingPhoneCode || phoneCode.trim().length < 4}
+                    className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
+                      verifyingPhoneCode || phoneCode.trim().length < 4
+                        ? "bg-slate-300 text-slate-600"
+                        : "bg-brand-600 text-white hover:bg-brand-700"
+                    }`}
+                  >
+                    {verifyingPhoneCode ? "Verifying..." : "Confirm code"}
+                  </button>
+                  {IS_DEV_MODE && phoneDebugCode ? (
+                    <span className="text-xs text-amber-600">Dev code: {phoneDebugCode}</span>
+                  ) : null}
+                </div>
+                {phoneStatus?.carrierType && (
+                  <p className="text-xs text-slate-500">
+                    Carrier detected: {phoneStatus.carrierType}
+                    {phoneStatus.carrierName ? ` · ${phoneStatus.carrierName}` : ""}
+                  </p>
+                )}
+              </div>
+            )}
             {fieldErrors["account.phone"] && (
               <p className="text-sm text-red-600" role="alert">
                 {fieldErrors["account.phone"]}

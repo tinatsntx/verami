@@ -4,10 +4,21 @@ import { validate } from "../middleware/validate";
 import {
   verificationStartSchema,
   verificationStatusQuerySchema,
+  phoneVerificationStartSchema,
+  phoneVerificationCheckSchema,
+  phoneVerificationStatusQuerySchema,
   type VerificationStartInput,
+  type PhoneVerificationStartInput,
+  type PhoneVerificationCheckInput,
 } from "../schemas/verification";
 import { prisma } from "../db/prisma";
 import { verificationProvider, type StoredStatus } from "../verify";
+import {
+  startPhoneVerification,
+  checkPhoneVerification,
+  getPhoneVerificationStatus,
+  resolveProvider as resolvePhoneProvider,
+} from "../services/phoneVerificationService";
 
 export const router = Router();
 
@@ -70,6 +81,44 @@ router.get("/status", validate(verificationStatusQuerySchema, "query"), async (r
   }
 
   res.json({ ok: true, status: providerStatus ?? null });
+});
+
+router.post("/phone/start", validate(phoneVerificationStartSchema), async (req, res) => {
+  try {
+    const result = await startPhoneVerification(req.body as PhoneVerificationStartInput);
+    res.json({ ok: true, result });
+  } catch (error: any) {
+    const code = typeof error?.code === "string" ? error.code : "phone_verification_failed";
+    const status = code === "phone_not_mobile" || code === "invalid_phone" ? 400 : 500;
+    res.status(status).json({ ok: false, error: code });
+  }
+});
+
+router.post("/phone/check", validate(phoneVerificationCheckSchema), async (req, res) => {
+  try {
+    const result = await checkPhoneVerification(req.body as PhoneVerificationCheckInput);
+    res.json({ ok: true, result });
+  } catch (error: any) {
+    const code = typeof error?.code === "string" ? error.code : "phone_verification_failed";
+    const status =
+      code === "verification_code_invalid" ||
+      code === "phone_verification_not_started" ||
+      code === "phone_mismatch" ||
+      code === "phone_already_in_use"
+        ? 400
+        : 500;
+    res.status(status).json({ ok: false, error: code });
+  }
+});
+
+router.get("/phone/status", validate(phoneVerificationStatusQuerySchema, "query"), async (req, res) => {
+  const { email } = req.query as { email: string };
+  const status = await getPhoneVerificationStatus(email);
+  res.json({
+    ok: true,
+    status,
+    provider: resolvePhoneProvider(),
+  });
 });
 
 async function ensureVerificationConsent(email: string) {

@@ -109,6 +109,23 @@ curl -X POST http://127.0.0.1:4000/v1/verification/document/start \\
 curl "http://127.0.0.1:4000/v1/verification/status?email=test@example.com"
 ```
 
+## Phone verification
+
+- Set `PHONE_VERIFICATION_PROVIDER=mock` (default) to exercise the flow locally without Twilio. The mock provider uses `PHONE_VERIFICATION_MOCK_CODE` (default `000000`).
+- To use Twilio Verify, add `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`, then set `PHONE_VERIFICATION_PROVIDER=twilio`.
+
+```bash
+curl -X POST http://127.0.0.1:4000/v1/verification/phone/start \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","phone":"+15555550123"}'
+
+curl -X POST http://127.0.0.1:4000/v1/verification/phone/check \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","phone":"+15555550123","code":"123456"}'
+
+curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
+```
+
 
 ## CI & Security
 - GitHub Actions workflow (.github/workflows/ci.yml) runs npm ci, typecheck, lint, backend API tests, installs Playwright browsers, and executes the Playwright E2E suite on pushes and pull requests targeting main, master, or develop.

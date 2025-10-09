@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "sourceMap": false,
     "types": ["node"],
+    "lib": ["ES2020", "DOM"],
     "downlevelIteration": true
   },
   "include": ["src/**/*.ts"],
