@@ -101,15 +101,18 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
   }
 
   const { carrierType, carrierName } = await lookupCarrier(normalizedPhone);
+  const normalizedType = typeof carrierType === "string" ? carrierType.toLowerCase() : null;
   console.log("[verify][phone] lookup", {
     phone: normalizedPhone,
     carrierType,
+    normalizedType,
     carrierName,
   });
-  if (carrierType !== "mobile" && carrierType !== "wireless") {
+  if (normalizedType !== "mobile" && normalizedType !== "wireless") {
     console.warn("[verify][phone] rejected non-mobile line", {
       phone: normalizedPhone,
       carrierType,
+      normalizedType,
       carrierName,
     });
     const error = new Error("phone_not_mobile");
@@ -130,7 +133,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
         status: verification.status ?? "pending",
         latestVerificationSid: verification.sid ?? null,
         carrierName,
-        lineType: carrierType,
+        lineType: normalizedType,
         lastCodeSentAt: now,
       },
       update: {
@@ -138,7 +141,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
         status: verification.status ?? "pending",
         latestVerificationSid: verification.sid ?? null,
         carrierName,
-        lineType: carrierType,
+        lineType: normalizedType,
         lastCodeSentAt: now,
         verifiedAt: null,
       },
@@ -147,7 +150,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
       where: { id: user.id },
       data: {
         phoneCarrierName: carrierName,
-        phoneCarrierType: carrierType,
+        phoneCarrierType: normalizedType,
         phoneVerifiedAt: null,
       },
     }),
@@ -159,7 +162,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     verificationSid: verification.sid ?? null,
     phone: normalizedPhone,
     carrierName,
-    carrierType,
+    carrierType: normalizedType,
   };
 }
 
