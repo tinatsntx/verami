@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserState {
+  UNVERIFIED
+  VERIFIED_ONBOARDING
+  PENDING_REVIEW
+  ACTIVE
+  NEEDS_CHANGES
+  SUSPENDED
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum VerificationTokenType {
+  EMAIL_MAGIC
+  SMS_OTP
+}
+
+enum IntakeStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum MatchStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  UNMATCHED
+}
+
+enum NotificationType {
+  PROFILE_STATUS
+  NEW_MATCH
+  NEW_MESSAGE
+}
+
+model User {
+  id               String              @id @default(cuid())
+  email            String?             @unique
+  emailVerifiedAt  DateTime?
+  phone            String?             @unique
+  phoneVerifiedAt  DateTime?
+  state            UserState           @default(UNVERIFIED)
+  role             UserRole            @default(USER)
+  passwordHash     String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  verificationTokens VerificationToken[]
+  sessions            Session[]
+  profile             Profile?
+  intakes             Intake[]
+  matchesInitiated    Match[]           @relation("MatchUserA")
+  matchesReceived     Match[]           @relation("MatchUserB")
+  messages            Message[]
+  notifications       Notification[]
+}
+
+model VerificationToken {
+  id         String                @id @default(cuid())
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  type       VerificationTokenType
+  target     String
+  token      String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime              @default(now())
+
+  @@unique([type, token])
+  @@index([userId])
+}
+
+model Session {
+  id               String   @id @default(cuid())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String
+  refreshTokenHash String
+  userAgent        String?
+  ip               String?
+  createdAt        DateTime @default(now())
+  revokedAt        DateTime?
+  expiresAt        DateTime
+
+  @@index([userId])
+}
+
+model Profile {
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String    @id
+  displayName String?
+  birthdate   DateTime?
+  gender      String?
+  bio         String?
+  photos      String[]  @default([])
+  location    String?
+  visible     Boolean   @default(false)
+  reviewNotes String?
+  lastSubmittedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Intake {
+  id        String       @id @default(cuid())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  status    IntakeStatus @default(DRAFT)
+  payload   Json
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([userId])
+}
+
+model Match {
+  id          String     @id @default(cuid())
+  userA       User       @relation("MatchUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userAId     String
+  userB       User       @relation("MatchUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  userBId     String
+  userLowId   String
+  userHighId  String
+  status      MatchStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  conversation Conversation?
+
+  @@unique([userLowId, userHighId])
+  @@index([userAId])
+  @@index([userBId])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  matchId   String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages  Message[]
+}
+
+model Message {
+  id             String        @id @default(cuid())
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversationId String
+  sender         User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  senderId       String
+  body           String
+  createdAt      DateTime      @default(now())
+  readAt         DateTime?
+
+  @@index([conversationId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      NotificationType
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+}

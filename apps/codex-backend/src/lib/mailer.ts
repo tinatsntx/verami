@@ -1,0 +1,28 @@
+// file: src/lib/mailer.ts
+import nodemailer from 'nodemailer';
+import { env } from '../config/env';
+import { logger } from './logger';
+
+const transport = nodemailer.createTransport(env.SMTP_URL);
+
+export const sendMagicLink = async (email: string, token: string) => {
+  const verifyUrl = `${env.FRONTEND_URL.replace(/\/$/, '')}/verify?token=${encodeURIComponent(token)}`;
+  const subject = 'Your Duet Concierge magic link';
+  const text = `Click the link to finish signing in: ${verifyUrl}\n\nIf you did not request this, you can ignore the message.`;
+  const html = `<p>Click the button below to finish signing in:</p><p><a href="${verifyUrl}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:6px;">Sign in to Duet Concierge</a></p><p>If you did not request this, you can ignore the email.</p>`;
+
+  if (env.NODE_ENV === 'test') {
+    logger.info('Magic link email (test mode)', { email, verifyUrl });
+    return;
+  }
+
+  await transport.sendMail({
+    to: email,
+    from: env.EMAIL_FROM,
+    subject,
+    text,
+    html
+  });
+
+  logger.info('Sent magic link email', { email });
+};

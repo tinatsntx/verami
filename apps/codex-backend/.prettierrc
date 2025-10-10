@@ -1,0 +1,6 @@
+// file: .prettierrc
+{
+  "singleQuote": true,
+  "semi": true,
+  "trailingComma": "none"
+}
