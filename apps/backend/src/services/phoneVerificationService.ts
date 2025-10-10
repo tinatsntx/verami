@@ -101,7 +101,17 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
   }
 
   const { carrierType, carrierName } = await lookupCarrier(normalizedPhone);
+  console.log("[verify][phone] lookup", {
+    phone: normalizedPhone,
+    carrierType,
+    carrierName,
+  });
   if (carrierType !== "mobile" && carrierType !== "wireless") {
+    console.warn("[verify][phone] rejected non-mobile line", {
+      phone: normalizedPhone,
+      carrierType,
+      carrierName,
+    });
     const error = new Error("phone_not_mobile");
     (error as any).code = "phone_not_mobile";
     throw error;
