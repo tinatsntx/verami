@@ -1,7 +1,12 @@
 const resolvedBaseUrl = (() => {
-  const configured = import.meta.env.VITE_API_BASE_URL;
-  if (typeof configured === "string" && configured.trim().length) {
-    return configured.trim();
+  const directUrl = import.meta.env.VITE_API_URL;
+  if (typeof directUrl === "string" && directUrl.trim().length) {
+    return directUrl.trim();
+  }
+
+  const legacyUrl = import.meta.env.VITE_API_BASE_URL;
+  if (typeof legacyUrl === "string" && legacyUrl.trim().length) {
+    return legacyUrl.trim();
   }
 
   if (typeof window !== "undefined") {

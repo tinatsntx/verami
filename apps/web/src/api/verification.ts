@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
+import { getJSON, postJSON, HttpError } from "./http";
+
 const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
 
 export type VerificationStatusResponse = {
@@ -19,47 +20,34 @@ export type PhoneVerificationStatus = {
 } | null;
 
 export async function startVerification(email: string, documentType: "drivers_license" | "passport" | "id_card") {
-  const response = await fetch(`${API_URL}/v1/verification/document/start`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, documentType }),
-  });
-
-  if (!response.ok) {
-    const payload = await safeJson(response);
-    throw new Error(payload?.error ?? `verification_start_failed_${response.status}`);
+  try {
+    return await postJSON<{ ok: boolean }>("/v1/verification/document/start", { email, documentType });
+  } catch (error) {
+    return await throwFormattedError(error, "verification_start_failed");
   }
-
-  return response.json() as Promise<{ ok: boolean }>;
 }
 
 export async function getVerificationStatus(email: string): Promise<VerificationStatusResponse> {
-  const response = await fetch(`${API_URL}/v1/verification/status?email=${encodeURIComponent(email)}`);
-
-  if (!response.ok) {
-    const payload = await safeJson(response);
-    throw new Error(payload?.error ?? `verification_status_failed_${response.status}`);
+  try {
+    const payload = await getJSON<{ ok: boolean; status: VerificationStatusResponse }>(
+      `/v1/verification/status?email=${encodeURIComponent(email)}`,
+    );
+    return payload.status ?? null;
+  } catch (error) {
+    return await throwFormattedError(error, "verification_status_failed");
   }
-
-  const payload = (await response.json()) as { ok: boolean; status: VerificationStatusResponse };
-  return payload.status ?? null;
 }
 
 export async function startPhoneVerification(email: string, phone: string, country = PHONE_DEFAULT_COUNTRY) {
-  const response = await fetch(`${API_URL}/v1/verification/phone/start`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, phone, country }),
-  });
-
-  const payload = await safeJson(response);
-  if (!response.ok) {
-    const error = new Error(payload?.error ?? `phone_verification_start_failed_${response.status}`);
-    (error as any).code = payload?.error ?? null;
-    throw error;
+  try {
+    const payload = await postJSON<{ ok: boolean; result: PhoneVerificationStatus }>(
+      "/v1/verification/phone/start",
+      { email, phone, country },
+    );
+    return payload.result ?? null;
+  } catch (error) {
+    return await throwFormattedError(error, "phone_verification_start_failed");
   }
-
-  return (payload?.result ?? null) as PhoneVerificationStatus;
 }
 
 export async function checkPhoneVerification(
@@ -68,33 +56,26 @@ export async function checkPhoneVerification(
   code: string,
   country = PHONE_DEFAULT_COUNTRY,
 ) {
-  const response = await fetch(`${API_URL}/v1/verification/phone/check`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, phone, code, country }),
-  });
-
-  const payload = await safeJson(response);
-  if (!response.ok) {
-    const error = new Error(payload?.error ?? `phone_verification_check_failed_${response.status}`);
-    (error as any).code = payload?.error ?? null;
-    throw error;
+  try {
+    const payload = await postJSON<{ ok: boolean; result: PhoneVerificationStatus }>(
+      "/v1/verification/phone/check",
+      { email, phone, code, country },
+    );
+    return payload.result ?? null;
+  } catch (error) {
+    return await throwFormattedError(error, "phone_verification_check_failed");
   }
-
-  return (payload?.result ?? null) as PhoneVerificationStatus;
 }
 
 export async function getPhoneVerificationStatus(email: string) {
-  const response = await fetch(`${API_URL}/v1/verification/phone/status?email=${encodeURIComponent(email)}`);
-  const payload = await safeJson(response);
-
-  if (!response.ok) {
-    const error = new Error(payload?.error ?? `phone_verification_status_failed_${response.status}`);
-    (error as any).code = payload?.error ?? null;
-    throw error;
+  try {
+    const payload = await getJSON<{ ok: boolean; status: PhoneVerificationStatus }>(
+      `/v1/verification/phone/status?email=${encodeURIComponent(email)}`,
+    );
+    return payload.status ?? null;
+  } catch (error) {
+    return await throwFormattedError(error, "phone_verification_status_failed");
   }
-
-  return (payload?.status ?? null) as PhoneVerificationStatus;
 }
 
 async function safeJson(response: Response) {
@@ -103,4 +84,15 @@ async function safeJson(response: Response) {
   } catch (_error) {
     return null;
   }
+}
+
+async function throwFormattedError(error: unknown, fallbackPrefix: string): Promise<never> {
+  if (error instanceof HttpError) {
+    const payload = await safeJson(error.response);
+    const fallback = `${fallbackPrefix}_${error.response.status}`;
+    const err = new Error(payload?.error ?? fallback);
+    (err as any).code = payload?.error ?? null;
+    throw err;
+  }
+  throw error;
 }
