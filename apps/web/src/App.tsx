@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import { SessionProvider } from "./hooks/useSession";
 import { IntakeWizardProvider } from "./hooks/useIntakeWizard";
 import { AccountStep } from "./routes/intake/AccountStep";
 import { BasicsStep } from "./routes/intake/BasicsStep";
@@ -10,6 +11,7 @@ import { MediaStep } from "./routes/intake/MediaStep";
 import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
 import { ConciergeChatPage } from "./routes/concierge/ConciergeChatPage";
+import { VerifyPage } from "./routes/auth/VerifyPage";
 import { ResultsPage } from "./routes/results/ResultsPage";
 import { PreferencesPage } from "./routes/static/PreferencesPage";
 import { PrivacyPage } from "./routes/static/PrivacyPage";
@@ -17,26 +19,29 @@ import { UnsubscribePage } from "./routes/static/UnsubscribePage";
 
 export function App() {
   return (
-    <IntakeWizardProvider>
-      <Routes>
-        <Route path="/" element={<Navigate to="/intake/account" replace />} />
-        <Route path="/intake" element={<IntakeLayout />}>
-          <Route index element={<Navigate to="account" replace />} />
-          <Route path="account" element={<AccountStep />} />
-          <Route path="basics" element={<BasicsStep />} />
-          <Route path="location" element={<LocationAvailabilityStep />} />
-          <Route path="preferences" element={<PreferencesStep />} />
-          <Route path="dealbreakers" element={<DealbreakersStep />} />
-          <Route path="media" element={<MediaStep />} />
-          <Route path="review" element={<ReviewConsentStep />} />
-        </Route>
-        <Route path="/concierge" element={<ConciergeChatPage />} />
-        <Route path="/results" element={<ResultsPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/unsubscribe" element={<UnsubscribePage />} />
-        <Route path="/preferences" element={<PreferencesPage />} />
-        <Route path="*" element={<Navigate to="/intake/account" replace />} />
-      </Routes>
-    </IntakeWizardProvider>
+    <SessionProvider>
+      <IntakeWizardProvider>
+        <Routes>
+          <Route path="/" element={<Navigate to="/intake/account" replace />} />
+          <Route path="/verify" element={<VerifyPage />} />
+          <Route path="/intake" element={<IntakeLayout />}>
+            <Route index element={<Navigate to="account" replace />} />
+            <Route path="account" element={<AccountStep />} />
+            <Route path="basics" element={<BasicsStep />} />
+            <Route path="location" element={<LocationAvailabilityStep />} />
+            <Route path="preferences" element={<PreferencesStep />} />
+            <Route path="dealbreakers" element={<DealbreakersStep />} />
+            <Route path="media" element={<MediaStep />} />
+            <Route path="review" element={<ReviewConsentStep />} />
+          </Route>
+          <Route path="/concierge" element={<ConciergeChatPage />} />
+          <Route path="/results" element={<ResultsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
+          <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="*" element={<Navigate to="/intake/account" replace />} />
+        </Routes>
+      </IntakeWizardProvider>
+    </SessionProvider>
   );
 }

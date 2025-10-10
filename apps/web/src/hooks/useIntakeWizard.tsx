@@ -1,9 +1,8 @@
-import { createContext, useContext, useState } from "react";
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ZodError, type ZodIssue } from "zod";
 
-import { getJSON, postJSON, HttpError } from "../api/http";
+import { useSession } from "./useSession";
 
 import {
   buildSubmitPayload,
@@ -60,26 +59,68 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [saving, setSaving] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState("account");
-  const [lastLoadedEmail, setLastLoadedEmail] = useState<string | null>(() => {
-    const stored = readStoredEmail();
-    return stored ? stored.toLowerCase() : null;
-  });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitStatus, setSubmitStatus] = useState<IntakeWizardContextValue["submitStatus"]>("idle");
   const [submitResult, setSubmitResult] = useState<IntakeWizardContextValue["submitResult"]>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const {
+    session,
+    status: sessionStatus,
+    loading: sessionLoading,
+    refresh: refreshSession,
+    saveDraft: saveDraftToServer,
+    submitDraft: submitDraftToServer,
+  } = useSession();
+
+  const lastSyncedIntakeRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
+  }, [sessionStatus, sessionLoading]);
+
+  useEffect(() => {
+    if (!session || sessionStatus !== "authenticated") {
+      return;
+    }
+
+    const sessionEmail = (session.user.email ?? "").trim();
+    if (sessionEmail && draft.account.email !== sessionEmail) {
+      persistSubmittedEmail(sessionEmail);
+      setDraft((prev) => ({
+        ...prev,
+        account: {
+          ...prev.account,
+          email: sessionEmail,
+        },
+      }));
+    }
+
+    const intake = session.intake;
+    if (!intake || intake.status !== "DRAFT" || !intake.payload || typeof intake.payload !== "object") {
+      return;
+    }
+
+    const syncKey = `${intake.id}:${intake.updatedAt}`;
+    if (lastSyncedIntakeRef.current === syncKey) {
+      return;
+    }
+
+    try {
+      const parsed = intakeDraftSchema.parse(intake.payload);
+      setDraft(mergeWithDefaults(parsed));
+      lastSyncedIntakeRef.current = syncKey;
+    } catch (error) {
+      console.warn("Failed to parse intake payload from session", error);
+    }
+  }, [session, sessionStatus, draft.account.email]);
+
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
     if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
       const nextEmailRaw = (updates as Partial<IntakeDraft["account"]>).email ?? "";
       persistSubmittedEmail(nextEmailRaw);
 
-      const currentNormalized = (draft.account.email ?? "").trim().toLowerCase();
-      const nextNormalized = typeof nextEmailRaw === "string" ? nextEmailRaw.trim().toLowerCase() : "";
-      if (nextNormalized !== currentNormalized) {
-        setLastLoadedEmail(null);
-      }
     }
 
     setDraft((prev) => ({
@@ -122,7 +163,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
     try {
       const payload = pruneDraftForSave(draft);
-      await postJSON("/v1/intake/save-draft", { email, draft: payload });
+      await saveDraftToServer(payload);
 
       clearIssues(["account"]);
       setValidationErrors((prev) => {
@@ -131,12 +172,8 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         return next;
       });
     } catch (error) {
-      if (error instanceof HttpError) {
-        await handleErrorResponse(error.response, "account");
-      } else {
-        console.error("save draft error", error);
-        setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
-      }
+      console.error("save draft error", error);
+      setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
     } finally {
       if (!background) {
         setSaving(false);
@@ -144,24 +181,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const loadDraft = async (email: string) => {
-    const normalized = email.trim().toLowerCase();
-    if (!normalized || lastLoadedEmail === normalized) return;
-
+  const loadDraft = async (_email: string) => {
     setLoadingDraft(true);
     try {
-      const payload = await getJSON<{ draft?: IntakeDraft }>(
-        `/v1/intake/draft?email=${encodeURIComponent(normalized)}`,
-      );
-      if (payload?.draft) {
-        const parsed = intakeDraftSchema.parse(payload.draft);
-        setDraft(mergeWithDefaults(parsed));
-        setLastLoadedEmail(normalized);
-      }
+      await refreshSession();
     } catch (error) {
-      if (error instanceof HttpError && error.response.status === 404) {
-        return;
-      }
       console.error("load draft error", error);
     } finally {
       setLoadingDraft(false);
@@ -172,15 +196,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setSubmitStatus("submitting");
     setSubmitError(null);
     try {
+      await saveDraft({ background: true });
       const payload = buildSubmitPayload(draft);
-      const data = await postJSON<{ submittedAt: string; submission: IntakeSubmitInput }>(
-        "/v1/intake/submit",
-        payload,
-      );
-      const submission = data.submission;
-      const normalizedEmail = submission.account.email.trim();
+      await submitDraftToServer();
+      const normalizedEmail = payload.account.email.trim();
       clearIssues(SECTION_KEYS);
-      setSubmitResult({ submittedAt: data.submittedAt, submission });
+      setSubmitResult({ submittedAt: new Date().toISOString(), submission: payload });
       persistSubmittedEmail(normalizedEmail);
       setDraft((prev) => ({
         ...prev,
@@ -189,19 +210,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
           email: normalizedEmail,
         },
       }));
-      setLastLoadedEmail(normalizedEmail.toLowerCase());
       setSubmitStatus("success");
     } catch (error) {
       if (error instanceof ZodError) {
         recordIssues("review", error.issues.map(normalizeIssue));
         setSubmitStatus("error");
         setSubmitError("Please resolve the highlighted fields.");
-        return;
-      }
-      if (error instanceof HttpError) {
-        await handleErrorResponse(error.response);
-        setSubmitStatus("error");
-        setSubmitError("We could not submit your intake yet. Please review the highlighted fields.");
         return;
       }
       console.error("submit intake error", error);
@@ -221,7 +235,6 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       setSubmitStatus("idle");
       setSubmitResult(null);
       setSubmitError(null);
-      setLastLoadedEmail(null);
     },
     saving,
     loadingDraft,
@@ -239,33 +252,6 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   };
 
   return <IntakeWizardContext.Provider value={value}>{children}</IntakeWizardContext.Provider>;
-
-  async function handleErrorResponse(response: Response, fallbackSection: keyof IntakeDraft = "review") {
-    try {
-      const payload = await response.json();
-      if (payload?.issues) {
-        const issues: IssueLike[] = payload.issues.map((issue: any) => ({
-          path: Array.isArray(issue.path)
-            ? issue.path
-            : String(issue.field ?? "")
-                .split(".")
-                .filter(Boolean),
-          message:
-            typeof issue.message === "string" && issue.message.length > 0
-              ? issue.message
-              : "Please review this field",
-        }));
-        recordIssues(fallbackSection, issues);
-        return;
-      }
-    } catch (jsonError) {
-      console.error("error parsing validation response", jsonError);
-    }
-    setValidationErrors((prev) => ({
-      ...prev,
-      network: "Something went wrong. Please try again shortly.",
-    }));
-  }
 
   function recordIssues(fallbackSection: keyof IntakeDraft, issues: IssueLike[]) {
     if (!issues.length) return;

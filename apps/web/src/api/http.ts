@@ -1,12 +1,12 @@
 const resolvedBaseUrl = (() => {
-  const directUrl = import.meta.env.VITE_API_URL;
-  if (typeof directUrl === "string" && directUrl.trim().length) {
-    return directUrl.trim();
+  const primary = import.meta.env.VITE_API_URL;
+  if (typeof primary === "string" && primary.trim().length > 0) {
+    return primary.trim();
   }
 
-  const legacyUrl = import.meta.env.VITE_API_BASE_URL;
-  if (typeof legacyUrl === "string" && legacyUrl.trim().length) {
-    return legacyUrl.trim();
+  const legacy = import.meta.env.VITE_API_BASE_URL;
+  if (typeof legacy === "string" && legacy.trim().length > 0) {
+    return legacy.trim();
   }
 
   if (typeof window !== "undefined") {
@@ -19,7 +19,7 @@ const resolvedBaseUrl = (() => {
   return "";
 })();
 
-const API = resolvedBaseUrl;
+export const API = resolvedBaseUrl;
 
 export class HttpError extends Error {
   readonly response: Response;
@@ -30,9 +30,6 @@ export class HttpError extends Error {
   }
 }
 
-let cachedCsrfToken: string | null = null;
-let csrfPromise: Promise<string> | null = null;
-
 function buildUrl(path: string): string {
   if (/^https?:/i.test(path)) {
     return path;
@@ -40,70 +37,21 @@ function buildUrl(path: string): string {
   return `${API}${path}`;
 }
 
-async function fetchWithCredentials(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
-    ...init,
-    credentials: "include",
-  });
-}
-
-async function ensureCsrfToken(): Promise<string> {
-  if (cachedCsrfToken !== null) {
-    return cachedCsrfToken;
-  }
-
-  if (!csrfPromise) {
-    csrfPromise = (async () => {
-      try {
-        const response = await fetchWithCredentials(`${API}/v1/csrf-token`);
-        if (!response.ok) {
-          if (response.status === 404) {
-            cachedCsrfToken = "";
-            return cachedCsrfToken;
-          }
-          throw new HttpError(response);
-        }
-        const payload = (await response.json()) as { csrfToken?: string | null };
-        const tokenFromPayload = payload?.csrfToken;
-        cachedCsrfToken =
-          typeof tokenFromPayload === "string" && tokenFromPayload ? tokenFromPayload : "";
-        return cachedCsrfToken;
-      } catch (error) {
-        if (error instanceof HttpError) {
-          throw error;
-        }
-        cachedCsrfToken = "";
-        return cachedCsrfToken;
-      }
-    })().finally(() => {
-      csrfPromise = null;
-    });
-  }
-
-  return csrfPromise!;
-}
-
-export async function getJSON<T>(path: string): Promise<T> {
-  const response = await fetchWithCredentials(buildUrl(path));
-  if (!response.ok) {
-    throw new HttpError(response);
-  }
-  return (await response.json()) as T;
-}
-
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
-  const csrfToken = await ensureCsrfToken();
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const hasBody = init.body !== undefined && init.body !== null;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(init.headers as Record<string, string>),
   };
-  if (csrfToken) {
-    headers["X-CSRF-Token"] = csrfToken;
+
+  if (hasBody && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetchWithCredentials(buildUrl(path), {
-    method: "POST",
+  const response = await fetch(buildUrl(path), {
+    credentials: "include",
+    ...init,
     headers,
-    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -114,8 +62,40 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  const text = await response.text();
+  if (!text) {
+    return undefined as T;
+  }
+
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    return undefined as T;
+  }
 }
 
-export { API };
+export function getJSON<T>(path: string): Promise<T> {
+  return request<T>(path);
+}
+
+export function postJSON<T>(path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = {
+    method: "POST",
+  };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+  }
+  return request<T>(path, init);
+}
+
+export function patchJSON<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteJSON<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
 

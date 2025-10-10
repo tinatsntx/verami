@@ -35,7 +35,8 @@ router.get('/me', authenticate, requireAuth, async (req, res, next) => {
       intake: latestIntake && {
         id: latestIntake.id,
         status: latestIntake.status,
-        updatedAt: latestIntake.updatedAt
+        updatedAt: latestIntake.updatedAt,
+        payload: latestIntake.payload
       },
       features: featureFlags,
       nextStep: computeNextStep(user.state)

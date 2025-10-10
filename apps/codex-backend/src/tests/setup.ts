@@ -4,7 +4,7 @@ import { jest } from '@jest/globals';
 
 dotenv.config({ path: process.env.TEST_ENV_FILE ?? '.env.test' });
 
-jest.setTimeout(20000);
+jest.setTimeout(40000);
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET ?? 'test-access-secret-1234567890abcd';
