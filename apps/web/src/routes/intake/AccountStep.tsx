@@ -23,6 +23,33 @@ const COOLDOWN_POLL_INTERVAL = 1000;
 const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
 const IS_DEV_MODE = import.meta.env.MODE !== "production";
 
+const PHONE_COUNTRY_OPTIONS = [
+  { code: "US", dial: "+1", label: "United States (+1)" },
+  { code: "CA", dial: "+1", label: "Canada (+1)" },
+  { code: "GB", dial: "+44", label: "United Kingdom (+44)" },
+  { code: "AU", dial: "+61", label: "Australia (+61)" },
+  { code: "NZ", dial: "+64", label: "New Zealand (+64)" },
+  { code: "IE", dial: "+353", label: "Ireland (+353)" },
+  { code: "SG", dial: "+65", label: "Singapore (+65)" },
+  { code: "IN", dial: "+91", label: "India (+91)" },
+] as const;
+
+type PhoneCountryCode = (typeof PHONE_COUNTRY_OPTIONS)[number]["code"];
+
+function getDialForCountry(code: PhoneCountryCode): string {
+  return PHONE_COUNTRY_OPTIONS.find((option) => option.code === code)?.dial ?? "+1";
+}
+
+function detectCountryFromPhone(phone: string | null | undefined): PhoneCountryCode | null {
+  if (!phone) return null;
+  for (const option of PHONE_COUNTRY_OPTIONS) {
+    if (phone.startsWith(option.dial)) {
+      return option.code;
+    }
+  }
+  return null;
+}
+
 function formatSeconds(seconds: number) {
   if (seconds <= 0) return "0s";
   if (seconds < 60) return `${seconds}s`;
@@ -58,6 +85,11 @@ export function AccountStep() {
   const [sendingPhoneCode, setSendingPhoneCode] = useState(false);
   const [verifyingPhoneCode, setVerifyingPhoneCode] = useState(false);
   const [phoneDebugCode, setPhoneDebugCode] = useState<string | null>(null);
+  const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>(() => {
+    const normalized = PHONE_DEFAULT_COUNTRY.trim().toUpperCase();
+    const match = PHONE_COUNTRY_OPTIONS.find((option) => option.code === normalized);
+    return match ? match.code : "US";
+  });
 
   const { toast, showSuccess, showError, showInfo, dismiss } = useEmailVerifyToast();
 
@@ -65,6 +97,7 @@ export function AccountStep() {
   const next = INTAKE_STEPS[currentIndex + 1];
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
   const phoneValue = useMemo(() => (draft.account.phone ?? "").trim(), [draft.account.phone]);
+  const selectedDial = useMemo(() => getDialForCountry(phoneCountry), [phoneCountry]);
   const phoneVerified = phoneStatus?.status === "approved";
   const canContinue = Boolean(
     emailValue && draft.account.otpConsent && emailLocked && (!phoneValue || phoneVerified),
@@ -135,6 +168,12 @@ export function AccountStep() {
         setPhoneStatus(status);
         if (status?.phone && status.phone !== phoneValue) {
           updateDraft("account", { phone: status.phone });
+        }
+        if (status?.phone) {
+          const inferredCountry = detectCountryFromPhone(status.phone);
+          if (inferredCountry) {
+            setPhoneCountry(inferredCountry);
+          }
         }
         if (status?.mockCode) {
           setPhoneDebugCode(status.mockCode);
@@ -266,9 +305,37 @@ export function AccountStep() {
       setPhoneStatus(null);
       setPhoneCode("");
       setPhoneDebugCode(null);
-      updateDraft("account", { phone: value });
+      const digits = value.replace(/\D/g, "");
+      if (!digits.length) {
+        updateDraft("account", { phone: "" });
+        return;
+      }
+      const dialDigits = selectedDial.replace(/\D/g, "");
+      const normalizedDigits = digits.startsWith(dialDigits) ? digits : `${dialDigits}${digits}`;
+      updateDraft("account", { phone: `+${normalizedDigits}` });
     },
-    [phoneVerified, updateDraft],
+    [phoneVerified, selectedDial, updateDraft],
+  );
+
+  const handlePhoneCountryChange = useCallback(
+    (code: PhoneCountryCode) => {
+      if (phoneCountry === code) return;
+      setPhoneCountry(code);
+      if (phoneVerified) return;
+      const dial = getDialForCountry(code);
+      const current = (draft.account.phone ?? "").trim();
+      if (!current) {
+        updateDraft("account", { phone: dial });
+        return;
+      }
+      if (!current.startsWith(dial)) {
+        const digits = current.replace(/\D/g, "");
+        const dialDigits = dial.replace(/\D/g, "");
+        const normalizedDigits = digits.startsWith(dialDigits) ? digits : `${dialDigits}${digits}`;
+        updateDraft("account", { phone: `+${normalizedDigits}` });
+      }
+    },
+    [draft.account.phone, phoneCountry, phoneVerified, updateDraft],
   );
 
   const handleUnlockPhone = useCallback(() => {
@@ -319,7 +386,7 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
-      const result = await startPhoneVerification(emailValue, phoneValue, PHONE_DEFAULT_COUNTRY);
+      const result = await startPhoneVerification(emailValue, phoneValue, phoneCountry);
       setPhoneStatus(result);
       setPhoneDebugCode(result?.mockCode ?? null);
       if (result?.phone && result.phone !== phoneValue) {
@@ -364,7 +431,7 @@ export function AccountStep() {
         emailValue,
         phoneValue,
         phoneCode.trim(),
-        PHONE_DEFAULT_COUNTRY,
+        phoneCountry,
       );
       setPhoneStatus(result);
       if (result?.status === "approved") {
@@ -389,6 +456,7 @@ export function AccountStep() {
     emailValue,
     phoneCode,
     phoneStatus,
+    phoneCountry,
     phoneValue,
     resolvePhoneErrorMessage,
     showError,
@@ -478,20 +546,41 @@ export function AccountStep() {
             <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
               Mobile number {phoneValue ? null : <span className="text-slate-400">(optional)</span>}
             </label>
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              aria-invalid={fieldErrors["account.phone"] ? "true" : undefined}
-              className={phoneInputClasses}
-              value={draft.account.phone ?? ""}
-              onChange={(event) => handlePhoneChange(event.target.value)}
-              disabled={phoneVerified}
-              readOnly={phoneVerified}
-            />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="sm:w-48">
+                <label htmlFor="phone-country" className="block text-xs font-medium text-slate-600 sm:sr-only">
+                  Country / region
+                </label>
+                <select
+                  id="phone-country"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+                  value={phoneCountry}
+                  onChange={(event) => handlePhoneCountryChange(event.target.value as PhoneCountryCode)}
+                  disabled={phoneVerified}
+                >
+                  {PHONE_COUNTRY_OPTIONS.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                aria-invalid={fieldErrors["account.phone"] ? "true" : undefined}
+                className={`${phoneInputClasses} sm:flex-1`}
+                value={draft.account.phone ?? ""}
+                onChange={(event) => handlePhoneChange(event.target.value)}
+                disabled={phoneVerified}
+                readOnly={phoneVerified}
+                placeholder="e.g. 5551234567"
+              />
+            </div>
             <p className="text-xs text-slate-500">
-              We'll text a code to confirm this is your mobile line (no VoIP numbers).
+              We'll text a code to confirm this is your mobile line (no VoIP numbers). Your number will be formatted with {selectedDial}.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
@@ -512,7 +601,7 @@ export function AccountStep() {
                 </span>
               ) : (
                 <span className="text-xs text-slate-500">
-                  Include country code if you're outside {PHONE_DEFAULT_COUNTRY}.
+                  Using prefix {selectedDial}. Change the country if you need a different code.
                 </span>
               )}
               {phoneVerified && (
