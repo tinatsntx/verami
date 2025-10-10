@@ -101,14 +101,17 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
   }
 
   const { carrierType, carrierName } = await lookupCarrier(normalizedPhone);
-  const normalizedType = typeof carrierType === "string" ? carrierType.toLowerCase() : null;
+  const normalizedTypeRaw =
+    typeof carrierType === "string" && carrierType.trim().length ? carrierType.trim().toLowerCase() : "";
+  const normalizedType = normalizedTypeRaw || "unknown";
+  const isMobileLike = normalizedType === "mobile" || normalizedType === "wireless";
   console.log("[verify][phone] lookup", {
     phone: normalizedPhone,
     carrierType,
     normalizedType,
     carrierName,
   });
-  if (normalizedType !== "mobile" && normalizedType !== "wireless") {
+  if (!isMobileLike && normalizedType !== "unknown") {
     console.warn("[verify][phone] rejected non-mobile line", {
       phone: normalizedPhone,
       carrierType,
@@ -118,6 +121,13 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     const error = new Error("phone_not_mobile");
     (error as any).code = "phone_not_mobile";
     throw error;
+  }
+
+  if (normalizedType === "unknown") {
+    console.warn("[verify][phone] proceeding with phone that lacks carrier classification", {
+      phone: normalizedPhone,
+      carrierName,
+    });
   }
 
   const verification = await sendVerification(normalizedPhone);
@@ -150,7 +160,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
       where: { id: user.id },
       data: {
         phoneCarrierName: carrierName,
-        phoneCarrierType: normalizedType,
+          phoneCarrierType: normalizedType,
         phoneVerifiedAt: null,
       },
     }),
