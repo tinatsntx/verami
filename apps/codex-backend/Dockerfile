@@ -1,6 +1,8 @@
 FROM node:20-alpine AS base
 WORKDIR /usr/src/app
 
+RUN apk add --no-cache openssl1.1-compat
+
 COPY package.json package-lock.json* ./
 RUN npm install
 
