@@ -80,6 +80,11 @@ export async function startEmailVerification(email: string): Promise<void> {
   await postJSON<void>("/auth/start-email", { email });
 }
 
+export type StartSmsResponse = {
+  ok: boolean;
+  mockCode?: string | null;
+};
+
 export async function verifyEmail(token: string): Promise<void> {
   await postJSON<void>("/auth/verify-email", { token });
 }
@@ -100,8 +105,8 @@ export async function submitIntakeDraft(): Promise<SubmitIntakeResponse> {
   return postJSON<SubmitIntakeResponse>("/onboarding/submit");
 }
 
-export async function startSmsVerification(phone: string): Promise<void> {
-  await postJSON<void>("/auth/start-sms", { phone });
+export async function startSmsVerification(phone: string): Promise<StartSmsResponse> {
+  return postJSON<StartSmsResponse>("/auth/start-sms", { phone });
 }
 
 export async function verifySmsCode(phone: string, code: string): Promise<void> {

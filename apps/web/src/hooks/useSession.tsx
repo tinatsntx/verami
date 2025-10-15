@@ -19,6 +19,7 @@ import {
   verifyEmail as apiVerifyEmail,
   verifySmsCode,
   type SessionResponse,
+  type StartSmsResponse,
   type SubmitIntakeResponse,
 } from "../api/session";
 import { HttpError } from "../api/http";
@@ -36,7 +37,7 @@ type SessionContextValue = {
   refresh: () => Promise<void>;
   startEmail: (email: string) => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
-  startSms: (phone: string) => Promise<void>;
+  startSms: (phone: string) => Promise<StartSmsResponse>;
   verifySms: (phone: string, code: string) => Promise<void>;
   saveDraft: (payload: unknown) => Promise<void>;
   submitDraft: () => Promise<SubmitIntakeResponse>;
@@ -132,7 +133,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const startSms = useCallback(async (phone: string) => {
     setError(null);
     try {
-      await startSmsVerification(phone);
+      const response = await startSmsVerification(phone);
+      return response;
     } catch (err) {
       if (err instanceof HttpError) {
         let cooldownMs: number | null = null;

@@ -12,6 +12,7 @@ const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const PHONE_COOLDOWN_MS = 60 * 1000;
 const COOLDOWN_POLL_INTERVAL = 1000;
 const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
+const IS_DEV_MODE = import.meta.env.MODE !== "production";
 
 const PHONE_COUNTRY_OPTIONS = [
   { code: "US", dial: "+1", label: "United States (+1)" },
@@ -96,6 +97,7 @@ export function AccountStep() {
   const [phoneCooldownExpiresAt, setPhoneCooldownExpiresAt] = useState<number | null>(null);
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
+  const [phoneDebugCode, setPhoneDebugCode] = useState<string | null>(null);
 
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
@@ -111,7 +113,7 @@ export function AccountStep() {
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
 
-  const canContinue = Boolean(emailVerified && draft.account.otpConsent && (!phoneValue || phoneVerified));
+  const canContinue = Boolean(emailVerified && phoneValue && phoneVerified && draft.account.otpConsent);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -213,11 +215,15 @@ export function AccountStep() {
       const digits = value.replace(/\D+/g, "");
       if (!digits.length) {
         updateDraft("account", { phone: "" });
+        setPhoneDebugCode(null);
+        setPhoneCode("");
         return;
       }
       const dialDigits = selectedDial.replace(/\D+/g, "");
       const normalizedDigits = digits.startsWith(dialDigits) ? digits : `${dialDigits}${digits}`;
       updateDraft("account", { phone: `+${normalizedDigits}` });
+      setPhoneDebugCode(null);
+      setPhoneCode("");
     },
     [selectedDial, updateDraft],
   );
@@ -266,11 +272,14 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
-      await startSms(normalizedPhone);
+      const response = await startSms(normalizedPhone);
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
       showInfo("We texted you a 6-digit code.");
+      if (IS_DEV_MODE) {
+        setPhoneDebugCode(response?.mockCode ?? null);
+      }
     } catch (error) {
       const cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
@@ -294,6 +303,8 @@ export function AccountStep() {
       setVerifyingPhoneCode(true);
       await verifySms(normalizedPhone, phoneCode.trim());
       showSuccess("Phone verified!");
+      setPhoneDebugCode(null);
+      setPhoneCode("");
     } catch (_error) {
       showError("That code did not work. Try again.");
     } finally {
@@ -308,7 +319,11 @@ export function AccountStep() {
       showError("Verify your email before continuing.");
       return;
     }
-    if (phoneValue && !phoneVerified) {
+    if (!phoneValue) {
+      showError("Add your phone number before continuing.");
+      return;
+    }
+    if (!phoneVerified) {
       showError("Verify your phone before continuing.");
       return;
     }
@@ -322,12 +337,11 @@ export function AccountStep() {
   return (
     <>
       <div className="space-y-8">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-semibold text-slate-900">Verify your contact info</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            We save your progress and reach out to you using this information. Start by verifying your email, then add
-            a phone number if you'd like text updates.
-          </p>
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-semibold text-slate-900">Verify your contact info</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Verify both your email and phone number so we can reach you about concierge updates and next steps promptly.
+            </p>
           {sessionError && (
             <p className="mt-2 text-sm font-medium text-amber-600">
               {sessionError} Refresh the page if the issue continues.
@@ -404,10 +418,10 @@ export function AccountStep() {
           </fieldset>
 
           <fieldset className="space-y-4">
-            <legend className="text-lg font-semibold text-slate-900">Phone number (optional)</legend>
+            <legend className="text-lg font-semibold text-slate-900">Phone number</legend>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm text-slate-600">
-                Add a phone number if you'd like text updates. We'll send a one-time code to confirm it's really you.
+                We’ll text you a one-time code to confirm this number. A verified phone number is required for concierge coordination.
               </p>
               <div className="mt-3 flex flex-col gap-3 md:flex-row">
                 <label className="flex w-full flex-col gap-1 md:w-64">
@@ -475,6 +489,9 @@ export function AccountStep() {
                   <span className="text-xs text-slate-500">
                     You can resend the code in {formatSeconds(phoneCooldownSeconds)}.
                   </span>
+                )}
+                {IS_DEV_MODE && phoneDebugCode && !phoneVerified && (
+                  <span className="text-xs font-semibold text-amber-600">Dev code: {phoneDebugCode}</span>
                 )}
                 {phoneVerificationPending && (
                   <span className="text-xs font-semibold text-amber-600">Verify your phone to continue.</span>

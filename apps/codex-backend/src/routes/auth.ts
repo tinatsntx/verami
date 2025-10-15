@@ -8,6 +8,7 @@ import { prisma } from '../lib/prisma';
 import { createRateLimiter } from '../lib/rateLimit';
 import { sendMagicLink } from '../lib/mailer';
 import { smsProvider } from '../lib/sms';
+import { env } from '../config/env';
 import {
   hashToken,
   compareToken,
@@ -317,7 +318,10 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
     });
 
     await smsProvider.sendOtp(normalized, code);
-    res.status(204).send();
+    res.status(200).json({
+      ok: true,
+      mockCode: env.NODE_ENV !== 'production' ? code : undefined
+    });
   } catch (error) {
     next(error);
   }
