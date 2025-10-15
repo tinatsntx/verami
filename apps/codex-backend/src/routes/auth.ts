@@ -300,12 +300,19 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
   try {
     const { phone } = phoneSchema.parse(req.body);
     const normalized = phone.replace(/\s+/g, '');
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     if (!req.user) {
       throw createError(401, 'Unauthorized');
     }
+
+    if (smsProvider.type === 'twilio') {
+      await smsProvider.sendOtp(normalized);
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await prisma.verificationToken.create({
       data: {
@@ -317,7 +324,7 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
       }
     });
 
-    await smsProvider.sendOtp(normalized, code);
+    const response = await smsProvider.sendOtp(normalized, code);
     logger.info('Generated SMS verification code', {
       userId: req.user.id,
       phone: normalized,
@@ -325,7 +332,7 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
     });
     res.status(200).json({
       ok: true,
-      mockCode: env.NODE_ENV !== 'production' ? code : undefined
+      mockCode: env.NODE_ENV !== 'production' ? response.mockCode ?? code : undefined
     });
   } catch (error) {
     next(error);
@@ -344,6 +351,28 @@ router.post('/verify-sms', authenticate, requireAuth, async (req, res, next) => 
     }
     const { phone, code } = verifySmsSchema.parse(req.body);
     const normalized = phone.replace(/\s+/g, '');
+
+    if (smsProvider.type === 'twilio') {
+      const valid = await smsProvider.verifyOtp(normalized, code);
+      if (!valid) {
+        throw createError(400, 'Invalid or expired code');
+      }
+
+      const now = new Date();
+      const user = await prisma.user.update({
+        where: { id: req.user!.id },
+        data: {
+          phone: normalized,
+          phoneVerifiedAt: now
+        }
+      });
+
+      res.json({
+        user: serializeUser(user),
+        nextStep: computeNextStep(user.state)
+      });
+      return;
+    }
 
     const record = await prisma.verificationToken.findFirst({
       where: {
