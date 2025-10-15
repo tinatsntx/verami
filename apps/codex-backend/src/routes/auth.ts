@@ -9,6 +9,7 @@ import { createRateLimiter } from '../lib/rateLimit';
 import { sendMagicLink } from '../lib/mailer';
 import { smsProvider } from '../lib/sms';
 import { env } from '../config/env';
+import { logger } from '../lib/logger';
 import {
   hashToken,
   compareToken,
@@ -318,6 +319,11 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
     });
 
     await smsProvider.sendOtp(normalized, code);
+    logger.info('Generated SMS verification code', {
+      userId: req.user.id,
+      phone: normalized,
+      code
+    });
     res.status(200).json({
       ok: true,
       mockCode: env.NODE_ENV !== 'production' ? code : undefined
