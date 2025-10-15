@@ -5,8 +5,15 @@ import { logger } from './logger';
 
 const transport = nodemailer.createTransport(env.SMTP_URL);
 
+const frontendOrigins = env.FRONTEND_URL.split(',')
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);
+
+const primaryFrontendOrigin = frontendOrigins[0] ?? env.FRONTEND_URL;
+
 export const sendMagicLink = async (email: string, token: string) => {
-  const verifyUrl = `${env.FRONTEND_URL.replace(/\/$/, '')}/verify?token=${encodeURIComponent(token)}`;
+  const baseUrl = primaryFrontendOrigin.replace(/\/$/, '');
+  const verifyUrl = `${baseUrl}/verify?token=${encodeURIComponent(token)}`;
   const subject = 'Your Duet Concierge magic link';
   const text = `Click the link to finish signing in: ${verifyUrl}\n\nIf you did not request this, you can ignore the message.`;
   const html = `<p>Click the button below to finish signing in:</p><p><a href="${verifyUrl}" style="display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;border-radius:6px;">Sign in to Duet Concierge</a></p><p>If you did not request this, you can ignore the email.</p>`;
