@@ -42,8 +42,8 @@ type SessionContext = {
 
 const baseCookieOptions = {
   httpOnly: true,
-  sameSite: 'lax' as const,
-  secure: env.NODE_ENV === 'production',
+  sameSite: 'none' as const,
+  secure: true,
   path: '/'
 };
 
