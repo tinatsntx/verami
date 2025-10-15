@@ -19,7 +19,6 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS
 } from '../lib/jwt';
-import { env } from '../config/env';
 import { computeNextStep, serializeUser } from './helpers';
 import { authenticate, requireAuth } from '../middleware/auth';
 import type { Request, Response } from 'express';
