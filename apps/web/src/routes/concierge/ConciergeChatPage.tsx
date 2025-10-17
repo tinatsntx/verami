@@ -517,6 +517,20 @@ function persistConciergeEmail(value: string | null) {
     // ignore storage errors in non-browser environments
   }
 }
+
+function clearStoredConciergeEmail() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(CONCIERGE_EMAIL_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    window.sessionStorage.removeItem('duet:lastSubmittedEmail');
+  } catch {
+    // ignore storage errors
+  }
+}
 function formatUpdatedAt(value: string | null | undefined): string | null {
   if (!value) return null;
 
@@ -1311,6 +1325,23 @@ export function ConciergeChatPage() {
     emailEditedRef.current = nextValue.trim().length === 0 ? false : true;
     setEmailInput(nextValue);
   }, []);
+
+  const handleForgetEmail = useCallback(() => {
+    clearStoredConciergeEmail();
+    emailEditedRef.current = false;
+    setEmailInput('');
+    setSessionId(null);
+    setMessages([]);
+    setSnapshot(null);
+    setPersistedSnapshot(null);
+    setSnapshotUpdatedAt(null);
+    setStoredSummary(null);
+    setPlans([]);
+    setPlansError(null);
+    setNotice('Email cleared. Enter a new address to load a saved profile.');
+    setError(null);
+    updateDraft('account', { email: '' });
+  }, [updateDraft]);
 
   const checkSavedProfile = async () => {
     const targetEmail = normalizeEmail(emailInput) ?? wizardEmail;
@@ -2193,6 +2224,7 @@ export function ConciergeChatPage() {
                 We'll use this to restore any concierge snapshot you've already saved.
               </p>
             </div>
+          <div className="flex flex-col items-start gap-2">
             <button
               type="button"
               className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
@@ -2201,10 +2233,19 @@ export function ConciergeChatPage() {
             >
               {snapshotLoading ? 'Checking...' : 'Check My Saved Profile'}
             </button>
+            <button
+              type="button"
+              onClick={handleForgetEmail}
+              className="text-xs font-medium text-slate-500 transition hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={snapshotLoading || busy}
+            >
+              Forget saved email
+            </button>
           </div>
         </div>
+      </div>
 
-        {!sessionId ? (
+      {!sessionId ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
