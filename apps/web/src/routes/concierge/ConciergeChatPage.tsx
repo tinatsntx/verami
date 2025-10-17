@@ -2253,12 +2253,12 @@ export function ConciergeChatPage() {
             >
               Forget saved email
             </button>
-            <p className="text-xs text-slate-500">
-              Tip: anything you answer below is already shared with the concierge, so you can use the chat to fill the
-              remaining gaps instead of repeating yourself.
-            </p>
           </div>
         </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Tip: anything you answer below is already shared with the concierge, so you can use the chat to fill the
+          remaining gaps instead of repeating yourself.
+        </p>
       </div>
 
       {!sessionId ? (
