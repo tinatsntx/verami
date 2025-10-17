@@ -1211,8 +1211,16 @@ export function ConciergeChatPage() {
   }, [activeEmail, draft.account.email, updateDraft]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const anchor = chatEndRef.current;
+    if (!anchor) {
+      return;
+    }
+    anchor.scrollIntoView({
+      behavior: busy ? 'instant' : 'smooth',
+      block: 'end',
+      inline: 'nearest',
+    });
+  }, [messages, busy]);
 
   const loadSnapshotForEmail = useCallback(
     async (email: string, { showMessages = false }: { showMessages?: boolean } = {}) => {
