@@ -1,25 +1,73 @@
-const resolvedBaseUrl = (() => {
-  const primary = import.meta.env.VITE_API_URL;
-  if (typeof primary === "string" && primary.trim().length > 0) {
-    return primary.trim();
-  }
+const DEFAULT_LOCAL_BASE = "http://127.0.0.1:4000";
+const DEFAULT_PROD_LEGACY = "https://api.verami.app";
 
-  const legacy = import.meta.env.VITE_API_BASE_URL;
-  if (typeof legacy === "string" && legacy.trim().length > 0) {
-    return legacy.trim();
+const normalizeBase = (value?: string | null): string => {
+  if (typeof value !== "string") {
+    return "";
   }
-
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    if (host === "verami.app" || host === "www.verami.app") {
-      return "https://api.verami.app";
-    }
+  const trimmed = value.trim();
+  if (!trimmed.length) {
+    return "";
   }
+  return trimmed.replace(/\/+$/, "");
+};
 
+const detectProductionHostBase = (): string => {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  const host = window.location.hostname;
+  if (host === "verami.app" || host === "www.verami.app") {
+    return DEFAULT_PROD_LEGACY;
+  }
   return "";
+};
+
+const resolvedPrimaryBase = (() => {
+  const explicitPrimary = normalizeBase(import.meta.env.VITE_API_URL);
+  if (explicitPrimary) {
+    return explicitPrimary;
+  }
+
+  const legacyEnv = normalizeBase(import.meta.env.VITE_API_BASE_URL);
+  if (legacyEnv) {
+    return legacyEnv;
+  }
+
+  const inferred = detectProductionHostBase();
+  if (inferred) {
+    return inferred;
+  }
+
+  return DEFAULT_LOCAL_BASE;
 })();
 
-export const API = resolvedBaseUrl;
+const resolvedLegacyBase = (() => {
+  const explicitLegacy = normalizeBase(import.meta.env.VITE_LEGACY_API_URL);
+  if (explicitLegacy) {
+    return explicitLegacy;
+  }
+
+  const legacyEnv = normalizeBase(import.meta.env.VITE_API_BASE_URL);
+  if (legacyEnv) {
+    return legacyEnv;
+  }
+
+  if (/codex/i.test(resolvedPrimaryBase)) {
+    return DEFAULT_PROD_LEGACY;
+  }
+
+  const inferred = detectProductionHostBase();
+  if (inferred) {
+    return inferred;
+  }
+
+  return resolvedPrimaryBase;
+})();
+
+export const API = resolvedPrimaryBase;
+export const LEGACY_API = resolvedLegacyBase;
+const legacyPathPattern = /^\/v1(\/|$)/;
 
 export class HttpError extends Error {
   readonly response: Response;
@@ -34,7 +82,8 @@ function buildUrl(path: string): string {
   if (/^https?:/i.test(path)) {
     return path;
   }
-  return `${API}${path}`;
+  const base = legacyPathPattern.test(path) ? LEGACY_API : API;
+  return `${base}${path}`;
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

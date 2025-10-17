@@ -35,7 +35,7 @@ DATABASE_URL=postgresql://duet:duet@localhost:5432/duet
 STRIPE_SECRET_KEY=...
 STRIPE_PRICE_MONTHLY=price_123
 ```
-Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). Mobile `.env` mirrors `API_URL` pointing to the backend.
+Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
 ### 4. Run services
 ```bash
@@ -94,7 +94,7 @@ npm run test:e2e
 
 ## Troubleshooting
 - `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` specs for local deps.
-- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` for simulators/emulators if needed.
+- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` (and `VITE_LEGACY_API_URL` when legacy routes are still served from another origin) for simulators/emulators if needed.
 - Stripe/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
 
 ---

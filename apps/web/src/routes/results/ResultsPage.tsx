@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
+import { HttpError, getJSON } from "../../api/http";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { Toast } from "../../components/Toast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-
-const API_URL = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:4000";
 
 type MatchResponse = {
   ok: boolean;
@@ -82,22 +81,27 @@ export function ResultsPage() {
       setStatus("loading");
       setError(null);
       try {
-        const url = new URL(`${API_URL}/v1/matches`);
-        url.searchParams.set("email", email);
+        const params = new URLSearchParams({ email });
         if (cursor) {
-          url.searchParams.set("cursor", cursor);
+          params.set("cursor", cursor);
         }
-        const response = await fetch(url.toString());
-        if (!response.ok) {
-          throw new Error(`matches_fetch_failed_${response.status}`);
+        const query = params.toString();
+        const payload = await getJSON<MatchResponse>(`/v1/matches${query.length ? `?${query}` : ""}`);
+        if (!payload.ok) {
+          throw new Error("matches_fetch_failed");
         }
-        const payload = (await response.json()) as MatchResponse;
         setItems((current) => (append ? [...current, ...payload.items] : payload.items));
         setNextCursor(payload.nextCursor ?? null);
         setStatus("ready");
-      } catch (err: any) {
+      } catch (err) {
         setStatus("error");
-        setError(typeof err?.message === "string" ? err.message : "Unable to load matches right now.");
+        if (err instanceof HttpError) {
+          setError(`matches_fetch_failed_${err.response.status}`);
+        } else if (err instanceof Error && typeof err.message === "string") {
+          setError(err.message);
+        } else {
+          setError("Unable to load matches right now.");
+        }
       }
     },
     [email],
