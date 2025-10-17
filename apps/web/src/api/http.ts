@@ -68,6 +68,17 @@ const resolvedLegacyBase = (() => {
 export const API = resolvedPrimaryBase;
 export const LEGACY_API = resolvedLegacyBase;
 const legacyPathPattern = /^\/v1(\/|$)/;
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
+
+type CsrfCacheEntry = {
+  base: string;
+  token: string | null;
+  fetchedAt: number;
+};
+
+let csrfCache: CsrfCacheEntry | null = null;
+let inflightCsrf: Promise<string | null> | null = null;
 
 export class HttpError extends Error {
   readonly response: Response;
@@ -78,13 +89,85 @@ export class HttpError extends Error {
   }
 }
 
-function buildUrl(path: string): string {
+const resolveRequestTarget = (path: string) => {
   if (/^https?:/i.test(path)) {
-    return path;
+    return {
+      url: path,
+      base: null as string | null,
+      isLegacy: false,
+    };
   }
-  const base = legacyPathPattern.test(path) ? LEGACY_API : API;
-  return `${base}${path}`;
-}
+  const isLegacy = legacyPathPattern.test(path);
+  const base = isLegacy ? LEGACY_API : API;
+  return {
+    url: `${base}${path}`,
+    base,
+    isLegacy,
+  };
+};
+
+const shouldAttachCsrf = (method?: string): boolean => {
+  if (!method) {
+    return false;
+  }
+  const normalized = method.toUpperCase();
+  return UNSAFE_METHODS.has(normalized);
+};
+
+const fetchCsrfToken = async (base: string): Promise<string | null> => {
+  try {
+    const response = await fetch(`${base}/v1/csrf-token`, {
+      credentials: "include",
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const data = (await response.json()) as {
+      csrfEnabled?: boolean;
+      csrfToken?: string | null;
+    };
+    if (!data?.csrfEnabled) {
+      return null;
+    }
+    const token = typeof data.csrfToken === "string" ? data.csrfToken.trim() : "";
+    return token.length ? token : null;
+  } catch {
+    return null;
+  }
+};
+
+const ensureLegacyCsrf = async (base: string): Promise<string | null> => {
+  const now = Date.now();
+  if (csrfCache && csrfCache.base === base && now - csrfCache.fetchedAt < CSRF_CACHE_TTL_MS) {
+    return csrfCache.token;
+  }
+  if (inflightCsrf) {
+    return inflightCsrf;
+  }
+  inflightCsrf = fetchCsrfToken(base).finally(() => {
+    inflightCsrf = null;
+  });
+  const token = await inflightCsrf;
+  csrfCache = { base, token, fetchedAt: Date.now() };
+  return token;
+};
+
+const maybeAttachCsrf = async (
+  headers: Record<string, string>,
+  base: string | null,
+  method?: string,
+): Promise<void> => {
+  if (!base || !shouldAttachCsrf(method)) {
+    return;
+  }
+  if (headers["X-CSRF-Token"]) {
+    return;
+  }
+  const token = await ensureLegacyCsrf(base);
+  if (token) {
+    headers["X-CSRF-Token"] = token;
+  }
+};
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const hasBody = init.body !== undefined && init.body !== null;
@@ -97,7 +180,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(buildUrl(path), {
+  const target = resolveRequestTarget(path);
+  await maybeAttachCsrf(headers, target.isLegacy ? target.base : null, init.method);
+
+  const response = await fetch(target.url, {
     credentials: "include",
     ...init,
     headers,
