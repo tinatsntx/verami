@@ -136,18 +136,21 @@ const fetchCsrfToken = async (base: string): Promise<string | null> => {
   }
 };
 
-const ensureLegacyCsrf = async (base: string): Promise<string | null> => {
+const ensureLegacyCsrf = async (base: string, forceRefresh = false): Promise<string | null> => {
   const now = Date.now();
-  if (csrfCache && csrfCache.base === base && now - csrfCache.fetchedAt < CSRF_CACHE_TTL_MS) {
+  if (!forceRefresh && csrfCache && csrfCache.base === base && now - csrfCache.fetchedAt < CSRF_CACHE_TTL_MS) {
     return csrfCache.token;
   }
-  if (inflightCsrf) {
+  if (!forceRefresh && inflightCsrf) {
     return inflightCsrf;
   }
-  inflightCsrf = fetchCsrfToken(base).finally(() => {
-    inflightCsrf = null;
-  });
-  const token = await inflightCsrf;
+  const loader = fetchCsrfToken(base);
+  if (!forceRefresh) {
+    inflightCsrf = loader.finally(() => {
+      inflightCsrf = null;
+    });
+  }
+  const token = await loader;
   csrfCache = { base, token, fetchedAt: Date.now() };
   return token;
 };
@@ -156,38 +159,54 @@ const maybeAttachCsrf = async (
   headers: Record<string, string>,
   base: string | null,
   method?: string,
-): Promise<void> => {
+  forceRefresh = false,
+): Promise<boolean> => {
   if (!base || !shouldAttachCsrf(method)) {
-    return;
+    return false;
   }
   if (headers["X-CSRF-Token"]) {
-    return;
+    return true;
   }
-  const token = await ensureLegacyCsrf(base);
+  const token = await ensureLegacyCsrf(base, forceRefresh);
   if (token) {
     headers["X-CSRF-Token"] = token;
+    return true;
   }
+  return false;
 };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const hasBody = init.body !== undefined && init.body !== null;
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    ...(init.headers as Record<string, string>),
+  const method = (init.method ?? (hasBody ? "POST" : "GET")).toString().toUpperCase();
+  const target = resolveRequestTarget(path);
+
+  const execute = async (forceRefresh: boolean): Promise<Response> => {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...(init.headers as Record<string, string>),
+    };
+
+    if (hasBody && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    await maybeAttachCsrf(headers, target.isLegacy ? target.base : null, method, forceRefresh);
+
+    return fetch(target.url, {
+      credentials: "include",
+      ...init,
+      method,
+      headers,
+    });
   };
 
-  if (hasBody && !headers["Content-Type"]) {
-    headers["Content-Type"] = "application/json";
+  let response = await execute(false);
+
+  if (response.status === 403 && target.isLegacy && shouldAttachCsrf(method)) {
+    csrfCache = null;
+    inflightCsrf = null;
+    response = await execute(true);
   }
-
-  const target = resolveRequestTarget(path);
-  await maybeAttachCsrf(headers, target.isLegacy ? target.base : null, init.method);
-
-  const response = await fetch(target.url, {
-    credentials: "include",
-    ...init,
-    headers,
-  });
 
   if (!response.ok) {
     throw new HttpError(response);
