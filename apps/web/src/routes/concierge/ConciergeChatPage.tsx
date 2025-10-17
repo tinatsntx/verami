@@ -1296,7 +1296,7 @@ export function ConciergeChatPage() {
     if (preloadedEmailRef.current === activeEmail) {
       return;
     }
-    if (emailEditedRef.current && activeEmail !== wizardEmail) {
+    if (emailEditedRef.current) {
       return;
     }
     loadSnapshotForEmail(activeEmail).catch((err) => {
@@ -1308,7 +1308,7 @@ export function ConciergeChatPage() {
     if (!activeEmail) {
       return;
     }
-    if (emailEditedRef.current && activeEmail !== wizardEmail) {
+    if (emailEditedRef.current) {
       return;
     }
     refreshPlansForEmail(activeEmail);
