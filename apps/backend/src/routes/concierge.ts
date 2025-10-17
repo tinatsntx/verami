@@ -153,8 +153,13 @@ const noteDirective = (session: Session, directive: ConciergeIntakeDirective, co
 
 const buildContextMemo = (session: Session): string | undefined => {
   const chunks: string[] = [];
+  if (session.name) {
+    chunks.push(`Preferred name: ${session.name}`);
+  }
   if (session.intakeSummary) {
-    chunks.push(`Intake summary from earlier:\n${session.intakeSummary.trim()}`);
+    chunks.push(
+      `Intake summary from earlier (treat as confirmed unless the user revises it):\n${session.intakeSummary.trim()}`,
+    );
   }
   if (session.highlights.length) {
     chunks.push(`Recent answers:\n- ${session.highlights.join("\n- ")}`);
@@ -245,8 +250,8 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     const sessionId = generateSessionId();
 
     const kickoff = summary
-      ? `Hi, I'm ${name}. Here's what I've already shared in my intake\n${summary}\nPlease greet me by name and only ask about missing or unclear details. Start with the biggest gap.`
-      : `My name is ${name}. Help me start.`;
+      ? `Hi, I'm ${name}. Please greet me by name. I've already shared the confirmed details below—treat them as answered unless you truly need clarification. Focus on the biggest missing gaps.\n\n${summary}`
+      : `My name is ${name}. Help me start shaping my snapshot.`;
 
     const session: Session = {
       messages: [{ role: "user", content: kickoff }],

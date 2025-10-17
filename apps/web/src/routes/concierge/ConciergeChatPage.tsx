@@ -211,9 +211,7 @@ function normalizeIdentityArray(values: unknown): string[] {
   return Array.from(unique.values());
 }
 
-const INTRO_COPY = `Tell us about you and what you want from partnership. The concierge will guide the
-
-conversation, gather the highlights, and distill a profile snapshot ready for matching.`;
+const INTRO_COPY = `Tell us about you and what you want from partnership. Everything you add here feeds the concierge automatically, so when you begin the chat it can skip repeats and focus on any gaps that still need a quick follow-up.`;
 
 const KM_PER_MILE = 1.60934;
 
@@ -316,10 +314,10 @@ function formatLifestyleState(value: 'yes' | 'no' | 'sometimes' | null | undefin
 function formatWantsKids(value: 'yes' | 'no' | 'open' | null | undefined) {
   switch (value) {
     case 'yes':
-      return 'yes';
+      return 'wants kids';
 
     case 'no':
-      return 'no';
+      return 'does not want kids';
 
     case 'open':
       return 'open to kids';
@@ -352,137 +350,111 @@ function formatIntakeSummary(source?: IntakeSummarySource | null): string {
   if (!source) return '';
 
   const lines: string[] = [];
+  const addLine = (label: string, value?: string | null) => {
+    if (!value) return;
+    lines.push(`- ${label}: ${value}`);
+  };
 
   const pronouns =
     typeof source.basics?.pronouns === 'string' && source.basics.pronouns.trim().length
       ? source.basics.pronouns.trim()
       : null;
-  if (pronouns) {
-    lines.push('Pronouns: ' + pronouns + '.');
-  }
+  addLine('Pronouns', pronouns);
 
   const genderIdentities = formatList(source.basics?.genderIdentities ?? null);
-  if (genderIdentities) {
-    lines.push('Gender identity: ' + genderIdentities + '.');
-  }
+  addLine('Gender identity', genderIdentities);
 
   const sexualOrientations = formatList(source.basics?.sexualOrientations ?? null);
-  if (sexualOrientations) {
-    lines.push('Orientation: ' + sexualOrientations + '.');
-  }
+  addLine('Orientation', sexualOrientations);
 
   const relationshipStyles = formatList(source.basics?.relationshipStyles ?? null);
-  if (relationshipStyles) {
-    lines.push('Relationship style: ' + relationshipStyles + '.');
-  }
+  addLine('Relationship style', relationshipStyles);
 
   const intent = formatIntent(source.basics?.relationshipIntent ?? null);
-
-  if (intent) {
-    lines.push('Intent: ' + intent + '.');
-  }
-
-  const smoking = formatLifestyleState(source.dealbreakers?.lifestyle?.smoking ?? null);
-
-  const drinking = formatLifestyleState(source.dealbreakers?.lifestyle?.drinking ?? null);
-
-  const wantsKids = formatWantsKids(source.dealbreakers?.lifestyle?.wantsKids ?? null);
-
-  const lifestyleParts = [
-    smoking ? 'smoking: ' + smoking : null,
-
-    drinking ? 'drinking: ' + drinking : null,
-
-    wantsKids ? 'family goals: ' + wantsKids : null,
-  ].filter((item): item is string => Boolean(item));
-
-  if (lifestyleParts.length) {
-    lines.push('Lifestyle: ' + lifestyleParts.join(', ') + '.');
-  }
-
-  const safetyPrefs = formatList(source.dealbreakers?.safety ?? null);
-
-  if (safetyPrefs) {
-    lines.push('Safety preferences: ' + safetyPrefs + '.');
-  }
+  addLine('Relationship intent', intent);
 
   const city =
     typeof source.location?.city === 'string' && source.location.city.trim().length
       ? source.location.city.trim()
       : null;
-
-  if (city) {
-    lines.push('Based in: ' + city + '.');
-  }
+  addLine('City', city);
 
   const distanceKm =
-    typeof source.location?.willingToTravelKm === 'number'
-      ? source.location.willingToTravelKm
-      : null;
-
+    typeof source.location?.willingToTravelKm === 'number' ? source.location.willingToTravelKm : null;
   if (distanceKm !== null) {
     const miles = Math.round(distanceKm / KM_PER_MILE);
-
-    lines.push('Travel radius: up to ' + miles + ' miles (' + distanceKm + ' km).');
-  }
-
-  const ageMin = typeof source.preferences?.ageMin === 'number' ? source.preferences.ageMin : null;
-
-  const ageMax = typeof source.preferences?.ageMax === 'number' ? source.preferences.ageMax : null;
-
-  if (ageMin !== null || ageMax !== null) {
-    const parts = [
-      ageMin !== null ? 'min ' + ageMin : null,
-
-      ageMax !== null ? 'max ' + ageMax : null,
-    ].filter((item): item is string => Boolean(item));
-
-    lines.push('Preferred age range: ' + parts.join(', ') + '.');
-  }
-
-  const values = formatList(source.preferences?.values ?? null);
-
-  if (values) {
-    lines.push('Values focus: ' + values + '.');
-  }
-
-  const interests = formatList(source.preferences?.interests ?? null);
-
-  if (interests) {
-    lines.push('Interests: ' + interests + '.');
+    addLine('Travel radius', `${miles} miles (${distanceKm} km)`);
   }
 
   const availability = formatList(source.location?.availability?.typicalWeek ?? null);
-
-  if (availability) {
-    lines.push('Availability: ' + availability + '.');
-  }
+  addLine('Availability windows', availability);
 
   const timezone =
     typeof source.location?.availability?.timezone === 'string' &&
     source.location.availability?.timezone.trim().length
       ? source.location.availability.timezone.trim()
       : null;
-
-  if (timezone) {
-    lines.push('Timezone: ' + timezone + '.');
-  }
+  addLine('Timezone', timezone);
 
   const budget = formatBudget(source.location?.availability?.budget ?? null);
+  addLine('Typical date spend', budget);
 
-  if (budget) {
-    lines.push('Typical date spend: ' + budget + '.');
+  const ageMin = typeof source.preferences?.ageMin === 'number' ? source.preferences.ageMin : null;
+  const ageMax = typeof source.preferences?.ageMax === 'number' ? source.preferences.ageMax : null;
+  if (ageMin !== null || ageMax !== null) {
+    const parts: string[] = [];
+    if (ageMin !== null) parts.push(`min ${ageMin}`);
+    if (ageMax !== null) parts.push(`max ${ageMax}`);
+    addLine('Partner age preference', parts.join(' / '));
   }
+
+  const values = formatList(source.preferences?.values ?? null);
+  addLine('Values focus', values);
+
+  const interests = formatList(source.preferences?.interests ?? null);
+  addLine('Interests', interests);
+
+  const mustNot = formatList(source.dealbreakers?.mustNot ?? null);
+  addLine('Dealbreakers', mustNot);
+
+  const smokingPreference = source.dealbreakers?.lifestyle?.smoking ?? null;
+  const drinkingPreference = source.dealbreakers?.lifestyle?.drinking ?? null;
+  const lifestyleParts: string[] = [];
+  if (smokingPreference) {
+    lifestyleParts.push(
+      smokingPreference === 'yes'
+        ? 'smokes'
+        : smokingPreference === 'no'
+        ? 'does not smoke'
+        : 'social smoker',
+    );
+  }
+  if (drinkingPreference) {
+    lifestyleParts.push(
+      drinkingPreference === 'yes'
+        ? 'drinks'
+        : drinkingPreference === 'no'
+        ? 'does not drink'
+        : 'social drinker',
+    );
+  }
+  const wantsKids = formatWantsKids(source.dealbreakers?.lifestyle?.wantsKids ?? null);
+  if (wantsKids) {
+    lifestyleParts.push(wantsKids);
+  }
+  if (lifestyleParts.length) {
+    addLine('Lifestyle', lifestyleParts.join(', '));
+  }
+
+  const safetyPrefs = formatList(source.dealbreakers?.safety ?? null);
+  addLine('Safety preferences', safetyPrefs);
 
   const notes =
     typeof source.review?.notesForMatchmaker === 'string' &&
     source.review.notesForMatchmaker.trim().length
       ? source.review.notesForMatchmaker.trim()
       : null;
-
-  if (notes) {
-    lines.push('Extra notes: ' + notes);
-  }
+  addLine('Notes for matchmaker', notes);
 
   return lines.join('\n');
 }
@@ -1217,6 +1189,28 @@ export function ConciergeChatPage() {
   }, [activeEmail]);
 
   useEffect(() => {
+    const wizardName =
+      typeof draft.basics.displayName === 'string' ? draft.basics.displayName.trim() : '';
+    if (!wizardName) {
+      return;
+    }
+    if (wizardName !== name.trim()) {
+      setName(wizardName);
+    }
+  }, [draft.basics.displayName, name]);
+
+  useEffect(() => {
+    const currentWizardEmail = normalizeEmail(draft.account.email);
+    if (activeEmail) {
+      if (currentWizardEmail !== activeEmail) {
+        updateDraft('account', { email: activeEmail });
+      }
+    } else if (draft.account.email) {
+      updateDraft('account', { email: '' });
+    }
+  }, [activeEmail, draft.account.email, updateDraft]);
+
+  useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
@@ -1320,11 +1314,24 @@ export function ConciergeChatPage() {
     refreshPlansForEmail(activeEmail);
   }, [activeEmail, wizardEmail, refreshPlansForEmail]);
 
-  const handleEmailInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-    const nextValue = event.target.value;
-    emailEditedRef.current = nextValue.trim().length === 0 ? false : true;
-    setEmailInput(nextValue);
-  }, []);
+  const handleEmailInputChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const nextValue = event.target.value;
+      emailEditedRef.current = nextValue.trim().length === 0 ? false : true;
+      setEmailInput(nextValue);
+      updateDraft('account', { email: nextValue });
+    },
+    [updateDraft],
+  );
+
+  const handleNameChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const nextValue = event.target.value;
+      setName(nextValue);
+      updateDraft('basics', { displayName: nextValue });
+    },
+    [updateDraft],
+  );
 
   const handleForgetEmail = useCallback(() => {
     clearStoredConciergeEmail();
@@ -1859,6 +1866,11 @@ export function ConciergeChatPage() {
     resetQuickActionState();
     resetMatches();
     try {
+      try {
+        await saveDraft({ background: true });
+      } catch (draftError) {
+        console.warn('concierge draft sync failed:', draftError);
+      }
       const summaryForRequest = intakeSummary || storedSummary || undefined;
       const {
         sessionId: newSessionId,
@@ -2241,6 +2253,10 @@ export function ConciergeChatPage() {
             >
               Forget saved email
             </button>
+            <p className="text-xs text-slate-500">
+              Tip: anything you answer below is already shared with the concierge, so you can use the chat to fill the
+              remaining gaps instead of repeating yourself.
+            </p>
           </div>
         </div>
       </div>
@@ -2256,7 +2272,7 @@ export function ConciergeChatPage() {
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
                 placeholder="How should the concierge greet you?"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={handleNameChange}
                 disabled={busy}
               />
               <button
@@ -2265,7 +2281,7 @@ export function ConciergeChatPage() {
                 onClick={begin}
                 disabled={busy || !activeEmail}
               >
-                {busy ? 'Starting...' : 'Begin'}
+                {busy ? 'Connecting...' : 'Continue with the concierge'}
               </button>
             </div>
           </div>
