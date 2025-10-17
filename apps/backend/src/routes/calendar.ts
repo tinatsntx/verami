@@ -45,7 +45,7 @@ function nextDateForDayLabel(label?: string): Date {
   if (!label) {
     const t = new Date(now); t.setDate(now.getDate() + 1); t.setHours(0,0,0,0); return t;
   }
-  const tokens = String(label).toLowerCase().split(/[\/|, ]+/).filter(Boolean);
+  const tokens = String(label).toLowerCase().split(/[/|, ]+/).filter(Boolean);
   const k = tokens[0]?.slice(0,3) || "";
   const target = (k in DOW) ? DOW[k] : ((now.getDay()+1)%7);
   const res = new Date(now);
@@ -63,9 +63,9 @@ function parseWindow(win?: string): [number, number, number, number] {
   const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
   const m = s.match(re);
   if (!m) return def;
-  let [ , h1, m1, ap1, h2, m2, ap2 ] = m;
-  let H1 = parseInt(h1,10), M1 = m1 ? parseInt(m1,10) : 0;
-  let H2 = parseInt(h2,10), M2 = m2 ? parseInt(m2,10) : 0;
+  const [, h1, m1, ap1, h2, m2, ap2] = m;
+  let H1 = parseInt(h1, 10); const M1 = m1 ? parseInt(m1, 10) : 0;
+  let H2 = parseInt(h2, 10); const M2 = m2 ? parseInt(m2, 10) : 0;
 
   function to24(h: number, ap?: string | null) {
     if (!ap) return h; // assume 24h

@@ -41,7 +41,6 @@ const seed = async () => {
 
 seed()
   .catch((error) => {
-    // eslint-disable-next-line no-console
     console.error(error);
     process.exit(1);
   })

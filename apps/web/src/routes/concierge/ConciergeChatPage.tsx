@@ -1286,7 +1286,7 @@ export function ConciergeChatPage() {
         }
       }
     },
-    [resetMatches, sessionId],
+    [resetMatches, sessionId, refreshPlansForEmail],
   );
 
   useEffect(() => {

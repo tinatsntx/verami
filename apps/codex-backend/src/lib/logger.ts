@@ -1,5 +1,4 @@
 // file: src/lib/logger.ts
-/* eslint-disable no-console */
 type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
 const namespace = 'codex-backend';

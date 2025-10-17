@@ -60,7 +60,7 @@ export function planGoogleUrl(ev: any) {
   function nextDateForDayLabel(label?: string) {
     const now = new Date();
     if (!label) { const t = new Date(now); t.setDate(now.getDate()+1); t.setHours(0,0,0,0); return t; }
-    const tokens = String(label).toLowerCase().split(/[\/|, ]+/).filter(Boolean);
+    const tokens = String(label).toLowerCase().split(/[/|, ]+/).filter(Boolean);
     const k = tokens[0]?.slice(0,3) || "";
     const target = (k in DOW) ? DOW[k] : ((now.getDay()+1)%7);
     const res = new Date(now);
@@ -76,9 +76,9 @@ export function planGoogleUrl(ev: any) {
     const re = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i;
     const m = s.match(re);
     if (!m) return def;
-    let [ , h1, m1, ap1, h2, m2, ap2 ] = m;
-    let H1 = parseInt(h1,10), M1 = m1 ? parseInt(m1,10) : 0;
-    let H2 = parseInt(h2,10), M2 = m2 ? parseInt(m2,10) : 0;
+    const [, h1, m1, ap1, h2, m2, ap2] = m;
+    let H1 = parseInt(h1, 10); const M1 = m1 ? parseInt(m1, 10) : 0;
+    let H2 = parseInt(h2, 10); const M2 = m2 ? parseInt(m2, 10) : 0;
     function to24(h:number, ap?:string|null){ if(!ap) return h; const A=ap.toLowerCase(); if(A==="am") return h===12?0:h; if(A==="pm") return h===12?12:h+12; return h; }
     H1 = to24(H1, ap1 as any); H2 = to24(H2, ap2 as any); if(!ap1 && ap2) H1 = to24(parseInt(h1,10), ap2 as any);
     if ((H2 < H1) || (H2 === H1 && M2 <= M1)) H2 = H1 + 1;

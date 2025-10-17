@@ -54,7 +54,7 @@ router.post("/analyze-url", async (req, res) => {
     let out: any = {};
     try {
       out = JSON.parse(resp.choices[0]?.message?.content || "{}");
-    } catch {}
+    } catch (_error) { /* ignore parse errors */ }
 
     const clean = {
       hair_color: out.hair_color ?? null,

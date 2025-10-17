@@ -190,11 +190,11 @@ function parseWindow(windowLabel?: string): [number, number, number, number] {
   );
   if (!match) return fallback;
 
-  let [, h1, m1, ap1, h2, m2, ap2] = match;
+  const [, h1, m1, ap1, h2, m2, ap2] = match;
   let startHour = Number.parseInt(h1, 10);
-  let startMinute = m1 ? Number.parseInt(m1, 10) : 0;
+  const startMinute = m1 ? Number.parseInt(m1, 10) : 0;
   let endHour = Number.parseInt(h2, 10);
-  let endMinute = m2 ? Number.parseInt(m2, 10) : 0;
+  const endMinute = m2 ? Number.parseInt(m2, 10) : 0;
 
   const to24 = (hour: number, suffix?: string | null) => {
     if (!suffix) return hour;
