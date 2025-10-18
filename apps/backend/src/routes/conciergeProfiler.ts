@@ -51,70 +51,82 @@ const turnSchema = z.object({
 export const conciergeProfilerRouter = Router();
 
 conciergeProfilerRouter.post("/turn", async (req, res) => {
-  const parsed = turnSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "invalid_request", details: parsed.error.flatten() });
-    return;
-  }
-
-  const { formData, stateToken, answer } = parsed.data;
-
-  let state: ProfileState | null = null;
-  if (stateToken) {
-    state = decodeState(stateToken);
-  }
-
-  if (!state) {
-    if (!formData) {
-      res.status(400).json({ error: "missing_form_data" });
-      return;
-    }
-    state = initFromForm(formData);
-  }
-
-  if (answer) {
-    const question = questionMap.get(answer.id);
-    if (!question) {
-      res.status(400).json({ error: "unknown_question", questionId: answer.id });
+  try {
+    const parsed = turnSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "invalid_request", details: parsed.error.flatten() });
       return;
     }
 
-    if (question.kind !== answer.kind) {
-      res.status(400).json({ error: "question_kind_mismatch", questionId: answer.id });
-      return;
+    const { formData, stateToken, answer } = parsed.data;
+
+    let state: ProfileState | null = null;
+    if (stateToken) {
+      state = decodeState(stateToken);
     }
 
-    const libraryAnswer =
-      answer.kind === "single"
-        ? ({ question, choice: answer.choice } as const)
-        : answer.kind === "bestworst"
-        ? ({ question, best: answer.most, worst: answer.least } as const)
-        : ({ question, choice: answer.choice } as const);
+    if (!state) {
+      if (!formData) {
+        res.status(400).json({ error: "missing_form_data" });
+        return;
+      }
+      state = initFromForm(formData);
+      try {
+        const keys = Object.keys(formData ?? {});
+        console.info("[concierge-profiler] init state from seed keys:", keys.join(", "));
+      } catch {
+        console.info("[concierge-profiler] init state from seed");
+      }
+    }
 
-    state = applyAnswer(state, libraryAnswer as any);
+    if (answer) {
+      const question = questionMap.get(answer.id);
+      if (!question) {
+        res.status(400).json({ error: "unknown_question", questionId: answer.id });
+        return;
+      }
+
+      if (question.kind !== answer.kind) {
+        res.status(400).json({ error: "question_kind_mismatch", questionId: answer.id });
+        return;
+      }
+
+      const libraryAnswer =
+        answer.kind === "single"
+          ? ({ question, choice: answer.choice } as const)
+          : answer.kind === "bestworst"
+          ? ({ question, best: answer.most, worst: answer.least } as const)
+          : ({ question, choice: answer.choice } as const);
+
+      state = applyAnswer(state, libraryAnswer as any);
+      console.info("[concierge-profiler] applied answer for question:", question.id);
+    }
+
+    const turn = await proposeNextTurn(state, index, {
+      candidateSampleSize: 60,
+      explorationRate: 0.1
+    });
+
+    const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
+    const payloadSlate = turn.slate?.map((entry) => ({
+      id: entry.id,
+      displayName: entry.displayName,
+      summary: entry.summary,
+      score: entry.score,
+      extras: entry.extras
+    }));
+
+    res.json({
+      message: turn.message,
+      question: payloadQuestion,
+      slate: payloadSlate,
+      confidence: turn.confidence,
+      stateToken: encodeState(state)
+    });
+  } catch (error) {
+    console.error("[concierge-profiler] turn error", error);
+    res.status(500).json({ error: "internal_error" });
   }
-
-  const turn = await proposeNextTurn(state, index, {
-    candidateSampleSize: 60,
-    explorationRate: 0.1
-  });
-
-  const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
-  const payloadSlate = turn.slate?.map((entry) => ({
-    id: entry.id,
-    displayName: entry.displayName,
-    summary: entry.summary,
-    score: entry.score,
-    extras: entry.extras
-  }));
-
-  res.json({
-    message: turn.message,
-    question: payloadQuestion,
-    slate: payloadSlate,
-    confidence: turn.confidence,
-    stateToken: encodeState(state)
-  });
 });
 
 function mapCandidate(
