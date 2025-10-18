@@ -51,41 +51,28 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
   }, [question.id]);
 
   useEffect(() => {
-    if (question.kind !== "bestworst") return;
-    if (!best || !worst || best === worst) {
-      autoSubmitRef.current = null;
-      if (!busy) {
-        setIsSubmitting(false);
-      }
+    if (!busy) {
+      setIsSubmitting(false);
+    }
+  }, [busy]);
+
+  const submitBestWorst = (nextBest: string, nextWorst: string) => {
+    if (!nextBest || !nextWorst || nextBest === nextWorst) {
       return;
     }
-    if (disableActions) return;
-
-    const key = `${question.id}:${best}|${worst}`;
+    const key = `${question.id}:${nextBest}|${nextWorst}`;
     if (autoSubmitRef.current === key) {
+      return;
+    }
+    if (disableActions) {
       return;
     }
     autoSubmitRef.current = key;
     setIsSubmitting(true);
-    const timeout = window.setTimeout(() => {
-      onSubmit({ id: question.id, kind: "bestworst", most: best, least: worst });
+    window.setTimeout(() => {
+      onSubmit({ id: question.id, kind: "bestworst", most: nextBest, least: nextWorst });
     }, BEST_WORST_AUTOSUBMIT_MS);
-    return () => {
-      window.clearTimeout(timeout);
-      if (autoSubmitRef.current === key) {
-        autoSubmitRef.current = null;
-      }
-    };
-  }, [best, worst, question.id, question.kind, disableActions, onSubmit, busy]);
-
-  useEffect(() => {
-    if (!busy) {
-      setIsSubmitting(false);
-      if (question.kind === "bestworst") {
-        autoSubmitRef.current = null;
-      }
-    }
-  }, [busy, question.kind]);
+  };
 
   if (question.kind === "single") {
     return (
@@ -154,10 +141,13 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                     className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-indigo-400 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={disableActions || isBest}
                     onClick={() => {
-                      setBest(choice);
+                      const nextBest = choice;
+                      const nextWorst = worst === choice ? "" : worst;
+                      setBest(nextBest);
                       if (worst === choice) {
                         setWorst("");
                       }
+                      submitBestWorst(nextBest, nextWorst);
                     }}
                   >
                     Most like me
@@ -167,10 +157,13 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                     className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-rose-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={disableActions || isWorst}
                     onClick={() => {
-                      setWorst(choice);
+                      const nextWorst = choice;
+                      const nextBest = best === choice ? "" : best;
+                      setWorst(nextWorst);
                       if (best === choice) {
                         setBest("");
                       }
+                      submitBestWorst(nextBest, nextWorst);
                     }}
                   >
                     Least like me
