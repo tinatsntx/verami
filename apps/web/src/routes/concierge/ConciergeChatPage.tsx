@@ -2361,7 +2361,7 @@ export function ConciergeChatPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-[32vh]">
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-40 sm:pb-48 lg:pb-56 xl:pb-64">
         <ConciergeProfilerPanel
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
@@ -2421,7 +2421,7 @@ export function ConciergeChatPage() {
 
       {!sessionId ? (
         gatingActive ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm scroll-mb-40 sm:scroll-mb-48">
             <div className="flex flex-col gap-3">
               <h2 className="text-lg font-semibold text-slate-900">Finish the quick calibration above</h2>
               <p className="text-sm text-slate-600">
