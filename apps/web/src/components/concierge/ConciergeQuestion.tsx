@@ -15,12 +15,18 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [best, setBest] = useState<string>("");
   const [worst, setWorst] = useState<string>("");
+  const cards = useMemo(() => {
+    if (question.kind === "triad") {
+      return question.cards ?? [];
+    }
+    return [];
+  }, [question]);
 
   const disableActions = busy;
 
   const footer = (
     <p className="text-xs text-slate-500">
-      We’ll skip anything you already covered and keep questions under 15 seconds.
+      We'll skip anything you already covered and keep questions under 15 seconds.
     </p>
   );
 
@@ -142,8 +148,6 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
       </section>
     );
   }
-
-  const cards = useMemo(() => question.cards ?? [], [question.cards]);
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
