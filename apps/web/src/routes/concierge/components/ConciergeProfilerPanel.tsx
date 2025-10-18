@@ -394,16 +394,16 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
   }
 
   const describeAnswer = (question: ConciergeProfilerQuestion, answer: ConciergeProfilerAnswer): string => {
-    if (answer.kind === "single") {
+    if (question.kind === "single" && answer.kind === "single") {
       return answer.choice.trim();
     }
-    if (answer.kind === "bestworst") {
+    if (question.kind === "bestworst" && answer.kind === "bestworst") {
       const most = answer.most.trim();
       const least = answer.least.trim();
       if (!most && !least) return "";
       return `Most like: ${most || "(skipped)"}; least like: ${least || "(skipped)"}`;
     }
-    if (answer.kind === "triad") {
+    if (question.kind === "triad" && answer.kind === "triad") {
       const index = answer.choice === "A" ? 0 : answer.choice === "B" ? 1 : 2;
       const card = question.cards?.[index];
       const label = card?.displayName?.trim() || `Option ${answer.choice}`;
