@@ -205,7 +205,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
   const activeSeed = useMemo(() => mergeSeeds(snapshotSeed, formPayload), [snapshotSeed, formPayload]);
-  const hasSeedData = useMemo(() => hasCoreSeed(activeSeed), [activeSeed]);
+  const hasSnapshotSeed = useMemo(() => hasCoreSeed(snapshotSeed), [snapshotSeed]);
+  const hasSeedData = useMemo(() => hasCoreSeed(activeSeed) || hasSnapshotSeed, [activeSeed, hasSnapshotSeed]);
   const seedSignature = useMemo(() => JSON.stringify(activeSeed), [activeSeed]);
   const previousSeedSignature = useRef<string | null>(null);
 
