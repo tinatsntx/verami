@@ -18,6 +18,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
   const [best, setBest] = useState<string>("");
   const [worst, setWorst] = useState<string>("");
   const autoSubmitRef = useRef<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const cards = useMemo(() => {
     if (question.kind === "triad") {
@@ -26,7 +27,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
     return [];
   }, [question]);
 
-  const disableActions = busy;
+  const disableActions = busy || isSubmitting;
 
   const footerText =
     question.kind === "single"
@@ -46,12 +47,16 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
     setBest("");
     setWorst("");
     autoSubmitRef.current = null;
+    setIsSubmitting(false);
   }, [question.id]);
 
   useEffect(() => {
     if (question.kind !== "bestworst") return;
     if (!best || !worst || best === worst) {
       autoSubmitRef.current = null;
+      if (!busy) {
+        setIsSubmitting(false);
+      }
       return;
     }
     if (disableActions) return;
@@ -61,6 +66,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
       return;
     }
     autoSubmitRef.current = key;
+    setIsSubmitting(true);
     const timeout = window.setTimeout(() => {
       onSubmit({ id: question.id, kind: "bestworst", most: best, least: worst });
     }, BEST_WORST_AUTOSUBMIT_MS);
@@ -70,7 +76,16 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
         autoSubmitRef.current = null;
       }
     };
-  }, [best, worst, question, disableActions, onSubmit]);
+  }, [best, worst, question, disableActions, onSubmit, busy]);
+
+  useEffect(() => {
+    if (!busy) {
+      setIsSubmitting(false);
+      if (question.kind === "bestworst") {
+        autoSubmitRef.current = null;
+      }
+    }
+  }, [busy, question.kind]);
 
   if (question.kind === "single") {
     return (
@@ -78,28 +93,32 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
         <header>
           <p className="text-sm font-medium text-slate-900">{question.text}</p>
         </header>
-        <div className="flex flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => (
-            <label
+            <button
               key={choice}
-              className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 shadow-sm transition hover:border-slate-300"
+              type="button"
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium shadow-sm transition ${
+                singleChoice === choice
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+              }`}
+              disabled={disableActions}
+              onClick={() => {
+                if (disableActions) return;
+                setSingleChoice(choice);
+                setIsSubmitting(true);
+                onSubmit({ id: question.id, kind: "single", choice });
+              }}
             >
-              <input
-                className="h-4 w-4 text-indigo-600 focus:ring-indigo-500"
-                type="radio"
-                name={question.id}
-                disabled={disableActions}
-                checked={singleChoice === choice}
-                onChange={() => {
-                  setSingleChoice(choice);
-                  if (!disableActions) {
-                    onSubmit({ id: question.id, kind: "single", choice });
-                  }
-                }}
-                value={choice}
-              />
               <span>{choice}</span>
-            </label>
+              <span
+                aria-hidden="true"
+                className={`h-3 w-3 rounded-full ${
+                  singleChoice === choice ? "bg-indigo-500" : "bg-slate-200"
+                }`}
+              />
+            </button>
           ))}
         </div>
         {footer}
@@ -180,7 +199,11 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
               type="button"
               className="flex h-full flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-indigo-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
               disabled={disableActions}
-              onClick={() => onSubmit({ id: question.id, kind: "triad", choice })}
+              onClick={() => {
+                if (disableActions) return;
+                setIsSubmitting(true);
+                onSubmit({ id: question.id, kind: "triad", choice });
+              }}
             >
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-indigo-600">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full border border-indigo-300 bg-indigo-50">
