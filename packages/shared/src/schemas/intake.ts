@@ -5,6 +5,12 @@ export const conciergeIntakeStartSchema = z
     name: z.string().trim().min(1).max(120).optional(),
     intakeSummary: z.string().trim().min(1).max(2000).optional(),
     email: z.string().trim().email().max(254).optional(),
+    calibrationSummary: z.string().trim().min(1).max(1200).optional(),
+    calibrationHighlights: z
+      .array(z.string().trim().min(1).max(200))
+      .min(1)
+      .max(12)
+      .optional(),
   })
   .strict();
 

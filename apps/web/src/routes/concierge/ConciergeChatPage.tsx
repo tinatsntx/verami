@@ -41,7 +41,10 @@ import {
   SEXUAL_ORIENTATION_OPTIONS,
 } from '../../constants/identity';
 import { useIntakeWizard } from '../../hooks/useIntakeWizard';
-import { ConciergeProfilerPanel } from './components/ConciergeProfilerPanel';
+import {
+  ConciergeProfilerPanel,
+  type ProfilerCalibrationMemo
+} from './components/ConciergeProfilerPanel';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -54,6 +57,13 @@ type ChatMessage = {
 };
 
 type ConciergeDirective = 'skip' | 'refine' | 'date_idea';
+
+type ProfilerCalibration = {
+  ready: boolean;
+  confidence: number;
+  questionCount: number;
+  summaryLines: string[];
+};
 
 type ReminderPreset = '30m' | '1h' | '2h' | '1d';
 
@@ -1064,6 +1074,8 @@ export function ConciergeChatPage() {
   const [introDraftsById, setIntroDraftsById] = useState<Record<string, IntroDraft>>({});
   const [matchesBusy, setMatchesBusy] = useState(false);
   const [matchesError, setMatchesError] = useState<string | null>(null);
+  const [profilerCalibration, setProfilerCalibration] = useState<ProfilerCalibration | null>(null);
+  const [profilerOverride, setProfilerOverride] = useState(false);
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
@@ -1079,6 +1091,20 @@ export function ConciergeChatPage() {
   const [plansError, setPlansError] = useState<string | null>(null);
   const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
   const [reminderBusyId, setReminderBusyId] = useState<string | null>(null);
+
+  const handleCalibrationUpdate = useCallback((memo: ProfilerCalibrationMemo | null) => {
+    if (!memo) {
+      setProfilerCalibration(null);
+      setProfilerOverride(false);
+      return;
+    }
+    setProfilerCalibration({
+      ready: memo.ready,
+      confidence: memo.confidence,
+      questionCount: memo.questionCount,
+      summaryLines: memo.summaryLines
+    });
+  }, []);
   const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
   const [suggestBusyId, setSuggestBusyId] = useState<string | null>(null);
   const [rescheduleOpen, setRescheduleOpen] = useState<Record<string, boolean>>({});
@@ -1371,6 +1397,7 @@ export function ConciergeChatPage() {
   };
 
   const resetSession = () => {
+    setProfilerOverride(false);
     setMessages([]);
     setSessionId(null);
     setSnapshot(persistedSnapshot);
@@ -1867,6 +1894,11 @@ export function ConciergeChatPage() {
       setError('Share your name so the concierge can greet you.');
       return;
     }
+    if (profilerCalibration && !profilerCalibration.ready && !profilerOverride) {
+      setNotice('Finish the quick calibration above so the concierge can skip repeats.');
+      setMatchesError(null);
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -1880,14 +1912,37 @@ export function ConciergeChatPage() {
       } catch (draftError) {
         console.warn('concierge draft sync failed:', draftError);
       }
-      const summaryForRequest = intakeSummary || storedSummary || undefined;
+      const calibrationLines = profilerCalibration?.summaryLines ?? [];
+      const limitedCalibrationLines = calibrationLines.slice(-8);
+      const calibrationSummary =
+        limitedCalibrationLines.length && profilerCalibration
+          ? `Profiler calibration (confidence ${Math.round(
+              profilerCalibration.confidence * 100
+            )}% after ${profilerCalibration.questionCount} question${
+              profilerCalibration.questionCount === 1 ? '' : 's'
+            }):\n${limitedCalibrationLines.join('\n')}`
+          : undefined;
+      const summarySegments: string[] = [];
+      if (intakeSummary) {
+        summarySegments.push(intakeSummary);
+      } else if (storedSummary) {
+        summarySegments.push(storedSummary);
+      }
+      if (calibrationSummary) {
+        summarySegments.push(calibrationSummary);
+      }
+      const summaryForRequest = summarySegments.length ? summarySegments.join('\n\n') : undefined;
+      const calibrationPayload =
+        calibrationSummary || limitedCalibrationLines.length
+          ? { summary: calibrationSummary, highlights: limitedCalibrationLines }
+          : undefined;
       const {
         sessionId: newSessionId,
         reply,
         savedSnapshot,
         savedSnapshotUpdatedAt,
         savedIntakeSummary,
-      } = await startConciergeIntake(name.trim(), summaryForRequest, email);
+      } = await startConciergeIntake(name.trim(), summaryForRequest, email, calibrationPayload);
       setSessionId(newSessionId);
       if (savedSnapshot) {
         const snapshotPayload = savedSnapshot as Snapshot;
@@ -2214,11 +2269,21 @@ export function ConciergeChatPage() {
 
   const canCheckProfile = Boolean(normalizeEmail(emailInput) ?? wizardEmail);
   const hasSnapshot = Boolean(snapshotToDisplay);
+  const gatingActive = useMemo(
+    () => Boolean(profilerCalibration) && !profilerCalibration.ready && !profilerOverride && !sessionId,
+    [profilerCalibration, profilerOverride, sessionId]
+  );
+  const calibrationLinesForDisplay = profilerCalibration?.summaryLines ?? [];
+  const calibrationConfidencePct = profilerCalibration ? Math.round(profilerCalibration.confidence * 100) : null;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-24">
-        <ConciergeProfilerPanel intakeDraft={draft} snapshot={persistedSnapshot ?? snapshot} />
+        <ConciergeProfilerPanel
+          intakeDraft={draft}
+          snapshot={persistedSnapshot ?? snapshot}
+          onCalibrationUpdate={handleCalibrationUpdate}
+        />
         <div className="space-y-3">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">
             Concierge
@@ -2272,6 +2337,35 @@ export function ConciergeChatPage() {
       </div>
 
       {!sessionId ? (
+        gatingActive ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold text-slate-900">Finish the quick calibration above</h2>
+              <p className="text-sm text-slate-600">
+                We're at {calibrationConfidencePct ?? 0}% confidence after{' '}
+                {profilerCalibration?.questionCount ?? 0} question{(profilerCalibration?.questionCount ?? 0) === 1 ? '' : 's'}.
+                Answer or skip the remaining prompts so the concierge can skip repeats.
+              </p>
+              {calibrationLinesForDisplay.length ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
+                  {calibrationLinesForDisplay.slice(-4).map((line, index) => (
+                    <li key={index}>{line}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <button
+                type="button"
+                className="inline-flex items-center justify-center self-start rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                onClick={() => {
+                  setProfilerOverride(true);
+                  setNotice(null);
+                }}
+              >
+                Open chat anyway
+              </button>
+            </div>
+          </div>
+        ) : (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
@@ -2285,6 +2379,18 @@ export function ConciergeChatPage() {
                 onChange={handleNameChange}
                 disabled={busy}
               />
+              {profilerCalibration?.ready && calibrationLinesForDisplay.length ? (
+                <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                  <p className="font-medium text-slate-500">
+                    Calibration highlights ({calibrationConfidencePct ?? 0}% confidence)
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 pl-4">
+                    {calibrationLinesForDisplay.slice(-4).map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               <button
                 type="button"
                 className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
@@ -2295,7 +2401,8 @@ export function ConciergeChatPage() {
               </button>
             </div>
           </div>
-        ) : (
+        )
+      ) : (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">

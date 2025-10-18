@@ -12,16 +12,40 @@ import type { IntakeDraft } from "../../../schemas/intake";
 import { ConciergeQuestion } from "../../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
 
-type Props = {
-  intakeDraft: IntakeDraft;
-  snapshot?: Record<string, unknown> | null;
-};
-
 type TurnState = {
   message: string;
   question: ConciergeProfilerQuestion | null;
   slate: ConciergeProfilerSlateCard[] | null;
   confidence: number;
+};
+
+type AnswerSummary = {
+  id: string;
+  question: string;
+  detail: string;
+  kind: ConciergeProfilerQuestion["kind"];
+};
+
+type SlateSelectionSummary = {
+  id: string;
+  displayName: string;
+  summary?: string;
+  distanceKm?: number | null;
+};
+
+export type ProfilerCalibrationMemo = {
+  ready: boolean;
+  confidence: number;
+  questionCount: number;
+  summaryLines: string[];
+  answers: AnswerSummary[];
+  slateSelections: SlateSelectionSummary[];
+};
+
+type Props = {
+  intakeDraft: IntakeDraft;
+  snapshot?: Record<string, unknown> | null;
+  onCalibrationUpdate?(memo: ProfilerCalibrationMemo | null): void;
 };
 
 type StoredProfilerState = {
@@ -207,7 +231,7 @@ function mergeSeeds(base: Record<string, unknown>, override: Record<string, unkn
   return result;
 }
 
-export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
+export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdate }: Props) {
   const [stateToken, setStateToken] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -216,6 +240,9 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const confidencePeakRef = useRef(0);
   const [pendingSlatePick, setPendingSlatePick] = useState<string | null>(null);
   const [flowComplete, setFlowComplete] = useState(false);
+  const [answerLog, setAnswerLog] = useState<Map<string, AnswerSummary>>(new Map());
+  const [answeredQuestions, setAnsweredQuestions] = useState<string[]>([]);
+  const [slateSelections, setSlateSelections] = useState<SlateSelectionSummary[]>([]);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -245,6 +272,10 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       confidencePeakRef.current = 0;
       setDisplayConfidence(0);
       setFlowComplete(false);
+      setAnswerLog(new Map());
+      setAnsweredQuestions([]);
+      setSlateSelections([]);
+      onCalibrationUpdate?.(null);
       clearStoredProfilerState();
       return;
     }
@@ -257,6 +288,10 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     confidencePeakRef.current = 0;
     setDisplayConfidence(0);
     setFlowComplete(false);
+    setAnswerLog(new Map());
+    setAnsweredQuestions([]);
+    setSlateSelections([]);
+    onCalibrationUpdate?.(null);
 
     const restored = loadStoredProfilerState(sessionId, seedSignature);
     if (restored) {
@@ -271,7 +306,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     clearStoredProfilerState();
     void fetchNextTurn({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedSignature, hasSeedData, sessionId]);
+  }, [seedSignature, hasSeedData, sessionId, onCalibrationUpdate]);
 
   async function fetchNextTurn(options?: {
     answer?: ConciergeProfilerAnswer;
@@ -358,15 +393,139 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     }
   }
 
+  const describeAnswer = (question: ConciergeProfilerQuestion, answer: ConciergeProfilerAnswer): string => {
+    if (question.kind === "single") {
+      return answer.choice.trim();
+    }
+    if (question.kind === "bestworst") {
+      const most = answer.most.trim();
+      const least = answer.least.trim();
+      if (!most && !least) return "";
+      return `Most like: ${most || "(skipped)"}; least like: ${least || "(skipped)"}`;
+    }
+    if (question.kind === "triad") {
+      const index = answer.choice === "A" ? 0 : answer.choice === "B" ? 1 : 2;
+      const card = question.cards?.[index];
+      const label = card?.displayName?.trim() || `Option ${answer.choice}`;
+      return `Chose ${label}`;
+    }
+    return "";
+  };
+
+  const recordAnswer = (question: ConciergeProfilerQuestion, answer: ConciergeProfilerAnswer) => {
+    const detail = describeAnswer(question, answer).trim();
+    if (!detail) return;
+    setAnswerLog((prev) => {
+      const next = new Map(prev);
+      next.set(question.id, {
+        id: question.id,
+        question: question.text,
+        detail,
+        kind: question.kind
+      });
+      while (next.size > 10) {
+        const firstKey = next.keys().next().value as string | undefined;
+        if (!firstKey) break;
+        next.delete(firstKey);
+      }
+      return next;
+    });
+    setAnsweredQuestions((prev) => (prev.includes(question.id) ? prev : [...prev, question.id]));
+  };
+
   const handleSubmitAnswer = (answer: ConciergeProfilerAnswer) => {
+    if (turn?.question) {
+      recordAnswer(turn.question, answer);
+    }
     void fetchNextTurn({ answer });
   };
 
   const handleSelectSlate = (cardId: string) => {
     if (!cardId) return;
+    const card = turn?.slate?.find((entry) => entry.id === cardId);
+    if (card) {
+      setSlateSelections((prev) => {
+        const filtered = prev.filter((entry) => entry.id !== card.id);
+        const nextEntry: SlateSelectionSummary = {
+          id: card.id,
+          displayName: card.displayName,
+          summary: card.summary,
+          distanceKm:
+            typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined
+        };
+        const next = [...filtered, nextEntry];
+        return next.slice(-5);
+      });
+    }
     setPendingSlatePick(cardId);
     void fetchNextTurn({ slatePick: cardId });
   };
+
+  useEffect(() => {
+    if (!onCalibrationUpdate) return;
+    const answers = Array.from(answerLog.values()).map((entry) => ({ ...entry }));
+    const slateSnapshot = slateSelections.map((entry) => ({ ...entry }));
+    const questionCount = answeredQuestions.length || answers.length;
+    const confidenceLine = Math.round(displayConfidence * 100);
+
+    if (!answers.length && !slateSnapshot.length) {
+      if (flowComplete) {
+        const lines: string[] = [];
+        if (confidenceLine) {
+          lines.push(
+            `Calibration confidence ≈ ${confidenceLine}% after ${questionCount || 0} question${
+              questionCount === 1 ? "" : "s"
+            }.`
+          );
+        }
+        onCalibrationUpdate({
+          ready: true,
+          confidence: displayConfidence,
+          questionCount,
+          summaryLines: lines,
+          answers,
+          slateSelections: slateSnapshot
+        });
+      } else {
+        onCalibrationUpdate(null);
+      }
+      return;
+    }
+
+    const lines: string[] = answers.map((entry) => {
+      const prompt = entry.question.replace(/\s+/g, " ").trim();
+      return `${prompt} → ${entry.detail}`;
+    });
+
+    if (slateSnapshot.length) {
+      const picks = slateSnapshot
+        .map((entry) => {
+          const distance = typeof entry.distanceKm === "number" ? `${entry.distanceKm} km` : null;
+          const distanceText = distance ? ` (${distance} away)` : "";
+          const summary = entry.summary ? ` – ${entry.summary}` : "";
+          return `${entry.displayName}${distanceText}${summary}`;
+        })
+        .join(", ");
+      lines.push(`Slate picks: ${picks}`);
+    }
+
+    if (confidenceLine) {
+      lines.push(
+        `Calibration confidence ≈ ${confidenceLine}% after ${questionCount || answers.length} question${
+          (questionCount || answers.length) === 1 ? "" : "s"
+        }.`
+      );
+    }
+
+    onCalibrationUpdate({
+      ready: flowComplete,
+      confidence: displayConfidence,
+      questionCount,
+      summaryLines: lines,
+      answers,
+      slateSelections: slateSnapshot
+    });
+  }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate]);
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">

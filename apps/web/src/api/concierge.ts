@@ -19,7 +19,17 @@ type IntakeCompleteResponse = {
   snapshot?: Record<string, unknown>;
 };
 
-export async function startConciergeIntake(name: string, intakeSummary?: string, email?: string) {
+export type ConciergeCalibrationPayload = {
+  summary?: string | null;
+  highlights?: string[] | null;
+};
+
+export async function startConciergeIntake(
+  name: string,
+  intakeSummary?: string,
+  email?: string,
+  calibration?: ConciergeCalibrationPayload
+) {
   const body: Record<string, unknown> = { name };
   if (typeof intakeSummary === "string") {
     const trimmed = intakeSummary.trim();
@@ -31,6 +41,21 @@ export async function startConciergeIntake(name: string, intakeSummary?: string,
     const normalized = email.trim();
     if (normalized) {
       body.email = normalized.toLowerCase();
+    }
+  }
+  const calibrationSummary = calibration?.summary?.trim();
+  if (calibrationSummary) {
+    body.calibrationSummary = calibrationSummary.slice(0, 1200);
+  }
+  if (Array.isArray(calibration?.highlights) && calibration.highlights.length) {
+    const highlights = calibration.highlights
+      .map((line) => (typeof line === "string" ? line.trim() : ""))
+      .filter((line) => line.length)
+      .slice(0, 12);
+    if (highlights.length) {
+      body.calibrationHighlights = highlights.map((line) =>
+        line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line
+      );
     }
   }
   const payload = await postJSON<IntakeStartResponse>("/v1/concierge/intake/start", body);

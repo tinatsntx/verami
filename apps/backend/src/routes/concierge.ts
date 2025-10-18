@@ -212,7 +212,13 @@ router.post("/intake/draft", validate(conciergeDraftSaveSchema), (req, res) => {
 
 router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
-    const { name: providedName, intakeSummary, email: providedEmail } = req.body as ConciergeIntakeStartInput;
+    const {
+      name: providedName,
+      intakeSummary,
+      email: providedEmail,
+      calibrationSummary,
+      calibrationHighlights
+    } = req.body as ConciergeIntakeStartInput;
     const name = providedName && providedName.trim().length ? providedName.trim() : "there";
     const email = normalizeEmail(providedEmail);
 
@@ -245,7 +251,17 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
     }
 
     const suppliedSummary = typeof intakeSummary === "string" ? intakeSummary.trim() : "";
-    const summary = suppliedSummary || persistedSummary || "";
+    const calibrationSnippet = typeof calibrationSummary === "string" ? calibrationSummary.trim() : "";
+    const summaryParts: string[] = [];
+    if (suppliedSummary.length) {
+      summaryParts.push(suppliedSummary);
+    } else if (persistedSummary) {
+      summaryParts.push(persistedSummary);
+    }
+    if (calibrationSnippet.length) {
+      summaryParts.push(calibrationSnippet);
+    }
+    const summary = summaryParts.join("\n\n");
 
     const sessionId = generateSessionId();
 
@@ -263,6 +279,13 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
 
     if (summary) {
       pushHighlight(session, `Intake summary shared: ${sanitizeInline(summary, 200)}`);
+    }
+    if (Array.isArray(calibrationHighlights) && calibrationHighlights.length) {
+      calibrationHighlights
+        .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
+        .filter((entry) => entry.length)
+        .slice(0, 12)
+        .forEach((entry) => pushHighlight(session, `Calibration: ${sanitizeInline(entry, 180)}`));
     }
 
     const reply = await conciergeChat("Intake", session.messages, {
