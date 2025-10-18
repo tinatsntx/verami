@@ -91,8 +91,8 @@ export function createApp(): Express {
   app.use("/health", health);
   app.use("/v1/auth", auth);
   app.use("/v1/intake", intake);
-  app.use("/v1/concierge", concierge);
   app.use("/v1/concierge/profiler", conciergeProfilerRouter);
+  app.use("/v1/concierge", concierge);
   app.use("/v1/matches", matches);
   app.use("/v1/verification", verification);
   app.use("/v1", stakes);
