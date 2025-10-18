@@ -29,6 +29,42 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
+  const hasSeedData = useMemo(() => {
+    const base = formPayload as Record<string, unknown>;
+    const seekingRaw = base["seeking"];
+    const orientationRaw = base["orientation"];
+    const preferences = base["preferences"] as Record<string, unknown> | undefined;
+    const valuesRaw = preferences?.["values"];
+    const interestsRaw = preferences?.["interests"];
+    const lifestyle = base["lifestyle"] as Record<string, unknown> | undefined;
+    const lifestyleSmokingRaw = lifestyle?.["smoking"];
+    const lifestyleDrinkingRaw = lifestyle?.["drinking"];
+    const dealbreakers = base["dealbreakers"] as Record<string, unknown> | undefined;
+    const dealbreakerLifestyle = dealbreakers?.["lifestyle"] as Record<string, unknown> | undefined;
+    const wantsKidsRaw = dealbreakerLifestyle?.["wantsKids"];
+    const maxDistanceRaw = base["maxDistanceKm"];
+
+    const seeking = Array.isArray(seekingRaw) ? (seekingRaw as unknown[]) : [];
+    const orientation = Array.isArray(orientationRaw) ? (orientationRaw as unknown[]) : [];
+    const values = Array.isArray(valuesRaw) ? (valuesRaw as unknown[]) : [];
+    const interests = Array.isArray(interestsRaw) ? (interestsRaw as unknown[]) : [];
+    const lifestyleSmoking = typeof lifestyleSmokingRaw === "string" ? (lifestyleSmokingRaw as string) : undefined;
+    const lifestyleDrinking = typeof lifestyleDrinkingRaw === "string" ? (lifestyleDrinkingRaw as string) : undefined;
+    const wantsKids = typeof wantsKidsRaw === "string" ? (wantsKidsRaw as string) : undefined;
+    const maxDistance = typeof maxDistanceRaw === "number" ? (maxDistanceRaw as number) : undefined;
+
+    return (
+      seeking.length > 0 ||
+      orientation.length > 0 ||
+      Boolean(base["relationshipIntent"]) ||
+      typeof maxDistance === "number" ||
+      values.length > 0 ||
+      interests.length > 0 ||
+      typeof lifestyleSmoking === "string" ||
+      typeof lifestyleDrinking === "string" ||
+      typeof wantsKids === "string"
+    );
+  }, [formPayload]);
   const formSignature = useMemo(() => JSON.stringify(formPayload), [formPayload]);
   const previousFormSignature = useRef<string | null>(null);
 
@@ -45,6 +81,9 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
   }, []);
 
   useEffect(() => {
+    if (!hasSeedData) {
+      return;
+    }
     if (previousFormSignature.current && previousFormSignature.current === formSignature) {
       return;
     }
@@ -52,7 +91,7 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
     setStateToken(null);
     void fetchNextTurn({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formSignature]);
+  }, [formSignature, hasSeedData]);
 
   async function fetchNextTurn(options?: { answer?: ConciergeProfilerAnswer; reset?: boolean }) {
     setLoading(true);
@@ -134,10 +173,16 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
       {!loading && turn?.slate?.length ? (
         <ConciergeSlate cards={turn.slate} onSelect={(id) => console.log("Slate pick", id)} />
       ) : null}
-      {!loading && !turn?.question && !turn?.slate ? (
+      {!loading && hasSeedData && !turn?.question && !turn?.slate ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
-          We&apos;re ready when you are—share your intake details above to start the adaptive
+          We&apos;re ready when you are. Share your intake details above to start the adaptive
           concierge flow.
+        </div>
+      ) : null}
+      {!loading && !hasSeedData ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
+          Add your core preferences first (who you&apos;re seeking, smoking/kids dealbreakers, age
+          range, etc.) and we&apos;ll immediately start asking the highest-impact follow ups.
         </div>
       ) : null}
     </section>
