@@ -1,0 +1,45 @@
+import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
+
+type Props = {
+  cards: ConciergeProfilerSlateCard[];
+  onSelect?(id: string): void;
+};
+
+export function ConciergeSlate({ cards, onSelect }: Props) {
+  if (!cards.length) {
+    return null;
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="grid gap-4 sm:grid-cols-3">
+        {cards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => onSelect?.(card.id)}
+            className="flex h-full flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-indigo-400 hover:bg-white"
+          >
+            <div className="flex items-center gap-2">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-600">
+                {card.displayName.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-slate-900">{card.displayName}</span>
+                {typeof card.score === "number" ? (
+                  <span className="text-xs text-slate-500">Reciprocal score {Math.round(card.score * 100)}%</span>
+                ) : null}
+              </div>
+            </div>
+            {card.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
+            {card.extras?.distanceKm ? (
+              <span className="text-xs text-slate-500">
+                {card.extras.distanceKm} km away • matched on your stated prefs
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

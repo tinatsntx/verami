@@ -22,6 +22,7 @@
                     "prebuild":  "npm --prefix ../../packages/config run build \u0026\u0026 npm --prefix ../../packages/shared run build \u0026\u0026 npm --prefix ../web install --include=dev \u0026\u0026 npm --prefix ../web run build \u0026\u0026 npx prisma generate"
                 },
     "dependencies":  {
+                         "@duet/conversational-profiler":  "file:../../packages/conversational-profiler",
                          "@duet/config":  "file:../../packages/config",
                          "@duet/shared":  "file:../../packages/shared",
                          "@prisma/client":  "^5.17.0",

@@ -41,6 +41,7 @@ import {
   SEXUAL_ORIENTATION_OPTIONS,
 } from '../../constants/identity';
 import { useIntakeWizard } from '../../hooks/useIntakeWizard';
+import { ConciergeProfilerPanel } from './components/ConciergeProfilerPanel';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -2217,6 +2218,7 @@ export function ConciergeChatPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10">
+        <ConciergeProfilerPanel intakeDraft={draft} />
         <div className="space-y-3">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">
             Concierge
