@@ -24,6 +24,16 @@ type TurnState = {
   confidence: number;
 };
 
+type StoredProfilerState = {
+  sessionId: string;
+  seedSignature: string;
+  stateToken: string;
+  confidence: number;
+  updatedAt: number;
+};
+
+const PROFILER_STATE_STORAGE_KEY = "duet:concierge-profiler:last-state";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -202,6 +212,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [displayConfidence, setDisplayConfidence] = useState(0);
+  const confidencePeakRef = useRef(0);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -226,23 +238,47 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   useEffect(() => {
     if (!hasSeedData) {
       setError(null);
+      setTurn(null);
+      setStateToken(null);
+      confidencePeakRef.current = 0;
+      setDisplayConfidence(0);
+      clearStoredProfilerState();
       return;
     }
     if (previousSeedSignature.current && previousSeedSignature.current === seedSignature) {
       return;
     }
     previousSeedSignature.current = seedSignature;
+    setError(null);
+    setTurn(null);
+    confidencePeakRef.current = 0;
+    setDisplayConfidence(0);
+
+    const restored = loadStoredProfilerState(sessionId, seedSignature);
+    if (restored) {
+      setStateToken(restored.stateToken);
+      confidencePeakRef.current = restored.confidence ?? 0;
+      setDisplayConfidence(restored.confidence ?? 0);
+      void fetchNextTurn({ useToken: restored.stateToken });
+      return;
+    }
+
     setStateToken(null);
+    clearStoredProfilerState();
     void fetchNextTurn({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedSignature, hasSeedData]);
+  }, [seedSignature, hasSeedData, sessionId]);
 
-  async function fetchNextTurn(options?: { answer?: ConciergeProfilerAnswer; reset?: boolean }) {
+  async function fetchNextTurn(options?: {
+    answer?: ConciergeProfilerAnswer;
+    reset?: boolean;
+    useToken?: string | null;
+  }) {
     setLoading(true);
     setError(null);
     try {
       const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
-      const nextToken = options?.reset ? undefined : stateToken ?? undefined;
+      const nextToken = options?.reset ? undefined : options?.useToken ?? stateToken ?? undefined;
       if (typeof nextToken === "string" && nextToken.length > 0) {
         turnInput.stateToken = nextToken;
       } else {
@@ -252,13 +288,27 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
         turnInput.answer = options.answer;
       }
       const response = await postConciergeTurn(turnInput);
-      setStateToken(response.stateToken ?? null);
+      const token = response.stateToken ?? null;
+      const nextConfidence = Math.max(confidencePeakRef.current, response.confidence);
+      confidencePeakRef.current = nextConfidence;
+      setDisplayConfidence(nextConfidence);
+      setStateToken(token);
       setTurn({
         message: response.message,
         question: response.question ?? null,
         slate: response.slate ?? null,
         confidence: response.confidence
       });
+      if (token) {
+        saveStoredProfilerState({
+          sessionId,
+          seedSignature,
+          stateToken: token,
+          confidence: nextConfidence
+        });
+      } else {
+        clearStoredProfilerState();
+      }
     } catch (err) {
       if (err instanceof Error) {
         console.error("concierge profiler turn error:", err);
@@ -302,7 +352,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
         </span>
         {turn ? (
           <span className="text-xs uppercase tracking-wide text-indigo-600">
-            Confidence {Math.round(turn.confidence * 100)}%
+            Confidence {Math.round(displayConfidence * 100)}%
           </span>
         ) : null}
       </div>
@@ -358,6 +408,56 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       ) : null}
     </section>
   );
+}
+
+function loadStoredProfilerState(sessionId: string, seedSignature: string): StoredProfilerState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PROFILER_STATE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredProfilerState;
+    if (
+      parsed.sessionId !== sessionId ||
+      parsed.seedSignature !== seedSignature ||
+      typeof parsed.stateToken !== "string" ||
+      !parsed.stateToken.length
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredProfilerState(state: {
+  sessionId: string;
+  seedSignature: string;
+  stateToken: string;
+  confidence: number;
+}) {
+  if (typeof window === "undefined") return;
+  const payload: StoredProfilerState = {
+    sessionId: state.sessionId,
+    seedSignature: state.seedSignature,
+    stateToken: state.stateToken,
+    confidence: state.confidence,
+    updatedAt: Date.now()
+  };
+  try {
+    window.sessionStorage.setItem(PROFILER_STATE_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+function clearStoredProfilerState() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(PROFILER_STATE_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 function cryptoRandomId() {

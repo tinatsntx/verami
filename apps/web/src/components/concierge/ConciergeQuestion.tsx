@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   ConciergeProfilerAnswer,
@@ -11,10 +11,14 @@ type Props = {
   onSubmit(answer: ConciergeProfilerAnswer): void;
 };
 
+const BEST_WORST_AUTOSUBMIT_MS = 300;
+
 export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [best, setBest] = useState<string>("");
   const [worst, setWorst] = useState<string>("");
+  const autoSubmitRef = useRef<string | null>(null);
+
   const cards = useMemo(() => {
     if (question.kind === "triad") {
       return question.cards ?? [];
@@ -24,11 +28,49 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
 
   const disableActions = busy;
 
+  const footerText =
+    question.kind === "single"
+      ? "Select an answer to continue automatically."
+      : question.kind === "bestworst"
+      ? "Pick your most and least like you—we'll move on once both are set."
+      : "Tap the card that fits best to keep things moving.";
+
   const footer = (
     <p className="text-xs text-slate-500">
-      We'll skip anything you already covered and keep questions under 15 seconds.
+      {footerText} We'll skip anything you already covered and keep questions under 15 seconds.
     </p>
   );
+
+  useEffect(() => {
+    setSingleChoice("");
+    setBest("");
+    setWorst("");
+    autoSubmitRef.current = null;
+  }, [question.id]);
+
+  useEffect(() => {
+    if (question.kind !== "bestworst") return;
+    if (!best || !worst || best === worst) {
+      autoSubmitRef.current = null;
+      return;
+    }
+    if (disableActions) return;
+
+    const key = `${question.id}:${best}|${worst}`;
+    if (autoSubmitRef.current === key) {
+      return;
+    }
+    autoSubmitRef.current = key;
+    const timeout = window.setTimeout(() => {
+      onSubmit({ id: question.id, kind: "bestworst", most: best, least: worst });
+    }, BEST_WORST_AUTOSUBMIT_MS);
+    return () => {
+      window.clearTimeout(timeout);
+      if (autoSubmitRef.current === key) {
+        autoSubmitRef.current = null;
+      }
+    };
+  }, [best, worst, question, disableActions, onSubmit]);
 
   if (question.kind === "single") {
     return (
@@ -48,34 +90,24 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                 name={question.id}
                 disabled={disableActions}
                 checked={singleChoice === choice}
-                onChange={() => setSingleChoice(choice)}
+                onChange={() => {
+                  setSingleChoice(choice);
+                  if (!disableActions) {
+                    onSubmit({ id: question.id, kind: "single", choice });
+                  }
+                }}
                 value={choice}
               />
               <span>{choice}</span>
             </label>
           ))}
         </div>
-        <div className="flex items-center justify-between">
-          {footer}
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!singleChoice || disableActions}
-            onClick={() => {
-              if (!singleChoice) return;
-              onSubmit({ id: question.id, kind: "single", choice: singleChoice });
-              setSingleChoice("");
-            }}
-          >
-            Continue
-          </button>
-        </div>
+        {footer}
       </section>
     );
   }
 
   if (question.kind === "bestworst") {
-    const canSubmit = Boolean(best && worst && best !== worst);
     return (
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <header>
@@ -129,22 +161,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
             );
           })}
         </div>
-        <div className="flex items-center justify-between">
-          {footer}
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!canSubmit || disableActions}
-            onClick={() => {
-              if (!canSubmit) return;
-              onSubmit({ id: question.id, kind: "bestworst", most: best, least: worst });
-              setBest("");
-              setWorst("");
-            }}
-          >
-            Continue
-          </button>
-        </div>
+        {footer}
       </section>
     );
   }
