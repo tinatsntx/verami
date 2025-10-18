@@ -3,9 +3,11 @@ import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
 type Props = {
   cards: ConciergeProfilerSlateCard[];
   onSelect?(id: string): void;
+  pendingId?: string | null;
+  disabled?: boolean;
 };
 
-export function ConciergeSlate({ cards, onSelect }: Props) {
+export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = false }: Props) {
   if (!cards.length) {
     return null;
   }
@@ -14,6 +16,8 @@ export function ConciergeSlate({ cards, onSelect }: Props) {
     <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="grid gap-4 sm:grid-cols-3">
         {cards.map((card) => {
+          const isPending = pendingId === card.id;
+          const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id);
           const rawDistance = card.extras?.distanceKm;
           const distanceKm = typeof rawDistance === "number" ? rawDistance : null;
 
@@ -21,8 +25,16 @@ export function ConciergeSlate({ cards, onSelect }: Props) {
             <button
               key={card.id}
               type="button"
-              onClick={() => onSelect?.(card.id)}
-              className="flex h-full flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-left text-sm text-slate-700 shadow-sm transition hover:border-indigo-400 hover:bg-white"
+              onClick={() => {
+                if (isDisabled) return;
+                onSelect?.(card.id);
+              }}
+              disabled={isDisabled}
+              className={`flex h-full flex-col gap-3 rounded-xl border p-4 text-left text-sm text-slate-700 shadow-sm transition ${
+                isPending
+                  ? "border-indigo-500 bg-indigo-50 text-indigo-700"
+                  : "border-slate-200 bg-slate-50 hover:border-indigo-400 hover:bg-white disabled:cursor-not-allowed disabled:opacity-80"
+              }`}
             >
               <div className="flex items-center gap-2">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-600">

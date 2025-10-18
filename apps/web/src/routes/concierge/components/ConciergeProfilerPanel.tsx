@@ -214,6 +214,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [displayConfidence, setDisplayConfidence] = useState(0);
   const confidencePeakRef = useRef(0);
+  const [pendingSlatePick, setPendingSlatePick] = useState<string | null>(null);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -273,8 +274,10 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     answer?: ConciergeProfilerAnswer;
     reset?: boolean;
     useToken?: string | null;
+    slatePick?: string;
   }) {
-    setLoading(true);
+    const isSlatePick = Boolean(options?.slatePick);
+    setLoading(!isSlatePick);
     setError(null);
     try {
       const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
@@ -286,6 +289,9 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       }
       if (options?.answer) {
         turnInput.answer = options.answer;
+      }
+      if (options?.slatePick) {
+        turnInput.slatePick = options.slatePick;
       }
       const response = await postConciergeTurn(turnInput);
       const token = response.stateToken ?? null;
@@ -337,11 +343,20 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       }
     } finally {
       setLoading(false);
+      if (options?.slatePick) {
+        setPendingSlatePick(null);
+      }
     }
   }
 
   const handleSubmitAnswer = (answer: ConciergeProfilerAnswer) => {
     void fetchNextTurn({ answer });
+  };
+
+  const handleSelectSlate = (cardId: string) => {
+    if (!cardId) return;
+    setPendingSlatePick(cardId);
+    void fetchNextTurn({ slatePick: cardId });
   };
 
   const header = (
@@ -392,7 +407,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
         <ConciergeQuestion question={turn.question} busy={loading} onSubmit={handleSubmitAnswer} />
       ) : null}
       {!loading && turn?.slate?.length ? (
-        <ConciergeSlate cards={turn.slate} onSelect={(id) => console.log("Slate pick", id)} />
+        <ConciergeSlate cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">

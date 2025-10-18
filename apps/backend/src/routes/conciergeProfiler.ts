@@ -45,7 +45,8 @@ const turnSchema = z.object({
   sessionId: z.string().min(1),
   formData: z.record(z.any()).optional(),
   stateToken: z.string().min(1).optional(),
-  answer: answerSchema.optional()
+  answer: answerSchema.optional(),
+  slatePick: z.string().min(1).optional()
 });
 
 export const conciergeProfilerRouter = Router();
@@ -58,7 +59,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       return;
     }
 
-    const { formData, stateToken, answer } = parsed.data;
+    const { formData, stateToken, answer, slatePick } = parsed.data;
 
     let state: ProfileState | null = null;
     if (stateToken) {
@@ -106,6 +107,24 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       candidateSampleSize: 60,
       explorationRate: 0.1
     });
+
+    if (slatePick) {
+      const picked = profilerCandidates.find((candidate) => candidate.id === slatePick);
+      const pickedName = picked?.displayName ?? slatePick;
+      console.info("[concierge-profiler] slate pick:", pickedName);
+      const acknowledgement = picked
+        ? `Locked in ${picked.displayName}. I’ll line up the intro and keep you posted.`
+        : "Locked in that pick. I’ll keep them queued up for your next intro.";
+
+      res.json({
+        message: turn.message ? `${acknowledgement} ${turn.message}` : acknowledgement,
+        question: null,
+        slate: null,
+        confidence: turn.confidence,
+        stateToken: encodeState(state)
+      });
+      return;
+    }
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
     const payloadSlate = turn.slate?.map((entry) => ({

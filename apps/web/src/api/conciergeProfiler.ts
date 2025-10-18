@@ -53,6 +53,7 @@ export async function postConciergeTurn(input: {
   formData?: Record<string, unknown>;
   stateToken?: string | null;
   answer?: ConciergeProfilerAnswer;
+  slatePick?: string;
 }) {
   const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", input);
   return {
