@@ -7,6 +7,8 @@ import { retrieveCandidates } from "./retrieval";
 import { Candidate, ProfileState, ProposedTurn, ScoredCandidate, SlateEntry } from "./types";
 
 const SLATE_SIZE = 3;
+const MAX_QUESTIONS = 6;
+const CONFIDENCE_TARGET = 0.72;
 
 export interface DialogueOptions {
   candidateSampleSize?: number;
@@ -36,14 +38,16 @@ export function proposeNextTurn(
     nextQuestion && candidateScores.length ? expectedInformationGain(state, nextQuestion, candidateScores) : 0;
 
   const confidence = estimateConfidence(state, candidateScores);
+  const askedCount = state.askedQuestions.length;
   const shouldAskQuestion =
     Boolean(nextQuestion) &&
+    askedCount < MAX_QUESTIONS &&
     (Boolean(outstandingDealbreaker) || questionIg > 0.02) &&
-    confidence < 0.75;
+    confidence < CONFIDENCE_TARGET;
 
   if (shouldAskQuestion && nextQuestion) {
     return {
-      message: buildAcknowledgement(state),
+      message: buildAcknowledgement(state, askedCount + 1),
       question: nextQuestion,
       confidence
     };
@@ -55,7 +59,7 @@ export function proposeNextTurn(
   const slateCandidates = injected.slice(0, SLATE_SIZE);
 
   return {
-    message: buildSlateIntro(state, slateCandidates),
+    message: buildSlateIntro(state, slateCandidates, askedCount, confidence),
     slate: slateCandidates.map((entry) => toSlateEntry(entry)),
     confidence
   };
@@ -105,7 +109,7 @@ function estimateConfidence(state: ProfileState, scores: number[]): number {
   return clamp(0.15 + spread + prefConfidence, 0, 1);
 }
 
-function buildAcknowledgement(state: ProfileState): string {
+function buildAcknowledgement(state: ProfileState, questionNumber: number): string {
   const parts: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
     parts.push(`keeping it within ~${state.hardConstraints.maxDistanceKm} km`);
@@ -117,10 +121,19 @@ function buildAcknowledgement(state: ProfileState): string {
     parts.push("prioritising weekend adventurers");
   }
   const summary = parts.length ? `Noted: ${parts.join(", ")}.` : "Noted what you shared so far.";
-  return `${summary} One more quick question to hone the next slate.`;
+  const remainingHint =
+    questionNumber >= MAX_QUESTIONS
+      ? "This is the last calibration question."
+      : `Quick question ${questionNumber} of ${MAX_QUESTIONS} to sharpen the next slate.`;
+  return `${summary} ${remainingHint}`;
 }
 
-function buildSlateIntro(state: ProfileState, slate: ScoredCandidate[]): string {
+function buildSlateIntro(
+  state: ProfileState,
+  slate: ScoredCandidate[],
+  askedCount: number,
+  confidence: number
+): string {
   const constraints: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
     constraints.push(`${state.hardConstraints.maxDistanceKm} km radius`);
@@ -130,7 +143,13 @@ function buildSlateIntro(state: ProfileState, slate: ScoredCandidate[]): string 
   }
   const prefix = constraints.length ? `Keeping ${constraints.join(" & ")} in mind,` : "Based on what you've shared,";
   const countDescriptor = slate.length === 3 ? "three contrastive options" : `${slate.length} options`;
-  return `${prefix} here are ${countDescriptor}—who feels closest to your vibe?`;
+  const confidenceHint =
+    confidence >= CONFIDENCE_TARGET
+      ? "We're confident enough to recommend from here."
+      : `Still calibrating (confidence ${Math.round(confidence * 100)}%).`;
+  const questionHint =
+    askedCount >= MAX_QUESTIONS ? "We've covered our high-signal questions." : `We've logged ${askedCount} quick preferences.`;
+  return `${prefix} here are ${countDescriptor}—who feels closest to your vibe? ${confidenceHint} ${questionHint}`;
 }
 
 function clamp(value: number, min: number, max: number) {

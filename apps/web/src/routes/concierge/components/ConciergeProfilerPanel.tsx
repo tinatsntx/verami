@@ -215,6 +215,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const [displayConfidence, setDisplayConfidence] = useState(0);
   const confidencePeakRef = useRef(0);
   const [pendingSlatePick, setPendingSlatePick] = useState<string | null>(null);
+  const [flowComplete, setFlowComplete] = useState(false);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -243,6 +244,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       setStateToken(null);
       confidencePeakRef.current = 0;
       setDisplayConfidence(0);
+      setFlowComplete(false);
       clearStoredProfilerState();
       return;
     }
@@ -254,6 +256,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     setTurn(null);
     confidencePeakRef.current = 0;
     setDisplayConfidence(0);
+    setFlowComplete(false);
 
     const restored = loadStoredProfilerState(sessionId, seedSignature);
     if (restored) {
@@ -278,6 +281,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   }) {
     setLoading(true);
     setError(null);
+    setFlowComplete(false);
     try {
       const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
       const nextToken = options?.reset ? undefined : options?.useToken ?? stateToken ?? undefined;
@@ -298,12 +302,18 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       confidencePeakRef.current = nextConfidence;
       setDisplayConfidence(nextConfidence);
       setStateToken(token);
-      setTurn({
+      const nextTurn: TurnState = {
         message: response.message,
         question: response.question ?? null,
         slate: response.slate ?? null,
         confidence: response.confidence
-      });
+      };
+      setTurn(nextTurn);
+      setFlowComplete(
+        !nextTurn.question &&
+          (!nextTurn.slate || nextTurn.slate.length === 0) &&
+          nextConfidence >= 0.6
+      );
       if (token) {
         saveStoredProfilerState({
           sessionId,
@@ -408,7 +418,13 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       {!loading && turn?.slate?.length ? (
         <ConciergeSlate cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
       ) : null}
-      {!loading && hasSeedData && !turn?.question && !turn?.slate ? (
+      {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
+          All set—we've logged the high-signal preferences we need. Confidence is at {Math.round(displayConfidence * 100)}%.
+          We'll now reach out once a mutual intro is ready.
+        </div>
+      ) : null}
+      {!loading && hasSeedData && !turn?.question && !turn?.slate && !flowComplete ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
           We&apos;re ready when you are. Share your intake details above to start the adaptive
           concierge flow.

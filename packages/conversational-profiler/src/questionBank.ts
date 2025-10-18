@@ -83,6 +83,65 @@ export const questionBank: Question[] = [
     estimatedSeconds: 12
   },
   {
+    id: "single_featured_outing",
+    kind: "single",
+    text: "Which first-date vibe sounds most like you?",
+    choices: ["Live music night", "Art gallery pop-in", "Scenic hike", "Coffee tasting"],
+    reveals: [
+      {
+        feature: "values.tag_live_music",
+        weight: 0.9,
+        valueMap: {
+          "Live music night": "values.tag_live_music",
+          "Art gallery pop-in": "values.tag_art",
+          "Scenic hike": "values.tag_hiking",
+          "Coffee tasting": "values.tag_coffee"
+        }
+      }
+    ],
+    depends_on: [],
+    when: (state) =>
+      !state.softPrefs.some((pref) =>
+        ["values.tag_live_music", "values.tag_art", "values.tag_hiking", "values.tag_coffee"].includes(pref.feature)
+      ),
+    estimatedSeconds: 8
+  },
+  {
+    id: "maxdiff_social_energy",
+    kind: "bestworst",
+    text: "Pick the MOST and LEAST \"you\" social energy:",
+    choices: ["Hands-on workshop", "Bookstore browsing", "Hosting friends at home", "Spontaneous night out"],
+    reveals: [
+      { feature: "values.tag_travel", weight: 0.6, valueMap: { "Hands-on workshop": "values.tag_travel" } },
+      { feature: "values.tag_books", weight: 0.7, valueMap: { "Bookstore browsing": "values.tag_books" } },
+      { feature: "lifestyle.hosting", weight: 0.6, valueMap: { "Hosting friends at home": "hosting" } },
+      { feature: "lifestyle.nightlife", weight: 0.8, valueMap: { "Spontaneous night out": "night_out" } }
+    ],
+    depends_on: [],
+    when: (state) => !state.softPrefs.some((pref) => pref.feature === "lifestyle.nightlife"),
+    estimatedSeconds: 12
+  },
+  {
+    id: "single_check_in_style",
+    kind: "single",
+    text: "How do you like the concierge to check in?",
+    choices: ["Daily quick pulses", "A thoughtful weekly digest", "Only when there's news"],
+    reveals: [
+      {
+        feature: "pref.concierge_checkins",
+        weight: 0.5,
+        valueMap: {
+          "Daily quick pulses": "daily",
+          "A thoughtful weekly digest": "weekly",
+          "Only when there's news": "async"
+        }
+      }
+    ],
+    depends_on: [],
+    when: (state) => !state.softPrefs.some((pref) => pref.feature === "pref.concierge_checkins"),
+    estimatedSeconds: 6
+  },
+  {
     id: "triad_candidates_round1",
     kind: "triad",
     text: "Which of these 3 feels closest to your vibe right now?",
