@@ -58,6 +58,14 @@ test.describe("Results persona explain", () => {
       window.sessionStorage.setItem("duet:lastSubmittedEmail", storedEmail as string);
     }, email);
 
+    await page.route("**/v1/csrf-token", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ok: true, csrfEnabled: false, csrfToken: "stub-token" }),
+      });
+    });
+
     await page.route("**/v1/matches**", (route) => {
       const url = new URL(route.request().url());
       expect(url.searchParams.get("email")).toBe(email);
@@ -70,6 +78,7 @@ test.describe("Results persona explain", () => {
       await route.fulfill({ status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: true }) });
     });
 
+    await page.goto("/");
     await page.goto("/results");
 
     await expect(page.getByRole("heading", { name: "Your matches" })).toBeVisible();
