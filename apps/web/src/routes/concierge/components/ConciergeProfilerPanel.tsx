@@ -421,7 +421,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
       {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
           All set—we've logged the high-signal preferences we need. Confidence is at {Math.round(displayConfidence * 100)}%.
-          We'll now reach out once a mutual intro is ready.
+          Next step: use the concierge chat below to coordinate intros or share extra context.
         </div>
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate && !flowComplete ? (
