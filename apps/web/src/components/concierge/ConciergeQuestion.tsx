@@ -59,7 +59,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
       }
       return;
     }
-    if (disableActions) return;
+    if (busy) return;
 
     const key = `${question.id}:${best}|${worst}`;
     if (autoSubmitRef.current === key) {
@@ -76,7 +76,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
         autoSubmitRef.current = null;
       }
     };
-  }, [best, worst, question, disableActions, onSubmit, busy]);
+  }, [best, worst, question.id, question.kind, onSubmit, busy]);
 
   useEffect(() => {
     if (!busy) {
