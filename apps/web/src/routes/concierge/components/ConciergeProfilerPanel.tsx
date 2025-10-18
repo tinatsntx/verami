@@ -260,13 +260,24 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
         console.error("concierge profiler turn error:", err);
       }
       if (err instanceof HttpError) {
+        let payload: unknown = null;
         try {
-          const payload = await err.response.clone().json();
+          payload = await err.response.clone().json();
           console.error("concierge profiler error payload", payload);
         } catch {
           // ignore
         }
-        setError(`Profiler request failed (${err.response.status}). Please try again.`);
+        let message = `Profiler request failed (${err.response.status}). Please try again.`;
+        if (payload && typeof payload === "object") {
+          const data = payload as Record<string, unknown>;
+          if (typeof data.error === "string") {
+            message += ` Error: ${data.error}`;
+          }
+          if (data.details) {
+            message += ` Details: ${JSON.stringify(data.details)}`;
+          }
+        }
+        setError(message);
       } else {
         setError("We hit a snag pulling the next question. Please try again.");
       }
