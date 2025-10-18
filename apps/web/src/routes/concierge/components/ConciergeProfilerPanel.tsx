@@ -241,13 +241,17 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const payload = {
-        sessionId,
-        stateToken: options?.reset ? null : stateToken,
-        formData: !stateToken || options?.reset ? activeSeed : undefined,
-        answer: options?.answer
-      };
-      const response = await postConciergeTurn(payload);
+      const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
+      const nextToken = options?.reset ? undefined : stateToken ?? undefined;
+      if (typeof nextToken === "string" && nextToken.length > 0) {
+        turnInput.stateToken = nextToken;
+      } else {
+        turnInput.formData = activeSeed;
+      }
+      if (options?.answer) {
+        turnInput.answer = options.answer;
+      }
+      const response = await postConciergeTurn(turnInput);
       setStateToken(response.stateToken ?? null);
       setTurn({
         message: response.message,
