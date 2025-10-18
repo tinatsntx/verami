@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   applyAnswer,
+  applySlateSelection,
   initFromForm,
   InMemoryTwoTowerIndex,
   proposeNextTurn,
@@ -103,28 +104,20 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       console.info("[concierge-profiler] applied answer for question:", question.id);
     }
 
+    if (slatePick) {
+      const selected = profilerCandidates.find((candidate) => candidate.id === slatePick);
+      if (selected) {
+        state = applySlateSelection(state, selected);
+        console.info("[concierge-profiler] slate selection preference recorded:", selected.displayName);
+      } else {
+        console.info("[concierge-profiler] slate selection id not found:", slatePick);
+      }
+    }
+
     const turn = await proposeNextTurn(state, index, {
       candidateSampleSize: 60,
       explorationRate: 0.1
     });
-
-    if (slatePick) {
-      const picked = profilerCandidates.find((candidate) => candidate.id === slatePick);
-      const pickedName = picked?.displayName ?? slatePick;
-      console.info("[concierge-profiler] slate pick:", pickedName);
-      const acknowledgement = picked
-        ? `Locked in ${picked.displayName}. I’ll line up the intro and keep you posted.`
-        : "Locked in that pick. I’ll keep them queued up for your next intro.";
-
-      res.json({
-        message: turn.message ? `${acknowledgement} ${turn.message}` : acknowledgement,
-        question: null,
-        slate: null,
-        confidence: turn.confidence,
-        stateToken: encodeState(state)
-      });
-      return;
-    }
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
     const payloadSlate = turn.slate?.map((entry) => ({
@@ -134,6 +127,20 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       score: entry.score,
       extras: entry.extras
     }));
+
+    if (slatePick) {
+      const pickedEntry = payloadSlate?.find((entry) => entry.id === slatePick);
+      const pickedLabel = pickedEntry?.displayName ?? slatePick;
+      const acknowledgement = `Noted—${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
+      res.json({
+        message: turn.message ? `${acknowledgement} ${turn.message}` : acknowledgement,
+        question: payloadQuestion,
+        slate: payloadSlate?.filter((entry) => entry.id !== slatePick) ?? null,
+        confidence: turn.confidence,
+        stateToken: encodeState(state)
+      });
+      return;
+    }
 
     res.json({
       message: turn.message,

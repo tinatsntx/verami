@@ -1,5 +1,6 @@
 import {
   Answer,
+  Candidate,
   Evidence,
   FeatureRevelation,
   FeatureWeight,
@@ -92,6 +93,38 @@ export function applyAnswer(state: ProfileState, answer: Answer): ProfileState {
     next.evidenceLog.push(
       toEvidence(slot, value ?? direction, "chat")
     );
+  }
+
+  next.latentVector = recomputeLatentVector(next.softPrefs);
+  return next;
+}
+
+export function applySlateSelection(state: ProfileState, candidate: Candidate): ProfileState {
+  const next: ProfileState = {
+    hardConstraints: { ...state.hardConstraints, dealbreakers: cloneIfRecord(state.hardConstraints.dealbreakers) },
+    softPrefs: state.softPrefs.map((pref) => ({ ...pref })),
+    latentVector: [...state.latentVector],
+    askedQuestions: [...state.askedQuestions],
+    evidenceLog: [...state.evidenceLog],
+    implicitSignals: { ...state.implicitSignals }
+  };
+
+  next.implicitSignals[`slate_pick:${candidate.id}`] =
+    (next.implicitSignals[`slate_pick:${candidate.id}`] ?? 0) + 1;
+
+  if (Array.isArray(candidate.attractivenessWeights)) {
+    for (const weight of candidate.attractivenessWeights) {
+      const confidence = weight.confidence ?? 0.5;
+      upsertSoftPref(next.softPrefs, weight.feature, weight.weight, confidence);
+      next.evidenceLog.push(toEvidence(`slate_pick.${weight.feature}`, weight.weight, "implicit"));
+    }
+  }
+
+  if (candidate.lifestyle) {
+    Object.entries(candidate.lifestyle).forEach(([key, value]) => {
+      upsertSoftPref(next.softPrefs, `lifestyle.${key}`, 0.6, 0.4);
+      next.evidenceLog.push(toEvidence(`lifestyle.${key}`, value, "implicit"));
+    });
   }
 
   next.latentVector = recomputeLatentVector(next.softPrefs);

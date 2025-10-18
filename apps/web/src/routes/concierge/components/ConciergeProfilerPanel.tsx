@@ -276,8 +276,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
     useToken?: string | null;
     slatePick?: string;
   }) {
-    const isSlatePick = Boolean(options?.slatePick);
-    setLoading(!isSlatePick);
+    setLoading(true);
     setError(null);
     try {
       const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
