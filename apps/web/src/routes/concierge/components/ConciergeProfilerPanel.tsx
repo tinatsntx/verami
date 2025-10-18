@@ -7,6 +7,7 @@ import {
   type ConciergeProfilerQuestion,
   type ConciergeProfilerSlateCard
 } from "../../../api/conciergeProfiler";
+import { HttpError } from "../../../api/http";
 import type { IntakeDraft } from "../../../schemas/intake";
 import { ConciergeQuestion } from "../../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
@@ -255,8 +256,20 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
         confidence: response.confidence
       });
     } catch (err) {
-      console.error("concierge profiler turn error:", err);
-      setError("We hit a snag pulling the next question. Please try again.");
+      if (err instanceof Error) {
+        console.error("concierge profiler turn error:", err);
+      }
+      if (err instanceof HttpError) {
+        try {
+          const payload = await err.response.clone().json();
+          console.error("concierge profiler error payload", payload);
+        } catch {
+          // ignore
+        }
+        setError(`Profiler request failed (${err.response.status}). Please try again.`);
+      } else {
+        setError("We hit a snag pulling the next question. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
