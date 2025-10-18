@@ -3348,6 +3348,7 @@ export function ConciergeChatPage() {
             ) : null}
           </div>
         ) : null}
+        <div className="pointer-events-none h-[60vh] sm:h-[50vh] md:h-[45vh]" />
       </main>
     </div>
   );
