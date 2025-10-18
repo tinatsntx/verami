@@ -38,7 +38,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
 
   const footer = (
     <p className="text-xs text-slate-500">
-      {footerText} We'll skip anything you already covered and keep questions under 15 seconds.
+      {footerText} We'll skip anything you already covered and stay focused on the essentials.
     </p>
   );
 
@@ -59,7 +59,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
       }
       return;
     }
-    if (busy) return;
+    if (disableActions) return;
 
     const key = `${question.id}:${best}|${worst}`;
     if (autoSubmitRef.current === key) {
@@ -76,7 +76,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
         autoSubmitRef.current = null;
       }
     };
-  }, [best, worst, question.id, question.kind, onSubmit, busy]);
+  }, [best, worst, question.id, question.kind, disableActions, onSubmit, busy]);
 
   useEffect(() => {
     if (!busy) {
@@ -228,3 +228,4 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
     </section>
   );
 }
+
