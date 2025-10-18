@@ -1914,14 +1914,14 @@ export function ConciergeChatPage() {
       }
       const calibrationLines = profilerCalibration?.summaryLines ?? [];
       const limitedCalibrationLines = calibrationLines.slice(-8);
-      const calibrationSummary =
-        limitedCalibrationLines.length && profilerCalibration
-          ? `Profiler calibration (confidence ${Math.round(
-              profilerCalibration.confidence * 100
-            )}% after ${profilerCalibration.questionCount} question${
-              profilerCalibration.questionCount === 1 ? '' : 's'
-            }):\n${limitedCalibrationLines.join('\n')}`
-          : undefined;
+      const hasProfilerCalibration = limitedCalibrationLines.length > 0 && Boolean(profilerCalibration);
+      const calibrationSummary = hasProfilerCalibration
+        ? `Profiler calibration (confidence ${Math.round(
+            (profilerCalibration as ProfilerCalibration).confidence * 100
+          )}% after ${(profilerCalibration as ProfilerCalibration).questionCount} question${
+            (profilerCalibration as ProfilerCalibration).questionCount === 1 ? '' : 's'
+          }):\n${limitedCalibrationLines.join('\n')}`
+        : undefined;
       const summarySegments: string[] = [];
       if (intakeSummary) {
         summarySegments.push(intakeSummary);
@@ -1932,10 +1932,9 @@ export function ConciergeChatPage() {
         summarySegments.push(calibrationSummary);
       }
       const summaryForRequest = summarySegments.length ? summarySegments.join('\n\n') : undefined;
-      const calibrationPayload =
-        calibrationSummary || limitedCalibrationLines.length
-          ? { summary: calibrationSummary, highlights: limitedCalibrationLines }
-          : undefined;
+      const calibrationPayload = hasProfilerCalibration
+        ? { summary: calibrationSummary, highlights: limitedCalibrationLines }
+        : undefined;
       const {
         sessionId: newSessionId,
         reply,
@@ -2269,10 +2268,11 @@ export function ConciergeChatPage() {
 
   const canCheckProfile = Boolean(normalizeEmail(emailInput) ?? wizardEmail);
   const hasSnapshot = Boolean(snapshotToDisplay);
-  const gatingActive = useMemo(
-    () => Boolean(profilerCalibration) && !profilerCalibration.ready && !profilerOverride && !sessionId,
-    [profilerCalibration, profilerOverride, sessionId]
-  );
+  const gatingActive = useMemo(() => {
+    if (!profilerCalibration) return false;
+    if (profilerOverride || sessionId) return false;
+    return !profilerCalibration.ready;
+  }, [profilerCalibration, profilerOverride, sessionId]);
   const calibrationLinesForDisplay = profilerCalibration?.summaryLines ?? [];
   const calibrationConfidencePct = profilerCalibration ? Math.round(profilerCalibration.confidence * 100) : null;
 
