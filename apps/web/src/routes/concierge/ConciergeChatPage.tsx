@@ -2361,7 +2361,7 @@ export function ConciergeChatPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-40">
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-[32vh]">
         <ConciergeProfilerPanel
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
