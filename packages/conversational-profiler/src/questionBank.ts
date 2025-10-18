@@ -2,6 +2,29 @@ import { Question } from "./types";
 
 export const questionBank: Question[] = [
   {
+    id: "dealbreaker_children",
+    kind: "single",
+    text: "Are you open to having (more) kids in the future?",
+    choices: ["Yes", "No", "Open to either"],
+    reveals: [
+      {
+        feature: "dealbreakers.family.wantsKids",
+        weight: 0,
+        valueMap: { Yes: "yes", No: "no", "Open to either": "open" },
+        kind: "hard",
+        confidenceBoost: 0.75
+      }
+    ],
+    depends_on: [],
+    when: (state) =>
+      !(
+        state.hardConstraints.dealbreakers &&
+        (state.hardConstraints.dealbreakers as Record<string, unknown>)["family.wantsKids"]
+      ),
+    dealbreaker: true,
+    estimatedSeconds: 6
+  },
+  {
     id: "dealbreaker_orientation",
     kind: "single",
     text: "Who are you most interested in meeting?",
@@ -150,5 +173,26 @@ export const questionBank: Question[] = [
     depends_on: [],
     when: () => true,
     estimatedSeconds: 10
+  },
+  {
+    id: "single_concierge_expectation",
+    kind: "single",
+    text: "What do you want the concierge to focus on next?",
+    choices: ["Surface intros", "Polish my profile", "Date ideas", "Something else"],
+    reveals: [
+      {
+        feature: "pref.concierge_focus",
+        weight: 0.5,
+        valueMap: {
+          "Surface intros": "intros",
+          "Polish my profile": "profile",
+          "Date ideas": "dates",
+          "Something else": "other"
+        }
+      }
+    ],
+    depends_on: [],
+    when: (state) => !state.softPrefs.some((pref) => pref.feature === "pref.concierge_focus"),
+    estimatedSeconds: 6
   }
 ];

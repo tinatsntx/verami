@@ -7,6 +7,8 @@ import {
   startConciergeIntake,
   updateConciergeSnapshotIdentity,
 } from '../../api/concierge';
+import type { ConciergeProfilerAnswer } from '../../api/conciergeProfiler';
+import type { IntakeDraft } from '../../schemas/intake';
 
 import { HttpError } from '../../api/http';
 import {
@@ -63,6 +65,13 @@ type ProfilerCalibration = {
   confidence: number;
   questionCount: number;
   summaryLines: string[];
+  answers: Array<{
+    id: string;
+    question: string;
+    detail: string;
+    kind: 'single' | 'bestworst' | 'triad';
+    raw: ConciergeProfilerAnswer;
+  }>;
 };
 
 type ReminderPreset = '30m' | '1h' | '2h' | '1d';
@@ -1102,7 +1111,8 @@ export function ConciergeChatPage() {
       ready: memo.ready,
       confidence: memo.confidence,
       questionCount: memo.questionCount,
-      summaryLines: memo.summaryLines
+      summaryLines: memo.summaryLines,
+      answers: memo.answers.map((answer) => ({ ...answer, raw: { ...answer.raw } }))
     });
   }, []);
   const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
@@ -1916,11 +1926,11 @@ export function ConciergeChatPage() {
       const limitedCalibrationLines = calibrationLines.slice(-8);
       const hasProfilerCalibration = limitedCalibrationLines.length > 0 && Boolean(profilerCalibration);
       const calibrationSummary = hasProfilerCalibration
-        ? `Profiler calibration (confidence ${Math.round(
+        ? `Profiler calibration locked ${Math.round(
             (profilerCalibration as ProfilerCalibration).confidence * 100
-          )}% after ${(profilerCalibration as ProfilerCalibration).questionCount} question${
+          )}% confidence after ${(profilerCalibration as ProfilerCalibration).questionCount} question${
             (profilerCalibration as ProfilerCalibration).questionCount === 1 ? '' : 's'
-          }):\n${limitedCalibrationLines.join('\n')}`
+          }:\n- ${limitedCalibrationLines.join('\n- ')}`
         : undefined;
       const summarySegments: string[] = [];
       if (intakeSummary) {
@@ -2276,9 +2286,82 @@ export function ConciergeChatPage() {
   const calibrationLinesForDisplay = profilerCalibration?.summaryLines ?? [];
   const calibrationConfidencePct = profilerCalibration ? Math.round(profilerCalibration.confidence * 100) : null;
 
+  useEffect(() => {
+    if (!profilerCalibration?.answers?.length) {
+      return;
+    }
+    const lifestyleUpdates: Partial<IntakeDraft['dealbreakers']['lifestyle']> = {};
+    let distanceKm: number | undefined;
+    let conciergeFocus: string | undefined;
+
+    profilerCalibration.answers.forEach((answerEntry) => {
+      if (answerEntry.raw.kind === 'single') {
+        const choice = answerEntry.raw.choice;
+        switch (answerEntry.id) {
+          case 'dealbreaker_children': {
+            const mapped =
+              choice === 'Yes' ? 'yes' : choice === 'No' ? 'no' : choice === 'Open to either' ? 'open' : undefined;
+            if (mapped) {
+              lifestyleUpdates.wantsKids = mapped as 'yes' | 'no' | 'open';
+            }
+            break;
+          }
+          case 'dealbreaker_smoking': {
+            lifestyleUpdates.smoking = choice === 'Yes' ? 'no' : undefined;
+            break;
+          }
+          case 'dealbreaker_distance': {
+            distanceKm =
+              choice === '≤5 km'
+                ? 5
+                : choice === '≤15 km'
+                ? 15
+                : choice === '≤25 km'
+                ? 25
+                : choice === '≤50 km'
+                ? 50
+                : choice === 'Any distance'
+                ? 9999
+                : undefined;
+            break;
+          }
+          case 'single_concierge_expectation': {
+            conciergeFocus = choice;
+            break;
+          }
+          default:
+            break;
+        }
+      }
+    });
+
+    if (Object.keys(lifestyleUpdates).length) {
+      updateDraft('dealbreakers', {
+        lifestyle: {
+          ...draft.dealbreakers.lifestyle,
+          ...lifestyleUpdates,
+        },
+      });
+    }
+
+    if (distanceKm !== undefined) {
+      updateDraft('location', {
+        willingToTravelKm: distanceKm === 9999 ? undefined : distanceKm,
+      });
+    }
+
+    if (conciergeFocus) {
+      const existingNote = draft.review.notesForMatchmaker?.trim();
+      const focusLine = `Concierge focus preference: ${conciergeFocus}`;
+      updateDraft('review', {
+        notesForMatchmaker: existingNote?.length ? `${existingNote}\n${focusLine}` : focusLine,
+      });
+    }
+  }, [draft.dealbreakers.lifestyle, draft.location, draft.review.notesForMatchmaker, profilerCalibration, updateDraft]);
+
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-24">
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-40">
         <ConciergeProfilerPanel
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}

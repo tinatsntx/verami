@@ -24,6 +24,7 @@ type AnswerSummary = {
   question: string;
   detail: string;
   kind: ConciergeProfilerQuestion["kind"];
+  raw: ConciergeProfilerAnswer;
 };
 
 type SlateSelectionSummary = {
@@ -421,7 +422,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
         id: question.id,
         question: question.text,
         detail,
-        kind: question.kind
+        kind: question.kind,
+        raw: answer
       });
       while (next.size > 10) {
         const firstKey = next.keys().next().value as string | undefined;
