@@ -3,6 +3,8 @@ import { Router } from "express";
 import { z } from "zod";
 
 import {
+  CONFIDENCE_TARGET,
+  MAX_QUESTIONS,
   applyAnswer,
   applySlateSelection,
   initFromForm,
@@ -131,11 +133,18 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     if (slatePick) {
       const pickedEntry = payloadSlate?.find((entry) => entry.id === slatePick);
       const pickedLabel = pickedEntry?.displayName ?? slatePick;
-      const acknowledgement = `Noted—${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
+      const shouldCloseFlow = turn.confidence >= CONFIDENCE_TARGET || state.askedQuestions.length >= MAX_QUESTIONS;
+      const acknowledgement = shouldCloseFlow
+        ? `Got it—${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
+        : `Noted—${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
       res.json({
-        message: turn.message ? `${acknowledgement} ${turn.message}` : acknowledgement,
-        question: payloadQuestion,
-        slate: payloadSlate?.filter((entry) => entry.id !== slatePick) ?? null,
+        message: shouldCloseFlow
+          ? acknowledgement
+          : turn.message
+          ? `${acknowledgement} ${turn.message}`
+          : acknowledgement,
+        question: shouldCloseFlow ? null : payloadQuestion,
+        slate: shouldCloseFlow ? null : payloadSlate ?? null,
         confidence: turn.confidence,
         stateToken: encodeState(state)
       });

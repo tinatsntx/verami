@@ -6,9 +6,9 @@ import { mmrDiversify, reciprocalScore } from "./reciprocalRank";
 import { retrieveCandidates } from "./retrieval";
 import { Candidate, ProfileState, ProposedTurn, ScoredCandidate, SlateEntry } from "./types";
 
-const SLATE_SIZE = 3;
-const MAX_QUESTIONS = 6;
-const CONFIDENCE_TARGET = 0.72;
+export const SLATE_SIZE = 3;
+export const MAX_QUESTIONS = 6;
+export const CONFIDENCE_TARGET = 0.72;
 
 export interface DialogueOptions {
   candidateSampleSize?: number;
