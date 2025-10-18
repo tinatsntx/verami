@@ -13,6 +13,7 @@ import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
 
 type Props = {
   intakeDraft: IntakeDraft;
+  snapshot?: Record<string, unknown> | null;
 };
 
 type TurnState = {
@@ -22,51 +23,191 @@ type TurnState = {
   confidence: number;
 };
 
-export function ConciergeProfilerPanel({ intakeDraft }: Props) {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const results: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed.length) {
+        results.push(trimmed);
+      }
+    }
+  }
+  return results;
+}
+
+function buildSnapshotSeed(snapshot?: Record<string, unknown> | null): Record<string, unknown> {
+  if (!isRecord(snapshot)) {
+    return {};
+  }
+
+  const valuesMap = isRecord(snapshot.valuesMap) ? (snapshot.valuesMap as Record<string, unknown>) : undefined;
+  const identity = isRecord(snapshot.identity) ? (snapshot.identity as Record<string, unknown>) : undefined;
+
+  const seeking = toStringArray(identity?.genderIdentities ?? valuesMap?.gender_identities);
+  const orientation = toStringArray(identity?.sexualOrientations ?? valuesMap?.orientation);
+  const relationshipIntent = typeof valuesMap?.intent === "string" ? (valuesMap.intent as string) : undefined;
+  const maxDistanceKm = typeof valuesMap?.distance_km === "number" ? (valuesMap.distance_km as number) : undefined;
+
+  const lifestyleMap = isRecord(valuesMap?.lifestyle)
+    ? (valuesMap?.lifestyle as Record<string, unknown>)
+    : undefined;
+  const lifestyleSmoking = typeof lifestyleMap?.smoking === "string" ? (lifestyleMap.smoking as string) : undefined;
+  const lifestyleDrinking = typeof lifestyleMap?.drinking === "string" ? (lifestyleMap.drinking as string) : undefined;
+
+  const familyMap = isRecord(valuesMap?.family) ? (valuesMap?.family as Record<string, unknown>) : undefined;
+  const wantsKids = typeof familyMap?.wants_kids === "string" ? (familyMap.wants_kids as string) : undefined;
+
+  const values = toStringArray(valuesMap?.values);
+  const interests = toStringArray(valuesMap?.interests);
+  const availability = toStringArray(valuesMap?.availability);
+
+  const seed: Record<string, unknown> = {};
+  if (seeking.length) seed.seeking = seeking;
+  if (orientation.length) seed.orientation = orientation;
+  if (relationshipIntent) seed.relationshipIntent = relationshipIntent;
+  if (typeof maxDistanceKm === "number") seed.maxDistanceKm = maxDistanceKm;
+
+  const lifestyleSeed: Record<string, string> = {};
+  if (lifestyleSmoking) lifestyleSeed.smoking = lifestyleSmoking;
+  if (lifestyleDrinking) lifestyleSeed.drinking = lifestyleDrinking;
+  if (Object.keys(lifestyleSeed).length) seed.lifestyle = lifestyleSeed;
+
+  const dealbreakerLifestyle: Record<string, string> = {};
+  if (lifestyleSmoking) dealbreakerLifestyle.smoking = lifestyleSmoking;
+  if (wantsKids) dealbreakerLifestyle.wantsKids = wantsKids;
+  if (Object.keys(dealbreakerLifestyle).length) {
+    seed.dealbreakers = { lifestyle: dealbreakerLifestyle };
+  }
+
+  const preferencesSeed: Record<string, unknown> = {};
+  if (values.length) preferencesSeed.values = values;
+  if (interests.length) preferencesSeed.interests = interests;
+  if (Object.keys(preferencesSeed).length) seed.preferences = preferencesSeed;
+
+  if (availability.length) {
+    seed.availability = availability;
+  }
+
+  return seed;
+}
+
+function hasCoreSeed(payload: Record<string, unknown>): boolean {
+  if (toStringArray(payload.seeking).length) return true;
+  if (toStringArray(payload.orientation).length) return true;
+
+  if (typeof payload.relationshipIntent === "string" && payload.relationshipIntent.trim().length) {
+    return true;
+  }
+
+  if (typeof payload.maxDistanceKm === "number") {
+    return true;
+  }
+
+  const lifestyle = isRecord(payload.lifestyle) ? (payload.lifestyle as Record<string, unknown>) : undefined;
+  if (typeof lifestyle?.smoking === "string" || typeof lifestyle?.drinking === "string") {
+    return true;
+  }
+
+  const dealbreakers = isRecord(payload.dealbreakers) ? (payload.dealbreakers as Record<string, unknown>) : undefined;
+  const dealbreakerLifestyle = isRecord(dealbreakers?.lifestyle)
+    ? (dealbreakers?.lifestyle as Record<string, unknown>)
+    : undefined;
+  if (typeof dealbreakerLifestyle?.smoking === "string" || typeof dealbreakerLifestyle?.wantsKids === "string") {
+    return true;
+  }
+
+  const preferences = isRecord(payload.preferences) ? (payload.preferences as Record<string, unknown>) : undefined;
+  if (toStringArray(preferences?.values).length || toStringArray(preferences?.interests).length) {
+    return true;
+  }
+
+  return false;
+}
+
+function mergeSeeds(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  const keys = new Set([...Object.keys(base), ...Object.keys(override)]);
+
+  for (const key of keys) {
+    const baseValue = base[key];
+    const overrideValue = override[key];
+
+    if (Array.isArray(overrideValue)) {
+      if (overrideValue.length) {
+        result[key] = overrideValue;
+      } else if (Array.isArray(baseValue) && (baseValue as unknown[]).length) {
+        result[key] = baseValue;
+      }
+      continue;
+    }
+
+    if (isRecord(overrideValue)) {
+      const mergedChild = mergeSeeds(
+        isRecord(baseValue) ? (baseValue as Record<string, unknown>) : {},
+        overrideValue
+      );
+      if (Object.keys(mergedChild).length) {
+        result[key] = mergedChild;
+      } else if (isRecord(baseValue) && Object.keys(baseValue as Record<string, unknown>).length) {
+        result[key] = baseValue;
+      }
+      continue;
+    }
+
+    if (typeof overrideValue === "string") {
+      if (overrideValue.trim().length) {
+        result[key] = overrideValue;
+        continue;
+      }
+    } else if (typeof overrideValue === "number") {
+      if (!Number.isNaN(overrideValue)) {
+        result[key] = overrideValue;
+        continue;
+      }
+    } else if (typeof overrideValue === "boolean") {
+      result[key] = overrideValue;
+      continue;
+    }
+
+    if (overrideValue !== undefined && overrideValue !== null) {
+      result[key] = overrideValue;
+      continue;
+    }
+
+    if (Array.isArray(baseValue) && (baseValue as unknown[]).length) {
+      result[key] = baseValue;
+    } else if (isRecord(baseValue) && Object.keys(baseValue as Record<string, unknown>).length) {
+      result[key] = baseValue;
+    } else if (typeof baseValue === "string" && baseValue.trim().length) {
+      result[key] = baseValue;
+    } else if (typeof baseValue === "number" && !Number.isNaN(baseValue)) {
+      result[key] = baseValue;
+    }
+  }
+
+  return result;
+}
+
+export function ConciergeProfilerPanel({ intakeDraft, snapshot }: Props) {
   const [stateToken, setStateToken] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
-  const hasSeedData = useMemo(() => {
-    const base = formPayload as Record<string, unknown>;
-    const seekingRaw = base["seeking"];
-    const orientationRaw = base["orientation"];
-    const preferences = base["preferences"] as Record<string, unknown> | undefined;
-    const valuesRaw = preferences?.["values"];
-    const interestsRaw = preferences?.["interests"];
-    const lifestyle = base["lifestyle"] as Record<string, unknown> | undefined;
-    const lifestyleSmokingRaw = lifestyle?.["smoking"];
-    const lifestyleDrinkingRaw = lifestyle?.["drinking"];
-    const dealbreakers = base["dealbreakers"] as Record<string, unknown> | undefined;
-    const dealbreakerLifestyle = dealbreakers?.["lifestyle"] as Record<string, unknown> | undefined;
-    const wantsKidsRaw = dealbreakerLifestyle?.["wantsKids"];
-    const maxDistanceRaw = base["maxDistanceKm"];
-
-    const seeking = Array.isArray(seekingRaw) ? (seekingRaw as unknown[]) : [];
-    const orientation = Array.isArray(orientationRaw) ? (orientationRaw as unknown[]) : [];
-    const values = Array.isArray(valuesRaw) ? (valuesRaw as unknown[]) : [];
-    const interests = Array.isArray(interestsRaw) ? (interestsRaw as unknown[]) : [];
-    const lifestyleSmoking = typeof lifestyleSmokingRaw === "string" ? (lifestyleSmokingRaw as string) : undefined;
-    const lifestyleDrinking = typeof lifestyleDrinkingRaw === "string" ? (lifestyleDrinkingRaw as string) : undefined;
-    const wantsKids = typeof wantsKidsRaw === "string" ? (wantsKidsRaw as string) : undefined;
-    const maxDistance = typeof maxDistanceRaw === "number" ? (maxDistanceRaw as number) : undefined;
-
-    return (
-      seeking.length > 0 ||
-      orientation.length > 0 ||
-      Boolean(base["relationshipIntent"]) ||
-      typeof maxDistance === "number" ||
-      values.length > 0 ||
-      interests.length > 0 ||
-      typeof lifestyleSmoking === "string" ||
-      typeof lifestyleDrinking === "string" ||
-      typeof wantsKids === "string"
-    );
-  }, [formPayload]);
-  const formSignature = useMemo(() => JSON.stringify(formPayload), [formPayload]);
-  const previousFormSignature = useRef<string | null>(null);
+  const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
+  const activeSeed = useMemo(() => mergeSeeds(snapshotSeed, formPayload), [snapshotSeed, formPayload]);
+  const hasSeedData = useMemo(() => hasCoreSeed(activeSeed), [activeSeed]);
+  const seedSignature = useMemo(() => JSON.stringify(activeSeed), [activeSeed]);
+  const previousSeedSignature = useRef<string | null>(null);
 
   const sessionId = useMemo(() => {
     if (typeof window === "undefined") {
@@ -82,16 +223,17 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
 
   useEffect(() => {
     if (!hasSeedData) {
+      setError(null);
       return;
     }
-    if (previousFormSignature.current && previousFormSignature.current === formSignature) {
+    if (previousSeedSignature.current && previousSeedSignature.current === seedSignature) {
       return;
     }
-    previousFormSignature.current = formSignature;
+    previousSeedSignature.current = seedSignature;
     setStateToken(null);
     void fetchNextTurn({ reset: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formSignature, hasSeedData]);
+  }, [seedSignature, hasSeedData]);
 
   async function fetchNextTurn(options?: { answer?: ConciergeProfilerAnswer; reset?: boolean }) {
     setLoading(true);
@@ -100,7 +242,7 @@ export function ConciergeProfilerPanel({ intakeDraft }: Props) {
       const payload = {
         sessionId,
         stateToken: options?.reset ? null : stateToken,
-        formData: !stateToken || options?.reset ? formPayload : undefined,
+        formData: !stateToken || options?.reset ? activeSeed : undefined,
         answer: options?.answer
       };
       const response = await postConciergeTurn(payload);
