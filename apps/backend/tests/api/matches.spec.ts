@@ -10,7 +10,12 @@ vi.mock("../../src/db/prisma", () => {
     upsert: vi.fn(),
     findFirst: vi.fn(),
   };
-  return { prisma: { user, verificationStatus } };
+  const match = {
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  };
+  return { prisma: { user, verificationStatus, match } };
 });
 
 vi.mock("../../src/verify", () => {
@@ -40,6 +45,10 @@ const loadSnapshotsMock = vi.mocked(loadCandidateSnapshots);
 describe("matches API", () => {
   beforeEach(() => {
     prismaMock.user.upsert.mockResolvedValue({ id: "seeker-1" } as any);
+    prismaMock.match.findMany.mockReset();
+    prismaMock.match.findMany.mockResolvedValue([]);
+    prismaMock.match.findFirst.mockReset();
+    prismaMock.match.create.mockReset();
     loadSnapshotsMock.mockReset();
   });
 

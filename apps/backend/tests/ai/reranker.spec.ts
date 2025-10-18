@@ -1,3 +1,5 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 const mockCreate = vi.fn();
 
 vi.mock("openai", () => {
@@ -11,8 +13,6 @@ vi.mock("openai", () => {
     },
   };
 });
-
-import { describe, expect, beforeEach, afterAll, it } from "vitest";
 
 import { reRankWithPersona } from "../../src/match/reRanker";
 import type { MatchAnalysis, MatchContext } from "../../src/match/matchingEngine";
