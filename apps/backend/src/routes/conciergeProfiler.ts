@@ -18,12 +18,29 @@ import {
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
 const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
+const TOKEN_TTL_SECONDS = 60 * 60 * 2;
+const NODE_ENV = process.env.NODE_ENV ?? "development";
+const SHOULD_SEED_FALLBACK = NODE_ENV !== "production";
 
 const questionMap = new Map(questionBank.map((question) => [question.id, question]));
 
 const index = new InMemoryTwoTowerIndex();
-const profilerCandidates = LEGACY_CANDIDATES.map((candidate, order) => mapCandidate(candidate, order));
-profilerCandidates.forEach((candidate) => index.addProfile(candidate));
+const candidateRegistry = new Map<string, Candidate>();
+
+function registerCandidate(candidate: Candidate) {
+  candidateRegistry.set(candidate.id, candidate);
+  index.addProfile(candidate);
+}
+
+if (SHOULD_SEED_FALLBACK) {
+  LEGACY_CANDIDATES.forEach((candidate, order) => {
+    const mapped = mapCandidate(candidate, order);
+    registerCandidate(mapped);
+  });
+  console.info("[concierge-profiler] seeded in-memory candidate index:", candidateRegistry.size);
+} else {
+  console.info("[concierge-profiler] waiting for external candidate source in production mode");
+}
 
 const answerSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -56,7 +73,7 @@ const turnSchema = z.object({
 export const conciergeProfilerRouter = Router();
 
 conciergeProfilerRouter.get("/ping", (_req, res) => {
-  res.json({ ok: true });
+  res.json({ ok: true, route: "profiler" });
 });
 
 conciergeProfilerRouter.post("/turn", async (req, res) => {
@@ -71,7 +88,13 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
 
     let state: ProfileState | null = null;
     if (stateToken) {
-      state = decodeState(stateToken);
+      const decoded = decodeState(stateToken);
+      if (decoded.ok === false) {
+        const status = decoded.error === "expired" ? 401 : 400;
+        res.status(status).json({ error: decoded.error });
+        return;
+      }
+      state = decoded.state;
     }
 
     if (!state) {
@@ -112,7 +135,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     }
 
     if (slatePick) {
-      const selected = profilerCandidates.find((candidate) => candidate.id === slatePick);
+      const selected = candidateRegistry.get(slatePick);
       if (selected) {
         state = applySlateSelection(state, selected);
         console.info("[concierge-profiler] slate selection preference recorded:", selected.displayName);
@@ -135,26 +158,30 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     });
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
-    const payloadSlate = turn.slate?.map((entry) => {
-      const slateCard: Record<string, unknown> = {
+    const initialSlate = turn.slate?.map((entry) =>
+      toSlatePayload({
         id: entry.id,
-        displayName: entry.displayName
-      };
-      if (entry.summary) slateCard.summary = entry.summary;
-      if (entry.age != null) slateCard.age = entry.age;
-      if (entry.photoUrl) slateCard.photoUrl = entry.photoUrl;
-      if (entry.score != null) slateCard.score = entry.score;
-      if (entry.extras && Object.keys(entry.extras).length) slateCard.extras = entry.extras;
-      return slateCard;
-    });
+        displayName: entry.displayName,
+        summary: entry.summary,
+        age: entry.age,
+        photoUrl: entry.photoUrl,
+        score: entry.score,
+        extras: entry.extras
+      })
+    );
+    const payloadSlate = ensureSlateSize(initialSlate, state);
 
     const confidence = turn.meta?.confidence ?? 0;
     const askedCount = state.askedQuestions.length;
-    const stateTokenPayload = encodeState(state);
+    const issuedAtSeconds = Math.floor(Date.now() / 1000);
+    const stateTokenPayload = encodeState(state, issuedAtSeconds);
+    const stateTokenExpiresAt = issuedAtSeconds + TOKEN_TTL_SECONDS;
     const baseMeta: Record<string, unknown> = {
       ...(turn.meta ?? {}),
       confidence,
-      askedQuestions: askedCount
+      askedQuestions: askedCount,
+      stateTokenIssuedAt: issuedAtSeconds,
+      stateTokenExpiresAt
     };
 
     if (slatePick) {
@@ -200,6 +227,70 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
   }
 });
 
+type SlatePayloadEntry = Record<string, unknown> & { id: string };
+
+function toSlatePayload(entry: {
+  id: string;
+  displayName?: string;
+  summary?: string;
+  age?: number;
+  photoUrl?: string;
+  score?: number;
+  extras?: Record<string, unknown>;
+}): SlatePayloadEntry {
+  const slateCard: SlatePayloadEntry = { id: entry.id };
+  if (entry.displayName) slateCard.displayName = entry.displayName;
+  if (entry.summary) slateCard.summary = entry.summary;
+  if (entry.age != null) slateCard.age = entry.age;
+  if (entry.photoUrl) slateCard.photoUrl = entry.photoUrl;
+  if (entry.score != null) slateCard.score = entry.score;
+  if (entry.extras && Object.keys(entry.extras).length) slateCard.extras = entry.extras;
+  return slateCard;
+}
+
+function ensureSlateSize(
+  slate: SlatePayloadEntry[] | undefined,
+  state: ProfileState
+): SlatePayloadEntry[] | undefined {
+  if (!slate) return slate;
+  if (slate.length >= 3) return slate;
+  if (!Array.isArray(state.latentVector) || state.latentVector.length === 0) {
+    return slate;
+  }
+
+  const seen = new Set(slate.map((entry) => entry.id));
+  const fallbackCandidates = index.query(state.latentVector, 12);
+
+  for (const candidate of fallbackCandidates) {
+    if (seen.has(candidate.id)) continue;
+    candidateRegistry.set(candidate.id, candidate);
+
+    const extras: Record<string, unknown> = {};
+    if (typeof candidate.distanceKm === "number") {
+      extras.distanceKm = candidate.distanceKm;
+    }
+    const candidateSmoking = candidate.lifestyle?.["smoking"];
+    if (typeof candidateSmoking === "string") {
+      extras.smoking = candidateSmoking;
+    }
+
+    slate.push(
+      toSlatePayload({
+        id: candidate.id,
+        displayName: candidate.displayName,
+        summary: candidate.summary,
+        age: candidate.age,
+        photoUrl: candidate.photoUrl,
+        extras: Object.keys(extras).length ? extras : undefined
+      })
+    );
+    seen.add(candidate.id);
+    if (slate.length >= 3) break;
+  }
+
+  return slate;
+}
+
 function mapCandidate(
   candidate: (typeof LEGACY_CANDIDATES)[number],
   order: number
@@ -243,24 +334,67 @@ function mapCandidate(
   };
 }
 
-function encodeState(state: ProfileState): string {
-  const payload = Buffer.from(JSON.stringify(state), "utf8").toString("base64url");
-  const sig = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
+interface StateTokenEnvelope {
+  state: ProfileState;
+  iat: number;
+  exp: number;
 }
 
-function decodeState(token: string): ProfileState | null {
-  const [payload, sig] = token.split(".");
-  if (!payload || !sig) return null;
-  const expected = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
-  if (sig !== expected) {
-    return null;
+type DecodeStateResult =
+  | { ok: true; state: ProfileState }
+  | { ok: false; error: "expired" | "invalid" };
+
+function encodeState(state: ProfileState, issuedAtSeconds = Math.floor(Date.now() / 1000)): string {
+  const envelope: StateTokenEnvelope = {
+    state,
+    iat: issuedAtSeconds,
+    exp: issuedAtSeconds + TOKEN_TTL_SECONDS
+  };
+  const payloadJson = JSON.stringify(envelope);
+  const payload = Buffer.from(payloadJson, "utf8").toString("base64url");
+  const signature = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
+  return `${payload}.${signature}`;
+}
+
+function decodeState(token: string, nowSeconds = Math.floor(Date.now() / 1000)): DecodeStateResult {
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return { ok: false, error: "invalid" };
   }
+  const [payload, signature] = parts;
+
   try {
-    const json = Buffer.from(payload, "base64url").toString("utf8");
-    return JSON.parse(json) as ProfileState;
+    const expectedBuffer = crypto.createHmac("sha256", STATE_SECRET).update(payload).digest();
+    const providedBuffer = Buffer.from(signature, "base64url");
+    if (providedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(providedBuffer, expectedBuffer)) {
+      return { ok: false, error: "invalid" };
+    }
   } catch {
-    return null;
+    return { ok: false, error: "invalid" };
+  }
+
+  try {
+    const envelopeJson = Buffer.from(payload, "base64url").toString("utf8");
+    const parsed = JSON.parse(envelopeJson) as Partial<StateTokenEnvelope>;
+    if (
+      typeof parsed !== "object" ||
+      parsed === null ||
+      typeof parsed.iat !== "number" ||
+      typeof parsed.exp !== "number" ||
+      typeof parsed.state !== "object" ||
+      parsed.state === null
+    ) {
+      return { ok: false, error: "invalid" };
+    }
+    if (parsed.exp <= nowSeconds) {
+      return { ok: false, error: "expired" };
+    }
+    if (parsed.iat > nowSeconds + 300) {
+      return { ok: false, error: "invalid" };
+    }
+    return { ok: true, state: parsed.state as ProfileState };
+  } catch {
+    return { ok: false, error: "invalid" };
   }
 }
 
