@@ -4,11 +4,26 @@ import { selectNextQuestion } from "./nextQuestion";
 import { exposureBalancer, epsilonGreedyInject } from "./fairness";
 import { mmrDiversify, reciprocalScore } from "./reciprocalRank";
 import { retrieveCandidates } from "./retrieval";
-import { Candidate, FeatureWeight, ProfileState, ProposedTurn, ScoredCandidate, SlateEntry } from "./types";
+import {
+  Candidate,
+  FeatureWeight,
+  ProfilerRuntime,
+  ProfileState,
+  ProposedTurn,
+  Question,
+  QuestionCard,
+  ScoredCandidate,
+  SlateEntry
+} from "./types";
 
 export const SLATE_SIZE = 3;
 export const MAX_QUESTIONS = 6;
 export const CONFIDENCE_TARGET = 0.72;
+const TRIAD_POOL_LIMIT = 20;
+const STABILITY_STREAK_THRESHOLD = 2;
+const MMR_POOL_FACTOR = 4;
+const MMR_LAMBDA = 0.3;
+const TRIAD_CHOICES = ["A", "B", "C"] as const;
 
 export interface DialogueOptions {
   candidateSampleSize?: number;
@@ -20,44 +35,184 @@ export function proposeNextTurn(
   index: { addProfile(candidate: Candidate): void; query(userEmbedding: number[], k: number): Candidate[] },
   options: DialogueOptions = {}
 ): ProposedTurn {
+  const runtime = ensureRuntime(state);
+  runtime.lastSlateReason = undefined;
+
   const sampleSize = options.candidateSampleSize ?? 80;
   const explorationRate = options.explorationRate ?? 0.08;
   const retrieved = retrieveCandidates(state, index, sampleSize);
   const scored = scoreCandidates(state, retrieved);
   const candidateScores = scored.map((entry) => entry.score);
-
-  const nextQuestion = selectNextQuestion(state, candidateScores, questionBank);
-  const questionIg =
-    nextQuestion && candidateScores.length ? expectedInformationGain(state, nextQuestion, candidateScores) : 0;
-  const isDealbreaker = nextQuestion?.dealbreaker ?? false;
-
   const confidence = estimateConfidence(state, candidateScores);
   const askedCount = state.askedQuestions.length;
   const reflection = buildReflection(state, confidence);
   const nextQuestionNumber = askedCount + 1;
-  const shouldAskQuestion =
-    Boolean(nextQuestion) &&
-    askedCount < MAX_QUESTIONS &&
-    (isDealbreaker || confidence < CONFIDENCE_TARGET) &&
-    (isDealbreaker || questionIg >= MIN_IG_TO_ASK);
 
-  if (shouldAskQuestion && nextQuestion) {
+  runtime.triadPool = buildTriadPool(scored, TRIAD_POOL_LIMIT);
+  const stableTop = updateTopSignature(runtime, scored);
+  runtime.triadEligibility = computeTriadEligibility(state, candidateScores, runtime.triadPool);
+  const triadReady = hasEligibleTriad(state);
+  const stableEnough =
+    stableTop && (runtime.topSignatureStreak ?? 0) >= STABILITY_STREAK_THRESHOLD && !triadReady;
+
+  const nextQuestion = selectNextQuestion(state, candidateScores, questionBank);
+  let questionIg = 0;
+  let isDealbreaker = false;
+  if (nextQuestion && candidateScores.length) {
+    questionIg = expectedInformationGain(state, nextQuestion, candidateScores);
+    isDealbreaker = nextQuestion.dealbreaker ?? false;
+  }
+
+  const decoratedQuestion = prepareTriadQuestion(nextQuestion, runtime.triadPool);
+  const isTriad = decoratedQuestion?.kind === "triad";
+  const shouldAskQuestion =
+    Boolean(decoratedQuestion) &&
+    askedCount < MAX_QUESTIONS &&
+    (isDealbreaker || isTriad || confidence < CONFIDENCE_TARGET) &&
+    (isDealbreaker || questionIg >= MIN_IG_TO_ASK || (isTriad && triadReady)) &&
+    !stableEnough;
+
+  if (shouldAskQuestion && decoratedQuestion) {
     return {
       message: appendQuestionProgress(reflection, nextQuestionNumber),
-      question: nextQuestion,
+      question: decoratedQuestion,
       meta: { confidence }
     };
   }
 
-  const diversified = mmrDiversify(scored, 0.35, SLATE_SIZE * 4);
+  if (scored.length < SLATE_SIZE) {
+    runtime.lastSlateReason = "no_candidates";
+    return {
+      message: buildSlateMessage(state, scored, askedCount, confidence, reflection),
+      slate: scored.map((entry) => toSlateEntry(entry)),
+      meta: { confidence, stopReason: "no_candidates" }
+    };
+  }
+
+  const diversified = mmrDiversify(scored, MMR_LAMBDA, SLATE_SIZE * MMR_POOL_FACTOR);
   const balanced = exposureBalancer(diversified, inferGroup, { primary: 1, secondary: 1 });
   const injected = epsilonGreedyInject(balanced, explorationRate);
   const slateCandidates = injected.slice(0, SLATE_SIZE);
+  const stopReason = stableEnough
+    ? "stable_top_k"
+    : questionIg < MIN_IG_TO_ASK
+    ? "low_information_gain"
+    : undefined;
+  if (stopReason) {
+    runtime.lastSlateReason = stopReason;
+  }
 
   return {
     message: buildSlateMessage(state, slateCandidates, askedCount, confidence, reflection),
     slate: slateCandidates.map((entry) => toSlateEntry(entry)),
-    meta: { confidence }
+    meta: stopReason ? { confidence, stopReason } : { confidence }
+  };
+}
+
+function ensureRuntime(state: ProfileState): ProfilerRuntime {
+  if (!state.runtime) {
+    (state as ProfileState).runtime = {};
+  }
+  return state.runtime;
+}
+
+function buildTriadPool(scored: ScoredCandidate[], limit: number): QuestionCard[] {
+  const pool: QuestionCard[] = [];
+  const seen = new Set<string>();
+  for (const entry of scored) {
+    if (seen.has(entry.candidate.id)) continue;
+    seen.add(entry.candidate.id);
+    pool.push(toQuestionCard(entry));
+    if (pool.length >= limit) break;
+  }
+  return pool;
+}
+
+function computeTriadEligibility(
+  state: ProfileState,
+  candidateScores: number[],
+  triadPool: QuestionCard[] | undefined
+): Record<string, boolean> {
+  const eligibility: Record<string, boolean> = {};
+  const available = triadPool?.length ?? 0;
+  const stabilityBonus = (state.runtime?.topSignatureStreak ?? 0) >= 1;
+  const triadQuestions = questionBank.filter((question) => question.kind === "triad");
+  for (const question of triadQuestions) {
+    const required = resolveTriadCardRequirement(question.id);
+    const hasCards = available >= required;
+    const ig = candidateScores.length ? expectedInformationGain(state, question, candidateScores) : 0;
+    const notAsked = !state.askedQuestions.includes(question.id);
+    eligibility[question.id] = hasCards && notAsked && (ig >= MIN_IG_TO_ASK || stabilityBonus);
+  }
+  return eligibility;
+}
+
+function hasEligibleTriad(state: ProfileState): boolean {
+  const eligibility = state.runtime?.triadEligibility;
+  if (!eligibility) return false;
+  return Object.entries(eligibility).some(([id, ok]) => ok && !state.askedQuestions.includes(id));
+}
+
+function resolveTriadCardRequirement(questionId: string): number {
+  const match = /round_(\d+)/i.exec(questionId);
+  const round = match ? Math.max(parseInt(match[1], 10), 1) : 1;
+  return round * SLATE_SIZE;
+}
+
+function updateTopSignature(runtime: ProfilerRuntime, scored: ScoredCandidate[]): boolean {
+  if (!scored.length) {
+    runtime.topSignature = undefined;
+    runtime.topSignatureStreak = 0;
+    return false;
+  }
+  const signature = scored.slice(0, SLATE_SIZE).map((entry) => entry.candidate.id).join("|");
+  if (signature === runtime.topSignature) {
+    runtime.topSignatureStreak = (runtime.topSignatureStreak ?? 0) + 1;
+    return true;
+  }
+  runtime.topSignature = signature;
+  runtime.topSignatureStreak = 1;
+  return false;
+}
+
+function prepareTriadQuestion(
+  question: Question | null | undefined,
+  triadPool: QuestionCard[] | undefined
+): Question | null {
+  if (!question) return null;
+  if (question.kind !== "triad") return question;
+  if (!triadPool?.length) return null;
+  const cards = selectTriadCards(question.id, triadPool);
+  if (cards.length < SLATE_SIZE) return null;
+  return withTriadCards(question, cards);
+}
+
+function selectTriadCards(questionId: string, pool: QuestionCard[]): QuestionCard[] {
+  const round = Math.max(resolveTriadCardRequirement(questionId) / SLATE_SIZE, 1);
+  const start = (round - 1) * SLATE_SIZE;
+  const slice = pool.slice(start, start + SLATE_SIZE);
+  if (slice.length === SLATE_SIZE) {
+    return slice;
+  }
+  return pool.slice(0, SLATE_SIZE);
+}
+
+function withTriadCards(question: Question, cards: QuestionCard[]): Question {
+  const choiceMap: Record<string, string> = {};
+  TRIAD_CHOICES.forEach((choice, index) => {
+    const card = cards[index];
+    if (card) {
+      choiceMap[choice] = card.id;
+    }
+  });
+  const reveals = question.reveals.map((reveal) => ({
+    ...reveal,
+    valueMap: { ...(reveal.valueMap ?? {}), ...choiceMap }
+  }));
+  return {
+    ...question,
+    cards,
+    reveals
   };
 }
 
@@ -76,21 +231,13 @@ function inferGroup(candidate: Candidate): string {
 }
 
 function toSlateEntry(entry: ScoredCandidate): SlateEntry {
-  const extras: Record<string, unknown> = {};
-  if (typeof entry.candidate.distanceKm === "number") {
-    extras.distanceKm = entry.candidate.distanceKm;
-  }
-  if (entry.candidate.lifestyle?.smoking) {
-    extras.smoking = entry.candidate.lifestyle.smoking;
-  }
-
   const slate: SlateEntry = {
     id: entry.candidate.id,
     displayName: entry.candidate.displayName,
     summary: entry.candidate.summary,
     age: entry.candidate.age,
     photoUrl: entry.candidate.photoUrl,
-    extras: Object.keys(extras).length ? extras : undefined
+    extras: collectExtras(entry.candidate)
   };
 
   if (Number.isFinite(entry.score)) {
@@ -98,6 +245,30 @@ function toSlateEntry(entry: ScoredCandidate): SlateEntry {
   }
 
   return slate;
+}
+
+function toQuestionCard(entry: ScoredCandidate): QuestionCard {
+  return {
+    id: entry.candidate.id,
+    displayName: entry.candidate.displayName,
+    summary: entry.candidate.summary,
+    age: entry.candidate.age,
+    distanceKm: entry.candidate.distanceKm,
+    photoUrl: entry.candidate.photoUrl,
+    score: Number.isFinite(entry.score) ? Number(entry.score.toFixed(3)) : undefined,
+    extras: collectExtras(entry.candidate)
+  };
+}
+
+function collectExtras(candidate: Candidate): Record<string, unknown> | undefined {
+  const extras: Record<string, unknown> = {};
+  if (typeof candidate.distanceKm === "number") {
+    extras.distanceKm = candidate.distanceKm;
+  }
+  if (candidate.lifestyle?.smoking) {
+    extras.smoking = candidate.lifestyle.smoking;
+  }
+  return Object.keys(extras).length ? extras : undefined;
 }
 
 function estimateConfidence(state: ProfileState, scores: number[]): number {

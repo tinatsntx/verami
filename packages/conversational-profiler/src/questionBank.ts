@@ -1,4 +1,5 @@
-import { hasConfident, needsAnyOf } from "./profileState";
+import { hasConfident, hasHighSignalPreference, needsAnyOf } from "./profileState";
+import type { ProfileState } from "./types";
 import { Question } from "./types";
 
 const SINGLE_SECONDS = 10;
@@ -350,13 +351,31 @@ export const questionBank: Question[] = [
     optional: true
   },
   {
-    id: "triad_candidates_round1",
+    id: "triad_round_1",
     kind: "triad",
     text: "Which of these has the closest vibe right now?",
     choices: ["A", "B", "C"],
-    reveals: [{ feature: "latent_pairwise_preference", weight: 1 }],
+    reveals: [{ feature: "latent_pairwise_preference", weight: 3 }],
     depends_on: [],
-    when: () => true,
+    when: (state) => canAskTriad(state, "triad_round_1"),
+    estimatedSeconds: 12
+  },
+  {
+    id: "triad_round_2",
+    kind: "triad",
+    text: "Which of these has the closest vibe right now?",
+    choices: ["A", "B", "C"],
+    reveals: [{ feature: "latent_pairwise_preference", weight: 3 }],
+    depends_on: ["triad_round_1"],
+    when: (state) => canAskTriad(state, "triad_round_2"),
     estimatedSeconds: 12
   }
 ];
+
+function canAskTriad(state: ProfileState, questionId: string): boolean {
+  if (!hasHighSignalPreference(state)) {
+    return false;
+  }
+  const eligibility = state.runtime?.triadEligibility?.[questionId];
+  return Boolean(eligibility);
+}

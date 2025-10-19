@@ -19,7 +19,8 @@ export function initFromForm(form: FormRecord): ProfileState {
     latentVector: new Array(VECTOR_DIM).fill(0),
     askedQuestions: [],
     evidenceLog: [],
-    implicitSignals: {}
+    implicitSignals: {},
+    runtime: {}
   };
 
   const preferences = asRecord(form.preferences);
@@ -106,7 +107,8 @@ export function applyAnswer(state: ProfileState, answer: Answer): ProfileState {
       ? [...state.askedQuestions]
       : [...state.askedQuestions, answer.question.id],
     evidenceLog: [...state.evidenceLog],
-    implicitSignals: { ...state.implicitSignals }
+    implicitSignals: { ...state.implicitSignals },
+    runtime: { ...(state.runtime ?? {}) }
   };
 
   const signals = buildSignals(answer.question, answer);
@@ -116,7 +118,13 @@ export function applyAnswer(state: ProfileState, answer: Answer): ProfileState {
     if (reveal.kind === "hard" || slot.startsWith("hard.") || slot.startsWith("geo.") || slot.startsWith("dealbreakers")) {
       applyHardConstraint(next, slot, value ?? direction);
     } else if (slot === "latent_pairwise_preference") {
-      next.implicitSignals[`${answer.question.id}:${value ?? direction}`] = (next.implicitSignals[`${answer.question.id}:${value ?? direction}`] ?? 0) + direction;
+      const roundBoost = answer.question.id.includes("triad_round_2") ? 1.6 : 1;
+      const impliedKey = `${answer.question.id}:${value ?? direction}`;
+      next.implicitSignals[impliedKey] = (next.implicitSignals[impliedKey] ?? 0) + direction * roundBoost;
+      if (typeof value === "string" && value.length) {
+        const affinityKey = `triad_affinity:${value}`;
+        next.implicitSignals[affinityKey] = (next.implicitSignals[affinityKey] ?? 0) + direction * 1.2 * roundBoost;
+      }
     } else {
       const boost = reveal.confidenceBoost ?? Math.min(0.4, Math.abs(reveal.weight) * 0.6);
       upsertSoftPref(next.softPrefs, slot, reveal.weight * direction, boost);
@@ -137,7 +145,8 @@ export function applySlateSelection(state: ProfileState, candidate: Candidate): 
     latentVector: [...state.latentVector],
     askedQuestions: [...state.askedQuestions],
     evidenceLog: [...state.evidenceLog],
-    implicitSignals: { ...state.implicitSignals }
+    implicitSignals: { ...state.implicitSignals },
+    runtime: { ...(state.runtime ?? {}) }
   };
 
   next.implicitSignals[`slate_pick:${candidate.id}`] =
@@ -198,6 +207,10 @@ export function wasAsked(state: ProfileState, questionId: string): boolean {
 
 export function needsAnyOf(state: ProfileState, keys: string[], threshold = 0.7): boolean {
   return keys.some((key) => !hasConfident(state, key, threshold));
+}
+
+export function hasHighSignalPreference(state: ProfileState, weightThreshold = 0.35, confidenceThreshold = 0.6): boolean {
+  return state.softPrefs.some((pref) => Math.abs(pref.weight) >= weightThreshold && pref.confidence >= confidenceThreshold);
 }
 
 function buildSignals(question: Question, answer: Answer) {

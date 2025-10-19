@@ -11,7 +11,7 @@ import { Candidate, Question, ScoredCandidate } from "../src/types";
 
 describe("conversational profiler core primitives", () => {
   const weekendQuestion = findQuestion("weekend_style_maxdiff");
-  const triadQuestion = findQuestion("triad_candidates_round1");
+  const triadQuestion = findQuestion("triad_round_1");
 
   it("does not repeat seeded dealbreakers when populated from form", () => {
     const state = initFromForm({
@@ -57,7 +57,7 @@ describe("conversational profiler core primitives", () => {
     let state = initFromForm({});
     state = applyAnswer(state, { question: triadQuestion, choice: "B" });
     const implicitKeys = Object.keys(state.implicitSignals);
-    expect(implicitKeys.some((key) => key.startsWith("triad_candidates_round1"))).toBe(true);
+    expect(implicitKeys.some((key) => key.startsWith("triad_round_1"))).toBe(true);
   });
 
   it("diversified slates favour distinct embeddings", () => {

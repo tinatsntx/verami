@@ -29,9 +29,14 @@ export function selectNextQuestion(
     question,
     ig: expectedInformationGain(state, question, candidateScores)
   }));
+  const triadEntries = ranked.filter((entry) => entry.question.kind === "triad");
 
   const dealbreakers = ranked.filter((entry) => entry.question.dealbreaker);
   if (dealbreakers.length) {
+    const triadOverride = triadEntries.filter((entry) => shouldPrioritizeTriad(entry.question, state));
+    if (triadOverride.length) {
+      return pickBest(triadOverride, history, lastKind);
+    }
     return pickBest(dealbreakers, history, lastKind);
   }
 
@@ -40,7 +45,20 @@ export function selectNextQuestion(
     return null;
   }
 
+  const viableTriads = viable.filter((entry) => entry.question.kind === "triad");
+  if (viableTriads.length) {
+    return pickBest(viableTriads, history, lastKind);
+  }
+
   return pickBest(viable, history, lastKind);
+}
+
+function shouldPrioritizeTriad(question: Question, state: ProfileState): boolean {
+  if (question.kind !== "triad") return false;
+  const eligibility = state.runtime?.triadEligibility?.[question.id] ?? false;
+  if (!eligibility) return false;
+  if (state.askedQuestions.includes(question.id)) return false;
+  return (state.runtime?.topSignatureStreak ?? 0) >= 1;
 }
 
 function isEligible(question: Question, state: ProfileState) {

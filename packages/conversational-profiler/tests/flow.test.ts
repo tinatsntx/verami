@@ -4,10 +4,10 @@ import {
   initFromForm,
   proposeNextTurn
 } from "../src";
-import { Answer, Candidate, ProfileState, Question } from "../src/types";
+import { Answer, Candidate, ProfileState, Question, SlateEntry } from "../src/types";
 
 describe("end-to-end dialogue flow", () => {
-  it("stops asking once information gain falls below the minimum and surfaces a slate", () => {
+  it("surfaces a diversified slate within three turns and triad choices influence ranking", () => {
     const index = new InMemoryTwoTowerIndex();
     buildCatalog().forEach((candidate) => index.addProfile(candidate));
 
@@ -16,30 +16,45 @@ describe("end-to-end dialogue flow", () => {
       ageRange: [28, 38],
       maxDistanceKm: 15,
       lifestyle: { smoking: "no" },
-      relationshipIntent: "serious"
+      relationshipIntent: "serious",
+      preferences: { lifestyle: { outdoorsy: 0.9 } }
     });
 
-    const asked: string[] = [];
-    let turnCount = 0;
-    while (turnCount < 6) {
+    const askedIds = new Set<string>();
+    let triadSelection: string | null = null;
+    let finalSlate: SlateEntry[] | null = null;
+    let turns = 0;
+
+    while (turns < 4 && !finalSlate) {
       const turn = proposeNextTurn(state, index, { candidateSampleSize: 25 });
+      turns += 1;
+
       if (turn.question) {
-        expect(turn.message).toMatch(/Confidence/i);
-        expect(asked).not.toContain(turn.question.id);
-        asked.push(turn.question.id);
-        state = applyAnswer(state, respond(turn.question));
+        const question = turn.question;
+        expect(askedIds.has(question.id)).toBe(false);
+        askedIds.add(question.id);
+        if (question.kind === "triad") {
+          expect(question.cards?.length).toBe(3);
+          const choice = "B";
+          triadSelection = question.cards?.[1]?.id ?? null;
+          state = applyAnswer(state, { question, choice });
+        } else {
+          state = applyAnswer(state, respond(question));
+        }
       } else if (turn.slate) {
-        expect(turn.message).toMatch(/Confidence/i);
-        expect(turn.slate.length).toBe(3);
-        const ids = turn.slate.map((entry) => entry.id);
-        expect(new Set(ids).size).toBe(ids.length);
-        return;
+        finalSlate = turn.slate;
       }
-      turnCount += 1;
     }
 
-    const finalTurn = proposeNextTurn(state, index, { candidateSampleSize: 25 });
-    expect(finalTurn.slate?.length).toBe(3);
+    expect(finalSlate).not.toBeNull();
+    expect(finalSlate?.length).toBe(3);
+    const slateIds = finalSlate!.map((entry) => entry.id);
+    expect(new Set(slateIds).size).toBe(slateIds.length);
+    expect(triadSelection).not.toBeNull();
+    if (triadSelection) {
+      expect(slateIds[0]).toBe(triadSelection);
+    }
+    expect(turns).toBeLessThanOrEqual(4);
   });
 });
 

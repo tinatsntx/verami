@@ -52,7 +52,9 @@ export function reciprocalScore(user: ProfileState, candidate: Candidate): numbe
   const backward = candidate.attractivenessWeights?.length
     ? candidatePerspective(user, candidate)
     : fallbackCandidatePerspective(user, candidate);
-  return forward * backward;
+  const affinity = triadAffinity(user, candidate.id);
+  const base = forward * backward;
+  return base * (1 + affinity);
 }
 
 export function mmrDiversify(scoredCandidates: ScoredCandidate[], lambda = 0.3, topN = 20): ScoredCandidate[] {
@@ -94,6 +96,21 @@ function candidatePerspective(user: ProfileState, candidate: Candidate): number 
 function fallbackCandidatePerspective(user: ProfileState, candidate: Candidate): number {
   const base = compatOneWay(user, candidate);
   return (base + 0.6) / 1.6;
+}
+
+function triadAffinity(user: ProfileState, candidateId: string): number {
+  let total = 0;
+  const direct = user.implicitSignals[`triad_affinity:${candidateId}`] ?? 0;
+  total += direct;
+  for (const [key, value] of Object.entries(user.implicitSignals)) {
+    if (!key.startsWith("triad_")) continue;
+    if (key.startsWith("triad_affinity:")) continue;
+    if (key.endsWith(`:${candidateId}`)) {
+      total += value;
+    }
+  }
+  if (!total) return 0;
+  return Math.max(0, Math.min(total * 0.25, 0.9));
 }
 
 function alignmentScore(weight: number, confidence: number, value: unknown) {

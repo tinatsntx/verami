@@ -409,6 +409,9 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
   };
 
   if (question.kind === "triad") {
+    if (question.cards && question.cards.length) {
+      return { ...base, cards: question.cards };
+    }
     const preview = index.query(state.latentVector, 3).map((candidate) => ({
       id: candidate.id,
       displayName: candidate.displayName,

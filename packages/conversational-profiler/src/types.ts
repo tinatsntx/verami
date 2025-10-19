@@ -2,6 +2,17 @@ export type QuestionKind = "bestworst" | "triad" | "single";
 
 export type EvidenceSource = "form" | "chat" | "implicit";
 
+export interface QuestionCard {
+  id: string;
+  displayName: string;
+  summary?: string;
+  age?: number;
+  distanceKm?: number;
+  photoUrl?: string;
+  score?: number;
+  extras?: Record<string, unknown>;
+}
+
 export interface ProfileSlot {
   key: string;
   value: unknown;
@@ -35,6 +46,7 @@ export interface Question {
   kind: QuestionKind;
   text: string;
   choices: string[];
+  cards?: QuestionCard[];
   reveals: FeatureRevelation[];
   depends_on: string[];
   when(state: ProfileState): boolean;
@@ -66,6 +78,7 @@ export interface ProfileState {
   askedQuestions: string[];
   evidenceLog: Evidence[];
   implicitSignals: Record<string, number>;
+  runtime: ProfilerRuntime;
 }
 
 export interface Candidate {
@@ -94,6 +107,7 @@ export interface SlateEntry {
 
 export interface ProposedTurnMeta {
   confidence?: number;
+  stopReason?: string;
   [key: string]: unknown;
 }
 
@@ -114,4 +128,12 @@ export type GroupFn = (candidate: Candidate) => string;
 export interface ScoredCandidate {
   candidate: Candidate;
   score: number;
+}
+
+export interface ProfilerRuntime {
+  topSignature?: string;
+  topSignatureStreak?: number;
+  triadPool?: QuestionCard[];
+  triadEligibility?: Record<string, boolean>;
+  lastSlateReason?: string;
 }
