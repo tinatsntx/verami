@@ -1,3 +1,9 @@
+/**
+ * Environment Variables:
+ * - CONCIERGE_STATE_SECRET: Backend HMAC secret for profiler session tokens.
+ * - CONCIERGE_DEBUG: Set to "1" for verbose profiler logging in supported clients.
+ * - PROFILER_ENABLED: Set to "false" to disable the unified profiler experience.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -62,9 +68,34 @@ type StoredProfilerState = {
 };
 
 const PROFILER_STATE_STORAGE_KEY = "duet:concierge-profiler:last-state";
+const PROFILER_ENABLED_FLAG = resolveProfilerEnabledFlag();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function resolveProfilerEnabledFlag(): boolean {
+  const hasImportMetaEnv = typeof import.meta !== "undefined" && typeof import.meta.env !== "undefined";
+  const importMetaEnv = hasImportMetaEnv ? (import.meta as ImportMeta).env : undefined;
+  const raw =
+    importMetaEnv?.["VITE_PROFILER_ENABLED"] ??
+    importMetaEnv?.["PROFILER_ENABLED"] ??
+    (typeof process !== "undefined" && typeof process.env !== "undefined"
+      ? (process.env as Record<string, unknown>)["PROFILER_ENABLED"]
+      : undefined);
+  return normalizeEnvBoolean(raw);
+}
+
+function normalizeEnvBoolean(value: unknown): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized.length) return true;
+    return !["false", "0", "off", "disabled"].includes(normalized);
+  }
+  return value == null ? true : Boolean(value);
 }
 
 function toStringArray(value: unknown): string[] {
@@ -277,22 +308,23 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   };
 
   useEffect(() => {
-    if (!hasSeedData) {
+    if (!hasSeedData || !PROFILER_ENABLED_FLAG) {
       setError(null);
       setTurn(null);
       setStateToken(null);
       confidencePeakRef.current = 0;
       setDisplayConfidence(0);
-    setFlowComplete(false);
-    setAnswerLog(new Map());
-    setAnsweredQuestions([]);
-    setSlateSelections([]);
-    seenQuestionIdsRef.current = new Set();
-    autoSkippedQuestionIdsRef.current = new Set();
-    onCalibrationUpdate?.(null);
-    clearStoredProfilerState();
-    return;
-  }
+      setFlowComplete(false);
+      setAnswerLog(new Map());
+      setAnsweredQuestions([]);
+      setSlateSelections([]);
+      seenQuestionIdsRef.current = new Set();
+      autoSkippedQuestionIdsRef.current = new Set();
+      onCalibrationUpdate?.(null);
+      clearStoredProfilerState();
+      previousSeedSignature.current = null;
+      return;
+    }
     if (previousSeedSignature.current && previousSeedSignature.current === seedSignature) {
       return;
     }
@@ -547,6 +579,9 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   };
 
   useEffect(() => {
+    if (!PROFILER_ENABLED_FLAG) {
+      return;
+    }
     const currentQuestion = turn?.question;
     if (!currentQuestion || loading) {
       return;
@@ -562,6 +597,12 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   }, [turn?.question?.id, loading]);
 
   useEffect(() => {
+    if (!PROFILER_ENABLED_FLAG) {
+      if (onCalibrationUpdate) {
+        onCalibrationUpdate(null);
+      }
+      return;
+    }
     if (!onCalibrationUpdate) return;
     const answers = Array.from(answerLog.values()).map((entry) => ({ ...entry }));
     const slateSnapshot = slateSelections.map((entry) => ({ ...entry }));
@@ -632,6 +673,16 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       slateSelections: slateSnapshot
     });
   }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate]);
+
+  if (!PROFILER_ENABLED_FLAG) {
+    return (
+      <section className="flex flex-col gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
+          The adaptive profiler is taking a quick breather. We&apos;ll keep refining introductions manually and let you know when the guided flow returns.
+        </div>
+      </section>
+    );
+  }
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">

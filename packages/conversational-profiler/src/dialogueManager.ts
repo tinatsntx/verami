@@ -1,3 +1,9 @@
+/**
+ * Environment Variables:
+ * - CONCIERGE_STATE_SECRET: Backend secret for persisted profiler state handoff.
+ * - CONCIERGE_DEBUG: Set to "1" to enable downstream debug logging for turns.
+ * - PROFILER_ENABLED: Set to "false" to disable consumers from invoking the profiler flow.
+ */
 import { MIN_IG_TO_ASK, expectedInformationGain } from "./informationGain";
 import { questionBank } from "./questionBank";
 import { selectNextQuestion } from "./nextQuestion";

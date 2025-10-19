@@ -1,3 +1,9 @@
+/**
+ * Environment Variables:
+ * - CONCIERGE_STATE_SECRET: HMAC secret for encoding the profiler state token.
+ * - CONCIERGE_DEBUG: Set to "1" to enable additional profiler debug logging.
+ * - PROFILER_ENABLED: Set to "false" to disable profiler interactions.
+ */
 import crypto from "crypto";
 import { Router } from "express";
 import { z } from "zod";
@@ -17,6 +23,8 @@ import {
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
+const DEBUG_ENABLED = process.env.CONCIERGE_DEBUG === "1";
+const PROFILER_ENABLED = process.env.PROFILER_ENABLED !== "false";
 const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? "development";
@@ -26,6 +34,34 @@ const questionMap = new Map(questionBank.map((question) => [question.id, questio
 
 const index = new InMemoryTwoTowerIndex();
 const candidateRegistry = new Map<string, Candidate>();
+
+type SessionMetrics = {
+  turns: number;
+  firstSlateTurn?: number;
+  triadQuestions: number;
+};
+
+const sessionMetrics = new Map<string, SessionMetrics>();
+
+function ensureSessionMetrics(sessionId: string): SessionMetrics {
+  const existing = sessionMetrics.get(sessionId);
+  if (existing) return existing;
+  const seeded: SessionMetrics = { turns: 0, triadQuestions: 0 };
+  sessionMetrics.set(sessionId, seeded);
+  return seeded;
+}
+
+function computeRedundancyRate(askedIds: string[]): number {
+  if (askedIds.length === 0) return 0;
+  const uniqueCount = new Set(askedIds).size;
+  return 1 - uniqueCount / askedIds.length;
+}
+
+function readStopReason(meta: Record<string, unknown> | null | undefined): string | null {
+  if (!meta) return null;
+  const raw = meta["stopReason"];
+  return typeof raw === "string" ? raw : null;
+}
 
 function registerCandidate(candidate: Candidate) {
   candidateRegistry.set(candidate.id, candidate);
@@ -73,10 +109,14 @@ const turnSchema = z.object({
 export const conciergeProfilerRouter = Router();
 
 conciergeProfilerRouter.get("/ping", (_req, res) => {
-  res.json({ ok: true, route: "profiler" });
+  res.json({ ok: PROFILER_ENABLED, route: "profiler" });
 });
 
 conciergeProfilerRouter.post("/turn", async (req, res) => {
+  if (!PROFILER_ENABLED) {
+    res.status(503).json({ error: "profiler_disabled" });
+    return;
+  }
   try {
     const parsed = turnSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -84,7 +124,8 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       return;
     }
 
-    const { formData, stateToken, answer, slatePick, skipQuestionId } = parsed.data;
+    const { sessionId, formData, stateToken, answer, slatePick, skipQuestionId } = parsed.data;
+    const metrics = ensureSessionMetrics(sessionId);
 
     let state: ProfileState | null = null;
     if (stateToken) {
@@ -171,6 +212,14 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     );
     const payloadSlate = ensureSlateSize(initialSlate, state);
 
+    metrics.turns += 1;
+    if (turn.question?.kind === "triad") {
+      metrics.triadQuestions += 1;
+    }
+    if (!metrics.firstSlateTurn && payloadSlate && payloadSlate.length > 0) {
+      metrics.firstSlateTurn = metrics.turns;
+    }
+
     const confidence = turn.meta?.confidence ?? 0;
     const askedCount = state.askedQuestions.length;
     const issuedAtSeconds = Math.floor(Date.now() / 1000);
@@ -183,6 +232,29 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       stateTokenIssuedAt: issuedAtSeconds,
       stateTokenExpiresAt
     };
+
+    if (DEBUG_ENABLED) {
+      const lastAsked = state.askedQuestions.slice(-5);
+      const redundancyRate = computeRedundancyRate(state.askedQuestions);
+      const slateIds = payloadSlate?.map((entry) => entry.id) ?? [];
+      const stopReason = readStopReason(turn.meta) ?? "none";
+      const triadRate = metrics.turns ? metrics.triadQuestions / metrics.turns : 0;
+      const nextLabel = payloadQuestion
+        ? `question=${payloadQuestion.id}/${payloadQuestion.kind}`
+        : slateIds.length
+        ? `slate=${slateIds.join(",")}`
+        : "idle";
+      console.info(
+        `[concierge-profiler][debug] session=${sessionId} turn=${metrics.turns} last_asked=${JSON.stringify(
+          lastAsked
+        )} ${nextLabel} stop=${stopReason}`
+      );
+      console.info(
+        `[concierge-profiler][debug] session=${sessionId} counters turns_to_slate=${
+          metrics.firstSlateTurn ?? "n/a"
+        } redundancy_rate=${redundancyRate.toFixed(3)} triad_shown_rate=${triadRate.toFixed(3)}`
+      );
+    }
 
     if (slatePick) {
       const pickedEntry = payloadSlate?.find((entry) => entry.id === slatePick);
