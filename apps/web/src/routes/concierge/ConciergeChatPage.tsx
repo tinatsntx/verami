@@ -2687,7 +2687,7 @@ export function ConciergeChatPage() {
               }
             }}
           />
-          <div className="relative flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl sm:h-[90vh] sm:rounded-2xl">
+          <div className="relative flex h-full min-h-0 w-full max-w-4xl flex-col bg-white shadow-2xl sm:h-[90vh] sm:rounded-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-semibold text-slate-900">Concierge Intake Chat</h2>
               <button
@@ -2700,7 +2700,7 @@ export function ConciergeChatPage() {
               </button>
             </div>
             {gatingActive && !sessionId ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+              <div className="flex flex-1 min-h-0 flex-col items-center justify-center gap-4 px-6 text-center">
                 <h3 className="text-lg font-semibold text-slate-900">Finish the quick calibration first</h3>
                 <p className="text-sm text-slate-600">
                   We&apos;re at {calibrationConfidencePct ?? 0}% confidence after{' '}
@@ -2724,7 +2724,7 @@ export function ConciergeChatPage() {
                 </button>
               </div>
             ) : sessionId ? (
-              <div className="flex flex-1 flex-col">
+              <div className="flex flex-1 min-h-0 flex-col">
                 <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
                   {messages.map((message) => (
                     <MessageBubble key={message.id} message={message} />
