@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  advanceTurn,
   buildProfilerFormPayload,
-  postConciergeTurn,
+  initTurn,
   type ConciergeProfilerAnswer,
   type ConciergeProfilerQuestion,
   type ConciergeProfilerSlateCard,
@@ -334,23 +335,19 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     setError(null);
     setFlowComplete(false);
     try {
-      const turnInput: Parameters<typeof postConciergeTurn>[0] = { sessionId };
-      const nextToken = options?.reset ? undefined : options?.useToken ?? stateToken ?? undefined;
-      if (typeof nextToken === "string" && nextToken.length > 0) {
-        turnInput.stateToken = nextToken;
-      } else {
-        turnInput.formData = activeSeed;
-      }
-      if (options?.answer) {
-        turnInput.answer = options.answer;
-      }
-      if (options?.slatePick) {
-        turnInput.slatePick = options.slatePick;
-      }
-      if (options?.skipQuestionId) {
-        turnInput.skipQuestionId = options.skipQuestionId;
-      }
-      const response = await postConciergeTurn(turnInput);
+      const tokenHint = options?.reset ? null : options?.useToken ?? stateToken ?? null;
+      const shouldReset = options?.reset || !tokenHint;
+
+      const response = shouldReset
+        ? await initTurn(sessionId, activeSeed)
+        : await advanceTurn({
+            sessionId,
+            stateToken: tokenHint ?? undefined,
+            answer: options?.answer,
+            slatePick: options?.slatePick,
+            skipQuestionId: options?.skipQuestionId
+          });
+
       const token = response.stateToken ?? null;
       const responseConfidence = response.meta?.confidence ?? 0;
       const nextConfidence = Math.max(confidencePeakRef.current, responseConfidence);
@@ -369,6 +366,22 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         (response.meta?.flowClosed ?? false) ||
           (!nextTurn.question && (!nextTurn.slate || nextTurn.slate.length === 0) && nextConfidence >= 0.6)
       );
+
+      if (nextTurn.question) {
+        safeAnalytics("profiler_view", {
+          questionId: nextTurn.question.id,
+          kind: nextTurn.question.kind,
+          optional: Boolean(nextTurn.question.optional) && !nextTurn.question.dealbreaker,
+          confidence: responseConfidence
+        });
+      }
+      if (nextTurn.slate?.length) {
+        safeAnalytics("profiler_slate_view", {
+          size: nextTurn.slate.length,
+          confidence: responseConfidence
+        });
+      }
+
       if (token) {
         saveStoredProfilerState({
           sessionId,
@@ -457,6 +470,19 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   const handleSubmitAnswer = (answer: ConciergeProfilerAnswer) => {
     if (turn?.question) {
       recordAnswer(turn.question, answer);
+      const selection =
+        answer.kind === "single"
+          ? { choice: answer.choice }
+          : answer.kind === "triad"
+          ? { choice: answer.choice }
+          : { most: answer.most, least: answer.least };
+      safeAnalytics("profiler_answer", {
+        action: "answer",
+        questionId: turn.question.id,
+        kind: turn.question.kind,
+        selection,
+        confidence: turn.meta?.confidence ?? null
+      });
     }
     void fetchNextTurn({ answer });
   };
@@ -484,6 +510,12 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     if (reason === "duplicate") {
       autoSkippedQuestionIdsRef.current.add(question.id);
     }
+    safeAnalytics("profiler_answer", {
+      action: reason === "duplicate" ? "auto_skip_duplicate" : "skip_optional",
+      questionId: question.id,
+      kind: question.kind,
+      confidence: turn?.meta?.confidence ?? null
+    });
     void fetchNextTurn({ skipQuestionId: question.id });
   };
 
@@ -506,6 +538,11 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       });
     }
     setPendingSlatePick(cardId);
+    safeAnalytics("profiler_answer", {
+      action: "slate_pick",
+      slateSize: turn?.slate?.length ?? 0,
+      cardId
+    });
     void fetchNextTurn({ slatePick: cardId });
   };
 
@@ -672,6 +709,12 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       ) : null}
     </section>
   );
+}
+
+function safeAnalytics(event: string, payload: Record<string, unknown>) {
+  if (typeof console !== "undefined" && typeof console.info === "function") {
+    console.info(event, payload);
+  }
 }
 
 function loadStoredProfilerState(sessionId: string, seedSignature: string): StoredProfilerState | null {

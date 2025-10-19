@@ -6,6 +6,7 @@ type ConciergeProfilerQuestionBase = {
   text: string;
   dealbreaker?: boolean;
   estimatedSeconds?: number;
+  optional?: boolean;
 };
 
 export type ConciergeProfilerQuestion =
@@ -27,6 +28,8 @@ export type ConciergeProfilerQuestion =
         age?: number;
         distanceKm?: number;
         photoUrl?: string;
+        score?: number;
+        extras?: Record<string, unknown>;
       }>;
     });
 
@@ -58,15 +61,34 @@ export type ConciergeProfilerAnswer =
   | { id: string; kind: "bestworst"; most: string; least: string }
   | { id: string; kind: "triad"; choice: "A" | "B" | "C" };
 
-export async function postConciergeTurn(input: {
+type TurnRequest = {
   sessionId: string;
-  formData?: Record<string, unknown>;
   stateToken?: string | null;
   answer?: ConciergeProfilerAnswer;
   slatePick?: string;
   skipQuestionId?: string;
-}) {
-  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", input);
+};
+
+export async function initTurn(sessionId: string, formData: Record<string, unknown>) {
+  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", {
+    sessionId,
+    formData
+  });
+  return normalizeTurn(payload);
+}
+
+export async function advanceTurn({ sessionId, stateToken, answer, slatePick, skipQuestionId }: TurnRequest) {
+  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", {
+    sessionId,
+    stateToken,
+    answer,
+    slatePick,
+    skipQuestionId
+  });
+  return normalizeTurn(payload);
+}
+
+function normalizeTurn(payload: ConciergeProfilerTurn) {
   return {
     message: payload.message,
     question: payload.question ?? null,
@@ -84,7 +106,7 @@ export function buildProfilerFormPayload(draft: IntakeDraft): Record<string, unk
     sanitized.preferences?.ageMax ?? undefined
   ].filter((value): value is number => typeof value === "number");
 
-  return {
+  const payload: Record<string, unknown> = {
     seeking: sanitized.basics?.genderIdentities ?? [],
     orientation: sanitized.basics?.sexualOrientations ?? [],
     relationshipIntent: sanitized.basics?.relationshipIntent,
@@ -112,4 +134,6 @@ export function buildProfilerFormPayload(draft: IntakeDraft): Record<string, unk
         }
       : undefined
   };
+
+  return payload;
 }

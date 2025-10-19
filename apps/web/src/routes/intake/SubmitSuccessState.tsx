@@ -19,7 +19,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
         <strong className="font-semibold">Intake submitted.</strong> We received your answers{readable ? ` on ${readable}` : "."}
       </p>
       <p className="text-emerald-900">
-        Our concierge now takes over. Kick off the unified profiler below to capture any high-signal gaps, or jump straight into concierge chat when you are ready.
+        Our concierge now takes over. The unified profiler above keeps capturing any high-signal gaps, or jump straight into concierge chat when you are ready.
       </p>
       <Link
         to="/concierge"

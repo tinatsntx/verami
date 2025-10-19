@@ -12,10 +12,18 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
     return null;
   }
 
+  const topCards = cards.slice(0, 3);
+
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <header className="flex flex-col gap-1">
+        <h3 className="text-sm font-semibold text-slate-900">Closest to your vibe?</h3>
+        <p className="text-xs text-slate-500">
+          Tap the match that resonates most. We&apos;ll use it to tune the intro shortlist.
+        </p>
+      </header>
       <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map((card) => {
+        {topCards.map((card) => {
           const isPending = pendingId === card.id;
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
           const rawDistance = card.extras?.distanceKm;

@@ -25,7 +25,8 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
 
   const disableActions = busy || isSubmitting;
   const isDealbreaker = Boolean(question.dealbreaker);
-  const optionalLabel = isDealbreaker ? "Required" : "Optional";
+  const isOptional = question.optional ?? !isDealbreaker;
+  const optionalLabel = isDealbreaker ? "Dealbreaker" : isOptional ? "Optional" : "Required";
 
   const footerText =
     question.kind === "single"
@@ -55,7 +56,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
   }, [busy]);
 
   const handleSkip = () => {
-    if (disableActions || isDealbreaker) {
+    if (disableActions || !isOptional) {
       return;
     }
     onSkip?.(question);
@@ -86,7 +87,11 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
         <div className="mt-1 flex items-center gap-2">
           <span
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-              isDealbreaker ? "bg-rose-100 text-rose-600" : "bg-slate-100 text-slate-500"
+              isDealbreaker
+                ? "bg-rose-100 text-rose-600"
+                : isOptional
+                ? "bg-slate-100 text-slate-500"
+                : "bg-slate-200 text-slate-600"
             }`}
           >
             {optionalLabel}
@@ -98,7 +103,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
           ) : null}
         </div>
       </div>
-      {!isDealbreaker && onSkip ? (
+      {isOptional && onSkip ? (
         <button
           type="button"
           className="inline-flex items-center justify-center rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"

@@ -36,11 +36,9 @@ export function ReviewConsentStep() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <UnifiedProfilerPanel intakeDraft={draft} snapshot={null} />
       {submitStatus === "success" && submitResult ? (
-        <div className="space-y-4">
-          <SubmitSuccessState submittedAt={submitResult.submittedAt} />
-          <UnifiedProfilerPanel intakeDraft={draft} snapshot={null} />
-        </div>
+        <SubmitSuccessState submittedAt={submitResult.submittedAt} />
       ) : null}
       {submitStatus === "error" && submitError && <SubmitErrorState message={submitError} />}
 
