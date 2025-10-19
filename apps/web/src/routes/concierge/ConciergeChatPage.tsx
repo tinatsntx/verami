@@ -2474,7 +2474,7 @@ export function ConciergeChatPage() {
             </div>
           </div>
         ) : (
-          <div className="hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
                 Your name
