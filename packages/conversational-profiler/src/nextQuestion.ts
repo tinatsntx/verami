@@ -1,4 +1,4 @@
-import { expectedInformationGain } from "./informationGain";
+import { MIN_IG_TO_ASK, expectedInformationGain } from "./informationGain";
 import { questionBank } from "./questionBank";
 import { ProfileState, Question } from "./types";
 
@@ -7,11 +7,21 @@ interface RankedQuestion {
   ig: number;
 }
 
+const KIND_PRIORITY: Record<Question["kind"], number> = {
+  single: 0,
+  bestworst: 1,
+  triad: 2
+};
+
 export function selectNextQuestion(
   state: ProfileState,
   candidateScores: number[],
   bank: Question[] = questionBank
 ): Question | null {
+  const questionMap = new Map(bank.map((item) => [item.id, item]));
+  const history = new Set(state.askedQuestions.slice(-3));
+  const lastKind = findLastKind(state.askedQuestions, questionMap);
+
   const eligible = bank.filter((question) => isEligible(question, state));
   if (!eligible.length) return null;
 
@@ -20,17 +30,17 @@ export function selectNextQuestion(
     ig: expectedInformationGain(state, question, candidateScores)
   }));
 
-  ranked.sort((a, b) => {
-    if (b.ig !== a.ig) return b.ig - a.ig;
-    if (a.question.dealbreaker && !b.question.dealbreaker) return -1;
-    if (b.question.dealbreaker && !a.question.dealbreaker) return 1;
-    const aDuration = a.question.estimatedSeconds ?? 15;
-    const bDuration = b.question.estimatedSeconds ?? 15;
-    return aDuration - bDuration;
-  });
+  const dealbreakers = ranked.filter((entry) => entry.question.dealbreaker);
+  if (dealbreakers.length) {
+    return pickBest(dealbreakers, history, lastKind);
+  }
 
-  const top = ranked.find((entry) => entry.ig > 0.005) ?? ranked[0];
-  return top.question;
+  const viable = ranked.filter((entry) => entry.ig >= MIN_IG_TO_ASK);
+  if (!viable.length) {
+    return null;
+  }
+
+  return pickBest(viable, history, lastKind);
 }
 
 function isEligible(question: Question, state: ProfileState) {
@@ -41,4 +51,39 @@ function isEligible(question: Question, state: ProfileState) {
     return false;
   }
   return question.depends_on.every((dependency) => state.askedQuestions.includes(dependency));
+}
+
+function pickBest(entries: RankedQuestion[], history: Set<string>, lastKind: Question["kind"] | null): Question {
+  const sorted = [...entries].sort((a, b) => {
+    if (Math.abs(b.ig - a.ig) > 1e-4) return b.ig - a.ig;
+    const aHistoryPenalty = history.has(a.question.id) ? 1 : 0;
+    const bHistoryPenalty = history.has(b.question.id) ? 1 : 0;
+    if (aHistoryPenalty !== bHistoryPenalty) return aHistoryPenalty - bHistoryPenalty;
+    if (lastKind) {
+      const aSameKind = a.question.kind === lastKind ? 1 : 0;
+      const bSameKind = b.question.kind === lastKind ? 1 : 0;
+      if (aSameKind !== bSameKind) return aSameKind - bSameKind;
+    }
+    const aKindPriority = KIND_PRIORITY[a.question.kind];
+    const bKindPriority = KIND_PRIORITY[b.question.kind];
+    if (aKindPriority !== bKindPriority) return aKindPriority - bKindPriority;
+    const aDuration = a.question.estimatedSeconds ?? 15;
+    const bDuration = b.question.estimatedSeconds ?? 15;
+    if (aDuration !== bDuration) return aDuration - bDuration;
+    return a.question.id.localeCompare(b.question.id);
+  });
+  return sorted[0]?.question ?? entries[0].question;
+}
+
+function findLastKind(
+  asked: string[],
+  questionMap: Map<string, Question>
+): Question["kind"] | null {
+  for (let index = asked.length - 1; index >= 0; index -= 1) {
+    const question = questionMap.get(asked[index]);
+    if (question) {
+      return question.kind;
+    }
+  }
+  return null;
 }

@@ -1,6 +1,9 @@
+import { hasConfident } from "./profileState";
 import { ProfileState, Question } from "./types";
 
 type Distribution = Record<string, number>;
+
+export const MIN_IG_TO_ASK = 0.02;
 
 export function estimateEntropy(scores: number[]): number {
   const filtered = scores.filter((value) => value > 0);
@@ -41,6 +44,12 @@ export function expectedInformationGain(
   candidateScores: number[]
 ): number {
   if (!candidateScores.length) return 0;
+  const unresolved = question.reveals.some((reveal) =>
+    !hasConfident(state, reveal.feature, reveal.confidenceBoost ?? 0.7)
+  );
+  if (!unresolved) {
+    return 0;
+  }
   const baseEntropy = estimateEntropy(candidateScores);
   if (baseEntropy === 0) return 0;
 

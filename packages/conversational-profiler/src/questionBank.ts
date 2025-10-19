@@ -1,41 +1,77 @@
+import { hasConfident, needsAnyOf } from "./profileState";
 import { Question } from "./types";
 
+const SINGLE_SECONDS = 10;
+const BEST_WORST_SECONDS = 18;
+
 export const questionBank: Question[] = [
-  {
-    id: "dealbreaker_children",
-    kind: "single",
-    text: "Are you open to having (more) kids in the future?",
-    choices: ["Yes", "No", "Open to either"],
-    reveals: [
-      {
-        feature: "dealbreakers.family.wantsKids",
-        weight: 0,
-        valueMap: { Yes: "yes", No: "no", "Open to either": "open" },
-        kind: "hard",
-        confidenceBoost: 0.75
-      }
-    ],
-    depends_on: [],
-    when: (state) =>
-      !(
-        state.hardConstraints.dealbreakers &&
-        (state.hardConstraints.dealbreakers as Record<string, unknown>)["family.wantsKids"]
-      ),
-    dealbreaker: true,
-    estimatedSeconds: 6
-  },
   {
     id: "dealbreaker_orientation",
     kind: "single",
     text: "Who are you most interested in meeting?",
     choices: ["Women", "Men", "Non-binary", "Multiple genders"],
     reveals: [
-      { feature: "hard.seeking", weight: 0, confidenceBoost: 0.9, valueMap: { Women: ["women"], Men: ["men"], "Non-binary": ["non-binary"], "Multiple genders": ["women", "men", "non-binary"] }, kind: "hard" }
+      {
+        feature: "hard.seeking",
+        weight: 0,
+        valueMap: {
+          Women: ["women"],
+          Men: ["men"],
+          "Non-binary": ["non-binary"],
+          "Multiple genders": ["women", "men", "non-binary"]
+        },
+        kind: "hard",
+        confidenceBoost: 0.9
+      }
     ],
     depends_on: [],
-    when: (state) => !state.hardConstraints.seeking || state.hardConstraints.seeking.length === 0,
+    when: (state) => !hasConfident(state, "hard.seeking"),
     dealbreaker: true,
-    estimatedSeconds: 8
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "dealbreaker_age_range",
+    kind: "single",
+    text: "What age range feels like home for intros?",
+    choices: [
+      "Mostly early 20s (20-27)",
+      "Late 20s through early 30s (27-34)",
+      "30s focus (30-39)",
+      "40s focus (38-49)",
+      "Open to 25-50"
+    ],
+    reveals: [
+      {
+        feature: "hard.age_range_min",
+        weight: 0,
+        valueMap: {
+          "Mostly early 20s (20-27)": 20,
+          "Late 20s through early 30s (27-34)": 27,
+          "30s focus (30-39)": 30,
+          "40s focus (38-49)": 38,
+          "Open to 25-50": 25
+        },
+        kind: "hard",
+        confidenceBoost: 0.75
+      },
+      {
+        feature: "hard.age_range_max",
+        weight: 0,
+        valueMap: {
+          "Mostly early 20s (20-27)": 27,
+          "Late 20s through early 30s (27-34)": 34,
+          "30s focus (30-39)": 39,
+          "40s focus (38-49)": 49,
+          "Open to 25-50": 50
+        },
+        kind: "hard",
+        confidenceBoost: 0.75
+      }
+    ],
+    depends_on: [],
+    when: (state) => !hasConfident(state, "hard.ageRange"),
+    dealbreaker: true,
+    estimatedSeconds: SINGLE_SECONDS
   },
   {
     id: "dealbreaker_distance",
@@ -46,153 +82,281 @@ export const questionBank: Question[] = [
       {
         feature: "geo.max_distance_km",
         weight: 0,
-        valueMap: { "<=5 km": 5, "<=15 km": 15, "<=25 km": 25, "<=50 km": 50, "Any distance": 9999 },
+        valueMap: {
+          "<=5 km": 5,
+          "<=15 km": 15,
+          "<=25 km": 25,
+          "<=50 km": 50,
+          "Any distance": 120
+        },
         kind: "hard",
         confidenceBoost: 0.8
       }
     ],
     depends_on: [],
-    when: (state) => state.hardConstraints.maxDistanceKm == null,
+    when: (state) => !hasConfident(state, "geo.max_distance_km"),
     dealbreaker: true,
-    estimatedSeconds: 6
+    estimatedSeconds: SINGLE_SECONDS
   },
   {
     id: "dealbreaker_smoking",
     kind: "single",
-    text: "Do you need your matches to be non-smokers?",
-    choices: ["Yes", "No preference"],
+    text: "Any hard lines around smoking?",
+    choices: ["Matches must be non-smokers", "Social/occasional is fine", "No preference"],
     reveals: [
       {
         feature: "dealbreakers.lifestyle.smoking",
         weight: 0,
-        valueMap: { Yes: "no", "No preference": "any" },
+        valueMap: {
+          "Matches must be non-smokers": "no",
+          "Social/occasional is fine": "social",
+          "No preference": "any"
+        },
         kind: "hard",
         confidenceBoost: 0.7
       }
     ],
     depends_on: [],
-    when: (state) => !(state.hardConstraints.dealbreakers && state.hardConstraints.dealbreakers["lifestyle.smoking"]),
+    when: (state) => !hasConfident(state, "dealbreakers.lifestyle.smoking"),
     dealbreaker: true,
-    estimatedSeconds: 5
+    estimatedSeconds: SINGLE_SECONDS
   },
   {
-    id: "maxdiff_weekend_style",
-    kind: "bestworst",
-    text: "Pick the MOST and LEAST 'you' for weekends:",
-    choices: ["Hiking/outdoors", "Art/museums", "Clubbing", "Cozy at home"],
-    reveals: [
-      { feature: "lifestyle.outdoorsy", weight: 0.8 },
-      { feature: "lifestyle.culture", weight: 0.7 },
-      { feature: "lifestyle.nightlife", weight: 0.9 },
-      { feature: "lifestyle.homebody", weight: 0.8 }
-    ],
-    depends_on: [],
-    when: () => true,
-    estimatedSeconds: 12
-  },
-  {
-    id: "maxdiff_pets",
-    kind: "bestworst",
-    text: "Which pet situation fits you best vs least?",
-    choices: ["Must love dogs", "Cats welcome", "Open to any pets", "Prefer no pets"],
-    reveals: [
-      { feature: "values.dogs", weight: 0.7 },
-      { feature: "values.cats", weight: 0.7 },
-      { feature: "values.pet_flexible", weight: 0.6 },
-      { feature: "values.pet_free", weight: 0.6 }
-    ],
-    depends_on: [],
-    when: (state) => !state.softPrefs.some((pref) => pref.feature.startsWith("values.")),
-    estimatedSeconds: 12
-  },
-  {
-    id: "single_featured_outing",
+    id: "dealbreaker_children",
     kind: "single",
-    text: "Which first-date vibe sounds most like you?",
-    choices: ["Live music night", "Art gallery pop-in", "Scenic hike", "Coffee tasting"],
+    text: "How do you feel about future kids?",
+    choices: ["Definitely want kids", "Open or unsure", "Don't plan on kids"],
     reveals: [
       {
-        feature: "values.tag_live_music",
-        weight: 0.9,
+        feature: "dealbreakers.family.wantsKids",
+        weight: 0,
         valueMap: {
-          "Live music night": "values.tag_live_music",
-          "Art gallery pop-in": "values.tag_art",
-          "Scenic hike": "values.tag_hiking",
-          "Coffee tasting": "values.tag_coffee"
-        }
+          "Definitely want kids": "yes",
+          "Open or unsure": "open",
+          "Don't plan on kids": "no"
+        },
+        kind: "hard",
+        confidenceBoost: 0.75
       }
+    ],
+    depends_on: [],
+    when: (state) => !hasConfident(state, "dealbreakers.family.wantsKids"),
+    dealbreaker: true,
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "intent_level",
+    kind: "single",
+    text: "What's your relationship goal right now?",
+    choices: [
+      "Actively seeking a committed partner",
+      "Open to seeing where it goes",
+      "Keeping it casual for now"
+    ],
+    reveals: [
+      {
+        feature: "intent.level",
+        weight: 0.7,
+        valueMap: {
+          "Actively seeking a committed partner": "serious",
+          "Open to seeing where it goes": "open",
+          "Keeping it casual for now": "casual"
+        },
+        confidenceBoost: 0.7
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["intent.level"]),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "relationship_pace",
+    kind: "single",
+    text: "How quickly do you like to build momentum?",
+    choices: ["Happy to dive in fast", "Prefer a steady build", "Start slow and deliberate"],
+    reveals: [
+      {
+        feature: "relationship.pace",
+        weight: 0.6,
+        valueMap: {
+          "Happy to dive in fast": "fast",
+          "Prefer a steady build": "steady",
+          "Start slow and deliberate": "slow"
+        },
+        confidenceBoost: 0.65
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["relationship.pace"]),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "communication_style",
+    kind: "bestworst",
+    text: "Pick the MOST and LEAST 'you' for staying connected:",
+    choices: ["Daily texts", "Quick calls", "Voice notes", "See each other weekly"],
+    reveals: [
+      { feature: "communication.daily_texts", weight: 0.65 },
+      { feature: "communication.calls", weight: 0.6 },
+      { feature: "communication.voice_notes", weight: 0.6 },
+      { feature: "communication.weekly_checkins", weight: 0.55 }
     ],
     depends_on: [],
     when: (state) =>
-      !state.softPrefs.some((pref) =>
-        ["values.tag_live_music", "values.tag_art", "values.tag_hiking", "values.tag_coffee"].includes(pref.feature)
-      ),
-    estimatedSeconds: 8
+      needsAnyOf(state, [
+        "communication.daily_texts",
+        "communication.calls",
+        "communication.voice_notes",
+        "communication.weekly_checkins"
+      ]),
+    estimatedSeconds: BEST_WORST_SECONDS,
+    optional: true
   },
   {
-    id: "maxdiff_social_energy",
+    id: "weekend_style_maxdiff",
     kind: "bestworst",
-    text: "Pick the MOST and LEAST \"you\" social energy:",
-    choices: ["Hands-on workshop", "Bookstore browsing", "Hosting friends at home", "Spontaneous night out"],
+    text: "Pick the MOST and LEAST weekend vibe for you:",
+    choices: ["Hiking/outdoors", "Art/museums", "Cooking at home", "Music/nightlife"],
     reveals: [
-      { feature: "values.tag_travel", weight: 0.6, valueMap: { "Hands-on workshop": "values.tag_travel" } },
-      { feature: "values.tag_books", weight: 0.7, valueMap: { "Bookstore browsing": "values.tag_books" } },
-      { feature: "lifestyle.hosting", weight: 0.6, valueMap: { "Hosting friends at home": "hosting" } },
-      { feature: "lifestyle.nightlife", weight: 0.8, valueMap: { "Spontaneous night out": "night_out" } }
+      { feature: "lifestyle.outdoorsy", weight: 0.7 },
+      { feature: "lifestyle.culture", weight: 0.65 },
+      { feature: "lifestyle.homebody", weight: 0.65 },
+      { feature: "lifestyle.nightlife", weight: 0.7 }
     ],
     depends_on: [],
-    when: (state) => !state.softPrefs.some((pref) => pref.feature === "lifestyle.nightlife"),
-    estimatedSeconds: 12
+    when: (state) =>
+      needsAnyOf(state, ["lifestyle.outdoorsy", "lifestyle.culture", "lifestyle.homebody", "lifestyle.nightlife"]),
+    estimatedSeconds: BEST_WORST_SECONDS
   },
   {
-    id: "single_check_in_style",
+    id: "social_energy",
     kind: "single",
-    text: "How do you like the concierge to check in?",
-    choices: ["Daily quick pulses", "A thoughtful weekly digest", "Only when there's news"],
+    text: "Where do you sit on the social energy spectrum?",
+    choices: ["Introverted", "Ambivert", "Extroverted"],
     reveals: [
       {
-        feature: "pref.concierge_checkins",
-        weight: 0.5,
-        valueMap: {
-          "Daily quick pulses": "daily",
-          "A thoughtful weekly digest": "weekly",
-          "Only when there's news": "async"
-        }
+        feature: "social.energy",
+        weight: 0.6,
+        valueMap: { Introverted: "introvert", Ambivert: "ambivert", Extroverted: "extrovert" },
+        confidenceBoost: 0.65
       }
     ],
     depends_on: [],
-    when: (state) => !state.softPrefs.some((pref) => pref.feature === "pref.concierge_checkins"),
-    estimatedSeconds: 6
+    when: (state) => needsAnyOf(state, ["social.energy"]),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "chronotype",
+    kind: "single",
+    text: "What's your natural rhythm?",
+    choices: ["Early bird", "Flexible depending on the week", "Night owl"],
+    reveals: [
+      {
+        feature: "lifestyle.chronotype",
+        weight: 0.55,
+        valueMap: {
+          "Early bird": "morning",
+          "Flexible depending on the week": "flexible",
+          "Night owl": "evening"
+        },
+        confidenceBoost: 0.6
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["lifestyle.chronotype"]),
+    estimatedSeconds: SINGLE_SECONDS,
+    optional: true
+  },
+  {
+    id: "pets_policy",
+    kind: "single",
+    text: "How do pets fit into your life?",
+    choices: ["Must love living with pets", "Open either way", "Prefer no pets at home"],
+    reveals: [
+      {
+        feature: "pets.policy",
+        weight: 0.6,
+        valueMap: {
+          "Must love living with pets": "must_love",
+          "Open either way": "open",
+          "Prefer no pets at home": "no_pets"
+        },
+        confidenceBoost: 0.6
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["pets.policy"]),
+    estimatedSeconds: SINGLE_SECONDS,
+    optional: true
+  },
+  {
+    id: "travel_frequency",
+    kind: "single",
+    text: "How often do you like to travel?",
+    choices: ["Monthly-ish getaways", "Quarterly trips", "Once a year", "Prefer staying local"],
+    reveals: [
+      {
+        feature: "lifestyle.travel_frequency",
+        weight: 0.55,
+        valueMap: {
+          "Monthly-ish getaways": "monthly",
+          "Quarterly trips": "quarterly",
+          "Once a year": "yearly",
+          "Prefer staying local": "local"
+        },
+        confidenceBoost: 0.6
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["lifestyle.travel_frequency"]),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "fitness_rhythm",
+    kind: "single",
+    text: "What's your fitness rhythm right now?",
+    choices: ["Daily routine", "A few times a week", "When inspiration hits", "Not a focus currently"],
+    reveals: [
+      {
+        feature: "lifestyle.fitness_rhythm",
+        weight: 0.55,
+        valueMap: {
+          "Daily routine": "daily",
+          "A few times a week": "weekly",
+          "When inspiration hits": "ad hoc",
+          "Not a focus currently": "not_focus"
+        },
+        confidenceBoost: 0.55
+      }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["lifestyle.fitness_rhythm"]),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "values_optional",
+    kind: "bestworst",
+    text: "Spot the MOST and LEAST true values for you:",
+    choices: ["Depth & vulnerability", "Humour & play", "Growth mindset", "Community oriented"],
+    reveals: [
+      { feature: "values.depth", weight: 0.6 },
+      { feature: "values.playful", weight: 0.55 },
+      { feature: "values.growth", weight: 0.65 },
+      { feature: "values.community", weight: 0.6 }
+    ],
+    depends_on: [],
+    when: (state) => needsAnyOf(state, ["values.depth", "values.playful", "values.growth", "values.community"]),
+    estimatedSeconds: BEST_WORST_SECONDS,
+    optional: true
   },
   {
     id: "triad_candidates_round1",
     kind: "triad",
-    text: "Which of these 3 feels closest to your vibe right now?",
+    text: "Which of these has the closest vibe right now?",
     choices: ["A", "B", "C"],
     reveals: [{ feature: "latent_pairwise_preference", weight: 1 }],
     depends_on: [],
     when: () => true,
-    estimatedSeconds: 10
-  },
-  {
-    id: "single_concierge_expectation",
-    kind: "single",
-    text: "What do you want the concierge to focus on next?",
-    choices: ["Surface intros", "Polish my profile", "Date ideas", "Something else"],
-    reveals: [
-      {
-        feature: "pref.concierge_focus",
-        weight: 0.5,
-        valueMap: {
-          "Surface intros": "intros",
-          "Polish my profile": "profile",
-          "Date ideas": "dates",
-          "Something else": "other"
-        }
-      }
-    ],
-    depends_on: [],
-    when: (state) => !state.softPrefs.some((pref) => pref.feature === "pref.concierge_focus"),
-    estimatedSeconds: 6
+    estimatedSeconds: 12
   }
 ];

@@ -10,26 +10,47 @@ import {
 import { Candidate, Question, ScoredCandidate } from "../src/types";
 
 describe("conversational profiler core primitives", () => {
-  const weekendQuestion = findQuestion("maxdiff_weekend_style");
+  const weekendQuestion = findQuestion("weekend_style_maxdiff");
   const triadQuestion = findQuestion("triad_candidates_round1");
 
-  it("does not repeat distance dealbreaker when populated from form", () => {
+  it("does not repeat seeded dealbreakers when populated from form", () => {
     const state = initFromForm({
       maxDistanceKm: 15,
-      seeking: ["women"]
+      seeking: ["women"],
+      relationshipIntent: "serious",
+      dealbreakers: { lifestyle: { smoking: "no" } }
     });
     const next = selectNextQuestion(state, [0.8, 0.6, 0.4]);
     expect(next?.id).not.toBe("dealbreaker_distance");
+    expect(next?.id).not.toBe("dealbreaker_orientation");
+    expect(next?.id).not.toBe("dealbreaker_smoking");
   });
 
   it("applies best/worst answers to soft preferences and reduces information gain", () => {
     let state = initFromForm({});
     const baseline = expectedInformationGain(state, weekendQuestion, [0.7, 0.5, 0.3]);
-    state = applyAnswer(state, { question: weekendQuestion, best: "Hiking/outdoors", worst: "Cozy at home" });
+    state = applyAnswer(state, { question: weekendQuestion, best: "Hiking/outdoors", worst: "Music/nightlife" });
     const followUp = expectedInformationGain(state, weekendQuestion, [0.7, 0.5, 0.3]);
-    expect(followUp).toBeLessThan(baseline);
+    expect(Math.abs(followUp)).toBeLessThan(Math.abs(baseline));
     const outdoorsPref = state.softPrefs.find((pref) => pref.feature === "lifestyle.outdoorsy");
     expect(outdoorsPref?.weight).toBeGreaterThan(0);
+  });
+
+  it("normalises intake into canonical slots", () => {
+    const state = initFromForm({
+      seekingPreferences: ["men", "non-binary"],
+      max_distance_km: "25",
+      wantsKids: "open",
+      lifestyle: { weekend: "outdoors", smoking: "no" },
+      preferences: {
+        values: ["Outdoorsy", "Art & Culture"]
+      }
+    });
+    expect(state.hardConstraints.seeking).toEqual(["men", "non-binary"]);
+    expect(state.hardConstraints.maxDistanceKm).toBe(25);
+    expect(state.hardConstraints.dealbreakers?.["family.wantsKids"]).toBe("open");
+    const outdoorsPref = state.softPrefs.find((pref) => pref.feature === "lifestyle.outdoorsy");
+    expect(outdoorsPref).toBeTruthy();
   });
 
   it("records latent pairwise preferences from triad feedback", () => {

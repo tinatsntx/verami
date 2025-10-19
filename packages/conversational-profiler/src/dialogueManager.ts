@@ -1,10 +1,10 @@
-import { expectedInformationGain } from "./informationGain";
+import { MIN_IG_TO_ASK, expectedInformationGain } from "./informationGain";
 import { questionBank } from "./questionBank";
 import { selectNextQuestion } from "./nextQuestion";
 import { exposureBalancer, epsilonGreedyInject } from "./fairness";
 import { mmrDiversify, reciprocalScore } from "./reciprocalRank";
 import { retrieveCandidates } from "./retrieval";
-import { Candidate, ProfileState, ProposedTurn, ScoredCandidate, SlateEntry } from "./types";
+import { Candidate, FeatureWeight, ProfileState, ProposedTurn, ScoredCandidate, SlateEntry } from "./types";
 
 export const SLATE_SIZE = 3;
 export const MAX_QUESTIONS = 6;
@@ -26,28 +26,24 @@ export function proposeNextTurn(
   const scored = scoreCandidates(state, retrieved);
   const candidateScores = scored.map((entry) => entry.score);
 
-  const outstandingDealbreaker = questionBank.find(
-    (question) =>
-      question.dealbreaker &&
-      !state.askedQuestions.includes(question.id) &&
-      question.when(state)
-  );
-
-  const nextQuestion = outstandingDealbreaker ?? selectNextQuestion(state, candidateScores, questionBank);
+  const nextQuestion = selectNextQuestion(state, candidateScores, questionBank);
   const questionIg =
     nextQuestion && candidateScores.length ? expectedInformationGain(state, nextQuestion, candidateScores) : 0;
+  const isDealbreaker = nextQuestion?.dealbreaker ?? false;
 
   const confidence = estimateConfidence(state, candidateScores);
   const askedCount = state.askedQuestions.length;
+  const reflection = buildReflection(state, confidence);
+  const nextQuestionNumber = askedCount + 1;
   const shouldAskQuestion =
     Boolean(nextQuestion) &&
     askedCount < MAX_QUESTIONS &&
-    (Boolean(outstandingDealbreaker) || questionIg > 0.02) &&
-    confidence < CONFIDENCE_TARGET;
+    (isDealbreaker || confidence < CONFIDENCE_TARGET) &&
+    (isDealbreaker || questionIg >= MIN_IG_TO_ASK);
 
   if (shouldAskQuestion && nextQuestion) {
     return {
-      message: buildAcknowledgement(state, askedCount + 1),
+      message: appendQuestionProgress(reflection, nextQuestionNumber),
       question: nextQuestion,
       meta: { confidence }
     };
@@ -59,7 +55,7 @@ export function proposeNextTurn(
   const slateCandidates = injected.slice(0, SLATE_SIZE);
 
   return {
-    message: buildSlateIntro(state, slateCandidates, askedCount, confidence),
+    message: buildSlateMessage(state, slateCandidates, askedCount, confidence, reflection),
     slate: slateCandidates.map((entry) => toSlateEntry(entry)),
     meta: { confidence }
   };
@@ -117,30 +113,125 @@ function estimateConfidence(state: ProfileState, scores: number[]): number {
   return clamp(0.15 + spread + prefConfidence, 0, 1);
 }
 
-function buildAcknowledgement(state: ProfileState, questionNumber: number): string {
-  const parts: string[] = [];
-  if (state.hardConstraints.maxDistanceKm != null) {
-    parts.push(`keeping it within ~${state.hardConstraints.maxDistanceKm} km`);
+function buildReflection(state: ProfileState, confidence: number): string {
+  const fragments: string[] = [];
+  if (typeof state.hardConstraints.maxDistanceKm === "number") {
+    fragments.push(`keeping intros within ~${state.hardConstraints.maxDistanceKm} km`);
   }
-  if (state.hardConstraints.dealbreakers?.["lifestyle.smoking"] === "no") {
-    parts.push("sticking with non-smokers");
+  const smoking = readDealbreakerValue(state, "lifestyle.smoking");
+  if (typeof smoking === "string") {
+    if (smoking === "no") {
+      fragments.push("non-smokers only");
+    } else if (smoking === "social") {
+      fragments.push("okay with social smokers");
+    }
   }
-  if (state.softPrefs.some((pref) => pref.feature === "lifestyle.outdoorsy" && pref.weight > 0)) {
-    parts.push("prioritising weekend adventurers");
+  const kidsPreference = readDealbreakerValue(state, "family.wantsKids");
+  if (typeof kidsPreference === "string") {
+    if (kidsPreference === "yes") {
+      fragments.push("wants future kids");
+    } else if (kidsPreference === "no") {
+      fragments.push("aiming for a kid-free match");
+    } else if (kidsPreference === "open") {
+      fragments.push("open on future kids");
+    }
   }
-  const summary = parts.length ? `Noted: ${parts.join(", ")}.` : "Noted what you shared so far.";
-  const remainingHint =
-    questionNumber >= MAX_QUESTIONS
-      ? "This is the last calibration question."
-      : `Quick question ${questionNumber} of ${MAX_QUESTIONS} to sharpen the next slate.`;
-  return `${summary} ${remainingHint}`;
+  const intent = typeof state.hardConstraints.intent === "string" ? state.hardConstraints.intent : null;
+  if (intent === "serious" || intent === "committed") {
+    fragments.push("seeking a serious partnership");
+  } else if (intent === "casual") {
+    fragments.push("keeping things casual");
+  }
+  const highlights = describePreferenceHighlights(state);
+  fragments.push(...highlights);
+
+  const base = fragments.length ? fragments.join(", ") : "still learning your vibe";
+  const sentence = base.charAt(0).toUpperCase() + base.slice(1);
+  return `${sentence}. Confidence ${Math.round(confidence * 100)}%.`;
 }
 
-function buildSlateIntro(
+function appendQuestionProgress(reflection: string, questionNumber: number): string {
+  const trimmed = reflection.trim();
+  const progress =
+    questionNumber >= MAX_QUESTIONS
+      ? "Final calibration question."
+      : `Calibration question ${questionNumber} of ${MAX_QUESTIONS}.`;
+  return trimmed.endsWith(".") ? `${trimmed} ${progress}` : `${trimmed}. ${progress}`;
+}
+
+function describePreferenceHighlights(state: ProfileState): string[] {
+  const scored = state.softPrefs
+    .filter((pref) => pref.confidence >= 0.6 && pref.weight >= 0.25)
+    .map((pref) => ({
+      pref,
+      score: pref.confidence * Math.abs(pref.weight)
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const phrases: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of scored) {
+    const phrase = describePreference(entry.pref);
+    if (!phrase || seen.has(phrase)) continue;
+    phrases.push(phrase);
+    seen.add(phrase);
+    if (phrases.length >= 2) break;
+  }
+  return phrases;
+}
+
+function describePreference(pref: FeatureWeight): string | null {
+  switch (pref.feature) {
+    case "lifestyle.outdoorsy":
+      return "leaning outdoorsy weekends";
+    case "lifestyle.culture":
+      return "drawn to culture-forward plans";
+    case "lifestyle.homebody":
+      return "cozy nights-in energy";
+    case "lifestyle.nightlife":
+      return "up for music/nightlife";
+    case "communication.daily_texts":
+      return "likes daily touchpoints";
+    case "communication.calls":
+      return "values quick catch-up calls";
+    case "communication.voice_notes":
+      return "into voice notes";
+    case "communication.weekly_checkins":
+      return "prefers weekly check-ins";
+    case "relationship.pace":
+      return pref.weight >= 0.6 ? "ready for faster momentum" : null;
+    case "lifestyle.travel_frequency":
+      return pref.weight >= 0.5 ? "loves regular getaways" : null;
+    case "lifestyle.fitness_rhythm":
+      return pref.weight >= 0.5 ? "keeps a steady fitness rhythm" : null;
+    default:
+      return null;
+  }
+}
+
+function readDealbreakerValue(state: ProfileState, key: string): unknown {
+  const dealbreakers = state.hardConstraints.dealbreakers;
+  if (!dealbreakers || typeof dealbreakers !== "object") return undefined;
+  if (key in (dealbreakers as Record<string, unknown>)) {
+    return (dealbreakers as Record<string, unknown>)[key];
+  }
+  const canonical = canonicalKey(key);
+  const entry = Object.entries(dealbreakers as Record<string, unknown>).find(
+    ([candidate]) => canonicalKey(candidate) === canonical
+  );
+  return entry ? entry[1] : undefined;
+}
+
+function canonicalKey(key: string): string {
+  return key.replace(/[\s._-]+/g, "").toLowerCase();
+}
+
+function buildSlateMessage(
   state: ProfileState,
   slate: ScoredCandidate[],
   askedCount: number,
-  confidence: number
+  confidence: number,
+  reflection: string
 ): string {
   const constraints: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
@@ -149,15 +240,15 @@ function buildSlateIntro(
   if (state.hardConstraints.dealbreakers?.["lifestyle.smoking"] === "no") {
     constraints.push("non-smokers");
   }
-  const prefix = constraints.length ? `Keeping ${constraints.join(" & ")} in mind,` : "Based on what you've shared,";
-  const countDescriptor = slate.length === 3 ? "three contrastive options" : `${slate.length} options`;
-  const confidenceHint =
+  const prefix = constraints.length ? `Keeping ${constraints.join(" & ")} in play,` : "Based on what you've shared,";
+  const countDescriptor = slate.length === 3 ? "three matches" : `${slate.length} options`;
+  const calibrationHint =
     confidence >= CONFIDENCE_TARGET
-      ? "We're confident enough to recommend from here."
-      : `Still calibrating (confidence ${Math.round(confidence * 100)}%).`;
+      ? "Ready to surface intros."
+      : "We'll keep adapting feedback from here.";
   const questionHint =
-    askedCount >= MAX_QUESTIONS ? "We've covered our high-signal questions." : `We've logged ${askedCount} quick preferences.`;
-  return `${prefix} here are ${countDescriptor} - who feels closest to your vibe? ${confidenceHint} ${questionHint}`;
+    askedCount > 0 ? `Logged ${askedCount} high-signal preferences.` : "Seeded directly from your intake.";
+  return `${reflection} ${prefix} here are ${countDescriptor} to react to. ${calibrationHint} ${questionHint}`;
 }
 
 function clamp(value: number, min: number, max: number) {

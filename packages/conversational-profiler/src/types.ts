@@ -40,6 +40,7 @@ export interface Question {
   when(state: ProfileState): boolean;
   dealbreaker?: boolean;
   estimatedSeconds?: number;
+  optional?: boolean;
 }
 
 export interface Answer {

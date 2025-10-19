@@ -7,46 +7,45 @@ import {
 import { Answer, Candidate, ProfileState, Question } from "../src/types";
 
 describe("end-to-end dialogue flow", () => {
-  it("collects at most three questions before surfacing a slate", () => {
+  it("stops asking once information gain falls below the minimum and surfaces a slate", () => {
     const index = new InMemoryTwoTowerIndex();
     buildCatalog().forEach((candidate) => index.addProfile(candidate));
 
     let state: ProfileState = initFromForm({
       seeking: ["women"],
       ageRange: [28, 38],
-      lifestyle: { smoking: "no" }
+      maxDistanceKm: 15,
+      lifestyle: { smoking: "no" },
+      relationshipIntent: "serious"
     });
 
     const asked: string[] = [];
-    for (let i = 0; i < 3; i += 1) {
+    let turnCount = 0;
+    while (turnCount < 6) {
       const turn = proposeNextTurn(state, index, { candidateSampleSize: 25 });
       if (turn.question) {
+        expect(turn.message).toMatch(/Confidence/i);
         expect(asked).not.toContain(turn.question.id);
         asked.push(turn.question.id);
         state = applyAnswer(state, respond(turn.question));
       } else if (turn.slate) {
+        expect(turn.message).toMatch(/Confidence/i);
         expect(turn.slate.length).toBe(3);
         const ids = turn.slate.map((entry) => entry.id);
         expect(new Set(ids).size).toBe(ids.length);
         return;
       }
+      turnCount += 1;
     }
 
     const finalTurn = proposeNextTurn(state, index, { candidateSampleSize: 25 });
     expect(finalTurn.slate?.length).toBe(3);
-    expect(asked.length).toBeLessThanOrEqual(3);
   });
 });
 
 function respond(question: Question): Answer {
   if (question.kind === "single") {
-    if (question.id === "dealbreaker_distance") {
-      return { question, choice: "≤25 km" };
-    }
-    if (question.id === "dealbreaker_smoking") {
-      return { question, choice: "Yes" };
-    }
-    return { question, choice: question.choices[0] };
+    return { question, choice: pickSingleChoice(question) };
   }
   if (question.kind === "bestworst") {
     return {
@@ -56,6 +55,33 @@ function respond(question: Question): Answer {
     };
   }
   return { question, choice: "B" };
+}
+
+function pickSingleChoice(question: Question): string {
+  switch (question.id) {
+    case "dealbreaker_distance":
+      return "<=25 km";
+    case "dealbreaker_smoking":
+      return "Matches must be non-smokers";
+    case "dealbreaker_children":
+      return "Open or unsure";
+    case "intent_level":
+      return "Actively seeking a committed partner";
+    case "relationship_pace":
+      return "Prefer a steady build";
+    case "social_energy":
+      return "Ambivert";
+    case "chronotype":
+      return "Flexible depending on the week";
+    case "pets_policy":
+      return "Open either way";
+    case "travel_frequency":
+      return "Quarterly trips";
+    case "fitness_rhythm":
+      return "A few times a week";
+    default:
+      return question.choices[0];
+  }
 }
 
 function buildCatalog(): Candidate[] {

@@ -22,44 +22,75 @@ export function initFromForm(form: FormRecord): ProfileState {
     implicitSignals: {}
   };
 
-  const seeking = readArray(form.seeking || form.orientation || form.seekingPreferences);
+  const preferences = asRecord(form.preferences);
+
+  const seeking = uniqueStrings(
+    readArray(form.seeking),
+    readArray(form.seekingPreferences),
+    readArray(form.orientation),
+    readArray(form.preferredPartners)
+  );
   if (seeking.length) {
     state.hardConstraints.seeking = seeking;
     state.evidenceLog.push(toEvidence("hardConstraints.seeking", seeking, "form"));
   }
 
-  const ageRange = readRange(form.ageRange ?? form.preferredAge);
+  const orientation = uniqueStrings(readArray(form.orientation), readArray(form.preferredOrientation));
+  if (orientation.length) {
+    state.hardConstraints.orientation = orientation;
+    state.evidenceLog.push(toEvidence("hardConstraints.orientation", orientation, "form"));
+  }
+
+  const ageRange =
+    readRange(form.ageRange) ??
+    readRange(form.age_range) ??
+    readRange(form.preferredAge) ??
+    (preferences ? readRange(preferences.ageRange) : undefined);
   if (ageRange) {
     state.hardConstraints.ageRange = ageRange;
     state.evidenceLog.push(toEvidence("hardConstraints.ageRange", ageRange, "form"));
   }
 
-  const maxDistance = readNumber(form.maxDistance ?? form.maxDistanceKm ?? form.distance);
+  const maxDistance =
+    readNumber(form.maxDistance) ??
+    readNumber(form.maxDistanceKm) ??
+    readNumber(form.max_distance_km) ??
+    readNumber(form.distance);
   if (typeof maxDistance === "number") {
     state.hardConstraints.maxDistanceKm = maxDistance;
     state.evidenceLog.push(toEvidence("hardConstraints.maxDistanceKm", maxDistance, "form"));
   }
 
-  if (isRecord(form.dealbreakers)) {
-    state.hardConstraints.dealbreakers = { ...(state.hardConstraints.dealbreakers ?? {}), ...form.dealbreakers };
-    state.evidenceLog.push(toEvidence("hardConstraints.dealbreakers", form.dealbreakers, "form"));
-  }
-
-  if (isRecord(form.lifestyle)) {
-    Object.entries(form.lifestyle).forEach(([key, value]) => {
-      if (value == null) return;
-      upsertSoftPref(state.softPrefs, `lifestyle.${key}`, interpretWeight(value), 0.6);
-      state.evidenceLog.push(toEvidence(`lifestyle.${key}`, value, "form"));
+  const normalizedDealbreakers = normalizeDealbreakers(form);
+  if (Object.keys(normalizedDealbreakers).length) {
+    state.hardConstraints.dealbreakers = {
+      ...(state.hardConstraints.dealbreakers ?? {}),
+      ...normalizedDealbreakers
+    };
+    Object.entries(normalizedDealbreakers).forEach(([key, value]) => {
+      state.evidenceLog.push(toEvidence(`hardConstraints.dealbreakers.${key}`, value, "form"));
     });
   }
 
-  if (isRecord(form.preferences)) {
-    Object.entries(form.preferences).forEach(([key, value]) => {
-      if (value == null) return;
-      const weight = typeof value === "number" ? (value - 0.5) * 1.2 : 0.6;
-      upsertSoftPref(state.softPrefs, `pref.${key}`, weight, 0.5);
-      state.evidenceLog.push(toEvidence(`pref.${key}`, value, "form"));
-    });
+  const lifestyleSignals = extractLifestyleSignals(form);
+  lifestyleSignals.forEach(({ feature, weight, confidence, sourceValue }) => {
+    upsertSoftPref(state.softPrefs, feature, weight, confidence);
+    state.evidenceLog.push(toEvidence(feature, sourceValue, "form"));
+  });
+
+  const intentValue = normalizeIntent(form.relationshipIntent ?? form.intent ?? form.intentLevel);
+  if (intentValue) {
+    const intentWeight =
+      intentValue === "serious"
+        ? 0.8
+        : intentValue === "committed"
+        ? 0.7
+        : intentValue === "casual"
+        ? -0.6
+        : 0.3;
+    upsertSoftPref(state.softPrefs, "intent.level", intentWeight, 0.85);
+    state.evidenceLog.push(toEvidence("intent.level", intentValue, "form"));
+    state.hardConstraints.intent = intentValue;
   }
 
   state.latentVector = recomputeLatentVector(state.softPrefs);
@@ -131,6 +162,44 @@ export function applySlateSelection(state: ProfileState, candidate: Candidate): 
   return next;
 }
 
+export function hasConfident(state: ProfileState, featureKey: string, threshold = 0.7): boolean {
+  if (!featureKey) return false;
+  if (featureKey.startsWith("hard.")) {
+    const path = featureKey.slice(5);
+    const value = resolveNested(state.hardConstraints, path);
+    return valueExists(value);
+  }
+  if (featureKey.startsWith("geo.")) {
+    if (featureKey === "geo.max_distance_km") {
+      return typeof state.hardConstraints.maxDistanceKm === "number";
+    }
+    const path = featureKey.slice(4);
+    const value = resolveNested(state.hardConstraints, path);
+    return valueExists(value);
+  }
+  if (featureKey.startsWith("dealbreakers.")) {
+    const path = featureKey.slice("dealbreakers.".length);
+    const dealbreakers = state.hardConstraints.dealbreakers;
+    if (!isRecord(dealbreakers)) return false;
+    const flatMatch = (dealbreakers as Record<string, unknown>)[path];
+    if (valueExists(flatMatch)) return true;
+    const canonical = canonicalKey(path);
+    return Object.entries(dealbreakers as Record<string, unknown>).some(([key, value]) => {
+      return canonicalKey(key) === canonical && valueExists(value);
+    });
+  }
+  const pref = state.softPrefs.find((item) => item.feature === featureKey);
+  return pref ? pref.confidence >= threshold : false;
+}
+
+export function wasAsked(state: ProfileState, questionId: string): boolean {
+  return state.askedQuestions.includes(questionId);
+}
+
+export function needsAnyOf(state: ProfileState, keys: string[], threshold = 0.7): boolean {
+  return keys.some((key) => !hasConfident(state, key, threshold));
+}
+
 function buildSignals(question: Question, answer: Answer) {
   const signals: Array<{
     reveal: FeatureRevelation;
@@ -166,6 +235,261 @@ function buildSignals(question: Question, answer: Answer) {
   }
 
   return signals;
+}
+
+type LifestyleSignal = {
+  feature: string;
+  weight: number;
+  confidence: number;
+  sourceValue: unknown;
+};
+
+function uniqueStrings(...lists: string[][]): string[] {
+  const seen = new Set<string>();
+  const results: string[] = [];
+  for (const list of lists) {
+    for (const raw of list) {
+      const value = typeof raw === "string" ? raw.trim() : "";
+      if (!value.length) continue;
+      const key = value.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push(value);
+    }
+  }
+  return results;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return isRecord(value) ? (value as Record<string, unknown>) : null;
+}
+
+function normalizeDealbreakers(form: FormRecord): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  const fromForm = asRecord(form.dealbreakers);
+  if (fromForm) {
+    flattenDealbreaker("", fromForm, result);
+  }
+
+  const lifestyle = asRecord(form.lifestyle);
+  const dealbreakerLifestyle = asRecord(fromForm?.lifestyle);
+  if (!valueExists(result["lifestyle.smoking"])) {
+    const smoking =
+      normalizeSmoking(dealbreakerLifestyle?.smoking) ??
+      normalizeSmoking(fromForm?.["lifestyle.smoking"]) ??
+      normalizeSmoking(lifestyle?.smoking ?? lifestyle?.smokePreference ?? form.smokingPreference);
+    if (smoking) {
+      result["lifestyle.smoking"] = smoking;
+    }
+  }
+
+  const family = asRecord(form.family) ?? asRecord(fromForm?.family);
+  const familyFromDealbreakers = asRecord(fromForm?.family);
+  const wantsKids =
+    normalizeKidsPreference(fromForm?.["family.wantsKids"]) ??
+    normalizeKidsPreference(familyFromDealbreakers?.wantsKids ?? familyFromDealbreakers?.wants_kids) ??
+    normalizeKidsPreference(family?.wantsKids ?? family?.wants_kids ?? form.wantsKids ?? form["wants_kids"]);
+  if (wantsKids) {
+    result["family.wantsKids"] = wantsKids;
+  }
+
+  const hasKids =
+    normalizeHasKids(fromForm?.["family.hasKids"]) ??
+    normalizeHasKids(familyFromDealbreakers?.hasKids ?? familyFromDealbreakers?.has_kids) ??
+    normalizeHasKids(family?.hasKids ?? family?.has_kids ?? form.hasKids ?? form["has_kids"]);
+  if (hasKids) {
+    result["family.hasKids"] = hasKids;
+  }
+
+  const normalized: Record<string, unknown> = {};
+  Object.entries(result).forEach(([key, value]) => {
+    if (!valueExists(value)) return;
+    const normalizedKey = key
+      .split(".")
+      .map((segment) => segment.replace(/[_\s]+([a-z])/g, (_, letter: string) => letter.toUpperCase()))
+      .join(".");
+    normalized[normalizedKey] = value;
+  });
+  return normalized;
+}
+
+function extractLifestyleSignals(form: FormRecord): LifestyleSignal[] {
+  const signals = new Map<string, { weight: number; confidence: number; sourceValue: unknown }>();
+  const register = (feature: string, weight: number, confidence: number, sourceValue: unknown) => {
+    if (!feature) return;
+    if (!Number.isFinite(weight)) return;
+    const existing = signals.get(feature);
+    if (!existing || confidence > existing.confidence) {
+      signals.set(feature, { weight, confidence, sourceValue });
+    }
+  };
+
+  const lifestyle = asRecord(form.lifestyle);
+  if (lifestyle) {
+    Object.entries(lifestyle).forEach(([key, value]) => {
+      if (value == null) return;
+      if (key === "smoking" || key === "drinking") return;
+      if (typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
+        register(`lifestyle.${key}`, interpretWeight(value), 0.65, value);
+      }
+    });
+  }
+
+  const preferences = asRecord(form.preferences);
+  const lifestylePrefs = preferences ? asRecord(preferences.lifestyle) : null;
+  if (lifestylePrefs) {
+    Object.entries(lifestylePrefs).forEach(([key, value]) => {
+      if (value == null) return;
+      register(`lifestyle.${key}`, interpretWeight(value), 0.6, value);
+    });
+  }
+
+  const keywordSources = [
+    readArray(preferences?.values),
+    readArray(preferences?.interests),
+    readArray(preferences?.weekendStyle),
+    readArray(form.interests),
+    readArray(form.hobbies),
+    readArray(form.weekendStyle),
+    readArray(form.weekend_style)
+  ];
+
+  const keywordMap: Array<{ needles: string[]; feature: string; weight: number }> = [
+    { needles: ["outdoor", "hiking", "trail", "adventure"], feature: "lifestyle.outdoorsy", weight: 0.7 },
+    { needles: ["art", "museum", "gallery", "culture"], feature: "lifestyle.culture", weight: 0.65 },
+    { needles: ["music", "nightlife", "club", "dj", "concert"], feature: "lifestyle.nightlife", weight: 0.7 },
+    { needles: ["home", "cozy", "cooking", "homebody", "bake"], feature: "lifestyle.homebody", weight: 0.6 }
+  ];
+
+  keywordSources
+    .flat()
+    .filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+    .forEach((entry) => {
+      const lower = entry.toLowerCase();
+      keywordMap.forEach(({ needles, feature, weight }) => {
+        if (needles.some((needle) => lower.includes(needle))) {
+          register(feature, weight, 0.7, entry);
+        }
+      });
+    });
+
+  return Array.from(signals.entries()).map(([feature, payload]) => ({
+    feature,
+    weight: payload.weight,
+    confidence: payload.confidence,
+    sourceValue: payload.sourceValue
+  }));
+}
+
+function normalizeIntent(value: unknown): "serious" | "committed" | "casual" | "open" | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower.includes("marriage") || lower.includes("long") || lower.includes("serious")) {
+    return "serious";
+  }
+  if (lower.includes("committed") || lower.includes("exclusive") || lower.includes("partner")) {
+    return "committed";
+  }
+  if (lower.includes("casual") || lower.includes("light") || lower.includes("friends")) {
+    return "casual";
+  }
+  if (lower.includes("open") || lower.includes("explor") || lower.includes("figuring")) {
+    return "open";
+  }
+  return "open";
+}
+
+function normalizeSmoking(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === "boolean") {
+    return value ? "no" : "any";
+  }
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    if (!lower.length) return null;
+    if (lower.includes("non") || lower.includes("never") || lower.includes("no")) return "no";
+    if (lower.includes("social")) return "social";
+    if (lower.includes("any") || lower.includes("open") || lower.includes("either")) return "any";
+    if (lower.includes("yes")) return "yes";
+    return lower;
+  }
+  return null;
+}
+
+function normalizeKidsPreference(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    if (!lower.length) return null;
+    if (lower.includes("no") || lower.includes("never")) return "no";
+    if (lower.includes("yes") || lower.includes("want")) return "yes";
+    if (lower.includes("open") || lower.includes("maybe") || lower.includes("either")) return "open";
+    return lower;
+  }
+  return null;
+}
+
+function normalizeHasKids(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  if (typeof value === "number") return value > 0 ? "yes" : "no";
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    if (!lower.length) return null;
+    if (lower.includes("no") || lower.includes("none")) return "no";
+    if (lower.includes("yes") || lower.includes("have") || lower.includes("parent")) return "yes";
+    return lower;
+  }
+  return null;
+}
+
+function flattenDealbreaker(prefix: string, value: unknown, target: Record<string, unknown>) {
+  if (value == null) return;
+  if (isRecord(value)) {
+    Object.entries(value).forEach(([key, child]) => {
+      const next = prefix ? `${prefix}.${key}` : key;
+      flattenDealbreaker(next, child, target);
+    });
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (!value.length) return;
+    target[prefix] = value;
+    return;
+  }
+  target[prefix] = value;
+}
+
+function resolveNested(record: Record<string, unknown>, path: string): unknown {
+  if (!path.length) return record;
+  const segments = path.split(".");
+  let current: unknown = record;
+  for (const segment of segments) {
+    if (!isRecord(current)) return undefined;
+    const object = current as Record<string, unknown>;
+    if (segment in object) {
+      current = object[segment];
+      continue;
+    }
+    const altKey = Object.keys(object).find((key) => canonicalKey(key) === canonicalKey(segment));
+    if (!altKey) return undefined;
+    current = object[altKey];
+  }
+  return current;
+}
+
+function canonicalKey(key: string): string {
+  return key.replace(/[\s._-]+/g, "").toLowerCase();
+}
+
+function valueExists(value: unknown): boolean {
+  if (value == null) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.length > 0;
+  return true;
 }
 
 function applyHardConstraint(state: ProfileState, key: string, value: unknown) {
