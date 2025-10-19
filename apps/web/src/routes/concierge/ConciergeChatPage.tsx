@@ -1085,6 +1085,7 @@ export function ConciergeChatPage() {
   const [matchesError, setMatchesError] = useState<string | null>(null);
   const [profilerCalibration, setProfilerCalibration] = useState<ProfilerCalibration | null>(null);
   const [profilerOverride, setProfilerOverride] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
@@ -1428,6 +1429,10 @@ export function ConciergeChatPage() {
     }
     return normalized;
   };
+
+  const handleCloseChat = useCallback(() => {
+    setChatOpen(false);
+  }, []);
 
   const ensureChatEmail = useCallback(() => {
     if (!activeEmail) {
@@ -1953,6 +1958,7 @@ export function ConciergeChatPage() {
         savedIntakeSummary,
       } = await startConciergeIntake(name.trim(), summaryForRequest, email, calibrationPayload);
       setSessionId(newSessionId);
+      setChatOpen(true);
       if (savedSnapshot) {
         const snapshotPayload = savedSnapshot as Snapshot;
         setPersistedSnapshot(snapshotPayload);
@@ -2287,6 +2293,24 @@ export function ConciergeChatPage() {
   const calibrationConfidencePct = profilerCalibration ? Math.round(profilerCalibration.confidence * 100) : null;
 
   useEffect(() => {
+    if (sessionId) {
+      setChatOpen(true);
+    }
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!chatOpen) {
+      document.body.style.overflow = '';
+      return;
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [chatOpen]);
+
+  useEffect(() => {
     if (!profilerCalibration?.answers?.length) {
       return;
     }
@@ -2361,7 +2385,7 @@ export function ConciergeChatPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-[90vh]">
+      <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-32">
         <ConciergeProfilerPanel
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
@@ -2442,6 +2466,7 @@ export function ConciergeChatPage() {
                 onClick={() => {
                   setProfilerOverride(true);
                   setNotice(null);
+                  setChatOpen(true);
                 }}
               >
                 Open chat anyway
@@ -2449,7 +2474,7 @@ export function ConciergeChatPage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <label className="text-sm font-medium text-slate-700" htmlFor="concierge-name">
                 Your name
@@ -2486,7 +2511,8 @@ export function ConciergeChatPage() {
           </div>
         )
       ) : (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <>
+          <div className="hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-4">
                 <div className="text-sm text-slate-500">Session {sessionId.slice(0, 8)}</div>
@@ -2604,7 +2630,231 @@ export function ConciergeChatPage() {
               </div>
             </div>
           </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-semibold text-slate-900">Concierge chat</h3>
+                  <p className="text-sm text-slate-600">
+                    Continue your conversation in a dedicated window so the reply box never gets cut off.
+                  </p>
+                </div>
+                <span className="text-xs font-mono text-slate-400">{sessionId.slice(0, 8)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => setChatOpen(true)}
+                  disabled={busy}
+                >
+                  Open concierge chat
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={finish}
+                  disabled={busy || !activeEmail}
+                >
+                  Save & finish intake
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={seeMatches}
+                  disabled={busy}
+                >
+                  See matches
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
         )}
+
+      {chatOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 px-4 py-6 sm:items-center sm:px-6">
+          <div
+            className="absolute inset-0"
+            role="button"
+            tabIndex={0}
+            aria-label="Close concierge chat"
+            onClick={handleCloseChat}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                handleCloseChat();
+              }
+            }}
+          />
+          <div className="relative flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl sm:h-[90vh] sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <h2 className="text-base font-semibold text-slate-900">Concierge Intake Chat</h2>
+              <button
+                type="button"
+                className="rounded-full border border-slate-200 p-2 text-slate-500 transition hover:text-slate-800"
+                onClick={handleCloseChat}
+              >
+                <span className="sr-only">Close chat</span>
+                ×
+              </button>
+            </div>
+            {gatingActive && !sessionId ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+                <h3 className="text-lg font-semibold text-slate-900">Finish the quick calibration first</h3>
+                <p className="text-sm text-slate-600">
+                  We&apos;re at {calibrationConfidencePct ?? 0}% confidence after{' '}
+                  {profilerCalibration?.questionCount ?? 0} question
+                  {(profilerCalibration?.questionCount ?? 0) === 1 ? '' : 's'}. Answer or skip the remaining prompts so
+                  the concierge can skip repeats.
+                </p>
+                {calibrationLinesForDisplay.length ? (
+                  <ul className="list-disc space-y-1 text-left text-sm text-slate-600">
+                    {calibrationLinesForDisplay.slice(-6).map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <button
+                  type="button"
+                  className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                  onClick={handleCloseChat}
+                >
+                  Got it
+                </button>
+              </div>
+            ) : sessionId ? (
+              <div className="flex flex-1 flex-col">
+                <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+                  {messages.map((message) => (
+                    <MessageBubble key={message.id} message={message} />
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+                <div className="border-t border-slate-200 bg-white px-6 py-4">
+                  <div className="flex flex-col gap-3">
+                    <label className="text-sm font-medium text-slate-700" htmlFor="concierge-reply-overlay">
+                      Your reply
+                    </label>
+                    <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                      <input
+                        id="concierge-reply-overlay"
+                        className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-indigo-500 focus:outline-none"
+                        placeholder="Share details, ask for clarity, or guide the chat."
+                        value={input}
+                        onChange={(event) => setInput(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            send();
+                          }
+                        }}
+                        disabled={busy}
+                      />
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={send}
+                        disabled={busy || !input.trim()}
+                      >
+                        Send
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={handleSkipPrompt}
+                        disabled={busy}
+                      >
+                        Skip question
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={() => openQuickAction('refine')}
+                        disabled={busy}
+                      >
+                        Ask differently
+                      </button>
+                    </div>
+                    {quickAction ? (
+                      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                        <label className="text-xs font-medium text-slate-600">
+                          {quickAction === 'refine'
+                            ? 'Add context for how you want it rephrased (optional)'
+                            : 'Share vibe, budget, or timing for the idea (optional)'}
+                        </label>
+                        <input
+                          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-300 disabled:cursor-not-allowed disabled:opacity-60"
+                          value={quickContext}
+                          onChange={(event) => setQuickContext(event.target.value)}
+                          placeholder={
+                            quickAction === 'refine'
+                              ? 'Example: focus on weekday availability or distance'
+                              : 'Example: budget-friendly weekday spot near Bishop Arts'
+                          }
+                          disabled={busy}
+                        />
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                            onClick={handleQuickActionSubmit}
+                            disabled={busy}
+                          >
+                            Send request
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                            onClick={resetQuickActionState}
+                            disabled={busy}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={finish}
+                        disabled={busy || !activeEmail}
+                      >
+                        Save & finish intake
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        onClick={seeMatches}
+                        disabled={busy}
+                      >
+                        See matches
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+                <h3 className="text-lg font-semibold text-slate-900">Ready when you are</h3>
+                <p className="text-sm text-slate-600">
+                  Share your email and hit “Continue with the concierge” above to start a session.
+                </p>
+                <button
+                  type="button"
+                  className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                  onClick={handleCloseChat}
+                >
+                  Close window
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
 
         {snapshotToDisplay || snapshotLoading ? (
           <>

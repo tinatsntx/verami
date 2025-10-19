@@ -29,7 +29,8 @@
         "cookie-parser": "^1.4.7",
         "core-js": "^3.45.1",
         "csurf": "^1.11.0",
-        "helmet": "^7.0.0"
+        "helmet": "^7.0.0",
+        "react-modal": "^3.16.1"
     },
     "devDependencies": {
         "@axe-core/playwright": "^4.7.0",
