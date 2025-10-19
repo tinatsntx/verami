@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { UnifiedProfilerPanel } from "../concierge/components/UnifiedProfilerPanel";
 import { SubmitErrorState } from "./SubmitErrorState";
 import { SubmitSuccessState } from "./SubmitSuccessState";
 import { INTAKE_STEPS } from "./IntakeLayout";
@@ -35,7 +36,12 @@ export function ReviewConsentStep() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      {submitStatus === "success" && submitResult && <SubmitSuccessState submittedAt={submitResult.submittedAt} />}
+      {submitStatus === "success" && submitResult ? (
+        <div className="space-y-4">
+          <SubmitSuccessState submittedAt={submitResult.submittedAt} />
+          <UnifiedProfilerPanel intakeDraft={draft} snapshot={null} />
+        </div>
+      ) : null}
       {submitStatus === "error" && submitError && <SubmitErrorState message={submitError} />}
 
       <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">

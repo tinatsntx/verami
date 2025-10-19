@@ -41,12 +41,12 @@ export const questionBank: Question[] = [
     id: "dealbreaker_distance",
     kind: "single",
     text: "How far is comfortable for you to date?",
-    choices: ["≤5 km", "≤15 km", "≤25 km", "≤50 km", "Any distance"],
+    choices: ["<=5 km", "<=15 km", "<=25 km", "<=50 km", "Any distance"],
     reveals: [
       {
         feature: "geo.max_distance_km",
         weight: 0,
-        valueMap: { "≤5 km": 5, "≤15 km": 15, "≤25 km": 25, "≤50 km": 50, "Any distance": 9999 },
+        valueMap: { "<=5 km": 5, "<=15 km": 15, "<=25 km": 25, "<=50 km": 50, "Any distance": 9999 },
         kind: "hard",
         confidenceBoost: 0.8
       }
@@ -78,7 +78,7 @@ export const questionBank: Question[] = [
   {
     id: "maxdiff_weekend_style",
     kind: "bestworst",
-    text: "Pick the MOST and LEAST ‘you’ for weekends:",
+    text: "Pick the MOST and LEAST 'you' for weekends:",
     choices: ["Hiking/outdoors", "Art/museums", "Clubbing", "Cozy at home"],
     reveals: [
       { feature: "lifestyle.outdoorsy", weight: 0.8 },

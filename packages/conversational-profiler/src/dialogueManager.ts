@@ -49,7 +49,7 @@ export function proposeNextTurn(
     return {
       message: buildAcknowledgement(state, askedCount + 1),
       question: nextQuestion,
-      confidence
+      meta: { confidence }
     };
   }
 
@@ -61,7 +61,7 @@ export function proposeNextTurn(
   return {
     message: buildSlateIntro(state, slateCandidates, askedCount, confidence),
     slate: slateCandidates.map((entry) => toSlateEntry(entry)),
-    confidence
+    meta: { confidence }
   };
 }
 
@@ -87,13 +87,21 @@ function toSlateEntry(entry: ScoredCandidate): SlateEntry {
   if (entry.candidate.lifestyle?.smoking) {
     extras.smoking = entry.candidate.lifestyle.smoking;
   }
-  return {
+
+  const slate: SlateEntry = {
     id: entry.candidate.id,
     displayName: entry.candidate.displayName,
     summary: entry.candidate.summary,
-    score: Number(entry.score.toFixed(3)),
-    extras
+    age: entry.candidate.age,
+    photoUrl: entry.candidate.photoUrl,
+    extras: Object.keys(extras).length ? extras : undefined
   };
+
+  if (Number.isFinite(entry.score)) {
+    slate.score = Number(entry.score.toFixed(3));
+  }
+
+  return slate;
 }
 
 function estimateConfidence(state: ProfileState, scores: number[]): number {
@@ -149,7 +157,7 @@ function buildSlateIntro(
       : `Still calibrating (confidence ${Math.round(confidence * 100)}%).`;
   const questionHint =
     askedCount >= MAX_QUESTIONS ? "We've covered our high-signal questions." : `We've logged ${askedCount} quick preferences.`;
-  return `${prefix} here are ${countDescriptor}—who feels closest to your vibe? ${confidenceHint} ${questionHint}`;
+  return `${prefix} here are ${countDescriptor} - who feels closest to your vibe? ${confidenceHint} ${questionHint}`;
 }
 
 function clamp(value: number, min: number, max: number) {

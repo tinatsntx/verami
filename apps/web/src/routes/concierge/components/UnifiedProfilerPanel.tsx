@@ -5,7 +5,8 @@ import {
   postConciergeTurn,
   type ConciergeProfilerAnswer,
   type ConciergeProfilerQuestion,
-  type ConciergeProfilerSlateCard
+  type ConciergeProfilerSlateCard,
+  type ConciergeProfilerTurn
 } from "../../../api/conciergeProfiler";
 import { HttpError } from "../../../api/http";
 import type { IntakeDraft } from "../../../schemas/intake";
@@ -16,6 +17,7 @@ type TurnState = {
   message: string;
   question: ConciergeProfilerQuestion | null;
   slate: ConciergeProfilerSlateCard[] | null;
+  meta: ConciergeProfilerTurn["meta"] | null;
   confidence: number;
 };
 
@@ -32,6 +34,7 @@ type SlateSelectionSummary = {
   displayName: string;
   summary?: string;
   distanceKm?: number | null;
+  age?: number | null;
 };
 
 export type ProfilerCalibrationMemo = {
@@ -232,7 +235,7 @@ function mergeSeeds(base: Record<string, unknown>, override: Record<string, unkn
   return result;
 }
 
-export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdate }: Props) {
+export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdate }: Props) {
   const [stateToken, setStateToken] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -244,6 +247,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
   const [answerLog, setAnswerLog] = useState<Map<string, AnswerSummary>>(new Map());
   const [answeredQuestions, setAnsweredQuestions] = useState<string[]>([]);
   const [slateSelections, setSlateSelections] = useState<SlateSelectionSummary[]>([]);
+  const seenQuestionIdsRef = useRef<Set<string>>(new Set());
+  const autoSkippedQuestionIdsRef = useRef<Set<string>>(new Set());
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -265,6 +270,11 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
     return created;
   }, []);
 
+  const markQuestionComplete = (questionId: string) => {
+    seenQuestionIdsRef.current.add(questionId);
+    setAnsweredQuestions((prev) => (prev.includes(questionId) ? prev : [...prev, questionId]));
+  };
+
   useEffect(() => {
     if (!hasSeedData) {
       setError(null);
@@ -272,27 +282,31 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
       setStateToken(null);
       confidencePeakRef.current = 0;
       setDisplayConfidence(0);
-      setFlowComplete(false);
-      setAnswerLog(new Map());
-      setAnsweredQuestions([]);
-      setSlateSelections([]);
-      onCalibrationUpdate?.(null);
-      clearStoredProfilerState();
-      return;
-    }
+    setFlowComplete(false);
+    setAnswerLog(new Map());
+    setAnsweredQuestions([]);
+    setSlateSelections([]);
+    seenQuestionIdsRef.current = new Set();
+    autoSkippedQuestionIdsRef.current = new Set();
+    onCalibrationUpdate?.(null);
+    clearStoredProfilerState();
+    return;
+  }
     if (previousSeedSignature.current && previousSeedSignature.current === seedSignature) {
       return;
     }
     previousSeedSignature.current = seedSignature;
     setError(null);
     setTurn(null);
-    confidencePeakRef.current = 0;
-    setDisplayConfidence(0);
-    setFlowComplete(false);
-    setAnswerLog(new Map());
-    setAnsweredQuestions([]);
-    setSlateSelections([]);
-    onCalibrationUpdate?.(null);
+  confidencePeakRef.current = 0;
+  setDisplayConfidence(0);
+  setFlowComplete(false);
+  setAnswerLog(new Map());
+  setAnsweredQuestions([]);
+  setSlateSelections([]);
+  seenQuestionIdsRef.current = new Set();
+  autoSkippedQuestionIdsRef.current = new Set();
+  onCalibrationUpdate?.(null);
 
     const restored = loadStoredProfilerState(sessionId, seedSignature);
     if (restored) {
@@ -314,6 +328,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
     reset?: boolean;
     useToken?: string | null;
     slatePick?: string;
+    skipQuestionId?: string;
   }) {
     setLoading(true);
     setError(null);
@@ -332,9 +347,13 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
       if (options?.slatePick) {
         turnInput.slatePick = options.slatePick;
       }
+      if (options?.skipQuestionId) {
+        turnInput.skipQuestionId = options.skipQuestionId;
+      }
       const response = await postConciergeTurn(turnInput);
       const token = response.stateToken ?? null;
-      const nextConfidence = Math.max(confidencePeakRef.current, response.confidence);
+      const responseConfidence = response.meta?.confidence ?? 0;
+      const nextConfidence = Math.max(confidencePeakRef.current, responseConfidence);
       confidencePeakRef.current = nextConfidence;
       setDisplayConfidence(nextConfidence);
       setStateToken(token);
@@ -342,13 +361,13 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
         message: response.message,
         question: response.question ?? null,
         slate: response.slate ?? null,
-        confidence: response.confidence
+        meta: response.meta ?? null,
+        confidence: responseConfidence
       };
       setTurn(nextTurn);
       setFlowComplete(
-        !nextTurn.question &&
-          (!nextTurn.slate || nextTurn.slate.length === 0) &&
-          nextConfidence >= 0.6
+        (response.meta?.flowClosed ?? false) ||
+          (!nextTurn.question && (!nextTurn.slate || nextTurn.slate.length === 0) && nextConfidence >= 0.6)
       );
       if (token) {
         saveStoredProfilerState({
@@ -432,7 +451,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
       }
       return next;
     });
-    setAnsweredQuestions((prev) => (prev.includes(question.id) ? prev : [...prev, question.id]));
+    markQuestionComplete(question.id);
   };
 
   const handleSubmitAnswer = (answer: ConciergeProfilerAnswer) => {
@@ -440,6 +459,32 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
       recordAnswer(turn.question, answer);
     }
     void fetchNextTurn({ answer });
+  };
+
+  const handleSkipQuestion = (question: ConciergeProfilerQuestion, reason: "user" | "duplicate" = "user") => {
+    markQuestionComplete(question.id);
+    if (reason === "user") {
+      setAnswerLog((prev) => {
+        const next = new Map(prev);
+        next.set(question.id, {
+          id: question.id,
+          question: question.text,
+          detail: "Skipped optional",
+          kind: question.kind,
+          raw: { id: question.id, kind: question.kind } as ConciergeProfilerAnswer
+        });
+        while (next.size > 10) {
+          const firstKey = next.keys().next().value as string | undefined;
+          if (!firstKey) break;
+          next.delete(firstKey);
+        }
+        return next;
+      });
+    }
+    if (reason === "duplicate") {
+      autoSkippedQuestionIdsRef.current.add(question.id);
+    }
+    void fetchNextTurn({ skipQuestionId: question.id });
   };
 
   const handleSelectSlate = (cardId: string) => {
@@ -453,7 +498,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
           displayName: card.displayName,
           summary: card.summary,
           distanceKm:
-            typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined
+            typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined,
+          age: typeof card.age === "number" ? card.age : null
         };
         const next = [...filtered, nextEntry];
         return next.slice(-5);
@@ -462,6 +508,21 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
     setPendingSlatePick(cardId);
     void fetchNextTurn({ slatePick: cardId });
   };
+
+  useEffect(() => {
+    const currentQuestion = turn?.question;
+    if (!currentQuestion || loading) {
+      return;
+    }
+    if (!seenQuestionIdsRef.current.has(currentQuestion.id)) {
+      return;
+    }
+    if (autoSkippedQuestionIdsRef.current.has(currentQuestion.id)) {
+      return;
+    }
+    handleSkipQuestion(currentQuestion, "duplicate");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn?.question?.id, loading]);
 
   useEffect(() => {
     if (!onCalibrationUpdate) return;
@@ -475,7 +536,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
         const lines: string[] = [];
         if (confidenceLine) {
           lines.push(
-            `Calibration confidence ≈ ${confidenceLine}% after ${questionCount || 0} question${
+            `Calibration confidence ~= ${confidenceLine}% after ${questionCount || 0} question${
               questionCount === 1 ? "" : "s"
             }.`
           );
@@ -496,16 +557,22 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
 
     const lines: string[] = answers.map((entry) => {
       const prompt = entry.question.replace(/\s+/g, " ").trim();
-      return `${prompt} → ${entry.detail}`;
+      return `${prompt} -> ${entry.detail}`;
     });
 
     if (slateSnapshot.length) {
       const picks = slateSnapshot
         .map((entry) => {
-          const distance = typeof entry.distanceKm === "number" ? `${entry.distanceKm} km` : null;
-          const distanceText = distance ? ` (${distance} away)` : "";
-          const summary = entry.summary ? ` – ${entry.summary}` : "";
-          return `${entry.displayName}${distanceText}${summary}`;
+          const attributes: string[] = [];
+          if (typeof entry.age === "number") {
+            attributes.push(`${entry.age}`);
+          }
+          if (typeof entry.distanceKm === "number") {
+            attributes.push(`${entry.distanceKm} km away`);
+          }
+          const attributeText = attributes.length ? ` (${attributes.join(", ")})` : "";
+          const summary = entry.summary ? ` - ${entry.summary}` : "";
+          return `${entry.displayName}${attributeText}${summary}`;
         })
         .join(", ");
       lines.push(`Slate picks: ${picks}`);
@@ -513,7 +580,7 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
 
     if (confidenceLine) {
       lines.push(
-        `Calibration confidence ≈ ${confidenceLine}% after ${questionCount || answers.length} question${
+        `Calibration confidence ~= ${confidenceLine}% after ${questionCount || answers.length} question${
           (questionCount || answers.length) === 1 ? "" : "s"
         }.`
       );
@@ -558,7 +625,8 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
       ) : null}
       {turn?.message ? (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm">
-          {turn.message}
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Reflection</span>
+          <p className="mt-1 text-sm text-slate-700">{turn.message}</p>
         </div>
       ) : null}
       {loading && (
@@ -574,14 +642,19 @@ export function ConciergeProfilerPanel({ intakeDraft, snapshot, onCalibrationUpd
         </div>
       )}
       {!loading && turn?.question ? (
-        <ConciergeQuestion question={turn.question} busy={loading} onSubmit={handleSubmitAnswer} />
+        <ConciergeQuestion
+          question={turn.question}
+          busy={loading}
+          onSubmit={handleSubmitAnswer}
+          onSkip={(question) => handleSkipQuestion(question, "user")}
+        />
       ) : null}
       {!loading && turn?.slate?.length ? (
         <ConciergeSlate cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
-          All set—we've logged the high-signal preferences we need. Confidence is at {Math.round(displayConfidence * 100)}%.
+          All set - we've logged the high-signal preferences we need. Confidence is at {Math.round(displayConfidence * 100)}%.
           Next step: use the concierge chat below to coordinate intros or share extra context.
         </div>
       ) : null}

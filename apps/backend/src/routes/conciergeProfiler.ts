@@ -49,10 +49,15 @@ const turnSchema = z.object({
   formData: z.record(z.any()).optional(),
   stateToken: z.string().min(1).optional(),
   answer: answerSchema.optional(),
-  slatePick: z.string().min(1).optional()
+  slatePick: z.string().min(1).optional(),
+  skipQuestionId: z.string().min(1).optional()
 });
 
 export const conciergeProfilerRouter = Router();
+
+conciergeProfilerRouter.get("/ping", (_req, res) => {
+  res.json({ ok: true });
+});
 
 conciergeProfilerRouter.post("/turn", async (req, res) => {
   try {
@@ -62,7 +67,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       return;
     }
 
-    const { formData, stateToken, answer, slatePick } = parsed.data;
+    const { formData, stateToken, answer, slatePick, skipQuestionId } = parsed.data;
 
     let state: ProfileState | null = null;
     if (stateToken) {
@@ -116,27 +121,58 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       }
     }
 
+    if (skipQuestionId && !state.askedQuestions.includes(skipQuestionId)) {
+      state = {
+        ...state,
+        askedQuestions: [...state.askedQuestions, skipQuestionId]
+      };
+      console.info("[concierge-profiler] skipped question:", skipQuestionId);
+    }
+
     const turn = await proposeNextTurn(state, index, {
       candidateSampleSize: 60,
       explorationRate: 0.1
     });
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
-    const payloadSlate = turn.slate?.map((entry) => ({
-      id: entry.id,
-      displayName: entry.displayName,
-      summary: entry.summary,
-      score: entry.score,
-      extras: entry.extras
-    }));
+    const payloadSlate = turn.slate?.map((entry) => {
+      const slateCard: Record<string, unknown> = {
+        id: entry.id,
+        displayName: entry.displayName
+      };
+      if (entry.summary) slateCard.summary = entry.summary;
+      if (entry.age != null) slateCard.age = entry.age;
+      if (entry.photoUrl) slateCard.photoUrl = entry.photoUrl;
+      if (entry.score != null) slateCard.score = entry.score;
+      if (entry.extras && Object.keys(entry.extras).length) slateCard.extras = entry.extras;
+      return slateCard;
+    });
+
+    const confidence = turn.meta?.confidence ?? 0;
+    const askedCount = state.askedQuestions.length;
+    const stateTokenPayload = encodeState(state);
+    const baseMeta: Record<string, unknown> = {
+      ...(turn.meta ?? {}),
+      confidence,
+      askedQuestions: askedCount
+    };
 
     if (slatePick) {
       const pickedEntry = payloadSlate?.find((entry) => entry.id === slatePick);
-      const pickedLabel = pickedEntry?.displayName ?? slatePick;
-      const shouldCloseFlow = turn.confidence >= CONFIDENCE_TARGET || state.askedQuestions.length >= MAX_QUESTIONS;
+      const pickedLabel =
+        typeof pickedEntry?.displayName === "string" && pickedEntry.displayName.length
+          ? pickedEntry.displayName
+          : slatePick;
+      const shouldCloseFlow = confidence >= CONFIDENCE_TARGET || askedCount >= MAX_QUESTIONS;
       const acknowledgement = shouldCloseFlow
-        ? `Got it—${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
-        : `Noted—${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
+        ? `Got it - ${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
+        : `Noted - ${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
+      const combinedMeta: Record<string, unknown> = { ...baseMeta };
+      if (shouldCloseFlow || combinedMeta["flowClosed"] === true) {
+        combinedMeta["flowClosed"] = true;
+      } else if ("flowClosed" in combinedMeta && combinedMeta["flowClosed"] !== true) {
+        delete combinedMeta["flowClosed"];
+      }
       res.json({
         message: shouldCloseFlow
           ? acknowledgement
@@ -145,8 +181,8 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
           : acknowledgement,
         question: shouldCloseFlow ? null : payloadQuestion,
         slate: shouldCloseFlow ? null : payloadSlate ?? null,
-        confidence: turn.confidence,
-        stateToken: encodeState(state)
+        stateToken: stateTokenPayload,
+        meta: combinedMeta
       });
       return;
     }
@@ -154,9 +190,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     res.json({
       message: turn.message,
       question: payloadQuestion,
-      slate: payloadSlate,
-      confidence: turn.confidence,
-      stateToken: encodeState(state)
+      slate: payloadSlate ?? null,
+      stateToken: stateTokenPayload,
+      meta: baseMeta
     });
   } catch (error) {
     console.error("[concierge-profiler] turn error", error);
@@ -168,7 +204,8 @@ function mapCandidate(
   candidate: (typeof LEGACY_CANDIDATES)[number],
   order: number
 ): Candidate {
-  const summary = `${candidate.name} • ${candidate.tags.slice(0, 2).join(" • ")}`;
+  const tagSummary = candidate.tags.slice(0, 2).join(" & ");
+  const summary = `${candidate.name} - ${tagSummary}`;
   return {
     id: candidate.id,
     displayName: candidate.name,
@@ -232,7 +269,9 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
     id: question.id,
     kind: question.kind,
     text: question.text,
-    choices: question.choices
+    choices: question.choices,
+    dealbreaker: Boolean(question.dealbreaker),
+    estimatedSeconds: question.estimatedSeconds
   };
 
   if (question.kind === "triad") {
@@ -240,6 +279,8 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
       id: candidate.id,
       displayName: candidate.displayName,
       summary: candidate.summary,
+      age: candidate.age,
+      photoUrl: candidate.photoUrl,
       distanceKm: candidate.distanceKm
     }));
     return { ...base, cards: preview };

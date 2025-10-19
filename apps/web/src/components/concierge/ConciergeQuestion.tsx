@@ -9,31 +9,29 @@ type Props = {
   question: ConciergeProfilerQuestion;
   busy?: boolean;
   onSubmit(answer: ConciergeProfilerAnswer): void;
+  onSkip?(question: ConciergeProfilerQuestion): void;
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
 
-export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
+export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
-  const [best, setBest] = useState<string>("");
-  const [worst, setWorst] = useState<string>("");
+  const [bestChoice, setBestChoice] = useState<string>("");
+  const [worstChoice, setWorstChoice] = useState<string>("");
   const autoSubmitRef = useRef<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const cards = useMemo(() => {
-    if (question.kind === "triad") {
-      return question.cards ?? [];
-    }
-    return [];
-  }, [question]);
+  const cards = useMemo(() => (question.kind === "triad" ? question.cards ?? [] : []), [question]);
 
   const disableActions = busy || isSubmitting;
+  const isDealbreaker = Boolean(question.dealbreaker);
+  const optionalLabel = isDealbreaker ? "Required" : "Optional";
 
   const footerText =
     question.kind === "single"
       ? "Select an answer to continue automatically."
       : question.kind === "bestworst"
-      ? "Pick your most and least like you—we'll move on once both are set."
+      ? "Pick your most and least like you - we'll move on once both are set."
       : "Tap the card that fits best to keep things moving.";
 
   const footer = (
@@ -44,8 +42,8 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
 
   useEffect(() => {
     setSingleChoice("");
-    setBest("");
-    setWorst("");
+    setBestChoice("");
+    setWorstChoice("");
     autoSubmitRef.current = null;
     setIsSubmitting(false);
   }, [question.id]);
@@ -56,30 +54,67 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
     }
   }, [busy]);
 
+  const handleSkip = () => {
+    if (disableActions || isDealbreaker) {
+      return;
+    }
+    onSkip?.(question);
+  };
+
   const submitBestWorst = (nextBest: string, nextWorst: string) => {
     if (!nextBest || !nextWorst || nextBest === nextWorst) {
       return;
     }
-    const key = `${question.id}:${nextBest}|${nextWorst}`;
-    if (autoSubmitRef.current === key) {
+    const signature = `${question.id}:${nextBest}|${nextWorst}`;
+    if (autoSubmitRef.current === signature) {
       return;
     }
     if (disableActions) {
       return;
     }
-    autoSubmitRef.current = key;
+    autoSubmitRef.current = signature;
     setIsSubmitting(true);
     window.setTimeout(() => {
       onSubmit({ id: question.id, kind: "bestworst", most: nextBest, least: nextWorst });
     }, BEST_WORST_AUTOSUBMIT_MS);
   };
 
+  const renderHeader = (title: string) => (
+    <header className="flex items-start justify-between gap-3">
+      <div>
+        <p className="text-sm font-medium text-slate-900">{title}</p>
+        <div className="mt-1 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+              isDealbreaker ? "bg-rose-100 text-rose-600" : "bg-slate-100 text-slate-500"
+            }`}
+          >
+            {optionalLabel}
+          </span>
+          {typeof question.estimatedSeconds === "number" ? (
+            <span className="text-[11px] uppercase tracking-wide text-slate-400">
+              {question.estimatedSeconds}s
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {!isDealbreaker && onSkip ? (
+        <button
+          type="button"
+          className="inline-flex items-center justify-center rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={handleSkip}
+          disabled={disableActions}
+        >
+          Skip optional
+        </button>
+      ) : null}
+    </header>
+  );
+
   if (question.kind === "single") {
     return (
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <header>
-          <p className="text-sm font-medium text-slate-900">{question.text}</p>
-        </header>
+        {renderHeader(question.text)}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => (
             <button
@@ -116,13 +151,11 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
   if (question.kind === "bestworst") {
     return (
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <header>
-          <p className="text-sm font-medium text-slate-900">{question.text}</p>
-        </header>
+        {renderHeader(question.text)}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => {
-            const isBest = best === choice;
-            const isWorst = worst === choice;
+            const isBest = bestChoice === choice;
+            const isWorst = worstChoice === choice;
             return (
               <div
                 key={choice}
@@ -142,10 +175,10 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                     disabled={disableActions || isBest}
                     onClick={() => {
                       const nextBest = choice;
-                      const nextWorst = worst === choice ? "" : worst;
-                      setBest(nextBest);
-                      if (worst === choice) {
-                        setWorst("");
+                      const nextWorst = worstChoice === choice ? "" : worstChoice;
+                      setBestChoice(nextBest);
+                      if (worstChoice === choice) {
+                        setWorstChoice("");
                       }
                       submitBestWorst(nextBest, nextWorst);
                     }}
@@ -158,10 +191,10 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                     disabled={disableActions || isWorst}
                     onClick={() => {
                       const nextWorst = choice;
-                      const nextBest = best === choice ? "" : best;
-                      setWorst(nextWorst);
-                      if (best === choice) {
-                        setBest("");
+                      const nextBest = bestChoice === choice ? "" : bestChoice;
+                      setWorstChoice(nextWorst);
+                      if (bestChoice === choice) {
+                        setBestChoice("");
                       }
                       submitBestWorst(nextBest, nextWorst);
                     }}
@@ -180,9 +213,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <header>
-        <p className="text-sm font-medium text-slate-900">{question.text}</p>
-      </header>
+      {renderHeader(question.text)}
       <div className="grid gap-4 sm:grid-cols-3">
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
@@ -209,10 +240,18 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
                   {card?.displayName ?? `Option ${choice}`}
                 </span>
                 {card?.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
-                {typeof card?.distanceKm === "number" ? (
-                  <span className="text-xs text-slate-500">{card.distanceKm} km away</span>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  {typeof card?.age === "number" ? <span>{card.age}</span> : null}
+                  {typeof card?.distanceKm === "number" ? <span>{card.distanceKm} km away</span> : null}
+                </div>
               </div>
+              {card?.photoUrl ? (
+                <img
+                  src={card.photoUrl}
+                  alt={card.displayName ?? `Option ${choice}`}
+                  className="h-24 w-full rounded-lg object-cover"
+                />
+              ) : null}
             </button>
           );
         })}
@@ -221,4 +260,3 @@ export function ConciergeQuestion({ question, onSubmit, busy = false }: Props) {
     </section>
   );
 }
-

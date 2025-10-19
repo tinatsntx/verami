@@ -20,6 +20,8 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
           const rawDistance = card.extras?.distanceKm;
           const distanceKm = typeof rawDistance === "number" ? rawDistance : null;
+          const photoUrl = card.photoUrl;
+          const age = typeof card.age === "number" ? card.age : null;
 
           return (
             <button
@@ -36,10 +38,18 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
                   : "border-slate-200 bg-slate-50 hover:border-indigo-400 hover:bg-white"
               } disabled:cursor-not-allowed disabled:opacity-80`}
             >
-              <div className="flex items-center gap-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-600">
-                  {card.displayName.slice(0, 2).toUpperCase()}
-                </div>
+              <div className="flex items-center gap-3">
+                {photoUrl ? (
+                  <img
+                    src={photoUrl}
+                    alt={card.displayName}
+                    className="h-12 w-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-600">
+                    {card.displayName.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold text-slate-900">{card.displayName}</span>
                   {typeof card.score === "number" ? (
@@ -48,11 +58,11 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
                 </div>
               </div>
               {card.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
-              {distanceKm !== null ? (
-                <span className="text-xs text-slate-500">
-                  {distanceKm} km away &bull; matched on your stated prefs
-                </span>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                {age !== null ? <span>{age}</span> : null}
+                {distanceKm !== null ? <span>{distanceKm} km away</span> : null}
+              </div>
+              <span className="text-xs text-slate-400">Matched on your stated prefs</span>
             </button>
           );
         })}

@@ -44,9 +44,9 @@ import {
 } from '../../constants/identity';
 import { useIntakeWizard } from '../../hooks/useIntakeWizard';
 import {
-  ConciergeProfilerPanel,
+  UnifiedProfilerPanel,
   type ProfilerCalibrationMemo
-} from './components/ConciergeProfilerPanel';
+} from './components/UnifiedProfilerPanel';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -2386,7 +2386,7 @@ export function ConciergeChatPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 pt-10 pb-32">
-        <ConciergeProfilerPanel
+        <UnifiedProfilerPanel
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
           onCalibrationUpdate={handleCalibrationUpdate}

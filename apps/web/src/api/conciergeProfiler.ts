@@ -1,37 +1,42 @@
 import { postJSON } from "./http";
 import { sanitizeIntakeValue, type IntakeDraft } from "../schemas/intake";
 
+type ConciergeProfilerQuestionBase = {
+  id: string;
+  text: string;
+  dealbreaker?: boolean;
+  estimatedSeconds?: number;
+};
+
 export type ConciergeProfilerQuestion =
-  | {
-      id: string;
+  | (ConciergeProfilerQuestionBase & {
       kind: "single";
-      text: string;
       choices: string[];
-    }
-  | {
-      id: string;
+    })
+  | (ConciergeProfilerQuestionBase & {
       kind: "bestworst";
-      text: string;
       choices: string[];
-    }
-  | {
-      id: string;
+    })
+  | (ConciergeProfilerQuestionBase & {
       kind: "triad";
-      text: string;
       choices: ["A", "B", "C"];
       cards?: Array<{
         id: string;
         displayName: string;
         summary?: string;
+        age?: number;
         distanceKm?: number;
+        photoUrl?: string;
       }>;
-    };
+    });
 
 export type ConciergeProfilerSlateCard = {
   id: string;
   displayName: string;
   summary?: string;
-  score: number;
+  age?: number;
+  photoUrl?: string;
+  score?: number;
   extras?: Record<string, unknown>;
 };
 
@@ -39,8 +44,13 @@ export type ConciergeProfilerTurn = {
   message: string;
   question?: ConciergeProfilerQuestion | null;
   slate?: ConciergeProfilerSlateCard[] | null;
-  confidence: number;
   stateToken: string | null;
+  meta?: {
+    confidence?: number;
+    askedQuestions?: number;
+    flowClosed?: boolean;
+    [key: string]: unknown;
+  } | null;
 };
 
 export type ConciergeProfilerAnswer =
@@ -54,14 +64,15 @@ export async function postConciergeTurn(input: {
   stateToken?: string | null;
   answer?: ConciergeProfilerAnswer;
   slatePick?: string;
+  skipQuestionId?: string;
 }) {
   const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", input);
   return {
     message: payload.message,
     question: payload.question ?? null,
     slate: payload.slate ?? null,
-    confidence: payload.confidence,
-    stateToken: payload.stateToken ?? null
+    stateToken: payload.stateToken ?? null,
+    meta: payload.meta ?? null
   };
 }
 
