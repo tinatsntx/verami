@@ -54,7 +54,7 @@ router.patch(
   '/onboarding/intake',
   authenticate,
   requireAuth,
-  requireState('VERIFIED_ONBOARDING', 'NEEDS_CHANGES'),
+  requireState('VERIFIED_ONBOARDING', 'NEEDS_CHANGES', 'PENDING_REVIEW', 'ACTIVE'),
   async (req, res, next) => {
     try {
       const { payload } = intakeSchema.parse(req.body);
@@ -98,7 +98,7 @@ router.post(
   '/onboarding/submit',
   authenticate,
   requireAuth,
-  requireState('VERIFIED_ONBOARDING', 'NEEDS_CHANGES'),
+  requireState('VERIFIED_ONBOARDING', 'NEEDS_CHANGES', 'PENDING_REVIEW', 'ACTIVE'),
   async (req, res, next) => {
     try {
       const userId = req.user!.id;

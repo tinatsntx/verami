@@ -18,7 +18,11 @@ export const computeNextStep = (state: User['state']): NextStep => {
 };
 
 export const computeFeatureFlags = (state: User['state']): FeatureFlags => ({
-  canAccessIntake: state === 'VERIFIED_ONBOARDING' || state === 'NEEDS_CHANGES',
+  canAccessIntake:
+    state === 'VERIFIED_ONBOARDING' ||
+    state === 'NEEDS_CHANGES' ||
+    state === 'PENDING_REVIEW' ||
+    state === 'ACTIVE',
   canUseMessaging: state === 'ACTIVE',
   canSeeDiscovery: state === 'ACTIVE',
   profileStatus: state
