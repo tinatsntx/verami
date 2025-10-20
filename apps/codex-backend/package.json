@@ -5,6 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "prebuild": "npm --prefix ../../packages/conversational-profiler run build",
     "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",

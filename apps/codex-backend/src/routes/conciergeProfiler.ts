@@ -34,7 +34,7 @@ const SHOULD_SEED_FALLBACK = NODE_ENV !== 'production';
 type QuestionDefinition = (typeof questionBank)[number];
 
 const questionMap = new Map<string, QuestionDefinition>(
-  questionBank.map((question) => [question.id, question] as const)
+  questionBank.map((question: QuestionDefinition) => [question.id, question] as const)
 );
 
 const index = new InMemoryTwoTowerIndex();
@@ -236,7 +236,9 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
 
     if (!proposal.question && !proposal.slate && !flowClosed) {
       if (confidence < CONFIDENCE_TARGET && redundancyRate < 0.4) {
-        const fallbackQuestion = questionBank.find((question) => !askedIds.includes(question.id));
+        const fallbackQuestion = questionBank.find(
+          (question: QuestionDefinition) => !askedIds.includes(question.id)
+        );
         if (fallbackQuestion) {
           proposal.question = fallbackQuestion;
         }
