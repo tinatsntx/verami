@@ -13,6 +13,7 @@ import notificationsRouter from './routes/notifications';
 import adminRouter from './routes/admin';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
+import { conciergeProfilerRouter } from './routes/conciergeProfiler';
 
 export const createApp = () => {
   const app = express();
@@ -29,6 +30,11 @@ export const createApp = () => {
     res.json({ status: 'ok', environment: env.NODE_ENV });
   });
 
+  app.get('/v1/csrf-token', (_req, res) => {
+    res.json({ ok: true, csrfEnabled: false, csrfToken: null });
+  });
+
+  app.use('/v1/concierge/profiler', conciergeProfilerRouter);
   app.use('/auth', authRouter);
   app.use(onboardingRouter);
   app.use(matchesRouter);
