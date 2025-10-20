@@ -31,7 +31,11 @@ const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 const SHOULD_SEED_FALLBACK = NODE_ENV !== 'production';
 
-const questionMap = new Map(questionBank.map((question) => [question.id, question]));
+type QuestionDefinition = (typeof questionBank)[number];
+
+const questionMap = new Map<string, QuestionDefinition>(
+  questionBank.map((question) => [question.id, question] as const)
+);
 
 const index = new InMemoryTwoTowerIndex();
 const candidateRegistry = new Map<string, Candidate>();
@@ -383,7 +387,7 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
     if (question.cards && question.cards.length) {
       return { ...base, cards: question.cards };
     }
-    const preview = index.query(state.latentVector, 3).map((candidate) => ({
+    const preview = index.query(state.latentVector, 3).map((candidate: Candidate) => ({
       id: candidate.id,
       displayName: candidate.displayName,
       summary: candidate.summary,
@@ -412,7 +416,6 @@ function generateEmbedding(id: string): number[] {
 }
 
 type RawAnswer = z.infer<typeof answerSchema>;
-type QuestionDefinition = (typeof questionBank)[number];
 
 function buildAnswerPayload(raw: RawAnswer): Answer | null {
   const question = questionMap.get(raw.id);
