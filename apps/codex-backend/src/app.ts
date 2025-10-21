@@ -31,11 +31,9 @@ export const createApp = () => {
     res.json({ status: 'ok', environment: env.NODE_ENV });
   });
 
-  app.get('/v1/csrf-token', (_req, res) => {
-    res.json({ ok: true, csrfEnabled: false, csrfToken: null });
-  });
-
   app.use('/v1/concierge/profiler', conciergeProfilerRouter);
+
+  app.use('/v1/csrf-token', createLegacyProxyRouter());
   app.use('/v1/concierge', createLegacyProxyRouter());
   app.use('/v1/calendar', createLegacyProxyRouter());
   app.use('/auth', authRouter);
