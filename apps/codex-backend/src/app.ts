@@ -14,6 +14,8 @@ import adminRouter from './routes/admin';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
 import { conciergeProfilerRouter } from './routes/conciergeProfiler';
+import { createConciergeRouter } from './routes/concierge';
+import { calendarRouter } from './routes/calendar';
 import { createLegacyProxyRouter } from './routes/legacyProxy';
 
 export const createApp = () => {
@@ -32,10 +34,10 @@ export const createApp = () => {
   });
 
   app.use('/v1/concierge/profiler', conciergeProfilerRouter);
+  app.use('/v1/concierge', createConciergeRouter());
+  app.use('/v1/calendar', calendarRouter);
 
-  app.use('/v1/csrf-token', createLegacyProxyRouter());
-  app.use('/v1/concierge', createLegacyProxyRouter());
-  app.use('/v1/calendar', createLegacyProxyRouter());
+  app.get('/v1/csrf-token', (_req, res) => res.json({ ok: true, csrfEnabled: false, csrfToken: null }));
   app.use('/auth', authRouter);
   app.use(onboardingRouter);
   app.use(matchesRouter);
