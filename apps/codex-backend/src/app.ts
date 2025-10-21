@@ -14,6 +14,7 @@ import adminRouter from './routes/admin';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
 import { conciergeProfilerRouter } from './routes/conciergeProfiler';
+import { createLegacyProxyRouter } from './routes/legacyProxy';
 
 export const createApp = () => {
   const app = express();
@@ -35,6 +36,8 @@ export const createApp = () => {
   });
 
   app.use('/v1/concierge/profiler', conciergeProfilerRouter);
+  app.use('/v1/concierge', createLegacyProxyRouter());
+  app.use('/v1/calendar', createLegacyProxyRouter());
   app.use('/auth', authRouter);
   app.use(onboardingRouter);
   app.use(matchesRouter);
