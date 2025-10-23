@@ -218,7 +218,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       typeof proposal.meta?.confidence === 'number' ? proposal.meta.confidence : proposal.meta?.confidence ?? 0;
     const askedIds = appliedState.askedQuestions;
     const redundancyRate = computeRedundancyRate(askedIds);
-    const flowClosed = Boolean(proposal.meta?.flowClosed);
+    let flowClosed = Boolean(proposal.meta?.flowClosed);
     const stopReason = readStopReason(proposal.meta);
 
     if (DEBUG_ENABLED) {
@@ -236,12 +236,26 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
 
     if (!proposal.question && !proposal.slate && !flowClosed) {
       if (confidence < CONFIDENCE_TARGET && redundancyRate < 0.4) {
-        const fallbackQuestion = questionBank.find(
-          (question: QuestionDefinition) => !askedIds.includes(question.id)
-        );
+        const fallbackQuestion =
+          questionBank.find((question: QuestionDefinition) => !askedIds.includes(question.id)) ?? questionBank[0];
         if (fallbackQuestion) {
           proposal.question = fallbackQuestion;
         }
+      }
+    }
+
+    if (!proposal.question && !proposal.slate && !flowClosed) {
+      flowClosed = askedIds.length > 0;
+    }
+
+    if (!proposal.message) {
+      if (!proposal.question && flowClosed) {
+        proposal.message =
+          confidence >= CONFIDENCE_TARGET
+            ? 'We have what we need for now. Add more detail above if you would like me to dig deeper.'
+            : 'Share a bit more detail above and I will ask the next high-impact follow-up.';
+      } else if (!proposal.question) {
+        proposal.message = 'Let me process this for a moment…';
       }
     }
 
