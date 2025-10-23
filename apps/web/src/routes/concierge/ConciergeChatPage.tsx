@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import {
   completeConciergeIntake,
@@ -1086,6 +1087,7 @@ export function ConciergeChatPage() {
   const [profilerCalibration, setProfilerCalibration] = useState<ProfilerCalibration | null>(null);
   const [profilerOverride, setProfilerOverride] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [searchParams] = useSearchParams();
   const [openersLoadingId, setOpenersLoadingId] = useState<string | null>(null);
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
@@ -1134,6 +1136,7 @@ export function ConciergeChatPage() {
   const preloadedEmailRef = useRef<string | null>(null);
   const plansEmailRef = useRef<string | null>(null);
   const emailEditedRef = useRef(false);
+  const autoLaunchAttemptedRef = useRef(false);
   const resetMatches = useCallback(() => {
     setSuggestions([]);
     setOpenersById({});
@@ -1221,6 +1224,11 @@ export function ConciergeChatPage() {
     }
     return wizardEmail;
   }, [emailInput, wizardEmail]);
+
+  const autoLaunchRequested = useMemo(() => {
+    const flag = (searchParams.get('autostart') ?? '').trim().toLowerCase();
+    return flag === '1' || flag === 'true' || flag === 'yes';
+  }, [searchParams]);
 
   useEffect(() => {
     persistConciergeEmail(activeEmail ?? null);
@@ -1708,9 +1716,9 @@ export function ConciergeChatPage() {
     copyToClipboard(lines, 'Suggestions copied.');
   };
 
-  const pushMessage = (role: ChatRole, text: string) => {
+  const pushMessage = useCallback((role: ChatRole, text: string) => {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
-  };
+  }, []);
 
 
   const resetQuickActionState = () => {
@@ -1898,14 +1906,15 @@ export function ConciergeChatPage() {
     }
   };
 
-  const begin = async () => {
+  const begin = useCallback(async () => {
     const email = activeEmail;
     if (!email) {
       setNotice('Add your email above so we can personalize the concierge and keep your progress saved.');
       setMatchesError(null);
       return;
     }
-    if (!name.trim()) {
+    const trimmedName = name.trim();
+    if (!trimmedName.length) {
       setError('Share your name so the concierge can greet you.');
       return;
     }
@@ -1930,13 +1939,13 @@ export function ConciergeChatPage() {
       const calibrationLines = profilerCalibration?.summaryLines ?? [];
       const limitedCalibrationLines = calibrationLines.slice(-8);
       const hasProfilerCalibration = limitedCalibrationLines.length > 0 && Boolean(profilerCalibration);
-      const calibrationSummary = hasProfilerCalibration
-        ? `Profiler calibration locked ${Math.round(
-            (profilerCalibration as ProfilerCalibration).confidence * 100
-          )}% confidence after ${(profilerCalibration as ProfilerCalibration).questionCount} question${
-            (profilerCalibration as ProfilerCalibration).questionCount === 1 ? '' : 's'
-          }:\n- ${limitedCalibrationLines.join('\n- ')}`
-        : undefined;
+      let calibrationSummary: string | undefined;
+      if (hasProfilerCalibration && profilerCalibration) {
+        const questionCount = profilerCalibration.questionCount;
+        const confidencePct = Math.round(profilerCalibration.confidence * 100);
+        const questionLabel = questionCount === 1 ? '' : 's';
+        calibrationSummary = `Profiler calibration locked ${confidencePct}% confidence after ${questionCount} question${questionLabel}:\n- ${limitedCalibrationLines.join('\n- ')}`;
+      }
       const summarySegments: string[] = [];
       if (intakeSummary) {
         summarySegments.push(intakeSummary);
@@ -1956,7 +1965,7 @@ export function ConciergeChatPage() {
         savedSnapshot,
         savedSnapshotUpdatedAt,
         savedIntakeSummary,
-      } = await startConciergeIntake(name.trim(), summaryForRequest, email, calibrationPayload);
+      } = await startConciergeIntake(trimmedName, summaryForRequest, email, calibrationPayload);
       setSessionId(newSessionId);
       setChatOpen(true);
       if (savedSnapshot) {
@@ -1983,7 +1992,49 @@ export function ConciergeChatPage() {
     } finally {
       setBusy(false);
     }
-  };
+  }, [
+    activeEmail,
+    name,
+    profilerCalibration,
+    profilerOverride,
+    resetQuickActionState,
+    resetMatches,
+    saveDraft,
+    intakeSummary,
+    storedSummary,
+    pushMessage,
+  ]);
+
+  useEffect(() => {
+    if (!autoLaunchRequested) {
+      return;
+    }
+    if (autoLaunchAttemptedRef.current) {
+      return;
+    }
+    if (sessionId || busy) {
+      return;
+    }
+    const email = activeEmail;
+    const trimmedName = name.trim();
+    if (!email || !trimmedName.length) {
+      return;
+    }
+    if (profilerCalibration && !profilerCalibration.ready && !profilerOverride) {
+      return;
+    }
+    autoLaunchAttemptedRef.current = true;
+    void begin();
+  }, [
+    autoLaunchRequested,
+    sessionId,
+    busy,
+    activeEmail,
+    name,
+    profilerCalibration,
+    profilerOverride,
+    begin,
+  ]);
 
   const send = async () => {
     if (!sessionId || !input.trim()) return;

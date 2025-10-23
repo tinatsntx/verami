@@ -22,7 +22,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
         Our concierge now takes over. The unified profiler above keeps capturing any high-signal gaps, or jump straight into concierge chat when you are ready.
       </p>
       <Link
-        to="/concierge"
+        to="/concierge?autostart=1"
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
         Launch concierge chat
