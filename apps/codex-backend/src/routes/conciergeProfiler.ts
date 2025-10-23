@@ -261,6 +261,17 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
 
     metrics.firstSlateTurn = metrics.firstSlateTurn ?? (proposal.slate ? metrics.turns + 1 : undefined);
 
+    if (DEBUG_ENABLED) {
+      console.info('[concierge-profiler] response payload preview', {
+        sessionId,
+        questionId: proposal.question?.id ?? null,
+        slateSize: proposal.slate?.length ?? 0,
+        confidence,
+        flowClosed,
+        stopReason
+      });
+    }
+
     const stateTokenNext = encodeState(appliedState);
     const responsePayload = {
       message: proposal.message ?? '',
@@ -449,3 +460,4 @@ function buildAnswerPayload(raw: RawAnswer): Answer | null {
       return null;
   }
 }
+
