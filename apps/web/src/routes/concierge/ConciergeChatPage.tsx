@@ -1103,6 +1103,7 @@ export function ConciergeChatPage() {
   const [plansError, setPlansError] = useState<string | null>(null);
   const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
   const [reminderBusyId, setReminderBusyId] = useState<string | null>(null);
+  const calibrationReminderSentRef = useRef(false);
 
   const handleCalibrationUpdate = useCallback((memo: ProfilerCalibrationMemo | null) => {
     if (!memo) {
@@ -2035,6 +2036,32 @@ export function ConciergeChatPage() {
     profilerOverride,
     begin,
   ]);
+
+  useEffect(() => {
+    if (!sessionId) {
+      calibrationReminderSentRef.current = false;
+      return;
+    }
+    if (!profilerCalibration || profilerCalibration.ready) {
+      calibrationReminderSentRef.current = false;
+      return;
+    }
+    if (calibrationReminderSentRef.current) {
+      return;
+    }
+    const confidencePct = Math.round(profilerCalibration.confidence * 100);
+    const questionsRemaining =
+      profilerCalibration.questionCount === 0
+        ? 'We have a few high-signal prompts waiting above.'
+        : `We've logged ${profilerCalibration.questionCount} prompt${
+            profilerCalibration.questionCount === 1 ? '' : 's'
+          } so far.`;
+    pushMessage(
+      'assistant',
+      `Let's keep building your concierge snapshot. Confidence is at ${confidencePct}%. ${questionsRemaining} Scroll up to the quick calibration section to answer or skip the remaining prompts, and I'll adapt the chat once we're done.`,
+    );
+    calibrationReminderSentRef.current = true;
+  }, [profilerCalibration, pushMessage, sessionId]);
 
   const send = async () => {
     if (!sessionId || !input.trim()) return;
