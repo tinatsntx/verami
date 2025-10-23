@@ -176,31 +176,97 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
-  const saveDraft = useCallback(async (payload: unknown) => {
-    setError(null);
-    try {
-      await saveIntakeDraft(payload);
-    } catch (err) {
-      if (err instanceof HttpError && err.response.status === 403) {
-        setError("Your account is not ready for editing yet.");
-      } else {
+  const saveDraft = useCallback(
+    async (payload: unknown) => {
+      const attempt = async () => {
+        setError(null);
+        await saveIntakeDraft(payload);
+      };
+
+      const handleHttpError = (httpError: HttpError) => {
+        if (httpError.response.status === 403) {
+          setError("Your account is not ready for editing yet.");
+          return;
+        }
+        if (httpError.response.status === 401) {
+          setError("Please sign in again before saving your intake.");
+          return;
+        }
         setError("Could not save your progress. Please retry.");
+      };
+
+      try {
+        await attempt();
+      } catch (err) {
+        if (err instanceof HttpError && err.response.status === 401) {
+          try {
+            await refresh();
+            await attempt();
+            return;
+          } catch (retryErr) {
+            if (retryErr instanceof HttpError) {
+              handleHttpError(retryErr);
+            } else {
+              setError("Could not save your progress. Please retry.");
+            }
+            throw retryErr;
+          }
+        }
+
+        if (err instanceof HttpError) {
+          handleHttpError(err);
+        } else {
+          setError("Could not save your progress. Please retry.");
+        }
+        throw err;
       }
-      throw err;
-    }
-  }, []);
+    },
+    [refresh],
+  );
 
   const submitDraft = useCallback(async () => {
-    setError(null);
-    try {
+    const attempt = async () => {
+      setError(null);
       const result = await submitIntakeDraft();
       await refresh();
       return result;
-    } catch (err) {
-      if (err instanceof HttpError && err.response.status === 400) {
+    };
+
+    const handleHttpError = (httpError: HttpError) => {
+      if (httpError.response.status === 400) {
         setError("Please complete all steps before submitting.");
-      } else if (err instanceof HttpError && err.response.status === 403) {
+        return;
+      }
+      if (httpError.response.status === 403) {
         setError("Your intake cannot be submitted in the current account state.");
+        return;
+      }
+      if (httpError.response.status === 401) {
+        setError("Please sign in again before submitting your intake.");
+        return;
+      }
+      setError("Submission failed. Please try again.");
+    };
+
+    try {
+      return await attempt();
+    } catch (err) {
+      if (err instanceof HttpError && err.response.status === 401) {
+        try {
+          await refresh();
+          return await attempt();
+        } catch (retryErr) {
+          if (retryErr instanceof HttpError) {
+            handleHttpError(retryErr);
+          } else {
+            setError("Submission failed. Please try again.");
+          }
+          throw retryErr;
+        }
+      }
+
+      if (err instanceof HttpError) {
+        handleHttpError(err);
       } else {
         setError("Submission failed. Please try again.");
       }
