@@ -1,4 +1,3 @@
-
 import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -82,7 +81,71 @@ function sanitizeIdentity(raw: SnapshotIdentity): SnapshotIdentity {
 }
 
 const DEFAULT_ASSISTANT_REPLY =
-  "Thanks for the update! I’ll keep this on the concierge radar. Share anything specific you’d like me to help with next, or let me know if you want date ideas, reminders, or to log new feedback.";
+  "Thanks for the update! I'll keep this on the concierge radar. Share anything specific you'd like me to help with next, or let me know if you want date ideas, reminders, or to log new feedback.";
+
+function extractFirstName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'there';
+  const parts = trimmed.split(/\s+/);
+  return parts[0] || 'there';
+}
+
+function summarizeBlock(text: string | undefined | null, limit = 220): string | null {
+  if (!text) return null;
+  const lines = text
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return null;
+  const primary = lines[0];
+  if (primary.length <= limit) {
+    return primary;
+  }
+  return `${primary.slice(0, Math.max(0, limit - 1)).trimEnd()}…`;
+}
+
+function buildOpeningReply({
+  name,
+  intakeSummary,
+  calibrationSummary,
+  calibrationHighlights
+}: {
+  name: string;
+  intakeSummary?: string | null;
+  calibrationSummary?: string | null;
+  calibrationHighlights?: string[] | null;
+}): string {
+  const firstName = extractFirstName(name);
+  const lines: string[] = [
+    `Hi ${firstName}! I'm your concierge, and I'll keep an eye on everything you've shared so we can move quickly when promising matches pop up.`
+  ];
+
+  const calibrationLine = summarizeBlock(calibrationSummary);
+  if (calibrationLine) {
+    lines.push(calibrationLine);
+  } else {
+    const intakeLine = summarizeBlock(intakeSummary);
+    if (intakeLine) {
+      lines.push(intakeLine);
+    }
+  }
+
+  if (calibrationHighlights?.length) {
+    const highlights = calibrationHighlights
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, 3);
+    if (highlights.length) {
+      lines.push(`Recent highlights: ${highlights.join('; ')}.`);
+    }
+  }
+
+  lines.push(
+    "Let me know what you'd like to tackle next — I can capture new preferences, surface intros, suggest date ideas, or set reminders."
+  );
+
+  return lines.join(' ');
+}
 
 export function createConciergeRouter(): Router {
   const router = Router();
@@ -94,18 +157,22 @@ export function createConciergeRouter(): Router {
       return;
     }
 
-    const { name, email } = parsed.data;
+    const { name, email, intakeSummary, calibrationSummary, calibrationHighlights } = parsed.data;
     const normalizedEmail = email?.trim().toLowerCase() || null;
     const sessionId = randomId();
+    const openingReply = buildOpeningReply({
+      name,
+      intakeSummary,
+      calibrationSummary,
+      calibrationHighlights
+    });
 
     sessions.set(sessionId, {
       id: sessionId,
       name: name.trim(),
       email: normalizedEmail,
       createdAt: Date.now(),
-      transcript: [
-        { role: 'assistant', text: DEFAULT_ASSISTANT_REPLY }
-      ]
+      transcript: [{ role: 'assistant', text: openingReply }]
     });
 
     const identity = normalizedEmail ? identitySnapshots.get(normalizedEmail) ?? null : null;
@@ -113,7 +180,7 @@ export function createConciergeRouter(): Router {
     res.json({
       ok: true,
       sessionId,
-      reply: DEFAULT_ASSISTANT_REPLY,
+      reply: openingReply,
       savedSnapshot: identity ? { identity } : null,
       savedUpdatedAt: null,
       savedIntakeSummary: null
@@ -140,13 +207,13 @@ export function createConciergeRouter(): Router {
     let reply: string;
     switch (directive) {
       case 'skip':
-        reply = "No worries, I’ll steer the conversation to a new topic.";
+        reply = "No worries, I'll steer the conversation to a new topic.";
         break;
       case 'refine':
-        reply = "Got it—I'll rephrase and ask in a different way.";
+        reply = "Got it — I'll rephrase and ask in a different way.";
         break;
       case 'date_idea':
-        reply = "Happy to brainstorm! Tell me what kind of vibe or area you’re thinking about.";
+        reply = "Happy to brainstorm! Tell me what kind of vibe or area you're thinking about.";
         break;
       default:
         reply = DEFAULT_ASSISTANT_REPLY;
