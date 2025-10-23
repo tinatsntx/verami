@@ -1722,10 +1722,10 @@ export function ConciergeChatPage() {
   }, []);
 
 
-  const resetQuickActionState = () => {
+  const resetQuickActionState = useCallback(() => {
     setQuickAction(null);
     setQuickContext('');
-  };
+  }, []);
 
   const buildDirectiveEcho = (directive: ConciergeDirective, contextValue: string) => {
     const guidance = contextValue.trim();
