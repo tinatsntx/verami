@@ -234,38 +234,38 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       });
     }
 
-    if (!proposal.question && !proposal.slate && !flowClosed) {
+    let nextQuestion: QuestionDefinition | null = proposal.question ?? null;
+    const nextSlate = proposal.slate ?? null;
+    let nextMessage = proposal.message ?? '';
+
+    if (!nextQuestion && (!nextSlate || nextSlate.length === 0) && !flowClosed) {
       if (confidence < CONFIDENCE_TARGET && redundancyRate < 0.4) {
-        const fallbackQuestion =
-          questionBank.find((question: QuestionDefinition) => !askedIds.includes(question.id)) ?? questionBank[0];
-        if (fallbackQuestion) {
-          proposal.question = fallbackQuestion;
-        }
+        nextQuestion =
+          questionBank.find((question: QuestionDefinition) => !askedIds.includes(question.id)) ?? questionBank[0] ?? null;
       }
     }
 
-    if (!proposal.question && !proposal.slate && !flowClosed) {
+    if (!nextQuestion && (!nextSlate || nextSlate.length === 0) && !flowClosed) {
       flowClosed = askedIds.length > 0;
     }
 
-    if (!proposal.message) {
-      if (!proposal.question && flowClosed) {
-        proposal.message =
+    if (!nextMessage) {
+      if (!nextQuestion && flowClosed) {
+        nextMessage =
           confidence >= CONFIDENCE_TARGET
             ? 'We have what we need for now. Add more detail above if you would like me to dig deeper.'
             : 'Share a bit more detail above and I will ask the next high-impact follow-up.';
-      } else if (!proposal.question) {
-        proposal.message = 'Let me process this for a moment…';
+      } else if (!nextQuestion) {
+        nextMessage = 'Let me process this for a moment...';
       }
     }
-
-    metrics.firstSlateTurn = metrics.firstSlateTurn ?? (proposal.slate ? metrics.turns + 1 : undefined);
+    metrics.firstSlateTurn = metrics.firstSlateTurn ?? (nextSlate ? metrics.turns + 1 : undefined);
 
     if (DEBUG_ENABLED) {
       console.info('[concierge-profiler] response payload preview', {
         sessionId,
-        questionId: proposal.question?.id ?? null,
-        slateSize: proposal.slate?.length ?? 0,
+        questionId: nextQuestion?.id ?? null,
+        slateSize: nextSlate?.length ?? 0,
         confidence,
         flowClosed,
         stopReason
@@ -274,9 +274,9 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
 
     const stateTokenNext = encodeState(appliedState);
     const responsePayload = {
-      message: proposal.message ?? '',
-      question: proposal.question ? serializeQuestion(proposal.question, appliedState) : null,
-      slate: proposal.slate ?? null,
+      message: nextMessage,
+      question: nextQuestion ? serializeQuestion(nextQuestion, appliedState) : null,
+      slate: nextSlate ?? null,
       stateToken: stateTokenNext,
       meta: {
         confidence,
@@ -309,7 +309,7 @@ function mapCandidate(candidate: {
   return {
     id: candidate.id,
     displayName: candidate.name,
-    summary: `${candidate.age} · ${candidate.distance_km} km away`,
+    summary: `${candidate.age} \\u00B7 ${candidate.distance_km} km away`,
     age: candidate.age,
     photoUrl: `https://dummyimage.com/240x320/eff1f5/1f2937&text=${encodeURIComponent(candidate.name)}`,
     distanceKm: candidate.distance_km,
@@ -460,4 +460,3 @@ function buildAnswerPayload(raw: RawAnswer): Answer | null {
       return null;
   }
 }
-
