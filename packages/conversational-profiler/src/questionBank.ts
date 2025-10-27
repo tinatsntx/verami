@@ -211,7 +211,7 @@ export const questionBank: Question[] = [
         "communication.weekly_checkins"
       ]),
     estimatedSeconds: BEST_WORST_SECONDS,
-    optional: true
+    optional: false
   },
   {
     id: "weekend_style_maxdiff",
@@ -266,7 +266,7 @@ export const questionBank: Question[] = [
     depends_on: [],
     when: (state) => needsAnyOf(state, ["lifestyle.chronotype"]),
     estimatedSeconds: SINGLE_SECONDS,
-    optional: true
+    optional: false
   },
   {
     id: "pets_policy",
@@ -288,7 +288,7 @@ export const questionBank: Question[] = [
     depends_on: [],
     when: (state) => needsAnyOf(state, ["pets.policy"]),
     estimatedSeconds: SINGLE_SECONDS,
-    optional: true
+    optional: false
   },
   {
     id: "travel_frequency",
@@ -348,7 +348,7 @@ export const questionBank: Question[] = [
     depends_on: [],
     when: (state) => needsAnyOf(state, ["values.depth", "values.playful", "values.growth", "values.community"]),
     estimatedSeconds: BEST_WORST_SECONDS,
-    optional: true
+    optional: false
   },
   {
     id: "triad_round_1",
