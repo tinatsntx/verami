@@ -25,7 +25,14 @@ export const questionBank: Question[] = [
         confidenceBoost: 0.9
       }
     ],
-    depends_on: [],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level"
+    ],
     when: (state) => !hasConfident(state, "hard.seeking"),
     dealbreaker: true,
     estimatedSeconds: SINGLE_SECONDS
@@ -69,7 +76,16 @@ export const questionBank: Question[] = [
         confidenceBoost: 0.75
       }
     ],
-    depends_on: [],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style"
+    ],
     when: (state) => !hasConfident(state, "hard.ageRange"),
     dealbreaker: true,
     estimatedSeconds: SINGLE_SECONDS
@@ -94,7 +110,16 @@ export const questionBank: Question[] = [
         confidenceBoost: 0.8
       }
     ],
-    depends_on: [],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style"
+    ],
     when: (state) => !hasConfident(state, "geo.max_distance_km"),
     dealbreaker: true,
     estimatedSeconds: SINGLE_SECONDS
@@ -117,7 +142,17 @@ export const questionBank: Question[] = [
         confidenceBoost: 0.7
       }
     ],
-    depends_on: [],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "travel_frequency"
+    ],
     when: (state) => !hasConfident(state, "dealbreakers.lifestyle.smoking"),
     dealbreaker: true,
     estimatedSeconds: SINGLE_SECONDS
@@ -202,7 +237,14 @@ export const questionBank: Question[] = [
       { feature: "communication.voice_notes", weight: 0.6 },
       { feature: "communication.weekly_checkins", weight: 0.55 }
     ],
-    depends_on: [],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level"
+    ],
     when: (state) =>
       needsAnyOf(state, [
         "communication.daily_texts",
@@ -210,13 +252,6 @@ export const questionBank: Question[] = [
         "communication.voice_notes",
         "communication.weekly_checkins"
       ]),
-    estimatedSeconds: BEST_WORST_SECONDS,
-    optional: false
-  },
-  {
-    id: "weekend_style_maxdiff",
-    kind: "bestworst",
-    text: "Pick the MOST and LEAST weekend vibe for you:",
     choices: ["Hiking/outdoors", "Art/museums", "Cooking at home", "Music/nightlife"],
     reveals: [
       { feature: "lifestyle.outdoorsy", weight: 0.7 },
@@ -242,16 +277,16 @@ export const questionBank: Question[] = [
         confidenceBoost: 0.65
       }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["social.energy"]),
-    estimatedSeconds: SINGLE_SECONDS
-  },
-  {
-    id: "chronotype",
-    kind: "single",
-    text: "What's your natural rhythm?",
-    choices: ["Early bird", "Flexible depending on the week", "Night owl"],
-    reveals: [
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style"
+    ],
       {
         feature: "lifestyle.chronotype",
         weight: 0.55,
