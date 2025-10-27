@@ -26,7 +26,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
   const disableActions = busy || isSubmitting;
   const isDealbreaker = Boolean(question.dealbreaker);
   const isOptional = !isDealbreaker && question.optional === true;
-  const optionalLabel = isDealbreaker ? "Dealbreaker" : isOptional ? "Optional" : "Required";
+  const optionalLabel = isDealbreaker ? "Key signal" : isOptional ? "Optional" : "Answered";
 
   const footerText =
     question.kind === "single"
