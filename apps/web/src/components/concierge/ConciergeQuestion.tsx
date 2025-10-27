@@ -13,6 +13,7 @@ type Props = {
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
+const KM_TO_MILES = 0.621371;
 
 export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
@@ -26,7 +27,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
   const disableActions = busy || isSubmitting;
   const isDealbreaker = Boolean(question.dealbreaker);
   const isOptional = !isDealbreaker && question.optional === true;
-  const optionalLabel = isDealbreaker ? "Key signal" : isOptional ? "Optional" : "Answered";
+  const optionalLabel = isDealbreaker ? "Key signal" : isOptional ? "Optional" : "Required";
 
   const footerText =
     question.kind === "single"
@@ -222,6 +223,20 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
       <div className="grid gap-4 sm:grid-cols-3">
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
+          const distanceKm = typeof card?.distanceKm === "number" ? card.distanceKm : null;
+          const extras = (card?.extras as Record<string, unknown> | undefined) ?? undefined;
+          const distanceMilesFromExtras =
+            typeof extras?.["distanceMiles"] === "number" ? (extras["distanceMiles"] as number) : null;
+          const distanceMiles =
+            distanceMilesFromExtras ?? (distanceKm !== null ? Math.max(1, Math.round(distanceKm * KM_TO_MILES)) : null);
+          const distanceLabel =
+            distanceMiles !== null && distanceKm !== null
+              ? `${distanceMiles} mi / ${Math.round(distanceKm)} km away`
+              : distanceMiles !== null
+              ? `${distanceMiles} mi away`
+              : distanceKm !== null
+              ? `${Math.round(distanceKm)} km away`
+              : null;
           return (
             <button
               key={choice}
@@ -247,7 +262,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
                 {card?.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   {typeof card?.age === "number" ? <span>{card.age}</span> : null}
-                  {typeof card?.distanceKm === "number" ? <span>{card.distanceKm} km away</span> : null}
+                  {distanceLabel ? <span>{distanceLabel}</span> : null}
                 </div>
               </div>
               {card?.photoUrl ? (

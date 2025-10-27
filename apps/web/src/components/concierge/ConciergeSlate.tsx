@@ -1,5 +1,7 @@
 import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
 
+const KM_TO_MILES = 0.621371;
+
 type Props = {
   cards: ConciergeProfilerSlateCard[];
   onSelect?(id: string): void;
@@ -26,10 +28,25 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
         {topCards.map((card) => {
           const isPending = pendingId === card.id;
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
-          const rawDistance = card.extras?.distanceKm;
-          const distanceKm = typeof rawDistance === "number" ? rawDistance : null;
+          const rawDistanceKm = card.extras?.distanceKm;
+          const rawDistanceMiles = card.extras?.distanceMiles;
+          const distanceKm = typeof rawDistanceKm === "number" ? rawDistanceKm : null;
+          const distanceMiles =
+            typeof rawDistanceMiles === "number"
+              ? rawDistanceMiles
+              : distanceKm !== null
+              ? Math.max(1, Math.round(distanceKm * KM_TO_MILES))
+              : null;
           const photoUrl = card.photoUrl;
           const age = typeof card.age === "number" ? card.age : null;
+          const distanceLabel =
+            distanceMiles !== null && distanceKm !== null
+              ? `${distanceMiles} mi / ${Math.round(distanceKm)} km away`
+              : distanceMiles !== null
+              ? `${distanceMiles} mi away`
+              : distanceKm !== null
+              ? `${Math.round(distanceKm)} km away`
+              : null;
 
           return (
             <button
@@ -68,7 +85,7 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
               {card.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                 {age !== null ? <span>{age}</span> : null}
-                {distanceKm !== null ? <span>{distanceKm} km away</span> : null}
+                {distanceLabel ? <span>{distanceLabel}</span> : null}
               </div>
               <span className="text-xs text-slate-400">Matched on your stated prefs</span>
             </button>

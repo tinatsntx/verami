@@ -30,6 +30,7 @@ const STABILITY_STREAK_THRESHOLD = 2;
 const MMR_POOL_FACTOR = 4;
 const MMR_LAMBDA = 0.3;
 const TRIAD_CHOICES = ["A", "B", "C"] as const;
+const KM_TO_MILES = 0.621371;
 
 export interface DialogueOptions {
   candidateSampleSize?: number;
@@ -71,12 +72,17 @@ export function proposeNextTurn(
 
   const decoratedQuestion = prepareTriadQuestion(nextQuestion, runtime.triadPool);
   const isTriad = decoratedQuestion?.kind === "triad";
+  const meetsConfidenceTarget = Boolean(decoratedQuestion) && !isDealbreaker && confidence >= CONFIDENCE_TARGET;
+  const triadEligible =
+    Boolean(decoratedQuestion) &&
+    isTriad &&
+    !meetsConfidenceTarget &&
+    (triadReady || questionIg >= MIN_IG_TO_ASK);
   const shouldAskQuestion =
     Boolean(decoratedQuestion) &&
     askedCount < MAX_QUESTIONS &&
-    (isDealbreaker || isTriad || confidence < CONFIDENCE_TARGET) &&
-    (isDealbreaker || questionIg >= MIN_IG_TO_ASK || (isTriad && triadReady)) &&
-    !stableEnough;
+    !stableEnough &&
+    (isDealbreaker || (!meetsConfidenceTarget && questionIg >= MIN_IG_TO_ASK) || triadEligible);
 
   if (shouldAskQuestion && decoratedQuestion) {
     return {
@@ -270,6 +276,10 @@ function collectExtras(candidate: Candidate): Record<string, unknown> | undefine
   const extras: Record<string, unknown> = {};
   if (typeof candidate.distanceKm === "number") {
     extras.distanceKm = candidate.distanceKm;
+    const miles = Math.round(candidate.distanceKm * KM_TO_MILES);
+    if (Number.isFinite(miles) && miles > 0) {
+      extras.distanceMiles = miles;
+    }
   }
   if (candidate.lifestyle?.smoking) {
     extras.smoking = candidate.lifestyle.smoking;
@@ -286,14 +296,16 @@ function estimateConfidence(state: ProfileState, scores: number[]): number {
   const prefConfidence =
     state.softPrefs.length === 0
       ? 0.2
-      : state.softPrefs.reduce((sum, item) => sum + item.confidence, 0) / (state.softPrefs.length * 1.4);
-  return clamp(0.15 + spread + prefConfidence, 0, 1);
+      : state.softPrefs.reduce((sum, item) => sum + item.confidence, 0) / (state.softPrefs.length * 1.25);
+  const coverageBonus = Math.min(state.askedQuestions.length * 0.02, 0.08);
+  return clamp(0.2 + spread * 1.1 + prefConfidence + coverageBonus, 0, 1);
 }
 
 function buildReflection(state: ProfileState, confidence: number): string {
   const fragments: string[] = [];
   if (typeof state.hardConstraints.maxDistanceKm === "number") {
-    fragments.push(`keeping intros within ~${state.hardConstraints.maxDistanceKm} km`);
+    const distance = formatDistanceSummary(state.hardConstraints.maxDistanceKm);
+    fragments.push(`keeping intros within ~${distance}`);
   }
   const smoking = readDealbreakerValue(state, "lifestyle.smoking");
   if (typeof smoking === "string") {
@@ -412,7 +424,7 @@ function buildSlateMessage(
 ): string {
   const constraints: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
-    constraints.push(`${state.hardConstraints.maxDistanceKm} km radius`);
+    constraints.push(`${formatDistanceSummary(state.hardConstraints.maxDistanceKm)} radius`);
   }
   if (state.hardConstraints.dealbreakers?.["lifestyle.smoking"] === "no") {
     constraints.push("non-smokers");
@@ -430,4 +442,14 @@ function buildSlateMessage(
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
+}
+
+function formatDistanceSummary(kilometers: number): string {
+  if (!Number.isFinite(kilometers) || kilometers <= 0) {
+    const safeKm = Math.max(0, Math.round(kilometers));
+    return `${safeKm} km`;
+  }
+  const miles = Math.max(1, Math.round(kilometers * KM_TO_MILES));
+  const roundedKm = Math.max(1, Math.round(kilometers));
+  return `${miles} mi (${roundedKm} km)`;
 }

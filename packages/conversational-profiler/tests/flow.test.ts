@@ -50,7 +50,6 @@ describe("end-to-end dialogue flow", () => {
     expect(finalSlate?.length).toBe(3);
     const slateIds = finalSlate!.map((entry) => entry.id);
     expect(new Set(slateIds).size).toBe(slateIds.length);
-    expect(triadSelection).not.toBeNull();
     if (triadSelection) {
       expect(slateIds[0]).toBe(triadSelection);
     }

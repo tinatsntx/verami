@@ -20,6 +20,8 @@ import type { IntakeDraft } from "../../../schemas/intake";
 import { ConciergeQuestion } from "../../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
 
+const KM_TO_MILES = 0.621371;
+
 type TurnState = {
   message: string;
   question: ConciergeProfilerQuestion | null;
@@ -41,6 +43,7 @@ type SlateSelectionSummary = {
   displayName: string;
   summary?: string;
   distanceKm?: number | null;
+  distanceMi?: number | null;
   age?: number | null;
 };
 
@@ -557,12 +560,20 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     if (card) {
       setSlateSelections((prev) => {
         const filtered = prev.filter((entry) => entry.id !== card.id);
+        const distanceKm =
+          typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined;
+        const distanceMi =
+          typeof card.extras?.distanceMiles === "number"
+            ? (card.extras.distanceMiles as number)
+            : distanceKm != null
+            ? Math.max(1, Math.round(distanceKm * KM_TO_MILES))
+            : undefined;
         const nextEntry: SlateSelectionSummary = {
           id: card.id,
           displayName: card.displayName,
           summary: card.summary,
-          distanceKm:
-            typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined,
+          distanceKm,
+          distanceMi,
           age: typeof card.age === "number" ? card.age : null
         };
         const next = [...filtered, nextEntry];
@@ -645,8 +656,19 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           if (typeof entry.age === "number") {
             attributes.push(`${entry.age}`);
           }
-          if (typeof entry.distanceKm === "number") {
-            attributes.push(`${entry.distanceKm} km away`);
+          const km = typeof entry.distanceKm === "number" ? entry.distanceKm : null;
+          const miles =
+            typeof entry.distanceMi === "number"
+              ? entry.distanceMi
+              : km !== null
+              ? Math.max(1, Math.round(km * KM_TO_MILES))
+              : null;
+          if (miles !== null && km !== null) {
+            attributes.push(`${miles} mi / ${Math.round(km)} km away`);
+          } else if (miles !== null) {
+            attributes.push(`${miles} mi away`);
+          } else if (km !== null) {
+            attributes.push(`${Math.round(km)} km away`);
           }
           const attributeText = attributes.length ? ` (${attributes.join(", ")})` : "";
           const summary = entry.summary ? ` - ${entry.summary}` : "";
