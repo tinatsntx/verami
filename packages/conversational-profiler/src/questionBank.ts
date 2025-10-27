@@ -93,18 +93,24 @@ export const questionBank: Question[] = [
   {
     id: "dealbreaker_distance",
     kind: "single",
-    text: "How far is comfortable for you to date?",
-    choices: ["<=5 km", "<=15 km", "<=25 km", "<=50 km", "Any distance"],
+    text: "What's the furthest you're open to meeting someone from?",
+    choices: [
+      "Within 3 miles (5 km)",
+      "Within 10 miles (16 km)",
+      "Within 20 miles (32 km)",
+      "Within 35 miles (56 km)",
+      "I'm flexible on distance"
+    ],
     reveals: [
       {
         feature: "geo.max_distance_km",
         weight: 0,
         valueMap: {
-          "<=5 km": 5,
-          "<=15 km": 15,
-          "<=25 km": 25,
-          "<=50 km": 50,
-          "Any distance": 120
+          "Within 3 miles (5 km)": 5,
+          "Within 10 miles (16 km)": 16,
+          "Within 20 miles (32 km)": 32,
+          "Within 35 miles (56 km)": 56,
+          "I'm flexible on distance": 120
         },
         kind: "hard",
         confidenceBoost: 0.8

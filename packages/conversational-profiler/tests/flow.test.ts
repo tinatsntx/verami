@@ -75,7 +75,7 @@ function respond(question: Question): Answer {
 function pickSingleChoice(question: Question): string {
   switch (question.id) {
     case "dealbreaker_distance":
-      return "<=25 km";
+      return "Within 20 miles (32 km)";
     case "dealbreaker_smoking":
       return "Matches must be non-smokers";
     case "dealbreaker_children":
