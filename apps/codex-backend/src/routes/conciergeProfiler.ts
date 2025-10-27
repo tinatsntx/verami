@@ -29,7 +29,7 @@ const PROFILER_ENABLED = process.env.PROFILER_ENABLED !== 'false';
 const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? 'dev-only-insecure';
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
-const SHOULD_SEED_FALLBACK = NODE_ENV !== 'production';
+const SHOULD_SEED_FALLBACK = process.env.PROFILER_SEED_FALLBACK !== '0';
 
 type QuestionDefinition = (typeof questionBank)[number];
 
@@ -73,14 +73,24 @@ function registerCandidate(candidate: Candidate) {
   index.addProfile(candidate);
 }
 
-if (SHOULD_SEED_FALLBACK) {
+let fallbackSeeded = false;
+
+function seedFallbackCandidates(reason: string) {
+  if (fallbackSeeded || !SHOULD_SEED_FALLBACK) {
+    return;
+  }
   LEGACY_CANDIDATES.forEach((candidate, order) => {
     const mapped = mapCandidate(candidate);
     registerCandidate(mapped);
   });
-  console.info('[concierge-profiler] seeded in-memory candidate index:', candidateRegistry.size);
+  fallbackSeeded = true;
+  console.info('[concierge-profiler] seeded in-memory candidate index:', candidateRegistry.size, `(reason: ${reason})`);
+}
+
+if (SHOULD_SEED_FALLBACK) {
+  seedFallbackCandidates('startup');
 } else {
-  console.info('[concierge-profiler] waiting for external candidate source in production mode');
+  console.info('[concierge-profiler] waiting for external candidate source');
 }
 
 const answerSchema = z.discriminatedUnion('kind', [
@@ -130,6 +140,10 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
     }
 
     const { sessionId, formData, stateToken, answer, slatePick, skipQuestionId } = parsed.data;
+
+    if (!candidateRegistry.size && SHOULD_SEED_FALLBACK) {
+      seedFallbackCandidates('runtime');
+    }
     const metrics = ensureSessionMetrics(sessionId);
 
     if (typeof sessionId !== 'string' || sessionId.trim().length === 0) {
