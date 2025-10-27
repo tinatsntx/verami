@@ -219,23 +219,8 @@ export const questionBank: Question[] = [
           "Prefer a steady build": "steady",
           "Start slow and deliberate": "slow"
         },
-        confidenceBoost: 0.65
+        confidenceBoost: 0.75
       }
-    ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["relationship.pace"]),
-    estimatedSeconds: SINGLE_SECONDS
-  },
-  {
-    id: "communication_style",
-    kind: "bestworst",
-    text: "Pick the MOST and LEAST 'you' for staying connected:",
-    choices: ["Daily texts", "Quick calls", "Voice notes", "See each other weekly"],
-    reveals: [
-      { feature: "communication.daily_texts", weight: 0.65 },
-      { feature: "communication.calls", weight: 0.6 },
-      { feature: "communication.voice_notes", weight: 0.6 },
-      { feature: "communication.weekly_checkins", weight: 0.55 }
     ],
     depends_on: [
       "dealbreaker_orientation",
@@ -245,37 +230,49 @@ export const questionBank: Question[] = [
       "dealbreaker_children",
       "intent_level"
     ],
+    when: (state) => needsAnyOf(state, ["relationship.pace"], 0.5),
+    estimatedSeconds: SINGLE_SECONDS
+  },
+  {
+    id: "communication_style",
+    kind: "bestworst",
+    text: "Pick the MOST and LEAST 'you' for staying connected:",
+    choices: ["Daily texts", "Quick calls", "Voice notes", "See each other weekly"],
+    reveals: [
+      { feature: "communication.daily_texts", weight: 0.65, confidenceBoost: 0.8 },
+      { feature: "communication.calls", weight: 0.6, confidenceBoost: 0.75 },
+      { feature: "communication.voice_notes", weight: 0.6, confidenceBoost: 0.75 },
+      { feature: "communication.weekly_checkins", weight: 0.55, confidenceBoost: 0.75 }
+    ],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace"
+    ],
     when: (state) =>
       needsAnyOf(state, [
         "communication.daily_texts",
         "communication.calls",
         "communication.voice_notes",
         "communication.weekly_checkins"
-      ]),
-    choices: ["Hiking/outdoors", "Art/museums", "Cooking at home", "Music/nightlife"],
-    reveals: [
-      { feature: "lifestyle.outdoorsy", weight: 0.7 },
-      { feature: "lifestyle.culture", weight: 0.65 },
-      { feature: "lifestyle.homebody", weight: 0.65 },
-      { feature: "lifestyle.nightlife", weight: 0.7 }
-    ],
-    depends_on: [],
-    when: (state) =>
-      needsAnyOf(state, ["lifestyle.outdoorsy", "lifestyle.culture", "lifestyle.homebody", "lifestyle.nightlife"]),
-    estimatedSeconds: BEST_WORST_SECONDS
+      ], 0.65),
+    estimatedSeconds: BEST_WORST_SECONDS,
+    optional: false
   },
   {
-    id: "social_energy",
-    kind: "single",
-    text: "Where do you sit on the social energy spectrum?",
-    choices: ["Introverted", "Ambivert", "Extroverted"],
+    id: "weekend_style_maxdiff",
+    kind: "bestworst",
+    text: "Pick the MOST and LEAST weekend vibe for you:",
+    choices: ["Hiking/outdoors", "Art/museums", "Cooking at home", "Music/nightlife"],
     reveals: [
-      {
-        feature: "social.energy",
-        weight: 0.6,
-        valueMap: { Introverted: "introvert", Ambivert: "ambivert", Extroverted: "extrovert" },
-        confidenceBoost: 0.65
-      }
+      { feature: "lifestyle.outdoorsy", weight: 0.7, confidenceBoost: 0.75 },
+      { feature: "lifestyle.culture", weight: 0.65, confidenceBoost: 0.75 },
+      { feature: "lifestyle.homebody", weight: 0.65, confidenceBoost: 0.75 },
+      { feature: "lifestyle.nightlife", weight: 0.7, confidenceBoost: 0.75 }
     ],
     depends_on: [
       "dealbreaker_orientation",
@@ -287,6 +284,45 @@ export const questionBank: Question[] = [
       "relationship_pace",
       "communication_style"
     ],
+    when: (state) =>
+      needsAnyOf(state, ["lifestyle.outdoorsy", "lifestyle.culture", "lifestyle.homebody", "lifestyle.nightlife"], 0.65),
+    estimatedSeconds: BEST_WORST_SECONDS,
+    optional: false
+  },
+  {
+    id: "social_energy",
+    kind: "single",
+    text: "Where do you sit on the social energy spectrum?",
+    choices: ["Introverted", "Ambivert", "Extroverted"],
+    reveals: [
+      {
+        feature: "social.energy",
+        weight: 0.6,
+        valueMap: { Introverted: "introvert", Ambivert: "ambivert", Extroverted: "extrovert" },
+        confidenceBoost: 0.8
+      }
+    ],
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff"
+    ],
+    when: (state) => needsAnyOf(state, ["social.energy"], 0.7),
+    estimatedSeconds: SINGLE_SECONDS,
+    optional: false
+  },
+  {
+    id: "chronotype",
+    kind: "single",
+    text: "What's your natural rhythm?",
+    choices: ["Early bird", "Flexible depending on the week", "Night owl"],
+    reveals: [
       {
         feature: "lifestyle.chronotype",
         weight: 0.55,
@@ -295,11 +331,22 @@ export const questionBank: Question[] = [
           "Flexible depending on the week": "flexible",
           "Night owl": "evening"
         },
-        confidenceBoost: 0.6
+        confidenceBoost: 0.75
       }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["lifestyle.chronotype"]),
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff",
+      "social_energy"
+    ],
+    when: (state) => needsAnyOf(state, ["lifestyle.chronotype"], 0.7),
     estimatedSeconds: SINGLE_SECONDS,
     optional: false
   },
@@ -317,11 +364,23 @@ export const questionBank: Question[] = [
           "Open either way": "open",
           "Prefer no pets at home": "no_pets"
         },
-        confidenceBoost: 0.6
+        confidenceBoost: 0.75
       }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["pets.policy"]),
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff",
+      "social_energy",
+      "chronotype"
+    ],
+    when: (state) => needsAnyOf(state, ["pets.policy"], 0.7),
     estimatedSeconds: SINGLE_SECONDS,
     optional: false
   },
@@ -340,12 +399,26 @@ export const questionBank: Question[] = [
           "Once a year": "yearly",
           "Prefer staying local": "local"
         },
-        confidenceBoost: 0.6
+        confidenceBoost: 0.75
       }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["lifestyle.travel_frequency"]),
-    estimatedSeconds: SINGLE_SECONDS
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff",
+      "social_energy",
+      "chronotype",
+      "pets_policy"
+    ],
+    when: (state) => needsAnyOf(state, ["lifestyle.travel_frequency"], 0.7),
+    estimatedSeconds: SINGLE_SECONDS,
+    optional: false
   },
   {
     id: "fitness_rhythm",
@@ -362,12 +435,27 @@ export const questionBank: Question[] = [
           "When inspiration hits": "ad hoc",
           "Not a focus currently": "not_focus"
         },
-        confidenceBoost: 0.55
+        confidenceBoost: 0.7
       }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["lifestyle.fitness_rhythm"]),
-    estimatedSeconds: SINGLE_SECONDS
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff",
+      "social_energy",
+      "chronotype",
+      "pets_policy",
+      "travel_frequency"
+    ],
+    when: (state) => needsAnyOf(state, ["lifestyle.fitness_rhythm"], 0.7),
+    estimatedSeconds: SINGLE_SECONDS,
+    optional: false
   },
   {
     id: "values_optional",
@@ -375,13 +463,29 @@ export const questionBank: Question[] = [
     text: "Spot the MOST and LEAST true values for you:",
     choices: ["Depth & vulnerability", "Humour & play", "Growth mindset", "Community oriented"],
     reveals: [
-      { feature: "values.depth", weight: 0.6 },
-      { feature: "values.playful", weight: 0.55 },
-      { feature: "values.growth", weight: 0.65 },
-      { feature: "values.community", weight: 0.6 }
+      { feature: "values.depth", weight: 0.6, confidenceBoost: 0.7 },
+      { feature: "values.playful", weight: 0.55, confidenceBoost: 0.7 },
+      { feature: "values.growth", weight: 0.65, confidenceBoost: 0.7 },
+      { feature: "values.community", weight: 0.6, confidenceBoost: 0.7 }
     ],
-    depends_on: [],
-    when: (state) => needsAnyOf(state, ["values.depth", "values.playful", "values.growth", "values.community"]),
+    depends_on: [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style",
+      "weekend_style_maxdiff",
+      "social_energy",
+      "chronotype",
+      "pets_policy",
+      "travel_frequency",
+      "fitness_rhythm"
+    ],
+    when: (state) =>
+      needsAnyOf(state, ["values.depth", "values.playful", "values.growth", "values.community"], 0.65),
     estimatedSeconds: BEST_WORST_SECONDS,
     optional: false
   },

@@ -1,6 +1,6 @@
 import {
   applyAnswer,
-  expectedInformationGain,
+  hasConfident,
   initFromForm,
   mmrDiversify,
   questionBank,
@@ -26,14 +26,68 @@ describe("conversational profiler core primitives", () => {
     expect(next?.id).not.toBe("dealbreaker_smoking");
   });
 
-  it("applies best/worst answers to soft preferences and reduces information gain", () => {
+  it("applies best/worst answers to soft preferences and marks features as confident", () => {
     let state = initFromForm({});
-    const baseline = expectedInformationGain(state, weekendQuestion, [0.7, 0.5, 0.3]);
     state = applyAnswer(state, { question: weekendQuestion, best: "Hiking/outdoors", worst: "Music/nightlife" });
-    const followUp = expectedInformationGain(state, weekendQuestion, [0.7, 0.5, 0.3]);
-    expect(Math.abs(followUp)).toBeLessThan(Math.abs(baseline));
     const outdoorsPref = state.softPrefs.find((pref) => pref.feature === "lifestyle.outdoorsy");
+    const nightlifePref = state.softPrefs.find((pref) => pref.feature === "lifestyle.nightlife");
     expect(outdoorsPref?.weight).toBeGreaterThan(0);
+    expect(outdoorsPref?.confidence).toBeGreaterThanOrEqual(0.7);
+    expect(nightlifePref?.weight).toBeLessThan(0);
+    expect(nightlifePref?.confidence).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("ladders calibration questions without repeating answered prompts", () => {
+    let state = initFromForm({});
+    state.askedQuestions = [
+      "dealbreaker_orientation",
+      "dealbreaker_age_range",
+      "dealbreaker_distance",
+      "dealbreaker_smoking",
+      "dealbreaker_children",
+      "intent_level",
+      "relationship_pace",
+      "communication_style"
+    ];
+
+    const weekend = findQuestion("weekend_style_maxdiff");
+    expect(weekend.depends_on).toEqual(
+      expect.arrayContaining([
+        "dealbreaker_orientation",
+        "dealbreaker_age_range",
+        "dealbreaker_distance",
+        "dealbreaker_smoking",
+        "dealbreaker_children",
+        "intent_level",
+        "relationship_pace",
+        "communication_style"
+      ])
+    );
+    expect(weekend.when(state)).toBe(true);
+    state = applyAnswer(state, {
+      question: weekend,
+      best: weekend.choices[0],
+      worst: weekend.choices[weekend.choices.length - 1]
+    });
+    expect(hasConfident(state, "lifestyle.outdoorsy", 0.7)).toBe(true);
+    expect(hasConfident(state, "lifestyle.nightlife", 0.7)).toBe(true);
+
+    const social = findQuestion("social_energy");
+    expect(social.depends_on).toEqual(expect.arrayContaining(["weekend_style_maxdiff"]));
+    expect(social.when(state)).toBe(true);
+    state = applyAnswer(state, { question: social, choice: social.choices[1] });
+    expect(social.when(state)).toBe(false);
+
+    const chronotype = findQuestion("chronotype");
+    expect(chronotype.depends_on).toEqual(expect.arrayContaining(["social_energy"]));
+    expect(chronotype.when(state)).toBe(true);
+    state = applyAnswer(state, { question: chronotype, choice: chronotype.choices[1] });
+    expect(chronotype.when(state)).toBe(false);
+
+    const socialPref = state.softPrefs.find((pref) => pref.feature === "social.energy");
+    expect(socialPref?.confidence).toBeGreaterThanOrEqual(0.7);
+    const chronotypePref = state.softPrefs.find((pref) => pref.feature === "lifestyle.chronotype");
+    expect(chronotypePref?.confidence).toBeGreaterThanOrEqual(0.7);
   });
 
   it("normalises intake into canonical slots", () => {
