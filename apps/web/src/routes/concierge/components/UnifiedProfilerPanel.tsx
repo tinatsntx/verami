@@ -388,7 +388,6 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       const nextConfidence = Math.max(confidencePeakRef.current, responseConfidence);
       confidencePeakRef.current = nextConfidence;
       setDisplayConfidence(nextConfidence);
-      setStateToken(token);
       const nextTurn: TurnState = {
         message: response.message,
         question: response.question ?? null,
@@ -397,10 +396,29 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         confidence: responseConfidence
       };
       setTurn(nextTurn);
-      setFlowComplete(
+      const stopReason = response.meta?.stopReason as string | undefined;
+      const forcedStopReasons = new Set([
+        "confidence_target_met",
+        "confidence_target_met_low_slate",
+        "question_limit_reached",
+        "question_bank_exhausted",
+        "low_information_gain"
+      ]);
+      const forcedFlowClosed = stopReason ? forcedStopReasons.has(stopReason) : false;
+      const derivedFlowClosed =
+        forcedFlowClosed ||
         (response.meta?.flowClosed ?? false) ||
-          (!nextTurn.question && (!nextTurn.slate || nextTurn.slate.length === 0) && nextConfidence >= 0.6)
-      );
+        (!nextTurn.question && (!nextTurn.slate || nextTurn.slate.length === 0) && nextConfidence >= 0.6);
+
+      if (forcedFlowClosed) {
+        nextTurn.meta = {
+          ...(nextTurn.meta ?? {}),
+          flowClosed: true,
+          stopReason
+        };
+      }
+
+      setFlowComplete(derivedFlowClosed);
 
       if (nextTurn.question) {
         safeAnalytics("profiler_view", {
@@ -417,15 +435,21 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         });
       }
 
-      if (token) {
-        saveStoredProfilerState({
-          sessionId,
-          seedSignature,
-          stateToken: token,
-          confidence: nextConfidence
-        });
-      } else {
+      if (derivedFlowClosed) {
+        setStateToken(null);
         clearStoredProfilerState();
+      } else {
+        setStateToken(token);
+        if (token) {
+          saveStoredProfilerState({
+            sessionId,
+            seedSignature,
+            stateToken: token,
+            confidence: nextConfidence
+          });
+        } else {
+          clearStoredProfilerState();
+        }
       }
     } catch (err) {
       if (err instanceof Error) {
@@ -725,6 +749,32 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     </div>
   );
 
+  const topSlateScorePercent = useMemo(() => {
+    if (!turn?.slate?.length) return 0;
+    const topScore = turn.slate.reduce((max, entry) => (typeof entry.score === "number" && entry.score > max ? entry.score : max), 0);
+    return Math.round(Math.max(0, Math.min(1, topScore)) * 100);
+  }, [turn?.slate]);
+
+  const finalStopReasonMessage = useMemo(() => {
+    if (!flowComplete) return null;
+    const reason = turn?.meta?.stopReason as string | undefined;
+    if (!reason) return null;
+    switch (reason) {
+      case "confidence_target_met":
+        return "We’ve captured enough signal to move forward. Head to Review & Consent to submit, then hop into the concierge chat for next steps.";
+      case "confidence_target_met_low_slate":
+        return `Confidence is locked, but the best intro is around ${topSlateScorePercent}% reciprocity. Pick the closest vibe or adjust distance/dealbreakers before you submit.`;
+      case "low_information_gain":
+        return "Further questions won’t change the slate. Lock in your favorite match below or tweak preferences for a fresh pass.";
+      case "question_limit_reached":
+        return "That’s the full calibration set. Review the slate and finish your intake whenever you’re ready.";
+      case "question_bank_exhausted":
+        return "We’ve asked every high-signal question for now. Submit to hand off to the concierge, or adjust your filters for more variety.";
+      default:
+        return null;
+    }
+  }, [flowComplete, topSlateScorePercent, turn?.meta?.stopReason]);
+
   return (
     <section className="flex flex-col gap-4">
       {header}
@@ -737,6 +787,12 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Reflection</span>
           <p className="mt-1 text-sm text-slate-700">{turn.message}</p>
+        </div>
+      ) : null}
+      {finalStopReasonMessage ? (
+        <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-700 shadow-sm">
+          <span className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Next steps</span>
+          <p className="mt-2 text-sm text-indigo-800">{finalStopReasonMessage}</p>
         </div>
       ) : null}
       {loading && (
