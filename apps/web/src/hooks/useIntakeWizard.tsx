@@ -72,6 +72,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     refresh: refreshSession,
     saveDraft: saveDraftToServer,
     submitDraft: submitDraftToServer,
+    error: sessionError,
   } = useSession();
 
   const lastSyncedIntakeRef = useRef<string | null>(null);
@@ -79,6 +80,18 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
   }, [sessionStatus, sessionLoading]);
+
+  useEffect(() => {
+    setValidationErrors((prev) => {
+      const next = { ...prev };
+      if (sessionError) {
+        next.network = sessionError;
+      } else if (next.network) {
+        delete next.network;
+      }
+      return next;
+    });
+  }, [sessionError]);
 
   useEffect(() => {
     if (!session || sessionStatus !== "authenticated") {
