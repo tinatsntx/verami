@@ -7,3 +7,4 @@ export * from "./retrieval";
 export * from "./reciprocalRank";
 export * from "./dialogueManager";
 export * from "./fairness";
+export { formatDistance } from "./dialogueManager";

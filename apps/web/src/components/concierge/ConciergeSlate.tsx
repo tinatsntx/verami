@@ -1,6 +1,5 @@
+﻿import { formatDistance } from "../../utils/formatDistance";
 import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
-
-const KM_TO_MILES = 0.621371;
 
 type Props = {
   cards: ConciergeProfilerSlateCard[];
@@ -29,24 +28,10 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
           const isPending = pendingId === card.id;
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
           const rawDistanceKm = card.extras?.distanceKm;
-          const rawDistanceMiles = card.extras?.distanceMiles;
           const distanceKm = typeof rawDistanceKm === "number" ? rawDistanceKm : null;
-          const distanceMiles =
-            typeof rawDistanceMiles === "number"
-              ? rawDistanceMiles
-              : distanceKm !== null
-              ? Math.max(1, Math.round(distanceKm * KM_TO_MILES))
-              : null;
+          const distanceLabel = distanceKm !== null ? formatDistance(distanceKm) : null;
           const photoUrl = card.photoUrl;
           const age = typeof card.age === "number" ? card.age : null;
-          const distanceLabel =
-            distanceMiles !== null && distanceKm !== null
-              ? `${distanceMiles} mi / ${Math.round(distanceKm)} km away`
-              : distanceMiles !== null
-              ? `${distanceMiles} mi away`
-              : distanceKm !== null
-              ? `${Math.round(distanceKm)} km away`
-              : null;
 
           return (
             <button
@@ -95,3 +80,4 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
     </section>
   );
 }
+

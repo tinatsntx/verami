@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: Backend secret for persisted profiler state handoff.
  * - CONCIERGE_DEBUG: Set to "1" to enable downstream debug logging for turns.
@@ -10,6 +10,7 @@ import { selectNextQuestion } from "./nextQuestion";
 import { exposureBalancer, epsilonGreedyInject } from "./fairness";
 import { mmrDiversify, reciprocalScore } from "./reciprocalRank";
 import { retrieveCandidates } from "./retrieval";
+import { hasConfident } from "./profileState";
 import {
   Candidate,
   FeatureWeight,
@@ -25,12 +26,61 @@ import {
 export const SLATE_SIZE = 3;
 export const MAX_QUESTIONS = 6;
 export const CONFIDENCE_TARGET = 0.72;
+const MIN_QUESTIONS_FOR_SUBMIT = 4;
 const TRIAD_POOL_LIMIT = 20;
 const STABILITY_STREAK_THRESHOLD = 2;
 const MMR_POOL_FACTOR = 4;
 const MMR_LAMBDA = 0.3;
 const TRIAD_CHOICES = ["A", "B", "C"] as const;
 const KM_TO_MILES = 0.621371;
+const runtimeProcess = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+const GENERATIVE_FOLLOWUPS_ENABLED = runtimeProcess?.env?.GENERATIVE_FOLLOWUPS_ENABLED === "1";
+const GENERATIVE_SECONDS = 12;
+
+type GenerativeTemplate = {
+  id: string;
+  text: string;
+  feature: string;
+  choices: Array<{ label: string; value: string }>;
+  needs: string[];
+};
+
+const GENERATIVE_TEMPLATES: GenerativeTemplate[] = [
+  {
+    id: "generative_weekend_energy",
+    text: "Key signal: which weekend energy feels most like you right now?",
+    feature: "insights.weekend_energy",
+    choices: [
+      { label: "Reset outdoors", value: "outdoors" },
+      { label: "Art & culture dates", value: "culture" },
+      { label: "Cozy dinner party", value: "cozy" },
+      { label: "Live music night", value: "music" }
+    ],
+    needs: ["lifestyle.outdoorsy", "lifestyle.culture", "lifestyle.nightlife", "lifestyle.homebody"]
+  },
+  {
+    id: "generative_connection_cadence",
+    text: "Key signal: when a match feels promising, how do you like to stay in touch?",
+    feature: "insights.connection_cadence",
+    choices: [
+      { label: "Daily touchpoints", value: "daily" },
+      { label: "Every few days", value: "every_few_days" },
+      { label: "Weekly deep catch-up", value: "weekly" }
+    ],
+    needs: ["communication.daily_texts", "communication.calls", "communication.voice_notes", "communication.weekly_checkins"]
+  },
+  {
+    id: "generative_match_intent",
+    text: "Key signal: which match story are you most drawn to building right now?",
+    feature: "insights.match_story",
+    choices: [
+      { label: "Partner to plan a future with", value: "future" },
+      { label: "Co-pilot who keeps life adventurous", value: "adventure" },
+      { label: "Someone grounded who balances my pace", value: "balance" }
+    ],
+    needs: ["intent.level", "relationship.pace"]
+  }
+];
 
 type StopReason =
   | "no_candidates"
@@ -40,6 +90,18 @@ type StopReason =
   | "question_bank_exhausted"
   | "low_information_gain"
   | "stable_top_k";
+
+export function formatDistance(distanceKm: number | null | undefined): string {
+  if (distanceKm == null || Number.isNaN(distanceKm)) {
+    return "0 mi (0 km)";
+  }
+  if (!Number.isFinite(distanceKm)) {
+    return "0 mi (0 km)";
+  }
+  const roundedKm = distanceKm <= 0 ? 0 : Math.max(1, Math.round(distanceKm));
+  const miles = distanceKm <= 0 ? 0 : Math.max(1, Math.round(distanceKm * KM_TO_MILES));
+  return `${miles} mi (${roundedKm} km)`;
+}
 
 export interface DialogueOptions {
   candidateSampleSize?: number;
@@ -102,11 +164,47 @@ export function proposeNextTurn(
     !stableEnough &&
     (isDealbreaker || (!meetsConfidenceTarget && questionIg >= MIN_IG_TO_ASK) || triadEligible);
 
+  const topReciprocal = Number(topCandidateScore.toFixed(3));
+  const baseStats: Record<string, unknown> = {
+    askedQuestions: askedCount,
+    topReciprocal,
+    triadEligible,
+    triadReady,
+    triadPoolSize: runtime.triadPool?.length ?? 0
+  };
+
+  if (!shouldAskQuestion && !reachedConfidence && !reachedQuestionLimit && !decoratedQuestion) {
+    const generativeQuestion = maybeProposeGenerativeFollowUp(state, runtime);
+    if (generativeQuestion) {
+      return {
+        message: appendQuestionProgress(reflection, nextQuestionNumber),
+        question: generativeQuestion,
+        meta: {
+          confidence,
+          stopReason: "generative_followup",
+          generative: true,
+          stats: {
+            ...baseStats,
+            pendingQuestionId: generativeQuestion.id,
+            pendingQuestionKind: generativeQuestion.kind
+          }
+        }
+      };
+    }
+  }
+
   if (shouldAskQuestion && decoratedQuestion) {
     return {
       message: appendQuestionProgress(reflection, nextQuestionNumber),
       question: decoratedQuestion,
-      meta: { confidence }
+      meta: {
+        confidence,
+        stats: {
+          ...baseStats,
+          pendingQuestionId: decoratedQuestion.id,
+          pendingQuestionKind: decoratedQuestion.kind
+        }
+      }
     };
   }
 
@@ -146,9 +244,30 @@ export function proposeNextTurn(
     topCandidateScore
   );
 
-  const meta: Record<string, unknown> = stopReason ? { confidence, stopReason } : { confidence };
-  if (stopReason && stopReason !== "stable_top_k" && stopReason !== "low_information_gain") {
+  const finalStopReason = normaliseStopReason(stopReason);
+  const meta: Record<string, unknown> = { confidence };
+  if (finalStopReason) {
+    meta.stopReason = finalStopReason;
+  }
+  meta.stats = {
+    ...baseStats,
+    stopReason: finalStopReason ?? null,
+    slateCount: slateCandidates.length
+  };
+  const strictTerminalReasons = new Set<StopReason>([
+    "confidence_target_met",
+    "confidence_target_met_low_slate",
+    "low_information_gain",
+    "question_limit_reached"
+  ]);
+  const softTerminalReasons = new Set<StopReason>(["no_candidates"]);
+  const isStrictTerminal = finalStopReason ? strictTerminalReasons.has(finalStopReason) : false;
+  const isSoftTerminal = stopReason ? softTerminalReasons.has(stopReason) : false;
+  if (isStrictTerminal || confidence >= CONFIDENCE_TARGET || isSoftTerminal) {
     meta.flowClosed = true;
+    if (isStrictTerminal && askedCount >= MIN_QUESTIONS_FOR_SUBMIT) {
+      meta.nextAction = "submit";
+    }
   }
 
   if (stopReason === "no_candidates") {
@@ -171,6 +290,26 @@ function ensureRuntime(state: ProfileState): ProfilerRuntime {
     (state as ProfileState).runtime = {};
   }
   return state.runtime;
+}
+
+function normaliseStopReason(reason: StopReason | undefined): StopReason | undefined {
+  if (!reason) {
+    return undefined;
+  }
+  if (reason === "question_bank_exhausted") {
+    return "question_limit_reached";
+  }
+  if (reason === "stable_top_k") {
+    return "low_information_gain";
+  }
+  return reason;
+}
+
+function registerAdHocQuestion(runtime: ProfilerRuntime, question: Question) {
+  if (!runtime.adHocQuestions) {
+    runtime.adHocQuestions = {};
+  }
+  runtime.adHocQuestions[question.id] = question;
 }
 
 function buildTriadPool(scored: ScoredCandidate[], limit: number): QuestionCard[] {
@@ -244,6 +383,41 @@ function prepareTriadQuestion(
   return withTriadCards(question, cards);
 }
 
+function maybeProposeGenerativeFollowUp(state: ProfileState, runtime: ProfilerRuntime): Question | null {
+  if (!GENERATIVE_FOLLOWUPS_ENABLED) return null;
+  for (const template of GENERATIVE_TEMPLATES) {
+    if (state.askedQuestions.includes(template.id)) continue;
+    if (runtime.adHocQuestions && runtime.adHocQuestions[template.id]) continue;
+    const needsSignal = template.needs.some((feature) => !hasConfident(state, feature, 0.6));
+    if (!needsSignal) continue;
+    const valueMap: Record<string, unknown> = {};
+    template.choices.forEach((choice) => {
+      valueMap[choice.label] = choice.value;
+    });
+    const question: Question = {
+      id: template.id,
+      kind: "single",
+      text: template.text,
+      choices: template.choices.map((choice) => choice.label),
+      reveals: [
+        {
+          feature: template.feature,
+          weight: 0.6,
+          valueMap,
+          confidenceBoost: 0.7
+        }
+      ],
+      depends_on: [],
+      when: () => true,
+      estimatedSeconds: GENERATIVE_SECONDS,
+      optional: false
+    };
+    registerAdHocQuestion(runtime, question);
+    return question;
+  }
+  return null;
+}
+
 function selectTriadCards(questionId: string, pool: QuestionCard[]): QuestionCard[] {
   const round = Math.max(resolveTriadCardRequirement(questionId) / SLATE_SIZE, 1);
   const start = (round - 1) * SLATE_SIZE;
@@ -291,7 +465,7 @@ function toSlateEntry(entry: ScoredCandidate): SlateEntry {
   const slate: SlateEntry = {
     id: entry.candidate.id,
     displayName: entry.candidate.displayName,
-    summary: entry.candidate.summary,
+    summary: buildCandidateSummary(entry.candidate),
     age: entry.candidate.age,
     photoUrl: entry.candidate.photoUrl,
     extras: collectExtras(entry.candidate)
@@ -308,7 +482,7 @@ function toQuestionCard(entry: ScoredCandidate): QuestionCard {
   return {
     id: entry.candidate.id,
     displayName: entry.candidate.displayName,
-    summary: entry.candidate.summary,
+    summary: buildCandidateSummary(entry.candidate),
     age: entry.candidate.age,
     distanceKm: entry.candidate.distanceKm,
     photoUrl: entry.candidate.photoUrl,
@@ -332,12 +506,48 @@ function collectExtras(candidate: Candidate): Record<string, unknown> | undefine
   return Object.keys(extras).length ? extras : undefined;
 }
 
+function buildCandidateSummary(candidate: Candidate): string | undefined {
+  const descriptor = sanitiseSummary(candidate.summary);
+  if (descriptor) {
+    return descriptor;
+  }
+  const fallbackParts: string[] = [];
+  if (typeof candidate.age === "number") {
+    fallbackParts.push(String(candidate.age));
+  }
+  if (typeof candidate.distanceKm === "number") {
+    fallbackParts.push(formatDistance(candidate.distanceKm));
+  }
+  return fallbackParts.length ? fallbackParts.join(" \u00B7 ") : undefined;
+}
+
+function sanitiseSummary(summary: string | undefined): string | undefined {
+  if (!summary) {
+    return undefined;
+  }
+  let cleaned = summary
+    .replace(/\d+\s*(?:km|kilometers?|mi|miles?)\s*away/gi, "")
+    .replace(/\s*\bkm\b/gi, "")
+    .replace(/\s*\bmi\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  cleaned = cleaned.replace(/^[Â·â€¢,\s-]+/, "").replace(/[Â·â€¢,\s-]+$/, "").trim();
+  if (!cleaned.length) {
+    return undefined;
+  }
+  const withoutLeadingAge = cleaned.replace(/^\d+\s*[Â·â€¢-]?\s*/, "").trim();
+  if (withoutLeadingAge.length) {
+    cleaned = withoutLeadingAge;
+  }
+  return cleaned.length ? cleaned : undefined;
+}
+
 function estimateConfidence(state: ProfileState, scores: number[]): number {
   if (!scores.length) return 0.1;
   const sorted = [...scores].sort((a, b) => b - a);
   const top = sorted[0] ?? 0;
   const third = sorted[2] ?? top * 0.75;
-  const spread = top - third;
+  const spread = Math.max(0, top - third);
   const prefConfidence =
     state.softPrefs.length === 0
       ? 0.25
@@ -350,7 +560,7 @@ function estimateConfidence(state: ProfileState, scores: number[]): number {
 function buildReflection(state: ProfileState, confidence: number): string {
   const fragments: string[] = [];
   if (typeof state.hardConstraints.maxDistanceKm === "number") {
-    const distance = formatDistanceSummary(state.hardConstraints.maxDistanceKm);
+    const distance = formatDistance(state.hardConstraints.maxDistanceKm);
     fragments.push(`keeping intros within ~${distance}`);
   }
   const smoking = readDealbreakerValue(state, "lifestyle.smoking");
@@ -472,7 +682,7 @@ function buildSlateMessage(
 ): string {
   const constraints: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
-    constraints.push(`${formatDistanceSummary(state.hardConstraints.maxDistanceKm)} radius`);
+    constraints.push(`${formatDistance(state.hardConstraints.maxDistanceKm)} radius`);
   }
   if (state.hardConstraints.dealbreakers?.["lifestyle.smoking"] === "no") {
     constraints.push("non-smokers");
@@ -524,12 +734,3 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function formatDistanceSummary(kilometers: number): string {
-  if (!Number.isFinite(kilometers) || kilometers <= 0) {
-    const safeKm = Math.max(0, Math.round(kilometers));
-    return `${safeKm} km`;
-  }
-  const miles = Math.max(1, Math.round(kilometers * KM_TO_MILES));
-  const roundedKm = Math.max(1, Math.round(kilometers));
-  return `${miles} mi (${roundedKm} km)`;
-}

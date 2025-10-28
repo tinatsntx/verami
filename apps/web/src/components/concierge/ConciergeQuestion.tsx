@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { formatDistance } from "../../utils/formatDistance";
 
 import type {
   ConciergeProfilerAnswer,
@@ -13,7 +14,6 @@ type Props = {
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
-const KM_TO_MILES = 0.621371;
 
 export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
@@ -224,19 +224,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
           const distanceKm = typeof card?.distanceKm === "number" ? card.distanceKm : null;
-          const extras = (card?.extras as Record<string, unknown> | undefined) ?? undefined;
-          const distanceMilesFromExtras =
-            typeof extras?.["distanceMiles"] === "number" ? (extras["distanceMiles"] as number) : null;
-          const distanceMiles =
-            distanceMilesFromExtras ?? (distanceKm !== null ? Math.max(1, Math.round(distanceKm * KM_TO_MILES)) : null);
-          const distanceLabel =
-            distanceMiles !== null && distanceKm !== null
-              ? `${distanceMiles} mi / ${Math.round(distanceKm)} km away`
-              : distanceMiles !== null
-              ? `${distanceMiles} mi away`
-              : distanceKm !== null
-              ? `${Math.round(distanceKm)} km away`
-              : null;
+          const distanceLabel = distanceKm !== null ? formatDistance(distanceKm) : null;
           return (
             <button
               key={choice}
@@ -280,3 +268,4 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
     </section>
   );
 }
+

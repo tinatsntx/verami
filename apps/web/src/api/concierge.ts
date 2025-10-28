@@ -1,4 +1,4 @@
-import { postJSON } from "./http";
+﻿import { postJSON } from "./http";
 
 type IntakeStartResponse = {
   ok: true;
@@ -54,7 +54,7 @@ export async function startConciergeIntake(
       .slice(0, 12);
     if (highlights.length) {
       body.calibrationHighlights = highlights.map((line) =>
-        line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line
+        line.length > 200 ? `${line.slice(0, 199).trimEnd()}...` : line
       );
     }
   }

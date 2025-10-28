@@ -136,4 +136,5 @@ export interface ProfilerRuntime {
   triadPool?: QuestionCard[];
   triadEligibility?: Record<string, boolean>;
   lastSlateReason?: string;
+  adHocQuestions?: Record<string, Question>;
 }

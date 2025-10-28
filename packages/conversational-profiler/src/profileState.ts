@@ -4,6 +4,7 @@ import {
   Evidence,
   FeatureRevelation,
   FeatureWeight,
+  ProfilerRuntime,
   ProfileState,
   Question
 } from "./types";
@@ -108,8 +109,15 @@ export function applyAnswer(state: ProfileState, answer: Answer): ProfileState {
       : [...state.askedQuestions, answer.question.id],
     evidenceLog: [...state.evidenceLog],
     implicitSignals: { ...state.implicitSignals },
-    runtime: { ...(state.runtime ?? {}) }
+    runtime: cloneRuntime(state.runtime)
   };
+
+  if (next.runtime?.adHocQuestions) {
+    delete next.runtime.adHocQuestions[answer.question.id];
+    if (Object.keys(next.runtime.adHocQuestions).length === 0) {
+      delete next.runtime.adHocQuestions;
+    }
+  }
 
   const signals = buildSignals(answer.question, answer);
 
@@ -660,6 +668,23 @@ function cloneIfRecord<T extends Record<string, unknown> | undefined>(value: T):
     return { ...value } as T;
   }
   return value;
+}
+
+function cloneRuntime(runtime: ProfilerRuntime | undefined): ProfilerRuntime {
+  if (!runtime) {
+    return {};
+  }
+  const next: ProfilerRuntime = { ...runtime };
+  if (runtime.triadPool) {
+    next.triadPool = [...runtime.triadPool];
+  }
+  if (runtime.triadEligibility) {
+    next.triadEligibility = { ...runtime.triadEligibility };
+  }
+  if (runtime.adHocQuestions) {
+    next.adHocQuestions = { ...runtime.adHocQuestions };
+  }
+  return next;
 }
 
 function toEvidence(slot: string, value: unknown, source: Evidence["source"]): Evidence {

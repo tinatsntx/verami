@@ -17,6 +17,7 @@ import {
   InMemoryTwoTowerIndex,
   proposeNextTurn,
   questionBank,
+  formatDistance,
   type Answer,
   type Candidate,
   type ProfileState
@@ -30,6 +31,14 @@ const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? 'dev-only-insecure';
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 const SHOULD_SEED_FALLBACK = process.env.PROFILER_SEED_FALLBACK !== '0';
+const MIN_QUESTIONS_FOR_SUBMIT = 4;
+const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set([
+  'confidence_target_met',
+  'confidence_target_met_low_slate',
+  'low_information_gain',
+  'question_limit_reached'
+]);
+const SOFT_STOP_REASONS: ReadonlySet<string> = new Set(['no_candidates']);
 
 type QuestionDefinition = (typeof questionBank)[number];
 
@@ -217,9 +226,15 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       if (skipQuestionId) {
         metrics.turns += 1;
         if (!previousState!.askedQuestions.includes(skipQuestionId)) {
+          const runtime = { ...(previousState!.runtime ?? {}) };
+          if (runtime.adHocQuestions) {
+            const { [skipQuestionId]: _removed, ...rest } = runtime.adHocQuestions;
+            runtime.adHocQuestions = Object.keys(rest).length ? rest : undefined;
+          }
           return {
             ...previousState!,
-            askedQuestions: [...previousState!.askedQuestions, skipQuestionId]
+            askedQuestions: [...previousState!.askedQuestions, skipQuestionId],
+            runtime
           };
         }
         return previousState!;
@@ -231,79 +246,89 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
     const confidence =
       typeof proposal.meta?.confidence === 'number' ? proposal.meta.confidence : proposal.meta?.confidence ?? 0;
     const askedIds = appliedState.askedQuestions;
-    const redundancyRate = computeRedundancyRate(askedIds);
-    let flowClosed = Boolean(proposal.meta?.flowClosed);
+    const statsFromProposal = ((proposal.meta?.stats ?? {}) as Record<string, unknown>) ?? {};
+    const rawTopReciprocal =
+      typeof statsFromProposal.topReciprocal === 'number'
+        ? (statsFromProposal.topReciprocal as number)
+        : Number((proposal.slate?.[0]?.score ?? 0).toFixed(3));
+    const summarizedTop = Number.isFinite(rawTopReciprocal) ? Number(rawTopReciprocal.toFixed(3)) : 0;
+
     const stopReason = readStopReason(proposal.meta);
+    const terminalStop = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
+    const softStop = stopReason ? SOFT_STOP_REASONS.has(stopReason) : false;
 
-    if (DEBUG_ENABLED) {
-      console.info('[concierge-profiler] turn summary', {
-        sessionId,
-        answer,
-        slatePick,
-        skipQuestionId,
-        confidence,
-        asked: askedIds.length,
-        flowClosed,
-        stopReason
-      });
+    const payloadQuestion = proposal.question ? serializeQuestion(proposal.question, appliedState) : null;
+    const payloadSlate = proposal.slate ?? null;
+    if (!metrics.firstSlateTurn && payloadSlate && payloadSlate.length > 0) {
+      metrics.firstSlateTurn = (metrics.turns || 0) + 1;
     }
 
-    let nextQuestion: QuestionDefinition | null = proposal.question ?? null;
-    const nextSlate = proposal.slate ?? null;
-    let nextMessage = proposal.message ?? '';
+    let flowClosed =
+      Boolean(proposal.meta?.flowClosed) ||
+      terminalStop ||
+      softStop ||
+      confidence >= CONFIDENCE_TARGET ||
+      askedIds.length >= MAX_QUESTIONS;
 
-    if (!nextQuestion && (!nextSlate || nextSlate.length === 0) && !flowClosed) {
-      if (confidence < CONFIDENCE_TARGET && redundancyRate < 0.4) {
-        nextQuestion =
-          questionBank.find((question: QuestionDefinition) => !askedIds.includes(question.id)) ?? questionBank[0] ?? null;
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const stateTokenNext = encodeState(appliedState, issuedAt);
+    const stateTokenExpiresAt = issuedAt + TOKEN_TTL_SECONDS;
+
+    const meta: Record<string, unknown> = {
+      ...(proposal.meta ?? {}),
+      confidence,
+      askedQuestions: askedIds.length,
+      stopReason: stopReason ?? null,
+      stateTokenIssuedAt: issuedAt,
+      stateTokenExpiresAt,
+      stats: {
+        ...statsFromProposal,
+        askedQuestions: askedIds.length,
+        turns: metrics.turns,
+        triadQuestions: metrics.triadQuestions,
+        firstSlateTurn: metrics.firstSlateTurn ?? null,
+        topReciprocal: summarizedTop
       }
+    };
+
+    if (flowClosed) {
+      meta.flowClosed = true;
+    } else if ('flowClosed' in meta && meta.flowClosed !== true) {
+      delete meta.flowClosed;
     }
 
-    if (!nextQuestion && (!nextSlate || nextSlate.length === 0) && !flowClosed) {
-      flowClosed = askedIds.length > 0;
+    const existingNextAction = typeof meta.nextAction === 'string' ? (meta.nextAction as string) : undefined;
+    if (flowClosed && terminalStop && askedIds.length >= MIN_QUESTIONS_FOR_SUBMIT && !existingNextAction) {
+      meta.nextAction = 'submit';
+    } else if (!flowClosed && existingNextAction === 'submit') {
+      delete meta.nextAction;
     }
 
-    if (!nextMessage) {
-      if (!nextQuestion && flowClosed) {
-        nextMessage =
-          confidence >= CONFIDENCE_TARGET
-            ? 'We have what we need for now. Add more detail above if you would like me to dig deeper.'
-            : 'Share a bit more detail above and I will ask the next high-impact follow-up.';
-      } else if (!nextQuestion) {
-        nextMessage = 'Let me process this for a moment...';
-      }
-    }
-    metrics.firstSlateTurn = metrics.firstSlateTurn ?? (nextSlate ? metrics.turns + 1 : undefined);
+    const responsePayload = {
+      message: proposal.message ?? '',
+      question: flowClosed ? null : payloadQuestion,
+      slate: flowClosed ? null : payloadSlate,
+      stateToken: flowClosed ? null : stateTokenNext,
+      meta
+    };
+
+    const printableTop = Number.isFinite(summarizedTop) ? summarizedTop.toFixed(3) : 'n/a';
+    console.info(
+      `[concierge-profiler] turn summary session=${sessionId} stop=${stopReason ?? 'none'} confidence=${confidence.toFixed(
+        3
+      )} top=${printableTop} asked=${askedIds.length} flowClosed=${flowClosed}`
+    );
 
     if (DEBUG_ENABLED) {
       console.info('[concierge-profiler] response payload preview', {
         sessionId,
-        questionId: nextQuestion?.id ?? null,
-        slateSize: nextSlate?.length ?? 0,
+        questionId: payloadQuestion?.id ?? null,
+        slateSize: payloadSlate?.length ?? 0,
         confidence,
         flowClosed,
         stopReason
       });
     }
-
-    const stateTokenNext = encodeState(appliedState);
-    const responsePayload = {
-      message: nextMessage,
-      question: nextQuestion ? serializeQuestion(nextQuestion, appliedState) : null,
-      slate: nextSlate ?? null,
-      stateToken: stateTokenNext,
-      meta: {
-        confidence,
-        askedQuestions: askedIds.length,
-        flowClosed,
-        stopReason,
-        stats: {
-          turns: metrics.turns,
-          triadQuestions: metrics.triadQuestions,
-          firstSlateTurn: metrics.firstSlateTurn ?? null
-        }
-      }
-    };
 
     res.json(responsePayload);
   } catch (error) {
@@ -323,7 +348,7 @@ function mapCandidate(candidate: {
   return {
     id: candidate.id,
     displayName: candidate.name,
-    summary: `${candidate.age} \\u00B7 ${candidate.distance_km} km away`,
+    summary: `${candidate.age} \\u00B7 ${formatDistance(candidate.distance_km)}`,
     age: candidate.age,
     photoUrl: `https://dummyimage.com/240x320/eff1f5/1f2937&text=${encodeURIComponent(candidate.name)}`,
     distanceKm: candidate.distance_km,

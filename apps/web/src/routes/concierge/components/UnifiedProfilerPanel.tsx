@@ -1,10 +1,12 @@
-/**
+﻿/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: Backend HMAC secret for profiler session tokens.
  * - CONCIERGE_DEBUG: Set to "1" for verbose profiler logging in supported clients.
  * - PROFILER_ENABLED: Set to "false" to disable the unified profiler experience.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { formatDistance } from "../../../utils/formatDistance";
 
 import {
   advanceTurn,
@@ -19,8 +21,7 @@ import { HttpError } from "../../../api/http";
 import type { IntakeDraft } from "../../../schemas/intake";
 import { ConciergeQuestion } from "../../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
-
-const KM_TO_MILES = 0.621371;
+import { useIntakeWizard } from "../../../hooks/useIntakeWizard";
 
 type TurnState = {
   message: string;
@@ -284,6 +285,9 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   const [slateSelections, setSlateSelections] = useState<SlateSelectionSummary[]>([]);
   const seenQuestionIdsRef = useRef<Set<string>>(new Set());
   const autoSkippedQuestionIdsRef = useRef<Set<string>>(new Set());
+  const autoSubmitRef = useRef(false);
+  const navigate = useNavigate();
+  const { submitDraft } = useIntakeWizard();
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -397,20 +401,19 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       };
       setTurn(nextTurn);
       const stopReason = response.meta?.stopReason as string | undefined;
-      const forcedStopReasons = new Set([
+      const terminalStopReasons = new Set<string>([
         "confidence_target_met",
         "confidence_target_met_low_slate",
         "question_limit_reached",
-        "question_bank_exhausted",
         "low_information_gain"
       ]);
-      const forcedFlowClosed = stopReason ? forcedStopReasons.has(stopReason) : false;
+      const softStopReasons = new Set<string>(["no_candidates"]);
+      const flowClosedFromMeta = response.meta?.flowClosed === true;
+      const forcedFlowClosed = stopReason ? terminalStopReasons.has(stopReason) : false;
       const derivedFlowClosed =
-        forcedFlowClosed ||
-        (response.meta?.flowClosed ?? false) ||
-        (!nextTurn.question && (!nextTurn.slate || nextTurn.slate.length === 0) && nextConfidence >= 0.6);
+        flowClosedFromMeta || forcedFlowClosed || (stopReason ? softStopReasons.has(stopReason) : false);
 
-      if (forcedFlowClosed) {
+      if (derivedFlowClosed) {
         nextTurn.meta = {
           ...(nextTurn.meta ?? {}),
           flowClosed: true,
@@ -590,7 +593,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           typeof card.extras?.distanceMiles === "number"
             ? (card.extras.distanceMiles as number)
             : distanceKm != null
-            ? Math.max(1, Math.round(distanceKm * KM_TO_MILES))
+            ? Math.max(1, Math.round(distanceKm * 0.621371))
             : undefined;
         const nextEntry: SlateSelectionSummary = {
           id: card.id,
@@ -680,19 +683,8 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           if (typeof entry.age === "number") {
             attributes.push(`${entry.age}`);
           }
-          const km = typeof entry.distanceKm === "number" ? entry.distanceKm : null;
-          const miles =
-            typeof entry.distanceMi === "number"
-              ? entry.distanceMi
-              : km !== null
-              ? Math.max(1, Math.round(km * KM_TO_MILES))
-              : null;
-          if (miles !== null && km !== null) {
-            attributes.push(`${miles} mi / ${Math.round(km)} km away`);
-          } else if (miles !== null) {
-            attributes.push(`${miles} mi away`);
-          } else if (km !== null) {
-            attributes.push(`${Math.round(km)} km away`);
+          if (typeof entry.distanceKm === "number") {
+            attributes.push(`${formatDistance(entry.distanceKm)} away`);
           }
           const attributeText = attributes.length ? ` (${attributes.join(", ")})` : "";
           const summary = entry.summary ? ` - ${entry.summary}` : "";
@@ -761,19 +753,42 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     if (!reason) return null;
     switch (reason) {
       case "confidence_target_met":
-        return "We’ve captured enough signal to move forward. Head to Review & Consent to submit, then hop into the concierge chat for next steps.";
+        return "We have everything we need. Head to Review & Consent to lock it in, then use concierge chat to coordinate intros.";
       case "confidence_target_met_low_slate":
-        return `Confidence is locked, but the best intro is around ${topSlateScorePercent}% reciprocity. Pick the closest vibe or adjust distance/dealbreakers before you submit.`;
+        return `Confidence is locked, but the best intro is hovering around ${topSlateScorePercent}% reciprocity. Pick the closest match or loosen filters before you submit.`;
       case "low_information_gain":
-        return "Further questions won’t change the slate. Lock in your favorite match below or tweak preferences for a fresh pass.";
+        return "Further questions wonâ€™t materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
       case "question_limit_reached":
-        return "That’s the full calibration set. Review the slate and finish your intake whenever you’re ready.";
-      case "question_bank_exhausted":
-        return "We’ve asked every high-signal question for now. Submit to hand off to the concierge, or adjust your filters for more variety.";
+        return "Thatâ€™s the full calibration set. Review the slate and submit when youâ€™re ready.";
+      case "no_candidates":
+        return "We couldnâ€™t surface strong matches within your current filters. Try widening distance or relaxing deal-breakers, then submit to hand off to concierge.";
       default:
-        return null;
+        return "Confidence is steady. Review the slate and submit when youâ€™re ready.";
     }
   }, [flowComplete, topSlateScorePercent, turn?.meta?.stopReason]);
+
+  useEffect(() => {
+    if (!flowComplete) {
+      autoSubmitRef.current = false;
+      return;
+    }
+    const nextAction = turn?.meta?.nextAction;
+    if (nextAction === "submit" && !autoSubmitRef.current) {
+      autoSubmitRef.current = true;
+      navigate("/intake/review");
+      void submitDraft().catch((err) => {
+        console.warn("auto submit intake failed", err);
+        autoSubmitRef.current = false;
+      });
+    }
+  }, [flowComplete, navigate, submitDraft, turn?.meta?.nextAction]);
+
+  const handleChatCta = () => {
+    const anchor = document.getElementById("concierge-chat-root");
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   return (
     <section className="flex flex-col gap-4">
@@ -791,8 +806,24 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       ) : null}
       {finalStopReasonMessage ? (
         <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-700 shadow-sm">
-          <span className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Next steps</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Ready to intro</span>
           <p className="mt-2 text-sm text-indigo-800">{finalStopReasonMessage}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-md border border-indigo-400 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100"
+              onClick={() => navigate("/intake/preferences")}
+            >
+              Adjust filters
+            </button>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              onClick={handleChatCta}
+            >
+              Chat with AI Matchmaker
+            </button>
+          </div>
         </div>
       ) : null}
       {loading && (
@@ -908,3 +939,4 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+

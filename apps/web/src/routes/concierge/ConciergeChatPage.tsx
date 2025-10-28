@@ -1907,6 +1907,38 @@ export function ConciergeChatPage() {
     }
   };
 
+  const buildGreetingMessage = useCallback(() => {
+    const trimmedName = name.trim();
+    if (!trimmedName.length) {
+      return null;
+    }
+    const calibration = profilerCalibration;
+    const ready = Boolean(calibration?.ready || profilerOverride);
+    const confidencePct =
+      calibration && typeof calibration.confidence === "number"
+        ? Math.round(calibration.confidence * 100)
+        : null;
+    const highlights = calibration?.summaryLines?.slice(-4) ?? [];
+
+    if (ready) {
+      const segments: string[] = [`Hi ${trimmedName}, I'm your AI Matchmaker.`];
+      if (confidencePct !== null) {
+        segments.push(`We're sitting at ${confidencePct}% confidence on your profile.`);
+      }
+      if (highlights.length) {
+        segments.push(`Key signals on my radar:\n${highlights.map((line) => `- ${line}`).join("\n")}`);
+      }
+      segments.push("Ask for intros, request refinements, or share more context and I'll adapt in real time.");
+      return segments.join("\n\n");
+    }
+
+    if (confidencePct !== null) {
+      return `Hi ${trimmedName}, I'm your AI Matchmaker. Confidence is at ${confidencePct}%. Finish the quick calibration above so I can unlock intros and dig deeper with you.`;
+    }
+
+    return `Hi ${trimmedName}, I'm your AI Matchmaker. Share a bit more in the intake and I'll dive in with you.`;
+  }, [name, profilerCalibration, profilerOverride]);
+
   const begin = useCallback(async () => {
     const email = activeEmail;
     if (!email) {
@@ -1927,11 +1959,11 @@ export function ConciergeChatPage() {
     setBusy(true);
     setError(null);
     setNotice(null);
-    setSnapshot(null);
-    setMessages([]);
-    resetQuickActionState();
-    resetMatches();
-    try {
+      setSnapshot(null);
+      setMessages([]);
+      resetQuickActionState();
+      resetMatches();
+      try {
       try {
         await saveDraft({ background: true });
       } catch (draftError) {
@@ -1969,6 +2001,10 @@ export function ConciergeChatPage() {
       } = await startConciergeIntake(trimmedName, summaryForRequest, email, calibrationPayload);
       setSessionId(newSessionId);
       setChatOpen(true);
+      const greeting = buildGreetingMessage();
+      if (greeting) {
+        pushMessage('assistant', greeting);
+      }
       if (savedSnapshot) {
         const snapshotPayload = savedSnapshot as Snapshot;
         setPersistedSnapshot(snapshotPayload);
@@ -1998,6 +2034,7 @@ export function ConciergeChatPage() {
     name,
     profilerCalibration,
     profilerOverride,
+    buildGreetingMessage,
     resetQuickActionState,
     resetMatches,
     saveDraft,

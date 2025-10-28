@@ -1,4 +1,4 @@
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+﻿import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 
 import { StepIndicator, type Step } from "../../components/StepIndicator";
@@ -100,3 +100,4 @@ export function IntakeLayout() {
     </div>
   );
 }
+

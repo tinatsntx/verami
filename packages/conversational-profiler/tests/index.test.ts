@@ -1,5 +1,6 @@
 import {
   applyAnswer,
+  formatDistance,
   hasConfident,
   initFromForm,
   mmrDiversify,
@@ -146,6 +147,11 @@ describe("conversational profiler core primitives", () => {
     const positive = reciprocalScore(state, candidate);
     const negative = reciprocalScore(state, alternative);
     expect(positive).toBeGreaterThan(negative);
+  });
+
+  it("formats distance with miles-first copy", () => {
+    expect(formatDistance(39)).toBe("24 mi (39 km)");
+    expect(formatDistance(null)).toBe("0 mi (0 km)");
   });
 });
 

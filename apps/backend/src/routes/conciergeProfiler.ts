@@ -29,6 +29,15 @@ const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? "development";
 const SHOULD_SEED_FALLBACK = NODE_ENV !== "production";
+const KM_TO_MILES = 0.621371;
+const MIN_QUESTIONS_FOR_SUBMIT = 4;
+const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set([
+  "confidence_target_met",
+  "confidence_target_met_low_slate",
+  "low_information_gain",
+  "question_limit_reached"
+]);
+const SOFT_STOP_REASONS: ReadonlySet<string> = new Set(["no_candidates"]);
 
 const questionMap = new Map(questionBank.map((question) => [question.id, question]));
 
@@ -186,9 +195,15 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     }
 
     if (skipQuestionId && !state.askedQuestions.includes(skipQuestionId)) {
+      const nextRuntime = { ...(state.runtime ?? {}) };
+      if (nextRuntime.adHocQuestions) {
+        const { [skipQuestionId]: _removed, ...rest } = nextRuntime.adHocQuestions;
+        nextRuntime.adHocQuestions = Object.keys(rest).length ? rest : undefined;
+      }
       state = {
         ...state,
-        askedQuestions: [...state.askedQuestions, skipQuestionId]
+        askedQuestions: [...state.askedQuestions, skipQuestionId],
+        runtime: nextRuntime
       };
       console.info("[concierge-profiler] skipped question:", skipQuestionId);
     }
@@ -232,6 +247,59 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       stateTokenIssuedAt: issuedAtSeconds,
       stateTokenExpiresAt
     };
+    const stopReason = readStopReason(turn.meta);
+    const statsFromTurn = ((turn.meta?.stats ?? {}) as Record<string, unknown>) ?? {};
+    const rawTopReciprocal =
+      typeof statsFromTurn.topReciprocal === "number"
+        ? (statsFromTurn.topReciprocal as number)
+        : Number((payloadSlate?.[0]?.score ?? 0).toFixed(3));
+    const summarizedTop = Number.isFinite(rawTopReciprocal)
+      ? Number(rawTopReciprocal.toFixed(3))
+      : 0;
+    baseMeta.stats = {
+      ...statsFromTurn,
+      askedQuestions: askedCount,
+      turns: metrics.turns,
+      triadQuestions: metrics.triadQuestions,
+      firstSlateTurn: metrics.firstSlateTurn ?? null,
+      topReciprocal: summarizedTop
+    };
+
+    const terminalStop = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
+    const softStop = stopReason ? SOFT_STOP_REASONS.has(stopReason) : false;
+    const flowClosed =
+      Boolean(turn.meta?.flowClosed) ||
+      terminalStop ||
+      softStop ||
+      confidence >= CONFIDENCE_TARGET ||
+      askedCount >= MAX_QUESTIONS;
+
+    if (flowClosed) {
+      baseMeta.flowClosed = true;
+    } else if ("flowClosed" in baseMeta) {
+      delete baseMeta.flowClosed;
+    }
+
+    baseMeta.stopReason = stopReason ?? null;
+
+    const existingNextAction =
+      typeof baseMeta.nextAction === "string" ? (baseMeta.nextAction as string) : undefined;
+    if (flowClosed && terminalStop && askedCount >= MIN_QUESTIONS_FOR_SUBMIT && !existingNextAction) {
+      baseMeta.nextAction = "submit";
+    } else if (existingNextAction) {
+      baseMeta.nextAction = existingNextAction;
+    } else if ("nextAction" in baseMeta) {
+      delete baseMeta.nextAction;
+    }
+
+    const stateTokenResponse = flowClosed ? null : stateTokenPayload;
+
+    const printableTop = Number.isFinite(summarizedTop) ? summarizedTop.toFixed(3) : "n/a";
+    console.info(
+      `[concierge-profiler] turn summary session=${sessionId} turn=${metrics.turns} stop=${
+        stopReason ?? "none"
+      } confidence=${confidence.toFixed(3)} top=${printableTop} asked=${askedCount} flowClosed=${flowClosed}`
+    );
 
     if (DEBUG_ENABLED) {
       const lastAsked = state.askedQuestions.slice(-5);
@@ -262,37 +330,28 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         typeof pickedEntry?.displayName === "string" && pickedEntry.displayName.length
           ? pickedEntry.displayName
           : slatePick;
-      const turnFlowClosed = Boolean(turn.meta?.flowClosed);
-      const shouldCloseFlow =
-        turnFlowClosed || confidence >= CONFIDENCE_TARGET || askedCount >= MAX_QUESTIONS;
-      const acknowledgement = shouldCloseFlow
+      const acknowledgement = flowClosed
         ? `Got it - ${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
         : `Noted - ${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
-      const combinedMeta: Record<string, unknown> = { ...baseMeta };
-      if (shouldCloseFlow || combinedMeta["flowClosed"] === true) {
-        combinedMeta["flowClosed"] = true;
-      } else if ("flowClosed" in combinedMeta && combinedMeta["flowClosed"] !== true) {
-        delete combinedMeta["flowClosed"];
-      }
       res.json({
-        message: shouldCloseFlow
+        message: flowClosed
           ? acknowledgement
           : turn.message
           ? `${acknowledgement} ${turn.message}`
           : acknowledgement,
-        question: shouldCloseFlow ? null : payloadQuestion,
-        slate: shouldCloseFlow ? null : payloadSlate ?? null,
-        stateToken: stateTokenPayload,
-        meta: combinedMeta
+        question: flowClosed ? null : payloadQuestion,
+        slate: flowClosed ? null : payloadSlate ?? null,
+        stateToken: stateTokenResponse,
+        meta: baseMeta
       });
       return;
     }
 
     res.json({
       message: turn.message,
-      question: payloadQuestion,
-      slate: payloadSlate ?? null,
-      stateToken: stateTokenPayload,
+      question: flowClosed ? null : payloadQuestion,
+      slate: flowClosed ? null : payloadSlate ?? null,
+      stateToken: stateTokenResponse,
       meta: baseMeta
     });
   } catch (error) {
@@ -342,6 +401,10 @@ function ensureSlateSize(
     const extras: Record<string, unknown> = {};
     if (typeof candidate.distanceKm === "number") {
       extras.distanceKm = candidate.distanceKm;
+      const miles = Math.round(candidate.distanceKm * KM_TO_MILES);
+      if (Number.isFinite(miles) && miles > 0) {
+        extras.distanceMiles = miles;
+      }
     }
     const candidateSmoking = candidate.lifestyle?.["smoking"];
     if (typeof candidateSmoking === "string") {
