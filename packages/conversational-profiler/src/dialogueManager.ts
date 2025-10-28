@@ -50,6 +50,7 @@ export function proposeNextTurn(
   const retrieved = retrieveCandidates(state, index, sampleSize);
   const scored = scoreCandidates(state, retrieved);
   const candidateScores = scored.map((entry) => entry.score);
+  const topCandidateScore = candidateScores[0] ?? 0;
   const confidence = estimateConfidence(state, candidateScores);
   const askedCount = state.askedQuestions.length;
   const reflection = buildReflection(state, confidence);
@@ -72,7 +73,11 @@ export function proposeNextTurn(
 
   const decoratedQuestion = prepareTriadQuestion(nextQuestion, runtime.triadPool);
   const isTriad = decoratedQuestion?.kind === "triad";
-  const meetsConfidenceTarget = Boolean(decoratedQuestion) && !isDealbreaker && confidence >= CONFIDENCE_TARGET;
+  const meetsConfidenceTarget =
+    Boolean(decoratedQuestion) &&
+    !isDealbreaker &&
+    confidence >= CONFIDENCE_TARGET &&
+    topCandidateScore >= 0.6;
   const triadEligible =
     Boolean(decoratedQuestion) &&
     isTriad &&
@@ -291,14 +296,15 @@ function estimateConfidence(state: ProfileState, scores: number[]): number {
   if (!scores.length) return 0.1;
   const sorted = [...scores].sort((a, b) => b - a);
   const top = sorted[0] ?? 0;
-  const third = sorted[2] ?? top * 0.8;
+  const third = sorted[2] ?? top * 0.75;
   const spread = top - third;
   const prefConfidence =
     state.softPrefs.length === 0
-      ? 0.2
-      : state.softPrefs.reduce((sum, item) => sum + item.confidence, 0) / (state.softPrefs.length * 1.25);
-  const coverageBonus = Math.min(state.askedQuestions.length * 0.02, 0.08);
-  return clamp(0.2 + spread * 1.1 + prefConfidence + coverageBonus, 0, 1);
+      ? 0.25
+      : state.softPrefs.reduce((sum, item) => sum + item.confidence, 0) / (state.softPrefs.length * 1.1);
+  const coverageBonus = Math.min(state.askedQuestions.length * 0.03, 0.12);
+  const topScoreBonus = Math.min(top * 0.25, 0.25);
+  return clamp(0.25 + spread * 1.3 + prefConfidence + coverageBonus + topScoreBonus, 0, 1);
 }
 
 function buildReflection(state: ProfileState, confidence: number): string {
