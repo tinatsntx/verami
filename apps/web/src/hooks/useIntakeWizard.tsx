@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ZodError, type ZodIssue } from "zod";
 
@@ -19,6 +19,8 @@ type SaveDraftOptions = {
   background?: boolean;
 };
 
+type SessionReauthStatus = "idle" | "pending" | "sent" | "error";
+
 export type IntakeWizardContextValue = {
   draft: IntakeDraft;
   updateDraft: <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => void;
@@ -36,6 +38,9 @@ export type IntakeWizardContextValue = {
   validationErrors: Record<string, string>;
   fieldErrors: Record<string, string>;
   validateSection: (section: keyof IntakeDraft) => boolean;
+  sessionErrorMessage: string | null;
+  sessionReauthStatus: SessionReauthStatus;
+  resendSessionLink: () => Promise<void>;
 };
 
 const SECTION_KEYS = Object.keys(intakeSectionSchemas) as Array<keyof IntakeDraft>;
@@ -64,6 +69,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [submitStatus, setSubmitStatus] = useState<IntakeWizardContextValue["submitStatus"]>("idle");
   const [submitResult, setSubmitResult] = useState<IntakeWizardContextValue["submitResult"]>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [sessionReauthStatus, setSessionReauthStatus] = useState<SessionReauthStatus>("idle");
 
   const {
     session,
@@ -73,25 +79,21 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     saveDraft: saveDraftToServer,
     submitDraft: submitDraftToServer,
     error: sessionError,
+    startEmail: resendSignInLink,
   } = useSession();
 
   const lastSyncedIntakeRef = useRef<string | null>(null);
+  const accountEmail = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
 
   useEffect(() => {
     setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
   }, [sessionStatus, sessionLoading]);
 
   useEffect(() => {
-    setValidationErrors((prev) => {
-      const next = { ...prev };
-      if (sessionError) {
-        next.network = sessionError;
-      } else if (next.network) {
-        delete next.network;
-      }
-      return next;
-    });
-  }, [sessionError]);
+    if (sessionStatus === "authenticated" && sessionReauthStatus !== "idle") {
+      setSessionReauthStatus("idle");
+    }
+  }, [sessionStatus, sessionReauthStatus]);
 
   useEffect(() => {
     if (!session || sessionStatus !== "authenticated") {
@@ -237,6 +239,44 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const sessionBannerMessage = useMemo(() => {
+    if (sessionReauthStatus === "pending") {
+      return "Sending you a new sign-in link...";
+    }
+    if (sessionReauthStatus === "sent") {
+      return accountEmail
+        ? `We just emailed ${accountEmail}. Follow the link to sign back in.`
+        : "We just emailed you a new sign-in link.";
+    }
+    if (sessionReauthStatus === "error") {
+      return sessionError ?? "We couldn't send the sign-in link. Please try again in a moment.";
+    }
+    if (sessionError) {
+      return accountEmail
+        ? `${sessionError} Send yourself a new sign-in link to continue.`
+        : `${sessionError} Add your email on the Account step to request a new sign-in link.`;
+    }
+    return null;
+  }, [accountEmail, sessionError, sessionReauthStatus]);
+
+  const resendSessionLink = useCallback(async () => {
+    if (!accountEmail) {
+      setValidationErrors((prev) => ({
+        ...prev,
+        account: "Add an email on the Account step to request a new sign-in link.",
+      }));
+      return;
+    }
+    try {
+      setSessionReauthStatus("pending");
+      await resendSignInLink(accountEmail);
+      setSessionReauthStatus("sent");
+    } catch (error) {
+      console.error("resend sign-in link error", error);
+      setSessionReauthStatus("error");
+    }
+  }, [accountEmail, resendSignInLink]);
+
   const value: IntakeWizardContextValue = {
     draft,
     updateDraft,
@@ -248,6 +288,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       setSubmitStatus("idle");
       setSubmitResult(null);
       setSubmitError(null);
+      setSessionReauthStatus("idle");
     },
     saving,
     loadingDraft,
@@ -262,6 +303,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     validationErrors,
     fieldErrors,
     validateSection,
+    sessionErrorMessage: sessionBannerMessage,
+    sessionReauthStatus,
+    resendSessionLink,
   };
 
   return <IntakeWizardContext.Provider value={value}>{children}</IntakeWizardContext.Provider>;

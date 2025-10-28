@@ -17,7 +17,18 @@ export const INTAKE_STEPS: Step[] = [
 export function IntakeLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { setCurrentStep, currentStep, validationErrors } = useIntakeWizard();
+  const {
+    setCurrentStep,
+    currentStep,
+    validationErrors,
+    sessionErrorMessage,
+    sessionReauthStatus,
+    resendSessionLink,
+  } = useIntakeWizard();
+  const networkMessage = validationErrors.network;
+  const alertMessages = [sessionErrorMessage, networkMessage && networkMessage !== sessionErrorMessage ? networkMessage : null].filter(
+    (message): message is string => Boolean(message)
+  );
 
   useEffect(() => {
     const step = INTAKE_STEPS.find((item) => location.pathname.startsWith(item.path));
@@ -46,12 +57,39 @@ export function IntakeLayout() {
             information to surface values-aligned matches and keep both sides safe.
           </p>
         </header>
-        {validationErrors.network && (
+        {alertMessages.length > 0 && (
           <div
             role="alert"
             className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            {validationErrors.network}
+            <div className="space-y-2">
+              {alertMessages.map((message, index) => (
+                <p key={index}>{message}</p>
+              ))}
+            </div>
+            {(sessionErrorMessage || sessionReauthStatus !== "idle") && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void resendSessionLink()}
+                  className="inline-flex items-center justify-center rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  disabled={sessionReauthStatus === "pending"}
+                >
+                  {sessionReauthStatus === "pending"
+                    ? "Sending…"
+                    : sessionReauthStatus === "sent"
+                    ? "Send again"
+                    : "Send a new sign-in link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/intake/account")}
+                  className="inline-flex items-center justify-center rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600"
+                >
+                  Update email
+                </button>
+              </div>
+            )}
           </div>
         )}
         <StepIndicator steps={INTAKE_STEPS} currentStep={currentStep || INTAKE_STEPS[0].id} />
