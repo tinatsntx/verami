@@ -32,6 +32,15 @@ const MMR_LAMBDA = 0.3;
 const TRIAD_CHOICES = ["A", "B", "C"] as const;
 const KM_TO_MILES = 0.621371;
 
+type StopReason =
+  | "no_candidates"
+  | "confidence_target_met"
+  | "confidence_target_met_low_slate"
+  | "question_limit_reached"
+  | "question_bank_exhausted"
+  | "low_information_gain"
+  | "stable_top_k";
+
 export interface DialogueOptions {
   candidateSampleSize?: number;
   explorationRate?: number;
@@ -83,6 +92,10 @@ export function proposeNextTurn(
     isTriad &&
     !meetsConfidenceTarget &&
     (triadReady || questionIg >= MIN_IG_TO_ASK);
+  const reachedQuestionLimit = askedCount >= MAX_QUESTIONS;
+  const exhaustedQuestionBank = !decoratedQuestion;
+  const reachedConfidence = confidence >= CONFIDENCE_TARGET;
+  const poorSlate = topCandidateScore < 0.6;
   const shouldAskQuestion =
     Boolean(decoratedQuestion) &&
     askedCount < MAX_QUESTIONS &&
@@ -97,32 +110,59 @@ export function proposeNextTurn(
     };
   }
 
+  let stopReason: StopReason | undefined;
   if (scored.length < SLATE_SIZE) {
-    runtime.lastSlateReason = "no_candidates";
-    return {
-      message: buildSlateMessage(state, scored, askedCount, confidence, reflection),
-      slate: scored.map((entry) => toSlateEntry(entry)),
-      meta: { confidence, stopReason: "no_candidates" }
-    };
+    stopReason = "no_candidates";
+  } else if (reachedConfidence && poorSlate) {
+    stopReason = "confidence_target_met_low_slate";
+  } else if (reachedConfidence) {
+    stopReason = "confidence_target_met";
+  } else if (reachedQuestionLimit) {
+    stopReason = "question_limit_reached";
+  } else if (exhaustedQuestionBank) {
+    stopReason = "question_bank_exhausted";
+  } else if (stableEnough) {
+    stopReason = "stable_top_k";
+  } else if (questionIg < MIN_IG_TO_ASK) {
+    stopReason = "low_information_gain";
+  }
+
+  if (stopReason) {
+    runtime.lastSlateReason = stopReason;
   }
 
   const diversified = mmrDiversify(scored, MMR_LAMBDA, SLATE_SIZE * MMR_POOL_FACTOR);
   const balanced = exposureBalancer(diversified, inferGroup, { primary: 1, secondary: 1 });
   const injected = epsilonGreedyInject(balanced, explorationRate);
   const slateCandidates = injected.slice(0, SLATE_SIZE);
-  const stopReason = stableEnough
-    ? "stable_top_k"
-    : questionIg < MIN_IG_TO_ASK
-    ? "low_information_gain"
-    : undefined;
-  if (stopReason) {
-    runtime.lastSlateReason = stopReason;
+  const slateForMessage = stopReason === "no_candidates" ? scored : slateCandidates;
+  const message = buildSlateMessage(
+    state,
+    slateForMessage,
+    askedCount,
+    confidence,
+    reflection,
+    stopReason,
+    topCandidateScore
+  );
+
+  const meta: Record<string, unknown> = stopReason ? { confidence, stopReason } : { confidence };
+  if (stopReason && stopReason !== "stable_top_k" && stopReason !== "low_information_gain") {
+    meta.flowClosed = true;
+  }
+
+  if (stopReason === "no_candidates") {
+    return {
+      message,
+      slate: scored.map((entry) => toSlateEntry(entry)),
+      meta
+    };
   }
 
   return {
-    message: buildSlateMessage(state, slateCandidates, askedCount, confidence, reflection),
+    message,
     slate: slateCandidates.map((entry) => toSlateEntry(entry)),
-    meta: stopReason ? { confidence, stopReason } : { confidence }
+    meta
   };
 }
 
@@ -426,7 +466,9 @@ function buildSlateMessage(
   slate: ScoredCandidate[],
   askedCount: number,
   confidence: number,
-  reflection: string
+  reflection: string,
+  stopReason?: StopReason,
+  topSlateScore = 0
 ): string {
   const constraints: string[] = [];
   if (state.hardConstraints.maxDistanceKm != null) {
@@ -436,14 +478,46 @@ function buildSlateMessage(
     constraints.push("non-smokers");
   }
   const prefix = constraints.length ? `Keeping ${constraints.join(" & ")} in play,` : "Based on what you've shared,";
-  const countDescriptor = slate.length === 3 ? "three matches" : `${slate.length} options`;
+  const baseSlateLine = slate.length
+    ? `${prefix} here are ${slate.length === 3 ? "three matches" : `${slate.length} options`} to react to.`
+    : `${prefix} there aren't any candidates ready yet.`;
   const calibrationHint =
     confidence >= CONFIDENCE_TARGET
-      ? "Ready to surface intros."
+      ? "We're confident enough to move forward."
       : "We'll keep adapting feedback from here.";
   const questionHint =
     askedCount > 0 ? `Logged ${askedCount} high-signal preferences.` : "Seeded directly from your intake.";
-  return `${reflection} ${prefix} here are ${countDescriptor} to react to. ${calibrationHint} ${questionHint}`;
+  const topScorePercent = Math.round(Math.max(0, Math.min(1, topSlateScore)) * 100);
+
+  let closing: string;
+  switch (stopReason) {
+    case "confidence_target_met":
+      closing = `${calibrationHint} Head to Review & Consent when you're ready to submit.`;
+      break;
+    case "confidence_target_met_low_slate":
+      closing = `${calibrationHint} The best intro is landing around ${topScorePercent}% reciprocity; pick the closest vibe or adjust filters to unlock stronger matches before you submit.`;
+      break;
+    case "question_limit_reached":
+      closing = "That's the full calibration set. Review the slate and finish your intake whenever you're ready.";
+      break;
+    case "question_bank_exhausted":
+      closing = "We've asked every high-signal question for now. Review your matches or tweak preferences to explore new paths.";
+      break;
+    case "low_information_gain":
+      closing = "Further questions won't shift the slate much. Consider choosing the closest match or adjusting deal-breakers.";
+      break;
+    case "stable_top_k":
+      closing = "Your top matches haven't changed with the recent answers. Pick the one that fits best or fine-tune your preferences.";
+      break;
+    case "no_candidates":
+      closing = "We couldn't surface enough matches right now. Try widening distance or relaxing deal-breakers, then submit when you're ready.";
+      break;
+    default:
+      closing = `${calibrationHint} ${questionHint}`;
+      break;
+  }
+
+  return `${reflection} ${baseSlateLine} ${closing}`.trim();
 }
 
 function clamp(value: number, min: number, max: number) {

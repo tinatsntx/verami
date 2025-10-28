@@ -262,7 +262,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         typeof pickedEntry?.displayName === "string" && pickedEntry.displayName.length
           ? pickedEntry.displayName
           : slatePick;
-      const shouldCloseFlow = confidence >= CONFIDENCE_TARGET || askedCount >= MAX_QUESTIONS;
+      const turnFlowClosed = Boolean(turn.meta?.flowClosed);
+      const shouldCloseFlow =
+        turnFlowClosed || confidence >= CONFIDENCE_TARGET || askedCount >= MAX_QUESTIONS;
       const acknowledgement = shouldCloseFlow
         ? `Got it - ${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
         : `Noted - ${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
