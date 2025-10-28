@@ -70,6 +70,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [submitResult, setSubmitResult] = useState<IntakeWizardContextValue["submitResult"]>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [sessionReauthStatus, setSessionReauthStatus] = useState<SessionReauthStatus>("idle");
+  const [sessionMessageOverride, setSessionMessageOverride] = useState<string | null>(null);
 
   const {
     session,
@@ -90,10 +91,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   }, [sessionStatus, sessionLoading]);
 
   useEffect(() => {
-    if (sessionStatus === "authenticated" && sessionReauthStatus !== "idle") {
+    if (sessionStatus === "authenticated") {
       setSessionReauthStatus("idle");
+      setSessionMessageOverride(null);
     }
-  }, [sessionStatus, sessionReauthStatus]);
+  }, [sessionStatus]);
 
   useEffect(() => {
     if (!session || sessionStatus !== "authenticated") {
@@ -240,6 +242,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   };
 
   const sessionBannerMessage = useMemo(() => {
+    if (sessionMessageOverride) {
+      return sessionMessageOverride;
+    }
     if (sessionReauthStatus === "pending") {
       return "Sending you a new sign-in link...";
     }
@@ -257,7 +262,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         : `${sessionError} Add your email on the Account step to request a new sign-in link.`;
     }
     return null;
-  }, [accountEmail, sessionError, sessionReauthStatus]);
+  }, [accountEmail, sessionError, sessionMessageOverride, sessionReauthStatus]);
 
   const resendSessionLink = useCallback(async () => {
     if (!accountEmail) {
@@ -265,15 +270,20 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         ...prev,
         account: "Add an email on the Account step to request a new sign-in link.",
       }));
+      setSessionMessageOverride("Add your email below to request a new sign-in link.");
+      setSessionReauthStatus("error");
       return;
     }
     try {
       setSessionReauthStatus("pending");
+      setSessionMessageOverride(null);
       await resendSignInLink(accountEmail);
       setSessionReauthStatus("sent");
+      setSessionMessageOverride(`We just emailed ${accountEmail}. Follow the link to sign back in.`);
     } catch (error) {
       console.error("resend sign-in link error", error);
       setSessionReauthStatus("error");
+      setSessionMessageOverride("We couldn't send the sign-in link. Please try again in a moment.");
     }
   }, [accountEmail, resendSignInLink]);
 
