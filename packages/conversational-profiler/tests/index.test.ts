@@ -4,11 +4,12 @@ import {
   hasConfident,
   initFromForm,
   mmrDiversify,
+  pickNextQuestion,
   questionBank,
-  reciprocalScore,
-  selectNextQuestion
+  reciprocalScore
 } from "../src";
-import { Candidate, Question, ScoredCandidate } from "../src/types";
+import { ActiveState, Traits } from "../src/active";
+import { Candidate, Question, ScoredCandidate, ProfileState } from "../src/types";
 
 describe("conversational profiler core primitives", () => {
   const weekendQuestion = findQuestion("weekend_style_maxdiff");
@@ -21,10 +22,15 @@ describe("conversational profiler core primitives", () => {
       relationshipIntent: "serious",
       dealbreakers: { lifestyle: { smoking: "no" } }
     });
-    const next = selectNextQuestion(state, [0.8, 0.6, 0.4]);
-    expect(next?.id).not.toBe("dealbreaker_distance");
-    expect(next?.id).not.toBe("dealbreaker_orientation");
-    expect(next?.id).not.toBe("dealbreaker_smoking");
+    const scored = buildCandidates().map((candidate, index) => ({
+      candidate,
+      score: 1 - index * 0.05
+    }));
+    const activeState = toActiveState(state, scored, { targetConfidence: 0.9, K: 3 });
+    const next = pickNextQuestion(activeState);
+    expect(next.id).not.toBe("dealbreaker_distance");
+    expect(next.id).not.toBe("dealbreaker_orientation");
+    expect(next.id).not.toBe("dealbreaker_smoking");
   });
 
   it("applies best/worst answers to soft preferences and marks features as confident", () => {
@@ -185,4 +191,43 @@ function createCandidate(id: string, embedding: number[], group: string): Candid
     embedding,
     lifestyle: { smoking: "no" }
   };
+}
+
+function toActiveState(
+  profile: ProfileState,
+  scored: ScoredCandidate[],
+  overrides: Partial<ActiveState> = {}
+): ActiveState {
+  const candidatePool = scored.map(({ candidate }) => ({
+    id: candidate.id,
+    profileText: candidate.summary ?? candidate.displayName ?? "",
+    metadata: {
+      distanceMiles:
+        typeof candidate.distanceKm === "number"
+          ? Math.round(candidate.distanceKm * 0.621371)
+          : undefined,
+      smoking: candidate.lifestyle?.smoking
+    }
+  }));
+
+  const traits: Traits = {
+    distance_flex: { value: 20, confidence: 0.4 },
+    smoking: { value: "no", confidence: 0.4 },
+    relationship_intent: { value: "serious", confidence: 0.4 }
+  };
+
+  const state: ActiveState = {
+    askedQuestions: [...(profile.askedQuestions ?? [])],
+    candidatePool,
+    userTraits: traits,
+    targetConfidence: 0.78,
+    K: 3,
+    ...overrides
+  };
+
+  if (overrides.userTraits) {
+    state.userTraits = overrides.userTraits;
+  }
+
+  return state;
 }

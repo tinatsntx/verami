@@ -8,3 +8,4 @@ export * from "./reciprocalRank";
 export * from "./dialogueManager";
 export * from "./fairness";
 export { formatDistance } from "./dialogueManager";
+export { pickNextQuestion } from './active';
