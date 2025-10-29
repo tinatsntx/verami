@@ -17,11 +17,13 @@ import {
   InMemoryTwoTowerIndex,
   proposeNextTurn,
   questionBank,
-  formatDistance,
   type Answer,
   type Candidate,
-  type ProfileState
+  type ProfileState,
+  type ProfilerRuntime,
+  type Question
 } from '@duet/conversational-profiler';
+import { formatDistance } from '@duet/conversational-profiler/dist/dialogueManager';
 
 import { CANDIDATES as LEGACY_CANDIDATES } from '../data/candidates';
 
@@ -39,6 +41,8 @@ const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set([
   'question_limit_reached'
 ]);
 const SOFT_STOP_REASONS: ReadonlySet<string> = new Set(['no_candidates']);
+
+type RuntimeWithAdHoc = ProfilerRuntime & { adHocQuestions?: Record<string, Question> };
 
 type QuestionDefinition = (typeof questionBank)[number];
 
@@ -226,7 +230,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       if (skipQuestionId) {
         metrics.turns += 1;
         if (!previousState!.askedQuestions.includes(skipQuestionId)) {
-          const runtime = { ...(previousState!.runtime ?? {}) };
+          const runtime: RuntimeWithAdHoc = { ...(previousState!.runtime ?? {}) } as RuntimeWithAdHoc;
           if (runtime.adHocQuestions) {
             const { [skipQuestionId]: _removed, ...rest } = runtime.adHocQuestions;
             runtime.adHocQuestions = Object.keys(rest).length ? rest : undefined;

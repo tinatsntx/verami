@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: HMAC secret for encoding the profiler state token.
  * - CONCIERGE_DEBUG: Set to "1" to enable additional profiler debug logging.
@@ -18,7 +18,9 @@ import {
   proposeNextTurn,
   questionBank,
   type Candidate,
-  type ProfileState
+  type ProfileState,
+  type ProfilerRuntime,
+  type Question
 } from "@duet/conversational-profiler";
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
@@ -43,6 +45,8 @@ const questionMap = new Map(questionBank.map((question) => [question.id, questio
 
 const index = new InMemoryTwoTowerIndex();
 const candidateRegistry = new Map<string, Candidate>();
+
+type RuntimeWithAdHoc = ProfilerRuntime & { adHocQuestions?: Record<string, Question> };
 
 type SessionMetrics = {
   turns: number;
@@ -195,7 +199,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     }
 
     if (skipQuestionId && !state.askedQuestions.includes(skipQuestionId)) {
-      const nextRuntime = { ...(state.runtime ?? {}) };
+      const nextRuntime: RuntimeWithAdHoc = { ...(state.runtime ?? {}) } as RuntimeWithAdHoc;
       if (nextRuntime.adHocQuestions) {
         const { [skipQuestionId]: _removed, ...rest } = nextRuntime.adHocQuestions;
         nextRuntime.adHocQuestions = Object.keys(rest).length ? rest : undefined;
@@ -249,10 +253,12 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     };
     const stopReason = readStopReason(turn.meta);
     const statsFromTurn = ((turn.meta?.stats ?? {}) as Record<string, unknown>) ?? {};
-    const rawTopReciprocal =
-      typeof statsFromTurn.topReciprocal === "number"
-        ? (statsFromTurn.topReciprocal as number)
-        : Number((payloadSlate?.[0]?.score ?? 0).toFixed(3));
+    const fallbackTop =
+      payloadSlate && payloadSlate[0] && typeof payloadSlate[0].score === "number"
+        ? payloadSlate[0].score
+        : 0;
+    const rawTopReciprocal: number =
+      typeof statsFromTurn.topReciprocal === "number" ? statsFromTurn.topReciprocal : fallbackTop;
     const summarizedTop = Number.isFinite(rawTopReciprocal)
       ? Number(rawTopReciprocal.toFixed(3))
       : 0;
@@ -576,3 +582,5 @@ function generateEmbedding(id: string): number[] {
   }
   return vector;
 }
+
+
