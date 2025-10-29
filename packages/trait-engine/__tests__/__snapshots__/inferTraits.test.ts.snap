@@ -1,0 +1,36 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Trait engine schema matches the InferResult contract 1`] = `
+{
+  "properties": {
+    "insights": {
+      "items": "string",
+      "maxItems": 3,
+      "type": "array",
+    },
+    "traits": {
+      "description": "Map of normalized trait keys to deterministic scores",
+      "valueSchema": {
+        "properties": {
+          "confidence": "number",
+          "value": [
+            "string",
+            "number",
+            "boolean",
+          ],
+        },
+        "required": [
+          "value",
+          "confidence",
+        ],
+        "type": "object",
+      },
+    },
+  },
+  "required": [
+    "traits",
+    "insights",
+  ],
+  "type": "object",
+}
+`;
