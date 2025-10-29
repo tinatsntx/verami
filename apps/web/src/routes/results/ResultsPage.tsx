@@ -53,7 +53,20 @@ function useOptionalIntakeWizard() {
 
 export function ResultsPage() {
   const wizard = useOptionalIntakeWizard();
-  const email = wizard?.draft.account.email?.trim() ?? "";
+  const wizardEmail = wizard?.draft.account.email?.trim() ?? "";
+  const email = useMemo(() => {
+    if (wizardEmail) {
+      return wizardEmail;
+    }
+    if (typeof window === "undefined") {
+      return "";
+    }
+    try {
+      return window.sessionStorage.getItem("duet:lastSubmittedEmail")?.trim() ?? "";
+    } catch {
+      return "";
+    }
+  }, [wizardEmail]);
 
   const [items, setItems] = useState<MatchCardProps["item"][]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
