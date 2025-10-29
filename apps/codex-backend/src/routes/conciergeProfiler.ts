@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: HMAC secret for encoding the profiler state token.
  * - CONCIERGE_DEBUG: Set to "1" to enable additional profiler debug logging.
@@ -250,12 +250,12 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
     const confidence =
       typeof proposal.meta?.confidence === 'number' ? proposal.meta.confidence : proposal.meta?.confidence ?? 0;
     const askedIds = appliedState.askedQuestions;
-    const statsFromProposal = ((proposal.meta?.stats ?? {}) as Record<string, unknown>) ?? {};
-    const rawTopReciprocal =
-      typeof statsFromProposal.topReciprocal === 'number'
-        ? (statsFromProposal.topReciprocal as number)
-        : Number((proposal.slate?.[0]?.score ?? 0).toFixed(3));
-    const summarizedTop = Number.isFinite(rawTopReciprocal) ? Number(rawTopReciprocal.toFixed(3)) : 0;
+  const statsFromProposal = ((proposal.meta?.stats ?? {}) as Record<string, unknown>) ?? {};
+  const fallbackTop =
+    proposal.slate && proposal.slate[0] && typeof proposal.slate[0].score === 'number' ? proposal.slate[0].score : 0;
+  const rawTopReciprocal =
+    typeof statsFromProposal.topReciprocal === 'number' ? statsFromProposal.topReciprocal : fallbackTop;
+  const summarizedTop = Number.isFinite(rawTopReciprocal) ? Number(rawTopReciprocal.toFixed(3)) : 0;
 
     const stopReason = readStopReason(proposal.meta);
     const terminalStop = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
@@ -267,7 +267,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       metrics.firstSlateTurn = (metrics.turns || 0) + 1;
     }
 
-    let flowClosed =
+    const flowClosed =
       Boolean(proposal.meta?.flowClosed) ||
       terminalStop ||
       softStop ||
@@ -503,3 +503,4 @@ function buildAnswerPayload(raw: RawAnswer): Answer | null {
       return null;
   }
 }
+

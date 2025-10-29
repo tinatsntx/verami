@@ -712,16 +712,6 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     });
   }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate]);
 
-  if (!PROFILER_ENABLED_FLAG) {
-    return (
-      <section className="flex flex-col gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
-          The adaptive profiler is taking a quick breather. We&apos;ll keep refining introductions manually and let you know when the guided flow returns.
-        </div>
-      </section>
-    );
-  }
-
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -789,6 +779,16 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       anchor.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
+
+  if (!PROFILER_ENABLED_FLAG) {
+    return (
+      <section className="flex flex-col gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600 shadow-sm">
+          The adaptive profiler is taking a quick breather. We&apos;ll keep refining introductions manually and let you know when the guided flow returns.
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -939,4 +939,5 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
 
