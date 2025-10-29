@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./",
+    "outDir": "./dist",
+    "moduleResolution": "node",
+    "lib": ["ES2021"],
+    "resolveJsonModule": true,
+    "types": ["jest", "node"],
+    "declaration": true,
+    "noEmit": true
+  },
+  "include": ["src", "__tests__"]
+}
