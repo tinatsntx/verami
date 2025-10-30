@@ -3,12 +3,19 @@ import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
 
 type Props = {
   cards: ConciergeProfilerSlateCard[];
+  insight?: string;
   onSelect?(id: string): void;
   pendingId?: string | null;
   disabled?: boolean;
 };
 
-export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = false }: Props) {
+export function ConciergeSlate({
+  cards,
+  insight,
+  onSelect,
+  pendingId = null,
+  disabled = false
+}: Props) {
   if (!cards.length) {
     return null;
   }
@@ -22,6 +29,9 @@ export function ConciergeSlate({ cards, onSelect, pendingId = null, disabled = f
         <p className="text-xs text-slate-500">
           Tap the match that resonates most. We&apos;ll use it to tune the intro shortlist.
         </p>
+        {insight ? (
+          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+        ) : null}
       </header>
       <div className="grid gap-4 sm:grid-cols-3">
         {topCards.map((card) => {

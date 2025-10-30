@@ -9,13 +9,14 @@ import type {
 type Props = {
   question: ConciergeProfilerQuestion;
   busy?: boolean;
+  insight?: string;
   onSubmit(answer: ConciergeProfilerAnswer): void;
   onSkip?(question: ConciergeProfilerQuestion): void;
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
 
-export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: Props) {
+export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, insight }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [bestChoice, setBestChoice] = useState<string>("");
   const [worstChoice, setWorstChoice] = useState<string>("");
@@ -121,6 +122,9 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
     return (
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {renderHeader(question.text)}
+        {insight ? (
+          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => (
             <button
@@ -158,6 +162,9 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
     return (
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {renderHeader(question.text)}
+        {insight ? (
+          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => {
             const isBest = bestChoice === choice;
@@ -220,6 +227,9 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false }: 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       {renderHeader(question.text)}
+      {insight ? (
+        <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
