@@ -13,6 +13,10 @@ export interface InferResult {
   insights: string[];
 }
 
+export interface TraitInference extends InferResult {
+  summary?: string;
+}
+
 export interface TraitEvidence {
   intake?: Record<string, any>;
   freeText?: string[];
@@ -20,7 +24,7 @@ export interface TraitEvidence {
   conciergeMessageIds?: string[];
 }
 
-export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }): InferResult {
+export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }): TraitInference {
   const shouldInvokeLLM = Boolean(
     opts?.useLLM ?? (typeof process !== "undefined" && process.env.TRAIT_ENGINE_USE_LLM === "1")
   );
@@ -32,10 +36,12 @@ export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }
 
   const sanitized = sanitizeEvidence(evidence);
   const result = inferFromEvidence(sanitized);
+  const summary = buildSummary(result.insights);
 
   return {
     traits: result.traits,
     insights: result.insights.slice(0, 3),
+    summary,
   };
 }
 
@@ -89,4 +95,15 @@ function sanitizeValue(value: unknown): unknown {
     return sanitizeRecord(value as Record<string, unknown>);
   }
   return undefined;
+}
+
+function buildSummary(insights: string[]): string | undefined {
+  if (!Array.isArray(insights) || insights.length === 0) {
+    return undefined;
+  }
+  const joined = insights.join("; ");
+  if (joined.length <= 160) {
+    return joined;
+  }
+  return `${joined.slice(0, 157)}...`;
 }

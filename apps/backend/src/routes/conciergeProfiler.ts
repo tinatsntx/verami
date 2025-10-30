@@ -22,6 +22,17 @@ import {
   type ProfilerRuntime,
   type Question
 } from "@duet/conversational-profiler";
+import {
+  inferTraits,
+  type TraitEvidence,
+  type TraitInference
+} from "@duet/trait-engine";
+import {
+  ReciprocalMatcher,
+  type CandidateProfile as MatcherCandidateProfile,
+  type UserProfile as MatcherUserProfile
+} from "@duet/reciprocal-matcher";
+import { runProfilerTurn, type TurnInput } from "../lib/profilerRuntime";
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
@@ -45,6 +56,9 @@ const questionMap = new Map(questionBank.map((question) => [question.id, questio
 
 const index = new InMemoryTwoTowerIndex();
 const candidateRegistry = new Map<string, Candidate>();
+const knownGroups = new Set<string>();
+const exposureCounts = new Map<string, number>();
+const matcher = new ReciprocalMatcher({ embeddingDimensions: 48, topN: 5 });
 
 type RuntimeWithAdHoc = ProfilerRuntime & { adHocQuestions?: Record<string, Question> };
 
@@ -79,6 +93,7 @@ function readStopReason(meta: Record<string, unknown> | null | undefined): strin
 function registerCandidate(candidate: Candidate) {
   candidateRegistry.set(candidate.id, candidate);
   index.addProfile(candidate);
+  knownGroups.add(readCandidateGroup(candidate));
 }
 
 if (SHOULD_SEED_FALLBACK) {
@@ -131,6 +146,50 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     return;
   }
   try {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (
+      body &&
+      typeof body === "object" &&
+      "candidatePool" in body &&
+      "evidence" in body
+    ) {
+      const cast = body as Partial<TurnInput>;
+      const evidence = cast.evidence ?? {};
+      const askedQuestions: string[] = Array.isArray(cast.askedQuestions)
+        ? (cast.askedQuestions as string[])
+        : [];
+      const candidatePool: TurnInput["candidatePool"] = Array.isArray(cast.candidatePool)
+        ? (cast.candidatePool as TurnInput["candidatePool"])
+        : [];
+      const targetConfidence =
+        typeof cast.targetConfidence === "number" ? cast.targetConfidence : 0.78;
+      const K = typeof cast.K === "number" ? cast.K : 5;
+
+      const output = runProfilerTurn({
+        evidence: evidence as TurnInput["evidence"],
+        askedQuestions,
+        candidatePool,
+        targetConfidence,
+        K
+      });
+
+      const logger = (req as any).log;
+      logger?.info?.({
+        evt: "concierge_profiler_turn",
+        stopReason: output.meta.stopReason,
+        infoGain: output.meta.infoGain,
+        topReciprocal: output.meta.topReciprocal
+      });
+
+      res.json({
+        meta: output.meta,
+        insights: output.insights,
+        slates: output.slates,
+        nextQuestionId: output.nextQuestionId
+      });
+      return;
+    }
+
     const parsed = turnSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: "invalid_request", details: parsed.error.flatten() });
@@ -212,6 +271,20 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       console.info("[concierge-profiler] skipped question:", skipQuestionId);
     }
 
+    const traitEvidence = buildTraitEvidence({
+      sessionId,
+      intake: formData ?? {},
+      state,
+      answer
+    });
+    let traitSnapshot: TraitInference | null = null;
+    try {
+      traitSnapshot = await inferTraits(traitEvidence);
+    } catch (error) {
+      console.warn("[concierge-profiler] trait inference failed:", error);
+    }
+    const userProfile = traitSnapshot ? buildUserProfile(sessionId, state, traitSnapshot) : null;
+
     const turn = await proposeNextTurn(state, index, {
       candidateSampleSize: 60,
       explorationRate: 0.1
@@ -229,7 +302,15 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         extras: entry.extras
       })
     );
-    const payloadSlate = ensureSlateSize(initialSlate, state);
+    let payloadSlate = ensureSlateSize(initialSlate, state);
+    const fairnessResult = applyFairnessBlend({
+      slate: payloadSlate,
+      state,
+      user: userProfile,
+      traits: traitSnapshot
+    });
+    payloadSlate = fairnessResult.slate;
+    const fairnessMetrics = fairnessResult.metrics;
 
     metrics.turns += 1;
     if (turn.question?.kind === "triad") {
@@ -262,14 +343,30 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     const summarizedTop = Number.isFinite(rawTopReciprocal)
       ? Number(rawTopReciprocal.toFixed(3))
       : 0;
+    const derivedInfoGain =
+      typeof statsFromTurn.infoGain === "number" ? Number(statsFromTurn.infoGain) : 0;
+    const normalizedInfoGain = Number(derivedInfoGain.toFixed(4));
     baseMeta.stats = {
       ...statsFromTurn,
       askedQuestions: askedCount,
       turns: metrics.turns,
       triadQuestions: metrics.triadQuestions,
       firstSlateTurn: metrics.firstSlateTurn ?? null,
-      topReciprocal: summarizedTop
+      topReciprocal: summarizedTop,
+      infoGain: normalizedInfoGain,
+      fairness: fairnessMetrics
     };
+    baseMeta.topReciprocal = summarizedTop;
+    baseMeta.infoGain = normalizedInfoGain;
+    if (traitSnapshot) {
+      baseMeta.traits = traitSnapshot.traits;
+      baseMeta.traitInsights = traitSnapshot.insights;
+      baseMeta.traitSummary = traitSnapshot.summary ?? null;
+    }
+    if (fairnessMetrics) {
+      baseMeta.fairness = fairnessMetrics;
+      console.info("[concierge-profiler] fairness metrics", fairnessMetrics);
+    }
 
     const terminalStop = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
     const softStop = stopReason ? SOFT_STOP_REASONS.has(stopReason) : false;
@@ -403,6 +500,7 @@ function ensureSlateSize(
   for (const candidate of fallbackCandidates) {
     if (seen.has(candidate.id)) continue;
     candidateRegistry.set(candidate.id, candidate);
+    knownGroups.add(readCandidateGroup(candidate));
 
     const extras: Record<string, unknown> = {};
     if (typeof candidate.distanceKm === "number") {
@@ -475,6 +573,310 @@ function mapCandidate(
       }
     ]
   };
+}
+
+type TraitEvidenceInput = {
+  sessionId: string;
+  intake: Record<string, unknown>;
+  state: ProfileState;
+  answer?: unknown;
+};
+
+type FairnessBlendArgs = {
+  slate: SlatePayloadEntry[] | undefined;
+  state: ProfileState;
+  user: MatcherUserProfile | null;
+  traits: TraitInference | null;
+};
+
+type FairnessMetrics = {
+  exposureGini: number;
+  groupCoverage: number;
+};
+
+function buildTraitEvidence(input: TraitEvidenceInput): TraitEvidence {
+  const sanitizedIntake = sanitizeIntakeRecord(input.intake);
+  const evidenceLog = Array.isArray(input.state.evidenceLog) ? input.state.evidenceLog : [];
+  const freeText = evidenceLog
+    .filter((entry) => typeof entry.value === "string" && entry.source !== "form")
+    .slice(-12)
+    .map((entry) => String(entry.value));
+  const calibration = evidenceLog.slice(-18).reduce<Record<string, unknown>>((acc, entry, index) => {
+    const key = entry.slot ? String(entry.slot) : `slot_${index}`;
+    acc[key] = stringifyEvidenceValue(entry.value);
+    return acc;
+  }, {});
+  const conciergeMessageIds = input.state.askedQuestions.slice(-6).map((id, index) => `${id}:${index}`);
+  return {
+    intake: sanitizedIntake,
+    freeText,
+    calibration,
+    conciergeMessageIds
+  };
+}
+
+function sanitizeIntakeRecord(record: Record<string, unknown>): Record<string, unknown> {
+  const output: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (value == null) continue;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      output[key] = value;
+    } else if (Array.isArray(value)) {
+      output[key] = value
+        .slice(0, 12)
+        .map((item) => (typeof item === "string" || typeof item === "number" ? item : String(item)))
+        .filter((item) => item != null);
+    } else if (typeof value === "object") {
+      output[key] = sanitizeIntakeRecord(value as Record<string, unknown>);
+    }
+  }
+  return output;
+}
+
+function stringifyEvidenceValue(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function buildUserProfile(sessionId: string, state: ProfileState, traits: TraitInference): MatcherUserProfile {
+  const maxDistanceKm =
+    typeof state.hardConstraints.maxDistanceKm === "number" ? state.hardConstraints.maxDistanceKm : undefined;
+  const ageRange = Array.isArray(state.hardConstraints.ageRange)
+    ? { min: state.hardConstraints.ageRange[0], max: state.hardConstraints.ageRange[1] }
+    : undefined;
+  const smokingPreference = readSmokingPreference(state);
+  return {
+    id: sessionId,
+    traits: traits.traits,
+    filters: {
+      maxDistanceMiles: maxDistanceKm != null ? Math.round(maxDistanceKm * KM_TO_MILES) : undefined,
+      ageRange,
+      smoking: smokingPreference
+    },
+    interactions: []
+  };
+}
+
+function buildCandidateProfile(candidate: Candidate): MatcherCandidateProfile {
+  const distanceMiles =
+    typeof candidate.distanceKm === "number" ? Math.round(candidate.distanceKm * KM_TO_MILES) : 0;
+  const tags = collectCandidateTags(candidate);
+  const replyRate =
+    typeof (candidate.attributes?.replyRate as number | undefined) === "number"
+      ? Number(candidate.attributes?.replyRate)
+      : undefined;
+  return {
+    id: candidate.id,
+    profileText: [candidate.summary, candidate.attributes?.headline]
+      .filter((segment) => typeof segment === "string")
+      .join(" "),
+    metadata: {
+      distanceMiles,
+      age: typeof candidate.age === "number" ? candidate.age : 0,
+      smoking: readCandidateSmoking(candidate),
+      tags,
+      headline: candidate.summary ?? undefined,
+      replyRate,
+      recentInteractionDays: 0
+    },
+    stats: {
+      exposures: exposureCounts.get(candidate.id) ?? 0,
+      likes: 0,
+      replies: 0
+    }
+  };
+}
+
+function applyFairnessBlend(args: FairnessBlendArgs): {
+  slate: SlatePayloadEntry[] | undefined;
+  metrics: FairnessMetrics;
+} {
+  const { slate, user } = args;
+  if (!slate || !slate.length) {
+    return {
+      slate,
+      metrics: {
+        exposureGini: Number(computeExposureGini(exposureCounts).toFixed(4)),
+        groupCoverage: Number(computeGroupCoverage().toFixed(4))
+      }
+    };
+  }
+
+  const groupExposureTotals = computeGroupExposureTotals();
+  const enriched = slate.map((entry) => {
+    const candidate = candidateRegistry.get(entry.id) ?? null;
+    const group = readCandidateGroup(candidate ?? undefined);
+    const priorExposure = exposureCounts.get(entry.id) ?? 0;
+    const extras: Record<string, unknown> = { ...(entry.extras as Record<string, unknown> | undefined ?? {}) };
+    let matchScore = {
+      reciprocal: typeof entry.score === "number" ? entry.score : 0.5,
+      userLikes: 0.5,
+      candLikes: 0.5,
+      reasons: [] as string[]
+    };
+    if (candidate && user) {
+      const profile = buildCandidateProfile(candidate);
+      matchScore = matcher.scoreReciprocal(user, profile);
+      if (!matchScore.reasons.length) {
+        matchScore.reasons = buildFallbackReasons(candidate);
+      }
+    } else if (candidate) {
+      matchScore.reasons = buildFallbackReasons(candidate);
+    }
+    extras.reasons = matchScore.reasons;
+    extras.reciprocal = Number(matchScore.reciprocal.toFixed(3));
+    extras.userLikes = Number(matchScore.userLikes.toFixed(3));
+    extras.candLikes = Number(matchScore.candLikes.toFixed(3));
+    if (candidate?.distanceKm != null && extras.distanceMiles == null) {
+      extras.distanceMiles = Math.round(candidate.distanceKm * KM_TO_MILES);
+    }
+    const groupExposure = groupExposureTotals.get(group) ?? 0;
+    const fairnessPenalty = priorExposure * 0.25 + groupExposure * 0.05;
+    const fairnessScore = Math.max(0, matchScore.reciprocal - fairnessPenalty);
+    extras.fairnessPenalty = Number(fairnessPenalty.toFixed(3));
+    extras.fairnessScore = Number(fairnessScore.toFixed(3));
+    extras.exposureCount = priorExposure;
+    return {
+      entry: {
+        ...entry,
+        score: Number(matchScore.reciprocal.toFixed(3)),
+        extras
+      },
+      candidate,
+      fairnessScore
+    };
+  });
+
+  const reRanked = enriched.sort((a, b) => b.fairnessScore - a.fairnessScore).map((item) => item.entry);
+  reRanked.slice(0, Math.min(3, reRanked.length)).forEach((entry) => {
+    const candidate = candidateRegistry.get(entry.id);
+    const nextExposure = (exposureCounts.get(entry.id) ?? 0) + 1;
+    exposureCounts.set(entry.id, nextExposure);
+    matcher.markExposure(entry.id);
+    const extras: Record<string, unknown> =
+      typeof entry.extras === "object" && entry.extras !== null
+        ? (entry.extras as Record<string, unknown>)
+        : {};
+    extras.exposureCount = nextExposure;
+    entry.extras = extras;
+    knownGroups.add(readCandidateGroup(candidate ?? undefined));
+  });
+
+  const metrics = {
+    exposureGini: Number(computeExposureGini(exposureCounts).toFixed(4)),
+    groupCoverage: Number(computeGroupCoverage().toFixed(4))
+  };
+  return { slate: reRanked, metrics };
+}
+
+function computeGroupExposureTotals(): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const [id, count] of exposureCounts.entries()) {
+    if (!count) continue;
+    const candidate = candidateRegistry.get(id);
+    const group = readCandidateGroup(candidate ?? undefined);
+    totals.set(group, (totals.get(group) ?? 0) + count);
+  }
+  return totals;
+}
+
+function computeExposureGini(exposures: Map<string, number>): number {
+  const values = Array.from(exposures.values()).filter((value) => value > 0).sort((a, b) => a - b);
+  if (!values.length) return 0;
+  const n = values.length;
+  const sum = values.reduce((acc, value) => acc + value, 0);
+  if (sum === 0) return 0;
+  let cumulative = 0;
+  for (let index = 0; index < n; index += 1) {
+    cumulative += (index + 1) * values[index];
+  }
+  const gini = (2 * cumulative) / (n * sum) - (n + 1) / n;
+  return Number.isFinite(gini) ? gini : 0;
+}
+
+function computeGroupCoverage(): number {
+  if (!exposureCounts.size) return 0;
+  const served = new Set<string>();
+  for (const [id, count] of exposureCounts.entries()) {
+    if (count <= 0) continue;
+    const candidate = candidateRegistry.get(id);
+    served.add(readCandidateGroup(candidate ?? undefined));
+  }
+  const denominator = knownGroups.size || served.size || 1;
+  return served.size / denominator;
+}
+
+function collectCandidateTags(candidate: Candidate): string[] | undefined {
+  const tags: string[] = [];
+  const candidateTags = candidate.attributes?.tags;
+  if (Array.isArray(candidateTags)) {
+    candidateTags.forEach((tag) => {
+      if (typeof tag === "string" && tag.trim().length) {
+        tags.push(tag.trim().toLowerCase());
+      }
+    });
+  }
+  if (candidate.summary) {
+    candidate.summary
+      .split(/[,.;]+/)
+      .map((segment) => segment.trim().toLowerCase())
+      .filter((segment) => segment.length && segment.length <= 24)
+      .forEach((segment) => tags.push(segment));
+  }
+  return tags.length ? Array.from(new Set(tags)).slice(0, 12) : undefined;
+}
+
+function readSmokingPreference(state: ProfileState): "never" | "social" | "regular" | "open" | undefined {
+  const dealbreakers = state.hardConstraints.dealbreakers ?? {};
+  const value = dealbreakers["lifestyle.smoking"];
+  if (value === "no" || value === "never") return "never";
+  if (value === "social") return "social";
+  if (value === "regular") return "regular";
+  return undefined;
+}
+
+function readCandidateSmoking(candidate?: Candidate | null): "never" | "social" | "regular" | "open" | undefined {
+  if (!candidate) return undefined;
+  const smoking = (candidate.lifestyle?.["smoking"] ?? candidate.attributes?.["lifestyle.smoking"]) as string | undefined;
+  if (!smoking) return undefined;
+  const normalized = smoking.toLowerCase();
+  if (normalized.includes("never") || normalized.includes("non")) return "never";
+  if (normalized.includes("social") || normalized.includes("casual")) return "social";
+  if (normalized.includes("daily") || normalized.includes("regular")) return "regular";
+  return "open";
+}
+
+function readCandidateGroup(candidate?: Candidate | null): string {
+  if (!candidate) return "unknown";
+  const attributeGroup = candidate.attributes?.group;
+  if (typeof attributeGroup === "string" && attributeGroup.trim().length) {
+    return attributeGroup.trim().toLowerCase();
+  }
+  if (candidate.traits && typeof candidate.traits["group"] === "string") {
+    return String(candidate.traits["group"]).toLowerCase();
+  }
+  return "primary";
+}
+
+function buildFallbackReasons(candidate: Candidate): string[] {
+  const reasons: string[] = [];
+  if (candidate.summary) {
+    reasons.push(candidate.summary.slice(0, 80));
+  }
+  if (candidate.lifestyle?.["smoking"] === "no") {
+    reasons.push("Non-smoker aligned with stated preference");
+  }
+  if (candidate.distanceKm != null) {
+    const miles = Math.round(candidate.distanceKm * KM_TO_MILES);
+    reasons.push(`Approximately ${miles} miles away`);
+  }
+  return reasons.slice(0, 3);
 }
 
 interface StateTokenEnvelope {

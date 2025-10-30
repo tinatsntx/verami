@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: Backend HMAC secret for profiler session tokens.
  * - CONCIERGE_DEBUG: Set to "1" for verbose profiler logging in supported clients.
@@ -288,6 +288,11 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   const autoSubmitRef = useRef(false);
   const navigate = useNavigate();
   const { submitDraft } = useIntakeWizard();
+  const traitInsights = useMemo(() => {
+    const raw = turn?.meta?.traitInsights;
+    if (!Array.isArray(raw)) return [] as string[];
+    return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  }, [turn?.meta?.traitInsights]);
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -405,6 +410,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         "confidence_target_met",
         "confidence_target_met_low_slate",
         "question_limit_reached",
+        "low_information_gain",
         "low_information_gain"
       ]);
       const softStopReasons = new Set<string>(["no_candidates"]);
@@ -651,11 +657,11 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       if (flowComplete) {
         const lines: string[] = [];
         if (confidenceLine) {
-          lines.push(
-            `Calibration confidence ~= ${confidenceLine}% after ${questionCount || 0} question${
-              questionCount === 1 ? "" : "s"
-            }.`
-          );
+          const noun = questionCount === 1 ? "question" : "questions";
+          lines.push(`Calibration confidence ~= ${confidenceLine}% after ${questionCount} ${noun}.`);
+        }
+        if (traitInsights.length) {
+          lines.push(`Why this matters: ${traitInsights[0]}`);
         }
         onCalibrationUpdate({
           ready: true,
@@ -747,13 +753,13 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       case "confidence_target_met_low_slate":
         return `Confidence is locked, but the best intro is hovering around ${topSlateScorePercent}% reciprocity. Pick the closest match or loosen filters before you submit.`;
       case "low_information_gain":
-        return "Further questions wonâ€™t materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
+        return "Further questions won’t materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
       case "question_limit_reached":
-        return "Thatâ€™s the full calibration set. Review the slate and submit when youâ€™re ready.";
+        return "That’s the full calibration set. Review the slate and submit when you’re ready.";
       case "no_candidates":
-        return "We couldnâ€™t surface strong matches within your current filters. Try widening distance or relaxing deal-breakers, then submit to hand off to concierge.";
+        return "We couldn’t surface strong matches within your current filters. Try widening distance or relaxing deal-breakers, then submit to hand off to concierge.";
       default:
-        return "Confidence is steady. Review the slate and submit when youâ€™re ready.";
+        return "Confidence is steady. Review the slate and submit when you’re ready.";
     }
   }, [flowComplete, topSlateScorePercent, turn?.meta?.stopReason]);
 
@@ -839,7 +845,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         </div>
       )}
       {!loading && turn?.question ? (
-        <ConciergeQuestion
+        <ConciergeQuestion insight={traitInsights[0]}
           question={turn.question}
           busy={loading}
           onSubmit={handleSubmitAnswer}
@@ -847,7 +853,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         />
       ) : null}
       {!loading && turn?.slate?.length ? (
-        <ConciergeSlate cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
+        <ConciergeSlate insight={traitInsights[0]} cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
@@ -939,5 +945,9 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
+
+
+
 
 

@@ -25,6 +25,8 @@
                          "@duet/conversational-profiler":  "file:../../packages/conversational-profiler",
                          "@duet/config":  "file:../../packages/config",
                          "@duet/shared":  "file:../../packages/shared",
+                         "@duet/trait-engine":  "file:../../packages/trait-engine",
+                         "@duet/reciprocal-matcher":  "file:../../packages/reciprocal-matcher",
                          "@prisma/client":  "^5.17.0",
                          "@sendgrid/mail":  "^8.1.6",
                          "cookie-parser":  "^1.4.7",
@@ -56,3 +58,4 @@
                             "vitest":  "^1.6.0"
                         }
 }
+

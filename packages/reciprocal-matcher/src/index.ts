@@ -11,6 +11,60 @@ import { scoreReciprocalInternal, ScoreOut } from "./rerank";
 export type { CandidateInput, UserTraits, ScoreOut };
 export { ReciprocalMemoryStore };
 
+export interface CandidateProfile {
+  id: string;
+  profileText: string;
+  metadata: Record<string, unknown>;
+  stats?: Record<string, unknown>;
+  extras?: Record<string, unknown>;
+}
+
+export interface UserProfile {
+  id: string;
+  traits: UserTraits;
+  filters?: {
+    maxDistanceMiles?: number;
+    ageRange?: { min?: number; max?: number };
+    smoking?: string;
+  };
+  interactions?: Array<{
+    candidateId: string;
+    type: string;
+    timestamp?: string;
+  }>;
+}
+
+export class ReciprocalMatcher {
+  private readonly exposures = new Map<string, number>();
+  private readonly defaultTopN: number;
+
+  constructor(opts?: { topN?: number; embeddingDimensions?: number }) {
+    this.defaultTopN = typeof opts?.topN === "number" ? opts.topN : 5;
+  }
+
+  markExposure(id: string) {
+    if (!id) return;
+    this.exposures.set(id, (this.exposures.get(id) ?? 0) + 1);
+  }
+
+  exposureCount(id: string): number {
+    return this.exposures.get(id) ?? 0;
+  }
+
+  scoreReciprocal(user: UserProfile | null, candidate: CandidateProfile) {
+    return scoreReciprocalInternal(user?.traits ?? {}, normalizeCandidate(candidate));
+  }
+
+  topN(user: UserProfile | null, candidates: CandidateProfile[], count?: number) {
+    const target = typeof count === "number" ? count : this.defaultTopN;
+    return topN(
+      user?.traits ?? {},
+      candidates.map((candidate) => normalizeCandidate(candidate)),
+      target
+    );
+  }
+}
+
 export function scoreReciprocal(
   userTraits: UserTraits,
   candidate: { id: string; profileText: string; metadata: Record<string, unknown> }
@@ -51,4 +105,12 @@ export function embedUser(traits: UserTraits) {
 
 export function similarity(traits: UserTraits, candidate: CandidateInput): number {
   return cosineSimilarity(buildUserVector(traits), buildCandidateVector(candidate));
+}
+
+function normalizeCandidate(candidate: CandidateProfile): CandidateInput {
+  return {
+    id: candidate.id,
+    profileText: candidate.profileText ?? "",
+    metadata: candidate.metadata ?? {}
+  };
 }

@@ -16,7 +16,9 @@
   },
   "dependencies": {
     "@prisma/client": "^6.17.1",
-    "@duet/conversational-profiler": "file:vendor/conversational-profiler.tgz",
+    "@duet/conversational-profiler": "file:../../packages/conversational-profiler",
+    "@duet/trait-engine": "file:../../packages/trait-engine",
+    "@duet/reciprocal-matcher": "file:../../packages/reciprocal-matcher",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
@@ -58,3 +60,5 @@
     "typescript": "^5.4.5"
   }
 }
+
+
