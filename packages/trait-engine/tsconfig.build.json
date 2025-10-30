@@ -6,7 +6,9 @@
     "rootDir": "./src",
     "declaration": true,
     "declarationMap": true,
-    "emitDeclarationOnly": false
+    "emitDeclarationOnly": false,
+    "module": "CommonJS",
+    "target": "ES2019"
   },
   "include": ["src"],
   "exclude": ["__tests__", "**/*.test.ts"]
