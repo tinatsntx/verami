@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { inferTraits } from '@duet/trait-engine';
 import { pickNextQuestion, defaultTopN, type Traits } from '@duet/conversational-profiler';
 
@@ -56,7 +55,7 @@ type RankedEntry = {
 
 function resolveTopN(): (traits: Traits, candidates: Candidate[], K: number) => RankedEntry[] {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    
     const matcher = require('@duet/reciprocal-matcher');
     if (matcher?.topN) {
       return matcher.topN as (traits: Traits, candidates: Candidate[], K: number) => RankedEntry[];
@@ -150,3 +149,4 @@ export function runProfilerTurn(input: TurnInput): TurnOutput {
     nextQuestionId: eig.stop ? null : eig.id
   };
 }
+

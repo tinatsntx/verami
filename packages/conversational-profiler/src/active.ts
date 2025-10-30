@@ -1,7 +1,6 @@
-﻿ /* eslint-disable @typescript-eslint/no-explicit-any */
-export type Trait = { value: any; confidence: number };
+export type Trait = { value: unknown; confidence: number };
 export type Traits = Record<string, Trait>;
-export interface Candidate { id: string; profileText: string; metadata: any }
+export interface Candidate { id: string; profileText: string; metadata: Record<string, unknown> }
 
 export interface ActiveState {
   askedQuestions: string[];
@@ -27,7 +26,7 @@ export interface NextQuestion {
 
 type TraitDelta = {
   trait: string;
-  setValue?: any;
+  setValue?: unknown;
   deltaValue?: number;
   deltaConfidence?: number;
 };
@@ -247,3 +246,7 @@ export function pickNextQuestion(
     expectedEntropyReduction: best.expectedEntropyReduction
   };
 }
+
+
+
+

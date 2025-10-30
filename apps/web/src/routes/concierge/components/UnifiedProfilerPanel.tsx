@@ -716,7 +716,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       answers,
       slateSelections: slateSnapshot
     });
-  }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate]);
+  }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate, traitInsights]);
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
@@ -945,6 +945,8 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
+
 
 
 
