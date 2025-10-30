@@ -1,4 +1,5 @@
-﻿import { render, screen } from "@testing-library/react";
+﻿import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import { ConciergeQuestion } from "../ConciergeQuestion";
 import type { ConciergeProfilerQuestion } from "../../../api/conciergeProfiler";
@@ -30,3 +31,4 @@ describe("ConciergeQuestion", () => {
     );
   });
 });
+

@@ -1,4 +1,5 @@
-﻿import { render, screen, waitFor } from "@testing-library/react";
+﻿import "@testing-library/jest-dom/vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { UnifiedProfilerPanel } from "../UnifiedProfilerPanel";
 import { createEmptyDraft } from "@/schemas/intake";
@@ -45,7 +46,7 @@ describe("UnifiedProfilerPanel", () => {
   it("surfaces terminal CTA when stop reason is terminal", async () => {
     process.env.PROFILER_ENABLED = "true";
     const draft = createEmptyDraft();
-    draft.basics.relationshipIntent = "serious";
+    draft.basics.relationshipIntent = "long_term";
 
     render(
       <MemoryRouter>
@@ -60,3 +61,4 @@ describe("UnifiedProfilerPanel", () => {
     expect(screen.getByRole("button", { name: /Chat with AI Matchmaker/i })).toBeInTheDocument();
   });
 });
+

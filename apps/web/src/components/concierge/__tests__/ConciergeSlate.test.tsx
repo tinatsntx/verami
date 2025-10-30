@@ -1,4 +1,5 @@
-﻿import { render, screen } from "@testing-library/react";
+﻿import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
 import { ConciergeSlate } from "../ConciergeSlate";
 import type { ConciergeProfilerSlateCard } from "../../../api/conciergeProfiler";
 
@@ -30,3 +31,4 @@ describe("ConciergeSlate", () => {
     );
   });
 });
+

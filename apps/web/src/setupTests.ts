@@ -1,4 +1,4 @@
-﻿import "@testing-library/jest-dom";
+﻿import "@testing-library/jest-dom/vitest";
 import { webcrypto } from "crypto";
 import { TextDecoder, TextEncoder } from "util";
 
@@ -22,3 +22,4 @@ if (!globalThis.TextDecoder) {
     configurable: true
   });
 }
+

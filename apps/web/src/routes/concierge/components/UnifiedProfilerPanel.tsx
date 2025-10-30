@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: Backend HMAC secret for profiler session tokens.
  * - CONCIERGE_DEBUG: Set to "1" for verbose profiler logging in supported clients.
@@ -302,6 +302,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     if (!Array.isArray(raw)) return [] as string[];
     return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
   }, [turn?.meta?.traitInsights]);
+  const primaryInsight: string | undefined = traitInsights.length ? traitInsights[0] : undefined;
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -652,7 +653,8 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     const slateSnapshot = slateSelections.map((entry) => ({ ...entry }));
     const questionCount = answeredQuestions.length || answers.length;
     const confidenceLine = Math.round(displayConfidence * 100);
-    const calibrationStopReason = turn?.meta?.stopReason ?? null;
+    const rawStopReason = turn?.meta?.stopReason;
+    const calibrationStopReason = typeof rawStopReason === "string" ? rawStopReason : null;
     const calibrationTraits =
       (turn?.meta?.traits as Record<string, { value: unknown; confidence: number }> | undefined) ?? undefined;
     const calibrationFlowClosed = turn?.meta?.flowClosed === true;
@@ -664,8 +666,8 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           const noun = questionCount === 1 ? "question" : "questions";
           lines.push(`Calibration confidence ~= ${confidenceLine}% after ${questionCount} ${noun}.`);
         }
-        if (traitInsights.length) {
-          lines.push(`Why this matters: ${traitInsights[0]}`);
+        if (primaryInsight) {
+          lines.push(`Why this matters: ${primaryInsight}`);
         }
         onCalibrationUpdate({
           ready: true,
@@ -736,6 +738,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     answeredQuestions,
     onCalibrationUpdate,
     traitInsights,
+    primaryInsight,
     turn?.meta?.flowClosed,
     turn?.meta?.stopReason,
     turn?.meta?.traits
@@ -881,7 +884,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       )}
       {!loading && activeQuestion ? (
         <ConciergeQuestion
-          insight={traitInsights[0]}
+          insight={primaryInsight}
           infoGain={infoGain ?? undefined}
           question={activeQuestion}
           busy={loading}
@@ -891,7 +894,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       ) : null}
       {!loading && turn?.slate?.length ? (
         <ConciergeSlate
-          insight={traitInsights[0]}
+          insight={primaryInsight}
           cards={turn.slate}
           pendingId={pendingSlatePick}
           disabled={Boolean(pendingSlatePick)}
@@ -988,6 +991,8 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
+
 
 
 
