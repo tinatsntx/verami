@@ -8,6 +8,11 @@ exports[`Trait engine schema matches the InferResult contract 1`] = `
       "maxItems": 3,
       "type": "array",
     },
+    "summary": {
+      "maxLength": 160,
+      "optional": true,
+      "type": "string",
+    },
     "traits": {
       "description": "Map of normalized trait keys to deterministic scores",
       "valueSchema": {

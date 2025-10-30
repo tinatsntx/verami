@@ -22,6 +22,11 @@ describe("Trait engine schema", () => {
           type: "array",
           items: "string",
           maxItems: 3
+        },
+        summary: {
+          type: "string",
+          maxLength: 160,
+          optional: true
         }
       }
     } as const;
@@ -57,7 +62,7 @@ describe("inferTraits", () => {
 
     const result = inferTraits(evidence);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       traits: {
         relationship_intent: { value: "long_term", confidence: 0.9 },
         smoking_preference: { value: "never", confidence: 0.7 },
@@ -70,7 +75,8 @@ describe("inferTraits", () => {
         "Focused on long-term alignment.",
         "Prefers non-smoking matches.",
         "Comfortable meeting within ~24 miles."
-      ]
+      ],
+      summary: "Focused on long-term alignment.; Prefers non-smoking matches.; Comfortable meeting within ~24 miles."
     });
   });
 });

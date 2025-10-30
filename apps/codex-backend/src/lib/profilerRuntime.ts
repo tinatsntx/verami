@@ -1,9 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { inferTraits } from '@duet/trait-engine';
-import { pickNextQuestion } from '@duet/conversational-profiler';
-import { defaultTopN, type Traits as PTraits } from '@duet/conversational-profiler/src/active';
-
-type Traits = PTraits;
+import { pickNextQuestion, defaultTopN, type Traits } from '@duet/conversational-profiler';
 
 type Candidate = {
   id: string;
@@ -49,12 +46,20 @@ export interface TurnOutput {
   nextQuestionId: string | null;
 }
 
-function resolveTopN() {
+type RankedEntry = {
+  id: string;
+  score: {
+    reciprocal: number;
+    reasons?: string[];
+  };
+};
+
+function resolveTopN(): (traits: Traits, candidates: Candidate[], K: number) => RankedEntry[] {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const matcher = require('@duet/reciprocal-matcher');
     if (matcher?.topN) {
-      return matcher.topN as (traits: Traits, candidates: Candidate[], K: number) => any[];
+      return matcher.topN as (traits: Traits, candidates: Candidate[], K: number) => RankedEntry[];
     }
   } catch {
     // fall through to deterministic fallback
@@ -69,10 +74,12 @@ function resolveTopN() {
 function meanConfidence(traits: Traits): number {
   const values = Object.values(traits ?? {});
   if (!values.length) return 0;
-  return values.reduce((total, trait) => total + (trait?.confidence ?? 0), 0) / values.length;
+  return (
+    values.reduce((total, trait) => total + (trait?.confidence ?? 0), 0) / values.length
+  );
 }
 
-function fallbackReasons(traits: Traits, candidate: Candidate): string[] {
+function fallbackReasons(traits: Traits, candidate: Candidate | undefined): string[] {
   const reasons: string[] = [];
   const distance = candidate?.metadata?.distanceMiles;
   const max = Number(traits?.distance_flex?.value ?? 25);
@@ -119,7 +126,7 @@ export function runProfilerTurn(input: TurnInput): TurnOutput {
     const reasons =
       entry.score?.reasons && entry.score.reasons.length
         ? entry.score.reasons
-        : fallbackReasons(userTraits, candidate as Candidate);
+        : fallbackReasons(userTraits, candidate);
     return {
       id: entry.id,
       score: Number(entry.score?.reciprocal ?? 0),

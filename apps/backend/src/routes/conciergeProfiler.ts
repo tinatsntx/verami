@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: HMAC secret for encoding the profiler state token.
  * - CONCIERGE_DEBUG: Set to "1" to enable additional profiler debug logging.
@@ -61,6 +61,11 @@ const exposureCounts = new Map<string, number>();
 const matcher = new ReciprocalMatcher({ embeddingDimensions: 48, topN: 5 });
 
 type RuntimeWithAdHoc = ProfilerRuntime & { adHocQuestions?: Record<string, Question> };
+
+type ProposalSlateEntry = Candidate & {
+  score?: number;
+  extras?: Record<string, unknown>;
+};
 
 type SessionMetrics = {
   turns: number;
@@ -291,7 +296,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     });
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
-    const initialSlate = turn.slate?.map((entry) =>
+    const initialSlate = turn.slate?.map((entry: ProposalSlateEntry) =>
       toSlatePayload({
         id: entry.id,
         displayName: entry.displayName,
@@ -582,6 +587,12 @@ type TraitEvidenceInput = {
   answer?: unknown;
 };
 
+type EvidenceLogEntry = {
+  slot?: string;
+  source?: string;
+  value?: unknown;
+};
+
 type FairnessBlendArgs = {
   slate: SlatePayloadEntry[] | undefined;
   state: ProfileState;
@@ -596,17 +607,24 @@ type FairnessMetrics = {
 
 function buildTraitEvidence(input: TraitEvidenceInput): TraitEvidence {
   const sanitizedIntake = sanitizeIntakeRecord(input.intake);
-  const evidenceLog = Array.isArray(input.state.evidenceLog) ? input.state.evidenceLog : [];
+  const evidenceLog: EvidenceLogEntry[] = Array.isArray(input.state.evidenceLog)
+    ? (input.state.evidenceLog as EvidenceLogEntry[])
+    : [];
   const freeText = evidenceLog
-    .filter((entry) => typeof entry.value === "string" && entry.source !== "form")
+    .filter((entry: EvidenceLogEntry) => typeof entry.value === "string" && entry.source !== "form")
     .slice(-12)
-    .map((entry) => String(entry.value));
-  const calibration = evidenceLog.slice(-18).reduce<Record<string, unknown>>((acc, entry, index) => {
-    const key = entry.slot ? String(entry.slot) : `slot_${index}`;
-    acc[key] = stringifyEvidenceValue(entry.value);
-    return acc;
-  }, {});
-  const conciergeMessageIds = input.state.askedQuestions.slice(-6).map((id, index) => `${id}:${index}`);
+    .map((entry: EvidenceLogEntry) => String(entry.value));
+  const calibration = evidenceLog.slice(-18).reduce<Record<string, unknown>>(
+    (acc, entry: EvidenceLogEntry, index: number) => {
+      const key = entry.slot ? String(entry.slot) : `slot_${index}`;
+      acc[key] = stringifyEvidenceValue(entry.value);
+      return acc;
+    },
+    {}
+  );
+  const conciergeMessageIds = input.state.askedQuestions
+    .slice(-6)
+    .map((id: string, index: number) => `${id}:${index}`);
   return {
     intake: sanitizedIntake,
     freeText,
@@ -816,18 +834,24 @@ function collectCandidateTags(candidate: Candidate): string[] | undefined {
   const tags: string[] = [];
   const candidateTags = candidate.attributes?.tags;
   if (Array.isArray(candidateTags)) {
-    candidateTags.forEach((tag) => {
-      if (typeof tag === "string" && tag.trim().length) {
-        tags.push(tag.trim().toLowerCase());
+    candidateTags.forEach((tagItem: unknown) => {
+      if (typeof tagItem === "string" && tagItem.trim().length) {
+        tags.push(tagItem.trim().toLowerCase());
+      } else if (tagItem != null) {
+        const coerced = String(tagItem).trim().toLowerCase();
+        if (coerced.length) {
+          tags.push(coerced);
+        }
       }
     });
   }
-  if (candidate.summary) {
-    candidate.summary
+  const summary = typeof candidate.summary === "string" ? candidate.summary : "";
+  if (summary) {
+    summary
       .split(/[,.;]+/)
-      .map((segment) => segment.trim().toLowerCase())
-      .filter((segment) => segment.length && segment.length <= 24)
-      .forEach((segment) => tags.push(segment));
+      .map((segment: string) => segment.trim().toLowerCase())
+      .filter((segment: string) => segment.length && segment.length <= 24)
+      .forEach((segment: string) => tags.push(segment));
   }
   return tags.length ? Array.from(new Set(tags)).slice(0, 12) : undefined;
 }
@@ -984,5 +1008,6 @@ function generateEmbedding(id: string): number[] {
   }
   return vector;
 }
+
 
 
