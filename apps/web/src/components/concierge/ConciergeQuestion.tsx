@@ -6,17 +6,32 @@ import type {
   ConciergeProfilerQuestion
 } from "../../api/conciergeProfiler";
 
+const MILES_TO_KM = 1.60934;
 type Props = {
   question: ConciergeProfilerQuestion;
   busy?: boolean;
   insight?: string;
+  infoGain?: number;
   onSubmit(answer: ConciergeProfilerAnswer): void;
   onSkip?(question: ConciergeProfilerQuestion): void;
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
 
-export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, insight }: Props) {
+function normalizeInfoGain(infoGain?: number) {
+  if (typeof infoGain !== "number" || Number.isNaN(infoGain)) {
+    return null;
+  }
+  if (!Number.isFinite(infoGain)) {
+    return null;
+  }
+  if (infoGain <= 0) {
+    return 0;
+  }
+  return infoGain;
+}
+
+export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, insight, infoGain }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [bestChoice, setBestChoice] = useState<string>("");
   const [worstChoice, setWorstChoice] = useState<string>("");
@@ -42,6 +57,12 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
       {footerText} We'll skip anything you already covered and stay focused on the essentials.
     </p>
   );
+
+  const normalizedInfoGain = normalizeInfoGain(infoGain);
+  const infoGainPercent =
+    normalizedInfoGain === null
+      ? null
+      : Math.round(Math.max(0, Math.min(normalizedInfoGain, 1)) * 1000) / 10;
 
   useEffect(() => {
     setSingleChoice("");
@@ -86,7 +107,7 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
     <header className="flex items-start justify-between gap-3">
       <div>
         <p className="text-sm font-medium text-slate-900">{title}</p>
-        <div className="mt-1 flex items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
               isDealbreaker
@@ -101,6 +122,11 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
           {typeof question.estimatedSeconds === "number" ? (
             <span className="text-[11px] uppercase tracking-wide text-slate-400">
               {question.estimatedSeconds}s
+            </span>
+          ) : null}
+          {infoGainPercent !== null ? (
+            <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-600">
+              +{infoGainPercent.toFixed(1)}% lift
             </span>
           ) : null}
         </div>
@@ -123,7 +149,9 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {renderHeader(question.text)}
         {insight ? (
-          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+          <p className="text-xs font-medium text-indigo-600" aria-label="Why this matters">
+            <span className="font-semibold">Why this matters:</span> {insight}
+          </p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => (
@@ -163,7 +191,9 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
       <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         {renderHeader(question.text)}
         {insight ? (
-          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+          <p className="text-xs font-medium text-indigo-600" aria-label="Why this matters">
+            <span className="font-semibold">Why this matters:</span> {insight}
+          </p>
         ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {question.choices.map((choice) => {
@@ -228,12 +258,27 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
     <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       {renderHeader(question.text)}
       {insight ? (
-        <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+        <p className="text-xs font-medium text-indigo-600" aria-label="Why this matters">
+          <span className="font-semibold">Why this matters:</span> {insight}
+        </p>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-3">
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
-          const distanceKm = typeof card?.distanceKm === "number" ? card.distanceKm : null;
+          const rawDistanceMiles =
+            typeof card?.extras?.distanceMiles === "number" ? (card.extras.distanceMiles as number) : null;
+          const rawDistanceKm =
+            typeof card?.distanceKm === "number"
+              ? card.distanceKm
+              : typeof card?.extras?.distanceKm === "number"
+              ? (card.extras.distanceKm as number)
+              : null;
+          const distanceKm =
+            rawDistanceMiles !== null
+              ? rawDistanceMiles * MILES_TO_KM
+              : rawDistanceKm !== null
+              ? rawDistanceKm
+              : null;
           const distanceLabel = distanceKm !== null ? formatDistance(distanceKm) : null;
           return (
             <button

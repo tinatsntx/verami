@@ -1,5 +1,7 @@
-﻿import { formatDistance } from "../../utils/formatDistance";
+import { formatDistance } from "../../utils/formatDistance";
 import type { ConciergeProfilerSlateCard } from "../../api/conciergeProfiler";
+
+const MILES_TO_KM = 1.60934;
 
 type Props = {
   cards: ConciergeProfilerSlateCard[];
@@ -30,15 +32,25 @@ export function ConciergeSlate({
           Tap the match that resonates most. We&apos;ll use it to tune the intro shortlist.
         </p>
         {insight ? (
-          <p className="text-xs font-medium text-indigo-600">Why this matters: {insight}</p>
+          <p className="text-xs font-medium text-indigo-600" aria-label="Why this matters">
+            <span className="font-semibold">Why this matters:</span> {insight}
+          </p>
         ) : null}
       </header>
       <div className="grid gap-4 sm:grid-cols-3">
         {topCards.map((card) => {
           const isPending = pendingId === card.id;
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
-          const rawDistanceKm = card.extras?.distanceKm;
-          const distanceKm = typeof rawDistanceKm === "number" ? rawDistanceKm : null;
+          const rawDistanceMiles =
+            typeof card.extras?.distanceMiles === "number" ? card.extras.distanceMiles : null;
+          const rawDistanceKm =
+            typeof card.extras?.distanceKm === "number" ? card.extras.distanceKm : null;
+          const distanceKm =
+            rawDistanceMiles !== null
+              ? rawDistanceMiles * MILES_TO_KM
+              : rawDistanceKm !== null
+              ? rawDistanceKm
+              : null;
           const distanceLabel = distanceKm !== null ? formatDistance(distanceKm) : null;
           const photoUrl = card.photoUrl;
           const age = typeof card.age === "number" ? card.age : null;
@@ -73,7 +85,9 @@ export function ConciergeSlate({
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold text-slate-900">{card.displayName}</span>
                   {typeof card.score === "number" ? (
-                    <span className="text-xs text-slate-500">Reciprocal score {Math.round(card.score * 100)}%</span>
+                    <span className="text-xs text-slate-500">
+                      Reciprocal score {Math.round(card.score * 100)}%
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -90,4 +104,3 @@ export function ConciergeSlate({
     </section>
   );
 }
-

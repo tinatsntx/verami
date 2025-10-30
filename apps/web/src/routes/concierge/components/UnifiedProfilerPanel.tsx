@@ -55,6 +55,10 @@ export type ProfilerCalibrationMemo = {
   summaryLines: string[];
   answers: AnswerSummary[];
   slateSelections: SlateSelectionSummary[];
+  flowClosed: boolean;
+  stopReason?: string | null;
+  traitInsights?: string[];
+  traits?: Record<string, { value: unknown; confidence: number }>;
 };
 
 type Props = {
@@ -73,6 +77,11 @@ type StoredProfilerState = {
 
 const PROFILER_STATE_STORAGE_KEY = "duet:concierge-profiler:last-state";
 const PROFILER_ENABLED_FLAG = resolveProfilerEnabledFlag();
+const TERMINAL_STOP_REASONS = new Set<string>([
+  "confidence_target_met",
+  "low_information_gain",
+  "question_limit_reached"
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -406,18 +415,9 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       };
       setTurn(nextTurn);
       const stopReason = response.meta?.stopReason as string | undefined;
-      const terminalStopReasons = new Set<string>([
-        "confidence_target_met",
-        "confidence_target_met_low_slate",
-        "question_limit_reached",
-        "low_information_gain",
-        "low_information_gain"
-      ]);
-      const softStopReasons = new Set<string>(["no_candidates"]);
       const flowClosedFromMeta = response.meta?.flowClosed === true;
-      const forcedFlowClosed = stopReason ? terminalStopReasons.has(stopReason) : false;
-      const derivedFlowClosed =
-        flowClosedFromMeta || forcedFlowClosed || (stopReason ? softStopReasons.has(stopReason) : false);
+      const forcedFlowClosed = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
+      const derivedFlowClosed = flowClosedFromMeta || forcedFlowClosed || stopReason === "no_candidates";
 
       if (derivedFlowClosed) {
         nextTurn.meta = {
@@ -652,6 +652,10 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     const slateSnapshot = slateSelections.map((entry) => ({ ...entry }));
     const questionCount = answeredQuestions.length || answers.length;
     const confidenceLine = Math.round(displayConfidence * 100);
+    const calibrationStopReason = turn?.meta?.stopReason ?? null;
+    const calibrationTraits =
+      (turn?.meta?.traits as Record<string, { value: unknown; confidence: number }> | undefined) ?? undefined;
+    const calibrationFlowClosed = turn?.meta?.flowClosed === true;
 
     if (!answers.length && !slateSnapshot.length) {
       if (flowComplete) {
@@ -669,7 +673,11 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           questionCount,
           summaryLines: lines,
           answers,
-          slateSelections: slateSnapshot
+          slateSelections: slateSnapshot,
+          flowClosed: true,
+          stopReason: calibrationStopReason,
+          traitInsights,
+          traits: calibrationTraits
         });
       } else {
         onCalibrationUpdate(null);
@@ -714,9 +722,24 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       questionCount,
       summaryLines: lines,
       answers,
-      slateSelections: slateSnapshot
+      slateSelections: slateSnapshot,
+      flowClosed: flowComplete || calibrationFlowClosed,
+      stopReason: calibrationStopReason,
+      traitInsights,
+      traits: calibrationTraits
     });
-  }, [answerLog, slateSelections, flowComplete, displayConfidence, answeredQuestions, onCalibrationUpdate, traitInsights]);
+  }, [
+    answerLog,
+    slateSelections,
+    flowComplete,
+    displayConfidence,
+    answeredQuestions,
+    onCalibrationUpdate,
+    traitInsights,
+    turn?.meta?.flowClosed,
+    turn?.meta?.stopReason,
+    turn?.meta?.traits
+  ]);
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
@@ -743,28 +766,34 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     return Math.round(Math.max(0, Math.min(1, topScore)) * 100);
   }, [turn?.slate]);
 
+  const currentStopReason = turn?.meta?.stopReason as string | undefined;
+  const isTerminalStop = currentStopReason ? TERMINAL_STOP_REASONS.has(currentStopReason) : false;
+  const rawInfoGain = turn?.meta?.infoGain as unknown;
+  const infoGain = typeof rawInfoGain === "number" ? rawInfoGain : null;
+  const showQuestion = Boolean(turn?.question) && !flowComplete && !isTerminalStop;
+  const activeQuestion = showQuestion ? turn?.question ?? null : null;
+
   const finalStopReasonMessage = useMemo(() => {
-    if (!flowComplete) return null;
-    const reason = turn?.meta?.stopReason as string | undefined;
-    if (!reason) return null;
-    switch (reason) {
+    if (!flowComplete || !currentStopReason) return null;
+    switch (currentStopReason) {
       case "confidence_target_met":
         return "We have everything we need. Head to Review & Consent to lock it in, then use concierge chat to coordinate intros.";
       case "confidence_target_met_low_slate":
         return `Confidence is locked, but the best intro is hovering around ${topSlateScorePercent}% reciprocity. Pick the closest match or loosen filters before you submit.`;
       case "low_information_gain":
-        return "Further questions won’t materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
+        return "Further questions won't materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
       case "question_limit_reached":
-        return "That’s the full calibration set. Review the slate and submit when you’re ready.";
+        return "That's the full calibration set. Review the slate and submit when you're ready.";
       case "no_candidates":
-        return "We couldn’t surface strong matches within your current filters. Try widening distance or relaxing deal-breakers, then submit to hand off to concierge.";
+        return "We couldn't surface strong matches within your current filters. Try widening distance or relaxing deal-breakers, then submit to hand off to concierge.";
       default:
-        return "Confidence is steady. Review the slate and submit when you’re ready.";
+        return "Confidence is steady. Review the slate and submit when you're ready.";
     }
-  }, [flowComplete, topSlateScorePercent, turn?.meta?.stopReason]);
+  }, [flowComplete, topSlateScorePercent, currentStopReason]);
+
 
   useEffect(() => {
-    if (!flowComplete) {
+    if (!flowComplete || !isTerminalStop) {
       autoSubmitRef.current = false;
       return;
     }
@@ -777,7 +806,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         autoSubmitRef.current = false;
       });
     }
-  }, [flowComplete, navigate, submitDraft, turn?.meta?.nextAction]);
+  }, [flowComplete, isTerminalStop, navigate, submitDraft, turn?.meta?.nextAction]);
 
   const handleChatCta = () => {
     const anchor = document.getElementById("concierge-chat-root");
@@ -810,7 +839,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           <p className="mt-1 text-sm text-slate-700">{turn.message}</p>
         </div>
       ) : null}
-      {finalStopReasonMessage ? (
+      {finalStopReasonMessage && isTerminalStop ? (
         <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-4 text-sm text-indigo-700 shadow-sm">
           <span className="text-xs font-semibold uppercase tracking-wide text-indigo-500">Ready to intro</span>
           <p className="mt-2 text-sm text-indigo-800">{finalStopReasonMessage}</p>
@@ -832,6 +861,12 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           </div>
         </div>
       ) : null}
+      {finalStopReasonMessage && !isTerminalStop ? (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4 text-sm text-slate-700 shadow-sm">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Profiler update</span>
+          <p className="mt-2 text-sm text-slate-700">{finalStopReasonMessage}</p>
+        </div>
+      ) : null}
       {loading && (
         <div className="animate-pulse rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-3">
@@ -844,16 +879,24 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
           </div>
         </div>
       )}
-      {!loading && turn?.question ? (
-        <ConciergeQuestion insight={traitInsights[0]}
-          question={turn.question}
+      {!loading && activeQuestion ? (
+        <ConciergeQuestion
+          insight={traitInsights[0]}
+          infoGain={infoGain ?? undefined}
+          question={activeQuestion}
           busy={loading}
           onSubmit={handleSubmitAnswer}
           onSkip={(question) => handleSkipQuestion(question, "user")}
         />
       ) : null}
       {!loading && turn?.slate?.length ? (
-        <ConciergeSlate insight={traitInsights[0]} cards={turn.slate} pendingId={pendingSlatePick} disabled={Boolean(pendingSlatePick)} onSelect={handleSelectSlate} />
+        <ConciergeSlate
+          insight={traitInsights[0]}
+          cards={turn.slate}
+          pendingId={pendingSlatePick}
+          disabled={Boolean(pendingSlatePick)}
+          onSelect={handleSelectSlate}
+        />
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
@@ -945,6 +988,12 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
+
+
+
+
+
 
 
 

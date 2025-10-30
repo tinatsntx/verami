@@ -6,6 +6,7 @@ import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { Toast } from "../../components/Toast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { useStoredEmail } from "../concierge/hooks/useStoredEmail";
 
 type MatchResponse = {
   ok: boolean;
@@ -53,20 +54,8 @@ function useOptionalIntakeWizard() {
 
 export function ResultsPage() {
   const wizard = useOptionalIntakeWizard();
-  const wizardEmail = wizard?.draft.account.email?.trim() ?? "";
-  const email = useMemo(() => {
-    if (wizardEmail) {
-      return wizardEmail;
-    }
-    if (typeof window === "undefined") {
-      return "";
-    }
-    try {
-      return window.sessionStorage.getItem("duet:lastSubmittedEmail")?.trim() ?? "";
-    } catch {
-      return "";
-    }
-  }, [wizardEmail]);
+  const wizardEmail = wizard?.draft.account.email?.trim();
+  const email = (useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined) ?? "").trim();
 
   const [items, setItems] = useState<MatchCardProps["item"][]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -288,3 +277,4 @@ export function ResultsPage() {
     </section>
   );
 }
+

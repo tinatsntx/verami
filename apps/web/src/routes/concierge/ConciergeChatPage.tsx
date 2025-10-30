@@ -73,6 +73,10 @@ type ProfilerCalibration = {
     kind: 'single' | 'bestworst' | 'triad';
     raw: ConciergeProfilerAnswer;
   }>;
+  flowClosed: boolean;
+  stopReason: string | null;
+  traitInsights: string[];
+  traits?: TraitConfidenceMap;
 };
 
 type ReminderPreset = '30m' | '1h' | '2h' | '1d';
@@ -105,6 +109,33 @@ const REMINDER_PRESET_MINUTES: Record<ReminderPreset, number> = {
   '2h': 120,
   '1d': 1440,
 };
+
+const ENV_VARS = typeof import.meta !== "undefined" && typeof (import.meta as ImportMeta).env !== "undefined" ? (import.meta as ImportMeta).env : undefined;
+const PROCESS_ENV = typeof process !== "undefined" && typeof process.env !== "undefined" ? process.env : undefined;
+const GENERATIVE_FOLLOWUPS_ENABLED =
+  (ENV_VARS?.GENERATIVE_FOLLOWUPS_ENABLED === "1") || (ENV_VARS?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  (PROCESS_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") || (PROCESS_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1");
+
+type TraitConfidenceMap = Record<string, { value: unknown; confidence: number }>;
+
+function pickHighSignalQuestion(insights: string[], traits?: TraitConfidenceMap) {
+  const distanceTrait = traits?.distance_flex ?? traits?.distance_preference_miles;
+  if (distanceTrait && typeof distanceTrait.confidence === "number" && distanceTrait.confidence < 0.85) {
+    return "Which distance feels right for intros right now: within 10 miles, within 25 miles, or open to long distance?";
+  }
+  const intentTrait = traits?.relationship_intent;
+  if (intentTrait && typeof intentTrait.confidence === "number" && intentTrait.confidence < 0.85) {
+    return "Are you leaning relationship-oriented, exploring casually, or still deciding?";
+  }
+  const availabilityTrait = traits?.availability_pattern;
+  if (availabilityTrait && typeof availabilityTrait.confidence === "number" && availabilityTrait.confidence < 0.85) {
+    return "How should shared time feel with a new match: active adventures, relaxed evenings, or a balance?";
+  }
+  if (insights.length) {
+    return "Should we double down on the highlight we just surfaced, or pivot to another priority such as lifestyle fit or pace?";
+  }
+  return "What should we spotlight next: shared values, day-to-day lifestyle, or communication rhythm?";
+}
 
 type Snapshot = Record<string, unknown>;
 
@@ -1104,11 +1135,13 @@ export function ConciergeChatPage() {
   const [cancelBusyId, setCancelBusyId] = useState<string | null>(null);
   const [reminderBusyId, setReminderBusyId] = useState<string | null>(null);
   const calibrationReminderSentRef = useRef(false);
+  const generativePromptedRef = useRef(false);
 
   const handleCalibrationUpdate = useCallback((memo: ProfilerCalibrationMemo | null) => {
     if (!memo) {
       setProfilerCalibration(null);
       setProfilerOverride(false);
+      generativePromptedRef.current = false;
       return;
     }
     setProfilerCalibration({
@@ -1116,7 +1149,11 @@ export function ConciergeChatPage() {
       confidence: memo.confidence,
       questionCount: memo.questionCount,
       summaryLines: memo.summaryLines,
-      answers: memo.answers.map((answer) => ({ ...answer, raw: { ...answer.raw } }))
+      answers: memo.answers.map((answer) => ({ ...answer, raw: { ...answer.raw } })),
+      flowClosed: memo.flowClosed,
+      stopReason: memo.stopReason ?? null,
+      traitInsights: memo.traitInsights ?? [],
+      traits: memo.traits
     });
   }, []);
   const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
@@ -1720,6 +1757,23 @@ export function ConciergeChatPage() {
   const pushMessage = useCallback((role: ChatRole, text: string) => {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
   }, []);
+
+  useEffect(() => {
+    if (!GENERATIVE_FOLLOWUPS_ENABLED) return;
+    if (!profilerCalibration?.flowClosed) return;
+    if (generativePromptedRef.current) return;
+    generativePromptedRef.current = true;
+    const prompt = pickHighSignalQuestion(profilerCalibration.traitInsights ?? [], profilerCalibration.traits);
+    if (prompt) {
+      pushMessage("assistant", prompt);
+      setChatOpen(true);
+    }
+  }, [
+    profilerCalibration?.flowClosed,
+    profilerCalibration?.traitInsights,
+    profilerCalibration?.traits,
+    pushMessage
+  ]);
 
 
   const resetQuickActionState = useCallback(() => {

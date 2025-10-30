@@ -408,7 +408,8 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   function readStoredEmail(): string | null {
     if (typeof window === "undefined") return null;
     try {
-      const value = window.sessionStorage.getItem(SUBMISSION_EMAIL_KEY);
+      const value =
+        window.sessionStorage.getItem("email") ?? window.sessionStorage.getItem(SUBMISSION_EMAIL_KEY);
       if (!value) return null;
       const trimmed = value.trim();
       return trimmed.length ? trimmed : null;
@@ -422,8 +423,10 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     try {
       const trimmed = typeof email === "string" ? email.trim() : "";
       if (trimmed) {
+        window.sessionStorage.setItem("email", trimmed);
         window.sessionStorage.setItem(SUBMISSION_EMAIL_KEY, trimmed);
       } else {
+        window.sessionStorage.removeItem("email");
         window.sessionStorage.removeItem(SUBMISSION_EMAIL_KEY);
       }
     } catch (error) {
