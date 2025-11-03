@@ -16,6 +16,18 @@
   </head>
   <body class="antialiased">
     <div id="root"></div>
+    <script>
+      (function ensureCjsGlobals() {
+        if (typeof window !== 'undefined') {
+          if (typeof window.exports === 'undefined') {
+            window.exports = {};
+          }
+          if (typeof window.module === 'undefined') {
+            window.module = { exports: window.exports };
+          }
+        }
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
