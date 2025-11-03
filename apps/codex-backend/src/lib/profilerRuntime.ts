@@ -1,5 +1,6 @@
 import { inferTraits } from '@duet/trait-engine';
 import { pickNextQuestion, defaultTopN, type Traits } from '@duet/conversational-profiler';
+import { rerankWithFairness, defaultGroupKey, globalExposureStore, type FairnessMetrics } from '@duet/reciprocal-matcher';
 
 type Candidate = {
   id: string;
@@ -35,6 +36,7 @@ export interface TurnOutput {
     askedQuestions: string[];
     stopReason?: 'confidence_target_met' | 'low_information_gain' | 'question_limit_reached';
     flowClosed: boolean;
+    fairness: FairnessMetrics;
   };
   slates: Array<{
     id: string;
@@ -96,14 +98,60 @@ function fallbackReasons(traits: Traits, candidate: Candidate | undefined): stri
   return reasons.length ? reasons : ['Good overall compatibility'];
 }
 
-export function runProfilerTurn(input: TurnInput): TurnOutput {
+export interface RunProfilerOptions {
+  enableFairness?: boolean;
+  fairnessParams?: {
+    gamma?: number;
+    exposureCap?: number;
+    penaltyPerExposure?: number;
+  };
+}
+
+export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions): TurnOutput {
   const useLLM = process.env.TRAIT_ENGINE_USE_LLM === '1';
   const { traits, insights } = inferTraits(input.evidence, { useLLM });
   const userTraits = traits as Traits;
 
   const topN = resolveTopN();
   const ranked = topN(userTraits, input.candidatePool, input.K);
-  const topScore = ranked[0]?.score?.reciprocal ?? 0;
+  const prelim = ranked.map((entry) => ({
+    id: entry.id,
+    relevance: Number(entry.score?.reciprocal ?? 0)
+  }));
+
+  const fairnessEnabled = Boolean(options?.enableFairness);
+  const fairnessParams = options?.fairnessParams ?? {};
+  let fairnessResult: { ranked: typeof prelim; metrics: FairnessMetrics } = {
+    ranked: prelim,
+    metrics: {
+      exposure_gini: 0,
+      group_coverage: 0,
+      per_group: {},
+      total_selected: prelim.length
+    }
+  };
+
+  if (fairnessEnabled) {
+    fairnessResult = rerankWithFairness(
+      prelim,
+      input.candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
+      input.K,
+      globalExposureStore,
+      {
+        gamma: fairnessParams.gamma,
+        exposureCap: fairnessParams.exposureCap,
+        penaltyPerExposure: fairnessParams.penaltyPerExposure,
+        groupKey: defaultGroupKey
+      }
+    );
+  }
+
+  const rankedById = new Map(ranked.map((entry) => [entry.id, entry]));
+  const reordered = fairnessResult.ranked
+    .map((scoredEntry) => rankedById.get(scoredEntry.id))
+    .filter((entry): entry is RankedEntry => Boolean(entry));
+  const rankedFair = reordered.length ? reordered : ranked;
+  const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
 
   const eig = pickNextQuestion(
     {
@@ -120,7 +168,7 @@ export function runProfilerTurn(input: TurnInput): TurnOutput {
   const confidence = meanConfidence(userTraits);
   const flowClosed = Boolean(eig.stop || confidence >= input.targetConfidence);
 
-  const slates = ranked.map((entry) => {
+  const slates = rankedFair.map((entry) => {
     const candidate = input.candidatePool.find((c) => c.id === entry.id);
     const reasons =
       entry.score?.reasons && entry.score.reasons.length
@@ -143,7 +191,8 @@ export function runProfilerTurn(input: TurnInput): TurnOutput {
       infoGain: Number(eig.expectedLift ?? 0),
       askedQuestions: input.askedQuestions || [],
       stopReason: eig.stop ? eig.stopReason : undefined,
-      flowClosed
+      flowClosed,
+      fairness: fairnessResult.metrics
     },
     slates,
     nextQuestionId: eig.stop ? null : eig.id

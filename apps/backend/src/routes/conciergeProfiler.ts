@@ -170,20 +170,39 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         typeof cast.targetConfidence === "number" ? cast.targetConfidence : 0.78;
       const K = typeof cast.K === "number" ? cast.K : 5;
 
-      const output = runProfilerTurn({
-        evidence: evidence as TurnInput["evidence"],
-        askedQuestions,
-        candidatePool,
-        targetConfidence,
-        K
-      });
+      const fairnessEnabled = (process.env.MATCHER_FAIRNESS_ENABLED ?? "1") !== "0";
+      const gamma = Number(process.env.FAIRNESS_GAMMA ?? "0.2");
+      const exposureCapRaw = Number(process.env.FAIRNESS_EXPOSURE_CAP);
+      const penaltyRaw = Number(process.env.FAIRNESS_PENALTY ?? "0.01");
+      const output = runProfilerTurn(
+        {
+          evidence: evidence as TurnInput["evidence"],
+          askedQuestions,
+          candidatePool,
+          targetConfidence,
+          K
+        },
+        {
+          enableFairness: fairnessEnabled,
+          fairnessParams: {
+            gamma: Number.isFinite(gamma) ? gamma : undefined,
+            exposureCap: Number.isFinite(exposureCapRaw) ? exposureCapRaw : undefined,
+            penaltyPerExposure: Number.isFinite(penaltyRaw) ? penaltyRaw : undefined
+          }
+        }
+      );
 
       const logger = (req as any).log;
       logger?.info?.({
         evt: "concierge_profiler_turn",
         stopReason: output.meta.stopReason,
         infoGain: output.meta.infoGain,
-        topReciprocal: output.meta.topReciprocal
+        topReciprocal: output.meta.topReciprocal,
+        fairness: {
+          exposure_gini: output.meta.fairness.exposure_gini,
+          group_coverage: output.meta.fairness.group_coverage,
+          per_group: output.meta.fairness.per_group
+        }
       });
 
       res.json({

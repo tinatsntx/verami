@@ -8,6 +8,12 @@ import {
 } from "./retrieval";
 import { scoreReciprocalInternal, ScoreOut } from "./rerank";
 import { getAdjustmentDelta, recordFeedback as enqueueFeedback } from "./bpr";
+export {
+  rerankWithFairness,
+  defaultGroupKey,
+  globalExposureStore
+} from "./fairness";
+export type { FairnessMetrics } from "./fairness";
 
 export type { CandidateInput, UserTraits, ScoreOut };
 export { ReciprocalMemoryStore };
