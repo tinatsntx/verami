@@ -13,9 +13,6 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Poppins:wght@500;600&display=swap"
       rel="stylesheet"
     />
-  </head>
-  <body class="antialiased">
-    <div id="root"></div>
     <script>
       (function ensureCjsGlobals() {
         if (typeof window !== 'undefined') {
@@ -25,9 +22,17 @@
           if (typeof window.module === 'undefined') {
             window.module = { exports: window.exports };
           }
+          if (typeof window.require === 'undefined') {
+            window.require = function throwRequireError(name) {
+              throw new Error('Dynamic require not supported: ' + name);
+            };
+          }
         }
       })();
     </script>
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
