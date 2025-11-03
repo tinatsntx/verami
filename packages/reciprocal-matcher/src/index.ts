@@ -7,9 +7,11 @@ import {
   cosineSimilarity
 } from "./retrieval";
 import { scoreReciprocalInternal, ScoreOut } from "./rerank";
+import { getAdjustmentDelta, recordFeedback as enqueueFeedback } from "./bpr";
 
 export type { CandidateInput, UserTraits, ScoreOut };
 export { ReciprocalMemoryStore };
+export { enqueueFeedback as recordFeedback };
 
 export interface CandidateProfile {
   id: string;
@@ -52,16 +54,29 @@ export class ReciprocalMatcher {
   }
 
   scoreReciprocal(user: UserProfile | null, candidate: CandidateProfile) {
-    return scoreReciprocalInternal(user?.traits ?? {}, normalizeCandidate(candidate));
+    const normalized = normalizeCandidate(candidate);
+    const baseScore = scoreReciprocalInternal(user?.traits ?? {}, normalized);
+    return applyBprAdjustments(baseScore, user?.id ?? null, normalized.id);
   }
 
   topN(user: UserProfile | null, candidates: CandidateProfile[], count?: number) {
     const target = typeof count === "number" ? count : this.defaultTopN;
-    return topN(
-      user?.traits ?? {},
-      candidates.map((candidate) => normalizeCandidate(candidate)),
-      target
-    );
+    const normalizedN = Math.max(0, Math.min(target, candidates.length));
+    const scored = candidates.map((candidate) => {
+      const normalized = normalizeCandidate(candidate);
+      const baseScore = scoreReciprocalInternal(user?.traits ?? {}, normalized);
+      const adjusted = applyBprAdjustments(baseScore, user?.id ?? null, normalized.id);
+      return { id: candidate.id, candidate: normalized, score: adjusted };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score.reciprocal !== a.score.reciprocal) {
+        return b.score.reciprocal - a.score.reciprocal;
+      }
+      return a.id.localeCompare(b.id);
+    });
+
+    return scored.slice(0, normalizedN).map((entry) => ({ id: entry.id, score: entry.score }));
   }
 }
 
@@ -112,5 +127,32 @@ function normalizeCandidate(candidate: CandidateProfile): CandidateInput {
     id: candidate.id,
     profileText: candidate.profileText ?? "",
     metadata: candidate.metadata ?? {}
+  };
+}
+
+
+function applyBprAdjustments(score: ScoreOut, userId: string | null, candId: string): ScoreOut {
+  if (!userId) {
+    return score;
+  }
+  const delta = getAdjustmentDelta(userId, candId);
+  if (!delta) {
+    return score;
+  }
+  const clamp = (value: number) => {
+    if (!Number.isFinite(value)) return 0;
+    if (value < 0) return 0;
+    if (value > 1) return 1;
+    return Number(value.toFixed(4));
+  };
+  const adjustedUser = clamp(score.userLikes + delta);
+  const adjustedCand = clamp(score.candLikes + delta * 0.6);
+  const adjustedReciprocal = clamp(score.reciprocal + delta * 0.8);
+  const blended = clamp((adjustedUser + adjustedCand + adjustedReciprocal) / 3);
+  return {
+    reciprocal: blended,
+    userLikes: adjustedUser,
+    candLikes: adjustedCand,
+    reasons: score.reasons
   };
 }
