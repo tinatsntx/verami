@@ -66,7 +66,9 @@ describe("inferTraits", () => {
       traits: {
         relationship_intent: { value: "long_term", confidence: 0.9 },
         smoking_preference: { value: "never", confidence: 0.7 },
+        smoking: { value: "no", confidence: 0.7 },
         distance_preference_miles: { value: 24, confidence: 0.7 },
+        distance_flex: { value: 35, confidence: 0.6 },
         availability_pattern: { value: "weekend_mornings", confidence: 0.5 },
         distance_flexibility_miles: { value: 35, confidence: 0.6 },
         relocation_openness: { value: "future_relocation", confidence: 0.65 }

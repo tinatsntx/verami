@@ -49,7 +49,7 @@ describe('Active Question EIG', () => {
 
   test('stops when confidence target met', () => {
     const state = {
-      askedQuestions: [],
+      askedQuestions: ['distance_flex', 'smoking'],
       candidatePool: pool,
       userTraits: {
         distance_flex: { value: 25, confidence: 0.9 },
@@ -65,7 +65,7 @@ describe('Active Question EIG', () => {
 
   test('stops for low information gain when eps is high', () => {
     const state = {
-      askedQuestions: [],
+      askedQuestions: ['distance_flex', 'smoking'],
       candidatePool: pool,
       userTraits: {
         distance_flex: { value: 25, confidence: 0.6 },

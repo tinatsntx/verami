@@ -214,6 +214,8 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
         stopReason: output.meta.stopReason,
         infoGain: output.meta.infoGain,
         topReciprocal: output.meta.topReciprocal,
+        confidence: output.meta.confidence,
+        asked: askedQuestions.length,
         fairness: {
           exposure_gini: output.meta.fairness.exposure_gini,
           group_coverage: output.meta.fairness.group_coverage,

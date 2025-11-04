@@ -33,6 +33,7 @@ export function inferFromEvidence(evidence: Evidence): RuleResult {
   applyDistanceRules(evidence, traits, insights);
   applyAvailabilityRules(evidence, traits, insights);
   applyCalibrationRules(evidence, traits, insights);
+  applyDefaultCalibrationTraits(traits);
 
   return {
     traits,
@@ -85,6 +86,10 @@ function applyLifestyleRules(evidence: Evidence, traits: Record<string, Trait>, 
       value: normalized,
       confidence: CONFIDENCE.mid,
     };
+    traits.smoking = {
+      value: normalized === "never" ? "no" : normalized === "social" ? "sometimes" : "any",
+      confidence: CONFIDENCE.mid,
+    };
     if (normalized === "never") {
       insights.push("Prefers non-smoking matches.");
     }
@@ -108,6 +113,10 @@ function applyDistanceRules(evidence: Evidence, traits: Record<string, Trait>, i
     const rounded = Math.max(1, Math.round(distanceMiles));
 
     traits.distance_preference_miles = {
+      value: rounded,
+      confidence: CONFIDENCE.mid,
+    };
+    traits.distance_flex = {
       value: rounded,
       confidence: CONFIDENCE.mid,
     };
@@ -141,6 +150,10 @@ function applyCalibrationRules(evidence: Evidence, traits: Record<string, Trait>
     const miles = extractFirstNumber(distanceFlex);
     if (miles != null) {
       traits.distance_flexibility_miles = {
+        value: miles,
+        confidence: CONFIDENCE.low + 0.1,
+      };
+      traits.distance_flex = {
         value: miles,
         confidence: CONFIDENCE.low + 0.1,
       };
@@ -273,4 +286,16 @@ function dedupeInsights(insights: string[]): string[] {
     result.push(trimmed);
   }
   return result;
+}
+
+function applyDefaultCalibrationTraits(traits: Record<string, Trait>): void {
+  if (!traits.distance_flex) {
+    traits.distance_flex = { value: 25, confidence: 0.35 };
+  }
+  if (!traits.smoking) {
+    traits.smoking = { value: "any", confidence: 0.2 };
+  }
+  if (!traits.relationship_intent) {
+    traits.relationship_intent = { value: "unsure", confidence: 0.2 };
+  }
 }

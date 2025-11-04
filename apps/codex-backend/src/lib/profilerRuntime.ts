@@ -1,5 +1,5 @@
 import { inferTraits } from '@duet/trait-engine';
-import { pickNextQuestion, defaultTopN, type Traits } from '@duet/conversational-profiler';
+import { pickNextQuestion, defaultTopN, calibrationConfidence, type Traits } from '@duet/conversational-profiler';
 import { rerankWithFairness, defaultGroupKey, globalExposureStore, type FairnessMetrics } from '@duet/reciprocal-matcher';
 
 type Candidate = {
@@ -70,14 +70,6 @@ function resolveTopN(): (traits: Traits, candidates: Candidate[], K: number) => 
       id: entry.id,
       score: { reciprocal: entry.score.reciprocal, reasons: [] as string[] }
     }));
-}
-
-function meanConfidence(traits: Traits): number {
-  const values = Object.values(traits ?? {});
-  if (!values.length) return 0;
-  return (
-    values.reduce((total, trait) => total + (trait?.confidence ?? 0), 0) / values.length
-  );
 }
 
 function fallbackReasons(traits: Traits, candidate: Candidate | undefined): string[] {
@@ -152,6 +144,8 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
     .filter((entry): entry is RankedEntry => Boolean(entry));
   const rankedFair = reordered.length ? reordered : ranked;
   const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
+  const minQuestionsRaw = Number(process.env.MIN_QUESTIONS_BEFORE_STOP ?? '2');
+  const minQuestionsBeforeStop = Math.max(0, Number.isFinite(minQuestionsRaw) ? minQuestionsRaw : 2);
 
   const eig = pickNextQuestion(
     {
@@ -161,12 +155,17 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       targetConfidence: input.targetConfidence,
       K: input.K
     },
-    { eps: Number(process.env.EIG_EPS ?? 0.01) },
+    { eps: Number(process.env.EIG_EPS ?? 0.01), minQuestionsBeforeStop },
     { topN }
   );
 
-  const confidence = meanConfidence(userTraits);
-  const flowClosed = Boolean(eig.stop || confidence >= input.targetConfidence);
+  const askedCount = input.askedQuestions?.length ?? 0;
+  const confidence = calibrationConfidence(userTraits);
+  const stopByConfidence = confidence >= input.targetConfidence && askedCount >= minQuestionsBeforeStop;
+  const stopByLowGain =
+    eig.stop && eig.stopReason === 'low_information_gain' && askedCount >= minQuestionsBeforeStop;
+  const stopByLimit = eig.stop && eig.stopReason === 'question_limit_reached';
+  const flowClosed = Boolean(stopByConfidence || stopByLowGain || stopByLimit);
 
   const slates = rankedFair.map((entry) => {
     const candidate = input.candidatePool.find((c) => c.id === entry.id);
@@ -195,7 +194,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       fairness: fairnessResult.metrics
     },
     slates,
-    nextQuestionId: eig.stop ? null : eig.id
+    nextQuestionId: flowClosed ? null : eig.id
   };
 }
 

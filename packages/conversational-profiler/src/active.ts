@@ -53,6 +53,16 @@ function env(name: string, fallback?: string): string | undefined {
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const EPS = Number(env("EIG_EPS", "0.01"));
 
+export const CALIBRATION_KEYS = ['distance_flex','smoking','relationship_intent'] as const;
+
+export function calibrationConfidence(traits: Traits): number {
+  const vals = (CALIBRATION_KEYS as readonly string[])
+    .map((key) => traits?.[key]?.confidence ?? 0)
+    .filter((confidence) => confidence > 0);
+  if (!vals.length) return 0;
+  return vals.reduce((sum, confidence) => sum + confidence, 0) / vals.length;
+}
+
 function deepCloneTraits(t: Traits): Traits {
   const out: Traits = {};
   for (const k of Object.keys(t || {})) {
@@ -108,12 +118,6 @@ export const QUESTION_BANK: Question[] = [
     ],
   },
 ];
-
-function meanConfidence(traits: Traits): number {
-  const vals = Object.values(traits || {});
-  if (!vals.length) return 0;
-  return vals.reduce((a, b) => a + (b.confidence ?? 0), 0) / vals.length;
-}
 
 function entropy(xs: number[]): number {
   const sum = xs.reduce((a, b) => a + Math.max(0, b), 0);
@@ -173,10 +177,15 @@ function avgReciprocalAtK(
 /** Pick next question by Expected Top-K Reciprocal Lift; includes stop rules. */
 export function pickNextQuestion(
   state: ActiveState,
-  opts?: { eps?: number },
+  opts?: { eps?: number; minQuestionsBeforeStop?: number },
   deps?: { topN?: TopN }
 ): NextQuestion {
   const eps = typeof opts?.eps === "number" ? opts.eps! : EPS;
+  const minQuestionsEnv = Number(env("MIN_QUESTIONS_BEFORE_STOP", "2"));
+  const minQuestionsBeforeStop = Math.max(
+    0,
+    opts?.minQuestionsBeforeStop ?? (Number.isFinite(minQuestionsEnv) ? minQuestionsEnv : 2)
+  );
   const maxQ = state.maxQuestions ?? Number(env("PROFILER_MAX_QUESTIONS", "6"));
   const asked = new Set(state.askedQuestions ?? []);
 
@@ -184,8 +193,8 @@ export function pickNextQuestion(
     return { id: "", expectedLift: 0, stop: true, stopReason: "question_limit_reached" };
   }
 
-  const conf = meanConfidence(state.userTraits || {});
-  if (conf >= (state.targetConfidence ?? 0.78)) {
+  const conf = calibrationConfidence(state.userTraits || {});
+  if (conf >= (state.targetConfidence ?? 0.78) && asked.size >= minQuestionsBeforeStop) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "confidence_target_met" };
   }
 
@@ -200,7 +209,7 @@ export function pickNextQuestion(
     (q) => !asked.has(q.id) && (q.when ? q.when(state.userTraits) : true)
   );
   if (!available.length) {
-    return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };
+    return { id: "", expectedLift: 0, stop: true, stopReason: "question_limit_reached" };
   }
 
   const entBase = entropy(baseScores);
@@ -229,10 +238,32 @@ export function pickNextQuestion(
     }
   }
 
-  if (!best.q || best.expectedLift < eps) {
+  if (!best.q) {
+    if (asked.size < minQuestionsBeforeStop) {
+      const fallbackId = available[0]?.id ?? "";
+      return { id: fallbackId, expectedLift: 0, stop: false };
+    }
     return {
       id: "",
       expectedLift: best.expectedLift === -Infinity ? 0 : best.expectedLift,
+      stop: true,
+      stopReason: "low_information_gain",
+      expectedEntropyReduction: best.expectedEntropyReduction
+    };
+  }
+
+  if (best.expectedLift < eps) {
+    if (asked.size < minQuestionsBeforeStop) {
+      return {
+        id: best.q.id,
+        expectedLift: best.expectedLift,
+        stop: false,
+        expectedEntropyReduction: best.expectedEntropyReduction
+      };
+    }
+    return {
+      id: "",
+      expectedLift: best.expectedLift,
       stop: true,
       stopReason: "low_information_gain",
       expectedEntropyReduction: best.expectedEntropyReduction

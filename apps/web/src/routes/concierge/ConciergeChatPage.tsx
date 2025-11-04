@@ -110,11 +110,22 @@ const REMINDER_PRESET_MINUTES: Record<ReminderPreset, number> = {
   '1d': 1440,
 };
 
-const ENV_VARS = typeof import.meta !== "undefined" && typeof (import.meta as ImportMeta).env !== "undefined" ? (import.meta as ImportMeta).env : undefined;
+const IMPORT_ENV =
+  typeof import.meta !== "undefined" && typeof (import.meta as ImportMeta).env !== "undefined"
+    ? (import.meta as ImportMeta).env
+    : undefined;
+const WINDOW_ENV =
+  typeof window !== "undefined" && typeof (window as any).__ENV__ !== "undefined"
+    ? (window as any).__ENV__
+    : undefined;
 const PROCESS_ENV = typeof process !== "undefined" && typeof process.env !== "undefined" ? process.env : undefined;
 const GENERATIVE_FOLLOWUPS_ENABLED =
-  (ENV_VARS?.GENERATIVE_FOLLOWUPS_ENABLED === "1") || (ENV_VARS?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
-  (PROCESS_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") || (PROCESS_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1");
+  (IMPORT_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  (IMPORT_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  (PROCESS_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  (PROCESS_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  (WINDOW_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
+  true;
 
 type TraitConfidenceMap = Record<string, { value: unknown; confidence: number }>;
 
@@ -1769,6 +1780,7 @@ export function ConciergeChatPage() {
       setChatOpen(true);
     }
   }, [
+    GENERATIVE_FOLLOWUPS_ENABLED,
     profilerCalibration?.flowClosed,
     profilerCalibration?.traitInsights,
     profilerCalibration?.traits,
