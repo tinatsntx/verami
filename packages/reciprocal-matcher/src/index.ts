@@ -35,6 +35,7 @@ export interface UserProfile {
     ageRange?: { min?: number; max?: number };
     smoking?: string;
   };
+  preferenceAdjustments?: Record<string, number>;
   interactions?: Array<{
     candidateId: string;
     type: string;
@@ -61,16 +62,18 @@ export class ReciprocalMatcher {
 
   scoreReciprocal(user: UserProfile | null, candidate: CandidateProfile) {
     const normalized = normalizeCandidate(candidate);
-    const baseScore = scoreReciprocalInternal(user?.traits ?? {}, normalized);
+    const reconciledTraits = applyPreferenceAdjustments(user?.traits ?? {}, user?.preferenceAdjustments);
+    const baseScore = scoreReciprocalInternal(reconciledTraits, normalized);
     return applyBprAdjustments(baseScore, user?.id ?? null, normalized.id);
   }
 
   topN(user: UserProfile | null, candidates: CandidateProfile[], count?: number) {
     const target = typeof count === "number" ? count : this.defaultTopN;
     const normalizedN = Math.max(0, Math.min(target, candidates.length));
+    const reconciledTraits = applyPreferenceAdjustments(user?.traits ?? {}, user?.preferenceAdjustments);
     const scored = candidates.map((candidate) => {
       const normalized = normalizeCandidate(candidate);
-      const baseScore = scoreReciprocalInternal(user?.traits ?? {}, normalized);
+      const baseScore = scoreReciprocalInternal(reconciledTraits, normalized);
       const adjusted = applyBprAdjustments(baseScore, user?.id ?? null, normalized.id);
       return { id: candidate.id, candidate: normalized, score: adjusted };
     });
@@ -88,21 +91,25 @@ export class ReciprocalMatcher {
 
 export function scoreReciprocal(
   userTraits: UserTraits,
-  candidate: { id: string; profileText: string; metadata: Record<string, unknown> }
+  candidate: { id: string; profileText: string; metadata: Record<string, unknown> },
+  preferenceAdjustments?: Record<string, number>
 ): ScoreOut {
-  return scoreReciprocalInternal(userTraits, candidate);
+  const reconciledTraits = applyPreferenceAdjustments(userTraits, preferenceAdjustments);
+  return scoreReciprocalInternal(reconciledTraits, candidate);
 }
 
 export function topN(
   userTraits: UserTraits,
   candidates: Array<{ id: string; profileText: string; metadata: Record<string, unknown> }>,
-  N: number
+  N: number,
+  preferenceAdjustments?: Record<string, number>
 ): Array<{ id: string; score: ScoreOut }> {
   const normalizedN = Math.max(0, Math.min(N, candidates.length));
+  const reconciledTraits = applyPreferenceAdjustments(userTraits, preferenceAdjustments);
   const scored = candidates.map((candidate) => ({
     id: candidate.id,
     candidate,
-    score: scoreReciprocalInternal(userTraits, candidate)
+    score: scoreReciprocalInternal(reconciledTraits, candidate)
   }));
 
   scored.sort((a, b) => {
@@ -136,6 +143,63 @@ function normalizeCandidate(candidate: CandidateProfile): CandidateInput {
   };
 }
 
+function applyPreferenceAdjustments(
+  traits: UserTraits,
+  adjustments?: Record<string, number>
+): UserTraits {
+  if (!adjustments || !Object.keys(adjustments).length) {
+    return traits;
+  }
+  const next: UserTraits = {};
+  Object.entries(traits).forEach(([key, entry]) => {
+    const delta = adjustments[key] ?? 0;
+    if (!delta) {
+      next[key] = entry;
+      return;
+    }
+    const nextConfidence = clampConfidence((entry?.confidence ?? 0) + delta);
+    next[key] = { ...entry, confidence: nextConfidence };
+  });
+  return next;
+}
+
+function clampConfidence(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return Number(value.toFixed(4));
+}
+
+export function reconcilePreferences(
+  userTraits: UserTraits,
+  feedback: Array<{ type: "like" | "skip"; candidate: { metadata?: Record<string, unknown> } }>
+): Record<string, number> {
+  const adjustments: Record<string, number> = {};
+  const likes = feedback.filter((entry) => entry.type === "like");
+  if (!likes.length) return adjustments;
+
+  if (
+    likes.some((entry) => String(entry.candidate?.metadata?.smoking ?? "").toLowerCase() === "yes")
+  ) {
+    adjustments.smoking = -0.3;
+  }
+
+  const preferredDistance =
+    Number(userTraits?.distance_flex?.value) ??
+    Number(userTraits?.distance_preference_miles?.value) ??
+    null;
+  if (
+    Number.isFinite(preferredDistance) &&
+    likes.some((entry) => {
+      const miles = Number(entry.candidate?.metadata?.distanceMiles);
+      return Number.isFinite(miles) && miles > (preferredDistance as number) * 1.5;
+    })
+  ) {
+    adjustments.distance_flex = -0.25;
+  }
+
+  return adjustments;
+}
 
 function applyBprAdjustments(score: ScoreOut, userId: string | null, candId: string): ScoreOut {
   if (!userId) {

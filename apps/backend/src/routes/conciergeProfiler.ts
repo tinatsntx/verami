@@ -204,7 +204,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
           exposure_gini: output.meta.fairness.exposure_gini,
           group_coverage: output.meta.fairness.group_coverage,
           per_group: output.meta.fairness.per_group
-        }
+        },
+        bias: output.meta.bias,
+        risk: output.meta.risk
       });
 
       res.json({

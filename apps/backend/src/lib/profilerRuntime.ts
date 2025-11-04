@@ -1,4 +1,5 @@
 import { inferTraits } from "@duet/trait-engine";
+import { scoreRisk } from "@duet/anti-abuse";
 import { pickNextQuestion, defaultTopN, calibrationConfidence, type Traits } from "@duet/conversational-profiler";
 import { rerankWithFairness, defaultGroupKey, globalExposureStore, type FairnessMetrics } from "@duet/reciprocal-matcher";
 
@@ -37,6 +38,8 @@ export interface TurnOutput {
     stopReason?: "confidence_target_met" | "low_information_gain" | "question_limit_reached";
     flowClosed: boolean;
     fairness: FairnessMetrics;
+    bias?: { sdsScore?: number; anchoringUsed?: boolean };
+    risk?: { score: number; reasons: string[]; actions: string[] };
   };
   slates: Array<{
     id: string;
@@ -90,6 +93,62 @@ function fallbackReasons(traits: Traits, candidate: Candidate | undefined): stri
   return reasons.length ? reasons : ["Good overall compatibility"];
 }
 
+function buildRiskEvidence(evidence: TurnInput["evidence"]) {
+  const intake = evidence?.intake ?? {};
+  const freeText = Array.isArray(evidence?.freeText) ? evidence.freeText : [];
+  const firstMsg = freeText[0];
+  const lastMsg = freeText[freeText.length - 1];
+  const createdAt =
+    typeof intake.createdAt === "number" && Number.isFinite(intake.createdAt)
+      ? intake.createdAt
+      : Date.now();
+  const photos = Array.isArray(intake.photos)
+    ? intake.photos.length
+    : Number(intake.photoCount ?? intake.mediaCount ?? 0);
+  return {
+    account: {
+      id: String(intake.userId ?? intake.email ?? intake.accountId ?? "anonymous"),
+      createdAt,
+      emailDomain:
+        typeof intake.email === "string" && intake.email.includes("@")
+          ? intake.email.split("@")[1]
+          : undefined,
+      phoneRegion: intake.phoneRegion
+    },
+    profile: {
+      hasFace: intake.hasFace ?? photos > 0,
+      faceMatchOK: intake.faceMatchOK,
+      livenessOK: intake.livenessOK,
+      images: photos
+    },
+    network: {
+      ipCountry: intake.ipCountry,
+      lastCountries: Array.isArray(intake.lastCountries) ? intake.lastCountries : [],
+      deviceId: intake.deviceId,
+      devicesSeen: intake.devicesSeen
+    },
+    behavior: {
+      likeRate: intake.likeRate,
+      msgRate: intake.msgRate,
+      linkRate: intake.linkRate,
+      replyRate: intake.replyRate,
+      velocity: intake.velocity
+    },
+    text: {
+      firstMsg,
+      lastMsg,
+      containsCryptoTerms: /crypto|bitcoin/i.test(`${firstMsg ?? ""} ${lastMsg ?? ""}`),
+      moneyAsk: Boolean(intake.moneyAsk),
+      externalLink: Boolean(intake.externalLink)
+    },
+    graph: {
+      outDegree: intake.outDegree,
+      inDegree: intake.inDegree,
+      triads: intake.triads
+    }
+  };
+}
+
 export interface RunProfilerOptions {
   enableFairness?: boolean;
   fairnessParams?: {
@@ -101,11 +160,19 @@ export interface RunProfilerOptions {
 
 export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions): TurnOutput {
   const useLLM = process.env.TRAIT_ENGINE_USE_LLM === "1";
-  const { traits, insights } = inferTraits(input.evidence, { useLLM });
-  const userTraits = traits as Traits;
+  const inference = inferTraits(input.evidence, { useLLM });
+  const userTraits = inference.traits as Traits;
+
+  const riskEnabled = (process.env.RISK_ENABLE ?? "1") !== "0";
+  const risk = riskEnabled ? scoreRisk(buildRiskEvidence(input.evidence)) : { score: 0, reasons: [], actions: [] };
+  const riskActions = new Set(risk.actions ?? []);
 
   const topN = resolveTopN();
-  const ranked = topN(userTraits, input.candidatePool, input.K);
+  let candidatePool = input.candidatePool;
+  if (riskActions.has("shadowban")) {
+    candidatePool = [];
+  }
+  const ranked = topN(userTraits, candidatePool, input.K);
   const prelim = ranked.map((entry) => ({
     id: entry.id,
     relevance: Number(entry.score?.reciprocal ?? 0)
@@ -126,7 +193,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   if (fairnessEnabled) {
     fairnessResult = rerankWithFairness(
       prelim,
-      input.candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
+      candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
       input.K,
       globalExposureStore,
       {
@@ -148,7 +215,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   const eig = pickNextQuestion(
     {
       askedQuestions: input.askedQuestions || [],
-      candidatePool: input.candidatePool,
+      candidatePool,
       userTraits,
       targetConfidence: input.targetConfidence,
       K: input.K
@@ -168,7 +235,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   const flowClosed = Boolean(stopByConfidence || stopByPolicy);
 
   const slates = rankedFair.map((entry) => {
-    const candidate = input.candidatePool.find((c) => c.id === entry.id);
+    const candidate = candidatePool.find((c) => c.id === entry.id);
     const reasons =
       entry.score?.reasons && entry.score.reasons.length
         ? entry.score.reasons
@@ -183,7 +250,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
 
   return {
     traits: userTraits,
-    insights,
+    insights: inference.insights,
     meta: {
       confidence,
       topReciprocal: Number(topScore),
@@ -191,7 +258,12 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       askedQuestions: input.askedQuestions || [],
       stopReason: eig.stop ? eig.stopReason : undefined,
       flowClosed,
-      fairness: fairnessResult.metrics
+      fairness: fairnessResult.metrics,
+      bias: {
+        sdsScore: inference.meta?.sdsScore,
+        anchoringUsed: Boolean(inference.meta?.anchoring?.used)
+      },
+      risk: { score: risk.score, reasons: risk.reasons ?? [], actions: risk.actions ?? [] }
     },
     slates,
     nextQuestionId: flowClosed ? null : eig.id

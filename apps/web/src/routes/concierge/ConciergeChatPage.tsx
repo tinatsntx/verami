@@ -44,6 +44,7 @@ import {
   SEXUAL_ORIENTATION_OPTIONS,
 } from '../../constants/identity';
 import { useIntakeWizard } from '../../hooks/useIntakeWizard';
+import { eligibleStealthQuestions } from '@duet/conversational-profiler';
 import {
   UnifiedProfilerPanel,
   type ProfilerCalibrationMemo
@@ -1779,15 +1780,26 @@ export function ConciergeChatPage() {
     return distConf >= 0.9 && smokingConf >= 0.9 && intentConf >= 0.9;
   }, [profilerCalibration?.flowClosed, profilerCalibration?.traits]);
 
+  const flowClosedWithNoQuestions = useMemo(
+    () => isClosed && (profilerCalibration?.questionCount ?? 0) === 0,
+    [isClosed, profilerCalibration?.questionCount]
+  );
+
   useEffect(() => {
     if (!GENERATIVE_FOLLOWUPS_ENABLED) return;
     if (!isClosed) return;
     if (generativePromptedRef.current) return;
     generativePromptedRef.current = true;
-    const prompt = pickHighSignalQuestion(
-      profilerCalibration?.traitInsights ?? [],
-      profilerCalibration?.traits
-    );
+    let prompt: string | null = null;
+    if (flowClosedWithNoQuestions) {
+      prompt = buildStealthPrompt(profilerCalibration?.traits);
+    }
+    if (!prompt) {
+      prompt = pickHighSignalQuestion(
+        profilerCalibration?.traitInsights ?? [],
+        profilerCalibration?.traits
+      );
+    }
     if (prompt) {
       pushMessage("assistant", prompt);
       setChatOpen(true);
@@ -1795,9 +1807,11 @@ export function ConciergeChatPage() {
   }, [
     GENERATIVE_FOLLOWUPS_ENABLED,
     isClosed,
+    flowClosedWithNoQuestions,
     profilerCalibration?.traitInsights,
     profilerCalibration?.traits,
-    pushMessage
+    pushMessage,
+    buildStealthPrompt
   ]);
 
 
@@ -1820,6 +1834,24 @@ export function ConciergeChatPage() {
       ? 'Could you suggest a date idea that fits ' + guidance + '?'
       : "Could you suggest a date idea based on what I've shared?";
   };
+
+  const buildStealthPrompt = useCallback(
+    (traits?: TraitConfidenceMap) => {
+      if (!traits) return null;
+      const stealth = eligibleStealthQuestions(traits as any);
+      if (!stealth.length) return null;
+      const question = stealth[0];
+      const choiceText = question.options.map((opt) => opt.label).join(', ');
+      if (question.id === 'first_meet_style') {
+        return `We used your intake (distance, smoking, intent). Quick clarifier: how should a first meet feel right now—${choiceText}?`;
+      }
+      if (question.id === 'weekend_tempo') {
+        return `We skipped repeats. Which weekend tempo fits you best today: ${choiceText}?`;
+      }
+      return `Which option sounds most like you: ${choiceText}?`;
+    },
+    []
+  );
 
   const sendDirective = async (directive: ConciergeDirective, rawContext?: string) => {
     if (busy) return;

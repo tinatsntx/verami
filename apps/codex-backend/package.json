@@ -16,9 +16,10 @@
   },
   "dependencies": {
     "@prisma/client": "^6.17.1",
+    "@duet/anti-abuse": "file:vendor/anti-abuse.tgz",
     "@duet/conversational-profiler": "file:vendor/conversational-profiler.tgz",
     "@duet/trait-engine": "file:vendor/trait-engine.tgz",
-    "@duet/reciprocal-matcher": "file:vendor/reciprocal-matcher-fairness.tgz",
+    "@duet/reciprocal-matcher": "file:vendor/reciprocal-matcher.tgz",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",

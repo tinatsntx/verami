@@ -13,6 +13,8 @@ type Evidence = {
   calibration: Record<string, any>;
   freeText: string[];
   conciergeMessageIds: string[];
+  sdsAnswers?: Record<string, number>;
+  anchors?: Record<string, string[]>;
 };
 
 const CONFIDENCE = {

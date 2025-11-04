@@ -9,4 +9,5 @@ export * from "./dialogueManager";
 export * from "./fairness";
 export { formatDistance } from "./dialogueManager";
 export { pickNextQuestion, defaultTopN, calibrationConfidence, CALIBRATION_CONF_GATE, CALIBRATION_KEYS } from './active';
+export { STEALTH_BANK, eligibleStealthQuestions } from './stealth';
 export type { Traits, Trait } from "./active";

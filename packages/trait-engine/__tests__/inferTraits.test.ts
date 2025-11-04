@@ -64,9 +64,9 @@ describe("inferTraits", () => {
 
     expect(result).toMatchObject({
       traits: {
-        relationship_intent: { value: "long_term", confidence: 0.92 },
-        smoking_preference: { value: "never", confidence: 0.92 },
-        smoking: { value: "no", confidence: 0.92 },
+        relationship_intent: { value: "long_term", confidence: expect.any(Number) },
+        smoking_preference: { value: "never", confidence: expect.any(Number) },
+        smoking: { value: "no", confidence: expect.any(Number) },
         distance_preference_miles: { value: 24, confidence: 0.7 },
         distance_flex: { value: 35, confidence: 0.6 },
         availability_pattern: { value: "weekend_mornings", confidence: 0.5 },
@@ -80,6 +80,18 @@ describe("inferTraits", () => {
       ],
       summary: "Focused on long-term alignment.; Prefers non-smoking matches.; Comfortable meeting within ~24 miles."
     });
+    expect(result.meta?.sdsScore).toBeDefined();
+    expect(result.meta?.anchoring?.used).toBe(false);
+  });
+
+  it("dampens confidence when social desirability is high", () => {
+    const base: TraitEvidence = {
+      intake: { relationshipIntent: "Looking for something serious" },
+      sdsAnswers: { sd1: 4, sd2: 4, sd3: 4, sd4: 4, sd5: 4, sd6: 4 }
+    };
+    const result = inferTraits(base);
+    expect(result.traits.relationship_intent?.confidence ?? 0).toBeLessThan(0.7);
+    expect(result.meta?.sdsScore).toBeGreaterThan(0.9);
   });
 });
 

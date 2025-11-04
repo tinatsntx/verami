@@ -1,3 +1,5 @@
+import { eligibleStealthQuestions } from "./stealth";
+
 export type Trait = { value: unknown; confidence: number };
 export type Traits = Record<string, Trait>;
 export interface Candidate { id: string; profileText: string; metadata: Record<string, unknown> }
@@ -199,9 +201,22 @@ export function pickNextQuestion(
   let best: { q: Question | null; expectedLift: number; expectedEntropyReduction: number } =
     { q: null, expectedLift: -Infinity, expectedEntropyReduction: 0 };
 
-  const available = QUESTION_BANK.filter(
+  const calibratedQuestions = QUESTION_BANK.filter(
     (q) => !asked.has(q.id) && (q.when ? q.when(state.userTraits) : true)
   );
+  const stealthCandidates = eligibleStealthQuestions(state.userTraits || {}).filter(
+    (q) => !asked.has(q.id)
+  ).map((question) => ({
+    id: question.id,
+    options: question.options.map((opt) => ({
+      id: opt.id,
+      label: opt.label,
+      prior: opt.prior,
+      deltas: opt.deltas
+    }))
+  }));
+  const available = [...calibratedQuestions, ...stealthCandidates];
+
   if (!available.length) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };
   }

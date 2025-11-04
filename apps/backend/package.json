@@ -26,6 +26,7 @@
                          "@duet/config":  "file:../../packages/config",
                          "@duet/shared":  "file:../../packages/shared",
                          "@duet/trait-engine":  "file:../../packages/trait-engine",
+                         "@duet/anti-abuse": "file:../../packages/anti-abuse",
                          "@duet/reciprocal-matcher":  "file:../../packages/reciprocal-matcher",
                          "@prisma/client":  "^5.17.0",
                          "@sendgrid/mail":  "^8.1.6",

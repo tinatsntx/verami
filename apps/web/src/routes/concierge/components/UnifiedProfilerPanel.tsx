@@ -744,6 +744,9 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     turn?.meta?.traits
   ]);
 
+  const zeroQuestionFlowClosed =
+    flowComplete && ((turn?.meta?.askedQuestions?.length ?? 0) === 0);
+
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -760,6 +763,11 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
         We remember everything in your intake. Expect only high-signal questions, then a mutually
         interested slate as soon as we&apos;re confident.
       </p>
+      {zeroQuestionFlowClosed ? (
+        <p className="text-indigo-700">
+          We used your intake (distance, smoking, intent). We&apos;ll tap just one quick clarifier to personalize your first slates.
+        </p>
+      ) : null}
     </div>
   );
 
