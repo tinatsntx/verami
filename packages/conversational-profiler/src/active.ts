@@ -54,6 +54,9 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const EPS = Number(env("EIG_EPS", "0.01"));
 
 export const CALIBRATION_KEYS = ['distance_flex','smoking','relationship_intent'] as const;
+export const CALIBRATION_CONF_GATE = Number(
+  (globalThis as any)?.process?.env?.CALIBRATION_CONF_GATE ?? 0.8
+);
 
 export function calibrationConfidence(traits: Traits): number {
   const vals = (CALIBRATION_KEYS as readonly string[])
@@ -92,7 +95,7 @@ function applyDeltas(base: Traits, deltas: TraitDelta[]): Traits {
 export const QUESTION_BANK: Question[] = [
   {
     id: "distance_flex",
-    when: () => true,
+    when: (traits) => (traits?.distance_flex?.confidence ?? 0) < CALIBRATION_CONF_GATE,
     options: [
       { id: "very_close", label: "<=10 miles", prior: 0.3, deltas: [{ trait: "distance_flex", setValue: 10,  deltaConfidence: 0.15 }] },
       { id: "metro_area", label: "<=25 miles", prior: 0.4, deltas: [{ trait: "distance_flex", setValue: 25,  deltaConfidence: 0.20 }] },
@@ -101,7 +104,7 @@ export const QUESTION_BANK: Question[] = [
   },
   {
     id: "smoking_pref",
-    when: () => true,
+    when: (traits) => (traits?.smoking?.confidence ?? 0) < CALIBRATION_CONF_GATE,
     options: [
       { id: "never",         label: "prefer non-smoker",    prior: 0.6, deltas: [{ trait: "smoking", setValue: "no",        deltaConfidence: 0.25 }] },
       { id: "sometimes_ok",  label: "occasionally is fine", prior: 0.3, deltas: [{ trait: "smoking", setValue: "sometimes", deltaConfidence: 0.15 }] },
@@ -110,7 +113,7 @@ export const QUESTION_BANK: Question[] = [
   },
   {
     id: "relationship_intent",
-    when: () => true,
+    when: (traits) => (traits?.relationship_intent?.confidence ?? 0) < CALIBRATION_CONF_GATE,
     options: [
       { id: "serious", label: "relationship-oriented", prior: 0.5, deltas: [{ trait: "relationship_intent", setValue: "serious", deltaConfidence: 0.25 }] },
       { id: "casual",  label: "casual",                prior: 0.3, deltas: [{ trait: "relationship_intent", setValue: "casual",  deltaConfidence: 0.20 }] },
@@ -177,24 +180,15 @@ function avgReciprocalAtK(
 /** Pick next question by Expected Top-K Reciprocal Lift; includes stop rules. */
 export function pickNextQuestion(
   state: ActiveState,
-  opts?: { eps?: number; minQuestionsBeforeStop?: number },
+  opts?: { eps?: number },
   deps?: { topN?: TopN }
 ): NextQuestion {
   const eps = typeof opts?.eps === "number" ? opts.eps! : EPS;
-  const minQuestionsEnv = Number(env("MIN_QUESTIONS_BEFORE_STOP", "2"));
-  const minQuestionsBeforeStop = Math.max(
-    0,
-    opts?.minQuestionsBeforeStop ?? (Number.isFinite(minQuestionsEnv) ? minQuestionsEnv : 2)
-  );
   const maxQ = state.maxQuestions ?? Number(env("PROFILER_MAX_QUESTIONS", "6"));
   const asked = new Set(state.askedQuestions ?? []);
 
-  if (asked.size >= maxQ) {
-    return { id: "", expectedLift: 0, stop: true, stopReason: "question_limit_reached" };
-  }
-
   const conf = calibrationConfidence(state.userTraits || {});
-  if (conf >= (state.targetConfidence ?? 0.78) && asked.size >= minQuestionsBeforeStop) {
+  if (conf >= (state.targetConfidence ?? 0.78)) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "confidence_target_met" };
   }
 
@@ -209,6 +203,10 @@ export function pickNextQuestion(
     (q) => !asked.has(q.id) && (q.when ? q.when(state.userTraits) : true)
   );
   if (!available.length) {
+    return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };
+  }
+
+  if (asked.size >= maxQ) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "question_limit_reached" };
   }
 
@@ -239,10 +237,6 @@ export function pickNextQuestion(
   }
 
   if (!best.q) {
-    if (asked.size < minQuestionsBeforeStop) {
-      const fallbackId = available[0]?.id ?? "";
-      return { id: fallbackId, expectedLift: 0, stop: false };
-    }
     return {
       id: "",
       expectedLift: best.expectedLift === -Infinity ? 0 : best.expectedLift,
@@ -253,14 +247,6 @@ export function pickNextQuestion(
   }
 
   if (best.expectedLift < eps) {
-    if (asked.size < minQuestionsBeforeStop) {
-      return {
-        id: best.q.id,
-        expectedLift: best.expectedLift,
-        stop: false,
-        expectedEntropyReduction: best.expectedEntropyReduction
-      };
-    }
     return {
       id: "",
       expectedLift: best.expectedLift,

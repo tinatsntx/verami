@@ -8,5 +8,5 @@ export * from "./reciprocalRank";
 export * from "./dialogueManager";
 export * from "./fairness";
 export { formatDistance } from "./dialogueManager";
-export { pickNextQuestion, defaultTopN, calibrationConfidence, CALIBRATION_KEYS } from './active';
+export { pickNextQuestion, defaultTopN, calibrationConfidence, CALIBRATION_CONF_GATE, CALIBRATION_KEYS } from './active';
 export type { Traits, Trait } from "./active";

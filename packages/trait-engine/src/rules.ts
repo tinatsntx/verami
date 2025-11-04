@@ -33,6 +33,7 @@ export function inferFromEvidence(evidence: Evidence): RuleResult {
   applyDistanceRules(evidence, traits, insights);
   applyAvailabilityRules(evidence, traits, insights);
   applyCalibrationRules(evidence, traits, insights);
+  applyIntakeCalibrationOverrides(evidence.intake ?? {}, traits);
   applyDefaultCalibrationTraits(traits);
 
   return {
@@ -288,9 +289,53 @@ function dedupeInsights(insights: string[]): string[] {
   return result;
 }
 
+function applyIntakeCalibrationOverrides(intake: Record<string, any>, traits: Record<string, Trait>): void {
+  const intakeDistanceRaw = intake.distance_flex ?? intake.distanceFlex;
+  const intakeDistance =
+    typeof intakeDistanceRaw === "number"
+      ? intakeDistanceRaw
+      : typeof intakeDistanceRaw === "string"
+        ? extractFirstNumber(intakeDistanceRaw)
+        : null;
+  if (typeof intakeDistance === "number" && Number.isFinite(intakeDistance)) {
+    traits.distance_flex = {
+      value: Math.max(1, Math.round(intakeDistance)),
+      confidence: 0.92,
+    };
+  }
+
+  const intakeSmokingRaw =
+    typeof intake.smoking === "string" ? intake.smoking : undefined;
+  if (intakeSmokingRaw) {
+    const normalized = normalizeSmoking(intakeSmokingRaw);
+    traits.smoking_preference = {
+      value: normalized,
+      confidence: 0.92,
+    };
+    traits.smoking = {
+      value: normalized === "never" ? "no" : normalized === "social" ? "sometimes" : "any",
+      confidence: 0.92,
+    };
+  }
+
+  const intakeIntentRaw =
+    typeof intake.relationship_intent === "string"
+      ? intake.relationship_intent
+      : typeof intake.relationshipIntent === "string"
+        ? intake.relationshipIntent
+        : undefined;
+  if (intakeIntentRaw) {
+    const normalized = normalizeIntent(intakeIntentRaw);
+    traits.relationship_intent = {
+      value: normalized,
+      confidence: 0.92,
+    };
+  }
+}
+
 function applyDefaultCalibrationTraits(traits: Record<string, Trait>): void {
   if (!traits.distance_flex) {
-    traits.distance_flex = { value: 25, confidence: 0.35 };
+    traits.distance_flex = { value: 25, confidence: 0.25 };
   }
   if (!traits.smoking) {
     traits.smoking = { value: "any", confidence: 0.2 };

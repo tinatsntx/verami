@@ -83,15 +83,16 @@ describe('Active Question EIG', () => {
 
   test('stops when question limit reached', () => {
     const allIds = QUESTION_BANK.map(q => q.id);
+    const askedSubset = allIds.slice(0, allIds.length - 1);
     const state = {
-      askedQuestions: allIds, // already asked everything
+      askedQuestions: askedSubset,
       candidatePool: pool,
       userTraits: {
         distance_flex: { value: 25, confidence: 0.5 },
       },
       targetConfidence: 0.9,
       K: 3,
-      maxQuestions: allIds.length, // explicit limit
+      maxQuestions: askedSubset.length,
     };
     const out = pickNextQuestion(state, undefined, { topN: stubTopN });
     expect(out.stop).toBe(true);

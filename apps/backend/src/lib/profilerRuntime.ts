@@ -144,8 +144,6 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
     .filter((entry): entry is RankedEntry => Boolean(entry));
   const rankedFair = reordered.length ? reordered : ranked;
   const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
-  const minQuestionsRaw = Number(process.env.MIN_QUESTIONS_BEFORE_STOP ?? "2");
-  const minQuestionsBeforeStop = Math.max(0, Number.isFinite(minQuestionsRaw) ? minQuestionsRaw : 2);
 
   const eig = pickNextQuestion(
     {
@@ -155,17 +153,19 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       targetConfidence: input.targetConfidence,
       K: input.K
     },
-    { eps: Number(process.env.EIG_EPS ?? 0.01), minQuestionsBeforeStop },
+    { eps: Number(process.env.EIG_EPS ?? 0.01) },
     { topN }
   );
 
-  const askedCount = input.askedQuestions?.length ?? 0;
   const confidence = calibrationConfidence(userTraits);
-  const stopByConfidence = confidence >= input.targetConfidence && askedCount >= minQuestionsBeforeStop;
-  const stopByLowGain =
-    eig.stop && eig.stopReason === "low_information_gain" && askedCount >= minQuestionsBeforeStop;
-  const stopByLimit = eig.stop && eig.stopReason === "question_limit_reached";
-  const flowClosed = Boolean(stopByConfidence || stopByLowGain || stopByLimit);
+  const allowedStops = new Set([
+    "confidence_target_met",
+    "low_information_gain",
+    "question_limit_reached",
+  ]);
+  const stopByConfidence = confidence >= input.targetConfidence;
+  const stopByPolicy = eig.stop && eig.stopReason && allowedStops.has(eig.stopReason);
+  const flowClosed = Boolean(stopByConfidence || stopByPolicy);
 
   const slates = rankedFair.map((entry) => {
     const candidate = input.candidatePool.find((c) => c.id === entry.id);

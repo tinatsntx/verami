@@ -1769,19 +1769,32 @@ export function ConciergeChatPage() {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
   }, []);
 
+  const isClosed = useMemo(() => {
+    if (profilerCalibration?.flowClosed) return true;
+    const traits = profilerCalibration?.traits;
+    if (!traits) return false;
+    const distConf = traits.distance_flex?.confidence ?? 0;
+    const smokingConf = traits.smoking?.confidence ?? 0;
+    const intentConf = traits.relationship_intent?.confidence ?? 0;
+    return distConf >= 0.9 && smokingConf >= 0.9 && intentConf >= 0.9;
+  }, [profilerCalibration?.flowClosed, profilerCalibration?.traits]);
+
   useEffect(() => {
     if (!GENERATIVE_FOLLOWUPS_ENABLED) return;
-    if (!profilerCalibration?.flowClosed) return;
+    if (!isClosed) return;
     if (generativePromptedRef.current) return;
     generativePromptedRef.current = true;
-    const prompt = pickHighSignalQuestion(profilerCalibration.traitInsights ?? [], profilerCalibration.traits);
+    const prompt = pickHighSignalQuestion(
+      profilerCalibration?.traitInsights ?? [],
+      profilerCalibration?.traits
+    );
     if (prompt) {
       pushMessage("assistant", prompt);
       setChatOpen(true);
     }
   }, [
     GENERATIVE_FOLLOWUPS_ENABLED,
-    profilerCalibration?.flowClosed,
+    isClosed,
     profilerCalibration?.traitInsights,
     profilerCalibration?.traits,
     pushMessage
