@@ -1,5 +1,13 @@
 type Trait = {
-  value: string | number | boolean;
+  value:
+    | string
+    | number
+    | boolean
+    | string[]
+    | number[]
+    | boolean[]
+    | Record<string, unknown>
+    | null;
   confidence: number;
 };
 

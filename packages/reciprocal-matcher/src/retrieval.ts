@@ -1,4 +1,4 @@
-export type TraitValue = string | number | boolean;
+export type TraitValue = string | number | boolean | string[] | number[] | boolean[] | Record<string, unknown> | null;
 export type UserTraits = Record<string, { value: TraitValue; confidence: number }>;
 
 export type CandidateInput = {

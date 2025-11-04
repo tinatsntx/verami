@@ -25,6 +25,9 @@ export interface TurnInput {
   candidatePool: Candidate[];
   targetConfidence: number;
   K: number;
+  meta?: {
+    sensitiveConsent?: boolean;
+  };
 }
 
 export interface TurnOutput {
@@ -38,6 +41,7 @@ export interface TurnOutput {
     stopReason?: "confidence_target_met" | "low_information_gain" | "question_limit_reached";
     flowClosed: boolean;
     fairness: FairnessMetrics;
+    sensitive?: { consent?: boolean };
     bias?: { sdsScore?: number; anchoringUsed?: boolean };
     risk?: { score: number; reasons: string[]; actions: string[] };
   };
@@ -160,7 +164,11 @@ export interface RunProfilerOptions {
 
 export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions): TurnOutput {
   const useLLM = process.env.TRAIT_ENGINE_USE_LLM === "1";
-  const inference = inferTraits(input.evidence, { useLLM });
+  const sensitiveConsent = Boolean(input.meta?.sensitiveConsent);
+  const inference = inferTraits(
+    input.evidence,
+    { useLLM, sensitiveConsent } as Parameters<typeof inferTraits>[1]
+  );
   const userTraits = inference.traits as Traits;
 
   const riskEnabled = (process.env.RISK_ENABLE ?? "1") !== "0";
@@ -212,14 +220,16 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   const rankedFair = reordered.length ? reordered : ranked;
   const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
 
+  const stateForEig: Parameters<typeof pickNextQuestion>[0] = {
+    askedQuestions: input.askedQuestions || [],
+    candidatePool,
+    userTraits,
+    targetConfidence: input.targetConfidence,
+    K: input.K
+  };
+  (stateForEig as any).sensitiveConsent = sensitiveConsent;
   const eig = pickNextQuestion(
-    {
-      askedQuestions: input.askedQuestions || [],
-      candidatePool,
-      userTraits,
-      targetConfidence: input.targetConfidence,
-      K: input.K
-    },
+    stateForEig,
     { eps: Number(process.env.EIG_EPS ?? 0.01) },
     { topN }
   );
@@ -259,6 +269,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       stopReason: eig.stop ? eig.stopReason : undefined,
       flowClosed,
       fairness: fairnessResult.metrics,
+      sensitive: inference.meta?.sensitive ?? { consent: sensitiveConsent },
       bias: {
         sdsScore: inference.meta?.sdsScore,
         anchoringUsed: Boolean(inference.meta?.anchoring?.used)

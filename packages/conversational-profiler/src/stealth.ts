@@ -38,5 +38,13 @@ export const STEALTH_BANK: StealthQuestion[] = [
 export function eligibleStealthQuestions(traits: Traits) {
   return STEALTH_BANK.filter((question) =>
     question.targets.some((target) => ((traits as any)?.[target]?.confidence ?? 0) < 0.6)
-  );
+  ).map((question) => ({
+    id: question.id,
+    options: question.options.map((option) => ({
+      id: option.id,
+      label: option.label,
+      prior: option.prior,
+      deltas: option.deltas
+    }))
+  }));
 }

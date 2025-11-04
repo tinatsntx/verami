@@ -5,11 +5,20 @@ import {
   dampenConfidence,
   vignetteOffset
 } from "./bias";
+import { applySensitiveFromIntake } from "./sensitive";
 
 type Primitive = string | number | boolean | null | undefined;
 
 export interface Trait {
-  value: string | number | boolean;
+  value:
+    | string
+    | number
+    | boolean
+    | string[]
+    | number[]
+    | boolean[]
+    | Record<string, unknown>
+    | null;
   confidence: number;
 }
 
@@ -23,6 +32,7 @@ export interface TraitInference extends InferResult {
   meta?: {
     sdsScore?: number;
     anchoring?: { used: boolean };
+    sensitive?: { consent: boolean };
   };
 }
 
@@ -35,7 +45,10 @@ export interface TraitEvidence {
   anchors?: Record<string, string[] | { order?: string[] }>;
 }
 
-export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }): TraitInference {
+export function inferTraits(
+  evidence: TraitEvidence,
+  opts?: { useLLM?: boolean; sensitiveConsent?: boolean }
+): TraitInference {
   const shouldInvokeLLM = Boolean(
     opts?.useLLM ?? (typeof process !== "undefined" && process.env.TRAIT_ENGINE_USE_LLM === "1")
   );
@@ -55,6 +68,10 @@ export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }
   const { traits: anchoredTraits, usedAnchors } = applyAnchors(traits, sanitized.anchors);
   traits = anchoredTraits;
 
+  const sensitiveConsent =
+    Boolean(opts?.sensitiveConsent) && (process.env.SENSITIVE_PREFS_ENABLED ?? "0") === "1";
+  traits = applySensitiveFromIntake(traits, sanitized.intake, sensitiveConsent);
+
   const summary = buildSummary(result.insights);
 
   return {
@@ -63,7 +80,8 @@ export function inferTraits(evidence: TraitEvidence, opts?: { useLLM?: boolean }
     summary,
     meta: {
       sdsScore: sds.score,
-      anchoring: { used: usedAnchors }
+      anchoring: { used: usedAnchors },
+      sensitive: { consent: sensitiveConsent }
     }
   };
 }

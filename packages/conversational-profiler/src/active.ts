@@ -1,4 +1,5 @@
 import { eligibleStealthQuestions } from "./stealth";
+import { SENSITIVE_STEALTH } from "./questions_sensitive";
 
 export type Trait = { value: unknown; confidence: number };
 export type Traits = Record<string, Trait>;
@@ -11,6 +12,7 @@ export interface ActiveState {
   targetConfidence: number; // e.g., 0.78
   K: number;                // e.g., 5
   maxQuestions?: number;    // optional override
+  sensitiveConsent?: boolean;
 }
 
 export type StopReason =
@@ -54,6 +56,9 @@ function env(name: string, fallback?: string): string | undefined {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const EPS = Number(env("EIG_EPS", "0.01"));
+
+const sensitivePrefsEnabled = (): boolean =>
+  ((globalThis as any)?.process?.env?.SENSITIVE_PREFS_ENABLED ?? "0") === "1";
 
 export const CALIBRATION_KEYS = ['distance_flex','smoking','relationship_intent'] as const;
 export const CALIBRATION_CONF_GATE = Number(
@@ -123,6 +128,53 @@ export const QUESTION_BANK: Question[] = [
     ],
   },
 ];
+
+function mapStealthToQuestion<T extends { id: string; options: Array<{ id: string; label: string; prior: number; deltas: TraitDelta[] }> }>(
+  items: T[],
+  asked: Set<string>
+): Question[] {
+  return items
+    .filter((item) => !asked.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      options: item.options
+    }));
+}
+
+function candidateQuestions(
+  traits: Traits,
+  asked: Set<string>,
+  consent: boolean,
+  calibrationSettled: boolean
+) {
+  const base = QUESTION_BANK.filter(
+    (q) => !asked.has(q.id) && (q.when ? q.when(traits) : true)
+  );
+  const stealth =
+    calibrationSettled ? mapStealthToQuestion(eligibleStealthQuestions(traits), asked) : [];
+  const sensitive =
+    calibrationSettled && consent && sensitivePrefsEnabled()
+      ? mapStealthToQuestion(
+          SENSITIVE_STEALTH.filter((question) => question.when(traits)).map((question) => ({
+            id: question.id,
+            options: question.options.map((opt) => ({
+              id: opt.id,
+              label: opt.label,
+              prior: opt.prior,
+              deltas: opt.deltas
+            }))
+          })),
+          asked
+        )
+      : [];
+  const seen = new Set<string>();
+  return [...base, ...stealth, ...sensitive].filter((question) => {
+    if (!question?.id) return false;
+    if (seen.has(question.id)) return false;
+    seen.add(question.id);
+    return true;
+  });
+}
 
 function entropy(xs: number[]): number {
   const sum = xs.reduce((a, b) => a + Math.max(0, b), 0);
@@ -201,21 +253,12 @@ export function pickNextQuestion(
   let best: { q: Question | null; expectedLift: number; expectedEntropyReduction: number } =
     { q: null, expectedLift: -Infinity, expectedEntropyReduction: 0 };
 
-  const calibratedQuestions = QUESTION_BANK.filter(
-    (q) => !asked.has(q.id) && (q.when ? q.when(state.userTraits) : true)
+  const available = candidateQuestions(
+    state.userTraits || {},
+    asked,
+    Boolean(state.sensitiveConsent),
+    conf >= CALIBRATION_CONF_GATE
   );
-  const stealthCandidates = eligibleStealthQuestions(state.userTraits || {}).filter(
-    (q) => !asked.has(q.id)
-  ).map((question) => ({
-    id: question.id,
-    options: question.options.map((opt) => ({
-      id: opt.id,
-      label: opt.label,
-      prior: opt.prior,
-      deltas: opt.deltas
-    }))
-  }));
-  const available = [...calibratedQuestions, ...stealthCandidates];
 
   if (!available.length) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };

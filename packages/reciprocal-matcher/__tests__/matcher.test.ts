@@ -1,4 +1,4 @@
-import { topN, scoreReciprocal } from "../src";
+import { topN, scoreReciprocal, reconcilePreferences } from "../src";
 
 const userTraits = {
   relationship_intent: { value: "long_term", confidence: 0.9 },
@@ -41,6 +41,12 @@ const candidates = [
 ];
 
 describe("reciprocal matcher", () => {
+  const originalMode = process.env.SENSITIVE_PREFS_RANKING_MODE;
+
+  afterAll(() => {
+    process.env.SENSITIVE_PREFS_RANKING_MODE = originalMode;
+  });
+
   it("produces deterministic top-N ordering", () => {
     const firstRun = topN(userTraits, candidates, 2);
     const secondRun = topN(userTraits, candidates, 2);
@@ -64,5 +70,62 @@ describe("reciprocal matcher", () => {
       /relationship|smoking|distance|weekend/i.test(reason)
     );
     expect(hasTraitReason).toBe(true);
+  });
+
+  it("respects preference-only height ranges when enabled", () => {
+    process.env.SENSITIVE_PREFS_RANKING_MODE = "preference_only";
+    const traits = {
+      ...userTraits,
+      height_pref_min: { value: 180, confidence: 0.9 }
+    };
+    const tall = {
+      id: "cand_tall",
+      profileText: "Tall adventurer",
+      metadata: { distanceMiles: 12, smoking: "never", height_cm: 185 }
+    };
+    const shorter = {
+      id: "cand_short",
+      profileText: "Closer to the city center",
+      metadata: { distanceMiles: 12, smoking: "never", height_cm: 165 }
+    };
+    const tallScore = scoreReciprocal(traits, tall);
+    const shortScore = scoreReciprocal(traits, shorter);
+    expect(tallScore.reciprocal).toBeGreaterThan(shortScore.reciprocal);
+  });
+
+  it("adds soft boosts when ethnicity preferences overlap", () => {
+    process.env.SENSITIVE_PREFS_RANKING_MODE = "preference_only";
+    const traits = {
+      ...userTraits,
+      ethnicity_pref: { value: ["Latine"], confidence: 0.9 }
+    };
+    const overlapping = {
+      id: "cand_overlap",
+      profileText: "Culture-first connection",
+      metadata: { distanceMiles: 10, smoking: "never", ethnicity: ["Latine", "Asian"] }
+    };
+    const neutral = {
+      id: "cand_neutral",
+      profileText: "Explorer",
+      metadata: { distanceMiles: 10, smoking: "never", ethnicity: ["White"] }
+    };
+    const overlapScore = scoreReciprocal(traits, overlapping);
+    const neutralScore = scoreReciprocal(traits, neutral);
+    expect(overlapScore.reciprocal).toBeGreaterThan(neutralScore.reciprocal);
+  });
+
+  it("reconciles preferences when likes contradict filters", () => {
+    const adjustments = reconcilePreferences(
+      {
+        ...userTraits,
+        distance_flex: { value: 10, confidence: 0.8 }
+      },
+      [
+        { type: "like", candidate: { metadata: { smoking: "yes", distanceMiles: 40 } } },
+        { type: "skip", candidate: { metadata: { smoking: "no", distanceMiles: 8 } } }
+      ]
+    );
+    expect(adjustments.smoking).toBeLessThan(0);
+    expect(adjustments.distance_flex).toBeLessThan(0);
   });
 });

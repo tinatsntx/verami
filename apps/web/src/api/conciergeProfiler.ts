@@ -67,24 +67,44 @@ type TurnRequest = {
   answer?: ConciergeProfilerAnswer;
   slatePick?: string;
   skipQuestionId?: string;
+  meta?: Record<string, unknown>;
 };
 
-export async function initTurn(sessionId: string, formData: Record<string, unknown>) {
-  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", {
+export async function initTurn(
+  sessionId: string,
+  formData: Record<string, unknown>,
+  meta?: Record<string, unknown>
+) {
+  const body: Record<string, unknown> = {
     sessionId,
     formData
-  });
+  };
+  if (meta && Object.keys(meta).length) {
+    body.meta = meta;
+  }
+  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", body);
   return normalizeTurn(payload);
 }
 
-export async function advanceTurn({ sessionId, stateToken, answer, slatePick, skipQuestionId }: TurnRequest) {
-  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", {
+export async function advanceTurn({
+  sessionId,
+  stateToken,
+  answer,
+  slatePick,
+  skipQuestionId,
+  meta
+}: TurnRequest) {
+  const body: Record<string, unknown> = {
     sessionId,
     stateToken,
     answer,
     slatePick,
     skipQuestionId
-  });
+  };
+  if (meta && Object.keys(meta).length) {
+    body.meta = meta;
+  }
+  const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", body);
   return normalizeTurn(payload);
 }
 

@@ -65,6 +65,7 @@ type Props = {
   intakeDraft: IntakeDraft;
   snapshot?: Record<string, unknown> | null;
   onCalibrationUpdate?(memo: ProfilerCalibrationMemo | null): void;
+  sensitiveConsent?: boolean;
 };
 
 type StoredProfilerState = {
@@ -280,7 +281,12 @@ function mergeSeeds(base: Record<string, unknown>, override: Record<string, unkn
   return result;
 }
 
-export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdate }: Props) {
+export function UnifiedProfilerPanel({
+  intakeDraft,
+  snapshot,
+  onCalibrationUpdate,
+  sensitiveConsent = false
+}: Props) {
   const [stateToken, setStateToken] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -311,6 +317,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
   const hasSeedData = useMemo(() => hasCoreSeed(activeSeed) || hasSnapshotSeed, [activeSeed, hasSnapshotSeed]);
   const seedSignature = useMemo(() => JSON.stringify(activeSeed), [activeSeed]);
   const previousSeedSignature = useRef<string | null>(null);
+  const turnMeta = useMemo(() => (sensitiveConsent ? { sensitiveConsent: true } : undefined), [sensitiveConsent]);
 
   const sessionId = useMemo(() => {
     if (typeof window === "undefined") {
@@ -393,13 +400,14 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       const shouldReset = options?.reset || !tokenHint;
 
       const response = shouldReset
-        ? await initTurn(sessionId, activeSeed)
+        ? await initTurn(sessionId, activeSeed, turnMeta)
         : await advanceTurn({
             sessionId,
             stateToken: tokenHint ?? undefined,
             answer: options?.answer,
             slatePick: options?.slatePick,
-            skipQuestionId: options?.skipQuestionId
+            skipQuestionId: options?.skipQuestionId,
+            meta: turnMeta
           });
 
       const token = response.stateToken ?? null;

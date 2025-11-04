@@ -7,6 +7,12 @@ export interface ScoreOut {
   reasons: string[];
 }
 
+const readSensitiveMode = () =>
+  ((globalThis as any)?.process?.env?.SENSITIVE_PREFS_RANKING_MODE ?? "preference_only") as
+    | "off"
+    | "soft"
+    | "preference_only";
+
 export function scoreReciprocalInternal(userTraits: UserTraits, candidate: CandidateInput): ScoreOut {
   const userVector = buildUserVector(userTraits);
   const candidateVector = buildCandidateVector(candidate);
@@ -17,7 +23,8 @@ export function scoreReciprocalInternal(userTraits: UserTraits, candidate: Candi
   const candidateAffinity = deriveCandidateAffinity(candidate.metadata ?? {});
   const candLikes = clamp01((similarity + 1) / 2 * 0.8 + candidateAffinity * 0.2);
   const rawReciprocal = clamp01(((adjustedUserLikes + candLikes) / 2) * constraint.multiplier);
-  const reciprocal = clamp01(Math.max(rawReciprocal, adjustedUserLikes + 0.01, candLikes + 0.01));
+  let reciprocal = clamp01(Math.max(rawReciprocal, adjustedUserLikes + 0.01, candLikes + 0.01));
+  reciprocal = applySensitivePreferenceOnly(userTraits, candidate.metadata ?? {}, reciprocal);
   const reasons = buildReasons(userTraits, candidate, constraint.reasons);
   return {
     reciprocal,
@@ -123,4 +130,57 @@ function clamp01(value: number): number {
   if (value < 0) return 0;
   if (value > 1) return 1;
   return Number(value.toFixed(4));
+}
+
+function applySensitivePreferenceOnly(
+  userTraits: UserTraits,
+  metadata: Record<string, unknown>,
+  base: number
+): number {
+  const sensitiveMode = readSensitiveMode();
+  if (sensitiveMode === "off") {
+    return base;
+  }
+
+  const clamp = (value: number) => {
+    if (!Number.isFinite(value)) return 0;
+    if (value < 0) return 0;
+    if (value > 1) return 1;
+    return Number(value.toFixed(4));
+  };
+
+  let score = base;
+
+  const userMin = Number(userTraits?.height_pref_min?.value ?? NaN);
+  const userMax = Number(userTraits?.height_pref_max?.value ?? NaN);
+  const candidateHeight = Number(metadata?.height_cm ?? NaN);
+  if (!Number.isNaN(candidateHeight)) {
+    if (!Number.isNaN(userMin) && candidateHeight < userMin) {
+      score *= sensitiveMode === "soft" ? 0.98 : 0.95;
+    } else if (!Number.isNaN(userMax) && candidateHeight > userMax) {
+      score *= sensitiveMode === "soft" ? 0.98 : 0.95;
+    }
+  }
+
+  const ethnicityPref = Array.isArray(userTraits?.ethnicity_pref?.value)
+    ? (userTraits.ethnicity_pref.value as unknown[])
+        .map((entry) => (typeof entry === "string" ? entry : String(entry)))
+        .filter(Boolean)
+    : [];
+  const candidateEthnicity = Array.isArray(metadata?.ethnicity)
+    ? (metadata.ethnicity as unknown[])
+        .map((entry) => (typeof entry === "string" ? entry : String(entry)))
+        .filter(Boolean)
+    : [];
+
+  if (ethnicityPref.length && candidateEthnicity.length) {
+    const overlap = candidateEthnicity.some((entry) =>
+      ethnicityPref.includes(entry)
+    );
+    if (overlap) {
+      score += sensitiveMode === "soft" ? 0.01 : 0.02;
+    }
+  }
+
+  return clamp(score);
 }

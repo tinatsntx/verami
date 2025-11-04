@@ -49,6 +49,7 @@ import {
   UnifiedProfilerPanel,
   type ProfilerCalibrationMemo
 } from './components/UnifiedProfilerPanel';
+import { SensitivePrefsCard } from './components/SensitivePrefsCard';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -127,6 +128,29 @@ const GENERATIVE_FOLLOWUPS_ENABLED =
   (PROCESS_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
   (WINDOW_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
   true;
+const SENSITIVE_PREFS_ENABLED =
+  (IMPORT_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
+  (IMPORT_ENV?.VITE_SENSITIVE_PREFS_ENABLED === "1") ||
+  (PROCESS_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
+  (PROCESS_ENV?.VITE_SENSITIVE_PREFS_ENABLED === "1") ||
+  (WINDOW_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
+  false;
+const SENSITIVE_CONSENT_STORAGE_KEY = "duet:sensitive-consent";
+
+export const ENHANCED_PERSONA =
+  (IMPORT_ENV?.CONCIERGE_PERSONA_ENHANCED === "1") ||
+  (PROCESS_ENV?.CONCIERGE_PERSONA_ENHANCED === "1") ||
+  (WINDOW_ENV?.CONCIERGE_PERSONA_ENHANCED === "1") ||
+  true;
+
+export function personaIntro(name?: string) {
+  const trimmed = typeof name === "string" ? name.trim() : "";
+  const base = trimmed.length ? `Hi ${trimmed}!` : "Hi!";
+  if (ENHANCED_PERSONA) {
+    return `${base} I'm your AI Matchmaker. I'll use what you've already shared and ask only one or two high-signal questions, then show matches that make sense for both sides.`;
+  }
+  return `${base} I'm your AI Matchmaker.`;
+}
 
 type TraitConfidenceMap = Record<string, { value: unknown; confidence: number }>;
 
@@ -1135,6 +1159,20 @@ export function ConciergeChatPage() {
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
   const [chatMessagesById, setChatMessagesById] = useState<Record<string, MatchChatMessage[]>>({});
+  const [sensitiveConsent, setSensitiveConsent] = useState(() => {
+    if (!SENSITIVE_PREFS_ENABLED || typeof window === "undefined") return false;
+    return window.localStorage.getItem(SENSITIVE_CONSENT_STORAGE_KEY) === "1";
+  });
+  const updateSensitiveConsent = useCallback((value: boolean) => {
+    if (!SENSITIVE_PREFS_ENABLED) return;
+    setSensitiveConsent(value);
+    if (typeof window === "undefined") return;
+    if (value) {
+      window.localStorage.setItem(SENSITIVE_CONSENT_STORAGE_KEY, "1");
+    } else {
+      window.localStorage.removeItem(SENSITIVE_CONSENT_STORAGE_KEY);
+    }
+  }, []);
   const [chatLoadedById, setChatLoadedById] = useState<Record<string, boolean>>({});
   const [chatInputById, setChatInputById] = useState<Record<string, string>>({});
   const [chatLoadingId, setChatLoadingId] = useState<string | null>(null);
@@ -1843,7 +1881,7 @@ export function ConciergeChatPage() {
       const question = stealth[0];
       const choiceText = question.options.map((opt) => opt.label).join(', ');
       if (question.id === 'first_meet_style') {
-        return `We used your intake (distance, smoking, intent). Quick clarifier: how should a first meet feel right now—${choiceText}?`;
+        return `We used your intake (distance, smoking, intent). Quick clarifier: how should a first meet feel right now? ${choiceText}?`;
       }
       if (question.id === 'weekend_tempo') {
         return `We skipped repeats. Which weekend tempo fits you best today: ${choiceText}?`;
@@ -2023,6 +2061,7 @@ export function ConciergeChatPage() {
     if (!trimmedName.length) {
       return null;
     }
+    const intro = personaIntro(trimmedName);
     const calibration = profilerCalibration;
     const ready = Boolean(calibration?.ready || profilerOverride);
     const confidencePct =
@@ -2032,7 +2071,7 @@ export function ConciergeChatPage() {
     const highlights = calibration?.summaryLines?.slice(-4) ?? [];
 
     if (ready) {
-      const segments: string[] = [`Hi ${trimmedName}, I'm your AI Matchmaker.`];
+      const segments: string[] = [intro];
       if (confidencePct !== null) {
         segments.push(`We're sitting at ${confidencePct}% confidence on your profile.`);
       }
@@ -2044,10 +2083,10 @@ export function ConciergeChatPage() {
     }
 
     if (confidencePct !== null) {
-      return `Hi ${trimmedName}, I'm your AI Matchmaker. Confidence is at ${confidencePct}%. Finish the quick calibration above so I can unlock intros and dig deeper with you.`;
+      return `${intro} Confidence is at ${confidencePct}%. Finish the quick calibration above so I can unlock intros and dig deeper with you.`;
     }
 
-    return `Hi ${trimmedName}, I'm your AI Matchmaker. Share a bit more in the intake and I'll dive in with you.`;
+    return `${intro} Share a bit more in the intake and I'll dive in with you.`;
   }, [name, profilerCalibration, profilerOverride]);
 
   const begin = useCallback(async () => {
@@ -2562,13 +2601,13 @@ export function ConciergeChatPage() {
           }
           case 'dealbreaker_distance': {
             distanceKm =
-              choice === '≤5 km'
+              choice === '<=5 km'
                 ? 5
-                : choice === '≤15 km'
+                : choice === '<=15 km'
                 ? 15
-                : choice === '≤25 km'
+                : choice === '<=25 km'
                 ? 25
-                : choice === '≤50 km'
+                : choice === '<=50 km'
                 ? 50
                 : choice === 'Any distance'
                 ? 9999
@@ -2616,7 +2655,11 @@ export function ConciergeChatPage() {
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
           onCalibrationUpdate={handleCalibrationUpdate}
+          sensitiveConsent={sensitiveConsent}
         />
+        {SENSITIVE_PREFS_ENABLED ? (
+          <SensitivePrefsCard consented={sensitiveConsent} onConsent={updateSensitiveConsent} />
+        ) : null}
         <div className="space-y-3">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">
             Concierge

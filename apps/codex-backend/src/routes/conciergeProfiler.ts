@@ -152,7 +152,8 @@ const turnSchema = z.object({
   stateToken: z.string().min(1).optional(),
   answer: answerSchema.optional(),
   slatePick: z.string().min(1).optional(),
-  skipQuestionId: z.string().min(1).optional()
+  skipQuestionId: z.string().min(1).optional(),
+  meta: z.record(z.any()).optional()
 });
 
 export const conciergeProfilerRouter = Router();
@@ -185,6 +186,9 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       const targetConfidence =
         typeof cast.targetConfidence === 'number' ? cast.targetConfidence : 0.78;
       const K = typeof cast.K === 'number' ? cast.K : 5;
+      const sensitiveConsent = Boolean(
+        (cast.meta as Record<string, unknown> | undefined)?.['sensitiveConsent']
+      );
 
       const fairnessEnabled = (process.env.MATCHER_FAIRNESS_ENABLED ?? '1') !== '0';
       const gamma = Number(process.env.FAIRNESS_GAMMA ?? '0.2');
@@ -196,7 +200,8 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
           askedQuestions,
           candidatePool,
           targetConfidence,
-          K
+          K,
+          meta: { sensitiveConsent }
         },
         {
           enableFairness: fairnessEnabled,
@@ -221,6 +226,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
           group_coverage: output.meta.fairness.group_coverage,
           per_group: output.meta.fairness.per_group
         },
+        sensitiveConsent,
         bias: output.meta.bias,
         risk: output.meta.risk
       });
@@ -240,7 +246,10 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       return;
     }
 
-    const { sessionId, formData, stateToken, answer, slatePick, skipQuestionId } = parsed.data;
+    const { sessionId, formData, stateToken, answer, slatePick, skipQuestionId, meta: requestMeta } = parsed.data;
+    const sensitiveConsent = Boolean(
+      requestMeta && typeof requestMeta === 'object' ? (requestMeta as Record<string, unknown>)['sensitiveConsent'] : false
+    );
 
     if (!candidateRegistry.size && SHOULD_SEED_FALLBACK) {
       seedFallbackCandidates('runtime');
@@ -342,7 +351,10 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
     });
     let traitSnapshot: TraitInference | null = null;
     try {
-      traitSnapshot = await inferTraits(traitEvidence);
+      traitSnapshot = await inferTraits(
+        traitEvidence,
+        { sensitiveConsent } as Parameters<typeof inferTraits>[1]
+      );
     } catch (error) {
       console.warn('[concierge-profiler] trait inference failed', error);
     }
@@ -407,6 +419,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       confidence,
       askedQuestions: askedIds.length,
       stopReason: stopReason ?? null,
+      sensitiveConsent,
       stateTokenIssuedAt: issuedAt,
       stateTokenExpiresAt,
       stats: {
@@ -677,7 +690,7 @@ function buildUserProfile(sessionId: string, state: ProfileState, traits: TraitI
   const smokingPreference = readSmokingPreference(state);
   return {
     id: sessionId,
-    traits: traits.traits,
+    traits: traits.traits as MatcherUserProfile["traits"],
     filters: {
       maxDistanceMiles: maxDistanceKm != null ? Math.round(maxDistanceKm * KM_TO_MILES) : undefined,
       ageRange,
