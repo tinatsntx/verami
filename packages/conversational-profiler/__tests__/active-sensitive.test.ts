@@ -1,4 +1,6 @@
 import { pickNextQuestion, Traits } from "../src/active";
+import { SENSITIVE_STEALTH } from "../src/questions_sensitive";
+import { SCENARIOS } from "../src/stealth_bank";
 
 const stubTopN = () => [] as any;
 
@@ -20,10 +22,11 @@ describe("sensitive consent gating", () => {
     smoking: { value: "no", confidence: 0.93 },
     relationship_intent: { value: "serious", confidence: 0.9 }
   };
+  const scenarioIds = SCENARIOS.map((scenario) => scenario.id);
 
   it("emits a sensitive stealth question when consented and calibrations settled", () => {
     const state = {
-      askedQuestions: ["distance_flex", "smoking", "relationship_intent", "first_meet_style", "weekend_tempo"],
+      askedQuestions: ["distance_flex", "smoking", "relationship_intent", ...scenarioIds],
       candidatePool: [],
       userTraits: {
         ...calibratedTraits,
@@ -31,16 +34,17 @@ describe("sensitive consent gating", () => {
       },
       targetConfidence: 0.95,
       K: 3,
+      maxQuestions: 99,
       sensitiveConsent: true
     };
     const out = pickNextQuestion(state, { eps: 0 }, { topN: stubTopN });
     expect(out.stop).toBe(false);
-    expect(out.id).toBe("first_meet_logistics");
+    expect(SENSITIVE_STEALTH.some((question) => question.id === out.id)).toBe(true);
   });
 
   it("does not ask sensitive stealth questions without consent", () => {
     const state = {
-      askedQuestions: ["distance_flex", "smoking", "relationship_intent", "first_meet_style", "weekend_tempo"],
+      askedQuestions: ["distance_flex", "smoking", "relationship_intent", ...scenarioIds],
       candidatePool: [],
       userTraits: {
         ...calibratedTraits,
@@ -48,6 +52,7 @@ describe("sensitive consent gating", () => {
       },
       targetConfidence: 0.95,
       K: 3,
+      maxQuestions: 99,
       sensitiveConsent: false
     };
     const out = pickNextQuestion(state, { eps: 0 }, { topN: stubTopN });

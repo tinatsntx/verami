@@ -128,4 +128,16 @@ describe("reciprocal matcher", () => {
     expect(adjustments.smoking).toBeLessThan(0);
     expect(adjustments.distance_flex).toBeLessThan(0);
   });
+
+  it("caps reconciliation damp after repeated contradictions", () => {
+    const adjustments = reconcilePreferences(
+      userTraits,
+      Array.from({ length: 3 }).map(() => ({
+        type: "like" as const,
+        candidate: { metadata: { smoking: "yes", distanceMiles: 60 } }
+      }))
+    );
+    expect(adjustments.smoking).toBeCloseTo(-0.3);
+    expect(adjustments.distance_flex).toBeCloseTo(-0.3);
+  });
 });

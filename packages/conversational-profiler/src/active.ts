@@ -1,5 +1,5 @@
-import { eligibleStealthQuestions } from "./stealth";
 import { SENSITIVE_STEALTH } from "./questions_sensitive";
+import { SCENARIOS, type Scenario } from "./stealth_bank";
 
 export type Trait = { value: unknown; confidence: number };
 export type Traits = Record<string, Trait>;
@@ -59,6 +59,16 @@ const EPS = Number(env("EIG_EPS", "0.01"));
 
 const sensitivePrefsEnabled = (): boolean =>
   ((globalThis as any)?.process?.env?.SENSITIVE_PREFS_ENABLED ?? "0") === "1";
+
+const readNumber = (key: string, fallback: number) => {
+  const raw = env(key, String(fallback));
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const getScenarioWeightMultiplier = () => readNumber("SCENARIO_WEIGHT_MULTIPLIER", 1);
+const getMinStealthQuestions = () => readNumber("MIN_STEALTH_QUESTIONS", 0);
+const getTargetConfidenceFallback = () => readNumber("TARGET_CONFIDENCE", 0.82);
 
 export const CALIBRATION_KEYS = ['distance_flex','smoking','relationship_intent'] as const;
 export const CALIBRATION_CONF_GATE = Number(
@@ -129,51 +139,65 @@ export const QUESTION_BANK: Question[] = [
   },
 ];
 
-function mapStealthToQuestion<T extends { id: string; options: Array<{ id: string; label: string; prior: number; deltas: TraitDelta[] }> }>(
-  items: T[],
-  asked: Set<string>
-): Question[] {
-  return items
-    .filter((item) => !asked.has(item.id))
-    .map((item) => ({
-      id: item.id,
-      options: item.options
-    }));
+const scenarioMap = new Map<string, Scenario>(SCENARIOS.map((scenario) => [scenario.id, scenario]));
+const scenarioIdSet = new Set<string>(SCENARIOS.map((scenario) => scenario.id));
+
+const isScenarioId = (id: string) => scenarioIdSet.has(id);
+
+function scenarioToQuestion(scenario: Scenario): Question {
+  return {
+    id: scenario.id,
+    options: scenario.options.map((option) => ({
+      id: option.id,
+      label: option.id.replace(/_/g, " "),
+      prior: option.prior,
+      deltas: option.deltas
+    }))
+  };
 }
 
-function candidateQuestions(
+function sensitiveQuestions(traits: Traits, asked: Set<string>) {
+  return SENSITIVE_STEALTH.filter((question) => !asked.has(question.id) && question.when(traits)).map((question) => ({
+    id: question.id,
+    options: question.options.map((opt) => ({
+      id: opt.id,
+      label: opt.label,
+      prior: opt.prior,
+      deltas: opt.deltas
+    }))
+  }));
+}
+
+function availableQuestions(
   traits: Traits,
   asked: Set<string>,
   consent: boolean,
-  calibrationSettled: boolean
+  confCal: number
 ) {
-  const base = QUESTION_BANK.filter(
-    (q) => !asked.has(q.id) && (q.when ? q.when(traits) : true)
+  const base = QUESTION_BANK.filter((q) => !asked.has(q.id) && (q.when ? q.when(traits) : true));
+  const scenarios = SCENARIOS.filter((scenario) => !asked.has(scenario.id) && scenario.when(traits)).map(
+    scenarioToQuestion
   );
-  const stealth =
-    calibrationSettled ? mapStealthToQuestion(eligibleStealthQuestions(traits), asked) : [];
-  const sensitive =
-    calibrationSettled && consent && sensitivePrefsEnabled()
-      ? mapStealthToQuestion(
-          SENSITIVE_STEALTH.filter((question) => question.when(traits)).map((question) => ({
-            id: question.id,
-            options: question.options.map((opt) => ({
-              id: opt.id,
-              label: opt.label,
-              prior: opt.prior,
-              deltas: opt.deltas
-            }))
-          })),
-          asked
-        )
-      : [];
+
+  const gate = Number((globalThis as any)?.process?.env?.CALIBRATION_CONF_GATE ?? 0.8);
+  let combined = [...base, ...scenarios];
+
+  if (consent && sensitivePrefsEnabled() && confCal >= gate) {
+    combined = [...combined, ...sensitiveQuestions(traits, asked)];
+  }
+
   const seen = new Set<string>();
-  return [...base, ...stealth, ...sensitive].filter((question) => {
+  return combined.filter((question) => {
     if (!question?.id) return false;
     if (seen.has(question.id)) return false;
     seen.add(question.id);
     return true;
   });
+}
+
+function nextScenarioQuestion(traits: Traits, asked: Set<string>): Question | null {
+  const scenario = SCENARIOS.find((entry) => !asked.has(entry.id) && entry.when(traits));
+  return scenario ? scenarioToQuestion(scenario) : null;
 }
 
 function entropy(xs: number[]): number {
@@ -240,35 +264,54 @@ export function pickNextQuestion(
   const eps = typeof opts?.eps === "number" ? opts.eps! : EPS;
   const maxQ = state.maxQuestions ?? Number(env("PROFILER_MAX_QUESTIONS", "6"));
   const asked = new Set(state.askedQuestions ?? []);
+  const askedScenarioCount = (state.askedQuestions ?? []).filter((id) => isScenarioId(id)).length;
 
   const conf = calibrationConfidence(state.userTraits || {});
-  if (conf >= (state.targetConfidence ?? 0.78)) {
-    return { id: "", expectedLift: 0, stop: true, stopReason: "confidence_target_met" };
-  }
+  const targetConfidence =
+    typeof state.targetConfidence === "number" ? state.targetConfidence : getTargetConfidenceFallback();
 
   const tn = deps?.topN ?? defaultTopN;
   const { avg: baseAvg, scores: baseScores } =
     avgReciprocalAtK(state.userTraits, state.candidatePool, state.K, tn);
 
-  let best: { q: Question | null; expectedLift: number; expectedEntropyReduction: number } =
-    { q: null, expectedLift: -Infinity, expectedEntropyReduction: 0 };
+  let best: { q: Question | null; expectedLift: number; expectedEntropyReduction: number; weighted: number } = {
+    q: null,
+    expectedLift: -Infinity,
+    expectedEntropyReduction: 0,
+    weighted: -Infinity
+  };
 
-  const available = candidateQuestions(
+  const available = availableQuestions(
     state.userTraits || {},
     asked,
     Boolean(state.sensitiveConsent),
-    conf >= CALIBRATION_CONF_GATE
+    conf
   );
-
-  if (!available.length) {
-    return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };
-  }
 
   if (asked.size >= maxQ) {
     return { id: "", expectedLift: 0, stop: true, stopReason: "question_limit_reached" };
   }
 
+  const minStealth = getMinStealthQuestions();
+  if (conf >= targetConfidence && askedScenarioCount < minStealth) {
+    const scenarioCandidate =
+      available.find((question) => isScenarioId(question.id)) ??
+      nextScenarioQuestion(state.userTraits || {}, asked);
+    if (scenarioCandidate) {
+      return { id: scenarioCandidate.id, expectedLift: 0, stop: false };
+    }
+  }
+
+  if (!available.length) {
+    return { id: "", expectedLift: 0, stop: true, stopReason: "low_information_gain" };
+  }
+
+  if (conf >= targetConfidence) {
+    return { id: "", expectedLift: 0, stop: true, stopReason: "confidence_target_met" };
+  }
+
   const entBase = entropy(baseScores);
+  const scenarioWeightBoost = getScenarioWeightMultiplier();
 
   for (const q of available) {
     let expLift = 0;
@@ -289,8 +332,11 @@ export function pickNextQuestion(
       expEntropyReduction += p * entropyReduction;
     }
 
-    if (expLift > best.expectedLift) {
-      best = { q, expectedLift: expLift, expectedEntropyReduction: expEntropyReduction };
+    const scenarioEntry = scenarioMap.get(q.id);
+    const scenarioWeight = scenarioEntry ? (scenarioEntry.weight ?? 1) * scenarioWeightBoost : 1;
+    const weightedLift = scenarioEntry ? expLift * scenarioWeight : expLift;
+    if (weightedLift > best.weighted) {
+      best = { q, expectedLift: expLift, expectedEntropyReduction: expEntropyReduction, weighted: weightedLift };
     }
   }
 
@@ -304,7 +350,7 @@ export function pickNextQuestion(
     };
   }
 
-  if (best.expectedLift < eps) {
+  if (best.weighted < eps) {
     return {
       id: "",
       expectedLift: best.expectedLift,

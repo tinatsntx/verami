@@ -178,24 +178,31 @@ export function reconcilePreferences(
   const likes = feedback.filter((entry) => entry.type === "like");
   if (!likes.length) return adjustments;
 
-  if (
-    likes.some((entry) => String(entry.candidate?.metadata?.smoking ?? "").toLowerCase() === "yes")
-  ) {
-    adjustments.smoking = -0.3;
+  const dampForCount = (count: number) => {
+    if (count >= 3) return 0.3;
+    if (count === 2) return 0.25;
+    if (count === 1) return 0.15;
+    return 0;
+  };
+
+  const smokingViolations = likes.filter(
+    (entry) => String(entry.candidate?.metadata?.smoking ?? "").toLowerCase() === "yes"
+  ).length;
+  if (smokingViolations > 0) {
+    adjustments.smoking = -dampForCount(smokingViolations);
   }
 
-  const preferredDistance =
-    Number(userTraits?.distance_flex?.value) ??
-    Number(userTraits?.distance_preference_miles?.value) ??
-    null;
-  if (
-    Number.isFinite(preferredDistance) &&
-    likes.some((entry) => {
+  const preferredDistanceRaw =
+    userTraits?.distance_flex?.value ?? userTraits?.distance_preference_miles?.value ?? null;
+  const preferredDistance = Number(preferredDistanceRaw);
+  if (Number.isFinite(preferredDistance)) {
+    const farLikes = likes.filter((entry) => {
       const miles = Number(entry.candidate?.metadata?.distanceMiles);
       return Number.isFinite(miles) && miles > (preferredDistance as number) * 1.5;
-    })
-  ) {
-    adjustments.distance_flex = -0.25;
+    }).length;
+    if (farLikes > 0) {
+      adjustments.distance_flex = -dampForCount(farLikes);
+    }
   }
 
   return adjustments;

@@ -68,8 +68,11 @@ export function inferTraits(
   const { traits: anchoredTraits, usedAnchors } = applyAnchors(traits, sanitized.anchors);
   traits = anchoredTraits;
 
-  const sensitiveConsent =
-    Boolean(opts?.sensitiveConsent) && (process.env.SENSITIVE_PREFS_ENABLED ?? "0") === "1";
+  const strictOptIn = (process.env.SENSITIVE_PREFS_STRICT_OPTIN ?? "1") === "1";
+  const devImplicit = (process.env.SENSITIVE_PREFS_DEV_ALLOW_IMPLICIT ?? "0") === "1";
+  const explicitConsent = Boolean(opts?.sensitiveConsent);
+  const consentSource = strictOptIn ? explicitConsent : explicitConsent || devImplicit;
+  const sensitiveConsent = consentSource && (process.env.SENSITIVE_PREFS_ENABLED ?? "0") === "1";
   traits = applySensitiveFromIntake(traits, sanitized.intake, sensitiveConsent);
 
   const summary = buildSummary(result.insights);

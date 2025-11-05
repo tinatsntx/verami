@@ -136,6 +136,11 @@ const SENSITIVE_PREFS_ENABLED =
   (WINDOW_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
   false;
 const SENSITIVE_CONSENT_STORAGE_KEY = "duet:sensitive-consent";
+const CLINICIAN =
+  (IMPORT_ENV?.CONCIERGE_THERAPY_TONE === "1") ||
+  (PROCESS_ENV?.CONCIERGE_THERAPY_TONE === "1") ||
+  (WINDOW_ENV?.CONCIERGE_THERAPY_TONE === "1") ||
+  false;
 
 export const ENHANCED_PERSONA =
   (IMPORT_ENV?.CONCIERGE_PERSONA_ENHANCED === "1") ||
@@ -154,23 +159,35 @@ export function personaIntro(name?: string) {
 
 type TraitConfidenceMap = Record<string, { value: unknown; confidence: number }>;
 
+function mirrorAndProbe(userNote: string | undefined, hint: string) {
+  if (!CLINICIAN) return hint;
+  const trimmed = (userNote ?? "").trim();
+  const mirrored = trimmed.length ? `I'm hearing "${trimmed}". ` : "";
+  return `${mirrored}${hint} On a 1-5 scale, where 1 is "not me" and 5 is "very me", where do you land?`;
+}
+
+function highSignalProbe(traits?: TraitConfidenceMap, insights: string[] = []) {
+  const leadingInsight = insights[0]?.trim() ?? "I want to tailor this with you.";
+  if ((traits?.conflict_style?.confidence ?? 0) < 0.6) {
+    return mirrorAndProbe(
+      leadingInsight,
+      "When friction happens, do you talk it through, cool off first, or prefer to drop it?"
+    );
+  }
+  if ((traits?.communication_cadence?.confidence ?? 0) < 0.6) {
+    return mirrorAndProbe(
+      leadingInsight,
+      "How often do you like to check in when getting to know someone—daily, a few times a week, or weekends?"
+    );
+  }
+  return mirrorAndProbe(
+    leadingInsight,
+    "For a first meet, would you choose a walk or coffee, an activity, or dinner?"
+  );
+}
+
 function pickHighSignalQuestion(insights: string[], traits?: TraitConfidenceMap) {
-  const distanceTrait = traits?.distance_flex ?? traits?.distance_preference_miles;
-  if (distanceTrait && typeof distanceTrait.confidence === "number" && distanceTrait.confidence < 0.85) {
-    return "Which distance feels right for intros right now: within 10 miles, within 25 miles, or open to long distance?";
-  }
-  const intentTrait = traits?.relationship_intent;
-  if (intentTrait && typeof intentTrait.confidence === "number" && intentTrait.confidence < 0.85) {
-    return "Are you leaning relationship-oriented, exploring casually, or still deciding?";
-  }
-  const availabilityTrait = traits?.availability_pattern;
-  if (availabilityTrait && typeof availabilityTrait.confidence === "number" && availabilityTrait.confidence < 0.85) {
-    return "How should shared time feel with a new match: active adventures, relaxed evenings, or a balance?";
-  }
-  if (insights.length) {
-    return "Should we double down on the highlight we just surfaced, or pivot to another priority such as lifestyle fit or pace?";
-  }
-  return "What should we spotlight next: shared values, day-to-day lifestyle, or communication rhythm?";
+  return highSignalProbe(traits, insights);
 }
 
 type Snapshot = Record<string, unknown>;
