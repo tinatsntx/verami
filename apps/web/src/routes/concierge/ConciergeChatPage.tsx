@@ -1878,7 +1878,6 @@ export function ConciergeChatPage() {
       setChatOpen(true);
     }
   }, [
-    GENERATIVE_FOLLOWUPS_ENABLED,
     isClosed,
     flowClosedWithNoQuestions,
     profilerCalibration?.traitInsights,

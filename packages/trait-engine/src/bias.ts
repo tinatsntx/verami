@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export type SDS = { score: number; level: "low" | "med" | "high" };
 
@@ -68,3 +67,4 @@ function clampOffset(value: number): number {
   if (value > 0.2) return 0.2;
   return Number(value.toFixed(4));
 }
+

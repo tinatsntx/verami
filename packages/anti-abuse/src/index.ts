@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 export type AbuseEvidence = {
   account: { id: string; createdAt: number; emailDomain?: string; phoneRegion?: string };

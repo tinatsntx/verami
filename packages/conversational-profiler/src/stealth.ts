@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Traits } from "./active";
 
 export interface StealthOption {

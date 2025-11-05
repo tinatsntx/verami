@@ -1,4 +1,3 @@
-﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 export type Scored = { id: string; relevance: number };
 export type Candidate = { id: string; metadata?: Record<string, any> };
 
@@ -94,7 +93,7 @@ function diversityBoost(
 }
 
 /**
- * Greedy xQuAD/Î³-blend reranker with exposure cap/penalty.
+ * Greedy xQuAD/γ-blend reranker with exposure cap/penalty.
  * scored: relevance-only initial list (length >= K)
  */
 export function rerankWithFairness(
@@ -194,4 +193,5 @@ export function rerankWithFairness(
     }
   };
 }
+
 

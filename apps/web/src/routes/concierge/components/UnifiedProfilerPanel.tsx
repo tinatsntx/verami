@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Environment Variables:
  * - CONCIERGE_STATE_SECRET: Backend HMAC secret for profiler session tokens.
  * - CONCIERGE_DEBUG: Set to "1" for verbose profiler logging in supported clients.
@@ -308,7 +308,7 @@ export function UnifiedProfilerPanel({
     if (!Array.isArray(raw)) return [] as string[];
     return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
   }, [turn?.meta?.traitInsights]);
-  const primaryInsight: string | undefined = traitInsights.length ? traitInsights[0] : undefined;
+  const primaryInsight: string | undefined = traitInsights[0];
 
   const formPayload = useMemo(() => buildProfilerFormPayload(intakeDraft), [intakeDraft]);
   const snapshotSeed = useMemo(() => buildSnapshotSeed(snapshot ?? null), [snapshot]);
@@ -752,8 +752,13 @@ export function UnifiedProfilerPanel({
     turn?.meta?.traits
   ]);
 
-  const zeroQuestionFlowClosed =
-    flowComplete && ((turn?.meta?.askedQuestions?.length ?? 0) === 0);
+  const askedQuestionsCount =
+    typeof turn?.meta?.askedQuestions === "number"
+      ? turn.meta?.askedQuestions ?? 0
+      : Array.isArray(turn?.meta?.askedQuestions)
+        ? (turn.meta?.askedQuestions as unknown[]).length
+        : 0;
+  const zeroQuestionFlowClosed = flowComplete && askedQuestionsCount === 0;
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
@@ -1007,6 +1012,7 @@ function cryptoRandomId() {
     return Math.random().toString(36).slice(2);
   }
 }
+
 
 
 
