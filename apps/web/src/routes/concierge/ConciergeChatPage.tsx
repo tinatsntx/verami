@@ -1840,6 +1840,24 @@ export function ConciergeChatPage() {
     [isClosed, profilerCalibration?.questionCount]
   );
 
+  const buildStealthPrompt = useCallback(
+    (traits?: TraitConfidenceMap) => {
+      if (!traits) return null;
+      const stealth = eligibleStealthQuestions(traits as any);
+      if (!stealth.length) return null;
+      const question = stealth[0];
+      const choiceText = question.options.map((opt) => opt.label).join(', ');
+      if (question.id === 'first_meet_style') {
+        return `We used your intake (distance, smoking, intent). Quick clarifier: how should a first meet feel right now? ${choiceText}?`;
+      }
+      if (question.id === 'weekend_tempo') {
+        return `We skipped repeats. Which weekend tempo fits you best today: ${choiceText}?`;
+      }
+      return `Which option sounds most like you: ${choiceText}?`;
+    },
+    []
+  );
+
   useEffect(() => {
     if (!GENERATIVE_FOLLOWUPS_ENABLED) return;
     if (!isClosed) return;
@@ -1889,24 +1907,6 @@ export function ConciergeChatPage() {
       ? 'Could you suggest a date idea that fits ' + guidance + '?'
       : "Could you suggest a date idea based on what I've shared?";
   };
-
-  const buildStealthPrompt = useCallback(
-    (traits?: TraitConfidenceMap) => {
-      if (!traits) return null;
-      const stealth = eligibleStealthQuestions(traits as any);
-      if (!stealth.length) return null;
-      const question = stealth[0];
-      const choiceText = question.options.map((opt) => opt.label).join(', ');
-      if (question.id === 'first_meet_style') {
-        return `We used your intake (distance, smoking, intent). Quick clarifier: how should a first meet feel right now? ${choiceText}?`;
-      }
-      if (question.id === 'weekend_tempo') {
-        return `We skipped repeats. Which weekend tempo fits you best today: ${choiceText}?`;
-      }
-      return `Which option sounds most like you: ${choiceText}?`;
-    },
-    []
-  );
 
   const sendDirective = async (directive: ConciergeDirective, rawContext?: string) => {
     if (busy) return;
