@@ -23,7 +23,8 @@
     "db:seed": "npm run db:seed --workspace apps/backend",
     "seed:candidates": "cross-env NODE_ENV=development SEED_CANDIDATES=true tsx apps/backend/src/match/devSeed.ts",
     "strict:on": "cross-env LIFESTYLE_STRICT=true LIFESTYLE_STRICT_KEYS=smoking npm run dev --workspace apps/backend",
-    "strict:off": "cross-env LIFESTYLE_STRICT=false npm run dev --workspace apps/backend"
+    "strict:off": "cross-env LIFESTYLE_STRICT=false npm run dev --workspace apps/backend",
+    "sim": "tsx scripts/sim/run.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",
@@ -52,8 +53,9 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "jsdom": "^25.0.0",
     "prettier": "^3.6.2",
+    "tsup": "^8.0.1",
+    "tsx": "^4.20.6",
     "vite": "^5.4.10",
-    "vitest": "^2.1.4",
-    "tsup": "^8.0.1"
+    "vitest": "^2.1.4"
   }
 }

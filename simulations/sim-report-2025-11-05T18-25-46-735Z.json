@@ -1,0 +1,1157 @@
+{
+  "summary": {
+    "users": 10,
+    "K": 10,
+    "ndcg_before": 0.517,
+    "ndcg_after": 0.517,
+    "ndcg_delta": 0,
+    "fairness": {
+      "exposure_gini_before": -0.067,
+      "exposure_gini_after": -0.067
+    }
+  },
+  "exposure": {
+    "before": {
+      "A": 30,
+      "E": 40,
+      "D": 30
+    },
+    "after": {
+      "A": 30,
+      "E": 40,
+      "D": 30
+    }
+  },
+  "users": [
+    {
+      "user": "u_0",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.463,
+        "after": 0.463,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2.3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.6999999999999997,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 2,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 0.9,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2.3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.6999999999999997,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 2,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 0.9,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_1",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.651,
+        "after": 0.651,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 3,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 3,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_2",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.326,
+        "after": 0.326,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 2.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 0.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.1,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.1,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 0.4,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 0,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.2000000000000002,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.1999999999999997,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 2.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 0.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.1,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.1,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 0.4,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 0,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.2000000000000002,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.1999999999999997,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_3",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.699,
+        "after": 0.699,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.6,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.6999999999999997,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.6,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.6999999999999997,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_4",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.589,
+        "after": 0.589,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2.3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.5,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.2,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2.3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.5,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.2,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_5",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.557,
+        "after": 0.557,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.4,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.4,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.5,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.4,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.4,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.4,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 2.5,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_6",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.428,
+        "after": 0.428,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 2.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 1.7,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 2.1999999999999997,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.7999999999999998,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 0.4,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 2.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 2.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 1.7,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 3,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 2.1999999999999997,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.7999999999999998,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 0.4,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_7",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.368,
+        "after": 0.368,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 2.6999999999999997,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 3,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 1.2,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 1.5,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 1.5,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 2.6999999999999997,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 3,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_8",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.359,
+        "after": 0.359,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 1.5,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 0.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 1.7000000000000002,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.2,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 2,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 2.3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 0.9,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 1.5,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 1.6,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 0.9,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 1.3,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 1.7000000000000002,
+          "group": "E"
+        }
+      ]
+    },
+    {
+      "user": "u_9",
+      "askedQuestions": [],
+      "ndcg10": {
+        "before": 0.731,
+        "after": 0.731,
+        "delta": 0
+      },
+      "topBefore": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 2.9000000000000004,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 1.9,
+          "group": "E"
+        }
+      ],
+      "topAfter": [
+        {
+          "id": "cand_0",
+          "rel": 1.9,
+          "group": "A"
+        },
+        {
+          "id": "cand_1",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_2",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_3",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_4",
+          "rel": 1.2,
+          "group": "D"
+        },
+        {
+          "id": "cand_5",
+          "rel": 2.6,
+          "group": "A"
+        },
+        {
+          "id": "cand_6",
+          "rel": 3,
+          "group": "D"
+        },
+        {
+          "id": "cand_7",
+          "rel": 3,
+          "group": "E"
+        },
+        {
+          "id": "cand_8",
+          "rel": 2.9000000000000004,
+          "group": "A"
+        },
+        {
+          "id": "cand_9",
+          "rel": 1.9,
+          "group": "E"
+        }
+      ]
+    }
+  ]
+}
