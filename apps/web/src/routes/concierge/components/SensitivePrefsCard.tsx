@@ -1,73 +1,312 @@
-import { useEffect, useState } from "react";
+import React from "react";
 
-type Props = {
-  consented: boolean;
-  onConsent(value: boolean): void;
+type Answers = {
+  height_ft?: string;
+  height_in?: string;
+  height_cm?: string;
+  body_profile?: "lean" | "average" | "curvy" | "plus" | "athletic" | "";
+  ethnicity?: string[];
+  religion_importance?: "low" | "medium" | "high" | "";
+  politics?: "left" | "center" | "right" | "";
+  drinking_freq?: "never" | "rarely" | "socially" | "often" | "";
+  cannabis_freq?: "never" | "rarely" | "socially" | "often" | "";
+  kids_plan?: "want_soon" | "open" | "unsure" | "dont_want" | "have_and_done" | "";
+  education_level?: "highschool" | "bachelor" | "master" | "doctorate" | "other" | "";
+  income_bracket?: "under_50k" | "50_100k" | "100_200k" | "200k_plus" | "prefer_not" | "";
+  orientation?: "straight" | "gay" | "lesbian" | "bisexual" | "pansexual" | "asexual" | "queer" | "other" | "";
 };
 
-export function SensitivePrefsCard({ consented, onConsent }: Props) {
-  const [checked, setChecked] = useState(consented);
-  const [saved, setSaved] = useState(consented);
+const ETH_OPTIONS = [
+  "African",
+  "African American",
+  "Arab",
+  "East Asian",
+  "South Asian",
+  "Southeast Asian",
+  "Hispanic/Latine",
+  "Middle Eastern",
+  "Native/Indigenous",
+  "Pacific Islander",
+  "White",
+  "Mixed",
+  "Other"
+];
 
-  useEffect(() => {
-    setChecked(consented);
-    setSaved(consented);
-  }, [consented]);
+function readSessionStorage(key: string) {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(key);
+}
 
-  const handleSave = () => {
-    onConsent(true);
-    setSaved(true);
-  };
+export function SensitivePrefsCard() {
+  const [open, setOpen] = React.useState(false);
+  const [consent, setConsent] = React.useState(() => readSessionStorage("sensitiveConsent") === "true");
+  const [answers, setAnswers] = React.useState<Answers>(() => {
+    try {
+      const raw = readSessionStorage("sensitiveAnswers");
+      return raw ? (JSON.parse(raw) as Answers) : {};
+    } catch {
+      return {};
+    }
+  });
 
-  const handleRevoke = () => {
-    setChecked(false);
-    setSaved(false);
-    onConsent(false);
-  };
+  function persist(nextAnswers: Answers, consentValue: boolean) {
+    if (typeof window === "undefined") return;
+    window.sessionStorage.setItem("sensitiveConsent", consentValue ? "true" : "false");
+    window.sessionStorage.setItem("sensitiveAnswers", JSON.stringify(nextAnswers));
+  }
+
+  function normalize(input: Answers) {
+    const out: Record<string, unknown> = { ...input };
+    const ft = Number(input.height_ft);
+    const inches = Number(input.height_in);
+    if (!Number.isNaN(ft) && !Number.isNaN(inches)) {
+      const totalIn = ft * 12 + inches;
+      out.height_cm = Math.round(totalIn * 2.54).toString();
+    } else if (input.height_cm) {
+      out.height_cm = input.height_cm;
+    }
+    delete out.height_ft;
+    delete out.height_in;
+    Object.keys(out).forEach((key) => {
+      const value = out[key];
+      if (value === "" || (Array.isArray(value) && value.length === 0)) {
+        delete out[key];
+      }
+    });
+    return out;
+  }
+
+  function onAns<K extends keyof Answers>(key: K, value: Answers[K]) {
+    setAnswers((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function toggleEthnicity(value: string) {
+    setAnswers((prev) => {
+      const current = new Set(prev.ethnicity || []);
+      if (current.has(value)) current.delete(value);
+      else current.add(value);
+      return { ...prev, ethnicity: Array.from(current) };
+    });
+  }
+
+  function saveConsentAndAnswers() {
+    const normalized = normalize(answers);
+    setAnswers(normalized);
+    setConsent(true);
+    persist(normalized as Answers, true);
+    if (typeof window !== "undefined") {
+      window.alert("Saved — we’ll use these only to improve matches, never to reduce your visibility.");
+    }
+  }
+
+  function clearAnswers() {
+    setAnswers({});
+    persist({}, consent);
+  }
 
   return (
-    <section className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm">
-      <h3 className="text-base font-semibold text-slate-900">Optional sensitive preferences</h3>
-      <p className="mt-1 text-sm text-slate-600">
-        These signals help personalize intros (e.g., first-meet style, tempo). They are never shown to
-        other members and never used to reduce anyone&apos;s exposure.
+    <section
+      className="card"
+      style={{ border: "1px solid var(--border,#e6e6e6)", borderRadius: 12, padding: 16, marginBottom: 16 }}
+    >
+      <h3 style={{ margin: "0 0 8px" }}>Optional personal questions</h3>
+      <p style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.5 }}>
+        <strong>
+          Answering the next items is optional and only used to improve your matches—never to hide you from others.
+        </strong>
       </p>
-      <label className="mt-3 inline-flex items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-          checked={checked}
-          onChange={(event) => {
-            setChecked(event.target.checked);
-            if (!event.target.checked) {
-              handleRevoke();
-            }
-          }}
-        />
-        I agree to share sensitive preferences (height, body profile, heritage) for matching.
-      </label>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!checked || saved}
-            onClick={handleSave}
-          >
-            Save consent
-          </button>
-          {saved ? (
-            <button
-              type="button"
-              className="text-sm font-medium text-slate-600 underline-offset-4 hover:underline"
-              onClick={handleRevoke}
-            >
-              Revoke
+
+      {!open && (
+        <button type="button" onClick={() => setOpen(true)} style={{ padding: "8px 12px" }}>
+          Add now (optional)
+        </button>
+      )}
+
+      {open && (
+        <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
+          <div>
+            <label>Height</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                placeholder="ft"
+                value={answers.height_ft || ""}
+                onChange={(event) => onAns("height_ft", event.target.value as Answers["height_ft"])}
+                style={{ width: 60 }}
+              />
+              <input
+                placeholder="in"
+                value={answers.height_in || ""}
+                onChange={(event) => onAns("height_in", event.target.value as Answers["height_in"])}
+                style={{ width: 60 }}
+              />
+              <span style={{ alignSelf: "center" }}>or</span>
+              <input
+                placeholder="cm"
+                value={answers.height_cm || ""}
+                onChange={(event) => onAns("height_cm", event.target.value as Answers["height_cm"])}
+                style={{ width: 80 }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label>Body profile</label>
+            <br />
+            <select value={answers.body_profile || ""} onChange={(event) => onAns("body_profile", event.target.value as Answers["body_profile"])}>
+              <option value="">(skip)</option>
+              <option value="lean">Lean</option>
+              <option value="average">Average</option>
+              <option value="athletic">Athletic</option>
+              <option value="curvy">Curvy</option>
+              <option value="plus">Plus</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Heritage / ethnicity (multi)</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {ETH_OPTIONS.map((option) => (
+                <label
+                  key={option}
+                  style={{
+                    display: "inline-flex",
+                    gap: 6,
+                    alignItems: "center",
+                    border: "1px solid #ddd",
+                    borderRadius: 8,
+                    padding: "4px 8px"
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={(answers.ethnicity || []).includes(option)}
+                    onChange={() => toggleEthnicity(option)}
+                  />
+                  {option}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label>Religion / spirituality importance</label>
+            <br />
+            <select value={answers.religion_importance || ""} onChange={(event) => onAns("religion_importance", event.target.value as Answers["religion_importance"])}>
+              <option value="">(skip)</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+
+          <div>
+            <label>Political lean (coarse)</label>
+            <br />
+            <select value={answers.politics || ""} onChange={(event) => onAns("politics", event.target.value as Answers["politics"])}>
+              <option value="">(skip)</option>
+              <option value="left">Left</option>
+              <option value="center">Center</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            <div>
+              <label>Drinking</label>
+              <br />
+              <select value={answers.drinking_freq || ""} onChange={(event) => onAns("drinking_freq", event.target.value as Answers["drinking_freq"])}>
+                <option value="">(skip)</option>
+                <option value="never">Never</option>
+                <option value="rarely">Rarely</option>
+                <option value="socially">Socially</option>
+                <option value="often">Often</option>
+              </select>
+            </div>
+            <div>
+              <label>Cannabis</label>
+              <br />
+              <select value={answers.cannabis_freq || ""} onChange={(event) => onAns("cannabis_freq", event.target.value as Answers["cannabis_freq"])}>
+                <option value="">(skip)</option>
+                <option value="never">Never</option>
+                <option value="rarely">Rarely</option>
+                <option value="socially">Socially</option>
+                <option value="often">Often</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label>Kids / family plan</label>
+            <br />
+            <select value={answers.kids_plan || ""} onChange={(event) => onAns("kids_plan", event.target.value as Answers["kids_plan"])}>
+              <option value="">(skip)</option>
+              <option value="want_soon">Want soon</option>
+              <option value="open">Open to kids</option>
+              <option value="unsure">Unsure / later</option>
+              <option value="dont_want">Don’t want</option>
+              <option value="have_and_done">Have & done</option>
+            </select>
+          </div>
+
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+            <div>
+              <label>Education</label>
+              <br />
+              <select value={answers.education_level || ""} onChange={(event) => onAns("education_level", event.target.value as Answers["education_level"])}>
+                <option value="">(skip)</option>
+                <option value="highschool">High school</option>
+                <option value="bachelor">Bachelor</option>
+                <option value="master">Master</option>
+                <option value="doctorate">Doctorate</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label>Income (approx)</label>
+              <br />
+              <select value={answers.income_bracket || ""} onChange={(event) => onAns("income_bracket", event.target.value as Answers["income_bracket"])}>
+                <option value="">(skip)</option>
+                <option value="under_50k">Under $50k</option>
+                <option value="50_100k">$50–100k</option>
+                <option value="100_200k">$100–200k</option>
+                <option value="200k_plus">$200k+</option>
+                <option value="prefer_not">Prefer not to say</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label>Orientation</label>
+            <br />
+            <select value={answers.orientation || ""} onChange={(event) => onAns("orientation", event.target.value as Answers["orientation"])}>
+              <option value="">(skip)</option>
+              <option value="straight">Straight</option>
+              <option value="gay">Gay</option>
+              <option value="lesbian">Lesbian</option>
+              <option value="bisexual">Bisexual</option>
+              <option value="pansexual">Pansexual</option>
+              <option value="asexual">Asexual</option>
+              <option value="queer">Queer</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
+            <button type="button" onClick={saveConsentAndAnswers} style={{ padding: "8px 12px" }}>
+              Save (optional)
             </button>
-          ) : null}
-        <span className="text-xs uppercase tracking-widest text-slate-500">
-          Status: {saved ? "enabled" : "off"}
-        </span>
-      </div>
+            <button type="button" onClick={clearAnswers} style={{ padding: "8px 12px" }}>
+              Clear
+            </button>
+          </div>
+
+          {consent && (
+            <div style={{ fontSize: 12, color: "#2e7d32" }}>
+              Saved. We’ll only use these to improve your matches—never to reduce visibility.
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }

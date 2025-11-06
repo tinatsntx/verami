@@ -67,7 +67,6 @@ type Props = {
   intakeDraft: IntakeDraft;
   snapshot?: Record<string, unknown> | null;
   onCalibrationUpdate?(memo: ProfilerCalibrationMemo | null): void;
-  sensitiveConsent?: boolean;
 };
 
 type StoredProfilerState = {
@@ -309,24 +308,13 @@ function mergeSeeds(base: Record<string, unknown>, override: Record<string, unkn
   return result;
 }
 
-export function UnifiedProfilerPanel({
-  intakeDraft,
-  snapshot,
-  onCalibrationUpdate,
-  sensitiveConsent = false
-}: Props) {
+export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdate }: Props) {
   const [stateToken, setStateToken] = useState<string | null>(null);
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rawConfidence, setRawConfidence] = useState(0);
   const confidencePeakRef = useRef(0);
-  const [sensitiveConsentChoice, setSensitiveConsentChoice] = useState(() => {
-    if (typeof window === "undefined") {
-      return sensitiveConsent ? "true" : "";
-    }
-    return window.sessionStorage.getItem("sensitiveConsent") ?? (sensitiveConsent ? "true" : "");
-  });
   const [pendingSlatePick, setPendingSlatePick] = useState<string | null>(null);
   const [flowComplete, setFlowComplete] = useState(false);
   const [answerLog, setAnswerLog] = useState<Map<string, AnswerSummary>>(new Map());
@@ -351,24 +339,6 @@ export function UnifiedProfilerPanel({
   const hasSeedData = useMemo(() => hasCoreSeed(activeSeed) || hasSnapshotSeed, [activeSeed, hasSnapshotSeed]);
   const seedSignature = useMemo(() => JSON.stringify(activeSeed), [activeSeed]);
   const previousSeedSignature = useRef<string | null>(null);
-  useEffect(() => {
-    if (sensitiveConsent && sensitiveConsentChoice !== "true") {
-      setSensitiveConsentChoice("true");
-      if (typeof window !== "undefined") {
-        window.sessionStorage.setItem("sensitiveConsent", "true");
-      }
-    }
-  }, [sensitiveConsent, sensitiveConsentChoice]);
-
-  const effectiveSensitiveConsent = sensitiveConsentChoice === "true";
-  const turnMeta = useMemo(() => ({ sensitiveConsent: effectiveSensitiveConsent }), [effectiveSensitiveConsent]);
-  const handleSensitiveConsent = (ok: boolean) => {
-    const value = ok ? "true" : "false";
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem("sensitiveConsent", value);
-    }
-    setSensitiveConsentChoice(value);
-  };
 
   const sessionId = useMemo(() => {
     if (typeof window === "undefined") {
@@ -451,14 +421,13 @@ export function UnifiedProfilerPanel({
       const shouldReset = options?.reset || !tokenHint;
 
       const response = shouldReset
-        ? await initTurn(sessionId, activeSeed, turnMeta)
+        ? await initTurn(sessionId, activeSeed)
         : await advanceTurn({
             sessionId,
             stateToken: tokenHint ?? undefined,
             answer: options?.answer,
             slatePick: options?.slatePick,
-            skipQuestionId: options?.skipQuestionId,
-            meta: turnMeta
+            skipQuestionId: options?.skipQuestionId
           });
 
       const token = response.stateToken ?? null;
@@ -920,9 +889,7 @@ export function UnifiedProfilerPanel({
   return (
     <section className="flex flex-col gap-4">
       {header}
-      {SENSITIVE_PREFS_UI_ENABLED && !sensitiveConsentChoice ? (
-        <SensitivePrefsCard consented={false} onConsent={handleSensitiveConsent} />
-      ) : null}
+      {SENSITIVE_PREFS_UI_ENABLED ? <SensitivePrefsCard /> : null}
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}

@@ -70,18 +70,32 @@ type TurnRequest = {
   meta?: Record<string, unknown>;
 };
 
+function readSensitivePrefs() {
+  if (typeof window === "undefined") {
+    return { consent: false, answers: {} as Record<string, unknown> };
+  }
+  const consent = window.sessionStorage.getItem("sensitiveConsent") === "true";
+  let answers: Record<string, unknown> = {};
+  try {
+    answers = JSON.parse(window.sessionStorage.getItem("sensitiveAnswers") ?? "{}");
+  } catch {
+    answers = {};
+  }
+  return { consent, answers };
+}
+
 export async function initTurn(
   sessionId: string,
   formData: Record<string, unknown>,
   meta?: Record<string, unknown>
 ) {
+  const { consent, answers } = readSensitivePrefs();
+  const enrichedFormData = { ...(formData ?? {}), ...answers };
   const body: Record<string, unknown> = {
     sessionId,
-    formData
+    formData: enrichedFormData,
+    meta: { ...(meta ?? {}), sensitiveConsent: consent }
   };
-  if (meta && Object.keys(meta).length) {
-    body.meta = meta;
-  }
   const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", body);
   return normalizeTurn(payload);
 }
@@ -94,16 +108,15 @@ export async function advanceTurn({
   skipQuestionId,
   meta
 }: TurnRequest) {
+  const { consent } = readSensitivePrefs();
   const body: Record<string, unknown> = {
     sessionId,
     stateToken,
     answer,
     slatePick,
-    skipQuestionId
+    skipQuestionId,
+    meta: { ...(meta ?? {}), sensitiveConsent: consent }
   };
-  if (meta && Object.keys(meta).length) {
-    body.meta = meta;
-  }
   const payload = await postJSON<ConciergeProfilerTurn>("/v1/concierge/profiler/turn", body);
   return normalizeTurn(payload);
 }

@@ -49,7 +49,6 @@ import {
   UnifiedProfilerPanel,
   type ProfilerCalibrationMemo
 } from './components/UnifiedProfilerPanel';
-import { SensitivePrefsCard } from './components/SensitivePrefsCard';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -129,14 +128,6 @@ const GENERATIVE_FOLLOWUPS_ENABLED =
   (PROCESS_ENV?.VITE_GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
   (WINDOW_ENV?.GENERATIVE_FOLLOWUPS_ENABLED === "1") ||
   true;
-const SENSITIVE_PREFS_ENABLED =
-  (IMPORT_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
-  (IMPORT_ENV?.VITE_SENSITIVE_PREFS_ENABLED === "1") ||
-  (PROCESS_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
-  (PROCESS_ENV?.VITE_SENSITIVE_PREFS_ENABLED === "1") ||
-  (WINDOW_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
-  false;
-const SENSITIVE_CONSENT_STORAGE_KEY = "duet:sensitive-consent";
 const MIN_STEALTH =
   Number(
     IMPORT_ENV?.VITE_MIN_STEALTH_QUESTIONS ??
@@ -1185,20 +1176,6 @@ export function ConciergeChatPage() {
   const [introLoadingId, setIntroLoadingId] = useState<string | null>(null);
   const [dateIdeaLoadingId, setDateIdeaLoadingId] = useState<string | null>(null);
   const [chatMessagesById, setChatMessagesById] = useState<Record<string, MatchChatMessage[]>>({});
-  const [sensitiveConsent, setSensitiveConsent] = useState(() => {
-    if (!SENSITIVE_PREFS_ENABLED || typeof window === "undefined") return false;
-    return window.localStorage.getItem(SENSITIVE_CONSENT_STORAGE_KEY) === "1";
-  });
-  const updateSensitiveConsent = useCallback((value: boolean) => {
-    if (!SENSITIVE_PREFS_ENABLED) return;
-    setSensitiveConsent(value);
-    if (typeof window === "undefined") return;
-    if (value) {
-      window.localStorage.setItem(SENSITIVE_CONSENT_STORAGE_KEY, "1");
-    } else {
-      window.localStorage.removeItem(SENSITIVE_CONSENT_STORAGE_KEY);
-    }
-  }, []);
   const [chatLoadedById, setChatLoadedById] = useState<Record<string, boolean>>({});
   const [chatInputById, setChatInputById] = useState<Record<string, string>>({});
   const [chatLoadingId, setChatLoadingId] = useState<string | null>(null);
@@ -2695,11 +2672,7 @@ export function ConciergeChatPage() {
           intakeDraft={draft}
           snapshot={persistedSnapshot ?? snapshot}
           onCalibrationUpdate={handleCalibrationUpdate}
-          sensitiveConsent={sensitiveConsent}
         />
-        {SENSITIVE_PREFS_ENABLED ? (
-          <SensitivePrefsCard consented={sensitiveConsent} onConsent={updateSensitiveConsent} />
-        ) : null}
         <div className="space-y-3">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">
             Concierge
