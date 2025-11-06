@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Gender {
+  woman
+  man
+  nonbinary
+  unspecified
+}
+
+enum MatchPolicy {
+  women_first
+  either_first
+  prompt_only
+}
+
+enum MatchStatus {
+  pending
+  active
+  expired
+  unmatched
+}
+
+enum ConversationState {
+  awaiting_first_message
+  active
+  expired
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  displayName   String?
+  gender        Gender          @default(unspecified)
+  incognito     Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  experiments   ExperimentAssignment[]
+  auditLogs     AuditLog[]
+  openingMoves  OpeningMove[]
+  matchesA      Match[]         @relation("match_user_a")
+  matchesB      Match[]         @relation("match_user_b")
+  matchExtensions Match[]       @relation("match_extended_by")
+}
+
+model FeatureFlag {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  enabled     Boolean  @default(false)
+  rollout     Int      @default(0) // percentage rollout
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Experiment {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  variants    Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  assignments ExperimentAssignment[]
+}
+
+model ExperimentAssignment {
+  id           String     @id @default(cuid())
+  userId       String
+  experimentId String
+  variant      String
+  assignedAt   DateTime   @default(now())
+
+  user       User       @relation(fields: [userId], references: [id])
+  experiment Experiment @relation(fields: [experimentId], references: [id])
+
+  @@unique([userId, experimentId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+model OpeningMove {
+  id         String   @id @default(cuid())
+  userId     String
+  promptText String
+  idx        Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id])
+  matches Match[] @relation("match_started_via_prompt")
+
+  @@unique([userId, idx])
+}
+
+model Match {
+  id                String      @id @default(cuid())
+  userAId           String
+  userBId           String
+  createdAt         DateTime    @default(now())
+  expiresAt         DateTime
+  extendedById      String?
+  policy            MatchPolicy
+  status            MatchStatus @default(pending)
+  startedViaPromptId String?
+
+  userA            User          @relation("match_user_a", fields: [userAId], references: [id])
+  userB            User          @relation("match_user_b", fields: [userBId], references: [id])
+  extendedBy       User?         @relation("match_extended_by", fields: [extendedById], references: [id])
+  startedViaPrompt OpeningMove?  @relation("match_started_via_prompt", fields: [startedViaPromptId], references: [id])
+  conversation     Conversation?
+
+  @@index([expiresAt])
+  @@index([status])
+}
+
+model Conversation {
+  id             String             @id @default(cuid())
+  matchId        String             @unique
+  createdAt      DateTime           @default(now())
+  firstMessageAt DateTime?
+  state          ConversationState  @default(awaiting_first_message)
+
+  match Match @relation(fields: [matchId], references: [id])
+}

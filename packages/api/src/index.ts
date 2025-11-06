@@ -1,0 +1,44 @@
+import { env } from "./config/env";
+import { createApp } from "./app";
+import { startTelemetry } from "./telemetry/otel";
+import { prisma } from "./lib/prisma";
+import { getRedis } from "./lib/redis";
+import { defaultQueue } from "./lib/queues";
+import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
+import pino from "pino";
+import { Worker } from "bullmq";
+import Redis from "ioredis";
+
+const logger = pino({ name: "verami-api" });
+
+async function bootstrap() {
+  await startTelemetry();
+  await prisma.$connect();
+  const redisClient = getRedis();
+  await redisClient.connect();
+  await defaultQueue.waitUntilReady();
+  await enqueueExpiryJob(defaultQueue);
+
+  const worker = new Worker(
+    defaultQueue.name,
+    async (job) => {
+      await processExpiryJob(job.name);
+    },
+    {
+      connection: new Redis(env.REDIS_URL)
+    }
+  );
+  worker.on("failed", (job, err) => {
+    logger.error({ jobId: job?.id, err }, "Queue job failed");
+  });
+
+  const app = createApp();
+  app.listen(env.PORT, () => {
+    logger.info({ port: env.PORT }, "API listening");
+  });
+}
+
+bootstrap().catch((error) => {
+  logger.error(error, "API failed to start");
+  process.exit(1);
+});

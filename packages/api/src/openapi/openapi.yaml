@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Verami API
+  version: 0.0.1
+servers:
+  - url: https://api.dev.verami.com
+  - url: http://localhost:4000
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: getHealth
+      responses:
+        "200":
+          description: API health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  time:
+                    type: string
+                    format: date-time
+                  flagsSeeded:
+                    type: boolean
+  /flags:
+    get:
+      summary: Get feature flags
+      operationId: getFlags
+      responses:
+        "200":
+          description: Feature flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        enabled:
+                          type: boolean
+                        description:
+                          type: string
+                        rollout:
+                          type: integer
+  /opening-moves:
+    get:
+      summary: List opening moves for the authenticated user
+      operationId: listOpeningMoves
+      responses:
+        "200":
+          description: Opening moves
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningMoveList"
+    post:
+      summary: Create a new opening move
+      operationId: createOpeningMove
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningMoveInput"
+      responses:
+        "201":
+          description: Created
+  /opening-moves/{id}:
+    put:
+      summary: Update an opening move
+      operationId: updateOpeningMove
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningMoveInput"
+      responses:
+        "200":
+          description: Updated
+    delete:
+      summary: Delete an opening move
+      operationId: deleteOpeningMove
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /matches/{id}:
+    get:
+      summary: Retrieve match details
+      operationId: getMatch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Match detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchDetailResponse"
+  /matches/{id}/extend:
+    post:
+      summary: Extend a match by 12 hours
+      operationId: extendMatch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Extended
+        "409":
+          description: Extension not available
+  /conversations/{id}/opening-move:
+    post:
+      summary: Start a conversation with an opening move prompt
+      operationId: startConversationWithPrompt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                promptId:
+                  type: string
+                  description: Opening move prompt identifier
+      responses:
+        "200":
+          description: Conversation activated
+components:
+  schemas:
+    OpeningMoveList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningMove"
+    OpeningMove:
+      type: object
+      properties:
+        id:
+          type: string
+        promptText:
+          type: string
+        idx:
+          type: integer
+    OpeningMoveInput:
+      type: object
+      required:
+        - promptText
+      properties:
+        promptText:
+          type: string
+        idx:
+          type: integer
+    MatchDetailResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            id:
+              type: string
+            status:
+              type: string
+            policy:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+            timerMinutesRemaining:
+              type: integer
+            canExtend:
+              type: boolean
+            startedViaPromptId:
+              type: string
