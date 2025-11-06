@@ -47,6 +47,8 @@ model User {
   matchesA      Match[]         @relation("match_user_a")
   matchesB      Match[]         @relation("match_user_b")
   matchExtensions Match[]       @relation("match_extended_by")
+  likesSent     UserLike[]      @relation("likes_sent")
+  likesReceived UserLike[]      @relation("likes_received")
 }
 
 model FeatureFlag {
@@ -135,4 +137,17 @@ model Conversation {
   state          ConversationState  @default(awaiting_first_message)
 
   match Match @relation(fields: [matchId], references: [id])
+}
+
+model UserLike {
+  id          String   @id @default(cuid())
+  fromUserId  String
+  toUserId    String
+  curated     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  fromUser User @relation("likes_sent", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("likes_received", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
 }

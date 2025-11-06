@@ -7,6 +7,7 @@ import healthRouter from "./routes/health";
 import flagsRouter from "./routes/flags";
 import openingMovesRouter from "./routes/openingMoves";
 import matchesRouter from "./routes/matches";
+import profilesRouter from "./routes/profiles";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 
@@ -22,6 +23,7 @@ export function createApp() {
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
   app.use("/", openingMovesRouter as unknown as express.RequestHandler);
   app.use("/", matchesRouter as unknown as express.RequestHandler);
+  app.use("/", profilesRouter as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];

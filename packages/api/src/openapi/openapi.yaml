@@ -136,11 +136,11 @@ paths:
           description: Extended
         "409":
           description: Extension not available
-  /conversations/{id}/opening-move:
-    post:
-      summary: Start a conversation with an opening move prompt
-      operationId: startConversationWithPrompt
-      parameters:
+    /conversations/{id}/opening-move:
+      post:
+        summary: Start a conversation with an opening move prompt
+        operationId: startConversationWithPrompt
+        parameters:
         - name: id
           in: path
           required: true
@@ -156,9 +156,108 @@ paths:
                 promptId:
                   type: string
                   description: Opening move prompt identifier
-      responses:
-        "200":
-          description: Conversation activated
+        responses:
+          "200":
+            description: Conversation activated
+    /profiles/feed:
+      get:
+        summary: Browse feed profiles with incognito protections
+        operationId: listProfilesFeed
+        parameters:
+          - name: limit
+            in: query
+            required: false
+            schema:
+              type: integer
+              minimum: 1
+              maximum: 100
+        responses:
+          "200":
+            description: Feed profiles
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/ProfileListResponse"
+    /profiles/search:
+      get:
+        summary: Search profiles
+        operationId: searchProfiles
+        parameters:
+          - name: q
+            in: query
+            required: true
+            schema:
+              type: string
+          - name: limit
+            in: query
+            required: false
+            schema:
+              type: integer
+              minimum: 1
+              maximum: 100
+        responses:
+          "200":
+            description: Search results
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/ProfileListResponse"
+    /profiles/mutuals:
+      get:
+        summary: List mutual likes
+        operationId: listMutualProfiles
+        responses:
+          "200":
+            description: Mutual profiles
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/ProfileListResponse"
+    /profiles/me:
+      get:
+        summary: Get current user incognito status
+        operationId: getIncognitoStatus
+        responses:
+          "200":
+            description: Incognito status
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/IncognitoStatusResponse"
+    /profiles/me/incognito:
+      patch:
+        summary: Toggle incognito mode
+        operationId: toggleIncognito
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncognitoToggleRequest"
+        responses:
+          "200":
+            description: Updated incognito status
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/IncognitoStatusResponse"
+    /profiles/likes:
+      post:
+        summary: Send a like (or concierge curated exposure)
+        operationId: sendLike
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeRequest"
+        responses:
+          "201":
+            description: Like recorded
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/LikeResponse"
 components:
   schemas:
     OpeningMoveList:
@@ -186,11 +285,11 @@ components:
           type: string
         idx:
           type: integer
-    MatchDetailResponse:
-      type: object
-      properties:
-        data:
-          type: object
+      MatchDetailResponse:
+        type: object
+        properties:
+          data:
+            type: object
           properties:
             id:
               type: string
@@ -205,5 +304,73 @@ components:
               type: integer
             canExtend:
               type: boolean
-            startedViaPromptId:
-              type: string
+              startedViaPromptId:
+                type: string
+      ProfileView:
+        type: object
+        properties:
+          id:
+            type: string
+          displayName:
+            type: string
+            nullable: true
+          incognito:
+            type: boolean
+          visibility:
+            type: string
+            enum:
+              - public
+              - liked_by_viewer
+              - liked_you
+              - curated
+              - flag_off
+          likedByViewer:
+            type: boolean
+          likedViewer:
+            type: boolean
+      ProfileListResponse:
+        type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: "#/components/schemas/ProfileView"
+      IncognitoStatusResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              incognito:
+                type: boolean
+      IncognitoToggleRequest:
+        type: object
+        required:
+          - enabled
+        properties:
+          enabled:
+            type: boolean
+      LikeRequest:
+        type: object
+        required:
+          - toUserId
+        properties:
+          toUserId:
+            type: string
+          curated:
+            type: boolean
+      LikeResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              fromUserId:
+                type: string
+              toUserId:
+                type: string
+              curated:
+                type: boolean
+              createdAt:
+                type: string
+                format: date-time

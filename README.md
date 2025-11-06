@@ -159,6 +159,12 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - Dev toggles:
   - `npm run strict:on` (turns on strict mode for the backend dev server)
   - `npm run strict:off` (returns to soft scoring only)
+
+## Incognito mode (Sprint 2)
+- Feature flag `incognito_mode_v1` (enabled in non-production by default) hides profiles from browse/search unless they are public, already liked by the viewer, liked the viewer, or were concierge curated.
+- Toggle via `PATCH /profiles/me/incognito`; fetch status with `GET /profiles/me`.
+- Feed/search/mutuals live under `/profiles/*` and emit metrics (`incognito.toggle.count`, `incognito.reveal.count`) plus domain events (`incognito.toggled`, `like.sent`).
+- Mobile client ships a settings toggle and banner reminding members that liking someone reveals their profile.
 - Seeding:
   - `npm run seed:candidates` (dev-only; guarded by NODE_ENV !== 'production' and SEED_CANDIDATES=true)
 

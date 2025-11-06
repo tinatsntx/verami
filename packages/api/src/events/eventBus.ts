@@ -1,6 +1,12 @@
 import pino from "pino";
 
-type EventName = "match.created" | "match.expired" | "match.extended" | "convo.started";
+type EventName =
+  | "match.created"
+  | "match.expired"
+  | "match.extended"
+  | "convo.started"
+  | "like.sent"
+  | "incognito.toggled";
 
 const logger = pino({ name: "verami-events" });
 

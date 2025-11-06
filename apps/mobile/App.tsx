@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { SafeAreaView, Text, View, StyleSheet, ScrollView, TextInput } from "react-native";
+import React, { useEffect, useState } from "react";
+import { SafeAreaView, Text, View, StyleSheet, ScrollView, TextInput, Switch, Alert } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { OpeningMovesEditor } from "./src/screens/OpeningMovesEditor";
 import { MatchDetail } from "./src/screens/MatchDetail";
 import { PromptAnswerSheet } from "./src/screens/PromptAnswerSheet";
+import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 
 type FlagResponse = {
   name: string;
@@ -14,6 +15,10 @@ export default function App() {
   const [flags, setFlags] = useState<FlagResponse[]>([]);
   const [matchId, setMatchId] = useState("match_1");
   const [conversationId, setConversationId] = useState("convo_1");
+  const [incognitoEnabled, setIncognitoEnabled] = useState(false);
+  const [incognitoLoading, setIncognitoLoading] = useState(true);
+  const [feedPreview, setFeedPreview] = useState<ProfileView[]>([]);
+  const [feedLoading, setFeedLoading] = useState(false);
 
   useEffect(() => {
     fetch("http://localhost:4000/flags")
@@ -21,6 +26,51 @@ export default function App() {
       .then((json) => setFlags(json.data ?? []))
       .catch(() => setFlags([]));
   }, []);
+
+  useEffect(() => {
+    const loadIncognito = async () => {
+      try {
+        const status = await getIncognitoStatus();
+        setIncognitoEnabled(status);
+      } catch (error) {
+        console.warn("Failed to load incognito status", error);
+      } finally {
+        setIncognitoLoading(false);
+      }
+    };
+    void loadIncognito();
+  }, []);
+
+  useEffect(() => {
+    const loadFeedPreview = async () => {
+      setFeedLoading(true);
+      try {
+        const profiles = await fetchFeed(5);
+        setFeedPreview(profiles);
+      } catch (error) {
+        console.warn("Unable to load feed preview", error);
+        setFeedPreview([]);
+      } finally {
+        setFeedLoading(false);
+      }
+    };
+    void loadFeedPreview();
+  }, [incognitoEnabled]);
+
+  const handleIncognitoToggle = async (value: boolean) => {
+    const previous = incognitoEnabled;
+    setIncognitoEnabled(value);
+    setIncognitoLoading(true);
+    try {
+      const updated = await setIncognito(value);
+      setIncognitoEnabled(updated);
+    } catch (error) {
+      setIncognitoEnabled(previous);
+      Alert.alert("Incognito unavailable", String(error));
+    } finally {
+      setIncognitoLoading(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.root}>
@@ -33,6 +83,52 @@ export default function App() {
               {flag.name}: {flag.enabled ? "on" : "off"}
             </Text>
           ))}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.title}>Incognito mode</Text>
+          <View style={styles.toggleRow}>
+            <Text style={styles.copy}>Hide your profile until you make the first move.</Text>
+            <Switch
+              value={incognitoEnabled}
+              onValueChange={handleIncognitoToggle}
+              disabled={incognitoLoading}
+            />
+          </View>
+          <View style={styles.incognitoBanner}>
+            <Text style={styles.bannerTitle}>
+              {incognitoEnabled ? "Incognito is on" : "Incognito is off"}
+            </Text>
+            <Text style={styles.bannerCopy}>
+              {incognitoEnabled
+                ? "You will not appear in browse or search. Anyone you like — or concierge curated matches — will still see you."
+                : "Turn this on to stay hidden while browsing. When it’s off, your profile is discoverable as usual."}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.title}>Feed preview</Text>
+          {feedLoading ? (
+            <Text style={styles.copy}>Loading feed...</Text>
+          ) : feedPreview.length ? (
+            feedPreview.map((profile) => (
+              <View key={profile.id} style={styles.previewRow}>
+                <Text style={styles.previewName}>{profile.displayName ?? "Someone new"}</Text>
+                <Text style={styles.previewMeta}>
+                  {profile.visibility === "public"
+                    ? "Public"
+                    : profile.visibility === "liked_by_viewer"
+                    ? "You liked this profile"
+                    : profile.visibility === "liked_you"
+                    ? "They liked you"
+                    : "Curated"}
+                </Text>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.copy}>No profiles yet. Try toggling incognito or sending a like.</Text>
+          )}
         </View>
 
         <OpeningMovesEditor />
@@ -88,6 +184,43 @@ const styles = StyleSheet.create({
   },
   copy: {
     fontSize: 14,
+    color: "#6b7280"
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16
+  },
+  incognitoBanner: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#c7d2fe",
+    backgroundColor: "#e0e7ff",
+    padding: 12,
+    gap: 8
+  },
+  bannerTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#312e81"
+  },
+  bannerCopy: {
+    fontSize: 13,
+    color: "#4338ca"
+  },
+  previewRow: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e5e7eb"
+  },
+  previewName: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: "#111827"
+  },
+  previewMeta: {
+    fontSize: 13,
     color: "#6b7280"
   },
   input: {
