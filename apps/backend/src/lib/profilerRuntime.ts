@@ -40,6 +40,7 @@ export interface TurnOutput {
     askedQuestions: string[];
     stopReason?: "confidence_target_met" | "low_information_gain" | "question_limit_reached";
     flowClosed: boolean;
+    stealthAsked?: number;
     fairness: FairnessMetrics;
     sensitive?: { consent?: boolean };
     bias?: { sdsScore?: number; anchoringUsed?: boolean };
@@ -61,6 +62,19 @@ type RankedEntry = {
     reasons?: string[];
   };
 };
+
+const SCENARIO_IDS = new Set<string>([
+  "weekend_tempo",
+  "first_meet_style",
+  "comm_cadence",
+  "conflict_style",
+  "planning_preference",
+  "stability_vs_excitement",
+  "chronotype",
+  "social_energy",
+  "pet_friendly",
+  "budget_comfort"
+]);
 
 function resolveTopN(): (traits: Traits, candidates: Candidate[], K: number) => RankedEntry[] {
   try {
@@ -180,6 +194,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   if (riskActions.has("shadowban")) {
     candidatePool = [];
   }
+  const asked = Array.isArray(input.askedQuestions) ? input.askedQuestions : [];
   const ranked = topN(userTraits, candidatePool, input.K);
   const prelim = ranked.map((entry) => ({
     id: entry.id,
@@ -221,7 +236,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
 
   const stateForEig: Parameters<typeof pickNextQuestion>[0] = {
-    askedQuestions: input.askedQuestions || [],
+    askedQuestions: asked,
     candidatePool,
     userTraits,
     targetConfidence: input.targetConfidence,
@@ -238,11 +253,25 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   const allowedStops = new Set([
     "confidence_target_met",
     "low_information_gain",
-    "question_limit_reached",
+    "question_limit_reached"
   ]);
-  const stopByConfidence = confidence >= input.targetConfidence;
-  const stopByPolicy = eig.stop && eig.stopReason && allowedStops.has(eig.stopReason);
-  const flowClosed = Boolean(stopByConfidence || stopByPolicy);
+  const MIN_STEALTH = Number(process.env.MIN_STEALTH_QUESTIONS ?? 3);
+  const askedStealth = asked.filter((id) => SCENARIO_IDS.has(id)).length;
+  const target = Number(input.targetConfidence ?? process.env.TARGET_CONFIDENCE ?? 0.82);
+  const canCloseByConfidence = confidence >= target;
+  const metStealthArc = askedStealth >= MIN_STEALTH;
+
+  let flowClosed = false;
+  let stopReason = eig.stop ? eig.stopReason : undefined;
+
+  if (canCloseByConfidence && metStealthArc) {
+    flowClosed = true;
+  } else if (eig.stop && metStealthArc && stopReason && allowedStops.has(stopReason)) {
+    flowClosed = true;
+  } else if (eig.stop && !metStealthArc) {
+    flowClosed = false;
+    stopReason = undefined;
+  }
 
   const slates = rankedFair.map((entry) => {
     const candidate = candidatePool.find((c) => c.id === entry.id);
@@ -258,6 +287,8 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
     };
   });
 
+  const nextQuestionId = !flowClosed && !eig.stop ? eig.id : null;
+
   return {
     traits: userTraits,
     insights: inference.insights,
@@ -265,8 +296,9 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       confidence,
       topReciprocal: Number(topScore),
       infoGain: Number(eig.expectedLift ?? 0),
-      askedQuestions: input.askedQuestions || [],
-      stopReason: eig.stop ? eig.stopReason : undefined,
+      askedQuestions: asked,
+      stopReason,
+      stealthAsked: askedStealth,
       flowClosed,
       fairness: fairnessResult.metrics,
       sensitive: inference.meta?.sensitive ?? { consent: sensitiveConsent },
@@ -277,7 +309,7 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
       risk: { score: risk.score, reasons: risk.reasons ?? [], actions: risk.actions ?? [] }
     },
     slates,
-    nextQuestionId: flowClosed ? null : eig.id
+    nextQuestionId
   };
 }
 

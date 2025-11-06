@@ -79,6 +79,7 @@ type ProfilerCalibration = {
   stopReason: string | null;
   traitInsights: string[];
   traits?: TraitConfidenceMap;
+  stealthAsked: number;
 };
 
 type ReminderPreset = '30m' | '1h' | '2h' | '1d';
@@ -136,6 +137,14 @@ const SENSITIVE_PREFS_ENABLED =
   (WINDOW_ENV?.SENSITIVE_PREFS_ENABLED === "1") ||
   false;
 const SENSITIVE_CONSENT_STORAGE_KEY = "duet:sensitive-consent";
+const MIN_STEALTH =
+  Number(
+    IMPORT_ENV?.VITE_MIN_STEALTH_QUESTIONS ??
+      PROCESS_ENV?.VITE_MIN_STEALTH_QUESTIONS ??
+      WINDOW_ENV?.VITE_MIN_STEALTH_QUESTIONS ??
+      3
+  ) || 3;
+const PROFILER_INTRO = "This helps me personalize your first slates. I'll keep it short and practical.";
 const CLINICIAN =
   (IMPORT_ENV?.CONCIERGE_THERAPY_TONE === "1") ||
   (PROCESS_ENV?.CONCIERGE_THERAPY_TONE === "1") ||
@@ -1220,7 +1229,8 @@ export function ConciergeChatPage() {
       flowClosed: memo.flowClosed,
       stopReason: memo.stopReason ?? null,
       traitInsights: memo.traitInsights ?? [],
-      traits: memo.traits
+      traits: memo.traits,
+      stealthAsked: memo.stealthAsked ?? 0
     });
   }, []);
   const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
@@ -1825,20 +1835,34 @@ export function ConciergeChatPage() {
     setMessages((prev) => [...prev, { id: `${Date.now()}-${prev.length}`, role, text }]);
   }, []);
 
+  const stealthAsked = profilerCalibration?.stealthAsked ?? 0;
+  const scenarioComplete = stealthAsked >= MIN_STEALTH;
   const isClosed = useMemo(() => {
-    if (profilerCalibration?.flowClosed) return true;
-    const traits = profilerCalibration?.traits;
+    if (!profilerCalibration) return false;
+    if (!scenarioComplete) return false;
+    if (profilerCalibration.flowClosed) return true;
+    const traits = profilerCalibration.traits;
     if (!traits) return false;
     const distConf = traits.distance_flex?.confidence ?? 0;
     const smokingConf = traits.smoking?.confidence ?? 0;
     const intentConf = traits.relationship_intent?.confidence ?? 0;
     return distConf >= 0.9 && smokingConf >= 0.9 && intentConf >= 0.9;
-  }, [profilerCalibration?.flowClosed, profilerCalibration?.traits]);
+  }, [profilerCalibration, scenarioComplete]);
 
   const flowClosedWithNoQuestions = useMemo(
     () => isClosed && (profilerCalibration?.questionCount ?? 0) === 0,
     [isClosed, profilerCalibration?.questionCount]
   );
+
+  useEffect(() => {
+    if (!profilerCalibration) {
+      generativePromptedRef.current = false;
+      return;
+    }
+    if (!profilerCalibration.flowClosed || (profilerCalibration.stealthAsked ?? 0) < MIN_STEALTH) {
+      generativePromptedRef.current = false;
+    }
+  }, [profilerCalibration?.flowClosed, profilerCalibration?.stealthAsked]);
 
   const buildStealthPrompt = useCallback(
     (traits?: TraitConfidenceMap) => {
@@ -2087,7 +2111,7 @@ export function ConciergeChatPage() {
     const highlights = calibration?.summaryLines?.slice(-4) ?? [];
 
     if (ready) {
-      const segments: string[] = [intro];
+      const segments: string[] = [intro, PROFILER_INTRO];
       if (confidencePct !== null) {
         segments.push(`We're sitting at ${confidencePct}% confidence on your profile.`);
       }
@@ -2099,10 +2123,10 @@ export function ConciergeChatPage() {
     }
 
     if (confidencePct !== null) {
-      return `${intro} Confidence is at ${confidencePct}%. Finish the quick calibration above so I can unlock intros and dig deeper with you.`;
+      return `${intro} ${PROFILER_INTRO} Confidence is at ${confidencePct}%. Finish the quick calibration above so I can unlock intros and dig deeper with you.`;
     }
 
-    return `${intro} Share a bit more in the intake and I'll dive in with you.`;
+    return `${intro} ${PROFILER_INTRO} Share a bit more in the intake and I'll dive in with you.`;
   }, [name, profilerCalibration, profilerOverride]);
 
   const begin = useCallback(async () => {

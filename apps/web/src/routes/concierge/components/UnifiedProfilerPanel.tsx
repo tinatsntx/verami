@@ -21,6 +21,7 @@ import { HttpError } from "../../../api/http";
 import type { IntakeDraft } from "../../../schemas/intake";
 import { ConciergeQuestion } from "../../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../../components/concierge/ConciergeSlate";
+import { SensitivePrefsCard } from "./SensitivePrefsCard";
 import { useIntakeWizard } from "../../../hooks/useIntakeWizard";
 
 type TurnState = {
@@ -59,6 +60,7 @@ export type ProfilerCalibrationMemo = {
   stopReason?: string | null;
   traitInsights?: string[];
   traits?: Record<string, { value: unknown; confidence: number }>;
+  stealthAsked?: number;
 };
 
 type Props = {
@@ -83,6 +85,32 @@ const TERMINAL_STOP_REASONS = new Set<string>([
   "low_information_gain",
   "question_limit_reached"
 ]);
+const SENSITIVE_PREFS_UI_ENABLED =
+  ((import.meta as any).env?.VITE_SENSITIVE_PREFS_UI_ENABLED ?? "0") === "1";
+const TARGET = Number(import.meta.env.VITE_TARGET_CONFIDENCE ?? 0.82);
+const MIN_STEALTH = Number(import.meta.env.VITE_MIN_STEALTH_QUESTIONS ?? 3);
+const SCENARIO_IDS = new Set([
+  "weekend_tempo",
+  "first_meet_style",
+  "comm_cadence",
+  "conflict_style",
+  "planning_preference",
+  "stability_vs_excitement",
+  "chronotype",
+  "social_energy",
+  "pet_friendly",
+  "budget_comfort"
+]);
+function displayConfidence(meta?: ConciergeProfilerTurn["meta"] | null) {
+  const raw = Number(meta?.confidence ?? 0);
+  const asked = Array.isArray(meta?.askedQuestions) ? (meta.askedQuestions as string[]) : [];
+  const stealthAsked =
+    typeof meta?.stealthAsked === "number" ? meta.stealthAsked : asked.filter((id) => SCENARIO_IDS.has(id)).length;
+  if (stealthAsked < MIN_STEALTH) {
+    return Math.min(raw, TARGET - 0.01);
+  }
+  return raw;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -291,8 +319,14 @@ export function UnifiedProfilerPanel({
   const [turn, setTurn] = useState<TurnState | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [displayConfidence, setDisplayConfidence] = useState(0);
+  const [rawConfidence, setRawConfidence] = useState(0);
   const confidencePeakRef = useRef(0);
+  const [sensitiveConsentChoice, setSensitiveConsentChoice] = useState(() => {
+    if (typeof window === "undefined") {
+      return sensitiveConsent ? "true" : "";
+    }
+    return window.sessionStorage.getItem("sensitiveConsent") ?? (sensitiveConsent ? "true" : "");
+  });
   const [pendingSlatePick, setPendingSlatePick] = useState<string | null>(null);
   const [flowComplete, setFlowComplete] = useState(false);
   const [answerLog, setAnswerLog] = useState<Map<string, AnswerSummary>>(new Map());
@@ -317,7 +351,24 @@ export function UnifiedProfilerPanel({
   const hasSeedData = useMemo(() => hasCoreSeed(activeSeed) || hasSnapshotSeed, [activeSeed, hasSnapshotSeed]);
   const seedSignature = useMemo(() => JSON.stringify(activeSeed), [activeSeed]);
   const previousSeedSignature = useRef<string | null>(null);
-  const turnMeta = useMemo(() => (sensitiveConsent ? { sensitiveConsent: true } : undefined), [sensitiveConsent]);
+  useEffect(() => {
+    if (sensitiveConsent && sensitiveConsentChoice !== "true") {
+      setSensitiveConsentChoice("true");
+      if (typeof window !== "undefined") {
+        window.sessionStorage.setItem("sensitiveConsent", "true");
+      }
+    }
+  }, [sensitiveConsent, sensitiveConsentChoice]);
+
+  const effectiveSensitiveConsent = sensitiveConsentChoice === "true";
+  const turnMeta = useMemo(() => ({ sensitiveConsent: effectiveSensitiveConsent }), [effectiveSensitiveConsent]);
+  const handleSensitiveConsent = (ok: boolean) => {
+    const value = ok ? "true" : "false";
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem("sensitiveConsent", value);
+    }
+    setSensitiveConsentChoice(value);
+  };
 
   const sessionId = useMemo(() => {
     if (typeof window === "undefined") {
@@ -342,7 +393,7 @@ export function UnifiedProfilerPanel({
       setTurn(null);
       setStateToken(null);
       confidencePeakRef.current = 0;
-      setDisplayConfidence(0);
+      setRawConfidence(0);
       setFlowComplete(false);
       setAnswerLog(new Map());
       setAnsweredQuestions([]);
@@ -361,7 +412,7 @@ export function UnifiedProfilerPanel({
     setError(null);
     setTurn(null);
   confidencePeakRef.current = 0;
-  setDisplayConfidence(0);
+  setRawConfidence(0);
   setFlowComplete(false);
   setAnswerLog(new Map());
   setAnsweredQuestions([]);
@@ -374,7 +425,7 @@ export function UnifiedProfilerPanel({
     if (restored) {
       setStateToken(restored.stateToken);
       confidencePeakRef.current = restored.confidence ?? 0;
-      setDisplayConfidence(restored.confidence ?? 0);
+      setRawConfidence(restored.confidence ?? 0);
       void fetchNextTurn({ useToken: restored.stateToken });
       return;
     }
@@ -414,7 +465,7 @@ export function UnifiedProfilerPanel({
       const responseConfidence = response.meta?.confidence ?? 0;
       const nextConfidence = Math.max(confidencePeakRef.current, responseConfidence);
       confidencePeakRef.current = nextConfidence;
-      setDisplayConfidence(nextConfidence);
+      setRawConfidence(nextConfidence);
       const nextTurn: TurnState = {
         message: response.message,
         question: response.question ?? null,
@@ -660,7 +711,7 @@ export function UnifiedProfilerPanel({
     const answers = Array.from(answerLog.values()).map((entry) => ({ ...entry }));
     const slateSnapshot = slateSelections.map((entry) => ({ ...entry }));
     const questionCount = answeredQuestions.length || answers.length;
-    const confidenceLine = Math.round(displayConfidence * 100);
+    const confidenceLine = Math.round(safeConfidence * 100);
     const rawStopReason = turn?.meta?.stopReason;
     const calibrationStopReason = typeof rawStopReason === "string" ? rawStopReason : null;
     const calibrationTraits =
@@ -678,8 +729,8 @@ export function UnifiedProfilerPanel({
           lines.push(`Why this matters: ${primaryInsight}`);
         }
         onCalibrationUpdate({
-          ready: true,
-          confidence: displayConfidence,
+          ready: stealthAsked >= MIN_STEALTH,
+          confidence: safeConfidence,
           questionCount,
           summaryLines: lines,
           answers,
@@ -687,7 +738,8 @@ export function UnifiedProfilerPanel({
           flowClosed: true,
           stopReason: calibrationStopReason,
           traitInsights,
-          traits: calibrationTraits
+          traits: calibrationTraits,
+          stealthAsked
         });
       } else {
         onCalibrationUpdate(null);
@@ -727,8 +779,8 @@ export function UnifiedProfilerPanel({
     }
 
     onCalibrationUpdate({
-      ready: flowComplete,
-      confidence: displayConfidence,
+      ready: flowComplete && stealthAsked >= MIN_STEALTH,
+      confidence: safeConfidence,
       questionCount,
       summaryLines: lines,
       answers,
@@ -736,13 +788,14 @@ export function UnifiedProfilerPanel({
       flowClosed: flowComplete || calibrationFlowClosed,
       stopReason: calibrationStopReason,
       traitInsights,
-      traits: calibrationTraits
+      traits: calibrationTraits,
+      stealthAsked
     });
   }, [
     answerLog,
     slateSelections,
     flowComplete,
-    displayConfidence,
+    safeConfidence,
     answeredQuestions,
     onCalibrationUpdate,
     traitInsights,
@@ -752,30 +805,45 @@ export function UnifiedProfilerPanel({
     turn?.meta?.traits
   ]);
 
-  const askedQuestionsCount =
-    typeof turn?.meta?.askedQuestions === "number"
-      ? turn.meta?.askedQuestions ?? 0
-      : Array.isArray(turn?.meta?.askedQuestions)
-        ? (turn.meta?.askedQuestions as unknown[]).length
-        : 0;
+  const askedList: string[] = Array.isArray(turn?.meta?.askedQuestions)
+    ? (turn.meta?.askedQuestions as string[])
+    : answeredQuestions;
+  const stealthAsked =
+    typeof turn?.meta?.stealthAsked === "number"
+      ? turn.meta?.stealthAsked ?? 0
+      : askedList.filter((id) => SCENARIO_IDS.has(id)).length;
+  const safeConfidence = displayConfidence(
+    turn?.meta ??
+      ({
+        confidence: rawConfidence,
+        askedQuestions: askedList,
+        stealthAsked
+      } as ConciergeProfilerTurn["meta"])
+  );
+  const confidencePercent = Math.round(safeConfidence * 100);
+  const askedQuestionsCount = askedList.length;
   const zeroQuestionFlowClosed = flowComplete && askedQuestionsCount === 0;
+
+  const scenarioRemaining = Math.max(0, MIN_STEALTH - stealthAsked);
+  const bannerTitle = "Concierge is curating matches from what you already shared.";
+  const bannerBody =
+    stealthAsked < MIN_STEALTH
+      ? `We used your intake (distance, smoking, intent). We'll ask ${scenarioRemaining} quick scenario${
+          scenarioRemaining === 1 ? "" : "s"
+        } to personalize your first slates.`
+      : "We used your intake and a few quick scenarios. Ready to propose matches.";
 
   const header = (
     <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold text-indigo-900">
-          Concierge is curating matches from what you already shared.
-        </span>
+        <span className="font-semibold text-indigo-900">{bannerTitle}</span>
         {turn ? (
           <span className="text-xs uppercase tracking-wide text-indigo-600">
-            Confidence {Math.round(displayConfidence * 100)}%
+            Confidence {confidencePercent}%
           </span>
         ) : null}
       </div>
-      <p>
-        We remember everything in your intake. Expect only high-signal questions, then a mutually
-        interested slate as soon as we&apos;re confident.
-      </p>
+      <p>{bannerBody}</p>
       {zeroQuestionFlowClosed ? (
         <p className="text-indigo-700">
           We used your intake (distance, smoking, intent). We&apos;ll tap just one quick clarifier to personalize your first slates.
@@ -852,6 +920,9 @@ export function UnifiedProfilerPanel({
   return (
     <section className="flex flex-col gap-4">
       {header}
+      {SENSITIVE_PREFS_UI_ENABLED && !sensitiveConsentChoice ? (
+        <SensitivePrefsCard consented={false} onConsent={handleSensitiveConsent} />
+      ) : null}
       {error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
@@ -924,7 +995,7 @@ export function UnifiedProfilerPanel({
       ) : null}
       {!loading && hasSeedData && !turn?.question && !turn?.slate && flowComplete ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-6 text-sm text-emerald-700 shadow-sm">
-          All set - we've logged the high-signal preferences we need. Confidence is at {Math.round(displayConfidence * 100)}%.
+          All set - we've logged the high-signal preferences we need. Confidence is at {confidencePercent}%.
           Next step: use the concierge chat below to coordinate intros or share extra context.
         </div>
       ) : null}

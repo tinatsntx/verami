@@ -51,6 +51,19 @@ const TERMINAL_STOP_REASONS: ReadonlySet<string> = new Set([
   "question_limit_reached"
 ]);
 const SOFT_STOP_REASONS: ReadonlySet<string> = new Set(["no_candidates"]);
+const MIN_STEALTH_QUESTIONS = Number(process.env.MIN_STEALTH_QUESTIONS ?? 3);
+const SCENARIO_IDS = new Set([
+  "weekend_tempo",
+  "first_meet_style",
+  "comm_cadence",
+  "conflict_style",
+  "planning_preference",
+  "stability_vs_excitement",
+  "chronotype",
+  "social_energy",
+  "pet_friendly",
+  "budget_comfort"
+]);
 
 const questionMap = new Map(questionBank.map((question) => [question.id, question]));
 
@@ -198,13 +211,16 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       );
 
       const logger = (req as any).log;
+      const stealthAsked = askedQuestions.filter((id) => SCENARIO_IDS.has(id)).length;
       logger?.info?.({
         evt: "concierge_profiler_turn",
         stopReason: output.meta.stopReason,
         infoGain: output.meta.infoGain,
         topReciprocal: output.meta.topReciprocal,
         confidence: output.meta.confidence,
-        asked: askedQuestions.length,
+        asked_total: askedQuestions.length,
+        stealthAsked,
+        minStealth: MIN_STEALTH_QUESTIONS,
         fairness: {
           exposure_gini: output.meta.fairness.exposure_gini,
           group_coverage: output.meta.fairness.group_coverage,
