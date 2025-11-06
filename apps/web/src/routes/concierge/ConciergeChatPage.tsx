@@ -1839,7 +1839,7 @@ export function ConciergeChatPage() {
     if (!profilerCalibration.flowClosed || (profilerCalibration.stealthAsked ?? 0) < MIN_STEALTH) {
       generativePromptedRef.current = false;
     }
-  }, [profilerCalibration?.flowClosed, profilerCalibration?.stealthAsked]);
+  }, [profilerCalibration]);
 
   const buildStealthPrompt = useCallback(
     (traits?: TraitConfidenceMap) => {

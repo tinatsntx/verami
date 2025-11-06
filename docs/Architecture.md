@@ -1,15 +1,15 @@
-﻿# Architecture
+# Architecture
 
 This repository is organised as an npm workspace with three applications and two shared packages:
 
-- **apps/backend** – Express + TypeScript API. Responsibilities include concierge chat orchestration, deterministic
+- **apps/backend** - Express + TypeScript API. Responsibilities include concierge chat orchestration, deterministic
   matching, OTP verification, and (for now) in-memory intake draft storage. It consumes Zod schemas from `@duet/shared`
   and Prisma (Postgres) for persistence of candidates, users, preferences, and verification metadata.
-- **apps/web** – Vite + React + Tailwind web intake wizard. Steps are routed under `/intake/*` and share state through
+- **apps/web** - Vite + React + Tailwind web intake wizard. Steps are routed under `/intake/*` and share state through
   a context provider that validates with shared Zod schemas and persists drafts via the backend.
-- **apps/mobile** – Expo React Native prototype chat + concierge surfaces (legacy intake chat remains for reference).
-- **packages/shared** – Type definitions and Zod schemas reused across web + backend for request validation.
-- **packages/config** – Environment loader built on `zod` to enforce typed configuration.
+- **apps/mobile** - Expo React Native prototype chat + concierge surfaces (legacy intake chat remains for reference).
+- **packages/shared** - Type definitions and Zod schemas reused across web + backend for request validation.
+- **packages/config** - Environment loader built on `zod` to enforce typed configuration.
 
 ## Request Flow
 1. Web intake wizard collects structured data per step. Draft saves call `POST /v1/concierge/intake/draft` with the
@@ -26,7 +26,7 @@ This repository is organised as an npm workspace with three applications and two
   `loadCandidateSnapshots` repository.
 - `rankCandidates` applies hard filters (age bounds, intent alignment, dealbreakers) followed by soft-scoring overlaps
   for values and interests.
-- Explanations are generated deterministically (no LLM) to satisfy the “no phantom data” requirement.
+- Explanations are generated deterministically (no LLM) to satisfy the "no phantom data" requirement.
 
 ## Shared Validation
 - All request bodies flow through `validate` middleware which wraps Zod. Schemas live in `packages/shared/src/schemas`.
@@ -35,6 +35,41 @@ This repository is organised as an npm workspace with three applications and two
 ## Extensibility Notes
 - Intake drafts are currently in-memory; schema additions in Prisma (`Profile` consent flags, `VerificationStatus`,
   `OtpToken`) pave the way for durable storage once migrations are ready.
-- Verification adapters are pluggable via `src/verify/providers` – the mock provider can be swapped for a real vendor
+- Verification adapters are pluggable via `src/verify/providers` - the mock provider can be swapped for a real vendor
   behind the same interface.
 - Feature modules are routed in Express via `src/app.ts` so new services (e.g., /me/export) can slot in under `/v1`.
+
+## Sprint 0 - Platform Scaffold
+
+```
+              +------------+
+              |  Mobile    |  Expo / React Native (consumes GET /flags)
+              +------------+
+                    |
+                    | HTTP
+                    v
+      +------------+      +----------------+      +---------------+
+      |  RTC App   |<---->|   API Service  |<---->|   IDV Service |
+      | packages/  |  WS  |  packages/api  | REST |  packages/idv |
+      |    rtc     |      +----------------+      +---------------+
+            |                 |                          |
+            |                 | BullMQ / Redis           |
+            |                 v                          |
+            |        +---------------+                   |
+            +------->|     Redis     |<------------------+
+                     +---------------+
+                           |
+                           v
+                     +---------------+
+                     |  PostgreSQL   |  users, feature_flags, experiments, audit_logs
+                     +---------------+
+```
+
+- **packages/api** - Express + Prisma monolith hosting `/health`, `/flags`, Swagger UI, feature flag SDK, BullMQ bootstrap, JWT auth, and OpenTelemetry wiring.
+- **packages/idv** - Shell service for AI-only identity verification workflows.
+- **packages/rtc** - Signaling placeholder for WebRTC voice/video.
+- **apps/mobile** - Expo-managed React Native app demonstrating feature flag consumption.
+- **infra/terraform** - Terraform stubs for VPC, Postgres, Redis, Coturn.
+- **Sprint 1 additions** - Opening moves prompts, match timers, extension workflow, policy enforcement, and expiry job with push nudges all live behind `opening_moves_v1`.
+
+All new functionality is gated by DB-backed feature flags; default values are seeded (all `false`). Telemetry exports through OTLP, and CI (GitHub Actions) enforces lint/type/test before merge.

@@ -669,6 +669,25 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn?.question?.id, loading]);
 
+  const askedList: string[] = Array.isArray(turn?.meta?.askedQuestions)
+    ? (turn.meta?.askedQuestions as string[])
+    : answeredQuestions;
+  const stealthAsked =
+    typeof turn?.meta?.stealthAsked === "number"
+      ? turn.meta?.stealthAsked ?? 0
+      : askedList.filter((id) => SCENARIO_IDS.has(id)).length;
+  const safeConfidence = displayConfidence(
+    turn?.meta ??
+      ({
+        confidence: rawConfidence,
+        askedQuestions: askedList,
+        stealthAsked
+      } as unknown as ConciergeProfilerTurn["meta"])
+  );
+  const confidencePercent = Math.round(safeConfidence * 100);
+  const askedQuestionsCount = askedList.length;
+  const zeroQuestionFlowClosed = flowComplete && askedQuestionsCount === 0;
+
   useEffect(() => {
     if (!PROFILER_ENABLED_FLAG) {
       if (onCalibrationUpdate) {
@@ -771,27 +790,9 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     primaryInsight,
     turn?.meta?.flowClosed,
     turn?.meta?.stopReason,
-    turn?.meta?.traits
+    turn?.meta?.traits,
+    stealthAsked
   ]);
-
-  const askedList: string[] = Array.isArray(turn?.meta?.askedQuestions)
-    ? (turn.meta?.askedQuestions as string[])
-    : answeredQuestions;
-  const stealthAsked =
-    typeof turn?.meta?.stealthAsked === "number"
-      ? turn.meta?.stealthAsked ?? 0
-      : askedList.filter((id) => SCENARIO_IDS.has(id)).length;
-  const safeConfidence = displayConfidence(
-    turn?.meta ??
-      ({
-        confidence: rawConfidence,
-        askedQuestions: askedList,
-        stealthAsked
-      } as ConciergeProfilerTurn["meta"])
-  );
-  const confidencePercent = Math.round(safeConfidence * 100);
-  const askedQuestionsCount = askedList.length;
-  const zeroQuestionFlowClosed = flowComplete && askedQuestionsCount === 0;
 
   const scenarioRemaining = Math.max(0, MIN_STEALTH - stealthAsked);
   const bannerTitle = "Concierge is curating matches from what you already shared.";

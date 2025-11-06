@@ -1,34 +1,26 @@
 {
-  "name": "duet-mobile",
-  "version": "0.1.0",
+  "name": "@verami/mobile",
+  "version": "0.0.1",
   "private": true,
-  "main": "index.js",
+  "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint \"src/**/*.{ts,tsx}\"",
-    "fmt": "prettier --check \"src/**/*.{ts,tsx}\"",
-    "fmt:write": "prettier --write \"src/**/*.{ts,tsx}\"",
-    "test": "echo \"TODO: add RN tests\" && exit 1",
-    "test:e2e": "echo \"TODO: add mobile e2e\" && exit 1"
+    "lint": "eslint --ext .ts,.tsx src",
+    "test": "vitest"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~6.1.2",
-    "@react-navigation/native": "^6.1.18",
-    "@react-navigation/native-stack": "^6.10.1",
-    "expo": "~54.0.2",
-    "expo-constants": "~18.0.9",
-    "expo-status-bar": "~3.0.8",
-    "fast-deep-equal": "^3.1.3",
-    "pretty-format": "29.7.0",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "react-native": "0.81.4",
-    "react-native-web": "0.21.0",
-    "react-native-webview": "13.15.0",
-    "typescript": "5.9.2",
-    "whatwg-fetch": "^3.6.20"
+    "expo": "~51.0.0",
+    "expo-status-bar": "~1.12.1",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "react-native": "0.74.2"
+  },
+  "devDependencies": {
+    "@types/react": "~18.2.45",
+    "@types/react-native": "~0.73.0",
+    "typescript": "^5.4.5",
+    "vitest": "^2.1.4"
   }
 }

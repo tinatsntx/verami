@@ -58,6 +58,24 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 | `npm run lint` | Execute ESLint (placeholder until rules land) |
 | `npm run fmt` | Verify Prettier formatting |
 | `npm run test` | Aggregate unit test targets (backend wired, more TBD) |
+
+## Sprint 0 (Verami Platform) Quickstart
+
+The new Verami services live alongside the legacy Duet stack. Use the provided Make targets for consistent workflows:
+
+```bash
+make install          # install workspaces
+make dev-api          # run packages/api locally
+make lint             # repo-wide lint
+make typecheck        # TypeScript
+make test             # aggregated tests
+```
+
+Seed feature flags after Postgres is available:
+
+```bash
+npm run db:seed --workspace packages/api
+```
 | `npm run db:migrate` | Reserved for Prisma migrations (currently TODO) |
 | `npm run db:seed` | Reserved for deterministic seed data (currently TODO) |
 
@@ -131,7 +149,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - GitHub Actions workflow (.github/workflows/ci.yml) runs npm ci, typecheck, lint, backend API tests, installs Playwright browsers, and executes the Playwright E2E suite on pushes and pull requests targeting main, master, or develop.
 - Helmet automatically enables HTTP security headers when NODE_ENV=production; development builds remain unchanged.
 - CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
-- CSRF is disabled by default for local development and automated tests—set ENABLE_CSRF=true in your environment to exercise the flow locally.
+- CSRF is disabled by default for local development and automated testsset ENABLE_CSRF=true in your environment to exercise the flow locally.
 - In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
 
 ## Lifestyle feature flag
@@ -164,4 +182,5 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - With credentials, CORS cannot use "*".
 - CSRF cookie uses SameSite=None; Secure for cross-site requests.
 - Token endpoint: GET /v1/csrf-token (always available; returns null when CSRF disabled).
+
 

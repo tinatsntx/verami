@@ -1,26 +1,10 @@
 {
   "expo": {
-    "name": "Duet",
-    "slug": "duet",
-    "scheme": "duet",
-    "version": "0.1.0",
+    "name": "Verami",
+    "slug": "verami",
+    "version": "0.0.1",
     "orientation": "portrait",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
-      }
-    },
-    "web": {
-      "bundler": "metro"
-    }
+    "platforms": ["ios", "android"],
+    "assetBundlePatterns": ["**/*"]
   }
 }
