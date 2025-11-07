@@ -11,6 +11,7 @@ import profilesRouter from "./routes/profiles";
 import voiceCallsRouter from "./routes/voiceCalls";
 import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
+import proxyRouter from "./routes/proxy";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 
@@ -30,6 +31,7 @@ export function createApp() {
   app.use("/", voiceCallsRouter as unknown as express.RequestHandler);
   app.use("/", reportsRouter as unknown as express.RequestHandler);
   app.use("/", verificationRouter as unknown as express.RequestHandler);
+  app.use("/", proxyRouter as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];

@@ -11,6 +11,7 @@ import {
 } from "../analytics/metrics";
 import { publishEvent } from "../events/eventBus";
 import { sendMatchNudge } from "./notificationService";
+import { closeProxySessionsForMatch } from "./proxyService";
 
 export const MATCH_TTL_MINUTES = 1440; // 24 hours
 const EXTENSION_MINUTES = 720; // 12 hours
@@ -224,6 +225,7 @@ export async function expireDueMatches(reference = new Date()) {
           : undefined
       }
     });
+    await closeProxySessionsForMatch(match.id);
 
     matchExpiredCounter.add(1);
     publishEvent("match.expired", { matchId: match.id });

@@ -60,6 +60,7 @@ model User {
   displayName           String?
   gender                Gender                 @default(unspecified)
   incognito             Boolean                @default(false)
+  phoneNumber           String?                @unique
   verifiedAt            DateTime?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
@@ -156,6 +157,7 @@ model Match {
   startedViaPrompt OpeningMove?  @relation("match_started_via_prompt", fields: [startedViaPromptId], references: [id])
   conversation     Conversation?
   callSessions     CallSession[]
+  proxySessions    ProxySession[]
 
   @@index([expiresAt])
   @@index([status])
@@ -303,4 +305,30 @@ model VerificationSession {
 
   @@index([userId, status])
   @@index([ttlExpiresAt])
+}
+
+enum ProxyStatus {
+  active
+  closed
+}
+
+model ProxySession {
+  id              String      @id @default(cuid())
+  matchId         String
+  initiatorId     String
+  sessionSid      String      @unique
+  participantAId  String
+  participantBId  String
+  proxyNumber     String
+  smsRelay        Boolean     @default(true)
+  voiceRelay      Boolean     @default(true)
+  expiresAt       DateTime
+  status          ProxyStatus @default(active)
+  createdAt       DateTime    @default(now())
+  closedAt        DateTime?
+
+  match Match @relation(fields: [matchId], references: [id])
+
+  @@index([matchId, status])
+  @@index([expiresAt])
 }

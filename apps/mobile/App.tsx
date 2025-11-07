@@ -6,6 +6,7 @@ import { MatchDetail } from "./src/screens/MatchDetail";
 import { PromptAnswerSheet } from "./src/screens/PromptAnswerSheet";
 import { VoiceCallPanel } from "./src/screens/VoiceCallPanel";
 import { VerificationFlow } from "./src/screens/VerificationFlow";
+import { ProxySessionPanel } from "./src/screens/ProxySessionPanel";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 
 type FlagResponse = {
@@ -134,6 +135,8 @@ export default function App() {
         </View>
 
         <VoiceCallPanel matchId={matchId} />
+
+        <ProxySessionPanel matchId={matchId} />
 
         <VerificationFlow />
 

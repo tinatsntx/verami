@@ -43,6 +43,10 @@ const EnvSchema = z.object({
   RTC_SIGNALING_SECRET: z.string().default("rtc-signaling-secret"),
   RTC_SIGNALING_URL: z.string().url().default("ws://localhost:4200/signaling"),
   MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600),
+  TWILIO_ACCOUNT_SID: z.string().default("AC_TEST"),
+  TWILIO_AUTH_TOKEN: z.string().default("twilio_test_token"),
+  TWILIO_PROXY_SERVICE_SID: z.string().default("KS_TEST"),
+  PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),
   AI_ONLY_IDV_ALLOWED_REGIONS: z
     .string()
     .optional()

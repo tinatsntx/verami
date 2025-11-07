@@ -1,6 +1,7 @@
 import { describe, expect, test, beforeEach, vi } from "vitest";
 import { extendMatch, expireDueMatches } from "../src/services/matchService";
 import { prisma } from "../src/lib/prisma";
+import * as proxyService from "../src/services/proxyService";
 
 const matchBase = {
   id: "match_1",
@@ -18,6 +19,7 @@ const matchBase = {
 describe("match service integration", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(proxyService, "closeProxySessionsForMatch").mockResolvedValue();
   });
 
   test("allows a single extension", async () => {

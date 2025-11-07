@@ -6,6 +6,7 @@ import { getRedis } from "./lib/redis";
 import { defaultQueue } from "./lib/queues";
 import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
 import { enqueueVerificationTtlJob, processVerificationTtlJob } from "./jobs/verificationTtlJob";
+import { enqueueProxySessionJob, processProxySessionJob } from "./jobs/proxySessionJob";
 import pino from "pino";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
@@ -20,12 +21,14 @@ async function bootstrap() {
   await defaultQueue.waitUntilReady();
   await enqueueExpiryJob(defaultQueue);
   await enqueueVerificationTtlJob(defaultQueue);
+  await enqueueProxySessionJob(defaultQueue);
 
   const worker = new Worker(
     defaultQueue.name,
     async (job) => {
       await processExpiryJob(job.name);
       await processVerificationTtlJob(job.name);
+      await processProxySessionJob(job.name);
     },
     {
       connection: new Redis(env.REDIS_URL)

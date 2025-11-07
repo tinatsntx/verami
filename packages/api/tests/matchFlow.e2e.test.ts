@@ -171,9 +171,12 @@ function sanitizeMatch(match: StoredMatch) {
 
 import { createMatch, extendMatch, startConversationViaPrompt } from "../src/services/matchService";
 import { expireDueMatches } from "../src/services/matchService";
+import * as proxyService from "../src/services/proxyService";
 
 describe("match flow e2e", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(proxyService, "closeProxySessionsForMatch").mockResolvedValue();
     matches.clear();
     conversations.clear();
     openingMoves.clear();

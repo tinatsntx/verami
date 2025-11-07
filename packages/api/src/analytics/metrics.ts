@@ -61,3 +61,19 @@ export const idvRetryCounter = meter.createCounter("idv.retry.rate", {
 export const idvFalseAcceptCounter = meter.createCounter("idv.false_accept_suspect.counter", {
   description: "Suspect false accepts flagged by heuristics"
 });
+
+export const proxySessionCounter = meter.createCounter("proxy.session.created", {
+  description: "Number of masked PSTN sessions created"
+});
+
+export const proxySessionDuration = meter.createHistogram("proxy.session.duration.seconds", {
+  description: "Duration of proxy sessions in seconds"
+});
+
+export const proxySmsCounter = meter.createCounter("proxy.sms.count", {
+  description: "SMS relays via proxy numbers"
+});
+
+export const proxyVoiceCounter = meter.createCounter("proxy.voice.count", {
+  description: "Voice relays via proxy numbers"
+});

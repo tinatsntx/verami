@@ -13,7 +13,9 @@ type EventName =
   | "report.filed"
   | "idv.approved"
   | "idv.declined"
-  | "idv.retry";
+  | "idv.retry"
+  | "proxy.session.created"
+  | "proxy.session.closed";
 
 const logger = pino({ name: "verami-events" });
 
