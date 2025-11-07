@@ -10,6 +10,7 @@ import {
   idvFalseAcceptCounter
 } from "../analytics/metrics";
 import { publishEvent } from "../events/eventBus";
+import { recordIdvFunnel } from "../analytics/dashboards";
 
 const provider = new MockIdvProvider();
 type ProviderResult = Awaited<ReturnType<typeof provider.analyze>>;
@@ -112,6 +113,13 @@ export async function createVerificationSession(args: {
     }
   });
 
+  publishEvent("verification_attempted", {
+    sessionId: session.id,
+    userId: args.userId,
+    regionCode
+  });
+  recordIdvFunnel("attempted");
+
   return {
     sessionId: session.id,
     uploadUrls,
@@ -185,9 +193,13 @@ export async function completeVerificationSession(args: {
   if (status === VerificationStatus.approved) {
     idvApproveCounter.add(1);
     publishEvent("idv.approved", { sessionId: session.id, userId: session.userId, scores: result.scores });
+    publishEvent("verification_approved", { sessionId: session.id, userId: session.userId });
+    recordIdvFunnel("approved");
   } else {
     idvDeclineCounter.add(1);
     publishEvent("idv.declined", { sessionId: session.id, userId: session.userId, reasons: Array.from(reasons) });
+    publishEvent("verification_declined", { sessionId: session.id, userId: session.userId, reasons: Array.from(reasons) });
+    recordIdvFunnel("declined");
   }
   if (result.suspect && decision.approved) {
     idvFalseAcceptCounter.add(1);

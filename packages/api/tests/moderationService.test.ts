@@ -35,7 +35,7 @@ describe("moderation service", () => {
       userId: "user_guarded",
       reporterId: "user_guarded",
       type: ModerationEventType.text,
-      text: "You are an idiot, soften up.",
+      text: "You are an idiot and a loser, what a stupid moron.",
       acknowledged: true
     });
     expect(decision.action).toBe("nudge");

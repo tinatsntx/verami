@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { ExperimentStatus, PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
@@ -12,6 +12,34 @@ const DEFAULT_FLAGS = [
   { name: "whatsapp_concierge_v1", description: "WhatsApp concierge notifications", enabled: false }
 ];
 
+type ExperimentSeed = {
+  key: string;
+  name: string;
+  status: ExperimentStatus;
+  variations: Array<{ name: string; weight: number }>;
+};
+
+const EXPERIMENT_SEEDS: ExperimentSeed[] = [
+  {
+    key: "opening_moves_copy",
+    name: "Opening Moves Copy",
+    status: ExperimentStatus.running,
+    variations: [
+      { name: "control", weight: 0.5 },
+      { name: "miles_first", weight: 0.5 }
+    ]
+  },
+  {
+    key: "call_nudge",
+    name: "Call Timer Nudge",
+    status: ExperimentStatus.draft,
+    variations: [
+      { name: "control", weight: 0.7 },
+      { name: "countdown_banner", weight: 0.3 }
+    ]
+  }
+] as const;
+
 async function main() {
   for (const flag of DEFAULT_FLAGS) {
     const shouldEnable =
@@ -23,6 +51,23 @@ async function main() {
       where: { name: flag.name },
       update: { description: flag.description, enabled: shouldEnable },
       create: { ...flag, enabled: shouldEnable }
+    });
+  }
+
+  for (const experiment of EXPERIMENT_SEEDS) {
+    await prisma.experiment.upsert({
+      where: { key: experiment.key },
+      update: {
+        name: experiment.name,
+        status: experiment.status,
+        variations: experiment.variations
+      },
+      create: {
+        key: experiment.key,
+        name: experiment.name,
+        status: experiment.status,
+        variations: experiment.variations
+      }
     });
   }
 }

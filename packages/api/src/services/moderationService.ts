@@ -5,6 +5,7 @@ import { env } from "../config/env";
 import { adjustRiskScore, getRiskSummary } from "./riskService";
 import { moderationBlockCounter, nudgeAcceptCounter, reportPerThousandCounter } from "../analytics/metrics";
 import { publishEvent } from "../events/eventBus";
+import { recordSafetyKpi } from "../analytics/dashboards";
 
 const TOXIC_WORDS = ["idiot", "stupid", "hate you", "moron", "trash", "loser", "kill you"];
 const SEXUAL_WORDS = ["sext", "nude", "onlyfans", "hookup", "explicit"];
@@ -151,6 +152,7 @@ export async function processModerationEvent(input: ModerationEventInput): Promi
 
   if (input.type === "block") {
     baseScore = Math.max(baseScore, 0.35);
+    recordSafetyKpi("blocks");
   }
 
   const action = determineAction(baseScore, nudges);
@@ -185,6 +187,9 @@ export async function processModerationEvent(input: ModerationEventInput): Promi
 
   if (effectiveAction === "restrict") {
     moderationBlockCounter.add(1, { reason: "content" });
+  }
+  if (effectiveAction !== "allow") {
+    recordSafetyKpi("moderationActions");
   }
 
   if (effectiveAction === "nudge" && input.acknowledged) {

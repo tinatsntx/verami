@@ -66,7 +66,8 @@ const EnvSchema = z.object({
   MODERATION_TOXICITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.7),
   MODERATION_NUDGE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.3),
   RISK_SCORE_WARNING_THRESHOLD: z.coerce.number().min(0).max(1).default(0.6),
-  RISK_SCORE_RESTRICT_THRESHOLD: z.coerce.number().min(0).max(1).default(0.85)
+  RISK_SCORE_RESTRICT_THRESHOLD: z.coerce.number().min(0).max(1).default(0.85),
+  SLO_TARGET: z.coerce.number().min(0.9).max(0.999).default(0.995)
 });
 
 export const env = EnvSchema.parse(process.env);

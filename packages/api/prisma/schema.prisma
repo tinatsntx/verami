@@ -54,6 +54,13 @@ enum VerificationStatus {
   declined
 }
 
+enum ExperimentStatus {
+  draft
+  running
+  paused
+  completed
+}
+
 model User {
   id                    String                 @id @default(cuid())
   email                 String                 @unique
@@ -99,9 +106,11 @@ model FeatureFlag {
 
 model Experiment {
   id          String                 @id @default(cuid())
+  key         String                 @unique
   name        String                 @unique
   description String?
-  variants    Json
+  variations  Json
+  status      ExperimentStatus       @default(draft)
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
   assignments ExperimentAssignment[]
@@ -111,7 +120,7 @@ model ExperimentAssignment {
   id           String   @id @default(cuid())
   userId       String
   experimentId String
-  variant      String
+  variation    String
   assignedAt   DateTime @default(now())
 
   user       User       @relation(fields: [userId], references: [id])

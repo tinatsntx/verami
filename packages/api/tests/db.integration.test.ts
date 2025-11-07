@@ -14,6 +14,11 @@ describe("database migrations", () => {
 
   test("all migrations run without error", async () => {
     const db = newDb();
+    db.public.registerFunction({
+      name: "random",
+      returns: "float",
+      implementation: Math.random
+    });
     const migrationFolders = fs.readdirSync(migrationsDir);
 
     for (const folder of migrationFolders) {

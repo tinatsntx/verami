@@ -1,7 +1,7 @@
-import pino from "pino";
 import { prisma } from "../lib/prisma";
+import { createLogger } from "../lib/logger";
 
-const logger = pino({ name: "verami-notify" });
+const logger = createLogger("verami-notify");
 
 export type NudgeWindow = "12h" | "2h";
 

@@ -2,7 +2,6 @@ import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
-import pino from "pino";
 import healthRouter from "./routes/health";
 import flagsRouter from "./routes/flags";
 import openingMovesRouter from "./routes/openingMoves";
@@ -15,14 +14,19 @@ import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
+import { createLogger } from "./lib/logger";
+import { redactRequestMiddleware } from "./middleware/redact";
+import { sloMiddleware } from "./middleware/slo";
 
-const logger = pino({ name: "verami-api" });
+const logger = createLogger("verami-api");
 
 export function createApp() {
   const app = express();
   app.use(helmet());
   app.use(cors());
   app.use(express.json());
+  app.use(redactRequestMiddleware);
+  app.use(sloMiddleware);
 
   app.use("/health", healthRouter as unknown as express.RequestHandler);
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
@@ -42,8 +46,16 @@ export function createApp() {
 
   app.get("/", (_req, res) => res.redirect("/docs"));
 
-  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-    logger.error(err, "Unhandled error");
+  const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+    logger.error(
+      {
+        err,
+        path: req.path,
+        method: req.method,
+        body: req.redactedBody
+      },
+      "Unhandled error"
+    );
     res.status(500).json({ error: "Internal server error" });
   };
 

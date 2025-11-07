@@ -3,6 +3,8 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { authMiddleware } from "../middleware/auth";
 import { requireFlag } from "../middleware/requireFlag";
+import { publishEvent } from "../events/eventBus";
+import { experimentSDK } from "../experiments/sdk";
 
 const router = Router();
 router.use(authMiddleware, requireFlag("opening_moves_v1"));
@@ -17,7 +19,8 @@ router.get("/opening-moves", async (req, res) => {
     where: { userId: req.user!.sub },
     orderBy: { idx: "asc" }
   });
-  res.json({ data: moves });
+  const variant = await experimentSDK.assign(req.user!.sub, "opening_moves_copy").catch(() => "control");
+  res.json({ data: moves, meta: { variant } });
 });
 
 router.post("/opening-moves", async (req, res) => {
@@ -35,6 +38,11 @@ router.post("/opening-moves", async (req, res) => {
       promptText: parsed.promptText,
       idx
     }
+  });
+  publishEvent("opening_move_saved", {
+    userId: req.user!.sub,
+    openingMoveId: created.id,
+    action: "create"
   });
   res.status(201).json({ data: created });
 });
@@ -55,6 +63,11 @@ router.put("/opening-moves/:id", async (req, res) => {
       promptText: parsed.promptText,
       idx
     }
+  });
+  publishEvent("opening_move_saved", {
+    userId: req.user!.sub,
+    openingMoveId: updated.id,
+    action: "update"
   });
   res.json({ data: updated });
 });

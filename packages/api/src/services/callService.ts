@@ -5,6 +5,8 @@ import { featureFlags } from "../featureFlags/sdk";
 import { env } from "../config/env";
 import { callStartCounter, callDurationHistogram, callDropCounter, turnUsageCounter } from "../analytics/metrics";
 import { publishEvent } from "../events/eventBus";
+import { recordCallMetric } from "../analytics/dashboards";
+import { experimentSDK } from "../experiments/sdk";
 
 type Role = "initiator" | "receiver";
 
@@ -15,6 +17,7 @@ export type CreateCallResult = {
   signalingUrl: string;
   iceServers: IceServer[];
   expiresAt: string;
+  experimentVariant: string;
 };
 
 export type IceServer = {
@@ -139,6 +142,10 @@ export async function createCallSession(args: {
 
   callStartCounter.add(1, { role: "initiator" });
   publishEvent("call.started", { callId: call.id, matchId: args.matchId, initiatorId: args.userId });
+  publishEvent("call_started", { callId: call.id, matchId: args.matchId, initiatorId: args.userId });
+  recordCallMetric("started");
+
+  const experimentVariant = await experimentSDK.assign(args.userId, "call_nudge");
 
   return {
     callId: call.id,
@@ -146,7 +153,8 @@ export async function createCallSession(args: {
     signalingToken: signRtcToken(call.id, args.userId, "initiator"),
     signalingUrl: env.RTC_SIGNALING_URL,
     iceServers: buildIceServers(call.turnUsername, call.turnPassword),
-    expiresAt: turnCredentials.expiresAt.toISOString()
+    expiresAt: turnCredentials.expiresAt.toISOString(),
+    experimentVariant
   };
 }
 
@@ -289,6 +297,8 @@ export async function endCallSession(args: {
   }
 
   publishEvent("call.ended", { callId: args.callId, durationSeconds, reason: args.reason ?? "cancelled" });
+  publishEvent("call_ended", { callId: args.callId, durationSeconds, reason: args.reason ?? "cancelled" });
+  recordCallMetric("ended");
 
   return { status: finalStatus, durationSeconds };
 }
@@ -334,6 +344,8 @@ export async function recordFeedback(args: {
     }
   });
   publishEvent("call.feedback", { callId: args.callId, userId: args.userId, rating: args.rating });
+  publishEvent("call_feedback_submitted", { callId: args.callId, userId: args.userId, rating: args.rating });
+  recordCallMetric("feedback");
 }
 
 export function getCallIceServers(call: { turnUsername: string; turnPassword: string }): IceServer[] {

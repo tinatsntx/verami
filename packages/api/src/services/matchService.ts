@@ -13,6 +13,7 @@ import { publishEvent } from "../events/eventBus";
 import { sendMatchNudge } from "./notificationService";
 import { closeProxySessionsForMatch } from "./proxyService";
 import { ensureUserAllowed } from "./riskService";
+import { recordMatchActivation } from "../analytics/dashboards";
 
 export const MATCH_TTL_MINUTES = 1440; // 24 hours
 const EXTENSION_MINUTES = 720; // 12 hours
@@ -64,6 +65,8 @@ export async function createMatch(payload: {
 
   matchCreatedCounter.add(1);
   publishEvent("match.created", { matchId: match.id, policy: match.policy });
+  publishEvent("match_created", { matchId: match.id, policy: match.policy });
+  recordMatchActivation("created");
   return match;
 }
 
@@ -115,6 +118,8 @@ export async function extendMatch(matchId: string, userId: string): Promise<Matc
 
   matchExtensionCounter.add(1);
   publishEvent("match.extended", { matchId, userId, expiresAt: newExpiry.toISOString() });
+  publishEvent("match_extended", { matchId, userId, expiresAt: newExpiry.toISOString() });
+  recordMatchActivation("extended");
   return updated;
 }
 
@@ -201,6 +206,7 @@ export async function startConversationViaPrompt(args: {
     conversationId: conversation.id,
     userId: args.userId
   });
+  recordMatchActivation("started");
 
   return updated;
 }
@@ -234,6 +240,8 @@ export async function expireDueMatches(reference = new Date()) {
 
     matchExpiredCounter.add(1);
     publishEvent("match.expired", { matchId: match.id });
+    publishEvent("match_expired", { matchId: match.id });
+    recordMatchActivation("expired");
   }
 }
 

@@ -7,11 +7,11 @@ import { defaultQueue } from "./lib/queues";
 import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
 import { enqueueVerificationTtlJob, processVerificationTtlJob } from "./jobs/verificationTtlJob";
 import { enqueueProxySessionJob, processProxySessionJob } from "./jobs/proxySessionJob";
-import pino from "pino";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
+import { createLogger } from "./lib/logger";
 
-const logger = pino({ name: "verami-api" });
+const logger = createLogger("verami-api");
 
 async function bootstrap() {
   await startTelemetry();

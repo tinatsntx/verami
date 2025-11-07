@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { publishEvent } from "../events/eventBus";
+import { recordSafetyKpi } from "../analytics/dashboards";
 import { processModerationEvent } from "./moderationService";
 
 export async function createReport(args: {
@@ -47,6 +48,7 @@ export async function createReport(args: {
     callId: args.callId,
     subjectUserId: args.subjectUserId
   });
+  recordSafetyKpi("reports");
 
   if (args.subjectUserId) {
     await processModerationEvent({

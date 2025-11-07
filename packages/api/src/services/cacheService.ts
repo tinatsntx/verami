@@ -1,7 +1,7 @@
-import pino from "pino";
 import { getRedis } from "../lib/redis";
+import { createLogger } from "../lib/logger";
 
-const logger = pino({ name: "verami-cache" });
+const logger = createLogger("verami-cache");
 
 const feedCacheKey = (userId: string) => `feed:${userId}`;
 
