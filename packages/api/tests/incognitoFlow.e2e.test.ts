@@ -94,6 +94,12 @@ vi.mock("../src/lib/prisma", () => {
         likes.push(record);
         return record;
       }
+    },
+    userBlock: {
+      findFirst: async () => null
+    },
+    riskScore: {
+      findUnique: async () => ({ score: 0 })
     }
   };
   return { prisma };

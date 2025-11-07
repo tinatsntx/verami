@@ -62,7 +62,11 @@ const EnvSchema = z.object({
   IDV_LIVENESS_THRESHOLD: z.coerce.number().default(0.9),
   IDV_MAX_RETRIES: z.coerce.number().default(3),
   IDV_CAPTURE_TTL_HOURS: z.coerce.number().default(72),
-  IDV_FALSE_ACCEPT_GUARD: z.coerce.number().default(0.02)
+  IDV_FALSE_ACCEPT_GUARD: z.coerce.number().default(0.02),
+  MODERATION_TOXICITY_THRESHOLD: z.coerce.number().min(0).max(1).default(0.7),
+  MODERATION_NUDGE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.3),
+  RISK_SCORE_WARNING_THRESHOLD: z.coerce.number().min(0).max(1).default(0.6),
+  RISK_SCORE_RESTRICT_THRESHOLD: z.coerce.number().min(0).max(1).default(0.85)
 });
 
 export const env = EnvSchema.parse(process.env);

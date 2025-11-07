@@ -606,3 +606,154 @@ components:
             properties:
               id:
                 type: string
+
+  /moderation/events:
+    post:
+      summary: Submit content to AI moderation guardrails
+      operationId: createModerationEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModerationEventRequest"
+      responses:
+        "201":
+          description: Moderation decision
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ModerationDecision"
+  /moderation/block:
+    post:
+      summary: Block another user
+      operationId: blockUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockRequest"
+      responses:
+        "201":
+          description: Block created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      blockedId:
+                        type: string
+  /moderation/block/{targetUserId}:
+    delete:
+      summary: Remove an existing block
+      operationId: unblockUser
+      parameters:
+        - name: targetUserId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Block removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      blockedId:
+                        type: string
+  /risk/{userId}:
+    get:
+      summary: Fetch risk score for the authenticated user
+      operationId: getRiskSummary
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Risk summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/RiskSummary"
+
+      ModerationEventRequest:
+        type: object
+        properties:
+          userId:
+            type: string
+          type:
+            type: string
+            enum: [text, image, report, block, velocity]
+          text:
+            type: string
+          imageLabels:
+            type: array
+            items:
+              type: string
+          contentRef:
+            type: string
+          acknowledged:
+            type: boolean
+          manualScore:
+            type: number
+            minimum: 0
+            maximum: 1
+      ModerationDecision:
+        type: object
+        properties:
+          action:
+            type: string
+            enum: [allow, nudge, throttle, restrict]
+          score:
+            type: number
+            format: float
+          riskScore:
+            type: number
+            format: float
+          riskStatus:
+            type: string
+            enum: [ok, warn, restricted]
+          nudges:
+            type: array
+            items:
+              type: string
+          flags:
+            type: array
+            items:
+              type: string
+      RiskSummary:
+        type: object
+        properties:
+          score:
+            type: number
+            format: float
+          status:
+            type: string
+            enum: [ok, warn, restricted]
+      BlockRequest:
+        type: object
+        required:
+          - targetUserId
+        properties:
+          targetUserId:
+            type: string
+          reason:
+            type: string

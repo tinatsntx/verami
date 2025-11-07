@@ -4,6 +4,9 @@ import { featureFlags } from "../featureFlags/sdk";
 import { incognitoRevealCounter, incognitoToggleCounter } from "../analytics/metrics";
 import { publishEvent } from "../events/eventBus";
 import { invalidateFeedCacheForUser } from "./cacheService";
+import { env } from "../config/env";
+import { isPairBlocked } from "./blockService";
+import { ensureUserAllowed } from "./riskService";
 
 const userVisibilityInclude = {
   likesReceived: {
@@ -51,6 +54,19 @@ function buildVisibilityWhere(viewerId: string): Prisma.UserWhereInput[] {
     { likesSent: { some: { toUserId: viewerId } } },
     { likesReceived: { some: { curated: true, fromUserId: viewerId } } }
   ];
+}
+
+function blockGuard(viewerId: string): Prisma.UserWhereInput {
+  return {
+    blocksReceived: { none: { blockerId: viewerId } },
+    blocksInitiated: { none: { blockedId: viewerId } }
+  };
+}
+
+function riskGuard(): Prisma.UserWhereInput {
+  return {
+    OR: [{ riskScore: null }, { riskScore: { score: { lt: env.RISK_SCORE_RESTRICT_THRESHOLD } } }]
+  };
 }
 
 function resolveVisibility(
@@ -120,7 +136,8 @@ export async function listFeedProfiles(
 
   const where: Prisma.UserWhereInput = {
     id: { not: viewerId },
-    OR: buildVisibilityWhere(viewerId)
+    OR: buildVisibilityWhere(viewerId),
+    AND: [blockGuard(viewerId), riskGuard()]
   };
 
   const records = await prisma.user.findMany({
@@ -144,7 +161,7 @@ export async function searchProfiles(
   const where: Prisma.UserWhereInput = {
     id: { not: viewerId },
     OR: buildVisibilityWhere(viewerId),
-    ...(searchWhere ? { AND: [searchWhere] } : {})
+    AND: [blockGuard(viewerId), riskGuard(), ...(searchWhere ? [searchWhere] : [])]
   };
 
   const records = await prisma.user.findMany({
@@ -164,7 +181,8 @@ export async function listMutualProfiles(viewerId: string): Promise<ProfileView[
     id: { not: viewerId },
     likesReceived: { some: { fromUserId: viewerId } },
     likesSent: { some: { toUserId: viewerId } },
-    OR: buildVisibilityWhere(viewerId)
+    OR: buildVisibilityWhere(viewerId),
+    AND: [blockGuard(viewerId), riskGuard()]
   };
 
   const records = await prisma.user.findMany({
@@ -224,6 +242,10 @@ export async function sendLike(
   toUserId: string,
   options: { curated?: boolean } = {}
 ): Promise<LikeResult> {
+  await ensureUserAllowed(fromUserId);
+  if (await isPairBlocked(fromUserId, toUserId)) {
+    throw new Error("Unable to interact with a blocked profile");
+  }
   const curated = Boolean(options.curated);
   const record = await prisma.userLike.upsert({
     where: {

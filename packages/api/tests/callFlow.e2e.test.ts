@@ -75,6 +75,17 @@ vi.mock("../src/lib/prisma", () => {
   return { prisma };
 });
 
+vi.mock("../src/services/moderationService", () => ({
+  processModerationEvent: vi.fn().mockResolvedValue({
+    action: "allow",
+    score: 0,
+    riskScore: 0,
+    riskStatus: "ok",
+    nudges: [],
+    flags: []
+  })
+}));
+
 import { createCallSession, recordSignal, endCallSession, recordFeedback } from "../src/services/callService";
 import { createReport } from "../src/services/reportService";
 import { featureFlags } from "../src/featureFlags/sdk";

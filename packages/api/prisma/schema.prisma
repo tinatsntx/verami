@@ -81,6 +81,10 @@ model User {
   callSignals           CallSignal[]           @relation("signal_sender")
   verificationSessions  VerificationSession[]
   consents              Consent[]
+  moderationEvents      ModerationEvent[]
+  riskScore             RiskScore?
+  blocksInitiated       UserBlock[]            @relation("blocksInitiated")
+  blocksReceived        UserBlock[]            @relation("blocksReceived")
 }
 
 model FeatureFlag {
@@ -312,6 +316,14 @@ enum ProxyStatus {
   closed
 }
 
+enum ModerationEventType {
+  text
+  image
+  report
+  block
+  velocity
+}
+
 model ProxySession {
   id              String      @id @default(cuid())
   matchId         String
@@ -331,4 +343,41 @@ model ProxySession {
 
   @@index([matchId, status])
   @@index([expiresAt])
+}
+
+model ModerationEvent {
+  id         String               @id @default(cuid())
+  userId     String
+  type       ModerationEventType
+  contentRef String?
+  score      Float
+  action     String
+  metadata   Json?
+  createdAt  DateTime             @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+model RiskScore {
+  userId    String   @id
+  score     Float    @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model UserBlock {
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("blocksInitiated", fields: [blockerId], references: [id])
+  blocked User @relation("blocksReceived", fields: [blockedId], references: [id])
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }

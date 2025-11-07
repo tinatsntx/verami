@@ -7,6 +7,7 @@ import { PromptAnswerSheet } from "./src/screens/PromptAnswerSheet";
 import { VoiceCallPanel } from "./src/screens/VoiceCallPanel";
 import { VerificationFlow } from "./src/screens/VerificationFlow";
 import { ProxySessionPanel } from "./src/screens/ProxySessionPanel";
+import { ModerationPanel } from "./src/screens/ModerationPanel";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 
 type FlagResponse = {
@@ -133,6 +134,8 @@ export default function App() {
             <Text style={styles.copy}>No profiles yet. Try toggling incognito or sending a like.</Text>
           )}
         </View>
+
+        <ModerationPanel />
 
         <VoiceCallPanel matchId={matchId} />
 

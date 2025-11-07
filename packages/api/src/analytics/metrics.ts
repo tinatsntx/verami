@@ -77,3 +77,19 @@ export const proxySmsCounter = meter.createCounter("proxy.sms.count", {
 export const proxyVoiceCounter = meter.createCounter("proxy.voice.count", {
   description: "Voice relays via proxy numbers"
 });
+
+export const moderationBlockCounter = meter.createCounter("moderation.block.rate", {
+  description: "Count of users auto-throttled or blocked by guardrails"
+});
+
+export const reportPerThousandCounter = meter.createCounter("report.per_1k", {
+  description: "Reports filed per thousand users"
+});
+
+export const nudgeAcceptCounter = meter.createCounter("nudge.accept.rate", {
+  description: "Number of guardrail nudges acknowledged by users"
+});
+
+export const riskScoreHistogram = meter.createHistogram("risk.score.avg", {
+  description: "Distribution of risk scores assigned to users"
+});

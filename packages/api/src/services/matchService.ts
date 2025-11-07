@@ -12,6 +12,7 @@ import {
 import { publishEvent } from "../events/eventBus";
 import { sendMatchNudge } from "./notificationService";
 import { closeProxySessionsForMatch } from "./proxyService";
+import { ensureUserAllowed } from "./riskService";
 
 export const MATCH_TTL_MINUTES = 1440; // 24 hours
 const EXTENSION_MINUTES = 720; // 12 hours
@@ -43,6 +44,8 @@ export async function createMatch(payload: {
   policy: MatchPolicy;
   expiresAt?: Date;
 }): Promise<MatchWithRelations> {
+  await ensureUserAllowed(payload.userAId);
+  await ensureUserAllowed(payload.userBId);
   const expiresAt = payload.expiresAt ?? new Date(Date.now() + MATCH_TTL_MINUTES * 60 * 1000);
 
   const match = await prisma.match.create({
@@ -81,6 +84,7 @@ export async function getMatch(matchId: string, viewerId: string): Promise<Match
 }
 
 export async function extendMatch(matchId: string, userId: string): Promise<MatchWithRelations> {
+  await ensureUserAllowed(userId);
   const match = await prisma.match.findUnique({
     where: { id: matchId }
   });
@@ -119,6 +123,7 @@ export async function startConversationViaPrompt(args: {
   userId: string;
   promptId?: string;
 }): Promise<MatchWithRelations> {
+  await ensureUserAllowed(args.userId);
   const conversation = await prisma.conversation.findUnique({
     where: { id: args.conversationId },
     include: CONVERSATION_WITH_MATCH_INCLUDE

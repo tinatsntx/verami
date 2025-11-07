@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { publishEvent } from "../events/eventBus";
+import { processModerationEvent } from "./moderationService";
 
 export async function createReport(args: {
   reporterId: string;
@@ -46,6 +47,16 @@ export async function createReport(args: {
     callId: args.callId,
     subjectUserId: args.subjectUserId
   });
+
+  if (args.subjectUserId) {
+    await processModerationEvent({
+      userId: args.subjectUserId,
+      reporterId: args.reporterId,
+      type: "report",
+      text: args.reason,
+      contentRef: args.callId
+    });
+  }
 
   return record;
 }
