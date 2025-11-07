@@ -22,6 +22,22 @@ export const firstMessageWithin24hCounter = meter.createCounter("match.first_mes
   description: "Matches where the first message was sent within 24h"
 });
 
+export const callStartCounter = meter.createCounter("call.start.counter", {
+  description: "Number of RTC calls initiated"
+});
+
+export const callDurationHistogram = meter.createHistogram("call.duration.seconds", {
+  description: "Histogram of completed call durations in seconds"
+});
+
+export const callDropCounter = meter.createCounter("call.drop.rate", {
+  description: "Count of calls that ended unexpectedly or were cancelled"
+});
+
+export const turnUsageCounter = meter.createCounter("turn.usage.rate", {
+  description: "Number of sessions that required TURN relay"
+});
+
 export const incognitoToggleCounter = meter.createCounter("incognito.toggle.count", {
   description: "Number of times users toggle incognito mode"
 });

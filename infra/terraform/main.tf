@@ -32,8 +32,17 @@ module "redis" {
 }
 
 module "coturn" {
-  source          = "./modules/coturn"
-  public_subnets  = module.network.public_subnet_ids
-  turn_secret     = var.turn_secret
-  allowed_ips     = var.turn_allowed_ips
+  source = "./modules/coturn"
+
+  public_subnets = length(var.public_subnets) > 0 ? var.public_subnets : module.network.public_subnet_ids
+  turn_secret    = var.turn_secret
+  allowed_ips    = var.turn_allowed_ips
+}
+
+output "turn" {
+  value = {
+    uri   = module.coturn.turn_uri
+    admin = module.coturn.turn_admin_credentials.username
+  }
+  sensitive = true
 }

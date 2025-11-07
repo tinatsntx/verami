@@ -258,6 +258,118 @@ paths:
               application/json:
                 schema:
                   $ref: "#/components/schemas/LikeResponse"
+    /voice/calls:
+      post:
+        summary: Create a WebRTC call session
+        operationId: createVoiceCall
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallCreateRequest"
+        responses:
+          "201":
+            description: Call session created
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/CallSessionResponse"
+    /voice/calls/{id}/token:
+      post:
+        summary: Issue a signaling token for a participant
+        operationId: issueVoiceCallToken
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: string
+        responses:
+          "200":
+            description: Token issued
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/CallTokenResponse"
+    /voice/calls/{id}/signals:
+      post:
+        summary: Record a signaling message (offer/answer/candidate)
+        operationId: recordVoiceSignal
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: string
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallSignalRequest"
+        responses:
+          "202":
+            description: Accepted
+    /voice/calls/{id}/end:
+      post:
+        summary: End a call session
+        operationId: endVoiceCall
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: string
+        requestBody:
+          required: false
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallEndRequest"
+        responses:
+          "200":
+            description: Call ended
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/CallEndResponse"
+    /voice/calls/{id}/feedback:
+      post:
+        summary: Submit post-call feedback
+        operationId: submitVoiceCallFeedback
+        parameters:
+          - name: id
+            in: path
+            required: true
+            schema:
+              type: string
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallFeedbackRequest"
+        responses:
+          "201":
+            description: Feedback recorded
+    /reports:
+      post:
+        summary: File a safety report (optionally tied to a call)
+        operationId: createReport
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportRequest"
+        responses:
+          "201":
+            description: Report stored
+            content:
+              application/json:
+                schema:
+                  $ref: "#/components/schemas/ReportResponse"
 components:
   schemas:
     OpeningMoveList:
@@ -374,3 +486,123 @@ components:
               createdAt:
                 type: string
                 format: date-time
+      CallCreateRequest:
+        type: object
+        required:
+          - matchId
+        properties:
+          matchId:
+            type: string
+          offer:
+            type: object
+            properties:
+              sdp:
+                type: string
+              type:
+                type: string
+              candidateType:
+                type: string
+      CallSessionResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              callId:
+                type: string
+              peerUserId:
+                type: string
+              signalingToken:
+                type: string
+              signalingUrl:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
+              iceServers:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IceServer"
+      IceServer:
+        type: object
+        properties:
+          urls:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+          username:
+            type: string
+          credential:
+            type: string
+      CallTokenResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              token:
+                type: string
+              signalingUrl:
+                type: string
+              iceServers:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IceServer"
+      CallSignalRequest:
+        type: object
+        required:
+          - type
+          - payload
+        properties:
+          type:
+            type: string
+            enum: [offer, answer, candidate]
+          payload:
+            type: object
+      CallEndRequest:
+        type: object
+        properties:
+          reason:
+            type: string
+      CallEndResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              status:
+                type: string
+              durationSeconds:
+                type: integer
+      CallFeedbackRequest:
+        type: object
+        required:
+          - rating
+        properties:
+          rating:
+            type: integer
+          notes:
+            type: string
+      ReportRequest:
+        type: object
+        required:
+          - reason
+        properties:
+          subjectUserId:
+            type: string
+          callId:
+            type: string
+          reason:
+            type: string
+          notes:
+            type: string
+      ReportResponse:
+        type: object
+        properties:
+          data:
+            type: object
+            properties:
+              id:
+                type: string

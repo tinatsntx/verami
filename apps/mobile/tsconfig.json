@@ -2,8 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react",
-    "types": ["react", "react-native"],
-    "strict": true
+    "types": ["node", "react", "react-native", "react-native-webrtc"],
+    "strict": true,
+    "skipLibCheck": true
   },
   "include": ["App.tsx", "src/**/*"],
   "exclude": ["node_modules", "dist"]

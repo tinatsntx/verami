@@ -14,3 +14,11 @@ variable "allowed_ips" {
 output "turn_uri" {
   value = "turn:coturn.verami.example:3478"
 }
+
+output "turn_admin_credentials" {
+  value     = {
+    username = "verami"
+    password = var.turn_secret
+  }
+  sensitive = true
+}

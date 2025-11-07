@@ -67,9 +67,37 @@ This repository is organised as an npm workspace with three applications and two
 
 - **packages/api** - Express + Prisma monolith hosting `/health`, `/flags`, Swagger UI, feature flag SDK, BullMQ bootstrap, JWT auth, and OpenTelemetry wiring.
 - **packages/idv** - Shell service for AI-only identity verification workflows.
-- **packages/rtc** - Signaling placeholder for WebRTC voice/video.
+- **packages/rtc** - Dedicated WebSocket signaling service for WebRTC voice/video (token-verified, TURN-aware).
 - **apps/mobile** - Expo-managed React Native app demonstrating feature flag consumption.
 - **infra/terraform** - Terraform stubs for VPC, Postgres, Redis, Coturn.
 - **Sprint 1 additions** - Opening moves prompts, match timers, extension workflow, policy enforcement, and expiry job with push nudges all live behind `opening_moves_v1`.
 
 All new functionality is gated by DB-backed feature flags; default values are seeded (all `false`). Telemetry exports through OTLP, and CI (GitHub Actions) enforces lint/type/test before merge.
+
+## Sprint 3 - Voice/Video signaling
+
+```
+      +-------------------+          +-------------------------+
+      |  Mobile client    |<--WSS--> |  packages/rtc (ws/ws)   |
+      |  (Expo / RN)      |          |  Token-verified channel |
+      +-------------------+          +------------+------------+
+                   | REST (Bearer)                |
+                   v                              |
+          +-------------------+                   |
+          | packages/api      |<------------------+
+          | /voice/calls,     |    Publish events + metrics
+          | /reports          |
+          +-------------------+
+                   |
+                   v
+          +-------------------+
+          | PostgreSQL (call  |
+          | sessions, signals |
+          | feedback, reports)|
+          +-------------------+
+```
+
+- The API issues short-lived signaling + TURN credentials from `/voice/calls` (feature-flagged by `webrtc_calls_v1`).
+- The RTC service verifies HMAC tokens (`RTC_SIGNALING_SECRET`) before relaying messages between participants.
+- Coturn credentials use the same static secret/TTL; Terraform outputs admin credentials to rotate secrets.
+- Safety hooks (`/reports`, post-call feedback) persist alongside metrics (`call.start.counter`, `call.duration.seconds`, `call.drop.rate`, `turn.usage.rate`) for observability.

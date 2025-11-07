@@ -6,7 +6,11 @@ type EventName =
   | "match.extended"
   | "convo.started"
   | "like.sent"
-  | "incognito.toggled";
+  | "incognito.toggled"
+  | "call.started"
+  | "call.ended"
+  | "call.feedback"
+  | "report.filed";
 
 const logger = pino({ name: "verami-events" });
 

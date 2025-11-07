@@ -15,7 +15,8 @@ const DEFAULT_FLAGS = [
 async function main() {
   for (const flag of DEFAULT_FLAGS) {
     const shouldEnable =
-      process.env.NODE_ENV !== "production" && ["opening_moves_v1", "incognito_mode_v1"].includes(flag.name)
+      process.env.NODE_ENV !== "production" &&
+      ["opening_moves_v1", "incognito_mode_v1", "webrtc_calls_v1"].includes(flag.name)
         ? true
         : flag.enabled;
     await prisma.featureFlag.upsert({

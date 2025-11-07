@@ -33,22 +33,44 @@ enum ConversationState {
   expired
 }
 
+enum CallStatus {
+  pending
+  ringing
+  active
+  completed
+  cancelled
+  failed
+}
+
+enum CallSignalType {
+  offer
+  answer
+  candidate
+}
+
 model User {
-  id            String          @id @default(cuid())
-  email         String          @unique
-  displayName   String?
-  gender        Gender          @default(unspecified)
-  incognito     Boolean         @default(false)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  experiments   ExperimentAssignment[]
-  auditLogs     AuditLog[]
-  openingMoves  OpeningMove[]
-  matchesA      Match[]         @relation("match_user_a")
-  matchesB      Match[]         @relation("match_user_b")
-  matchExtensions Match[]       @relation("match_extended_by")
-  likesSent     UserLike[]      @relation("likes_sent")
-  likesReceived UserLike[]      @relation("likes_received")
+  id                    String                 @id @default(cuid())
+  email                 String                 @unique
+  displayName           String?
+  gender                Gender                 @default(unspecified)
+  incognito             Boolean                @default(false)
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  experiments           ExperimentAssignment[]
+  auditLogs             AuditLog[]
+  openingMoves          OpeningMove[]
+  matchesA              Match[]                @relation("match_user_a")
+  matchesB              Match[]                @relation("match_user_b")
+  matchExtensions       Match[]                @relation("match_extended_by")
+  likesSent             UserLike[]             @relation("likes_sent")
+  likesReceived         UserLike[]             @relation("likes_received")
+  callSessionsInitiated CallSession[]          @relation("call_initiator")
+  callSessionsReceived  CallSession[]          @relation("call_receiver")
+  callParticipants      CallParticipant[]
+  callFeedback          CallFeedback[]
+  reportsAuthored       Report[]               @relation("reporter")
+  reportsAgainst        Report[]               @relation("subject")
+  callSignals           CallSignal[]           @relation("signal_sender")
 }
 
 model FeatureFlag {
@@ -62,21 +84,21 @@ model FeatureFlag {
 }
 
 model Experiment {
-  id          String   @id @default(cuid())
-  name        String   @unique
+  id          String                 @id @default(cuid())
+  name        String                 @unique
   description String?
   variants    Json
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
   assignments ExperimentAssignment[]
 }
 
 model ExperimentAssignment {
-  id           String     @id @default(cuid())
+  id           String   @id @default(cuid())
   userId       String
   experimentId String
   variant      String
-  assignedAt   DateTime   @default(now())
+  assignedAt   DateTime @default(now())
 
   user       User       @relation(fields: [userId], references: [id])
   experiment Experiment @relation(fields: [experimentId], references: [id])
@@ -102,21 +124,21 @@ model OpeningMove {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @default(now()) @updatedAt
 
-  user   User   @relation(fields: [userId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
   matches Match[] @relation("match_started_via_prompt")
 
   @@unique([userId, idx])
 }
 
 model Match {
-  id                String      @id @default(cuid())
-  userAId           String
-  userBId           String
-  createdAt         DateTime    @default(now())
-  expiresAt         DateTime
-  extendedById      String?
-  policy            MatchPolicy
-  status            MatchStatus @default(pending)
+  id                 String      @id @default(cuid())
+  userAId            String
+  userBId            String
+  createdAt          DateTime    @default(now())
+  expiresAt          DateTime
+  extendedById       String?
+  policy             MatchPolicy
+  status             MatchStatus @default(pending)
   startedViaPromptId String?
 
   userA            User          @relation("match_user_a", fields: [userAId], references: [id])
@@ -124,30 +146,118 @@ model Match {
   extendedBy       User?         @relation("match_extended_by", fields: [extendedById], references: [id])
   startedViaPrompt OpeningMove?  @relation("match_started_via_prompt", fields: [startedViaPromptId], references: [id])
   conversation     Conversation?
+  callSessions     CallSession[]
 
   @@index([expiresAt])
   @@index([status])
 }
 
 model Conversation {
-  id             String             @id @default(cuid())
-  matchId        String             @unique
-  createdAt      DateTime           @default(now())
+  id             String            @id @default(cuid())
+  matchId        String            @unique
+  createdAt      DateTime          @default(now())
   firstMessageAt DateTime?
-  state          ConversationState  @default(awaiting_first_message)
+  state          ConversationState @default(awaiting_first_message)
 
   match Match @relation(fields: [matchId], references: [id])
 }
 
 model UserLike {
-  id          String   @id @default(cuid())
-  fromUserId  String
-  toUserId    String
-  curated     Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  curated    Boolean  @default(false)
+  createdAt  DateTime @default(now())
 
   fromUser User @relation("likes_sent", fields: [fromUserId], references: [id], onDelete: Cascade)
   toUser   User @relation("likes_received", fields: [toUserId], references: [id], onDelete: Cascade)
 
   @@unique([fromUserId, toUserId])
+}
+
+model CallSession {
+  id              String     @id @default(cuid())
+  matchId         String
+  initiatorId     String
+  receiverId      String
+  status          CallStatus @default(pending)
+  signalingKey    String     @unique
+  turnUsername    String
+  turnPassword    String
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  startedAt       DateTime?
+  endedAt         DateTime?
+  endReason       String?
+  durationSeconds Int?
+
+  match        Match             @relation(fields: [matchId], references: [id])
+  initiator    User              @relation("call_initiator", fields: [initiatorId], references: [id])
+  receiver     User              @relation("call_receiver", fields: [receiverId], references: [id])
+  participants CallParticipant[]
+  signals      CallSignal[]
+  feedback     CallFeedback[]
+  reports      Report[]
+
+  @@index([matchId])
+  @@index([status])
+}
+
+model CallParticipant {
+  id       String    @id @default(cuid())
+  callId   String
+  userId   String
+  role     String
+  joinedAt DateTime?
+  leftAt   DateTime?
+
+  call CallSession @relation(fields: [callId], references: [id])
+  user User        @relation(fields: [userId], references: [id])
+
+  @@index([callId, userId])
+}
+
+model CallSignal {
+  id        String         @id @default(cuid())
+  callId    String
+  senderId  String
+  type      CallSignalType
+  payload   Json
+  createdAt DateTime       @default(now())
+
+  call   CallSession @relation(fields: [callId], references: [id])
+  sender User        @relation("signal_sender", fields: [senderId], references: [id])
+
+  @@index([callId])
+}
+
+model CallFeedback {
+  id        String   @id @default(cuid())
+  callId    String
+  userId    String
+  rating    Int
+  notes     String?
+  createdAt DateTime @default(now())
+
+  call CallSession @relation(fields: [callId], references: [id])
+  user User        @relation(fields: [userId], references: [id])
+
+  @@unique([callId, userId])
+  @@index([callId, userId])
+}
+
+model Report {
+  id            String   @id @default(cuid())
+  reporterId    String
+  subjectUserId String?
+  callId        String?
+  reason        String
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  reporter User         @relation("reporter", fields: [reporterId], references: [id])
+  subject  User?        @relation("subject", fields: [subjectUserId], references: [id])
+  call     CallSession? @relation(fields: [callId], references: [id])
+
+  @@index([callId])
 }

@@ -149,7 +149,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - GitHub Actions workflow (.github/workflows/ci.yml) runs npm ci, typecheck, lint, backend API tests, installs Playwright browsers, and executes the Playwright E2E suite on pushes and pull requests targeting main, master, or develop.
 - Helmet automatically enables HTTP security headers when NODE_ENV=production; development builds remain unchanged.
 - CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
-- CSRF is disabled by default for local development and automated testsset ENABLE_CSRF=true in your environment to exercise the flow locally.
+- CSRF is disabled by default for local development and automated tests; set ENABLE_CSRF=true in your environment to exercise the flow locally.
 - In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
 
 ## Lifestyle feature flag
@@ -167,6 +167,18 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - Mobile client ships a settings toggle and banner reminding members that liking someone reveals their profile.
 - Seeding:
   - `npm run seed:candidates` (dev-only; guarded by NODE_ENV !== 'production' and SEED_CANDIDATES=true)
+
+## WebRTC voice/video (Sprint 3)
+- Feature flag `webrtc_calls_v1` (auto-enabled for dev/staging) gates the new `/voice/calls` API: create sessions, exchange ephemeral signaling tokens, end calls, submit feedback, and file reports.
+- TURN/STUN configuration lives in `.env` (`STUN_URIS`, `TURN_URIS`, `TURN_STATIC_SECRET`, `RTC_SIGNALING_SECRET`, `RTC_SIGNALING_URL`). Local defaults point to `coturn` running on localhost.
+- Run the dedicated signaling service alongside the API:
+  ```bash
+  # health endpoint on http://localhost:4200/health
+  npm run dev --workspace packages/rtc
+  ```
+- Coturn Terraform module now emits the TURN URI + admin credentials. Rotate `turn_secret` to invalidate long-term credentials.
+- Metrics: `call.start.counter`, `call.duration.seconds`, `call.drop.rate`, and `turn.usage.rate` feed into OTEL.
+- Mobile UI includes a pre-call sheet, in-call HUD (duration, rapid end, report), and post-call feedback tied to `/voice/calls/:id/feedback` and `/reports`.
 
 ## CORS & CSRF
 - Set `FRONTEND_ORIGIN=https://<your-static-site>.onrender.com` so the backend accepts browser requests from the static domain.

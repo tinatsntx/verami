@@ -19,7 +19,30 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value === "1" || value === "true")
     .or(z.boolean())
-    .default(true)
+    .default(true),
+  STUN_URIS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? "stun:stun.l.google.com:19302")
+        .split(",")
+        .map((uri) => uri.trim())
+        .filter(Boolean)
+    ),
+  TURN_URIS: z
+    .string()
+    .optional()
+    .transform((value) =>
+      (value ?? "turn:localhost:3478?transport=udp")
+        .split(",")
+        .map((uri) => uri.trim())
+        .filter(Boolean)
+    ),
+  TURN_STATIC_SECRET: z.string().default("dev-turn-secret"),
+  TURN_CREDENTIAL_TTL: z.coerce.number().default(3600),
+  RTC_SIGNALING_SECRET: z.string().default("rtc-signaling-secret"),
+  RTC_SIGNALING_URL: z.string().url().default("ws://localhost:4200/signaling"),
+  MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600)
 });
 
 export const env = EnvSchema.parse(process.env);

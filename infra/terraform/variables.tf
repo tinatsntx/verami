@@ -32,3 +32,9 @@ variable "turn_allowed_ips" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "public_subnets" {
+  description = "Explicit list of public subnet IDs (optional override)"
+  type        = list(string)
+  default     = []
+}

@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { OpeningMovesEditor } from "./src/screens/OpeningMovesEditor";
 import { MatchDetail } from "./src/screens/MatchDetail";
 import { PromptAnswerSheet } from "./src/screens/PromptAnswerSheet";
+import { VoiceCallPanel } from "./src/screens/VoiceCallPanel";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 
 type FlagResponse = {
@@ -130,6 +131,8 @@ export default function App() {
             <Text style={styles.copy}>No profiles yet. Try toggling incognito or sending a like.</Text>
           )}
         </View>
+
+        <VoiceCallPanel matchId={matchId} />
 
         <OpeningMovesEditor />
 
