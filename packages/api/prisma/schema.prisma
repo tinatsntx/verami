@@ -48,12 +48,19 @@ enum CallSignalType {
   candidate
 }
 
+enum VerificationStatus {
+  pending
+  approved
+  declined
+}
+
 model User {
   id                    String                 @id @default(cuid())
   email                 String                 @unique
   displayName           String?
   gender                Gender                 @default(unspecified)
   incognito             Boolean                @default(false)
+  verifiedAt            DateTime?
   createdAt             DateTime               @default(now())
   updatedAt             DateTime               @updatedAt
   experiments           ExperimentAssignment[]
@@ -71,6 +78,8 @@ model User {
   reportsAuthored       Report[]               @relation("reporter")
   reportsAgainst        Report[]               @relation("subject")
   callSignals           CallSignal[]           @relation("signal_sender")
+  verificationSessions  VerificationSession[]
+  consents              Consent[]
 }
 
 model FeatureFlag {
@@ -260,4 +269,38 @@ model Report {
   call     CallSession? @relation(fields: [callId], references: [id])
 
   @@index([callId])
+}
+
+model Consent {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String
+  textVersion String
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  verificationSessions VerificationSession[]
+
+  @@index([userId, type])
+}
+
+model VerificationSession {
+  id           String             @id @default(cuid())
+  userId       String
+  status       VerificationStatus @default(pending)
+  regionCode   String?
+  attempt      Int                @default(1)
+  scores       Json?
+  reasons      Json?
+  rawCaptures  Json?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  ttlExpiresAt DateTime
+  consentId    String?
+
+  user    User    @relation(fields: [userId], references: [id])
+  consent Consent? @relation(fields: [consentId], references: [id])
+
+  @@index([userId, status])
+  @@index([ttlExpiresAt])
 }

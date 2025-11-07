@@ -42,7 +42,23 @@ const EnvSchema = z.object({
   TURN_CREDENTIAL_TTL: z.coerce.number().default(3600),
   RTC_SIGNALING_SECRET: z.string().default("rtc-signaling-secret"),
   RTC_SIGNALING_URL: z.string().url().default("ws://localhost:4200/signaling"),
-  MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600)
+  MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600),
+  AI_ONLY_IDV_ALLOWED_REGIONS: z
+    .string()
+    .optional()
+    .transform((value) => (value ?? "US,CA"))
+    .transform((value) => value.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean)),
+  IDV_HUMAN_REVIEW_LOCALES: z
+    .string()
+    .optional()
+    .transform((value) => value ?? "")
+    .transform((value) => value.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean)),
+  IDV_DOC_THRESHOLD: z.coerce.number().default(0.92),
+  IDV_FACE_THRESHOLD: z.coerce.number().default(0.85),
+  IDV_LIVENESS_THRESHOLD: z.coerce.number().default(0.9),
+  IDV_MAX_RETRIES: z.coerce.number().default(3),
+  IDV_CAPTURE_TTL_HOURS: z.coerce.number().default(72),
+  IDV_FALSE_ACCEPT_GUARD: z.coerce.number().default(0.02)
 });
 
 export const env = EnvSchema.parse(process.env);

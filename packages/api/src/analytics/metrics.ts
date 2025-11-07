@@ -45,3 +45,19 @@ export const incognitoToggleCounter = meter.createCounter("incognito.toggle.coun
 export const incognitoRevealCounter = meter.createCounter("incognito.reveal.count", {
   description: "Incognito profiles revealed due to likes or curation"
 });
+
+export const idvApproveCounter = meter.createCounter("idv.approve.rate", {
+  description: "Approved AI-only verifications"
+});
+
+export const idvDeclineCounter = meter.createCounter("idv.decline.rate", {
+  description: "Declined AI-only verifications"
+});
+
+export const idvRetryCounter = meter.createCounter("idv.retry.rate", {
+  description: "Verification retries issued"
+});
+
+export const idvFalseAcceptCounter = meter.createCounter("idv.false_accept_suspect.counter", {
+  description: "Suspect false accepts flagged by heuristics"
+});

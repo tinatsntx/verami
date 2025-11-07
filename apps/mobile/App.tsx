@@ -5,6 +5,7 @@ import { OpeningMovesEditor } from "./src/screens/OpeningMovesEditor";
 import { MatchDetail } from "./src/screens/MatchDetail";
 import { PromptAnswerSheet } from "./src/screens/PromptAnswerSheet";
 import { VoiceCallPanel } from "./src/screens/VoiceCallPanel";
+import { VerificationFlow } from "./src/screens/VerificationFlow";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 
 type FlagResponse = {
@@ -133,6 +134,8 @@ export default function App() {
         </View>
 
         <VoiceCallPanel matchId={matchId} />
+
+        <VerificationFlow />
 
         <OpeningMovesEditor />
 

@@ -10,7 +10,10 @@ type EventName =
   | "call.started"
   | "call.ended"
   | "call.feedback"
-  | "report.filed";
+  | "report.filed"
+  | "idv.approved"
+  | "idv.declined"
+  | "idv.retry";
 
 const logger = pino({ name: "verami-events" });
 

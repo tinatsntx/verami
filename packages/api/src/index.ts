@@ -5,6 +5,7 @@ import { prisma } from "./lib/prisma";
 import { getRedis } from "./lib/redis";
 import { defaultQueue } from "./lib/queues";
 import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
+import { enqueueVerificationTtlJob, processVerificationTtlJob } from "./jobs/verificationTtlJob";
 import pino from "pino";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
@@ -18,11 +19,13 @@ async function bootstrap() {
   await redisClient.connect();
   await defaultQueue.waitUntilReady();
   await enqueueExpiryJob(defaultQueue);
+  await enqueueVerificationTtlJob(defaultQueue);
 
   const worker = new Worker(
     defaultQueue.name,
     async (job) => {
       await processExpiryJob(job.name);
+      await processVerificationTtlJob(job.name);
     },
     {
       connection: new Redis(env.REDIS_URL)
