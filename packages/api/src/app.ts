@@ -12,7 +12,7 @@ import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
 import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
-import twilioSmsWebhook from "./routes/webhooks.twilio.sms";
+import twilioWebhooks from "./routes/webhooks.twilio";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
@@ -21,8 +21,9 @@ import { sloMiddleware } from "./middleware/slo";
 
 const logger = createLogger("verami-api");
 
+const app = express();
+
 export function createApp() {
-  const app = express();
   app.use(helmet());
   app.use(cors());
   app.use(express.urlencoded({ extended: false }));
@@ -47,7 +48,7 @@ export function createApp() {
   app.use("/", verificationRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
-  app.use("/", twilioSmsWebhook as unknown as express.RequestHandler);
+  app.use("/webhooks/twilio", twilioWebhooks as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];
@@ -68,6 +69,8 @@ export function createApp() {
   };
 
   app.use(errorHandler);
+
+  app.use((_req, res) => res.status(404).send("not found"));
 
   return app;
 }
