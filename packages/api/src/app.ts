@@ -12,6 +12,7 @@ import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
 import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
+import twilioSmsWebhook from "./routes/webhooks.twilio.sms";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
@@ -24,27 +25,34 @@ export function createApp() {
   const app = express();
   app.use(helmet());
   app.use(cors());
+  app.use(express.urlencoded({ extended: false }));
   app.use(express.json());
   app.use(redactRequestMiddleware);
   app.use(sloMiddleware);
+
+  app.get("/", (_req, res) => res.status(200).send("Verami API OK"));
+  app.get("/health", (_req, res) => res.json({ ok: true }));
+  app.post("/webhooks/ping", (req, res) => {
+    logger.info({ headers: req.headers, body: req.body }, "[PING]");
+    res.status(200).send("ok");
+  });
 
   app.use("/health", healthRouter as unknown as express.RequestHandler);
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
   app.use("/", openingMovesRouter as unknown as express.RequestHandler);
   app.use("/", matchesRouter as unknown as express.RequestHandler);
-  app.use("/", profilesRouter as unknown as express.RequestHandler);
+ 	app.use("/", profilesRouter as unknown as express.RequestHandler);
   app.use("/", voiceCallsRouter as unknown as express.RequestHandler);
   app.use("/", reportsRouter as unknown as express.RequestHandler);
   app.use("/", verificationRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
+  app.use("/", twilioSmsWebhook as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];
     app.use("/docs", ...(swaggerHandlers as unknown as express.RequestHandler[]), swaggerUi.setup(openApiDocument) as unknown as express.RequestHandler);
   }
-
-  app.get("/", (_req, res) => res.redirect("/docs"));
 
   const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     logger.error(
