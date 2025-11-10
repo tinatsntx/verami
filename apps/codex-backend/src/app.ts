@@ -29,8 +29,24 @@ export const createApp = () => {
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true }));
 
+  app.get('/', (_req, res) => res.status(200).send('Verami API OK'));
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', environment: env.NODE_ENV });
+  });
+  app.post('/webhooks/ping', (req, res) => {
+    logger.info('[PING]', { headers: req.headers, body: req.body });
+    res.status(200).send('ok');
+  });
+  app.post('/webhooks/twilio/sms', (req, res) => {
+    logger.info('[TWILIO SMS INBOUND]', { body: req.body });
+    res.type('text/xml').status(200).send('<Response></Response>');
+  });
+  app.post('/webhooks/twilio/voice', (req, res) => {
+    logger.info('[TWILIO VOICE INBOUND]', { body: req.body });
+    res
+      .type('text/xml')
+      .status(200)
+      .send('<Response><Say voice="alice">Hello from Verami!</Say></Response>');
   });
 
   app.use('/v1/concierge/profiler', conciergeProfilerRouter);
@@ -46,6 +62,7 @@ export const createApp = () => {
   app.use(adminRouter);
 
   app.use(errorHandler);
+  app.use((_req, res) => res.status(404).send('not found'));
 
   app.on('mount', () => {
     logger.info('Express app mounted');
