@@ -12,7 +12,6 @@ import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
 import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
-import twilioWebhooks from "./routes/webhooks.twilio";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
@@ -37,6 +36,17 @@ export function createApp() {
     logger.info({ headers: req.headers, body: req.body }, "[PING]");
     res.status(200).send("ok");
   });
+  app.post("/webhooks/twilio/sms", (req, res) => {
+    logger.info({ body: req.body }, "[TWILIO SMS INBOUND]");
+    res.type("text/xml").status(200).send("<Response></Response>");
+  });
+  app.post("/webhooks/twilio/voice", (req, res) => {
+    logger.info({ body: req.body }, "[TWILIO VOICE INBOUND]");
+    res
+      .type("text/xml")
+      .status(200)
+      .send('<Response><Say voice="alice">Hello from Verami!</Say></Response>');
+  });
 
   app.use("/health", healthRouter as unknown as express.RequestHandler);
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
@@ -48,7 +58,6 @@ export function createApp() {
   app.use("/", verificationRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
-  app.use("/webhooks/twilio", twilioWebhooks as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];
