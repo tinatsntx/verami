@@ -15,6 +15,8 @@ import { VerifyPage } from "./routes/auth/VerifyPage";
 import { ResultsPage } from "./routes/results/ResultsPage";
 import { PreferencesPage } from "./routes/static/PreferencesPage";
 import { PrivacyPage } from "./routes/static/PrivacyPage";
+import { SmsConsentPage } from "./routes/static/SmsConsentPage";
+import { TermsPage } from "./routes/static/TermsPage";
 import { UnsubscribePage } from "./routes/static/UnsubscribePage";
 
 export function App() {
@@ -37,6 +39,8 @@ export function App() {
           <Route path="/concierge" element={<ConciergeChatPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/sms-consent" element={<SmsConsentPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/preferences" element={<PreferencesPage />} />
           <Route path="*" element={<Navigate to="/intake/account" replace />} />
