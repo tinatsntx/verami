@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Verami API
-  version: 0.0.1
+  version: 1.0.0
 servers:
   - url: https://api.dev.verami.com
   - url: http://localhost:4000
@@ -123,7 +123,7 @@ paths:
                 $ref: "#/components/schemas/MatchDetailResponse"
   /matches/{id}/extend:
     post:
-      summary: Extend a match by 12 hours
+      summary: Extend a match by 24 hours (single use)
       operationId: extendMatch
       parameters:
         - name: id
@@ -136,11 +136,11 @@ paths:
           description: Extended
         "409":
           description: Extension not available
-    /conversations/{id}/opening-move:
-      post:
-        summary: Start a conversation with an opening move prompt
-        operationId: startConversationWithPrompt
-        parameters:
+  /conversations/{id}/opening-move:
+    post:
+      summary: Start via Opening Move prompt
+      operationId: startConversationWithPrompt
+      parameters:
         - name: id
           in: path
           required: true
@@ -156,9 +156,9 @@ paths:
                 promptId:
                   type: string
                   description: Opening move prompt identifier
-        responses:
-          "200":
-            description: Conversation activated
+      responses:
+        "200":
+          description: Conversation activated
     /profiles/feed:
       get:
         summary: Browse feed profiles with incognito protections
@@ -475,6 +475,58 @@ paths:
                 type: string
         "403":
           description: Signature validation failed
+  /privacy/consents/export:
+    get:
+      summary: Export consent logs for the authenticated user
+      operationId: exportConsents
+      responses:
+        "200":
+          description: Consent export
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConsentExport"
+  /privacy/data-deletion:
+    get:
+      summary: Get the latest data deletion request status
+      operationId: getDeletionRequest
+      responses:
+        "200":
+          description: Deletion status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DataDeletionRequest"
+    post:
+      summary: Submit a new data deletion request
+      operationId: createDeletionRequest
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        "201":
+          description: Request created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DataDeletionRequest"
 components:
   schemas:
     OpeningMoveList:
@@ -924,6 +976,35 @@ components:
           updatedAt:
             type: string
             format: date-time
+      ConsentExport:
+        type: object
+        properties:
+          id:
+            type: string
+          type:
+            type: string
+          textVersion:
+            type: string
+          createdAt:
+            type: string
+            format: date-time
+      DataDeletionRequest:
+        type: object
+        properties:
+          id:
+            type: string
+          status:
+            type: string
+            enum: [pending, in_review, completed]
+          reason:
+            type: string
+          requestedAt:
+            type: string
+            format: date-time
+          processedAt:
+            type: string
+            format: date-time
+            nullable: true
       ErrorResponse:
         type: object
         properties:

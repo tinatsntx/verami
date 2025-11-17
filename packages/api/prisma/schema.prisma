@@ -75,6 +75,7 @@ model User {
   conciergeOptIn        ConciergeOptIn?
   conciergeMessages     ConciergeMessageLog[]
   smsQuota              SmsSendQuota?
+  dataDeletionRequests  DataDeletionRequest[]
   experiments           ExperimentAssignment[]
   auditLogs             AuditLog[]
   openingMoves          OpeningMove[]
@@ -466,4 +467,18 @@ model MessageTemplate {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("message_templates")
+}
+
+model DataDeletionRequest {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  status      String   @default("pending") @map("status")
+  reason      String?  @map("reason")
+  requestedAt DateTime @default(now()) @map("requested_at")
+  processedAt DateTime? @map("processed_at")
+  notes       String?  @map("notes")
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, status])
+  @@map("data_deletion_requests")
 }

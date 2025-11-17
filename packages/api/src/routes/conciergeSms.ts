@@ -7,8 +7,15 @@ import { enqueueSmsSendJob } from "../jobs/smsSendJob";
 import { defaultQueue } from "../lib/queues";
 import { prisma } from "../lib/prisma";
 import { smsOptInCounter, smsOptOutCounter } from "../analytics/metrics";
+import { rateLimit } from "../middleware/rateLimit";
+import { env } from "../config/env";
 
 const router = Router();
+const messagingLimiter = rateLimit({
+  name: "messaging",
+  limit: env.RATE_LIMIT_MESSAGING_PER_MINUTE,
+  windowMs: 60_000
+});
 
 const sendSchema = z.object({
   userId: z.string(),
@@ -26,6 +33,7 @@ const optSchema = z.object({
 });
 
 router.use(authMiddleware, requireFlag("sms_concierge_v1"));
+router.use(messagingLimiter);
 
 router.post("/concierge/sms/send", async (req, res, next) => {
   try {

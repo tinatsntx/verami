@@ -72,4 +72,17 @@ describe("sendConciergeMessage", () => {
     expect(result.reason).toBe("QUIET_HOURS");
     expect(serviceMocks.sendSmsNow).not.toHaveBeenCalled();
   });
+
+  test("delays when daily cap reached", async () => {
+    serviceMocks.canSendToday.mockResolvedValue(false);
+    serviceMocks.nextQuotaReset.mockReturnValue(DateTime.fromISO("2024-10-11T00:00:00", { zone: "UTC" }));
+    const result = await sendConciergeMessage({ userId: "user_1", templateKey: "verify_tips" });
+    expect(result.kind).toBe("delayed");
+    expect(result.reason).toBe("DAILY_CAP");
+  });
+
+  test("propagates DB failure", async () => {
+    prismaMocks.userContactPref.findUnique.mockRejectedValueOnce(new Error("db offline"));
+    await expect(sendConciergeMessage({ userId: "user_1", templateKey: "verify_tips" })).rejects.toThrow("db offline");
+  });
 });

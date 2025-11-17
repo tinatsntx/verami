@@ -101,6 +101,14 @@ npm run test:e2e
 - `infra`: Docker compose + SQL bootstrap
 - `docs`: Audit, refactor plan, architecture, security, privacy notes
 
+## Launch Readiness Docs
+- [Privacy Center](docs/PRIVACY_CENTER.md)
+- [Incident Response](docs/runbooks/incident-response.md)
+- [Feature Rollback](docs/runbooks/feature-rollback.md)
+- [Threshold Tuning](docs/runbooks/threshold-tuning.md)
+- [Security Review Checklist](docs/SECURITY_REVIEW_CHECKLIST.md)
+- [Rollout Plan](docs/LAUNCH_PLAN.md)
+
 ## Current Status
 - ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)
 - ? Typed env loader consumed by backend & shared packages
@@ -151,6 +159,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - CSRF protection is active when ENABLE_CSRF=true or in production; fetch a token via GET /v1/csrf-token and include it with unsafe requests.
 - CSRF is disabled by default for local development and automated tests; set ENABLE_CSRF=true in your environment to exercise the flow locally.
 - In production deployments, set ENABLE_CSRF=true (or rely on NODE_ENV=production) so cookie-based CSRF defenses are enforced.
+- Emergency kill switches: set `KILL_SWITCH_<FLAG>=true` (for example `KILL_SWITCH_OPENING_MOVES_V1=true`) and restart the API to immediately disable a feature without mutating the database.
 
 ## Lifestyle feature flag
 - LIFESTYLE_STRICT (default false): when true, strict keys act as hard filters (only when both sides have the field); missing data never rejects.

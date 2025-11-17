@@ -25,7 +25,36 @@ function verifyWithSecrets(token: string) {
   return typeof decoded === "object" ? decoded : null;
 }
 
+type AuthBucket = {
+  count: number;
+  reset: number;
+};
+
+const authBuckets = new Map<string, AuthBucket>();
+
+function enforceAuthRateLimit(identifier: string) {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const limit = env.RATE_LIMIT_AUTH_PER_MINUTE;
+  const bucket = authBuckets.get(identifier);
+  if (!bucket || bucket.reset < now) {
+    authBuckets.set(identifier, { count: 1, reset: now + windowMs });
+    return true;
+  }
+  if (bucket.count >= limit) {
+    return false;
+  }
+  bucket.count += 1;
+  return true;
+}
+
 export function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  const identifier = req.ip ?? "unknown";
+  if (!enforceAuthRateLimit(identifier)) {
+    res.status(429).json({ error: "RATE_LIMITED_AUTH", scope: "auth" });
+    return;
+  }
+
   const header = req.headers.authorization;
   if (!header) {
     res.status(401).json({ error: "Missing Authorization header" });

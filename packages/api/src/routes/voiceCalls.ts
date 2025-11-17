@@ -4,8 +4,15 @@ import { authMiddleware } from "../middleware/auth";
 import { requireFlag } from "../middleware/requireFlag";
 import { createCallSession, endCallSession, recordFeedback, recordSignal, issueCallToken } from "../services/callService";
 import { CallSignalType } from "@prisma/client";
+import { rateLimit } from "../middleware/rateLimit";
+import { env } from "../config/env";
 
 const router = Router();
+const callsLimiter = rateLimit({
+  name: "calls",
+  limit: env.RATE_LIMIT_CALLS_PER_MINUTE,
+  windowMs: 60_000
+});
 
 const createSchema = z.object({
   matchId: z.string(),
@@ -32,7 +39,7 @@ const feedbackSchema = z.object({
   notes: z.string().max(500).optional()
 });
 
-router.use(authMiddleware, requireFlag("webrtc_calls_v1"));
+router.use(authMiddleware, requireFlag("webrtc_calls_v1"), callsLimiter);
 
 router.post("/voice/calls", async (req, res, next) => {
   try {

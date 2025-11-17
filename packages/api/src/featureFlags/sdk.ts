@@ -44,6 +44,10 @@ export class FeatureFlagSDK {
   }
 
   async isEnabled(flag: FlagName): Promise<boolean> {
+    const killSwitch = process.env[`KILL_SWITCH_${flag.toUpperCase()}`];
+    if (killSwitch && ["1", "true", "on"].includes(killSwitch.toLowerCase())) {
+      return false;
+    }
     const flags = await this.getAll();
     return Boolean(flags[flag]);
   }

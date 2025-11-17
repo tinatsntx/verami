@@ -20,6 +20,7 @@ import { sloMiddleware } from "./middleware/slo";
 import conciergeSmsRouter from "./routes/conciergeSms";
 import conciergeTemplatesRouter from "./routes/conciergeTemplates";
 import twilioSmsWebhookRouter from "./routes/webhooksTwilioSms";
+import privacyRouter from "./routes/privacy";
 
 const logger = createLogger("verami-api");
 
@@ -58,6 +59,7 @@ export function createApp() {
   app.use("/", verificationRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
+  app.use("/", privacyRouter as unknown as express.RequestHandler);
   app.use("/", conciergeSmsRouter as unknown as express.RequestHandler);
   app.use("/", conciergeTemplatesRouter as unknown as express.RequestHandler);
 

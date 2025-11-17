@@ -1,0 +1,15 @@
+{
+  "sms_consent": {
+    "title": "Concierge SMS Updates",
+    "opt_in_label": "Opt in to concierge SMS",
+    "opt_in_details": "Up to 4 SMS per month for verification, match nudges, and support. Reply STOP to opt out, HELP for help."
+  },
+  "privacy_center": {
+    "export": "Download your consent history",
+    "delete_request": "Request account deletion",
+    "biometric_notice_cta": "Read the Biometric Verification Notice"
+  },
+  "support": {
+    "contact": "Need help? Email hello@verami.app"
+  }
+}

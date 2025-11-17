@@ -52,6 +52,10 @@ const EnvSchema = z.object({
   QUIET_HOURS_LOCAL: z.string().default("21:00-08:00"),
   APP_BRAND: z.string().default("Verami"),
   APP_SUPPORT_EMAIL: z.string().email().default("hello@verami.app"),
+  RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().min(1).default(60),
+  RATE_LIMIT_VERIFICATION_PER_MINUTE: z.coerce.number().min(1).default(5),
+  RATE_LIMIT_MESSAGING_PER_MINUTE: z.coerce.number().min(1).default(8),
+  RATE_LIMIT_CALLS_PER_MINUTE: z.coerce.number().min(1).default(4),
   PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),
   AI_ONLY_IDV_ALLOWED_REGIONS: z
     .string()
