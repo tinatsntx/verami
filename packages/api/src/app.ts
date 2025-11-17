@@ -17,6 +17,9 @@ import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
 import { redactRequestMiddleware } from "./middleware/redact";
 import { sloMiddleware } from "./middleware/slo";
+import conciergeSmsRouter from "./routes/conciergeSms";
+import conciergeTemplatesRouter from "./routes/conciergeTemplates";
+import twilioSmsWebhookRouter from "./routes/webhooksTwilioSms";
 
 const logger = createLogger("verami-api");
 
@@ -36,10 +39,7 @@ export function createApp() {
     logger.info({ headers: req.headers, body: req.body }, "[PING]");
     res.status(200).send("ok");
   });
-  app.post("/webhooks/twilio/sms", (req, res) => {
-    logger.info({ body: req.body }, "[TWILIO SMS INBOUND]");
-    res.type("text/xml").status(200).send("<Response></Response>");
-  });
+  app.use("/", twilioSmsWebhookRouter as unknown as express.RequestHandler);
   app.post("/webhooks/twilio/voice", (req, res) => {
     logger.info({ body: req.body }, "[TWILIO VOICE INBOUND]");
     res
@@ -58,6 +58,8 @@ export function createApp() {
   app.use("/", verificationRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
+  app.use("/", conciergeSmsRouter as unknown as express.RequestHandler);
+  app.use("/", conciergeTemplatesRouter as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];

@@ -7,7 +7,9 @@ export type FlagName =
   | "ai_only_idv_v1"
   | "masked_pstn_v1"
   | "ai_guardrails_v1"
-  | "whatsapp_concierge_v1";
+  | "whatsapp_concierge_v1"
+  | "sms_concierge_v1"
+  | "rcs_v1";
 
 export type FlagRecord = Record<FlagName, boolean>;
 
@@ -18,7 +20,9 @@ const DEFAULT_FLAGS: FlagRecord = {
   ai_only_idv_v1: false,
   masked_pstn_v1: false,
   ai_guardrails_v1: false,
-  whatsapp_concierge_v1: false
+  whatsapp_concierge_v1: false,
+  sms_concierge_v1: false,
+  rcs_v1: false
 };
 
 const featureFlagClient = prisma.featureFlag;

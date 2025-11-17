@@ -1,0 +1,86 @@
+import { DateTime } from "luxon";
+import { prisma } from "../lib/prisma";
+import { renderTemplate } from "./templates";
+import { sendSmsNow } from "./sms";
+import { bumpQuota, canSendToday, getLocalNow, isWithinQuietHours, nextQuietHoursExit, nextQuotaReset } from "./smsPolicy";
+
+export type ConciergeSmsPayload = {
+  userId: string;
+  templateKey: string;
+  params?: Record<string, string>;
+};
+
+export type BlockReason = "QUIET_HOURS" | "DAILY_CAP";
+
+export type ConciergeSmsResult =
+  | { kind: "sent"; sid: string }
+  | { kind: "delayed"; reason: BlockReason; delayMs: number };
+
+export class SmsConciergeError extends Error {
+  status: number;
+  code: string;
+
+  constructor(code: string, message: string, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+function ensureValidLocalNow(timezone?: string) {
+  let localNow = getLocalNow(timezone);
+  if (!localNow.isValid) {
+    localNow = DateTime.now().setZone("UTC");
+  }
+  return localNow;
+}
+
+async function loadContact(userId: string) {
+  const contact = await prisma.userContactPref.findUnique({ where: { userId } });
+  if (!contact || !contact.e164) {
+    throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
+  }
+  if (!contact.smsOptIn) {
+    throw new SmsConciergeError("NOT_OPTED_IN", "User has not opted into concierge SMS", 409);
+  }
+  return contact;
+}
+
+async function evaluateWindow(userId: string) {
+  const contact = await loadContact(userId);
+  const localNow = ensureValidLocalNow(contact.timezone);
+  const localDay = localNow.toISODate();
+  if (!localDay) {
+    throw new SmsConciergeError("TIMEZONE_ERROR", "Could not determine local day for user", 500);
+  }
+
+  if (isWithinQuietHours(localNow)) {
+    const resumeAt = nextQuietHoursExit(localNow);
+    const delayMs = Math.max(1000, Math.round(resumeAt.diff(localNow).as("milliseconds")));
+    return { contact, localDay, blockReason: "QUIET_HOURS" as BlockReason, delayMs };
+  }
+
+  if (!(await canSendToday(userId, localDay))) {
+    const resumeAt = nextQuotaReset(localNow);
+    const delayMs = Math.max(1000, Math.round(resumeAt.diff(localNow).as("milliseconds")));
+    return { contact, localDay, blockReason: "DAILY_CAP" as BlockReason, delayMs };
+  }
+
+  return { contact, localDay };
+}
+
+export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promise<ConciergeSmsResult> {
+  const evaluation = await evaluateWindow(payload.userId);
+  if ("blockReason" in evaluation) {
+    return {
+      kind: "delayed",
+      reason: evaluation.blockReason,
+      delayMs: evaluation.delayMs
+    };
+  }
+
+  const body = await renderTemplate(payload.templateKey, payload.params ?? {});
+  const sid = await sendSmsNow(payload.userId, evaluation.contact.e164!, body, payload.templateKey);
+  await bumpQuota(payload.userId, evaluation.localDay);
+  return { kind: "sent", sid };
+}

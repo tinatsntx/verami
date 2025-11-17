@@ -7,6 +7,8 @@ import { defaultQueue } from "./lib/queues";
 import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
 import { enqueueVerificationTtlJob, processVerificationTtlJob } from "./jobs/verificationTtlJob";
 import { enqueueProxySessionJob, processProxySessionJob } from "./jobs/proxySessionJob";
+import { enqueueSmsQuotaResetJob, processSmsQuotaResetJob } from "./jobs/smsQuotaResetJob";
+import { processSmsSendJob } from "./jobs/smsSendJob";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
 import { createLogger } from "./lib/logger";
@@ -22,6 +24,7 @@ async function bootstrap() {
   await enqueueExpiryJob(defaultQueue);
   await enqueueVerificationTtlJob(defaultQueue);
   await enqueueProxySessionJob(defaultQueue);
+  await enqueueSmsQuotaResetJob(defaultQueue);
 
   const worker = new Worker(
     defaultQueue.name,
@@ -29,6 +32,8 @@ async function bootstrap() {
       await processExpiryJob(job.name);
       await processVerificationTtlJob(job.name);
       await processProxySessionJob(job.name);
+      await processSmsQuotaResetJob(job.name);
+      return processSmsSendJob(job.name, job.data as any);
     },
     {
       connection: new Redis(env.REDIS_URL)

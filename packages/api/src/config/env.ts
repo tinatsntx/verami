@@ -4,6 +4,7 @@ import { z } from "zod";
 const EnvSchema = z.object({
   PORT: z.coerce.number().default(4000),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PUBLIC_BASE_URL: z.string().url().default("http://localhost:4000"),
   DATABASE_URL: z
     .string()
     .min(1)
@@ -45,7 +46,12 @@ const EnvSchema = z.object({
   MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600),
   TWILIO_ACCOUNT_SID: z.string().default("AC_TEST"),
   TWILIO_AUTH_TOKEN: z.string().default("twilio_test_token"),
+  TWILIO_MESSAGING_SERVICE_SID: z.string().default("MG_TEST"),
   TWILIO_PROXY_SERVICE_SID: z.string().default("KS_TEST"),
+  SMS_MAX_PER_DAY: z.coerce.number().min(1).default(4),
+  QUIET_HOURS_LOCAL: z.string().default("21:00-08:00"),
+  APP_BRAND: z.string().default("Verami"),
+  APP_SUPPORT_EMAIL: z.string().email().default("hello@verami.app"),
   PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),
   AI_ONLY_IDV_ALLOWED_REGIONS: z
     .string()

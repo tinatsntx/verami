@@ -93,3 +93,23 @@ export const nudgeAcceptCounter = meter.createCounter("nudge.accept.rate", {
 export const riskScoreHistogram = meter.createHistogram("risk.score.avg", {
   description: "Distribution of risk scores assigned to users"
 });
+
+export const smsSentCounter = meter.createCounter("sms.sent.count", {
+  description: "Number of concierge SMS successfully handed to Twilio"
+});
+
+export const smsFailedCounter = meter.createCounter("sms.failed.count", {
+  description: "Concierge SMS attempts that failed before reaching Twilio"
+});
+
+export const smsQueuedCounter = meter.createCounter("sms.queued.count", {
+  description: "Concierge SMS enqueued for delivery (including immediate sends)"
+});
+
+export const smsOptInCounter = meter.createCounter("sms.opt_in.count", {
+  description: "Count of concierge SMS opt-in events"
+});
+
+export const smsOptOutCounter = meter.createCounter("sms.opt_out.count", {
+  description: "Count of concierge SMS opt-out events"
+});

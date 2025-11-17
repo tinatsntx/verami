@@ -370,6 +370,111 @@ paths:
               application/json:
                 schema:
                   $ref: "#/components/schemas/ReportResponse"
+  /concierge/sms/send:
+    post:
+      summary: Send a concierge SMS template via Twilio A2P
+      operationId: sendConciergeSms
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConciergeSendRequest"
+      responses:
+        "200":
+          description: SMS queued with Twilio immediately
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConciergeSendResponse"
+        "202":
+          description: Message deferred until quiet hours or caps clear
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConciergeQueuedResponse"
+        "404":
+          description: User has no SMS contact info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: User is not opted into concierge SMS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /concierge/optin:
+    post:
+      summary: Mark a user as opted into concierge SMS
+      operationId: conciergeOptIn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConciergeOptRequest"
+      responses:
+        "200":
+          description: User opted in
+  /concierge/optout:
+    post:
+      summary: Mark a user as opted out of concierge SMS
+      operationId: conciergeOptOut
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConciergeOptRequest"
+      responses:
+        "200":
+          description: User opted out
+  /concierge/templates:
+    get:
+      summary: List concierge SMS templates
+      operationId: listConciergeTemplates
+      responses:
+        "200":
+          description: Enabled SMS templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConciergeTemplate"
+  /webhooks/twilio/sms:
+    post:
+      summary: Twilio inbound SMS webhook
+      operationId: twilioSmsWebhook
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                From:
+                  type: string
+                To:
+                  type: string
+                Body:
+                  type: string
+                MessageSid:
+                  type: string
+      responses:
+        "200":
+          description: Webhook accepted
+          content:
+            text/xml:
+              schema:
+                type: string
+        "403":
+          description: Signature validation failed
 components:
   schemas:
     OpeningMoveList:
@@ -694,6 +799,7 @@ components:
                   data:
                     $ref: "#/components/schemas/RiskSummary"
 
+
       ModerationEventRequest:
         type: object
         properties:
@@ -756,4 +862,70 @@ components:
           targetUserId:
             type: string
           reason:
+            type: string
+      ConciergeSendRequest:
+        type: object
+        required:
+          - userId
+          - templateKey
+        properties:
+          userId:
+            type: string
+          templateKey:
+            type: string
+          params:
+            type: object
+            additionalProperties:
+              type: string
+      ConciergeSendResponse:
+        type: object
+        properties:
+          id:
+            type: string
+          channel:
+            type: string
+            example: sms
+      ConciergeQueuedResponse:
+        type: object
+        properties:
+          queued:
+            type: boolean
+            example: true
+          reason:
+            type: string
+            enum: [QUIET_HOURS, DAILY_CAP]
+      ConciergeOptRequest:
+        type: object
+        required:
+          - userId
+          - channel
+        properties:
+          userId:
+            type: string
+          channel:
+            type: string
+            example: sms
+          phone:
+            type: string
+            description: Optional override E.164 number
+          timezone:
+            type: string
+          locale:
+            type: string
+          source:
+            type: string
+      ConciergeTemplate:
+        type: object
+        properties:
+          key:
+            type: string
+          body:
+            type: string
+          updatedAt:
+            type: string
+            format: date-time
+      ErrorResponse:
+        type: object
+        properties:
+          error:
             type: string
