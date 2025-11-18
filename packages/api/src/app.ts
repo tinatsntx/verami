@@ -53,6 +53,7 @@ export function createApp() {
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
   app.use("/", openingMovesRouter as unknown as express.RequestHandler);
   app.use("/", matchesRouter as unknown as express.RequestHandler);
+  app.use("/v1", matchesRouter as unknown as express.RequestHandler);
  	app.use("/", profilesRouter as unknown as express.RequestHandler);
   app.use("/", voiceCallsRouter as unknown as express.RequestHandler);
   app.use("/", reportsRouter as unknown as express.RequestHandler);
