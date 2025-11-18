@@ -51,7 +51,7 @@ async function findMatchWithPhones(matchId: string) {
   return match;
 }
 
-function sanitizeProxy(session: Prisma.ProxySessionGetPayload<{}>): ProxyResponse {
+function sanitizeProxy(session: Prisma.ProxySessionGetPayload<Record<string, never>>): ProxyResponse {
   return {
     id: session.id,
     matchId: session.matchId,

@@ -51,7 +51,6 @@ function emit() {
       cb(clone);
     } catch (error) {
       // dashboard exporters are best-effort; swallow to avoid cascading failures
-      // eslint-disable-next-line no-console
       console.warn("dashboard exporter failed", error);
     }
   });
