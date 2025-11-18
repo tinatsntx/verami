@@ -133,4 +133,95 @@ if (process.env.NODE_ENV !== "production") {
   });
 }
 
+type DemoCandidate = {
+  id: string;
+  name: string;
+  age: number;
+  distance_km: number;
+  interests: string[];
+};
+
+const DEMO_CANDIDATES: DemoCandidate[] = [
+  {
+    id: "demo_alex",
+    name: "Alex",
+    age: 34,
+    distance_km: 6,
+    interests: ["coffee shops", "live jazz"]
+  },
+  {
+    id: "demo_sam",
+    name: "Sam",
+    age: 38,
+    distance_km: 11,
+    interests: ["bookstores", "weekend hikes"]
+  },
+  {
+    id: "demo_jordan",
+    name: "Jordan",
+    age: 41,
+    distance_km: 18,
+    interests: ["farmers markets", "classic films"]
+  }
+];
+
+router.post("/matches/suggestions", async (req, res) => {
+  const yourName = typeof req.body?.yourName === "string" && req.body.yourName.trim().length
+    ? req.body.yourName.trim()
+    : "You";
+  try {
+    const suggestions = DEMO_CANDIDATES.map((candidate, index) => {
+      const scoreBase = 82 - index * 6;
+      return {
+        id: candidate.id,
+        name: candidate.name,
+        age: candidate.age,
+        distance_km: candidate.distance_km,
+        score: Math.max(60, scoreBase),
+        brief: `${candidate.name} also enjoys ${candidate.interests.join(
+          " + "
+        )}. Suggest a relaxed catch-up nearby so ${yourName} can compare notes.`,
+        chat: null
+      };
+    });
+    res.json({ ok: true, suggestions });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: "matches_unavailable" });
+  }
+});
+
+router.post("/matches/openers", async (req, res) => {
+  const yourName = typeof req.body?.yourName === "string" && req.body.yourName.trim().length
+    ? req.body.yourName.trim()
+    : "You";
+  const theirName = typeof req.body?.theirName === "string" && req.body.theirName.trim().length
+    ? req.body.theirName.trim()
+    : "them";
+  const brief = typeof req.body?.brief === "string" ? req.body.brief : "";
+  const openers = [
+    `Hi ${theirName}! ${brief ? `${brief} — ` : ""}Would you be up for swapping favorite local spots sometime soon?`,
+    `${theirName}, ${yourName} here. Want to grab coffee this week and compare notes on upcoming gallery openings?`,
+    `Hey ${theirName}, your profile radiates good energy. Feel like planning a relaxed walk-and-talk to see if the vibe matches in person?`
+  ];
+  res.json({ ok: true, openers });
+});
+
+router.post("/matches/intro/draft", async (req, res) => {
+  const theirName = typeof req.body?.theirName === "string" && req.body.theirName.trim().length
+    ? req.body.theirName.trim()
+    : "them";
+  const opener =
+    `Hi ${theirName}! I'd love to plan something simple so we can chat without distractions. Are you free one evening this week?`;
+  const draft = {
+    opener,
+    plan: {
+      day: "Thursday",
+      window: "early evening",
+      vibe: "casual wine bar",
+      area: "Uptown"
+    }
+  };
+  res.json({ ok: true, draft });
+});
+
 export default router;
