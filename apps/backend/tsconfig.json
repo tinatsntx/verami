@@ -13,7 +13,15 @@
     "sourceMap": false,
     "types": ["node"],
     "lib": ["ES2020", "DOM"],
-    "downlevelIteration": true
+    "downlevelIteration": true,
+    "baseUrl": ".",
+    "paths": {
+      "@duet/shared": ["../../packages/shared/dist"],
+      "@duet/anti-abuse": ["../../packages/anti-abuse/dist"],
+      "@duet/conversational-profiler": ["../../packages/conversational-profiler/dist"],
+      "@duet/reciprocal-matcher": ["../../packages/reciprocal-matcher/dist"],
+      "@duet/trait-engine": ["../../packages/trait-engine/dist"]
+    }
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules"]
