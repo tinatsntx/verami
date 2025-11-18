@@ -17,7 +17,7 @@
                     "db:migrate:dev":  "prisma migrate dev",
                     "db:push":  "prisma db push",
                     "db:seed":  "tsx prisma/seed.ts",
-                    "build":  "tsc -p tsconfig.json && node scripts/verify-dist.cjs",
+                    "build":  "tsc -p tsconfig.build.json && node scripts/verify-dist.cjs",
                     "start":  "node dist/server.js",
                     "prebuild":  "npm --prefix ../../packages/config run build \u0026\u0026 npm --prefix ../../packages/shared run build \u0026\u0026 npm --prefix ../../packages/conversational-profiler run build \u0026\u0026 npm --prefix ../web install --include=dev \u0026\u0026 npm --prefix ../web run build \u0026\u0026 npx prisma generate"
                 },

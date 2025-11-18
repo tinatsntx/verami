@@ -1,28 +1,11 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2020",
-    "module": "CommonJS",
-    "moduleResolution": "Node",
-    "outDir": "dist",
-    "rootDir": "src",
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
-    "resolveJsonModule": true,
-    "strict": false,
-    "skipLibCheck": true,
-    "sourceMap": false,
-    "types": ["node"],
-    "lib": ["ES2020", "DOM"],
-    "downlevelIteration": true,
-    "baseUrl": ".",
-    "paths": {
-      "@duet/shared": ["../../packages/shared/dist"],
-      "@duet/anti-abuse": ["../../packages/anti-abuse/dist"],
-      "@duet/conversational-profiler": ["../../packages/conversational-profiler/dist"],
-      "@duet/reciprocal-matcher": ["../../packages/reciprocal-matcher/dist"],
-      "@duet/trait-engine": ["../../packages/trait-engine/dist"]
-    }
+    "rootDir": "../..",
+    "rootDirs": ["src", "../../packages", "../../apps", "../../libs"],
+    "composite": false,
+    "strict": false
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "dist"]
 }

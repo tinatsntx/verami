@@ -1,24 +1,25 @@
 {
-    "compilerOptions":  {
-                            "target":  "ES2021",
-                            "module":  "ESNext",
-                            "moduleResolution":  "Node",
-                            "resolveJsonModule":  true,
-                            "strict":  true,
-                            "forceConsistentCasingInFileNames":  true,
-                            "esModuleInterop":  true,
-                            "skipLibCheck":  false,
-                            "allowSyntheticDefaultImports":  true,
-                            "noImplicitOverride":  true,
-                            "noUnusedLocals":  true,
-                            "noUnusedParameters":  true,
-                            "useDefineForClassFields":  true,
-                            "lib":  [
-                                        "ES2023",
-                                        "DOM"
-                                    ],
-                            "types":  ["node"]
-                        }
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+    "strict": true,
+    "forceConsistentCasingInFileNames": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "allowSyntheticDefaultImports": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "useDefineForClassFields": true,
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@duet/*": ["packages/*/src", "apps/*/src", "libs/*/src"]
+    }
+  }
 }
 
 
