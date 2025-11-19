@@ -106,24 +106,34 @@ export function SensitivePrefsCard() {
 
   return (
     <section
-      className="card"
-      style={{ border: "1px solid var(--border,#e6e6e6)", borderRadius: 12, padding: 16, marginBottom: 16 }}
+      className="rounded-2xl border border-slate-200 bg-white/70 p-4 shadow-sm"
+      aria-live="polite"
+      style={{ marginBottom: 16 }}
     >
-      <h3 style={{ margin: "0 0 8px" }}>Optional personal questions</h3>
-      <p style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.5 }}>
-        <strong>
-          Answering the next items is optional and only used to improve your matches—never to hide you from others.
-        </strong>
-      </p>
-
-      {!open && (
-        <button type="button" onClick={() => setOpen(true)} style={{ padding: "8px 12px" }}>
-          Add now (optional)
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Optional personal questions</p>
+          <h3 className="text-base font-semibold text-slate-900">
+            Add context the concierge uses to personalize matches
+          </h3>
+          <p className="text-sm text-slate-600">
+            These answers never hide your profile. They unlock nuanced filters (heritage, lifestyle, future plans) so
+            we can surface more aligned intros. Confidence stays the same; responses simply give the concierge richer
+            context.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:border-slate-400"
+          aria-expanded={open}
+        >
+          {open ? "Hide questions" : "Answer now (optional)"}
         </button>
-      )}
+      </div>
 
       {open && (
-        <div style={{ marginTop: 12, display: "grid", gap: 12 }}>
+        <div className="mt-4 grid gap-4">
           <div>
             <label>Height</label>
             <div style={{ display: "flex", gap: 8 }}>
