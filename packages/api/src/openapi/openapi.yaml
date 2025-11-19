@@ -527,6 +527,55 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/DataDeletionRequest"
+  /account/deletion/status:
+    get:
+      summary: Get account deletion timestamps for the authenticated user
+      operationId: getAccountDeletionStatus
+      responses:
+        "200":
+          description: Current deletion status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      accountStatus:
+                        type: string
+                      deletionRequestedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      deletionExecutableAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                      deletedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+  /account/deletion/request:
+    post:
+      summary: Request self-serve account deletion
+      operationId: createAccountDeletionRequest
+      responses:
+        "202":
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      requestId:
+                        type: string
+                      executableAt:
+                        type: string
+                        format: date-time
 components:
   schemas:
     OpeningMoveList:

@@ -21,6 +21,7 @@ import conciergeSmsRouter from "./routes/conciergeSms";
 import conciergeTemplatesRouter from "./routes/conciergeTemplates";
 import twilioSmsWebhookRouter from "./routes/webhooksTwilioSms";
 import privacyRouter from "./routes/privacy";
+import accountDeletionRouter from "./routes/accountDeletion";
 
 const logger = createLogger("verami-api");
 
@@ -63,6 +64,7 @@ export function createApp() {
   app.use("/", privacyRouter as unknown as express.RequestHandler);
   app.use("/", conciergeSmsRouter as unknown as express.RequestHandler);
   app.use("/", conciergeTemplatesRouter as unknown as express.RequestHandler);
+  app.use("/", accountDeletionRouter as unknown as express.RequestHandler);
 
   if (env.ENABLE_SWAGGER_UI) {
     const swaggerHandlers = Array.isArray(swaggerUi.serve) ? swaggerUi.serve : [swaggerUi.serve];

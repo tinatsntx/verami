@@ -11,7 +11,8 @@ const DEFAULT_FLAGS = [
   { name: "ai_guardrails_v1", description: "AI moderation guardrails", enabled: false },
   { name: "whatsapp_concierge_v1", description: "WhatsApp concierge notifications", enabled: false },
   { name: "sms_concierge_v1", description: "SMS concierge via Twilio A2P", enabled: true },
-  { name: "rcs_v1", description: "RCS concierge pilot", enabled: false }
+  { name: "rcs_v1", description: "RCS concierge pilot", enabled: false },
+  { name: "account_deletion_self_serve_enabled", description: "Self-serve account deletion entry point", enabled: false }
 ];
 
 type ExperimentSeed = {

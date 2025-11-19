@@ -9,7 +9,8 @@ export type FlagName =
   | "ai_guardrails_v1"
   | "whatsapp_concierge_v1"
   | "sms_concierge_v1"
-  | "rcs_v1";
+  | "rcs_v1"
+  | "account_deletion_self_serve_enabled";
 
 export type FlagRecord = Record<FlagName, boolean>;
 
@@ -22,7 +23,8 @@ const DEFAULT_FLAGS: FlagRecord = {
   ai_guardrails_v1: false,
   whatsapp_concierge_v1: false,
   sms_concierge_v1: false,
-  rcs_v1: false
+  rcs_v1: false,
+  account_deletion_self_serve_enabled: false
 };
 
 const featureFlagClient = prisma.featureFlag;

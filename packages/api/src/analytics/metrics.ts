@@ -113,3 +113,19 @@ export const smsOptInCounter = meter.createCounter("sms.opt_in.count", {
 export const smsOptOutCounter = meter.createCounter("sms.opt_out.count", {
   description: "Count of concierge SMS opt-out events"
 });
+
+export const accountDeletionRequestsCounter = meter.createCounter("account_deletion.requests.count", {
+  description: "Account deletion requests by state"
+});
+
+export const accountDeletionDurationHistogram = meter.createHistogram("account_deletion.duration.seconds", {
+  description: "Time from request to completion in seconds"
+});
+
+export const accountDeletionBlockedCounter = meter.createCounter("account_deletion.blocked.count", {
+  description: "Count of blocked account deletion attempts"
+});
+
+export const accountDeletionProviderFailureCounter = meter.createCounter("account_deletion.provider_failures.count", {
+  description: "Failures when scrubbing data from third parties"
+});
