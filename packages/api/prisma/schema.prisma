@@ -75,6 +75,13 @@ enum AccountDeletionStatus {
   blocked
 }
 
+enum DataExportStatus {
+  pending
+  ready
+  expired
+  failed
+}
+
 model User {
   id                    String                 @id @default(cuid())
   email                 String                 @unique
@@ -89,6 +96,8 @@ model User {
   deletionRequestedAt   DateTime?
   deletionExecutableAt  DateTime?
   deletedAt             DateTime?
+  passwordHash          String?
+  totpSecret            String?
   sessionRevokedAt      DateTime?             @map("session_revoked_at")
   contactPrefs          UserContactPref?
   conciergeOptIn        ConciergeOptIn?
@@ -96,6 +105,7 @@ model User {
   smsQuota              SmsSendQuota?
   dataDeletionRequests  DataDeletionRequest[]
   deletionAudits        DeletionAuditLog[]
+  dataExports           DataExportJob[]
   experiments           ExperimentAssignment[]
   auditLogs             AuditLog[]
   openingMoves          OpeningMove[]
@@ -501,6 +511,23 @@ model DataDeletionRequest {
 
   @@index([userId, status])
   @@map("data_deletion_requests")
+}
+
+model DataExportJob {
+  id            String            @id @default(cuid())
+  userId        String
+  status        DataExportStatus  @default(pending)
+  requestedAt   DateTime          @default(now())
+  completedAt   DateTime?
+  expiresAt     DateTime
+  downloadToken String?           @unique
+  payload       Bytes?
+  error         String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("data_export_jobs")
 }
 
 model AccountDeletionRequest {

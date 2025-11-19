@@ -5,9 +5,14 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import {
   cancelAccountDeletion,
   fetchAccountDeletionState,
+  fetchDataExportStatus,
   issueDeletionReauth,
   requestAccountDeletion,
-  type AccountDeletionState
+  requestDataExport,
+  downloadDataExport,
+  type AccountDeletionState,
+  type AccountDeletionPhase,
+  type DataExportStatus
 } from "../../api/accountDeletion";
 import { HttpError } from "../../api/http";
 
@@ -174,15 +179,24 @@ function DangerZoneCard() {
   const [dialogMode, setDialogMode] = useState<"request" | "cancel" | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [reason, setReason] = useState("");
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState<DataExportStatus | null>(null);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const loadState = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const next = await fetchAccountDeletionState();
+      const [next, exportInfo] = await Promise.all([
+        fetchAccountDeletionState(),
+        fetchDataExportStatus()
+      ]);
       setState(next);
+      setExportStatus(exportInfo);
       setFeatureEnabled(true);
     } catch (err) {
       if (err instanceof HttpError && err.response.status === 403) {
@@ -221,7 +235,12 @@ function DangerZoneCard() {
     setSubmitting(true);
     setActionError(null);
     try {
-      const proof = await issueDeletionReauth(confirmText.trim());
+      const proof = await issueDeletionReauth({
+        confirmText: confirmText.trim(),
+        password: password || undefined,
+        totp: totp || undefined,
+        intent: "deletion"
+      });
       const next =
         dialogMode === "request"
           ? await requestAccountDeletion({ reason: reason.trim() || undefined }, proof)
@@ -243,7 +262,46 @@ function DangerZoneCard() {
     } finally {
       setSubmitting(false);
     }
-  }, [dialogMode, confirmText, reason]);
+  }, [dialogMode, confirmText, password, totp, reason]);
+
+  const handleExportRequest = useCallback(async () => {
+    setExportLoading(true);
+    setExportError(null);
+    try {
+      const proof = await issueDeletionReauth({
+        password: password || undefined,
+        totp: totp || undefined,
+        intent: "export"
+      });
+      const summary = await requestDataExport(proof);
+      setExportStatus(summary);
+    } catch (err) {
+      if (err instanceof HttpError && err.response.status === 401) {
+        setExportError("Please confirm your password or 2FA code.");
+      } else {
+        setExportError("Could not start your export. Try again.");
+      }
+    } finally {
+      setExportLoading(false);
+    }
+  }, [password, totp]);
+
+  const handleExportDownload = useCallback(async () => {
+    if (!exportStatus?.downloadToken) return;
+    try {
+      const blob = await downloadDataExport(exportStatus.downloadToken);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "verami-account-export.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError("Could not download your export.");
+    }
+  }, [exportStatus?.downloadToken]);
 
   if (!featureEnabled) {
     return null;
@@ -253,10 +311,11 @@ function DangerZoneCard() {
   const deletionScheduled = Boolean(state?.executableAt && state.phase === "scheduled");
   const canRequest = !state || ["none", "cancelled", "complete", "blocked"].includes(state.phase);
   const canCancel = state ? ["pending", "scheduled"].includes(state.phase) : false;
-  const disableConfirm = confirmText.trim().toUpperCase() !== "DELETE";
+  const disableConfirm = dialogMode === "request" && confirmText.trim().toUpperCase() !== "DELETE";
 
   return (
     <section className="mx-auto mt-0 flex max-w-2xl flex-col gap-4 p-6">
+      {state?.phase && state.phase !== "none" && <DeletionStatusBanner phase={state.phase} />}
       <div className="rounded-lg border border-red-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2">
           <h2 className="text-xl font-semibold text-red-700">Danger zone</h2>
@@ -305,6 +364,67 @@ function DangerZoneCard() {
           )}
         </div>
       </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-base font-semibold text-slate-900">Download your data</h3>
+          <p className="text-sm text-slate-600">
+            Generate a ZIP export of your account before it is deleted. Links expire after 72 hours.
+          </p>
+        </div>
+        <div className="mt-3 flex flex-col gap-3">
+          <label className="text-sm text-slate-600">
+            Account password (if set)
+            <input
+              type="password"
+              className="mt-1 w-full rounded-md border border-slate-300 p-2 text-sm"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="••••••••"
+            />
+          </label>
+          <label className="text-sm text-slate-600">
+            2FA code (if enabled)
+            <input
+              type="text"
+              className="mt-1 w-full rounded-md border border-slate-300 p-2 text-sm"
+              value={totp}
+              onChange={(event) => setTotp(event.target.value)}
+              placeholder="123456"
+            />
+          </label>
+        </div>
+        {exportError && (
+          <p className="mt-2 text-sm text-red-600" role="alert">
+            {exportError}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void handleExportRequest()}
+            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={exportLoading}
+          >
+            {exportLoading ? "Preparing..." : "Request export"}
+          </button>
+          {exportStatus?.status === "ready" && exportStatus.downloadToken && (
+            <button
+              type="button"
+              onClick={() => void handleExportDownload()}
+              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            >
+              Download ZIP
+            </button>
+          )}
+          {exportStatus?.expiresAt && (
+            <p className="text-xs text-slate-500">
+              Expires {formatDate(exportStatus.expiresAt)} • status {exportStatus.status}
+            </p>
+          )}
+        </div>
+      </div>
+
       {dialogMode && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
@@ -363,6 +483,29 @@ function DangerZoneCard() {
         </div>
       )}
     </section>
+  );
+}
+
+function DeletionStatusBanner({ phase }: { phase: AccountDeletionPhase }) {
+  let message = "";
+  if (phase === "scheduled") {
+    message = "Deletion scheduled. We will erase your data automatically after the grace period.";
+  } else if (phase === "pending") {
+    message = "We're waiting for the grace period to finish before deleting your account.";
+  } else if (phase === "in_progress") {
+    message = "Deletion is running now. This can take a few minutes.";
+  } else if (phase === "blocked") {
+    message = "We ran into an issue deleting your account and are investigating.";
+  } else if (phase === "complete") {
+    message = "Your account has been permanently deleted.";
+  } else if (phase === "cancelled") {
+    message = "Deletion was cancelled and your account remains active.";
+  }
+  if (!message) return null;
+  return (
+    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+      {message}
+    </div>
   );
 }
 

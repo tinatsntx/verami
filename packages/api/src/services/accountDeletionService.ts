@@ -19,6 +19,15 @@ import {
   accountDeletionDurationHistogram,
   accountDeletionProviderFailureCounter
 } from "../analytics/metrics";
+import {
+  scrubTwilioResources,
+  scrubEmailProviders,
+  scrubAnalyticsProviders,
+  scrubCrmRecords,
+  purgeWarehouseRecords,
+  closeBillingAccount
+} from "./providerScrubbers";
+import { sendDeletionStatusEmail } from "./emailService";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -53,6 +62,9 @@ type RequestSnapshot = Pick<
 
 type ScrubArtifacts = {
   storageKeys: string[];
+  email?: string | null;
+  phoneNumber?: string | null;
+  anonymousIds: string[];
 };
 
 export type AccountDeletionState = {
@@ -204,6 +216,8 @@ export async function requestAccountDeletion(
     return { request, updatedUser };
   });
 
+  await sendDeletionStatusEmail(user.email, "requested");
+
   publishEvent("account.deletion_requested", {
     userId,
     actor,
@@ -226,6 +240,8 @@ export async function cancelAccountDeletion(userId: string, actor: string): Prom
     throw new AccountDeletionError("NO_PENDING_REQUEST", 409);
   }
 
+  const userRecord = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+
   const result = await prisma.$transaction(async (tx) => {
     await tx.accountDeletionRequest.update({
       where: { id: request.id },
@@ -246,6 +262,7 @@ export async function cancelAccountDeletion(userId: string, actor: string): Prom
   });
 
   accountDeletionRequestsCounter.add(1, { state: "cancelled" });
+  await sendDeletionStatusEmail(userRecord?.email, "cancelled");
   invalidateSessionCache(userId);
   return serializeState(result, {
     ...request,
@@ -315,12 +332,20 @@ function extractPhotoKeys(value: unknown): string[] {
 async function scrubUserArtifacts(db: DbClient, userId: string): Promise<ScrubArtifacts> {
   const snapshot = await db.user.findUnique({
     where: { id: userId },
-    select: { phoneNumber: true, accountStatus: true, deletionRequestedAt: true, deletionExecutableAt: true }
+    select: {
+      email: true,
+      phoneNumber: true,
+      accountStatus: true,
+      deletionRequestedAt: true,
+      deletionExecutableAt: true
+    }
   });
   if (!snapshot) {
     throw new AccountDeletionError("USER_NOT_FOUND", 404);
   }
   const now = new Date();
+  const originalEmail = snapshot.email;
+  const originalPhone = snapshot.phoneNumber;
   if (snapshot.accountStatus !== "deleted") {
     await db.user.update({
       where: { id: userId },
@@ -374,7 +399,7 @@ async function scrubUserArtifacts(db: DbClient, userId: string): Promise<ScrubAr
     );
   }
   await Promise.all(deletePromises);
-  return { storageKeys };
+  return { storageKeys, email: originalEmail, phoneNumber: originalPhone, anonymousIds: [`anon-${userId}`] };
 }
 
 async function markBlocked(requestId: string, userId: string, error: unknown) {
@@ -439,7 +464,7 @@ export async function runAccountDeletionEraser(requestId: string) {
     return "skipped";
   }
 
-  let artifacts: ScrubArtifacts = { storageKeys: [] };
+  let artifacts: ScrubArtifacts | null = null;
   try {
     await prisma.$transaction(async (tx) => {
       artifacts = await scrubUserArtifacts(tx, request.userId);
@@ -447,7 +472,7 @@ export async function runAccountDeletionEraser(requestId: string) {
       await markAccountDeletionCompleted(request.id, tx);
     });
 
-    const storageResult = await deleteStorageObjects(request.userId, artifacts.storageKeys);
+    const storageResult = await deleteStorageObjects(request.userId, artifacts?.storageKeys ?? []);
     await appendDeletionAuditLog(request.id, request.userId, "storage_objects_deleted", storageResult);
 
     const searchResult = await purgeSearchProviders(request.userId);
@@ -456,11 +481,88 @@ export async function runAccountDeletionEraser(requestId: string) {
     const cacheResult = await purgeCachesAndQueues(request.userId);
     await appendDeletionAuditLog(request.id, request.userId, "caches_purged", cacheResult);
 
+    await runProviderStep(
+      request,
+      "twilio",
+      "twilio_scrubbed",
+      () => scrubTwilioResources(request.userId, artifacts?.phoneNumber),
+      artifacts
+    );
+    await runProviderStep(
+      request,
+      "email",
+      "email_provider_scrubbed",
+      () => scrubEmailProviders(artifacts?.email),
+      artifacts
+    );
+    await runProviderStep(
+      request,
+      "analytics",
+      "analytics_scrubbed",
+      () => scrubAnalyticsProviders(request.userId, artifacts?.anonymousIds ?? []),
+      artifacts
+    );
+    await runProviderStep(
+      request,
+      "crm",
+      "crm_scrubbed",
+      () => scrubCrmRecords(request.userId, artifacts?.email),
+      artifacts
+    );
+    await runProviderStep(
+      request,
+      "warehouse",
+      "warehouse_scrubbed",
+      () => purgeWarehouseRecords(request.userId, artifacts?.email),
+      artifacts
+    );
+    await runProviderStep(
+      request,
+      "billing",
+      "billing_closed",
+      () => closeBillingAccount(request.userId, artifacts?.email),
+      artifacts
+    );
+
+    if (artifacts?.email) {
+      await sendDeletionStatusEmail(artifacts.email, "completed");
+    }
     return "completed";
   } catch (error) {
     logger.error({ err: error, requestId: request.id, userId: request.userId }, "Account deletion execution failed");
     await markBlocked(request.id, request.userId, error);
     recordProviderFailure("internal");
+    if (artifacts?.email) {
+      await sendDeletionStatusEmail(artifacts.email, "blocked");
+    }
     return "blocked";
+  }
+}
+
+async function runProviderStep<T>(
+  request: { id: string; userId: string },
+  provider: string,
+  eventName: string,
+  fn: () => Promise<T>,
+  artifacts: ScrubArtifacts | null
+) {
+  try {
+    const result = await fn();
+    await appendDeletionAuditLog(request.id, request.userId, eventName, result ?? {}, prisma);
+    return result;
+  } catch (error) {
+    recordProviderFailure(provider);
+    await appendDeletionAuditLog(
+      request.id,
+      request.userId,
+      `${eventName}_failed`,
+      {
+        error: error instanceof Error ? error.message : String(error),
+        email: artifacts?.email,
+        phone: artifacts?.phoneNumber
+      },
+      prisma
+    );
+    throw error;
   }
 }

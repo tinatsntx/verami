@@ -48,6 +48,14 @@ const EnvSchema = z.object({
   TWILIO_AUTH_TOKEN: z.string().default("twilio_test_token"),
   TWILIO_MESSAGING_SERVICE_SID: z.string().default("MG_TEST"),
   TWILIO_PROXY_SERVICE_SID: z.string().default("KS_TEST"),
+  SENDGRID_API_KEY: z.string().optional(),
+  SEGMENT_API_KEY: z.string().optional(),
+  CRM_API_URL: z.string().url().optional(),
+  CRM_API_TOKEN: z.string().optional(),
+  DATA_WAREHOUSE_API_URL: z.string().url().optional(),
+  DATA_WAREHOUSE_API_TOKEN: z.string().optional(),
+  BILLING_PROVIDER: z.enum(["none", "stripe"]).default("none"),
+  STRIPE_SECRET_KEY: z.string().optional(),
   SMS_MAX_PER_DAY: z.coerce.number().min(1).default(4),
   QUIET_HOURS_LOCAL: z.string().default("21:00-08:00"),
   APP_BRAND: z.string().default("Verami"),
@@ -67,6 +75,8 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value ?? "")
     .transform((value) => value.split(",").map((ip) => ip.trim()).filter(Boolean)),
+  DATA_EXPORT_TTL_HOURS: z.coerce.number().min(1).default(72),
+  DATA_EXPORT_RATE_LIMIT_PER_DAY: z.coerce.number().min(1).default(1),
   PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),
   AI_ONLY_IDV_ALLOWED_REGIONS: z
     .string()

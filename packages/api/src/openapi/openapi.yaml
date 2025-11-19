@@ -1168,3 +1168,72 @@ components:
         properties:
           error:
             type: string
+  /v1/account/deletion-export:
+    get:
+      summary: Get the most recent data export summary
+      tags:
+        - Account Deletion
+      responses:
+        "200":
+          description: Latest export state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DataExportSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Request a new data export
+      tags:
+        - Account Deletion
+      responses:
+        "201":
+          description: Export started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DataExportSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/account/deletion-export/download/{token}:
+    get:
+      summary: Download a prepared data export with the provided token
+      tags:
+        - Account Deletion
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Zip archive
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Not found or expired
+
+    DataExportSummary:
+      type: object
+      properties:
+        jobId:
+          type: string
+        status:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        downloadToken:
+          type: string
+          nullable: true

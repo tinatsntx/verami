@@ -51,6 +51,23 @@ const externalMocks = vi.hoisted(() => ({
 
 vi.mock("../src/services/deletionExternal", () => externalMocks);
 
+const providerMocks = vi.hoisted(() => ({
+  scrubTwilioResources: vi.fn().mockResolvedValue({}),
+  scrubEmailProviders: vi.fn().mockResolvedValue({}),
+  scrubAnalyticsProviders: vi.fn().mockResolvedValue({}),
+  scrubCrmRecords: vi.fn().mockResolvedValue({}),
+  purgeWarehouseRecords: vi.fn().mockResolvedValue({}),
+  closeBillingAccount: vi.fn().mockResolvedValue({})
+}));
+
+vi.mock("../src/services/providerScrubbers", () => providerMocks);
+
+const emailMocks = vi.hoisted(() => ({
+  sendDeletionStatusEmail: vi.fn().mockResolvedValue(undefined)
+}));
+
+vi.mock("../src/services/emailService", () => emailMocks);
+
 describe("account deletion service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -82,6 +99,7 @@ describe("account deletion service", () => {
       const tx = {
         user: {
           findUnique: vi.fn().mockResolvedValue({
+            email: "user@example.com",
             phoneNumber: "+15551234567",
             accountStatus: "pending_deletion",
             deletionRequestedAt: new Date(),
@@ -126,6 +144,13 @@ describe("account deletion service", () => {
     expect(externalMocks.deleteStorageObjects).toHaveBeenCalled();
     expect(externalMocks.purgeSearchProviders).toHaveBeenCalled();
     expect(externalMocks.purgeCachesAndQueues).toHaveBeenCalled();
+    expect(providerMocks.scrubTwilioResources).toHaveBeenCalled();
+    expect(providerMocks.scrubEmailProviders).toHaveBeenCalled();
+    expect(providerMocks.scrubAnalyticsProviders).toHaveBeenCalled();
+    expect(providerMocks.scrubCrmRecords).toHaveBeenCalled();
+    expect(providerMocks.purgeWarehouseRecords).toHaveBeenCalled();
+    expect(providerMocks.closeBillingAccount).toHaveBeenCalled();
+    expect(emailMocks.sendDeletionStatusEmail).toHaveBeenCalledWith("user@example.com", "completed");
   });
 
   test("runAccountDeletionEraser marks blocked when transaction fails", async () => {
@@ -150,5 +175,6 @@ describe("account deletion service", () => {
         data: expect.objectContaining({ status: "blocked" })
       })
     );
+    expect(emailMocks.sendDeletionStatusEmail).not.toHaveBeenCalled();
   });
 });

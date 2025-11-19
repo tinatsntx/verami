@@ -43,8 +43,18 @@ export async function fetchAccountDeletionState(): Promise<AccountDeletionState 
   return unwrap(response) ?? null;
 }
 
-export async function issueDeletionReauth(confirmText: string): Promise<DeletionReauthProof> {
-  const response = await postJSON<ApiResponse<DeletionReauthProof>>("/v1/account/deletion-requests/reauth", { confirmText });
+type ReauthPayload = {
+  confirmText?: string;
+  password?: string;
+  totp?: string;
+  intent?: "deletion" | "export";
+};
+
+export async function issueDeletionReauth(payload: ReauthPayload): Promise<DeletionReauthProof> {
+  const response = await postJSON<ApiResponse<DeletionReauthProof>>(
+    "/v1/account/deletion-requests/reauth",
+    payload,
+  );
   return unwrap(response);
 }
 
@@ -67,4 +77,35 @@ export async function cancelAccountDeletion(proof: DeletionReauthProof): Promise
     { headers: reauthHeaders(proof) },
   );
   return unwrap(response);
+}
+
+export type DataExportStatus = {
+  jobId: string;
+  status: string;
+  expiresAt?: string;
+  downloadToken?: string | null;
+};
+
+export async function fetchDataExportStatus(): Promise<DataExportStatus | null> {
+  const response = await getJSON<ApiResponse<DataExportStatus | null>>("/v1/account/deletion-export");
+  return unwrap(response) ?? null;
+}
+
+export async function requestDataExport(proof: DeletionReauthProof): Promise<DataExportStatus> {
+  const response = await postJSON<ApiResponse<DataExportStatus>>(
+    "/v1/account/deletion-export",
+    {},
+    { headers: reauthHeaders(proof) },
+  );
+  return unwrap(response);
+}
+
+export async function downloadDataExport(token: string): Promise<Blob> {
+  const response = await fetch(`/v1/account/deletion-export/download/${token}`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error("DOWNLOAD_FAILED");
+  }
+  return response.blob();
 }

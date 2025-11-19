@@ -13,6 +13,8 @@ import {
 } from "../services/accountDeletionService";
 import { issueReauthProof } from "../lib/reauth";
 import { env } from "../config/env";
+import { requestUserDataExport, getLatestDataExport, getExportDownload } from "../services/dataExportService";
+import { verifySensitiveCredentials, CredentialError } from "../services/credentialsService";
 
 const router = Router();
 
@@ -21,7 +23,10 @@ const requestSchema = z.object({
 });
 
 const reauthSchema = z.object({
-  confirmText: z.string().min(3)
+  confirmText: z.string().min(3).optional(),
+  password: z.string().min(6).optional(),
+  totp: z.string().min(4).max(8).optional(),
+  intent: z.enum(["deletion", "export"]).default("deletion")
 });
 
 const forceSchema = z.object({
@@ -89,9 +94,20 @@ router.get("/v1/account/deletion-requests/current", async (req, res, next) => {
 
 router.post("/v1/account/deletion-requests/reauth", requireCsrf, async (req, res) => {
   const body = reauthSchema.parse(req.body ?? {});
-  if (body.confirmText.trim().toUpperCase() !== "DELETE") {
-    res.status(400).json({ error: "CONFIRMATION_TEXT_MISMATCH" });
-    return;
+  try {
+    await verifySensitiveCredentials(req.user!.sub, body.password, body.totp);
+  } catch (error) {
+    if (error instanceof CredentialError) {
+      res.status(401).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+  if (body.intent === "deletion") {
+    if (!body.confirmText || body.confirmText.trim().toUpperCase() !== "DELETE") {
+      res.status(400).json({ error: "CONFIRMATION_TEXT_MISMATCH" });
+      return;
+    }
   }
   const issued = issueReauthProof(req.user!.sub, Date.now());
   res.json({ data: issued });
@@ -130,5 +146,34 @@ async function handleCancel(req: Request, res: Response, next: NextFunction) {
 }
 
 router.post("/v1/account/deletion-requests/cancel", requireCsrf, requireRecentReauth, handleCancel);
+
+router.get("/v1/account/deletion-export", async (req, res, next) => {
+  try {
+    const status = await getLatestDataExport(req.user!.sub);
+    res.json({ data: status });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/v1/account/deletion-export", requireCsrf, requireRecentReauth, async (req, res, next) => {
+  try {
+    const summary = await requestUserDataExport(req.user!.sub);
+    res.status(201).json({ data: summary });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/v1/account/deletion-export/download/:token", async (req, res) => {
+  const file = await getExportDownload(req.params.token);
+  if (!file) {
+    res.status(404).json({ error: "NOT_FOUND" });
+    return;
+  }
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+  res.send(file.buffer);
+});
 
 export default router;
