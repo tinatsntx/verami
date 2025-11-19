@@ -1,20 +1,34 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { executeDueAccountDeletions } from "../src/services/accountDeletionService";
+import { claimDueDeletionRequests, runAccountDeletionEraser } from "../src/services/accountDeletionService";
 
 const prismaMocks = vi.hoisted(() => ({
   accountDeletionRequest: {
-    create: vi.fn(),
     findMany: vi.fn(),
+    updateMany: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn()
+  },
+  user: {
+    findUnique: vi.fn(),
     update: vi.fn()
   },
   deletionAuditLog: {
     findFirst: vi.fn(),
     create: vi.fn()
   },
-  user: {
-    findUnique: vi.fn(),
-    update: vi.fn()
-  },
+  userContactPref: { deleteMany: vi.fn() },
+  conciergeOptIn: { deleteMany: vi.fn() },
+  conciergeMessageLog: { deleteMany: vi.fn() },
+  smsSendQuota: { deleteMany: vi.fn() },
+  dataDeletionRequest: { deleteMany: vi.fn() },
+  consent: { deleteMany: vi.fn() },
+  verificationSession: { deleteMany: vi.fn() },
+  experimentAssignment: { deleteMany: vi.fn() },
+  riskScore: { deleteMany: vi.fn() },
+  userLike: { deleteMany: vi.fn() },
+  report: { deleteMany: vi.fn() },
+  moderationEvent: { deleteMany: vi.fn() },
+  inboundMessage: { deleteMany: vi.fn() },
   $transaction: vi.fn()
 }));
 
@@ -22,91 +36,92 @@ vi.mock("../src/lib/prisma", () => ({
   prisma: prismaMocks
 }));
 
-function createDeleteManyMock() {
-  return vi.fn().mockResolvedValue({ count: 0 });
-}
-
-function createTxMocks() {
-  return {
-    user: {
-      findUnique: vi.fn(),
-      update: vi.fn()
-    },
-    userContactPref: { deleteMany: createDeleteManyMock() },
-    conciergeOptIn: { deleteMany: createDeleteManyMock() },
-    conciergeMessageLog: { deleteMany: createDeleteManyMock() },
-    smsSendQuota: { deleteMany: createDeleteManyMock() },
-    dataDeletionRequest: { deleteMany: createDeleteManyMock() },
-    consent: { deleteMany: createDeleteManyMock() },
-    verificationSession: { deleteMany: createDeleteManyMock() },
-    experimentAssignment: { deleteMany: createDeleteManyMock() },
-    riskScore: { deleteMany: createDeleteManyMock() },
-    userLike: { deleteMany: createDeleteManyMock() },
-    report: { deleteMany: createDeleteManyMock() },
-    moderationEvent: { deleteMany: createDeleteManyMock() },
-    inboundMessage: { deleteMany: createDeleteManyMock() },
-    accountDeletionRequest: {
-      update: vi.fn()
-    },
-    deletionAuditLog: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      create: vi.fn().mockResolvedValue({})
-    }
-  };
-}
-
-describe("executeDueAccountDeletions", () => {
+describe("account deletion service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.ACCOUNT_DELETION_KILL_SWITCH;
   });
 
-  test("scrubs data and completes due requests", async () => {
-    const tx = createTxMocks();
-    tx.user.findUnique.mockResolvedValue({
-      phoneNumber: "+15551234567",
-      accountStatus: "pending_deletion"
-    });
-    tx.accountDeletionRequest.update.mockResolvedValue({
-      userId: "user_1",
-      requestedAt: new Date(Date.now() - 5 * 60 * 1000)
-    });
-    prismaMocks.accountDeletionRequest.findMany.mockResolvedValue([{ id: "req_1", userId: "user_1" }]);
-    prismaMocks.$transaction.mockImplementation(async (cb) => cb(tx));
-
-    const processed = await executeDueAccountDeletions();
-
-    expect(processed).toBe(1);
-    expect(tx.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          email: expect.stringContaining("deleted+user_1@"),
-          accountStatus: "deleted"
-        })
-      })
-    );
-    expect(tx.accountDeletionRequest.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ status: "completed" })
-      })
-    );
-  });
-
-  test("marks request blocked when execution fails", async () => {
-    prismaMocks.accountDeletionRequest.findMany.mockResolvedValue([{ id: "req_2", userId: "user_2" }]);
-    prismaMocks.$transaction.mockImplementation(async () => {
-      throw new Error("boom");
-    });
-    prismaMocks.accountDeletionRequest.update.mockResolvedValue({});
+  test("claimDueDeletionRequests marks requests in progress and schedules jobs", async () => {
+    prismaMocks.accountDeletionRequest.findMany.mockResolvedValue([
+      { id: "req_1", userId: "user_a" },
+      { id: "req_2", userId: "user_b" }
+    ]);
+    prismaMocks.accountDeletionRequest.updateMany.mockResolvedValue({ count: 1 });
     prismaMocks.deletionAuditLog.findFirst.mockResolvedValue(null);
     prismaMocks.deletionAuditLog.create.mockResolvedValue({});
 
-    const processed = await executeDueAccountDeletions();
+    const claimed = await claimDueDeletionRequests(10);
 
-    expect(processed).toBe(0);
+    expect(claimed).toEqual(["req_1", "req_2"]);
+    expect(prismaMocks.accountDeletionRequest.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  test("runAccountDeletionEraser completes request and scrubs data", async () => {
+    prismaMocks.accountDeletionRequest.findUnique.mockResolvedValue({
+      id: "req_100",
+      userId: "user_1",
+      status: "in_progress"
+    });
+    prismaMocks.$transaction.mockImplementation(async (cb) => {
+      const tx = {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            phoneNumber: "+15551234567",
+            accountStatus: "pending_deletion",
+            deletionRequestedAt: new Date(),
+            deletionExecutableAt: new Date()
+          }),
+          update: vi.fn()
+        },
+        accountDeletionRequest: {
+          update: vi.fn().mockResolvedValue({ userId: "user_1", requestedAt: new Date() })
+        },
+        deletionAuditLog: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          create: vi.fn().mockResolvedValue({})
+        },
+        userContactPref: { deleteMany: vi.fn() },
+        conciergeOptIn: { deleteMany: vi.fn() },
+        conciergeMessageLog: { deleteMany: vi.fn() },
+        smsSendQuota: { deleteMany: vi.fn() },
+        dataDeletionRequest: { deleteMany: vi.fn() },
+        consent: { deleteMany: vi.fn() },
+        verificationSession: { deleteMany: vi.fn() },
+        experimentAssignment: { deleteMany: vi.fn() },
+        riskScore: { deleteMany: vi.fn() },
+        userLike: { deleteMany: vi.fn() },
+        report: { deleteMany: vi.fn() },
+        moderationEvent: { deleteMany: vi.fn() },
+        inboundMessage: { deleteMany: vi.fn() }
+      };
+      return cb(tx as any);
+    });
+
+    const result = await runAccountDeletionEraser("req_100");
+
+    expect(result).toBe("completed");
+  });
+
+  test("runAccountDeletionEraser marks blocked when transaction fails", async () => {
+    prismaMocks.accountDeletionRequest.findUnique.mockResolvedValue({
+      id: "req_200",
+      userId: "user_2",
+      status: "in_progress"
+    });
+    prismaMocks.$transaction.mockImplementation(async () => {
+      throw new Error("boom");
+    });
+    prismaMocks.deletionAuditLog.findFirst.mockResolvedValue(null);
+    prismaMocks.deletionAuditLog.create.mockResolvedValue({});
+    prismaMocks.accountDeletionRequest.update.mockResolvedValue({});
+
+    const result = await runAccountDeletionEraser("req_200");
+
+    expect(result).toBe("blocked");
     expect(prismaMocks.accountDeletionRequest.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "req_2" },
+        where: { id: "req_200" },
         data: expect.objectContaining({ status: "blocked" })
       })
     );

@@ -232,14 +232,15 @@ export function getJSON<T>(path: string): Promise<T> {
   return request<T>(path);
 }
 
-export function postJSON<T>(path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = {
+export function postJSON<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const initWithDefaults: RequestInit = {
     method: "POST",
+    ...(init ?? {}),
   };
-  if (body !== undefined) {
-    init.body = JSON.stringify(body);
+  if (body !== undefined && initWithDefaults.body === undefined) {
+    initWithDefaults.body = JSON.stringify(body);
   }
-  return request<T>(path, init);
+  return request<T>(path, initWithDefaults);
 }
 
 export function patchJSON<T>(path: string, body: unknown): Promise<T> {

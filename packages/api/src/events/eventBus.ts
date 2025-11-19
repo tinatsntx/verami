@@ -28,7 +28,8 @@ type EventName =
   | "proxy.session.closed"
   | "moderation.event.logged"
   | "risk.score.updated"
-  | "experiment.exposure";
+  | "experiment.exposure"
+  | "account.deletion_requested";
 
 const logger = createLogger("verami-events");
 

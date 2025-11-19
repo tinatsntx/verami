@@ -1,8 +1,16 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type {
+  AccountDeletionRequest,
+  AccountDeletionStatus,
+  AccountStatus,
+  Prisma,
+  PrismaClient,
+  User
+} from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { env } from "../config/env";
 import { sha256 } from "../lib/hash";
 import { createLogger } from "../lib/logger";
+import { publishEvent } from "../events/eventBus";
 import {
   accountDeletionRequestsCounter,
   accountDeletionBlockedCounter,
@@ -11,8 +19,46 @@ import {
 } from "../analytics/metrics";
 
 type DbClient = PrismaClient | Prisma.TransactionClient;
+
 const logger = createLogger("account-deletion");
 const PLACEHOLDER_EMAIL_DOMAIN = "deleted.verami";
+const USER_STATE_FIELDS = {
+  id: true,
+  accountStatus: true,
+  deletionRequestedAt: true,
+  deletionExecutableAt: true,
+  deletedAt: true
+} satisfies Prisma.UserSelect;
+
+type UserSnapshot = Pick<User, "id" | "accountStatus" | "deletionRequestedAt" | "deletionExecutableAt" | "deletedAt">;
+type RequestSnapshot = Pick<
+  AccountDeletionRequest,
+  | "id"
+  | "status"
+  | "requestedAt"
+  | "executableAt"
+  | "startedAt"
+  | "completedAt"
+  | "cancelledAt"
+  | "blockedAt"
+  | "force"
+  | "reason"
+>;
+
+export type AccountDeletionState = {
+  status: AccountDeletionStatus | "none";
+  phase: "none" | "scheduled" | "pending" | "in_progress" | "complete" | "blocked" | "cancelled";
+  requestId?: string;
+  force: boolean;
+  requestedAt?: Date;
+  executableAt?: Date;
+  startedAt?: Date;
+  completedAt?: Date;
+  cancelledAt?: Date;
+  blockedAt?: Date;
+  gracePeriodHours: number;
+  accountStatus: AccountStatus;
+};
 
 export class AccountDeletionError extends Error {
   constructor(message: string, public readonly status = 400) {
@@ -20,50 +66,188 @@ export class AccountDeletionError extends Error {
   }
 }
 
+const ACTIVE_REQUEST_STATES: AccountDeletionStatus[] = ["pending", "in_progress"];
+
 function buildPlaceholderEmail(userId: string) {
   return `deleted+${userId}@${PLACEHOLDER_EMAIL_DOMAIN}`;
 }
 
-export async function requestAccountDeletion(userId: string, actor: string, reason?: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+function getGracePeriodMs(force: boolean) {
+  if (force) return 0;
+  return Math.max(0, env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS) * 3600 * 1000;
+}
+
+function derivePhase(request?: RequestSnapshot, now = Date.now()): AccountDeletionState["phase"] {
+  if (!request) return "none";
+  if (request.status === "cancelled") return "cancelled";
+  if (request.status === "blocked") return "blocked";
+  if (request.status === "completed") return "complete";
+  if (request.status === "in_progress") return "in_progress";
+  if (request.status === "pending") {
+    if (request.executableAt && request.executableAt.getTime() > now) {
+      return "scheduled";
+    }
+    return "pending";
+  }
+  return "none";
+}
+
+function serializeState(user: UserSnapshot, request?: RequestSnapshot): AccountDeletionState {
+  const now = Date.now();
+  if (!request) {
+    return {
+      status: "none",
+      phase: "none",
+      gracePeriodHours: env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS,
+      force: false,
+      accountStatus: user.accountStatus
+    };
+  }
+
+  return {
+    status: request.status,
+    phase: derivePhase(request, now),
+    requestId: request.id,
+    requestedAt: request.requestedAt ?? undefined,
+    executableAt: request.executableAt ?? undefined,
+    startedAt: request.startedAt ?? undefined,
+    completedAt: request.completedAt ?? undefined,
+    cancelledAt: request.cancelledAt ?? undefined,
+    blockedAt: request.blockedAt ?? undefined,
+    gracePeriodHours: request.force ? 0 : env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS,
+    force: request.force ?? false,
+    accountStatus: user.accountStatus
+  };
+}
+
+async function loadUserSnapshot(userId: string, db: DbClient = prisma) {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: USER_STATE_FIELDS
+  });
   if (!user) {
     throw new AccountDeletionError("USER_NOT_FOUND", 404);
   }
+  return user;
+}
+
+async function loadLatestRequest(userId: string, db: DbClient = prisma) {
+  return db.accountDeletionRequest.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" }
+  });
+}
+
+export async function getAccountDeletionState(userId: string): Promise<AccountDeletionState> {
+  const [user, request] = await Promise.all([loadUserSnapshot(userId), loadLatestRequest(userId)]);
+  return serializeState(user, request ?? undefined);
+}
+
+export async function requestAccountDeletion(
+  userId: string,
+  actor: string,
+  reason?: string,
+  options: { force?: boolean } = {}
+): Promise<AccountDeletionState> {
+  ensureDeletionKillSwitch();
+  const user = await loadUserSnapshot(userId);
   if (user.accountStatus === "deleted") {
     throw new AccountDeletionError("ACCOUNT_ALREADY_DELETED", 409);
   }
-  if (user.accountStatus === "pending_deletion") {
-    throw new AccountDeletionError("ACCOUNT_DELETION_ALREADY_REQUESTED", 409);
+
+  const existing = await prisma.accountDeletionRequest.findFirst({
+    where: { userId, status: { in: ACTIVE_REQUEST_STATES } },
+    orderBy: { createdAt: "desc" }
+  });
+  if (existing) {
+    return serializeState(user, existing);
   }
 
-  const graceMs = env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS * 3600 * 1000;
+  const force = Boolean(options.force);
+  const graceMs = getGracePeriodMs(force);
   const executableAt = new Date(Date.now() + graceMs);
 
-  const request = await prisma.accountDeletionRequest.create({
-    data: {
-      userId,
-      actor,
-      executableAt,
-      reason
-    }
+  const result = await prisma.$transaction(async (tx) => {
+    const request = await tx.accountDeletionRequest.create({
+      data: {
+        userId,
+        actor,
+        executableAt,
+        reason,
+        force
+      }
+    });
+
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: {
+        accountStatus: "pending_deletion",
+        deletionRequestedAt: new Date(),
+        deletionExecutableAt: executableAt
+      },
+      select: USER_STATE_FIELDS
+    });
+
+    await appendDeletionAuditLog(request.id, userId, "deletion_requested", { actor, force }, tx);
+    return { request, updatedUser };
   });
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      accountStatus: "pending_deletion",
-      deletionRequestedAt: new Date(),
-      deletionExecutableAt: executableAt
-    }
+  publishEvent("account.deletion_requested", {
+    userId,
+    actor,
+    reason,
+    force
   });
-
-  await appendDeletionAuditLog(request.id, userId, "deletion_requested", { actor });
   accountDeletionRequestsCounter.add(1, { state: "pending" });
 
-  return {
-    requestId: request.id,
-    executableAt
-  };
+  return serializeState(result.updatedUser, result.request);
+}
+
+export async function cancelAccountDeletion(userId: string, actor: string): Promise<AccountDeletionState> {
+  ensureDeletionKillSwitch();
+  const request = await prisma.accountDeletionRequest.findFirst({
+    where: { userId, status: "pending" },
+    orderBy: { createdAt: "desc" }
+  });
+  if (!request) {
+    throw new AccountDeletionError("NO_PENDING_REQUEST", 409);
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.accountDeletionRequest.update({
+      where: { id: request.id },
+      data: { status: "cancelled", cancelledAt: new Date() }
+    });
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: {
+        accountStatus: "active",
+        deletionRequestedAt: null,
+        deletionExecutableAt: null
+      },
+      select: USER_STATE_FIELDS
+    });
+    await appendDeletionAuditLog(request.id, userId, "deletion_cancelled", { actor }, tx);
+    return updatedUser;
+  });
+
+  accountDeletionRequestsCounter.add(1, { state: "cancelled" });
+  return serializeState(result, {
+    ...request,
+    status: "cancelled",
+    cancelledAt: new Date()
+  });
+}
+
+export function ensureDeletionKillSwitch() {
+  if (process.env.ACCOUNT_DELETION_KILL_SWITCH === "true") {
+    accountDeletionBlockedCounter.add(1, { reason: "kill_switch" });
+    throw new AccountDeletionError("ACCOUNT_DELETION_DISABLED", 503);
+  }
+}
+
+export function recordProviderFailure(provider: string) {
+  accountDeletionProviderFailureCounter.add(1, { provider });
 }
 
 export async function appendDeletionAuditLog(
@@ -106,21 +290,10 @@ export async function markAccountDeletionCompleted(requestId: string, db: DbClie
   await appendDeletionAuditLog(requestId, request.userId, "deletion_completed", {}, db);
 }
 
-export function ensureDeletionKillSwitch() {
-  if (process.env.ACCOUNT_DELETION_KILL_SWITCH === "true") {
-    accountDeletionBlockedCounter.add(1, { reason: "kill_switch" });
-    throw new AccountDeletionError("ACCOUNT_DELETION_DISABLED", 503);
-  }
-}
-
-export function recordProviderFailure(provider: string) {
-  accountDeletionProviderFailureCounter.add(1, { provider });
-}
-
 async function scrubUserArtifacts(db: DbClient, userId: string) {
   const snapshot = await db.user.findUnique({
     where: { id: userId },
-    select: { phoneNumber: true, accountStatus: true }
+    select: { phoneNumber: true, accountStatus: true, deletionRequestedAt: true, deletionExecutableAt: true }
   });
   if (!snapshot) {
     throw new AccountDeletionError("USER_NOT_FOUND", 404);
@@ -138,7 +311,8 @@ async function scrubUserArtifacts(db: DbClient, userId: string) {
         incognito: true,
         accountStatus: "deleted",
         deletedAt: now,
-        deletionExecutableAt: null
+        deletionExecutableAt: null,
+        deletionRequestedAt: snapshot.deletionRequestedAt ?? now
       }
     });
   }
@@ -189,9 +363,9 @@ async function markBlocked(requestId: string, userId: string, error: unknown) {
   }
 }
 
-export async function executeDueAccountDeletions(limit = 25) {
+export async function claimDueDeletionRequests(limit = 25) {
   ensureDeletionKillSwitch();
-  const pending = await prisma.accountDeletionRequest.findMany({
+  const due = await prisma.accountDeletionRequest.findMany({
     where: {
       status: "pending",
       executableAt: { lte: new Date() }
@@ -199,20 +373,48 @@ export async function executeDueAccountDeletions(limit = 25) {
     orderBy: { executableAt: "asc" },
     take: limit
   });
-  let processed = 0;
-  for (const request of pending) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await scrubUserArtifacts(tx, request.userId);
-        await appendDeletionAuditLog(request.id, request.userId, "data_scrubbed", {}, tx);
-        await markAccountDeletionCompleted(request.id, tx);
-      });
-      processed += 1;
-    } catch (error) {
-      logger.error({ err: error, requestId: request.id, userId: request.userId }, "Account deletion execution failed");
-      await markBlocked(request.id, request.userId, error);
-      recordProviderFailure("internal");
+
+  const claimed: string[] = [];
+  for (const request of due) {
+    const startedAt = new Date();
+    const { count } = await prisma.accountDeletionRequest.updateMany({
+      where: { id: request.id, status: "pending" },
+      data: { status: "in_progress", startedAt }
+    });
+    if (count > 0) {
+      claimed.push(request.id);
+      accountDeletionRequestsCounter.add(1, { state: "in_progress" });
+      await appendDeletionAuditLog(request.id, request.userId, "deletion_started", { startedAt });
     }
   }
-  return processed;
+  return claimed;
+}
+
+export async function runAccountDeletionEraser(requestId: string) {
+  const request = await prisma.accountDeletionRequest.findUnique({
+    where: { id: requestId }
+  });
+  if (!request) {
+    return "missing";
+  }
+  if (request.status === "completed" || request.status === "cancelled" || request.status === "blocked") {
+    return request.status;
+  }
+  if (request.status !== "in_progress") {
+    return "skipped";
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await scrubUserArtifacts(tx, request.userId);
+      await appendDeletionAuditLog(request.id, request.userId, "data_scrubbed", {}, tx);
+      await markAccountDeletionCompleted(request.id, tx);
+    });
+    return "completed";
+  } catch (error) {
+    logger.error({ err: error, requestId: request.id, userId: request.userId }, "Account deletion execution failed");
+    await markBlocked(request.id, request.userId, error);
+    recordProviderFailure("internal");
+    return "blocked";
+  }
 }

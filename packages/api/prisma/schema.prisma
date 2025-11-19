@@ -69,6 +69,7 @@ enum AccountStatus {
 
 enum AccountDeletionStatus {
   pending
+  in_progress
   cancelled
   completed
   blocked
@@ -509,11 +510,13 @@ model AccountDeletionRequest {
   reason        String?
   requestedAt   DateTime               @default(now())
   executableAt  DateTime
+  startedAt     DateTime?
   completedAt   DateTime?
   cancelledAt   DateTime?
   blockedAt     DateTime?
   metadata      Json?
   hashAnchor    String?
+  force         Boolean                @default(false)
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
   user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)

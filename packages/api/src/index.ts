@@ -35,7 +35,7 @@ async function bootstrap() {
       await processVerificationTtlJob(job.name);
       await processProxySessionJob(job.name);
       await processSmsQuotaResetJob(job.name);
-      await processAccountDeletionJob(job.name);
+      await processAccountDeletionJob(job.name, job.data as any);
       return processSmsSendJob(job.name, job.data as any);
     },
     {

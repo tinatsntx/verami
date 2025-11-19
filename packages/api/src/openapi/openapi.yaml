@@ -529,40 +529,52 @@ paths:
                     $ref: "#/components/schemas/DataDeletionRequest"
   /account/deletion/status:
     get:
-      summary: Get account deletion timestamps for the authenticated user
-      operationId: getAccountDeletionStatus
+      summary: (Deprecated) account deletion status
+      description: Use <code>/v1/account/deletion-requests/current</code> instead.
+      deprecated: true
       responses:
-        "200":
-          description: Current deletion status
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: object
-                    properties:
-                      accountStatus:
-                        type: string
-                      deletionRequestedAt:
-                        type: string
-                        format: date-time
-                        nullable: true
-                      deletionExecutableAt:
-                        type: string
-                        format: date-time
-                        nullable: true
-                      deletedAt:
-                        type: string
-                        format: date-time
-                        nullable: true
+        "301":
+          description: Deprecated endpoint
   /account/deletion/request:
     post:
-      summary: Request self-serve account deletion
-      operationId: createAccountDeletionRequest
+      summary: (Deprecated) request self-serve account deletion
+      description: Use <code>/v1/account/deletion-requests</code> instead.
+      deprecated: true
       responses:
-        "202":
-          description: Request accepted
+        "301":
+          description: Deprecated endpoint
+  /v1/account/deletion-requests/current:
+    get:
+      summary: Get account deletion state
+      operationId: v1GetAccountDeletionState
+      responses:
+        "200":
+          description: Current deletion state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountDeletionState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/account/deletion-requests/reauth:
+    post:
+      summary: Issue a reauth token for deletion
+      operationId: v1AccountDeletionReauth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmText:
+                  type: string
+      responses:
+        "200":
+          description: Proof issued
           content:
             application/json:
               schema:
@@ -571,11 +583,66 @@ paths:
                   data:
                     type: object
                     properties:
-                      requestId:
+                      timestamp:
+                        type: integer
+                      signature:
                         type: string
-                      executableAt:
-                        type: string
-                        format: date-time
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/account/deletion-requests:
+    post:
+      summary: Create or reuse an account deletion request
+      operationId: v1CreateAccountDeletionRequest
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        "202":
+          description: Request scheduled or reused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountDeletionState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Already deleted or incompatible state
+  /v1/account/deletion-requests/cancel:
+    post:
+      summary: Cancel a pending deletion request
+      operationId: v1CancelAccountDeletionRequest
+      responses:
+        "200":
+          description: Cancellation applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AccountDeletionState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: No pending request
 components:
   schemas:
     OpeningMoveList:
@@ -603,6 +670,48 @@ components:
           type: string
         idx:
           type: integer
+    AccountDeletionState:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [none, pending, in_progress, cancelled, completed, blocked]
+        phase:
+          type: string
+          enum: [none, scheduled, pending, in_progress, complete, blocked, cancelled]
+        requestId:
+          type: string
+          nullable: true
+        force:
+          type: boolean
+        requestedAt:
+          type: string
+          format: date-time
+          nullable: true
+        executableAt:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        cancelledAt:
+          type: string
+          format: date-time
+          nullable: true
+        blockedAt:
+          type: string
+          format: date-time
+          nullable: true
+        gracePeriodHours:
+          type: integer
+        accountStatus:
+          type: string
       MatchDetailResponse:
         type: object
         properties:

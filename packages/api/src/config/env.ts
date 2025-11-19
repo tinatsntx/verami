@@ -59,8 +59,14 @@ const EnvSchema = z.object({
   RECENT_REAUTH_MAX_AGE_SECONDS: z.coerce.number().min(60).default(600),
   REAUTH_SECRET: z.string().min(12).default("dev-reauth-secret"),
   CSRF_SECRET: z.string().min(12).default("dev-csrf-secret"),
-  ACCOUNT_DELETION_GRACE_PERIOD_HOURS: z.coerce.number().min(1).default(72),
+  ACCOUNT_DELETION_GRACE_PERIOD_HOURS: z.coerce.number().min(0).default(336),
   ACCOUNT_DELETION_KILL_SWITCH: z.string().optional(),
+  ACCOUNT_DELETION_FORCE_TOKEN: z.string().optional(),
+  ACCOUNT_DELETION_FORCE_IPS: z
+    .string()
+    .optional()
+    .transform((value) => value ?? "")
+    .transform((value) => value.split(",").map((ip) => ip.trim()).filter(Boolean)),
   PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),
   AI_ONLY_IDV_ALLOWED_REGIONS: z
     .string()
