@@ -712,6 +712,13 @@ components:
           type: integer
         accountStatus:
           type: string
+        holdActive:
+          type: boolean
+        holdReason:
+          type: string
+          nullable: true
+        billingStatus:
+          type: string
       MatchDetailResponse:
         type: object
         properties:

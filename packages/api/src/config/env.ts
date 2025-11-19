@@ -75,6 +75,12 @@ const EnvSchema = z.object({
     .optional()
     .transform((value) => value ?? "")
     .transform((value) => value.split(",").map((ip) => ip.trim()).filter(Boolean)),
+  ADMIN_API_TOKEN: z.string().optional(),
+  ADMIN_IP_ALLOWLIST: z
+    .string()
+    .optional()
+    .transform((value) => value ?? "")
+    .transform((value) => value.split(",").map((ip) => ip.trim()).filter(Boolean)),
   DATA_EXPORT_TTL_HOURS: z.coerce.number().min(1).default(72),
   DATA_EXPORT_RATE_LIMIT_PER_DAY: z.coerce.number().min(1).default(1),
   PROXY_SESSION_TTL_MINUTES: z.coerce.number().default(720),

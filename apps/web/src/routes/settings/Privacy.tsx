@@ -236,7 +236,7 @@ function DangerZoneCard() {
     setActionError(null);
     try {
       const proof = await issueDeletionReauth({
-        confirmText: confirmText.trim(),
+        confirmText: dialogMode === "request" ? confirmText.trim() : undefined,
         password: password || undefined,
         totp: totp || undefined,
         intent: "deletion"
@@ -254,7 +254,9 @@ function DangerZoneCard() {
             ? "Account deletion is disabled right now."
             : err.response.status === 428
               ? "Please try re-confirming again."
-              : "Could not process your request.";
+              : err.response.status === 401
+                ? "Enter your password or 2FA code to continue."
+                : "Could not process your request.";
         setActionError(message);
       } else {
         setActionError("Could not process your request.");
@@ -311,7 +313,11 @@ function DangerZoneCard() {
   const deletionScheduled = Boolean(state?.executableAt && state.phase === "scheduled");
   const canRequest = !state || ["none", "cancelled", "complete", "blocked"].includes(state.phase);
   const canCancel = state ? ["pending", "scheduled"].includes(state.phase) : false;
-  const disableConfirm = dialogMode === "request" && confirmText.trim().toUpperCase() !== "DELETE";
+  const holdActive = Boolean(state?.holdActive);
+  const billingBlocked = Boolean(state && state.billingStatus && state.billingStatus !== "paid");
+  const actionDisabled = holdActive || billingBlocked;
+  const disableConfirm =
+    dialogMode === "request" ? confirmText.trim().toUpperCase() !== "DELETE" || actionDisabled : actionDisabled;
 
   return (
     <section className="mx-auto mt-0 flex max-w-2xl flex-col gap-4 p-6">
@@ -349,7 +355,7 @@ function DangerZoneCard() {
             type="button"
             onClick={() => openDialog("request")}
             className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-red-300"
-            disabled={!canRequest}
+            disabled={!canRequest || actionDisabled}
           >
             Schedule deletion
           </button>
@@ -358,11 +364,19 @@ function DangerZoneCard() {
               type="button"
               onClick={() => openDialog("cancel")}
               className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={actionDisabled}
             >
               Cancel request
             </button>
           )}
         </div>
+        {actionDisabled && (
+          <p className="mt-3 text-sm text-amber-700">
+            {holdActive
+              ? `Deletion is blocked due to a legal hold${state?.holdReason ? `: ${state.holdReason}` : ""}.`
+              : "Deletion cannot continue until billing issues are resolved."}
+          </p>
+        )}
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">

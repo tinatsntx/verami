@@ -15,6 +15,9 @@ export type AccountDeletionState = {
   blockedAt?: string;
   gracePeriodHours: number;
   accountStatus: string;
+  holdActive: boolean;
+  holdReason?: string | null;
+  billingStatus: string;
 };
 
 export type DeletionReauthProof = {

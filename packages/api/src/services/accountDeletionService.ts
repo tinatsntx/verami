@@ -35,16 +35,29 @@ const logger = createLogger("account-deletion");
 const PLACEHOLDER_EMAIL_DOMAIN = "deleted.verami";
 const USER_STATE_FIELDS = {
   id: true,
+  email: true,
   accountStatus: true,
   deletionRequestedAt: true,
   deletionExecutableAt: true,
   deletedAt: true,
-  sessionRevokedAt: true
+  sessionRevokedAt: true,
+  deletionHold: true,
+  deletionHoldReason: true,
+  billingStatus: true
 } satisfies Prisma.UserSelect;
 
 type UserSnapshot = Pick<
   User,
-  "id" | "accountStatus" | "deletionRequestedAt" | "deletionExecutableAt" | "deletedAt" | "sessionRevokedAt"
+  | "id"
+  | "email"
+  | "accountStatus"
+  | "deletionRequestedAt"
+  | "deletionExecutableAt"
+  | "deletedAt"
+  | "sessionRevokedAt"
+  | "deletionHold"
+  | "deletionHoldReason"
+  | "billingStatus"
 >;
 type RequestSnapshot = Pick<
   AccountDeletionRequest,
@@ -80,6 +93,9 @@ export type AccountDeletionState = {
   blockedAt?: Date;
   gracePeriodHours: number;
   accountStatus: AccountStatus;
+  holdActive: boolean;
+  holdReason?: string | null;
+  billingStatus: string;
 };
 
 export class AccountDeletionError extends Error {
@@ -122,7 +138,10 @@ function serializeState(user: UserSnapshot, request?: RequestSnapshot): AccountD
       phase: "none",
       gracePeriodHours: env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS,
       force: false,
-      accountStatus: user.accountStatus
+      accountStatus: user.accountStatus,
+      holdActive: Boolean(user.deletionHold),
+      holdReason: user.deletionHoldReason,
+      billingStatus: user.billingStatus
     };
   }
 
@@ -138,7 +157,10 @@ function serializeState(user: UserSnapshot, request?: RequestSnapshot): AccountD
     blockedAt: request.blockedAt ?? undefined,
     gracePeriodHours: request.force ? 0 : env.ACCOUNT_DELETION_GRACE_PERIOD_HOURS,
     force: request.force ?? false,
-    accountStatus: user.accountStatus
+    accountStatus: user.accountStatus,
+    holdActive: Boolean(user.deletionHold),
+    holdReason: user.deletionHoldReason,
+    billingStatus: user.billingStatus
   };
 }
 
@@ -175,6 +197,12 @@ export async function requestAccountDeletion(
   const user = await loadUserSnapshot(userId);
   if (user.accountStatus === "deleted") {
     throw new AccountDeletionError("ACCOUNT_ALREADY_DELETED", 409);
+  }
+  if (user.deletionHold) {
+    throw new AccountDeletionError("ACCOUNT_ON_HOLD", 423);
+  }
+  if (user.billingStatus && user.billingStatus !== "paid") {
+    throw new AccountDeletionError("ACCOUNT_BILLING_OUTSTANDING", 423);
   }
 
   const existing = await prisma.accountDeletionRequest.findFirst({
@@ -402,7 +430,7 @@ async function scrubUserArtifacts(db: DbClient, userId: string): Promise<ScrubAr
   return { storageKeys, email: originalEmail, phoneNumber: originalPhone, anonymousIds: [`anon-${userId}`] };
 }
 
-async function markBlocked(requestId: string, userId: string, error: unknown) {
+async function markBlocked(requestId: string, userId: string, error: unknown, metricReason = "execution_failed") {
   const reason = error instanceof Error ? error.message : String(error);
   try {
     await prisma.accountDeletionRequest.update({
@@ -416,7 +444,7 @@ async function markBlocked(requestId: string, userId: string, error: unknown) {
       }
     });
     accountDeletionRequestsCounter.add(1, { state: "blocked" });
-    accountDeletionBlockedCounter.add(1, { reason: "execution_failed" });
+    accountDeletionBlockedCounter.add(1, { reason: metricReason });
     await appendDeletionAuditLog(requestId, userId, "deletion_blocked", { error: reason });
   } catch (updateError) {
     logger.error({ err: updateError, requestId }, "Failed to mark account deletion request blocked");
@@ -436,6 +464,28 @@ export async function claimDueDeletionRequests(limit = 25) {
 
   const claimed: string[] = [];
   for (const request of due) {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: request.userId },
+      select: { deletionHold: true, deletionHoldReason: true, billingStatus: true }
+    });
+    if (!targetUser) {
+      continue;
+    }
+    if (targetUser.deletionHold || (targetUser.billingStatus && targetUser.billingStatus !== "paid")) {
+      await prisma.accountDeletionRequest.update({
+        where: { id: request.id },
+        data: {
+          status: "blocked",
+          blockedAt: new Date(),
+          metadata: {
+            reason: targetUser.deletionHold ? "LEGAL_HOLD" : "BILLING_BLOCK",
+            holdReason: targetUser.deletionHoldReason
+          }
+        }
+      });
+      accountDeletionBlockedCounter.add(1, { reason: targetUser.deletionHold ? "legal_hold" : "billing" });
+      continue;
+    }
     const startedAt = new Date();
     const { count } = await prisma.accountDeletionRequest.updateMany({
       where: { id: request.id, status: "pending" },
@@ -462,6 +512,27 @@ export async function runAccountDeletionEraser(requestId: string) {
   }
   if (request.status !== "in_progress") {
     return "skipped";
+  }
+
+  const gate = await prisma.user.findUnique({
+    where: { id: request.userId },
+    select: { email: true, deletionHold: true, deletionHoldReason: true, billingStatus: true }
+  });
+  if (!gate) {
+    await markBlocked(request.id, request.userId, new Error("USER_NOT_FOUND"));
+    return "blocked";
+  }
+  if (gate.deletionHold || (gate.billingStatus && gate.billingStatus !== "paid")) {
+    const reason = gate.deletionHold ? "LEGAL_HOLD" : "BILLING_BLOCK";
+    await markBlocked(request.id, request.userId, new Error(reason), gate.deletionHold ? "legal_hold" : "billing");
+    await appendDeletionAuditLog(request.id, request.userId, "blocked_preflight", {
+      reason,
+      holdReason: gate.deletionHoldReason
+    });
+    if (gate.email) {
+      await sendDeletionStatusEmail(gate.email, "blocked");
+    }
+    return "blocked";
   }
 
   let artifacts: ScrubArtifacts | null = null;

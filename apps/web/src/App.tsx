@@ -18,6 +18,7 @@ import { PrivacyPage } from "./routes/static/PrivacyPage";
 import { SmsConsentPage } from "./routes/static/SmsConsentPage";
 import { TermsPage } from "./routes/static/TermsPage";
 import { UnsubscribePage } from "./routes/static/UnsubscribePage";
+import { AdminDeletionConsole } from "./routes/admin/DeletionConsole";
 
 export function App() {
   return (
@@ -43,6 +44,7 @@ export function App() {
           <Route path="/sms-consent" element={<SmsConsentPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="/admin/deletion" element={<AdminDeletionConsole />} />
           <Route path="*" element={<Navigate to="/intake/account" replace />} />
         </Routes>
       </IntakeWizardProvider>

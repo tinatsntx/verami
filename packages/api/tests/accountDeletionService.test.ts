@@ -79,6 +79,9 @@ describe("account deletion service", () => {
       { id: "req_1", userId: "user_a" },
       { id: "req_2", userId: "user_b" }
     ]);
+    prismaMocks.user.findUnique
+      .mockResolvedValueOnce({ deletionHold: false, billingStatus: "paid" })
+      .mockResolvedValueOnce({ deletionHold: false, billingStatus: "paid" });
     prismaMocks.accountDeletionRequest.updateMany.mockResolvedValue({ count: 1 });
     prismaMocks.deletionAuditLog.findFirst.mockResolvedValue(null);
     prismaMocks.deletionAuditLog.create.mockResolvedValue({});
@@ -94,6 +97,11 @@ describe("account deletion service", () => {
       id: "req_100",
       userId: "user_1",
       status: "in_progress"
+    });
+    prismaMocks.user.findUnique.mockResolvedValueOnce({
+      email: "user@example.com",
+      deletionHold: false,
+      billingStatus: "paid"
     });
     prismaMocks.$transaction.mockImplementation(async (cb) => {
       const tx = {
@@ -158,6 +166,11 @@ describe("account deletion service", () => {
       id: "req_200",
       userId: "user_2",
       status: "in_progress"
+    });
+    prismaMocks.user.findUnique.mockResolvedValueOnce({
+      email: null,
+      deletionHold: false,
+      billingStatus: "paid"
     });
     prismaMocks.$transaction.mockImplementation(async () => {
       throw new Error("boom");

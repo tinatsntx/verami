@@ -99,6 +99,9 @@ model User {
   passwordHash          String?
   totpSecret            String?
   sessionRevokedAt      DateTime?             @map("session_revoked_at")
+  deletionHold          Boolean               @default(false)
+  deletionHoldReason    String?
+  billingStatus         String                @default("paid")
   contactPrefs          UserContactPref?
   conciergeOptIn        ConciergeOptIn?
   conciergeMessages     ConciergeMessageLog[]
