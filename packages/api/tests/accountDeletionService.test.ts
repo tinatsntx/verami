@@ -29,12 +29,27 @@ const prismaMocks = vi.hoisted(() => ({
   report: { deleteMany: vi.fn() },
   moderationEvent: { deleteMany: vi.fn() },
   inboundMessage: { deleteMany: vi.fn() },
+  profile: {
+    findUnique: vi.fn(),
+    deleteMany: vi.fn()
+  },
+  profileEmbedding: { deleteMany: vi.fn() },
+  valuesMap: { deleteMany: vi.fn() },
+  preferences: { deleteMany: vi.fn() },
   $transaction: vi.fn()
 }));
 
 vi.mock("../src/lib/prisma", () => ({
   prisma: prismaMocks
 }));
+
+const externalMocks = vi.hoisted(() => ({
+  deleteStorageObjects: vi.fn().mockResolvedValue({ deleted: [] }),
+  purgeSearchProviders: vi.fn().mockResolvedValue({}),
+  purgeCachesAndQueues: vi.fn().mockResolvedValue({ cacheKeysDeleted: 0, queueRemoved: 0 })
+}));
+
+vi.mock("../src/services/deletionExternal", () => externalMocks);
 
 describe("account deletion service", () => {
   beforeEach(() => {
@@ -74,6 +89,13 @@ describe("account deletion service", () => {
           }),
           update: vi.fn()
         },
+        profile: {
+          findUnique: vi.fn().mockResolvedValue({ photos: ["users/u1/photo.jpg"] }),
+          deleteMany: vi.fn()
+        },
+        profileEmbedding: { deleteMany: vi.fn() },
+        valuesMap: { deleteMany: vi.fn() },
+        preferences: { deleteMany: vi.fn() },
         accountDeletionRequest: {
           update: vi.fn().mockResolvedValue({ userId: "user_1", requestedAt: new Date() })
         },
@@ -101,6 +123,9 @@ describe("account deletion service", () => {
     const result = await runAccountDeletionEraser("req_100");
 
     expect(result).toBe("completed");
+    expect(externalMocks.deleteStorageObjects).toHaveBeenCalled();
+    expect(externalMocks.purgeSearchProviders).toHaveBeenCalled();
+    expect(externalMocks.purgeCachesAndQueues).toHaveBeenCalled();
   });
 
   test("runAccountDeletionEraser marks blocked when transaction fails", async () => {

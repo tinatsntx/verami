@@ -89,6 +89,7 @@ model User {
   deletionRequestedAt   DateTime?
   deletionExecutableAt  DateTime?
   deletedAt             DateTime?
+  sessionRevokedAt      DateTime?             @map("session_revoked_at")
   contactPrefs          UserContactPref?
   conciergeOptIn        ConciergeOptIn?
   conciergeMessages     ConciergeMessageLog[]

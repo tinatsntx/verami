@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config/env";
+import { ensureSessionActive } from "../services/sessionRegistry";
 
 declare module "express-serve-static-core" {
   interface Request {
@@ -68,15 +69,24 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction) 
   }
 
   const decoded = verifyWithSecrets(token);
-  if (!decoded) {
+  if (!decoded || !decoded.sub) {
     res.status(401).json({ error: "Invalid token" });
     return;
   }
 
-  req.user = {
-    sub: decoded.sub as string,
-    email: decoded.email as string | undefined
-  };
-
-  next();
+  ensureSessionActive(decoded.sub as string)
+    .then(() => {
+      req.user = {
+        sub: decoded.sub as string,
+        email: decoded.email as string | undefined
+      };
+      next();
+    })
+    .catch((error) => {
+      if (error?.message === "SESSION_REVOKED") {
+        res.status(401).json({ error: "SESSION_REVOKED" });
+        return;
+      }
+      next(error);
+    });
 }

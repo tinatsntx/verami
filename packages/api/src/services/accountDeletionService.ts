@@ -11,6 +11,8 @@ import { env } from "../config/env";
 import { sha256 } from "../lib/hash";
 import { createLogger } from "../lib/logger";
 import { publishEvent } from "../events/eventBus";
+import { invalidateSessionCache } from "./sessionRegistry";
+import { deleteStorageObjects, purgeCachesAndQueues, purgeSearchProviders } from "./deletionExternal";
 import {
   accountDeletionRequestsCounter,
   accountDeletionBlockedCounter,
@@ -27,10 +29,14 @@ const USER_STATE_FIELDS = {
   accountStatus: true,
   deletionRequestedAt: true,
   deletionExecutableAt: true,
-  deletedAt: true
+  deletedAt: true,
+  sessionRevokedAt: true
 } satisfies Prisma.UserSelect;
 
-type UserSnapshot = Pick<User, "id" | "accountStatus" | "deletionRequestedAt" | "deletionExecutableAt" | "deletedAt">;
+type UserSnapshot = Pick<
+  User,
+  "id" | "accountStatus" | "deletionRequestedAt" | "deletionExecutableAt" | "deletedAt" | "sessionRevokedAt"
+>;
 type RequestSnapshot = Pick<
   AccountDeletionRequest,
   | "id"
@@ -44,6 +50,10 @@ type RequestSnapshot = Pick<
   | "force"
   | "reason"
 >;
+
+type ScrubArtifacts = {
+  storageKeys: string[];
+};
 
 export type AccountDeletionState = {
   status: AccountDeletionStatus | "none";
@@ -168,6 +178,7 @@ export async function requestAccountDeletion(
   const executableAt = new Date(Date.now() + graceMs);
 
   const result = await prisma.$transaction(async (tx) => {
+    const revokeAt = new Date();
     const request = await tx.accountDeletionRequest.create({
       data: {
         userId,
@@ -183,7 +194,8 @@ export async function requestAccountDeletion(
       data: {
         accountStatus: "pending_deletion",
         deletionRequestedAt: new Date(),
-        deletionExecutableAt: executableAt
+        deletionExecutableAt: executableAt,
+        sessionRevokedAt: revokeAt
       },
       select: USER_STATE_FIELDS
     });
@@ -199,6 +211,7 @@ export async function requestAccountDeletion(
     force
   });
   accountDeletionRequestsCounter.add(1, { state: "pending" });
+  invalidateSessionCache(userId);
 
   return serializeState(result.updatedUser, result.request);
 }
@@ -223,7 +236,8 @@ export async function cancelAccountDeletion(userId: string, actor: string): Prom
       data: {
         accountStatus: "active",
         deletionRequestedAt: null,
-        deletionExecutableAt: null
+        deletionExecutableAt: null,
+        sessionRevokedAt: null
       },
       select: USER_STATE_FIELDS
     });
@@ -232,6 +246,7 @@ export async function cancelAccountDeletion(userId: string, actor: string): Prom
   });
 
   accountDeletionRequestsCounter.add(1, { state: "cancelled" });
+  invalidateSessionCache(userId);
   return serializeState(result, {
     ...request,
     status: "cancelled",
@@ -290,7 +305,14 @@ export async function markAccountDeletionCompleted(requestId: string, db: DbClie
   await appendDeletionAuditLog(requestId, request.userId, "deletion_completed", {}, db);
 }
 
-async function scrubUserArtifacts(db: DbClient, userId: string) {
+function extractPhotoKeys(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  return [];
+}
+
+async function scrubUserArtifacts(db: DbClient, userId: string): Promise<ScrubArtifacts> {
   const snapshot = await db.user.findUnique({
     where: { id: userId },
     select: { phoneNumber: true, accountStatus: true, deletionRequestedAt: true, deletionExecutableAt: true }
@@ -316,7 +338,19 @@ async function scrubUserArtifacts(db: DbClient, userId: string) {
       }
     });
   }
+  const storageKeys: string[] = [];
+  const profile = await db.profile.findUnique({
+    where: { userId },
+    select: { photos: true }
+  });
+  if (profile?.photos) {
+    storageKeys.push(...extractPhotoKeys(profile.photos));
+  }
   const deletePromises: Promise<unknown>[] = [
+    db.profile.deleteMany({ where: { userId } }),
+    db.profileEmbedding.deleteMany({ where: { userId } }),
+    db.valuesMap.deleteMany({ where: { userId } }),
+    db.preferences.deleteMany({ where: { userId } }),
     db.userContactPref.deleteMany({ where: { userId } }),
     db.conciergeOptIn.deleteMany({ where: { userId } }),
     db.conciergeMessageLog.deleteMany({ where: { userId } }),
@@ -340,6 +374,7 @@ async function scrubUserArtifacts(db: DbClient, userId: string) {
     );
   }
   await Promise.all(deletePromises);
+  return { storageKeys };
 }
 
 async function markBlocked(requestId: string, userId: string, error: unknown) {
@@ -404,12 +439,23 @@ export async function runAccountDeletionEraser(requestId: string) {
     return "skipped";
   }
 
+  let artifacts: ScrubArtifacts = { storageKeys: [] };
   try {
     await prisma.$transaction(async (tx) => {
-      await scrubUserArtifacts(tx, request.userId);
+      artifacts = await scrubUserArtifacts(tx, request.userId);
       await appendDeletionAuditLog(request.id, request.userId, "data_scrubbed", {}, tx);
       await markAccountDeletionCompleted(request.id, tx);
     });
+
+    const storageResult = await deleteStorageObjects(request.userId, artifacts.storageKeys);
+    await appendDeletionAuditLog(request.id, request.userId, "storage_objects_deleted", storageResult);
+
+    const searchResult = await purgeSearchProviders(request.userId);
+    await appendDeletionAuditLog(request.id, request.userId, "search_vectors_purged", searchResult);
+
+    const cacheResult = await purgeCachesAndQueues(request.userId);
+    await appendDeletionAuditLog(request.id, request.userId, "caches_purged", cacheResult);
+
     return "completed";
   } catch (error) {
     logger.error({ err: error, requestId: request.id, userId: request.userId }, "Account deletion execution failed");
