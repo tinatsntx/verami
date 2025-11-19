@@ -1,14 +1,19 @@
-import type { Prisma } from "@prisma/client";
 import type { CandidateSnapshot } from "./matchingEngine";
 import { prisma } from "../db/prisma";
 
-type CandidateSource = Prisma.UserGetPayload<{
-  include: {
-    profile: true;
-    valuesMap: true;
-    preferences: true;
-  };
-}>;
+type CandidateSource = Awaited<ReturnType<typeof loadRawCandidates>>[number];
+
+async function loadRawCandidates(limit: number) {
+  return prisma.user.findMany({
+    include: {
+      profile: true,
+      valuesMap: true,
+      preferences: true
+    },
+    take: limit,
+    orderBy: { createdAt: "desc" }
+  });
+}
 
 function jsonToStringArray(value: unknown): string[] {
   if (Array.isArray(value)) {
@@ -54,15 +59,7 @@ function calculateAge(birthdate?: Date | null): number | null {
 }
 
 export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnapshot[]> {
-  const users: CandidateSource[] = await prisma.user.findMany({
-    include: {
-      profile: true,
-      valuesMap: true,
-      preferences: true,
-    },
-    take: limit,
-    orderBy: { createdAt: "desc" },
-  });
+  const users = await loadRawCandidates(limit);
 
   const snapshots = users.map((user: CandidateSource): CandidateSnapshot | null => {
     const profile = user.profile;
