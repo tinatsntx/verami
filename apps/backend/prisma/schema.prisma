@@ -268,6 +268,17 @@ model PaypalSubscription {
   @@map("paypal_subscriptions")
 }
 
+model PaypalEvent {
+  id        String   @id
+  eventType String?  @map("event_type")
+  summary   String?
+  processed Boolean  @default(false)
+  payload   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("paypal_events")
+}
+
 model VerificationStatus {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @db.Uuid @map("user_id")

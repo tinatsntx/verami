@@ -19,6 +19,7 @@ import { router as feedback } from "./routes/feedback";
 import { router as stripe } from "./routes/stripe";
 import { stripeWebhookHandler } from "./routes/stripeWebhook";
 import { router as paypal } from "./routes/paypal";
+import { paypalWebhookHandler } from "./routes/paypalWebhook";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -64,6 +65,7 @@ export function createApp(): Express {
   }
 
   app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
+  app.post("/api/paypal/webhook", express.raw({ type: "application/json" }), paypalWebhookHandler);
 
   registerCoreMiddleware(app);
 

@@ -131,3 +131,31 @@ export async function createPaypalPlan(payload: Record<string, unknown>): Promis
     body: JSON.stringify(payload),
   });
 }
+
+type VerifyWebhookResponse = {
+  verification_status: "SUCCESS" | "FAILURE";
+};
+
+export async function verifyPaypalWebhookSignature(input: {
+  transmissionId: string;
+  transmissionTime: string;
+  certUrl: string;
+  authAlgo: string;
+  transmissionSig: string;
+  webhookId: string;
+  eventBody: Record<string, unknown>;
+}): Promise<boolean> {
+  const response = await paypalRequest<VerifyWebhookResponse>("/v1/notifications/verify-webhook-signature", {
+    method: "POST",
+    body: JSON.stringify({
+      transmission_id: input.transmissionId,
+      transmission_time: input.transmissionTime,
+      cert_url: input.certUrl,
+      auth_algo: input.authAlgo,
+      transmission_sig: input.transmissionSig,
+      webhook_id: input.webhookId,
+      webhook_event: input.eventBody,
+    }),
+  });
+  return response.verification_status === "SUCCESS";
+}
