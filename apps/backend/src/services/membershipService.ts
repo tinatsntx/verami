@@ -1,0 +1,73 @@
+import type { Prisma, User } from "@prisma/client";
+
+import { prisma } from "../db/prisma";
+
+export const MEMBERSHIP_STATUSES = ["inactive", "active_trial", "active_paid", "past_due", "canceled"] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+export const ACTIVE_MEMBERSHIP_STATUSES = new Set<MembershipStatus>(["active_trial", "active_paid"]);
+
+type MembershipUpdateExtras = {
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+};
+
+export function normalizeMembershipStatus(input?: string | null): MembershipStatus {
+  switch (input) {
+    case "active_trial":
+    case "active_paid":
+    case "past_due":
+    case "canceled":
+      return input;
+    default:
+      return "inactive";
+  }
+}
+
+export async function applyMembershipStatus(
+  userId: string,
+  status: MembershipStatus,
+  extras: MembershipUpdateExtras = {},
+): Promise<void> {
+  const data: Prisma.UserUpdateInput = {
+    planStatus: status,
+  };
+  if (Object.prototype.hasOwnProperty.call(extras, "stripeCustomerId")) {
+    data.stripeCustomerId = extras.stripeCustomerId ?? null;
+  }
+  if (Object.prototype.hasOwnProperty.call(extras, "stripeSubscriptionId")) {
+    data.stripeSubscriptionId = extras.stripeSubscriptionId ?? null;
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data,
+  });
+}
+
+export async function findUserByMembershipIdentifiers(input: {
+  userId?: string | null;
+  email?: string | null;
+  customerId?: string | null;
+  subscriptionId?: string | null;
+}): Promise<User | null> {
+  if (input.userId) {
+    const user = await prisma.user.findUnique({ where: { id: input.userId } });
+    if (user) return user;
+  }
+  if (input.customerId) {
+    const user = await prisma.user.findFirst({ where: { stripeCustomerId: input.customerId } });
+    if (user) return user;
+  }
+  if (input.subscriptionId) {
+    const user = await prisma.user.findFirst({ where: { stripeSubscriptionId: input.subscriptionId } });
+    if (user) return user;
+  }
+  if (input.email) {
+    const normalized = input.email.trim().toLowerCase();
+    if (normalized.length) {
+      const user = await prisma.user.findUnique({ where: { email: normalized } });
+      if (user) return user;
+    }
+  }
+  return null;
+}

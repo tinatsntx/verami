@@ -24,6 +24,7 @@ model User {
   verificationRefreshedAt DateTime?    @map("verification_refreshed_at")
   stripeCustomerId        String?      @map("stripe_customer_id")
   stripeSubscriptionId    String?      @map("stripe_subscription_id")
+  planStatus              String       @default("inactive") @map("plan_status")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -217,6 +218,14 @@ model OtpToken {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("otp_tokens")
+}
+
+model StripeEvent {
+  id        String   @id
+  type      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("stripe_events")
 }
 
 model VerificationStatus {

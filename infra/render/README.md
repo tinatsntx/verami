@@ -12,6 +12,7 @@ Sprint 0 needs to prove Render can expose the same test credentials that local d
 | API | `STRIPE_SECRET_KEY` | `sk_test_51ExampleBackendKey00000000000000000000` | Standard test key used by `/v1/stakes` and `/health/stripe`. |
 | API | `STRIPE_SECRET` | `sk_test_51ExampleIdentityKey00000000000000000000` | Separate key for the Sprint 4 identity flow. |
 | API | `STRIPE_IDENTITY_WEBHOOK_SECRET` | `whsec_test_identity_00000000000000` | Validates Stripe Identity webhooks. |
+| API | `STRIPE_WEBHOOK_SECRET` | `whsec_test_checkout_00000000000000` | Validates `/api/stripe/webhook` events for billing state changes. |
 | API | `STRIPE_PUBLISHABLE_KEY` | `pk_test_51ExamplePublishableKey00000000000000` | Shared surface so other services can confirm the key Render exposes. |
 | API | `STRIPE_VERAMI_MONTHLY_PRICE_ID` | `price_123` | Price ID used by the membership Checkout Session. |
 | API | `VERIFY_MODE` | `mock` | Keeps the verification router in mock mode until Sprint 4. |
@@ -30,3 +31,5 @@ render blueprint apply render.yaml
 ```
 
 After deployment, hit `/health/stripe` on the API service; it responds with `{ ok: true, apiVersion: "2023-10-16" }` when the SDK sees the injected key.
+
+> Stripe Dashboard: create a webhook endpoint pointing to `https://duet-api.onrender.com/api/stripe/webhook` and paste the generated secret into `STRIPE_WEBHOOK_SECRET` so trial/paid/cancel events update membership status automatically.

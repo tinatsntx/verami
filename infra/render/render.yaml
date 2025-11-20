@@ -18,6 +18,8 @@ services:
         value: sk_test_51ExampleIdentityKey00000000000000000000
       - key: STRIPE_IDENTITY_WEBHOOK_SECRET
         value: whsec_test_identity_00000000000000
+      - key: STRIPE_WEBHOOK_SECRET
+        value: whsec_test_checkout_00000000000000
       - key: STRIPE_PUBLISHABLE_KEY
         value: pk_test_51ExamplePublishableKey00000000000000
       - key: STRIPE_API_VERSION

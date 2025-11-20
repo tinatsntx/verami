@@ -100,6 +100,11 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 - Backend exposes `POST /api/stripe/checkout-session` and `POST /api/stripe/portal-session`. Provide `{ userId }` and you’ll receive a hosted Stripe URL—`checkout-session` starts the $19/mo plan with a 7-day trial, while `portal-session` opens the Billing Portal for updates/cancellations.
 - Configure `STRIPE_VERAMI_MONTHLY_PRICE_ID` (defaults to `STRIPE_PRICE_MONTHLY`) and `FRONTEND_ORIGIN` so Redirect URLs point back to the wizard (`/membership?state=success|cancel|manage`).
 - The wizard now shows “Start membership” / “Manage billing” buttons on the submission success card and dedicated Membership page (`/membership`). Buttons call the new endpoints and set `window.location.href = url`, so card data never touches our servers.
+- Stripe webhooks land on `POST /api/stripe/webhook` (raw body, verified with `STRIPE_WEBHOOK_SECRET`). We handle:
+  - `checkout.session.completed` → set `plan_status` to `active_trial` when the subscription is `trialing`, otherwise `active_paid`; store Stripe customer + subscription IDs.
+  - `invoice.paid` → promote to `active_paid`, `invoice.payment_failed` → `past_due`, and `customer.subscription.deleted` → `canceled`.
+  - Every event ID is persisted (`stripe_events` table) to guarantee idempotency. Point a Stripe Dashboard webhook to the Render API URL to keep staging/prod in sync; use `stripe listen --forward-to http://127.0.0.1:4000/api/stripe/webhook` for local testing.
+- Protected API routes can opt into `requireMembership()`; `/v1/matches/*` now returns `403 membership_required` unless the user’s `plan_status` is `active_trial` or `active_paid`.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
