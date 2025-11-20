@@ -241,3 +241,5 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - Token endpoint: GET /v1/csrf-token (always available; returns null when CSRF disabled).
 
 
+- PayPal alternative: `POST /api/paypal/subscriptions` kicks off a sandbox subscription using `PAYPAL_PLAN_ID_VERAMI_MONTHLY`. The endpoint returns `approveUrl`; redirect the browser there. PayPal sends the member back to `/subscribe/success?subscription_id=...`, where the frontend calls `GET /api/paypal/subscriptions/:id` to finalize, persist the `paypal_subscription_id`, and set `plan_status = active_trial`. Set `APP_URL` so the return/cancel URLs are correct, and configure PayPal sandbox creds (`PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_PLAN_ID_VERAMI_MONTHLY`).
+- Plan bootstrap: run `tsx scripts/paypal/createPlan.ts` to create the sandbox product + plan (includes a 7-day trial + $19/month regular cycle). Copy the printed plan id into `PAYPAL_PLAN_ID_VERAMI_MONTHLY` before hitting the subscription endpoint.

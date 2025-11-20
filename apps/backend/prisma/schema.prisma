@@ -25,6 +25,8 @@ model User {
   stripeCustomerId        String?      @map("stripe_customer_id")
   stripeSubscriptionId    String?      @map("stripe_subscription_id")
   stripeDefaultPaymentMethodId String? @map("stripe_default_payment_method_id")
+  paypalSubscriptionId    String?      @map("paypal_subscription_id")
+  paypalPayerId           String?      @map("paypal_payer_id")
   planStatus              String       @default("inactive") @map("plan_status")
 
   profile                 Profile?
@@ -41,6 +43,7 @@ model User {
   stakeIntents            StakeIntent[]
   verificationStatus      VerificationStatus?
   phoneVerification       PhoneVerification?
+  paypalSubscriptions     PaypalSubscription[]
 
   @@map("users")
 }
@@ -247,6 +250,22 @@ model StripeEvent {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("stripe_events")
+}
+
+model PaypalSubscription {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid @map("user_id")
+  subscriptionId String   @unique @map("subscription_id")
+  payerId        String?  @map("payer_id")
+  status         String
+  planId         String?  @map("plan_id")
+  raw            Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("paypal_subscriptions")
 }
 
 model VerificationStatus {

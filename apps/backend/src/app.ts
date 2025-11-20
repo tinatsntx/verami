@@ -18,6 +18,7 @@ import { router as stakes } from "./routes/stakes";
 import { router as feedback } from "./routes/feedback";
 import { router as stripe } from "./routes/stripe";
 import { stripeWebhookHandler } from "./routes/stripeWebhook";
+import { router as paypal } from "./routes/paypal";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -102,6 +103,7 @@ export function createApp(): Express {
   app.use("/v1/verification", verification);
   app.use("/v1", feedback);
   app.use("/api/stripe", stripe);
+  app.use("/api/paypal", paypal);
   app.use("/api/stakes", requireMembership(), stakes);
 
   return app;
