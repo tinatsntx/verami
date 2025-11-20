@@ -13,6 +13,6 @@ export type Candidate = {
   blurb: string;
 };
 
-export const TRIAL_DAYS = 7;
-
 export * from "./schemas";
+export * from "./config/payments";
+export * from "./payments/providers";

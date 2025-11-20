@@ -11,6 +11,12 @@ type ExtraEnv = {
   STRIPE_API_VERSION: string;
   VERIFY_MODE: VerifyMode;
   ENABLE_IDENTITY: boolean;
+  PAYPAL_CLIENT_ID?: string;
+  PAYPAL_CLIENT_SECRET?: string;
+  PAYPAL_WEBHOOK_ID?: string;
+  PAYPAL_BASE_URL?: string;
+  PERSONA_API_KEY?: string;
+  PERSONA_INQUIRY_TEMPLATE_ID?: string;
 };
 
 export type BackendEnv = SharedEnv & ExtraEnv;
@@ -60,6 +66,12 @@ const runtimeEnv: BackendEnv = {
   STRIPE_API_VERSION: readEnvValue("STRIPE_API_VERSION") ?? "2023-10-16",
   VERIFY_MODE: parseVerifyMode(readEnvValue("VERIFY_MODE")),
   ENABLE_IDENTITY: parseBoolean(readEnvValue("ENABLE_IDENTITY"), false),
+  PAYPAL_CLIENT_ID: readEnvValue("PAYPAL_CLIENT_ID"),
+  PAYPAL_CLIENT_SECRET: readEnvValue("PAYPAL_CLIENT_SECRET"),
+  PAYPAL_WEBHOOK_ID: readEnvValue("PAYPAL_WEBHOOK_ID"),
+  PAYPAL_BASE_URL: readEnvValue("PAYPAL_BASE_URL"),
+  PERSONA_API_KEY: readEnvValue("PERSONA_API_KEY"),
+  PERSONA_INQUIRY_TEMPLATE_ID: readEnvValue("PERSONA_INQUIRY_TEMPLATE_ID"),
 };
 
 function isEmpty(value: unknown) {
