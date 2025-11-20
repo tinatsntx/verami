@@ -168,14 +168,18 @@ model StakeIntent {
   userId                 String   @db.Uuid @map("user_id")
   amountCents            Int      @map("amount_cents")
   currency               String
-  stripePaymentIntentId  String   @unique @map("stripe_payment_intent_id")
-  status                 String   @default("hold_placed")
-  authExpiresAt          DateTime @map("auth_expires_at")
+  provider               String   @default("paypal")
+  stripePaymentIntentId  String?  @unique @map("stripe_payment_intent_id")
+  paypalOrderId          String?  @unique @map("paypal_order_id")
+  paypalAuthorizationId  String?  @unique @map("paypal_authorization_id")
+  status                 String   @default("pending_approval")
+  authExpiresAt          DateTime? @map("auth_expires_at")
   createdAt              DateTime @default(now()) @map("created_at")
   updatedAt              DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([provider, status], map: "stake_intents_provider_status_idx")
   @@index([userId], map: "stake_intents_user_id_idx")
   @@index([dateId], map: "stake_intents_date_id_idx")
   @@map("stake_intents")

@@ -122,6 +122,12 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
   2. Call `/api/stripe/setup-intent` → confirm the client secret with the Stripe CLI or Payment Element → verify the user row now has `stripe_default_payment_method_id`.
   3. Hit `/api/stakes/hold` and inspect the resulting PaymentIntent + the `stake_intents` table (status should be `requires_capture`).
   4. Use `/api/stakes/capture` (or `/release`) and verify the PaymentIntent + table update, or trigger the same via `stripe trigger payment_intent.amount_capturable_updated` etc.
+- PayPal hold flow (Sprint 3 refresh):
+  1. `POST /api/stakes/hold` → creates a PayPal order (`intent=AUTHORIZE`) for $5, inserts a `stake_intents` row (`provider='paypal'`, `status='pending_approval'`) and returns `{ approveUrl, orderId, stakeIntentId }`.
+  2. Redirect the member to `approveUrl`. PayPal sends them back with `token=<orderId>`.
+  3. `POST /api/stakes/confirm` `{ orderId }` → calls `/v2/checkout/orders/{orderId}/authorize`, stores the `paypal_authorization_id`, and marks the row `authorized` (`auth_expires_at = now + 29d`).
+  4. `POST /api/stakes/capture` `{ stakeIntentId }` → captures the PayPal authorization and marks the stake `captured`. Use `POST /api/stakes/void` to void instead. Admin helpers: `GET /api/stakes/active` lists pending/authorized holds, `POST /api/stakes/void/:id` force-voids a specific stake.
+  5. Test in sandbox via `https://www.sandbox.paypal.com` buyers; verify `stake_intents` rows move through `pending_approval → authorized → captured/voided`. Webhooks for `PAYMENT.AUTHORIZATION.VOIDED` can be added later to mark `expired`, but captures/voids are initiated directly via the API for now.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI

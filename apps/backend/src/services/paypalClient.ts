@@ -159,3 +159,65 @@ export async function verifyPaypalWebhookSignature(input: {
   });
   return response.verification_status === "SUCCESS";
 }
+
+type PaypalOrder = {
+  id: string;
+  status: string;
+  links?: Array<{ href: string; rel: string }>;
+};
+
+type PaypalAuthorizationResponse = {
+  id: string;
+  status: string;
+};
+
+type PaypalCaptureResponse = {
+  id: string;
+  status: string;
+};
+
+export async function createPaypalOrder(input: {
+  userId: string;
+  dateId?: string | null;
+  amount: string;
+  currency: string;
+}): Promise<PaypalOrder> {
+  return paypalRequest<PaypalOrder>("/v2/checkout/orders", {
+    method: "POST",
+    body: JSON.stringify({
+      intent: "AUTHORIZE",
+      purchase_units: [
+        {
+          amount: { currency_code: input.currency.toUpperCase(), value: input.amount },
+          custom_id: `${input.userId}:${input.dateId ?? ""}`,
+        },
+      ],
+    }),
+  });
+}
+
+export async function authorizePaypalOrder(orderId: string): Promise<PaypalAuthorizationResponse> {
+  const response = await paypalRequest<{ purchase_units: Array<{ payments?: { authorizations?: PaypalAuthorizationResponse[] } }> }>(
+    `/v2/checkout/orders/${orderId}/authorize`,
+    { method: "POST" },
+  );
+  const authorization = response.purchase_units?.[0]?.payments?.authorizations?.[0];
+  if (!authorization) {
+    throw new Error("Unable to authorize PayPal order");
+  }
+  return authorization;
+}
+
+export async function capturePaypalAuthorization(authorizationId: string): Promise<PaypalCaptureResponse> {
+  return paypalRequest<PaypalCaptureResponse>(`/v2/payments/authorizations/${authorizationId}/capture`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function voidPaypalAuthorization(authorizationId: string): Promise<void> {
+  await paypalRequest(`/v2/payments/authorizations/${authorizationId}/void`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
