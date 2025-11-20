@@ -2,7 +2,7 @@
 
 AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo runs as an npm workspace: backend API (Express + TypeScript), web intake wizard (Vite + React), Expo mobile client, and shared packages.
 
-> Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**. Override via environment variables validated by `@duet/config`.
+> Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**, **Trial length: `TRIAL_DAYS = 7` (from `@duet/shared`)**. Override via environment variables validated by `@duet/config`.
 
 ## Quick Start
 
@@ -92,6 +92,14 @@ Run the Playwright E2E suite:
 ```bash
 npm run test:e2e
 ```
+
+### Render blueprint
+Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisions the API + web services with the same `sk_test`/`pk_test` keys from `.env.example`. Apply it with `render blueprint apply infra/render/render.yaml` and hit `/health/stripe` to verify Render surfaced the env vars.
+
+### Membership checkout (Sprint 1)
+- Backend exposes `POST /api/stripe/checkout-session` and `POST /api/stripe/portal-session`. Provide `{ userId }` and you’ll receive a hosted Stripe URL—`checkout-session` starts the $19/mo plan with a 7-day trial, while `portal-session` opens the Billing Portal for updates/cancellations.
+- Configure `STRIPE_VERAMI_MONTHLY_PRICE_ID` (defaults to `STRIPE_PRICE_MONTHLY`) and `FRONTEND_ORIGIN` so Redirect URLs point back to the wizard (`/membership?state=success|cancel|manage`).
+- The wizard now shows “Start membership” / “Manage billing” buttons on the submission success card and dedicated Membership page (`/membership`). Buttons call the new endpoints and set `window.location.href = url`, so card data never touches our servers.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI

@@ -11,6 +11,7 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_MONTHLY: z.string().optional(),
+  STRIPE_VERAMI_MONTHLY_PRICE_ID: z.string().optional(),
   STAKE_DEFAULT_CENTS: z.coerce.number().int().positive().default(500),
   PILOT_CITY: z.string().default("Dallas"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),

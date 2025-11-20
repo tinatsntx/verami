@@ -22,6 +22,8 @@ model User {
   createdAt               DateTime     @default(now()) @map("created_at")
   isVerifiedToday         Boolean      @default(false) @map("is_verified_today")
   verificationRefreshedAt DateTime?    @map("verification_refreshed_at")
+  stripeCustomerId        String?      @map("stripe_customer_id")
+  stripeSubscriptionId    String?      @map("stripe_subscription_id")
 
   profile                 Profile?
   valuesMap               ValuesMap?

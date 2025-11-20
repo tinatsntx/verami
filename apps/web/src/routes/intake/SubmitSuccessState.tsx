@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { MembershipActions } from "../../components/MembershipActions";
+
 const formatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat(undefined, {
   year: "numeric",
   month: "short",
@@ -27,6 +29,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       >
         Launch concierge chat
       </Link>
+      <MembershipActions />
     </div>
   );
 }

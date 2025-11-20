@@ -1,0 +1,85 @@
+import { env as sharedEnv, type Env as SharedEnv } from "@duet/config";
+
+type VerifyMode = "mock" | "stripe";
+
+type ExtraEnv = {
+  STRIPE_SECRET?: string;
+  STRIPE_IDENTITY_WEBHOOK_SECRET?: string;
+  STRIPE_PUBLISHABLE_KEY?: string;
+  STRIPE_VERAMI_MONTHLY_PRICE_ID?: string;
+  STRIPE_API_VERSION: string;
+  VERIFY_MODE: VerifyMode;
+  ENABLE_IDENTITY: boolean;
+};
+
+export type BackendEnv = SharedEnv & ExtraEnv;
+export type BackendEnvKey = keyof BackendEnv;
+
+const truthyValues = new Set(["1", "true", "yes", "on"]);
+const falsyValues = new Set(["0", "false", "no", "off"]);
+
+function readEnvValue(name: string): string | undefined {
+  const value = process.env[name];
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+function parseVerifyMode(input?: string): VerifyMode {
+  if (!input) {
+    return "mock";
+  }
+  const normalized = input.trim().toLowerCase();
+  return normalized === "stripe" ? "stripe" : "mock";
+}
+
+function parseBoolean(input: string | undefined, defaultValue: boolean) {
+  if (!input) {
+    return defaultValue;
+  }
+  const normalized = input.trim().toLowerCase();
+  if (truthyValues.has(normalized)) {
+    return true;
+  }
+  if (falsyValues.has(normalized)) {
+    return false;
+  }
+  return defaultValue;
+}
+
+const runtimeEnv: BackendEnv = {
+  ...sharedEnv,
+  STRIPE_SECRET: readEnvValue("STRIPE_SECRET"),
+  STRIPE_IDENTITY_WEBHOOK_SECRET: readEnvValue("STRIPE_IDENTITY_WEBHOOK_SECRET"),
+  STRIPE_PUBLISHABLE_KEY: readEnvValue("STRIPE_PUBLISHABLE_KEY"),
+  STRIPE_VERAMI_MONTHLY_PRICE_ID: readEnvValue("STRIPE_VERAMI_MONTHLY_PRICE_ID"),
+  STRIPE_API_VERSION: readEnvValue("STRIPE_API_VERSION") ?? "2023-10-16",
+  VERIFY_MODE: parseVerifyMode(readEnvValue("VERIFY_MODE")),
+  ENABLE_IDENTITY: parseBoolean(readEnvValue("ENABLE_IDENTITY"), false),
+};
+
+function isEmpty(value: unknown) {
+  return value === undefined || value === null || (typeof value === "string" && value.length === 0);
+}
+
+export function getEnv<K extends BackendEnvKey>(key: K): NonNullable<BackendEnv[K]> {
+  const value = runtimeEnv[key];
+  if (isEmpty(value)) {
+    throw new Error(`Missing required environment variable: ${String(key)}`);
+  }
+  return value as NonNullable<BackendEnv[K]>;
+}
+
+export function getOptionalEnv<K extends BackendEnvKey>(key: K): BackendEnv[K] | undefined {
+  const value = runtimeEnv[key];
+  if (isEmpty(value)) {
+    return undefined;
+  }
+  return value as BackendEnv[K];
+}
+
+export function getRuntimeEnv(): BackendEnv {
+  return runtimeEnv;
+}

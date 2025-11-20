@@ -82,68 +82,70 @@ export function Privacy() {
   const canStart = consent && Boolean(email);
 
   return (
-    <section className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Privacy & Verification</h1>
-        <p className="text-sm text-slate-600">
-          Control how Duet verifies your identity. We only run document checks when you opt in and never store the
-          underlying media-only the status of the check.
-        </p>
-      </header>
+    <>
+      <section className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-semibold text-slate-900">Privacy & Verification</h1>
+          <p className="text-sm text-slate-600">
+            Control how Duet verifies your identity. We only run document checks when you opt in and never store the
+            underlying media-only the status of the check.
+          </p>
+        </header>
 
-      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id={consentLabelId} className="text-lg font-medium text-slate-900">
-              Allow document verification
-            </h2>
-            <p className="text-sm text-slate-600">
-              Toggle on to enable concierge-led identity checks. You can turn this off at any time.
-            </p>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-2" aria-labelledby={consentLabelId}>
-            <input
-              type="checkbox"
-              className="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-              checked={consent}
-              onChange={(event) => handleToggle(event.target.checked)}
-            />
-            <span className="text-sm text-slate-700">{consent ? "Enabled" : "Disabled"}</span>
-          </label>
-        </div>
-        {!email && (
-          <p className="mt-3 text-sm text-slate-500">
-            Add an email in your intake profile before starting verification.
-          </p>
-        )}
-        {error && (
-          <p className="mt-3 text-sm text-red-600" role="alert">
-            {error}
-          </p>
-        )}
-        {canStart && (
-          <div className="mt-4 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleStart}
-              className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-              disabled={isStarting}
-            >
-              {isStarting ? "Starting..." : "Start verification"}
-            </button>
-            <div id={statusRegionId} aria-live="polite" className="text-sm text-slate-600">
-              {status ? `Status: ${status.status}` : "No verification started yet."}
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id={consentLabelId} className="text-lg font-medium text-slate-900">
+                Allow document verification
+              </h2>
+              <p className="text-sm text-slate-600">
+                Toggle on to enable concierge-led identity checks. You can turn this off at any time.
+              </p>
             </div>
+            <label className="inline-flex cursor-pointer items-center gap-2" aria-labelledby={consentLabelId}>
+              <input
+                type="checkbox"
+                className="h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                checked={consent}
+                onChange={(event) => handleToggle(event.target.checked)}
+              />
+              <span className="text-sm text-slate-700">{consent ? "Enabled" : "Disabled"}</span>
+            </label>
           </div>
-        )}
-        {!canStart && consent && email && (
-          <div id={statusRegionId} aria-live="polite" className="mt-4 text-sm text-slate-600">
-            Verification status: {status ? status.status : "pending activation"}
-          </div>
-        )}
-      </div>
-    </section>
-    <DangerZoneCard />
+          {!email && (
+            <p className="mt-3 text-sm text-slate-500">
+              Add an email in your intake profile before starting verification.
+            </p>
+          )}
+          {error && (
+            <p className="mt-3 text-sm text-red-600" role="alert">
+              {error}
+            </p>
+          )}
+          {canStart && (
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleStart}
+                className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                disabled={isStarting}
+              >
+                {isStarting ? "Starting..." : "Start verification"}
+              </button>
+              <div id={statusRegionId} aria-live="polite" className="text-sm text-slate-600">
+                {status ? `Status: ${status.status}` : "No verification started yet."}
+              </div>
+            </div>
+          )}
+          {!canStart && consent && email && (
+            <div id={statusRegionId} aria-live="polite" className="mt-4 text-sm text-slate-600">
+              Verification status: {status ? status.status : "pending activation"}
+            </div>
+          )}
+        </div>
+      </section>
+      <DangerZoneCard />
+    </>
   );
 }
 
@@ -174,7 +176,7 @@ function formatDate(value?: string) {
 function DangerZoneCard() {
   const [state, setState] = useState<AccountDeletionState | null>(null);
   const [featureEnabled, setFeatureEnabled] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogMode, setDialogMode] = useState<"request" | "cancel" | null>(null);
   const [confirmText, setConfirmText] = useState("");
