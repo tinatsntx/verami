@@ -2,9 +2,15 @@ import type { Request, Response } from "express";
 import Stripe from "stripe";
 
 import { prisma } from "../db/prisma";
-import { applyMembershipStatus, findUserByMembershipIdentifiers, MembershipStatus } from "../services/membershipService";
+import {
+  applyMembershipStatus,
+  findUserByMembershipIdentifiers,
+  MembershipStatus,
+} from "../services/membershipService";
 import { getEnv } from "../shared/env";
 import { createStripeClient } from "../shared/stripe";
+import { setDefaultPaymentMethod } from "../services/stripeCustomerService.js";
+import { mapPaymentIntentStatus, updateStakeIntentStatus } from "../services/stakeService.js";
 
 const stripe = createStripeClient();
 const webhookSecret = getEnv("STRIPE_WEBHOOK_SECRET");
@@ -60,6 +66,12 @@ async function processStripeEvent(event: Stripe.Event): Promise<boolean> {
       return handleInvoiceFailed(event.data.object as Invoice);
     case "customer.subscription.deleted":
       return handleSubscriptionDeleted(event.data.object as Subscription);
+    case "setup_intent.succeeded":
+      return handleSetupIntentSucceeded(event.data.object as Stripe.SetupIntent);
+    case "payment_intent.amount_capturable_updated":
+    case "payment_intent.canceled":
+    case "payment_intent.succeeded":
+      return handleStakePaymentIntent(event.data.object as Stripe.PaymentIntent);
     default:
       console.log("[stripe] ignoring event:", event.type);
       return false;
@@ -154,6 +166,37 @@ async function handleSubscriptionDeleted(subscription: Subscription): Promise<bo
   }
   await applyMembershipStatus(user.id, "canceled", { stripeSubscriptionId: null });
   console.log("[stripe] subscription canceled", { userId: user.id });
+  return true;
+}
+
+async function handleSetupIntentSucceeded(intent: Stripe.SetupIntent): Promise<boolean> {
+  const paymentMethodId = getStripeId(intent.payment_method);
+  const customerId = getStripeId(intent.customer);
+  const userId = normalizeString(intent.metadata?.userId);
+  if (!paymentMethodId || !customerId) {
+    console.warn("[stripe] setup intent missing payment method/customer", { intentId: intent.id });
+    return false;
+  }
+  const user = await findUserByMembershipIdentifiers({
+    userId,
+    customerId,
+  });
+  if (!user) {
+    console.warn("[stripe] setup intent without matching user", { intentId: intent.id, customerId, userId });
+    return false;
+  }
+  await setDefaultPaymentMethod(user, paymentMethodId);
+  console.log("[stripe] default payment method saved", { userId: user.id });
+  return true;
+}
+
+async function handleStakePaymentIntent(paymentIntent: Stripe.PaymentIntent): Promise<boolean> {
+  if (paymentIntent.metadata?.kind !== "date_stake") {
+    return false;
+  }
+  const status = mapPaymentIntentStatus(paymentIntent.status);
+  await updateStakeIntentStatus(paymentIntent.id, status);
+  console.log("[stripe] stake intent updated", { paymentIntentId: paymentIntent.id, status });
   return true;
 }
 

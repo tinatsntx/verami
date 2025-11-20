@@ -100,9 +100,9 @@ export function createApp(): Express {
   app.use("/v1/concierge", concierge);
   app.use("/v1/matches", requireMembership(), matches);
   app.use("/v1/verification", verification);
-  app.use("/v1", stakes);
   app.use("/v1", feedback);
   app.use("/api/stripe", stripe);
+  app.use("/api/stakes", requireMembership(), stakes);
 
   return app;
 }

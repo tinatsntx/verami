@@ -105,6 +105,23 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
   - `invoice.paid` → promote to `active_paid`, `invoice.payment_failed` → `past_due`, and `customer.subscription.deleted` → `canceled`.
   - Every event ID is persisted (`stripe_events` table) to guarantee idempotency. Point a Stripe Dashboard webhook to the Render API URL to keep staging/prod in sync; use `stripe listen --forward-to http://127.0.0.1:4000/api/stripe/webhook` for local testing.
 - Protected API routes can opt into `requireMembership()`; `/v1/matches/*` now returns `403 membership_required` unless the user’s `plan_status` is `active_trial` or `active_paid`.
+
+### Date stakes (Sprint 3)
+- Card collection: `POST /api/stripe/setup-intent` returns a client secret scoped to the user’s Stripe customer. The web wizard (Payment Element) and mobile app (Stripe PaymentSheet) confirm the Setup Intent client-side. Webhook `setup_intent.succeeded` sets the card as the customer default and stores the payment method on the user row.
+- Stakes API (all require membership and a saved card):
+  - `POST /api/stakes/hold` `{ userId, dateId }` → places a manual-capture $5 auth hold (PaymentIntent metadata: `kind=date_stake`) and records a row in `stake_intents`.
+  - `POST /api/stakes/capture` `{ paymentIntentId }` → captures the hold, marking the stake intent `captured`.
+  - `POST /api/stakes/release` `{ paymentIntentId }` → cancels the auth, marking the intent `canceled`.
+- Stripe webhooks keep stake state in sync:
+  - `payment_intent.amount_capturable_updated` → `requires_capture`
+  - `payment_intent.canceled` → `canceled`
+  - `payment_intent.succeeded` → `captured`
+- Database: `stake_intents` tracks amount, currency, PaymentIntent ID, and `auth_expires_at = created_at + 6 days` for future re-auth flows. Users now store `stripe_default_payment_method_id`.
+- Testing workflow:
+  1. `stripe listen --forward-to http://127.0.0.1:4000/api/stripe/webhook` (or configure the Render URL).
+  2. Call `/api/stripe/setup-intent` → confirm the client secret with the Stripe CLI or Payment Element → verify the user row now has `stripe_default_payment_method_id`.
+  3. Hit `/api/stakes/hold` and inspect the resulting PaymentIntent + the `stake_intents` table (status should be `requires_capture`).
+  4. Use `/api/stakes/capture` (or `/release`) and verify the PaymentIntent + table update, or trigger the same via `stripe trigger payment_intent.amount_capturable_updated` etc.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI

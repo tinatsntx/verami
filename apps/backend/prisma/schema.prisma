@@ -24,6 +24,7 @@ model User {
   verificationRefreshedAt DateTime?    @map("verification_refreshed_at")
   stripeCustomerId        String?      @map("stripe_customer_id")
   stripeSubscriptionId    String?      @map("stripe_subscription_id")
+  stripeDefaultPaymentMethodId String? @map("stripe_default_payment_method_id")
   planStatus              String       @default("inactive") @map("plan_status")
 
   profile                 Profile?
@@ -37,6 +38,7 @@ model User {
   reportsReceived         Report[]     @relation("ReportReported")
   feedbackAuthored        Feedback[]   @relation("FeedbackAuthor")
   stakes                  Stake[]
+  stakeIntents            StakeIntent[]
   verificationStatus      VerificationStatus?
   phoneVerification       PhoneVerification?
 
@@ -155,6 +157,25 @@ model Stake {
   user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("stakes")
+}
+
+model StakeIntent {
+  id                     String   @id @default(uuid()) @db.Uuid
+  dateId                 String?  @db.Uuid @map("date_id")
+  userId                 String   @db.Uuid @map("user_id")
+  amountCents            Int      @map("amount_cents")
+  currency               String
+  stripePaymentIntentId  String   @unique @map("stripe_payment_intent_id")
+  status                 String   @default("hold_placed")
+  authExpiresAt          DateTime @map("auth_expires_at")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "stake_intents_user_id_idx")
+  @@index([dateId], map: "stake_intents_date_id_idx")
+  @@map("stake_intents")
 }
 
 model Report {

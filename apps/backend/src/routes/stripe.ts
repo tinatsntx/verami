@@ -9,7 +9,7 @@ import { stripe } from "../shared/stripe";
 
 const router = Router();
 
-const sessionPayloadSchema = z.object({
+const userPayloadSchema = z.object({
   userId: z.string().uuid(),
 });
 
@@ -77,9 +77,33 @@ async function ensureStripeCustomerId(
   return customer.id;
 }
 
-router.post("/checkout-session", validate(sessionPayloadSchema), async (req, res) => {
+router.post("/setup-intent", validate(userPayloadSchema), async (req, res) => {
   try {
-    const { userId } = req.body as z.infer<typeof sessionPayloadSchema>;
+    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, stripeCustomerId: true },
+    });
+    if (!user) {
+      return res.status(404).json({ ok: false, error: "user_not_found" });
+    }
+    const customerId = await ensureStripeCustomerId(user.id, user.stripeCustomerId, user.email);
+    const setupIntent = await stripe.setupIntents.create({
+      customer: customerId,
+      usage: "off_session",
+      automatic_payment_methods: { enabled: true },
+      metadata: { userId },
+    });
+    return res.json({ ok: true, client_secret: setupIntent.client_secret });
+  } catch (error: any) {
+    console.error("[stripe] setup intent error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "setup_intent_failed" });
+  }
+});
+
+router.post("/checkout-session", validate(userPayloadSchema), async (req, res) => {
+  try {
+    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, stripeCustomerId: true },
@@ -117,9 +141,9 @@ router.post("/checkout-session", validate(sessionPayloadSchema), async (req, res
   }
 });
 
-router.post("/portal-session", validate(sessionPayloadSchema), async (req, res) => {
+router.post("/portal-session", validate(userPayloadSchema), async (req, res) => {
   try {
-    const { userId } = req.body as z.infer<typeof sessionPayloadSchema>;
+    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, stripeCustomerId: true },
