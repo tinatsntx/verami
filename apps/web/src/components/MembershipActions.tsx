@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { TRIAL_DAYS } from "@duet/shared";
+import { TRIAL_DAYS } from "@duet/shared/config/payments";
 
 import { createCheckoutSession, createPortalSession } from "../api/stripe";
 import { HttpError } from "../api/http";
