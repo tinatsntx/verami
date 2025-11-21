@@ -20,6 +20,7 @@ import { router as stripe } from "./routes/stripe";
 import { stripeWebhookHandler } from "./routes/stripeWebhook";
 import { router as paypal } from "./routes/paypal";
 import { paypalWebhookHandler } from "./routes/paypalWebhook";
+import { router as identity } from "./routes/identity";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -107,6 +108,7 @@ export function createApp(): Express {
   app.use("/api/stripe", stripe);
   app.use("/api/paypal", paypal);
   app.use("/api/stakes", requireMembership(), stakes);
+  app.use("/api/identity", identity);
 
   return app;
 }

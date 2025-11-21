@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { DEFAULTS } from "../config/defaults.js";
 import { validate } from "../middleware/validate";
+import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
 import {
   authorizePaypalOrder,
   capturePaypalAuthorization,
@@ -34,7 +35,7 @@ const stakeIdSchema = z.object({
   stakeIntentId: z.string().uuid(),
 });
 
-router.post("/hold", validate(holdSchema), async (req, res) => {
+router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, res) => {
   try {
     const { userId, dateId } = req.body as z.infer<typeof holdSchema>;
     const user = await prisma.user.findUnique({ where: { id: userId } });

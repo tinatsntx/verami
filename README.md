@@ -128,6 +128,23 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
   3. `POST /api/stakes/confirm` `{ orderId }` → calls `/v2/checkout/orders/{orderId}/authorize`, stores the `paypal_authorization_id`, and marks the row `authorized` (`auth_expires_at = now + 29d`).
   4. `POST /api/stakes/capture` `{ stakeIntentId }` → captures the PayPal authorization and marks the stake `captured`. Use `POST /api/stakes/void` to void instead. Admin helpers: `GET /api/stakes/active` lists pending/authorized holds, `POST /api/stakes/void/:id` force-voids a specific stake.
   5. Test in sandbox via `https://www.sandbox.paypal.com` buyers; verify `stake_intents` rows move through `pending_approval → authorized → captured/voided`. Webhooks for `PAYMENT.AUTHORIZATION.VOIDED` can be added later to mark `expired`, but captures/voids are initiated directly via the API for now.
+
+### Identity verification (Sprint 4)
+- **Env vars**: set Twilio + selfie storage secrets (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`, `SELFIE_BUCKET_URL`, `SELFIE_BUCKET_REGION`, `SELFIE_BUCKET_ACCESS_KEY`, `SELFIE_BUCKET_SECRET_KEY`, `SELFIE_CAPTURE_BASE_URL`). The selfie helper currently writes to `uploads/selfies` and returns local URLs, so you can swap in S3/GCS later without touching the API surface.
+- **Phone verification** (`twilioVerify.ts`):
+  - `POST /api/identity/phone/start` `{ userId, phoneNumber }` normalizes to E.164, saves `phone_number`, and triggers Twilio Verify SMS.
+  - `POST /api/identity/phone/check` `{ userId, phoneNumber, code }` confirms the OTP, sets `phone_verified=true` + `phone_verified_at`.
+- **Selfie sessions**:
+  - `POST /api/identity/selfie/session` `{ userId }` returns `{ token, captureUrl }`. Render `captureUrl` as a QR; the mobile landing uses the token.
+  - `GET /api/identity/selfie/session/:token` validates the QR session (status/expires).
+  - `POST /api/identity/selfie/upload` multipart (`token`, `file`) stores the selfie, marks the session `completed`, and sets the user’s `selfie_status='pending'`.
+  - `GET /api/identity/status?userId=` returns `{ phoneVerified, selfieStatus, selfieReviewReason }` for polling UI.
+- **Background worker**: `npm run selfie:verify` (or schedule via cron) loads all `selfie_status='pending'` users, runs basic heuristics (resolution, brightness, contrast via `sharp`), and auto-approves/auto-rejects with reasons. Adjust thresholds or plug in a real model later.
+- **Admin helpers**: `GET /api/identity/admin/selfies/pending`, `POST /api/identity/admin/selfies/:userId/approve`, and `POST /api/identity/admin/selfies/:userId/reject` offer manual overrides.
+- **Stakes gating**: `requireBasicIdentity()` now guards `POST /api/stakes/hold`; members must have `phone_verified=true` and `selfie_status='approved'` before creating a PayPal hold. Handle `403` responses on the frontend by routing users back to the phone/selfie steps.
+- **Frontend hints**:
+  - Web wizard: add a phone step (start/check endpoints) and a QR selfie step that polls `/api/identity/status`.
+  - Mobile/expo: open via QR token, call the session + upload endpoints, and show a confirmation screen.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
