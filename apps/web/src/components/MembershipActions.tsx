@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { TRIAL_DAYS } from "@duet/shared/config/payments";
+import * as paymentsConfig from "@duet/shared/config/payments";
 
 import { createCheckoutSession, createPortalSession } from "../api/stripe";
 import { HttpError } from "../api/http";
@@ -55,7 +55,7 @@ export function MembershipActions() {
       <div>
         <p className="text-sm font-semibold text-slate-900">Membership</p>
         <p className="text-sm text-slate-600">
-          $19/month after a {TRIAL_DAYS}-day free trial. Cancel anytime in the Stripe-hosted billing
+          $19/month after a {paymentsConfig.TRIAL_DAYS}-day free trial. Cancel anytime in the Stripe-hosted billing
           portal—cards never hit Duet&rsquo;s servers.
         </p>
       </div>
