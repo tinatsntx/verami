@@ -1,8 +1,11 @@
-import { FormEvent } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { useSession } from "../../hooks/useSession";
+import { createSelfieSession, fetchIdentityStatus, type IdentityStatusResponse } from "../../api/identity";
+import { QRCodeSVG } from "qrcode.react";
 import { INTAKE_STEPS } from "./IntakeLayout";
 
 export function MediaStep() {
@@ -21,6 +24,97 @@ export function MediaStep() {
   const previous = INTAKE_STEPS[currentIndex - 1];
   const next = INTAKE_STEPS[currentIndex + 1];
   const photoError = fieldErrors["media.photos"] ?? Object.entries(fieldErrors).find(([key]) => key.startsWith("media.photos."))?.[1];
+  const { session } = useSession();
+  const userId = session?.user.id ?? null;
+  const [identityStatus, setIdentityStatus] = useState<IdentityStatusResponse | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [selfieSession, setSelfieSession] = useState<{ token: string; captureUrl: string } | null>(null);
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [selfieError, setSelfieError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const loadStatus = async () => {
+      try {
+        const data = await fetchIdentityStatus(userId);
+        if (!cancelled) {
+          setIdentityStatus(data);
+          setStatusError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setStatusError("Unable to refresh selfie status. We'll keep trying in the background.");
+        }
+      }
+    };
+    loadStatus();
+    const intervalId = window.setInterval(loadStatus, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (identityStatus?.selfieStatus === "approved") {
+      setSelfieSession(null);
+    }
+  }, [identityStatus?.selfieStatus]);
+
+  const selfieStatus = identityStatus?.selfieStatus ?? "none";
+  const selfieStatusLabel = useMemo(() => {
+    switch (selfieStatus) {
+      case "approved":
+        return "Approved";
+      case "pending":
+        return "Pending review";
+      case "rejected":
+        return "Needs another selfie";
+      case "uploading":
+        return "Uploading";
+      default:
+        return "Not started";
+    }
+  }, [selfieStatus]);
+
+  const selfieStatusClass = useMemo(() => {
+    switch (selfieStatus) {
+      case "approved":
+        return "bg-emerald-100 text-emerald-800";
+      case "pending":
+        return "bg-amber-100 text-amber-800";
+      case "rejected":
+        return "bg-red-100 text-red-700";
+      default:
+        return "bg-slate-200 text-slate-700";
+    }
+  }, [selfieStatus]);
+
+  const formattedSelfieReason = useMemo(() => {
+    if (!identityStatus?.selfieReviewReason) {
+      return null;
+    }
+    return identityStatus.selfieReviewReason.replace(/_/g, " ");
+  }, [identityStatus?.selfieReviewReason]);
+
+  const handleCreateSelfieSession = useCallback(async () => {
+    if (!userId) {
+      setSelfieError("Please sign in again to start a selfie session.");
+      return;
+    }
+    setCreatingSession(true);
+    setSelfieError(null);
+    try {
+      const session = await createSelfieSession(userId);
+      setSelfieSession({ token: session.token, captureUrl: session.captureUrl });
+    } catch (error) {
+      console.error(error);
+      setSelfieError("We couldn't start a selfie session. Try again in a moment.");
+    } finally {
+      setCreatingSession(false);
+    }
+  }, [userId]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -108,6 +202,67 @@ export function MediaStep() {
           <span>I'm open to a quick selfie video check if a match requests it (never stored).</span>
         </label>
       </fieldset>
+
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Selfie verification</h3>
+            <p className="text-sm text-slate-600">
+              Scan a one-time QR code with your phone to capture a selfie. We auto-approve most selfies within a minute.
+            </p>
+          </div>
+          <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${selfieStatusClass}`}>
+            {selfieStatusLabel}
+          </span>
+        </div>
+        {statusError && <p className="text-sm text-amber-600">{statusError}</p>}
+        {selfieStatus === "rejected" && formattedSelfieReason && (
+          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            Last review: {formattedSelfieReason}
+          </p>
+        )}
+        {selfieStatus === "approved" ? (
+          <p className="text-sm text-emerald-700">Thanks! Your selfie is approved—you’re ready for concierge invitations.</p>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleCreateSelfieSession}
+                disabled={!userId || creatingSession}
+                className="inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {creatingSession ? "Generating..." : "Generate QR code"}
+              </button>
+              <p className="text-xs text-slate-500">
+                QR codes expire after 15 minutes. You can generate a new one anytime.
+              </p>
+            </div>
+            {selfieSession && (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-white bg-white p-4 text-center shadow-sm">
+                <QRCodeSVG value={selfieSession.captureUrl} size={180} />
+                <p className="text-sm text-slate-600">Open your phone camera and scan the QR to launch the capture page.</p>
+                <a
+                  href={selfieSession.captureUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  Open capture link
+                </a>
+              </div>
+            )}
+            <p className="text-xs text-slate-500">
+              Leave this page open. We’ll refresh the status automatically once your selfie is uploaded and reviewed.
+            </p>
+          </div>
+        )}
+        {selfieError && (
+          <p className="text-sm text-red-600" role="alert">
+            {selfieError}
+          </p>
+        )}
+      </section>
 
       {validationErrors.media && (
         <p role="alert" className="text-sm text-red-600">

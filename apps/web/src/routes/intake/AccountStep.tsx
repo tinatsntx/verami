@@ -6,14 +6,14 @@ import { WizardNavigation } from "../../components/WizardNavigation";
 import { useEmailVerifyToast } from "../../hooks/useEmailVerifyToast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
+import { HttpError } from "../../api/http";
+import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
 import { INTAKE_STEPS } from "./IntakeLayout";
 
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const PHONE_COOLDOWN_MS = 60 * 1000;
 const COOLDOWN_POLL_INTERVAL = 1000;
 const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
-const IS_DEV_MODE = import.meta.env.MODE !== "production";
-
 const PHONE_COUNTRY_OPTIONS = [
   { code: "US", dial: "+1", label: "United States (+1)" },
   { code: "CA", dial: "+1", label: "Canada (+1)" },
@@ -75,11 +75,10 @@ export function AccountStep() {
     session,
     status: sessionStatus,
     startEmail,
-    startSms,
-    verifySms,
     logout,
     loading: sessionLoading,
     error: sessionError,
+    refresh,
   } = useSession();
 
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -97,10 +96,11 @@ export function AccountStep() {
   const [phoneCooldownExpiresAt, setPhoneCooldownExpiresAt] = useState<number | null>(null);
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
-  const [phoneDebugCode, setPhoneDebugCode] = useState<string | null>(null);
 
   const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
   const next = INTAKE_STEPS[currentIndex + 1];
+
+  const sessionUserId = session?.user?.id ?? null;
 
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
   const phoneValue = useMemo(() => (draft.account.phone ?? "").trim(), [draft.account.phone]);
@@ -215,14 +215,12 @@ export function AccountStep() {
       const digits = value.replace(/\D+/g, "");
       if (!digits.length) {
         updateDraft("account", { phone: "" });
-        setPhoneDebugCode(null);
         setPhoneCode("");
         return;
       }
       const dialDigits = selectedDial.replace(/\D+/g, "");
       const normalizedDigits = digits.startsWith(dialDigits) ? digits : `${dialDigits}${digits}`;
       updateDraft("account", { phone: `+${normalizedDigits}` });
-      setPhoneDebugCode(null);
       setPhoneCode("");
     },
     [selectedDial, updateDraft],
@@ -262,6 +260,11 @@ export function AccountStep() {
   }, [emailValue, showError, showInfo, startEmail]);
 
   const handleSendPhoneCode = useCallback(async () => {
+    const userId = sessionUserId;
+    if (!userId) {
+      showError("Please sign in again before verifying your phone.");
+      return;
+    }
     if (!emailVerified) {
       showError("Verify your email before sending a code.");
       return;
@@ -272,25 +275,39 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
-      const response = await startSms(normalizedPhone);
+      await startPhoneVerification({ userId, phoneNumber: normalizedPhone });
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
       showInfo("We texted you a 6-digit code.");
-      if (IS_DEV_MODE) {
-        setPhoneDebugCode(response?.mockCode ?? null);
-      }
     } catch (error) {
       const cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
-      showError("Could not send a code right now. Try again soon.");
+      if (error instanceof HttpError) {
+        let message = "Could not send a code right now. Try again soon.";
+        try {
+          const details = (await error.response.json()) as { error?: string };
+          if (details?.error === "invalid_phone") {
+            message = "That phone number looks invalid. Please double-check it.";
+          }
+        } catch {
+          // ignore
+        }
+        showError(message);
+      } else {
+        showError("Could not send a code right now. Try again soon.");
+      }
     } finally {
       setSendingPhoneCode(false);
     }
-  }, [emailVerified, normalizedPhone, showError, showInfo, startSms]);
+  }, [emailVerified, normalizedPhone, sessionUserId, showError, showInfo]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
+    if (!sessionUserId) {
+      showError("Please sign in again before verifying your phone.");
+      return;
+    }
     if (!normalizedPhone) {
       showError("Enter your phone number before confirming the code.");
       return;
@@ -301,16 +318,24 @@ export function AccountStep() {
     }
     try {
       setVerifyingPhoneCode(true);
-      await verifySms(normalizedPhone, phoneCode.trim());
+      await checkPhoneVerification({
+        userId: sessionUserId,
+        phoneNumber: normalizedPhone,
+        code: phoneCode.trim(),
+      });
+      await refresh();
       showSuccess("Phone verified!");
-      setPhoneDebugCode(null);
       setPhoneCode("");
-    } catch (_error) {
-      showError("That code did not work. Try again.");
+    } catch (error) {
+      if (error instanceof HttpError) {
+        showError("That code did not work. Try again.");
+      } else {
+        showError("We could not verify that code right now.");
+      }
     } finally {
       setVerifyingPhoneCode(false);
     }
-  }, [normalizedPhone, phoneCode, showError, showSuccess, verifySms]);
+  }, [sessionUserId, normalizedPhone, phoneCode, refresh, showError, showSuccess]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -489,9 +514,6 @@ export function AccountStep() {
                   <span className="text-xs text-slate-500">
                     You can resend the code in {formatSeconds(phoneCooldownSeconds)}.
                   </span>
-                )}
-                {IS_DEV_MODE && phoneDebugCode && !phoneVerified && (
-                  <span className="text-xs font-semibold text-amber-600">Dev code: {phoneDebugCode}</span>
                 )}
                 {phoneVerificationPending && (
                   <span className="text-xs font-semibold text-amber-600">Verify your phone to continue.</span>

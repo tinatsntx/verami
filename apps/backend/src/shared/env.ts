@@ -19,6 +19,14 @@ type ExtraEnv = {
   APP_URL?: string;
   PERSONA_API_KEY?: string;
   PERSONA_INQUIRY_TEMPLATE_ID?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_VERIFY_SERVICE_SID?: string;
+  SELFIE_BUCKET_URL?: string;
+  SELFIE_BUCKET_REGION?: string;
+  SELFIE_BUCKET_ACCESS_KEY?: string;
+  SELFIE_BUCKET_SECRET_KEY?: string;
+  SELFIE_CAPTURE_BASE_URL?: string;
 };
 
 export type BackendEnv = SharedEnv & ExtraEnv;
@@ -76,6 +84,14 @@ const runtimeEnv: BackendEnv = {
   APP_URL: readEnvValue("APP_URL"),
   PERSONA_API_KEY: readEnvValue("PERSONA_API_KEY"),
   PERSONA_INQUIRY_TEMPLATE_ID: readEnvValue("PERSONA_INQUIRY_TEMPLATE_ID"),
+  TWILIO_ACCOUNT_SID: readEnvValue("TWILIO_ACCOUNT_SID"),
+  TWILIO_AUTH_TOKEN: readEnvValue("TWILIO_AUTH_TOKEN"),
+  TWILIO_VERIFY_SERVICE_SID: readEnvValue("TWILIO_VERIFY_SERVICE_SID"),
+  SELFIE_BUCKET_URL: readEnvValue("SELFIE_BUCKET_URL"),
+  SELFIE_BUCKET_REGION: readEnvValue("SELFIE_BUCKET_REGION"),
+  SELFIE_BUCKET_ACCESS_KEY: readEnvValue("SELFIE_BUCKET_ACCESS_KEY"),
+  SELFIE_BUCKET_SECRET_KEY: readEnvValue("SELFIE_BUCKET_SECRET_KEY"),
+  SELFIE_CAPTURE_BASE_URL: readEnvValue("SELFIE_CAPTURE_BASE_URL"),
 };
 
 function isEmpty(value: unknown) {

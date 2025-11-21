@@ -186,7 +186,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(init.headers as Record<string, string>),
     };
 
-    if (hasBody && !headers["Content-Type"]) {
+    const isFormData =
+      typeof FormData !== "undefined" && init.body && typeof (FormData) !== "undefined" && init.body instanceof FormData;
+
+    if (isFormData) {
+      delete headers["Content-Type"];
+    } else if (hasBody && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
     }
 
@@ -252,5 +257,12 @@ export function patchJSON<T>(path: string, body: unknown): Promise<T> {
 
 export function deleteJSON<T>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" });
+}
+
+export function postFormData<T>(path: string, formData: FormData): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    body: formData,
+  });
 }
 
