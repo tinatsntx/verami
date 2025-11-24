@@ -1,5 +1,6 @@
 const DEFAULT_LOCAL_BASE = "http://127.0.0.1:4000";
-const DEFAULT_PROD_LEGACY = "https://api.verami.app";
+// Default production API host (Render backend)
+const DEFAULT_PROD_LEGACY = "https://duet-api.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
