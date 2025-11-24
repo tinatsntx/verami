@@ -77,7 +77,7 @@ export async function fetchSession(): Promise<SessionResponse> {
 }
 
 export async function startEmailVerification(email: string): Promise<void> {
-  await postJSON<void>("/auth/start-email", { email });
+  await postJSON<void>("/api/auth/request-email", { email });
 }
 
 export type StartSmsResponse = {
