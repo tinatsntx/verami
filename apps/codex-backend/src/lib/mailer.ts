@@ -1,7 +1,13 @@
 // file: src/lib/mailer.ts
 import nodemailer from 'nodemailer';
+import sgMail from '@sendgrid/mail';
 import { env } from '../config/env';
 import { logger } from './logger';
+
+const hasSendgrid = Boolean(env.SENDGRID_API_KEY);
+if (hasSendgrid) {
+  sgMail.setApiKey(env.SENDGRID_API_KEY!);
+}
 
 const transport = nodemailer.createTransport(env.SMTP_URL);
 
@@ -23,9 +29,24 @@ export const sendMagicLink = async (email: string, token: string) => {
     return;
   }
 
+  const fromAddress = env.EMAIL_FROM || env.SENDGRID_FROM || 'no-reply@verami.app';
+
+  // Prefer SendGrid if available; otherwise fall back to SMTP.
+  if (hasSendgrid) {
+    await sgMail.send({
+      to: email,
+      from: fromAddress,
+      subject,
+      text,
+      html
+    });
+    logger.info('Sent magic link email via SendGrid', { email });
+    return;
+  }
+
   await transport.sendMail({
     to: email,
-    from: env.EMAIL_FROM,
+    from: fromAddress,
     subject,
     text,
     html

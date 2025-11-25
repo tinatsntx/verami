@@ -39,6 +39,8 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().min(3),
   SESSION_TTL_DAYS: z.coerce.number().default(30),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().default(15),
+  SENDGRID_API_KEY: z.string().optional(),
+  SENDGRID_FROM: z.string().optional(),
   PHONE_VERIFICATION_PROVIDER: z.string().optional(),
   PHONE_VERIFICATION_MOCK_CODE: z.string().optional(),
   TWILIO_ACCOUNT_SID: z.string().optional(),
