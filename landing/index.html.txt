@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Verami – Dating for people who are serious about partnership</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    name="description"
+    content="Verami is a dating concierge for people who are serious about partnership. Start with a 7‑minute guided intake that goes deeper than any dating app."
+  />
+  <style>
+    :root {
+      --bg: #050614;
+      --bg-alt: #0b0f24;
+      --fg: #f5f5f9;
+      --muted: #b5b8d6;
+      --accent: #ff4f8b;
+      --accent-soft: rgba(255, 79, 139, 0.14);
+      --border-subtle: #22263d;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --max-width: 1120px;
+      --shadow-soft: 0 24px 60px rgba(0, 0, 0, 0.55);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background:
+        radial-gradient(circle at top left, #1a1631 0, transparent 55%),
+        radial-gradient(circle at bottom right, #1b213f 0, transparent 55%),
+        var(--bg);
+      color: var(--fg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .page {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(16px);
+      background: radial-gradient(circle at top, rgba(9, 12, 35, 0.95), rgba(5, 6, 20, 0.95));
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.85rem 0;
+      gap: 1rem;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.9rem;
+    }
+
+    .logo-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 20%, #fff, #ffafc9 40%, #ff4f8b 75%);
+      box-shadow: 0 0 18px rgba(255, 79, 139, 0.9);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.35rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      position: relative;
+      padding: 0.25rem 0;
+    }
+
+    .nav-links a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 0;
+      height: 2px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #ffafc9);
+      transition: width 0.2s ease-out;
+    }
+
+    .nav-links a:hover::after {
+      width: 100%;
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.45rem 0.95rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 79, 139, 0.35);
+      background: radial-gradient(circle at top left, var(--accent-soft), transparent 60%);
+      font-size: 0.82rem;
+      color: #ffe9f3;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .nav-cta span {
+      font-size: 1.05em;
+    }
+
+    main {
+      flex: 1;
+    }
+
+    /* Hero */
+
+    .hero {
+      padding: 3.5rem 0 3rem;
+    }
+
+    .hero-grid {
+      display: grid;
+      gap: 2.5rem;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.15rem 0.7rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(7, 9, 27, 0.9);
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 1.1rem;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), #ffafc9);
+      box-shadow: 0 0 10px rgba(255, 79, 139, 0.7);
+    }
+
+    .hero h1 {
+      font-size: 2.1rem;
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+      margin: 0 0 0.9rem;
+    }
+
+    .hero p.hero-subtitle {
+      margin: 0 0 1.6rem;
+      color: var(--muted);
+      font-size: 0.99rem;
+      max-width: 32rem;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.85rem 1.4rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.93rem;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #ffafc9);
+      color: #1b0720;
+      font-weight: 600;
+      box-shadow: 0 18px 35px rgba(0, 0, 0, 0.55);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-icon {
+      font-size: 1.15rem;
+    }
+
+    .hero-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hero-note strong {
+      color: #ffbad2;
+      font-weight: 500;
+    }
+
+    .hero-right {
+      padding: 1.2rem;
+      border-radius: var(--radius-lg);
+      background: radial-gradient(circle at top left, #181b37, #070818);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .hero-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .hero-card-title {
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+    .hero-chip {
+      padding: 0.2rem 0.7rem;
+      border-radius: var(--radius-pill);
+      background: rgba(9, 192, 92, 0.14);
+      color: #9ce7b9;
+      font-size: 0.75rem;
+      border: 1px solid rgba(116, 223, 157, 0.35);
+    }
+
+    .hero-card-body {
+      display: grid;
+      gap: 0.8rem;
+    }
+
+    .hero-question {
+      font-size: 0.83rem;
+      color: #dcdff4;
+    }
+
+    .hero-answer {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .hero-progress {
+      margin-top: 1.1rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 40%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #ffafc9);
+    }
+
+    /* Sections */
+
+    section {
+      padding: 2.75rem 0;
+    }
+
+    section + section {
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .section-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      margin-bottom: 0.6rem;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      margin: 0 0 0.7rem;
+      letter-spacing: -0.03em;
+    }
+
+    .section-intro {
+      margin: 0 0 1.7rem;
+      font-size: 0.96rem;
+      color: var(--muted);
+      max-width: 40rem;
+    }
+
+    .pill-grid {
+      display: grid;
+      gap: 1.05rem;
+    }
+
+    .pill-card {
+      padding: 1.1rem 1.1rem 1.0rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: linear-gradient(135deg, rgba(13, 17, 47, 0.96), rgba(10, 12, 33, 0.96));
+    }
+
+    .pill-title {
+      font-size: 0.98rem;
+      margin-bottom: 0.2rem;
+    }
+
+    .pill-body {
+      font-size: 0.87rem;
+      color: var(--muted);
+    }
+
+    .steps-grid {
+      display: grid;
+      gap: 1.2rem;
+    }
+
+    .step {
+      padding: 1.15rem 1.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: radial-gradient(circle at top left, rgba(255, 79, 139, 0.08), rgba(7, 9, 27, 0.98));
+    }
+
+    .step-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .step-title {
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .step-body {
+      font-size: 0.87rem;
+      color: var(--muted);
+    }
+
+    .two-column {
+      display: grid;
+      gap: 1.7rem;
+    }
+
+    .bullet-list {
+      font-size: 0.9rem;
+      color: var(--muted);
+      padding-left: 1.1rem;
+    }
+
+    .bullet-list li + li {
+      margin-top: 0.4rem;
+    }
+
+    .faq-item + .faq-item {
+      margin-top: 1rem;
+    }
+
+    .faq-q {
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+      font-size: 0.96rem;
+    }
+
+    .faq-a {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .section-cta {
+      margin-top: 1.6rem;
+    }
+
+    .bottom-cta {
+      text-align: center;
+      padding-bottom: 3rem;
+    }
+
+    .bottom-cta p {
+      margin: 0.5rem auto 1.7rem;
+      max-width: 32rem;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+      padding: 1.3rem 0 1.6rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    footer .container {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    @media (min-width: 768px) {
+      .hero-grid {
+        grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+        align-items: center;
+      }
+
+      .pill-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .steps-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .two-column {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: flex-start;
+      }
+
+      .hero h1 {
+        font-size: 2.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="container nav">
+        <div class="logo">
+          <div class="logo-mark" aria-hidden="true"></div>
+          <span>Verami</span>
+        </div>
+        <nav class="nav-links">
+          <a href="#how-it-works">How it works</a>
+          <a href="#who-for">Who it's for</a>
+          <a href="#faq">FAQ</a>
+          <a class="nav-cta" href="#intake">
+            <span>Start intake</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot"></span>
+              <span>Dating concierge</span>
+            </div>
+            <h1>Dating for people who are serious about partnership.</h1>
+            <p class="hero-subtitle">
+              Verami is a dating concierge that helps you move past endless swiping into real,
+              aligned partnership — starting with a 7‑minute guided intake that asks better
+              questions than any app.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="#intake">
+                <span>Start your 7‑minute intake</span>
+                <span class="btn-icon" aria-hidden="true">♥</span>
+              </a>
+              <a class="btn btn-secondary" href="#how-it-works">
+                How Verami works
+              </a>
+            </div>
+            <p class="hero-note">
+              <strong>No games.</strong> No forced small talk. Just clarity on what you actually
+              want in partnership.
+            </p>
+          </div>
+
+          <aside class="hero-right" aria-label="Preview of Verami intake">
+            <div class="hero-card-header">
+              <div class="hero-card-title">Verami Concierge Intake</div>
+              <div class="hero-chip">~7 minutes</div>
+            </div>
+            <div class="hero-card-body">
+              <div>
+                <div class="hero-question">“What does partnership look like for you?”</div>
+                <div class="hero-answer">
+                  Think about your day‑to‑day life with a partner. How do you solve
+                  problems? How do you rest, celebrate, and grow together?
+                </div>
+              </div>
+              <div>
+                <div class="hero-question">“What are you absolutely done tolerating?”</div>
+                <div class="hero-answer">
+                  Patterns, behaviors, or dating dynamics you’re no longer willing to make
+                  excuses for.
+                </div>
+              </div>
+            </div>
+            <div class="hero-progress">
+              <span>Guided intake</span>
+              <div class="progress-bar">
+                <div class="progress-fill"></div>
+              </div>
+              <span>Step 1 of 3</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Not another dating app -->
+      <section id="difference">
+        <div class="container">
+          <div class="section-label">Why Verami</div>
+          <h2 class="section-title">Not another dating app. A partner in your love life.</h2>
+          <p class="section-intro">
+            Apps are great at giving you more options. They’re not great at helping you choose
+            the right ones &mdash; or at slowing you down long enough to ask what partnership
+            actually looks like for you. Verami flips that script.
+          </p>
+
+          <div class="pill-grid">
+            <div class="pill-card">
+              <div class="pill-title">Depth over profiles</div>
+              <div class="pill-body">
+                We start by understanding your values, history, non‑negotiables, and the life you
+                actually want to build&mdash;not just your hobbies and photos.
+              </div>
+            </div>
+            <div class="pill-card">
+              <div class="pill-title">Intentional matches &amp; strategy</div>
+              <div class="pill-body">
+                We use your answers to clarify who belongs in your dating life and who doesn’t,
+                so you can say no faster and invest more in the people who fit.
+              </div>
+            </div>
+            <div class="pill-card">
+              <div class="pill-title">Human, not hustle</div>
+              <div class="pill-body">
+                Verami is built for people who’d rather have a few meaningful dates than an
+                inbox full of ghosts and half‑hearted “hey” messages.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section id="how-it-works">
+        <div class="container">
+          <div class="section-label">How it works</div>
+          <h2 class="section-title">From intake to intentional dating.</h2>
+          <p class="section-intro">
+            Your first step is a guided intake designed to surface what actually matters in your
+            love life. From there, we review your answers and, if it’s a fit, invite you into a more
+            intentional way of dating.
+          </p>
+
+          <div class="steps-grid">
+            <div class="step">
+              <div class="step-label">Step 1</div>
+              <div class="step-title">Tell us what partnership looks like for you</div>
+              <div class="step-body">
+                Start with a 7‑minute guided intake. You’ll answer thoughtful questions about
+                your relationship history, what’s worked, what hasn’t, and what a great
+                partnership looks like for you.
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-label">Step 2</div>
+              <div class="step-title">We review your answers</div>
+              <div class="step-body">
+                We look for alignment between your patterns, your values, and the kind of
+                partner you’re likely to thrive with&mdash;not just who looks good on paper.
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-label">Step 3</div>
+              <div class="step-title">If it’s a fit, we invite you to work with us</div>
+              <div class="step-body">
+                If Verami feels right for what you’re seeking, we’ll share what working together
+                looks like and how we support you as you date with more intention.
+              </div>
+            </div>
+          </div>
+
+          <div class="section-cta">
+            <a class="btn btn-primary" href="#intake">Start my 7‑minute intake</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Who it's for -->
+      <section id="who-for">
+        <div class="container">
+          <div class="section-label">Who it's for</div>
+          <h2 class="section-title">Verami is for people who want partnership, not just dates.</h2>
+          <div class="two-column">
+            <div>
+              <h3>Verami is for you if…</h3>
+              <ul class="bullet-list">
+                <li>You’re genuinely ready for a committed relationship.</li>
+                <li>You’d rather have fewer, better dates than an endless scroll of faces.</li>
+                <li>You’re willing to look at your own patterns, not just blame the apps.</li>
+                <li>You want support and structure, not more noise in your inbox.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Verami probably isn’t for you if…</h3>
+              <ul class="bullet-list">
+                <li>You’re only interested in something casual or undefined.</li>
+                <li>You’re not ready to invest time or attention into your love life.</li>
+                <li>You want instant results without any reflection or change.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section id="faq">
+        <div class="container">
+          <div class="section-label">FAQ</div>
+          <h2 class="section-title">Questions you might be asking.</h2>
+          <div class="section-intro">
+            <p>
+              A few quick answers before you dive into the intake. If you’re still unsure, the best
+              way to find out if Verami is for you is to start and see how it feels.
+            </p>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">Is Verami just another dating app?</div>
+            <div class="faq-a">
+              No. Think of Verami as a dating concierge and strategy partner. We care less about
+              swiping and more about the person you’re becoming and the partnership you’re
+              building.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">Where is Verami available?</div>
+            <div class="faq-a">
+              We’re starting small and growing intentionally. You’ll see our current availability and
+              options inside the intake.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">How long does the intake take?</div>
+            <div class="faq-a">
+              About 7 minutes. You can pause and come back if you need to.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">What happens after I complete the intake?</div>
+            <div class="faq-a">
+              We review your responses and let you know if Verami is a good fit for what you’re
+              seeking. If it is, we’ll share what working together looks like and how to move
+              forward.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">Will my answers be private?</div>
+            <div class="faq-a">
+              Yes. Your responses are used only to understand you and support your experience
+              with Verami &mdash; they’re not shared publicly.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">Do I have to delete my dating apps?</div>
+            <div class="faq-a">
+              That’s up to you. Many people use Verami alongside apps, but with more clarity and
+              boundaries around how they date.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom CTA -->
+      <section id="intake" class="bottom-cta">
+        <div class="container">
+          <div class="section-label">Start here</div>
+          <h2 class="section-title">Ready to date like you actually mean it?</h2>
+          <p>
+            If you’re done with half‑effort dating and ready to move toward real partnership,
+            start with the 7‑minute intake. It’s your first step toward a more intentional love life.
+          </p>
+          <!-- Replace href below with your real intake URL or path -->
+          <a class="btn btn-primary" href="https://www.verami.app/">
+            Start my 7‑minute intake
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        <div>© <span id="year"></span> Verami. All rights reserved.</div>
+        <div>
+          <a href="#difference">About</a> ·
+          <a href="#faq">FAQ</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Tiny enhancement for the year in the footer
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
+
