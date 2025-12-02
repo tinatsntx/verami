@@ -69,7 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (err instanceof HttpError && err.response.status === 401) {
         setSession(null);
         setStatus("unauthenticated");
-        setError("Your session has expired. Please sign in again.");
+        setError(null);
       } else {
         console.error("Failed to refresh session", err);
         setSession(null);
