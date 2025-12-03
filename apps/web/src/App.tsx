@@ -21,6 +21,7 @@ import { UnsubscribePage } from "./routes/static/UnsubscribePage";
 import { AdminDeletionConsole } from "./routes/admin/DeletionConsole";
 import { MembershipPage } from "./routes/static/MembershipPage";
 import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
+import { AdminConsole } from "./routes/admin/AdminConsole";
 
 export function App() {
   return (
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/preferences" element={<PreferencesPage />} />
           <Route path="/membership" element={<MembershipPage />} />
           <Route path="/verify/selfie" element={<SelfieCapturePage />} />
+          <Route path="/admin" element={<AdminConsole />} />
           <Route path="/admin/deletion" element={<AdminDeletionConsole />} />
           <Route path="*" element={<Navigate to="/intake/account" replace />} />
         </Routes>

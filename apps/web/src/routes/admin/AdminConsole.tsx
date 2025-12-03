@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type Verification = {
+  id: string;
+  userId: string | null;
+  status: string;
+  reason?: string | null;
+  submittedAt: string;
+  lastActionBy?: string | null;
+  notes?: string | null;
+};
+
+type Dispute = {
+  id: string;
+  userId: string | null;
+  counterpartyId: string | null;
+  type?: string | null;
+  severity?: number | null;
+  state: string;
+  slaDue?: string | null;
+  resolutionSummary?: string | null;
+};
+
+type AiFlag = {
+  id: string;
+  objectType?: string | null;
+  objectId?: string | null;
+  riskScore?: number | null;
+  label?: string | null;
+  explanation?: string | null;
+  requiresHuman: boolean;
+  status?: string | null;
+  createdAt: string;
+};
+
+type LoadState = "idle" | "loading" | "error";
+
+async function jsonFetch<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
+  const res = await fetch(input, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    ...init,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
+const Card: React.FC<{ title: string; children: React.ReactNode; description?: string }> = ({
+  title,
+  description,
+  children,
+}) => (
+  <div className="admin-card">
+    <div className="admin-card__header">
+      <h3>{title}</h3>
+      {description ? <p className="admin-card__desc">{description}</p> : null}
+    </div>
+    {children}
+  </div>
+);
+
+export const AdminConsole: React.FC = () => {
+  const [tab, setTab] = useState<"verifications" | "disputes" | "flags">("verifications");
+
+  const [verifications, setVerifications] = useState<Verification[]>([]);
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [flags, setFlags] = useState<AiFlag[]>([]);
+
+  const [state, setState] = useState<LoadState>("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    setError(null);
+    try {
+      const [v, d, f] = await Promise.all([
+        jsonFetch<{ items: Verification[] }>("/api/admin/verifications"),
+        jsonFetch<{ items: Dispute[] }>("/api/admin/disputes"),
+        jsonFetch<{ items: AiFlag[] }>("/api/admin/ai-flags"),
+      ]);
+      setVerifications(v.items);
+      setDisputes(d.items);
+      setFlags(f.items);
+      setState("idle");
+    } catch (err) {
+      console.error(err);
+      setError((err as Error).message);
+      setState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const approve = useCallback(async (id: string) => {
+    await jsonFetch(`/api/admin/verifications/${id}/approve`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
+  const deny = useCallback(async (id: string) => {
+    await jsonFetch(`/api/admin/verifications/${id}/deny`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
+  const updateDisputeState = useCallback(
+    async (id: string, state: string) => {
+      await jsonFetch(`/api/admin/disputes/${id}/update`, {
+        method: "POST",
+        body: JSON.stringify({ state }),
+      });
+      await load();
+    },
+    [load],
+  );
+
+  const dismissFlag = useCallback(async (id: string) => {
+    await jsonFetch(`/api/admin/ai-flags/${id}/dismiss`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
+  const escalateFlag = useCallback(async (id: string) => {
+    await jsonFetch(`/api/admin/ai-flags/${id}/escalate`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
+  const renderVerifications = useMemo(
+    () => (
+      <Card title="Verifications" description="Review and decision pending verifications.">
+        <div className="admin-table">
+          <div className="admin-table__head">
+            <span>User</span>
+            <span>Status</span>
+            <span>Reason</span>
+            <span>Submitted</span>
+            <span>Actions</span>
+          </div>
+          {verifications.map((v) => (
+            <div className="admin-table__row" key={v.id}>
+              <span>{v.userId ?? "—"}</span>
+              <span className={`badge badge-${v.status}`}>{v.status}</span>
+              <span>{v.reason ?? "—"}</span>
+              <span>{new Date(v.submittedAt).toLocaleString()}</span>
+              <span className="admin-actions">
+                <button onClick={() => void approve(v.id)}>Approve</button>
+                <button onClick={() => void deny(v.id)} className="danger">
+                  Deny
+                </button>
+              </span>
+            </div>
+          ))}
+          {!verifications.length && <div className="admin-table__empty">No verifications found.</div>}
+        </div>
+      </Card>
+    ),
+    [approve, deny, verifications],
+  );
+
+  const renderDisputes = useMemo(
+    () => (
+      <Card title="Disputes" description="Track and resolve open disputes.">
+        <div className="admin-table">
+          <div className="admin-table__head">
+            <span>ID</span>
+            <span>User</span>
+            <span>Counterparty</span>
+            <span>State</span>
+            <span>Actions</span>
+          </div>
+          {disputes.map((d) => (
+            <div className="admin-table__row" key={d.id}>
+              <span>{d.id.slice(0, 8)}</span>
+              <span>{d.userId ?? "—"}</span>
+              <span>{d.counterpartyId ?? "—"}</span>
+              <span className={`badge badge-${d.state}`}>{d.state}</span>
+              <span className="admin-actions">
+                <button onClick={() => void updateDisputeState(d.id, "needs_info")}>Needs info</button>
+                <button onClick={() => void updateDisputeState(d.id, "resolved")} className="success">
+                  Resolve
+                </button>
+              </span>
+            </div>
+          ))}
+          {!disputes.length && <div className="admin-table__empty">No disputes found.</div>}
+        </div>
+      </Card>
+    ),
+    [disputes, updateDisputeState],
+  );
+
+  const renderFlags = useMemo(
+    () => (
+      <Card title="AI Flags" description="AI-flagged items that may need human review.">
+        <div className="admin-table">
+          <div className="admin-table__head">
+            <span>ID</span>
+            <span>Type</span>
+            <span>Label</span>
+            <span>Risk</span>
+            <span>Status</span>
+            <span>Actions</span>
+          </div>
+          {flags.map((f) => (
+            <div className="admin-table__row" key={f.id}>
+              <span>{f.id.slice(0, 8)}</span>
+              <span>{f.objectType ?? "—"}</span>
+              <span>{f.label ?? "—"}</span>
+              <span>{f.riskScore ?? "—"}</span>
+              <span className={`badge badge-${f.status ?? "open"}`}>{f.status ?? "open"}</span>
+              <span className="admin-actions">
+                <button onClick={() => void dismissFlag(f.id)}>Dismiss</button>
+                <button onClick={() => void escalateFlag(f.id)} className="danger">
+                  Escalate
+                </button>
+              </span>
+            </div>
+          ))}
+          {!flags.length && <div className="admin-table__empty">No flags found.</div>}
+        </div>
+      </Card>
+    ),
+    [dismissFlag, escalateFlag, flags],
+  );
+
+  const styles = `
+    .admin-shell { padding: 2rem; display: grid; gap: 1.5rem; }
+    .admin-shell__header { display: grid; gap: 0.6rem; }
+    .admin-shell__subtitle { color: #4b5563; margin: 0; }
+    .admin-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .admin-tabs button { border: 1px solid #e5e7eb; background: #fff; padding: 0.45rem 0.85rem; border-radius: 999px; cursor: pointer; }
+    .admin-tabs button.active { background: #111827; color: #fff; border-color: #111827; }
+    .admin-tabs button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .admin-error { padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
+    .admin-grid { display: grid; gap: 1.25rem; }
+    .admin-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; background: #fff; }
+    .admin-card__header h3 { margin: 0 0 0.25rem 0; }
+    .admin-card__desc { margin: 0; color: #6b7280; }
+    .admin-table { width: 100%; display: grid; gap: 0.35rem; }
+    .admin-table__head, .admin-table__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; align-items: center; }
+    .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
+    .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
+    .admin-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .admin-actions button { border: 1px solid #e5e7eb; background: #f9fafb; padding: 0.25rem 0.6rem; border-radius: 8px; cursor: pointer; }
+    .admin-actions button.danger { border-color: #fecdd3; background: #fff1f2; color: #b91c1c; }
+    .admin-actions button.success { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
+    .admin-table__empty { color: #6b7280; padding: 0.5rem 0; }
+    .badge { padding: 0.15rem 0.45rem; border-radius: 999px; font-size: 0.8rem; text-transform: capitalize; background: #f3f4f6; color: #111827; display: inline-block; width: fit-content; }
+    .badge-approved, .badge-resolved { background: #ecfdf3; color: #166534; }
+    .badge-denied, .badge-dismissed { background: #fef2f2; color: #b91c1c; }
+    .badge-needs_info, .badge-escalated { background: #eef2ff; color: #3730a3; }
+  `;
+
+  return (
+    <div className="admin-shell">
+      <style>{styles}</style>
+      <header className="admin-shell__header">
+        <h1>Admin Console</h1>
+        <p className="admin-shell__subtitle">Lightweight controls for verifications, disputes, and AI flags.</p>
+        <div className="admin-tabs">
+          <button className={tab === "verifications" ? "active" : ""} onClick={() => setTab("verifications")}>
+            Verifications
+          </button>
+          <button className={tab === "disputes" ? "active" : ""} onClick={() => setTab("disputes")}>
+            Disputes
+          </button>
+          <button className={tab === "flags" ? "active" : ""} onClick={() => setTab("flags")}>
+            AI Flags
+          </button>
+          <button onClick={() => void load()} disabled={state === "loading"}>
+            Refresh
+          </button>
+        </div>
+        {error ? <div className="admin-error">Error: {error}</div> : null}
+      </header>
+
+      <main className="admin-grid">
+        {tab === "verifications" && renderVerifications}
+        {tab === "disputes" && renderDisputes}
+        {tab === "flags" && renderFlags}
+      </main>
+    </div>
+  );
+};
