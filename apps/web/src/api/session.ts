@@ -78,12 +78,11 @@ export async function fetchSession(): Promise<SessionResponse> {
 
 export async function startEmailVerification(email: string): Promise<void> {
   try {
-    await postJSON<void>("/api/auth/request-email", { email });
+    await postJSON<void>("/auth/start-email", { email });
     return;
   } catch (error) {
-    // Fallback for backends that expose the legacy route instead of /api/auth/request-email
     if (error instanceof HttpError && error.response.status === 404) {
-      await postJSON<void>("/auth/start-email", { email });
+      await postJSON<void>("/api/auth/request-email", { email });
       return;
     }
     throw error;

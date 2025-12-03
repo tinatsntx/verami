@@ -1,6 +1,6 @@
-const DEFAULT_LOCAL_BASE = "http://127.0.0.1:4000";
 // Default production API host (Render backend)
 const DEFAULT_PROD_LEGACY = "https://duet-api.onrender.com";
+const DEFAULT_PROD_API = "https://api.verami.app";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
@@ -19,7 +19,10 @@ const detectProductionHostBase = (): string => {
   }
   const host = window.location.hostname;
   if (host === "verami.app" || host === "www.verami.app") {
-    return DEFAULT_PROD_LEGACY;
+    return DEFAULT_PROD_API;
+  }
+  if (host.includes("duet-concierge-web.onrender.com") || host.includes("verami-intake-web.onrender.com")) {
+    return DEFAULT_PROD_API;
   }
   return "";
 };
@@ -40,7 +43,7 @@ const resolvedPrimaryBase = (() => {
     return inferred;
   }
 
-  return DEFAULT_LOCAL_BASE;
+  return DEFAULT_PROD_API;
 })();
 
 const resolvedLegacyBase = (() => {
