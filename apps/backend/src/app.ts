@@ -32,17 +32,25 @@ export function createApp(): Express {
   const enableCsrf = process.env.ENABLE_CSRF === "true" || isProduction;
 
   const rawOrigins = process.env.FRONTEND_ORIGIN ?? "";
-  const ALLOWED = new Set(
-    rawOrigins
-      .split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean),
-  );
+  const configured = rawOrigins
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const extraAllowed = [
+    "https://duet-concierge-web.onrender.com",
+    "https://verami.app",
+    "https://www.verami.app",
+    "https://verami-landing.onrender.com",
+    "https://verami-intake-web.onrender.com",
+  ];
+
+  const ALLOWED = new Set<string>([...configured, ...extraAllowed]);
   console.log("[duet] CORS ALLOWED:", [...ALLOWED]);
 
   const corsOpts: cors.CorsOptions = {
     origin(origin, callback) {
-      if (!origin || ALLOWED.has(origin)) {
+      if (!origin || ALLOWED.size === 0 || ALLOWED.has(origin)) {
         callback(null, true);
         return;
       }
