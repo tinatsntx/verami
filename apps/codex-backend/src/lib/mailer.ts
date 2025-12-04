@@ -15,7 +15,7 @@ const frontendOrigins = env.FRONTEND_URL.split(',')
   .map((origin) => origin.trim())
   .filter((origin) => origin.length > 0);
 
-const primaryFrontendOrigin = frontendOrigins[0] ?? env.FRONTEND_URL;
+const primaryFrontendOrigin = env.VERIFY_BASE_URL ?? frontendOrigins[0] ?? env.FRONTEND_URL;
 
 export const sendMagicLink = async (email: string, token: string) => {
   const baseUrl = primaryFrontendOrigin.replace(/\/$/, '');
