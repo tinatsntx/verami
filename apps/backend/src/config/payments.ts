@@ -17,6 +17,9 @@ export const paymentsConfig: PaymentsConfig = {
 function requireEnv(name: string): string {
   const value = getOptionalEnv(name as any);
   if (!value) {
+    if (process.env.NODE_ENV === "test") {
+      return `test-${name.toLowerCase()}`;
+    }
     throw new Error(`Missing env var: ${name}`);
   }
   return value;

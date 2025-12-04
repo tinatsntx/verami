@@ -4,6 +4,7 @@ type VerifyMode = "mock" | "stripe";
 
 type ExtraEnv = {
   STRIPE_SECRET?: string;
+  STRIPE_SECRET_KEY?: string;
   STRIPE_IDENTITY_WEBHOOK_SECRET?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PUBLISHABLE_KEY?: string;
@@ -66,9 +67,15 @@ function parseBoolean(input: string | undefined, defaultValue: boolean) {
   return defaultValue;
 }
 
+const stripeSecretKey =
+  readEnvValue("STRIPE_SECRET_KEY") ??
+  readEnvValue("STRIPE_SECRET") ??
+  (process.env.NODE_ENV === "test" ? "test-stripe-secret" : undefined);
+
 const runtimeEnv: BackendEnv = {
   ...sharedEnv,
   STRIPE_SECRET: readEnvValue("STRIPE_SECRET"),
+  STRIPE_SECRET_KEY: stripeSecretKey,
   STRIPE_IDENTITY_WEBHOOK_SECRET: readEnvValue("STRIPE_IDENTITY_WEBHOOK_SECRET"),
   STRIPE_WEBHOOK_SECRET: readEnvValue("STRIPE_WEBHOOK_SECRET"),
   STRIPE_PUBLISHABLE_KEY: readEnvValue("STRIPE_PUBLISHABLE_KEY"),
