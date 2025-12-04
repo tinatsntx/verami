@@ -2,9 +2,18 @@
 import type { CorsOptions } from 'cors';
 import { env } from './env';
 
-const allowedOrigins = env.FRONTEND_URL.split(',')
+const configuredOrigins = env.FRONTEND_URL.split(',')
   .map((origin) => origin.trim())
   .filter((origin) => origin.length > 0);
+
+const defaultOrigins = [
+  'https://verami.app',
+  'https://www.verami.app',
+  'https://duet-concierge-web.onrender.com',
+  'https://verami-intake-web.onrender.com',
+];
+
+const allowedOrigins = Array.from(new Set([...configuredOrigins, ...defaultOrigins]));
 
 export const corsOptions: CorsOptions = {
   origin: (origin, callback) => {
