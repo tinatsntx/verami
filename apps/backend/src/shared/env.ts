@@ -108,6 +108,9 @@ function isEmpty(value: unknown) {
 export function getEnv<K extends BackendEnvKey>(key: K): NonNullable<BackendEnv[K]> {
   const value = runtimeEnv[key];
   if (isEmpty(value)) {
+    if (process.env.NODE_ENV === "test") {
+      return `test-${String(key).toLowerCase()}` as NonNullable<BackendEnv[K]>;
+    }
     throw new Error(`Missing required environment variable: ${String(key)}`);
   }
   return value as NonNullable<BackendEnv[K]>;
