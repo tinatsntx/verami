@@ -18,6 +18,8 @@ import { PrivacyPage } from "./routes/static/PrivacyPage";
 import { SmsConsentPage } from "./routes/static/SmsConsentPage";
 import { TermsPage } from "./routes/static/TermsPage";
 import { UnsubscribePage } from "./routes/static/UnsubscribePage";
+import { SubscribeCancelPage } from "./routes/static/SubscribeCancelPage";
+import { SubscribeSuccessPage } from "./routes/static/SubscribeSuccessPage";
 import { AdminDeletionConsole } from "./routes/admin/DeletionConsole";
 import { MembershipPage } from "./routes/static/MembershipPage";
 import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
@@ -47,6 +49,8 @@ export function App() {
           <Route path="/sms-consent" element={<SmsConsentPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="/subscribe/success" element={<SubscribeSuccessPage />} />
+          <Route path="/subscribe/cancel" element={<SubscribeCancelPage />} />
           <Route path="/membership" element={<MembershipPage />} />
           <Route path="/verify/selfie" element={<SelfieCapturePage />} />
           <Route path="/admin" element={<AdminConsole />} />

@@ -1,14 +1,75 @@
+import { TRIAL_DAYS } from "@duet/shared";
 import { Router } from "express";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
-import { createPaypalSubscription, fetchPaypalSubscription, resolveAppUrl } from "../services/paypalClient.js";
+import {
+  createPaypalPlan,
+  createPaypalProduct,
+  createPaypalSubscription,
+  fetchPaypalSubscription,
+  resolveAppUrl,
+} from "../services/paypalClient.js";
+import { applyMembershipStatus } from "../services/membershipService";
+import { deriveMembershipFromPaypalDetail } from "../services/paypalSubscriptionService.js";
 
 const router = Router();
+const MEMBERSHIP_PRICE_USD = "19";
 
 const createSchema = z.object({
   userId: z.string().uuid(),
+});
+
+router.post("/create-plan", async (_req, res) => {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(403).json({ ok: false, error: "disabled_in_production" });
+  }
+  try {
+    const product = await createPaypalProduct({
+      name: "Verami Membership",
+      description: "Monthly membership with concierge access",
+    });
+
+    const plan = await createPaypalPlan({
+      product_id: product.id,
+      name: "Verami Monthly Plan",
+      description: `Verami concierge plan with ${TRIAL_DAYS}-day trial`,
+      billing_cycles: [
+        {
+          frequency: { interval_unit: "DAY", interval_count: TRIAL_DAYS },
+          tenure_type: "TRIAL",
+          sequence: 1,
+          total_cycles: 1,
+          pricing_scheme: { fixed_price: { value: "0", currency_code: "USD" } },
+        },
+        {
+          frequency: { interval_unit: "MONTH", interval_count: 1 },
+          tenure_type: "REGULAR",
+          sequence: 2,
+          total_cycles: 0,
+          pricing_scheme: { fixed_price: { value: MEMBERSHIP_PRICE_USD, currency_code: "USD" } },
+        },
+      ],
+      payment_preferences: {
+        auto_bill_outstanding: true,
+        setup_fee_failure_action: "CONTINUE",
+        payment_failure_threshold: 1,
+      },
+      taxes: { percentage: "0", inclusive: false },
+    });
+
+    res.json({
+      ok: true,
+      productId: product.id,
+      planId: plan.id,
+      status: plan.status,
+      hint: "Set PAYPAL_PLAN_ID_VERAMI_MONTHLY to the planId value.",
+    });
+  } catch (error: any) {
+    console.error("[paypal] create plan error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "create_plan_failed" });
+  }
 });
 
 router.post("/subscriptions", validate(createSchema), async (req, res) => {
@@ -31,12 +92,34 @@ router.post("/subscriptions", validate(createSchema), async (req, res) => {
       cancelUrl: resolveAppUrl("/subscribe/cancel"),
     });
 
+    if (!response?.id) {
+      return res.status(502).json({ ok: false, error: "subscription_id_missing" });
+    }
+
     const approveUrl = response.links?.find((link) => link.rel === "approve")?.href;
     if (!approveUrl) {
       return res.status(502).json({ ok: false, error: "approve_url_missing" });
     }
 
-    res.json({ ok: true, approveUrl });
+    await prisma.paypalSubscription.upsert({
+      where: { subscriptionId: response.id },
+      create: {
+        userId,
+        subscriptionId: response.id,
+        payerId: null,
+        status: response.status ?? "APPROVAL_PENDING",
+        planId,
+        nextBillingTime: null,
+        raw: response as any,
+      },
+      update: {
+        status: response.status ?? "APPROVAL_PENDING",
+        planId,
+        raw: response as any,
+      },
+    });
+
+    res.json({ ok: true, approveUrl, subscriptionId: response.id });
   } catch (error: any) {
     console.error("[paypal] create subscription error:", error?.message || error);
     res.status(500).json({ ok: false, error: "create_subscription_failed" });
@@ -58,6 +141,8 @@ router.get("/subscriptions/:id", async (req, res) => {
       return res.status(404).json({ ok: false, error: "user_not_found" });
     }
 
+    const membership = deriveMembershipFromPaypalDetail(details);
+
     await prisma.paypalSubscription.upsert({
       where: { subscriptionId },
       create: {
@@ -66,23 +151,21 @@ router.get("/subscriptions/:id", async (req, res) => {
         payerId: details.subscriber?.payer_id ?? null,
         status: details.status,
         planId: details.plan_id,
+        nextBillingTime: membership.nextBillingTime,
         raw: details as any,
       },
       update: {
         payerId: details.subscriber?.payer_id ?? null,
         status: details.status,
         planId: details.plan_id,
+        nextBillingTime: membership.nextBillingTime,
         raw: details as any,
       },
     });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        paypalSubscriptionId: subscriptionId,
-        paypalPayerId: details.subscriber?.payer_id ?? null,
-        planStatus: "active_trial",
-      },
+    await applyMembershipStatus(user.id, membership.planStatus, {
+      paypalSubscriptionId: subscriptionId,
+      paypalPayerId: details.subscriber?.payer_id ?? null,
     });
 
     res.json({
@@ -92,6 +175,8 @@ router.get("/subscriptions/:id", async (req, res) => {
         status: details.status,
         planId: details.plan_id,
         payerId: details.subscriber?.payer_id ?? null,
+        nextBillingTime: membership.nextBillingTime ? membership.nextBillingTime.toISOString() : null,
+        planStatus: membership.planStatus,
       },
     });
   } catch (error: any) {

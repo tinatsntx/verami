@@ -274,6 +274,7 @@ model PaypalSubscription {
   payerId        String?  @map("payer_id")
   status         String
   planId         String?  @map("plan_id")
+  nextBillingTime DateTime? @map("next_billing_time")
   raw            Json?
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")

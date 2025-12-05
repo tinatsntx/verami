@@ -2,7 +2,8 @@ import type { Request, Response } from "express";
 
 import { prisma } from "../db/prisma";
 import { verifyPaypalWebhookSignature } from "../services/paypalClient.js";
-import type { MembershipStatus } from "../services/membershipService";
+import { applyMembershipStatus } from "../services/membershipService";
+import { deriveMembershipFromPaypalEvent } from "../services/paypalSubscriptionService.js";
 
 export async function paypalWebhookHandler(req: Request, res: Response) {
   try {
@@ -67,10 +68,14 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
     return false;
   }
 
-  const statusUpdate = deriveStatus(eventType, resource);
-  if (!statusUpdate) {
+  const normalizedEventType = eventType.toUpperCase();
+  const isSubscriptionEvent =
+    normalizedEventType.includes("SUBSCRIPTION") || normalizedEventType.startsWith("PAYMENT.SALE");
+  if (!isSubscriptionEvent) {
     return false;
   }
+
+  const statusUpdate = deriveMembershipFromPaypalEvent(eventType, resource);
 
   const existingSubscription = await prisma.paypalSubscription.findUnique({ where: { subscriptionId } }).catch(() => null);
   const userId = typeof resource?.custom_id === "string" && resource.custom_id.length ? resource.custom_id : existingSubscription?.userId;
@@ -78,19 +83,26 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
     return false;
   }
 
+  const payerId = resource?.subscriber?.payer_id ?? existingSubscription?.payerId ?? null;
+  const planId = resource?.plan_id ?? existingSubscription?.planId ?? null;
+  const nextBillingTime = statusUpdate.nextBillingTime ?? existingSubscription?.nextBillingTime ?? null;
+
   await prisma.paypalSubscription.upsert({
     where: { subscriptionId },
     create: {
       userId,
       subscriptionId,
-      payerId: resource?.subscriber?.payer_id ?? null,
+      payerId,
       status: resource?.status ?? eventType,
-      planId: resource?.plan_id ?? null,
+      planId,
+      nextBillingTime,
       raw: resource,
     },
     update: {
       status: resource?.status ?? eventType,
-      payerId: resource?.subscriber?.payer_id ?? null,
+      payerId,
+      planId,
+      nextBillingTime,
       raw: resource,
     },
   });
@@ -101,33 +113,10 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
     return false;
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      planStatus: statusUpdate.planStatus,
-      paypalSubscriptionId: subscriptionId,
-      paypalPayerId: resource?.subscriber?.payer_id ?? user.paypalPayerId ?? null,
-    },
+  await applyMembershipStatus(user.id, statusUpdate.planStatus, {
+    paypalSubscriptionId: subscriptionId,
+    paypalPayerId: resource?.subscriber?.payer_id ?? user.paypalPayerId ?? null,
   });
 
   return true;
-}
-
-function deriveStatus(
-  eventType: string,
-  resource: Record<string, any>,
-): { planStatus: MembershipStatus } | null {
-  switch (eventType) {
-    case "BILLING.SUBSCRIPTION.ACTIVATED": {
-      const hasPayment = !!resource?.billing_info?.last_payment;
-      return { planStatus: hasPayment ? "active_paid" : "active_trial" };
-    }
-    case "BILLING.SUBSCRIPTION.CANCELLED":
-      return { planStatus: "canceled" };
-    case "BILLING.SUBSCRIPTION.SUSPENDED":
-    case "PAYMENT.SALE.DENIED":
-      return { planStatus: "past_due" };
-    default:
-      return null;
-  }
 }

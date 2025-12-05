@@ -62,7 +62,20 @@ type CreateSubscriptionResponse = {
   links?: Array<{ href: string; rel: string }>;
 };
 
-type PaypalSubscriptionDetail = {
+export type PaypalCycleExecution = {
+  tenure_type?: string;
+  cycles_completed?: number;
+  cycles_remaining?: number;
+  total_cycles?: number;
+};
+
+export type PaypalBillingInfo = {
+  next_billing_time?: string;
+  last_payment?: { time?: string };
+  cycle_executions?: PaypalCycleExecution[];
+};
+
+export type PaypalSubscriptionDetail = {
   id: string;
   status: string;
   plan_id: string;
@@ -71,7 +84,9 @@ type PaypalSubscriptionDetail = {
     payer_id?: string;
     email_address?: string;
   };
-  billing_info?: Record<string, any>;
+  billing_info?: PaypalBillingInfo;
+  start_time?: string;
+  status_update_time?: string;
 };
 
 export async function createPaypalSubscription(input: {

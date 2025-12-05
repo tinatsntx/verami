@@ -10,6 +10,8 @@ export const ACTIVE_MEMBERSHIP_STATUSES = new Set<MembershipStatus>(["active_tri
 type MembershipUpdateExtras = {
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+  paypalSubscriptionId?: string | null;
+  paypalPayerId?: string | null;
 };
 
 export function normalizeMembershipStatus(input?: string | null): MembershipStatus {
@@ -37,6 +39,12 @@ export async function applyMembershipStatus(
   }
   if (Object.prototype.hasOwnProperty.call(extras, "stripeSubscriptionId")) {
     data.stripeSubscriptionId = extras.stripeSubscriptionId ?? null;
+  }
+  if (Object.prototype.hasOwnProperty.call(extras, "paypalSubscriptionId")) {
+    data.paypalSubscriptionId = extras.paypalSubscriptionId ?? null;
+  }
+  if (Object.prototype.hasOwnProperty.call(extras, "paypalPayerId")) {
+    data.paypalPayerId = extras.paypalPayerId ?? null;
   }
   await prisma.user.update({
     where: { id: userId },

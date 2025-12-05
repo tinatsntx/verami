@@ -1,5 +1,5 @@
 #!/usr/bin/env ts-node
-import { paymentsConfig } from "../../apps/backend/src/config/payments.js";
+import { TRIAL_DAYS } from "@duet/shared";
 import { createPaypalPlan, createPaypalProduct } from "../../apps/backend/src/services/paypalClient.js";
 
 async function main() {
@@ -16,10 +16,10 @@ async function main() {
   const plan = await createPaypalPlan({
     product_id: product.id,
     name: "Verami Monthly Plan",
-    description: "Verami concierge plan with 7-day trial",
+    description: `Verami concierge plan with ${TRIAL_DAYS}-day trial`,
     billing_cycles: [
       {
-        frequency: { interval_unit: "DAY", interval_count: 7 },
+        frequency: { interval_unit: "DAY", interval_count: TRIAL_DAYS },
         tenure_type: "TRIAL",
         sequence: 1,
         total_cycles: 1,
