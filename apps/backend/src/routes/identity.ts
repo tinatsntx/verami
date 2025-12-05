@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
+import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
 
@@ -181,7 +182,7 @@ router.get("/status", validate(statusQuerySchema, "query"), async (req, res) => 
   }
 });
 
-router.get("/admin/selfies/pending", async (_req, res) => {
+router.get("/admin/selfies/pending", requireAdmin, async (_req, res) => {
   try {
     const users = await prisma.user.findMany({
       where: { selfieStatus: "pending" },
@@ -200,7 +201,7 @@ router.get("/admin/selfies/pending", async (_req, res) => {
   }
 });
 
-router.post("/admin/selfies/:userId/approve", async (req, res) => {
+router.post("/admin/selfies/:userId/approve", requireAdmin, async (req, res) => {
   try {
     const userId = req.params.userId;
     await prisma.user.update({
@@ -218,7 +219,7 @@ router.post("/admin/selfies/:userId/approve", async (req, res) => {
   }
 });
 
-router.post("/admin/selfies/:userId/reject", async (req, res) => {
+router.post("/admin/selfies/:userId/reject", requireAdmin, async (req, res) => {
   try {
     const userId = req.params.userId;
     const reason = req.body?.reason ?? "manual_rejected";

@@ -3,6 +3,7 @@ import { Prisma, AdminVerifyStatus, AdminDisputeState } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
+import { downloadSelfie } from "../services/selfieStorage.js";
 
 const router = express.Router();
 
@@ -238,6 +239,104 @@ router.post("/ai-flags/:id/escalate", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
+});
+
+// Selfies ---------------------------------------------------------------------
+router.get("/selfies/pending", async (_req, res) => {
+  const users = await prisma.user.findMany({
+    where: { selfieStatus: "pending" },
+    select: {
+      id: true,
+      email: true,
+      selfieUploadedAt: true,
+      selfieUrl: true,
+    },
+    orderBy: { selfieUploadedAt: "desc" },
+  });
+  res.json({ items: users });
+});
+
+router.get("/selfies/:userId", async (req, res) => {
+  const userId = req.params.userId;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { selfieUrl: true },
+  });
+  if (!user || !user.selfieUrl) {
+    return res.status(404).json({ error: "not_found" });
+  }
+  try {
+    const selfie = await downloadSelfie(user.selfieUrl);
+    res.setHeader("Content-Type", selfie.contentType || "image/jpeg");
+    res.send(selfie.data);
+  } catch (error: any) {
+    console.error("[admin] selfie download error:", error?.message || error);
+    res.status(500).json({ error: "download_failed" });
+  }
+});
+
+router.post("/selfies/:userId/approve", async (req, res) => {
+  const userId = req.params.userId;
+  const actor = (req as any).adminUser as string;
+  const notes = (req.body?.notes as string | undefined)?.trim();
+
+  const before = await prisma.user.findUnique({ where: { id: userId } });
+  if (!before) {
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      selfieStatus: "approved",
+      selfieReviewReason: notes ?? "manual_approved",
+      selfieLastCheckedAt: new Date(),
+    },
+  });
+
+  await writeAudit({
+    actor,
+    action: "selfie.approve",
+    entityType: "user",
+    entityId: userId,
+    before,
+    after: updated,
+    notes,
+  });
+
+  res.json({ ok: true });
+});
+
+router.post("/selfies/:userId/reject", async (req, res) => {
+  const userId = req.params.userId;
+  const actor = (req as any).adminUser as string;
+  const reason = (req.body?.reason as string | undefined)?.trim() || "manual_rejected";
+
+  const before = await prisma.user.findUnique({ where: { id: userId } });
+  if (!before) {
+    return res.status(404).json({ error: "not_found" });
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      selfieStatus: "rejected",
+      selfieReviewReason: reason,
+      selfieLastCheckedAt: new Date(),
+    },
+  });
+
+  await writeAudit({
+    actor,
+    action: "selfie.reject",
+    entityType: "user",
+    entityId: userId,
+    before,
+    after: updated,
+    notes: reason,
+  });
+
+  res.json({ ok: true });
 });
 
 export { router as adminRouter };

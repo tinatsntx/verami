@@ -1,9 +1,8 @@
 #!/usr/bin/env ts-node
 import sharp from "sharp";
-import { promises as fs } from "fs";
-import path from "path";
 
 import { prisma, disconnectPrisma } from "../apps/backend/src/db/prisma";
+import { downloadSelfie } from "../apps/backend/src/services/selfieStorage.js";
 
 type Decision = {
   outcome: "approved" | "rejected" | "pending";
@@ -11,13 +10,8 @@ type Decision = {
 };
 
 async function basicSelfieChecks(filePath: string): Promise<Decision> {
-  try {
-    await fs.access(filePath);
-  } catch {
-    return { outcome: "rejected", reason: "file_missing" };
-  }
-
-  const image = sharp(filePath);
+  const { data } = await downloadSelfie(filePath);
+  const image = sharp(data);
   const metadata = await image.metadata();
   if (!metadata.width || !metadata.height) {
     return { outcome: "rejected", reason: "invalid_image" };

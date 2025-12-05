@@ -33,6 +33,12 @@ type AiFlag = {
   createdAt: string;
 };
 
+type PendingSelfie = {
+  id: string;
+  email: string | null;
+  selfieUploadedAt: string | null;
+};
+
 type LoadState = "idle" | "loading" | "error";
 
 async function jsonFetch<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
@@ -63,11 +69,12 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 );
 
 export const AdminConsole: React.FC = () => {
-  const [tab, setTab] = useState<"verifications" | "disputes" | "flags">("verifications");
+  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies">("verifications");
 
   const [verifications, setVerifications] = useState<Verification[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [flags, setFlags] = useState<AiFlag[]>([]);
+  const [selfies, setSelfies] = useState<PendingSelfie[]>([]);
 
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -76,14 +83,16 @@ export const AdminConsole: React.FC = () => {
     setState("loading");
     setError(null);
     try {
-      const [v, d, f] = await Promise.all([
+      const [v, d, f, s] = await Promise.all([
         jsonFetch<{ items: Verification[] }>("/api/admin/verifications"),
         jsonFetch<{ items: Dispute[] }>("/api/admin/disputes"),
         jsonFetch<{ items: AiFlag[] }>("/api/admin/ai-flags"),
+        jsonFetch<{ items: PendingSelfie[] }>("/api/admin/selfies/pending"),
       ]);
       setVerifications(v.items);
       setDisputes(d.items);
       setFlags(f.items);
+      setSelfies(s.items);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -127,6 +136,16 @@ export const AdminConsole: React.FC = () => {
     await load();
   }, [load]);
 
+  const approveSelfie = useCallback(async (userId: string) => {
+    await jsonFetch(`/api/admin/selfies/${userId}/approve`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
+  const rejectSelfie = useCallback(async (userId: string) => {
+    await jsonFetch(`/api/admin/selfies/${userId}/reject`, { method: "POST", body: "{}" });
+    await load();
+  }, [load]);
+
   const renderVerifications = useMemo(
     () => (
       <Card title="Verifications" description="Review and decision pending verifications.">
@@ -140,9 +159,9 @@ export const AdminConsole: React.FC = () => {
           </div>
           {verifications.map((v) => (
             <div className="admin-table__row" key={v.id}>
-              <span>{v.userId ?? "—"}</span>
+              <span>{v.userId ?? ""}</span>
               <span className={`badge badge-${v.status}`}>{v.status}</span>
-              <span>{v.reason ?? "—"}</span>
+              <span>{v.reason ?? ""}</span>
               <span>{new Date(v.submittedAt).toLocaleString()}</span>
               <span className="admin-actions">
                 <button onClick={() => void approve(v.id)}>Approve</button>
@@ -173,8 +192,8 @@ export const AdminConsole: React.FC = () => {
           {disputes.map((d) => (
             <div className="admin-table__row" key={d.id}>
               <span>{d.id.slice(0, 8)}</span>
-              <span>{d.userId ?? "—"}</span>
-              <span>{d.counterpartyId ?? "—"}</span>
+              <span>{d.userId ?? ""}</span>
+              <span>{d.counterpartyId ?? ""}</span>
               <span className={`badge badge-${d.state}`}>{d.state}</span>
               <span className="admin-actions">
                 <button onClick={() => void updateDisputeState(d.id, "needs_info")}>Needs info</button>
@@ -206,9 +225,9 @@ export const AdminConsole: React.FC = () => {
           {flags.map((f) => (
             <div className="admin-table__row" key={f.id}>
               <span>{f.id.slice(0, 8)}</span>
-              <span>{f.objectType ?? "—"}</span>
-              <span>{f.label ?? "—"}</span>
-              <span>{f.riskScore ?? "—"}</span>
+              <span>{f.objectType ?? ""}</span>
+              <span>{f.label ?? ""}</span>
+              <span>{f.riskScore ?? ""}</span>
               <span className={`badge badge-${f.status ?? "open"}`}>{f.status ?? "open"}</span>
               <span className="admin-actions">
                 <button onClick={() => void dismissFlag(f.id)}>Dismiss</button>
@@ -223,6 +242,48 @@ export const AdminConsole: React.FC = () => {
       </Card>
     ),
     [dismissFlag, escalateFlag, flags],
+  );
+
+  const renderSelfies = useMemo(
+    () => (
+      <Card title="Selfies" description="Review pending selfies and override decisions.">
+        <div className="admin-table admin-table--selfies">
+          <div className="admin-table__head admin-table__head--selfie">
+            <span>User</span>
+            <span>Uploaded</span>
+            <span>Preview</span>
+            <span>Actions</span>
+          </div>
+          {selfies.map((u) => (
+            <div className="admin-table__row admin-table__row--selfie" key={u.id}>
+              <span className="admin-selfie-meta">
+                <strong>{u.email ?? "(no email)"}</strong>
+                <span className="muted">{u.id}</span>
+              </span>
+              <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "—"}</span>
+              <span>
+                <img
+                  src={`/api/admin/selfies/${u.id}`}
+                  alt="User selfie"
+                  className="admin-selfie-img"
+                  loading="lazy"
+                />
+              </span>
+              <span className="admin-actions">
+                <button className="success" onClick={() => void approveSelfie(u.id)}>
+                  Approve
+                </button>
+                <button className="danger" onClick={() => void rejectSelfie(u.id)}>
+                  Reject
+                </button>
+              </span>
+            </div>
+          ))}
+          {!selfies.length && <div className="admin-table__empty">No pending selfies.</div>}
+        </div>
+      </Card>
+    ),
+    [approveSelfie, rejectSelfie, selfies],
   );
 
   const styles = `
@@ -242,6 +303,10 @@ export const AdminConsole: React.FC = () => {
     .admin-table__head, .admin-table__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; align-items: center; }
     .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
+    .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
+    .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .admin-selfie-meta { display: grid; gap: 0.15rem; }
+    .muted { color: #6b7280; font-size: 0.85rem; }
     .admin-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
     .admin-actions button { border: 1px solid #e5e7eb; background: #f9fafb; padding: 0.25rem 0.6rem; border-radius: 8px; cursor: pointer; }
     .admin-actions button.danger { border-color: #fecdd3; background: #fff1f2; color: #b91c1c; }
@@ -258,7 +323,7 @@ export const AdminConsole: React.FC = () => {
       <style>{styles}</style>
       <header className="admin-shell__header">
         <h1>Admin Console</h1>
-        <p className="admin-shell__subtitle">Lightweight controls for verifications, disputes, and AI flags.</p>
+        <p className="admin-shell__subtitle">Lightweight controls for verifications, disputes, AI flags, and selfies.</p>
         <div className="admin-tabs">
           <button className={tab === "verifications" ? "active" : ""} onClick={() => setTab("verifications")}>
             Verifications
@@ -268,6 +333,9 @@ export const AdminConsole: React.FC = () => {
           </button>
           <button className={tab === "flags" ? "active" : ""} onClick={() => setTab("flags")}>
             AI Flags
+          </button>
+          <button className={tab === "selfies" ? "active" : ""} onClick={() => setTab("selfies")}>
+            Selfies
           </button>
           <button onClick={() => void load()} disabled={state === "loading"}>
             Refresh
@@ -280,6 +348,7 @@ export const AdminConsole: React.FC = () => {
         {tab === "verifications" && renderVerifications}
         {tab === "disputes" && renderDisputes}
         {tab === "flags" && renderFlags}
+        {tab === "selfies" && renderSelfies}
       </main>
     </div>
   );

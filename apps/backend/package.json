@@ -23,6 +23,7 @@
         "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/conversational-profiler run build && npm --prefix ../web install --include=dev && npm --prefix ../web run build && npx prisma generate"
     },
     "dependencies": {
+        "@aws-sdk/client-s3": "^3.943.0",
         "@duet/anti-abuse": "file:../../packages/anti-abuse",
         "@duet/config": "file:../../packages/config",
         "@duet/conversational-profiler": "file:../../packages/conversational-profiler",
