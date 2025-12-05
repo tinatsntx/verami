@@ -8,7 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "lint": "eslint --ext .ts,.tsx src",
-    "test": "vitest"
+    "test": "vitest run"
   },
   "dependencies": {
     "expo-av": "~14.0.2",
