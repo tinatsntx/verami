@@ -1,8 +1,33 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createVerificationSession, completeVerificationSession, pruneExpiredVerificationCaptures } from "../src/services/verificationService";
-import { prisma } from "../src/lib/prisma";
-import { featureFlags } from "../src/featureFlags/sdk";
 import { computeMrzChecksum } from "@verami/idv";
+import { featureFlags } from "../src/featureFlags/sdk";
+
+vi.mock("@prisma/client", () => ({
+  VerificationStatus: {
+    pending: "pending",
+    approved: "approved",
+    rejected: "rejected"
+  },
+  Prisma: {
+    DbNull: "DbNull"
+  }
+}));
+
+vi.mock("../src/lib/prisma", () => {
+  const consent = { findFirst: vi.fn(), create: vi.fn() };
+  const verificationSession = {
+    count: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    findUnique: vi.fn(),
+    updateMany: vi.fn(),
+  };
+  const user = { update: vi.fn() };
+  return { prisma: { consent, verificationSession, user } };
+});
+
+import { prisma } from "../src/lib/prisma";
 
 const DOC_NUMBER = "A12345678";
 const DOC_CHECK = computeMrzChecksum(DOC_NUMBER).toString();
@@ -23,15 +48,15 @@ describe("verification service integration", () => {
   });
 
   test("happy path approval", async () => {
-    vi.spyOn(prisma.consent, "findFirst").mockResolvedValue(null as any);
-    vi.spyOn(prisma.consent, "create").mockResolvedValue({ id: "consent_1" } as any);
-    vi.spyOn(prisma.verificationSession, "count").mockResolvedValue(0);
-    vi.spyOn(prisma.verificationSession, "create").mockResolvedValue({
+    prisma.consent.findFirst.mockResolvedValue(null as any);
+    prisma.consent.create.mockResolvedValue({ id: "consent_1" } as any);
+    prisma.verificationSession.count.mockResolvedValue(0);
+    prisma.verificationSession.create.mockResolvedValue({
       id: "session_1",
       userId,
       attempt: 1
     } as any);
-    vi.spyOn(prisma.verificationSession, "update").mockResolvedValue({
+    prisma.verificationSession.update.mockResolvedValue({
       id: "session_1",
       userId,
       status: "pending",
@@ -41,17 +66,17 @@ describe("verification service integration", () => {
     const session = await createVerificationSession({ userId, regionCode: "US", consentVersion: "v1" });
     expect(session.sessionId).toBe("session_1");
 
-    vi.spyOn(prisma.verificationSession, "findUnique").mockResolvedValue({
+    prisma.verificationSession.findUnique.mockResolvedValue({
       id: "session_1",
       userId,
       status: "pending",
       regionCode: "US"
     } as any);
-    vi.spyOn(prisma.verificationSession, "update").mockResolvedValue({
+    prisma.verificationSession.update.mockResolvedValue({
       id: "session_1",
       status: "approved"
     } as any);
-    const userUpdate = vi.spyOn(prisma.user, "update").mockResolvedValue({ id: userId } as any);
+    const userUpdate = prisma.user.update.mockResolvedValue({ id: userId } as any);
 
     const completion = await completeVerificationSession({
       sessionId: "session_1",
@@ -78,7 +103,7 @@ describe("verification service integration", () => {
   });
 
   test("prunes expired captures", async () => {
-    vi.spyOn(prisma.verificationSession, "updateMany").mockResolvedValue({ count: 2 });
+    prisma.verificationSession.updateMany.mockResolvedValue({ count: 2 });
     const count = await pruneExpiredVerificationCaptures();
     expect(count).toBe(2);
   });

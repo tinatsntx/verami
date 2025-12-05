@@ -10,7 +10,7 @@ export function verifyRecentReauth(userId: string, timestampHeader?: string, sig
     return false;
   }
   const ageMs = Date.now() - timestamp;
-  if (ageMs > env.RECENT_REAUTH_MAX_AGE_SECONDS * 1000) {
+  if (ageMs >= env.RECENT_REAUTH_MAX_AGE_SECONDS * 1000) {
     return false;
   }
   const expected = crypto.createHmac("sha256", env.REAUTH_SECRET).update(`${userId}:${timestamp}`).digest("hex");

@@ -1,8 +1,29 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "../src/lib/prisma";
+import { computeMrzChecksum } from "@verami/idv";
 import { featureFlags } from "../src/featureFlags/sdk";
 import { createVerificationSession, completeVerificationSession } from "../src/services/verificationService";
-import { computeMrzChecksum } from "@verami/idv";
+
+vi.mock("@prisma/client", () => ({
+  VerificationStatus: {
+    pending: "pending",
+    approved: "approved",
+    rejected: "rejected"
+  }
+}));
+
+vi.mock("../src/lib/prisma", () => {
+  const consent = { findFirst: vi.fn(), create: vi.fn() };
+  const verificationSession = {
+    count: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    findUnique: vi.fn(),
+  };
+  const user = { update: vi.fn() };
+  return { prisma: { consent, verificationSession, user } };
+});
+
+import { prisma } from "../src/lib/prisma";
 
 const DOC_NUMBER = "B98765432";
 const DOC_CHECK = computeMrzChecksum(DOC_NUMBER).toString();
@@ -20,15 +41,15 @@ describe("verification flow e2e", () => {
   });
 
   test("approved session applies verified badge", async () => {
-    vi.spyOn(prisma.consent, "findFirst").mockResolvedValue(null as any);
-    vi.spyOn(prisma.consent, "create").mockResolvedValue({ id: "consent_2" } as any);
-    vi.spyOn(prisma.verificationSession, "count").mockResolvedValue(0);
-    vi.spyOn(prisma.verificationSession, "create").mockResolvedValue({
+    prisma.consent.findFirst.mockResolvedValue(null as any);
+    prisma.consent.create.mockResolvedValue({ id: "consent_2" } as any);
+    prisma.verificationSession.count.mockResolvedValue(0);
+    prisma.verificationSession.create.mockResolvedValue({
       id: "vs_1",
       userId: "user_a",
       attempt: 1
     } as any);
-    vi.spyOn(prisma.verificationSession, "update").mockResolvedValue({
+    prisma.verificationSession.update.mockResolvedValue({
       id: "vs_1",
       userId: "user_a",
       status: "pending",
@@ -37,18 +58,18 @@ describe("verification flow e2e", () => {
 
     await createVerificationSession({ userId: "user_a", regionCode: "US", consentVersion: "v2" });
 
-    vi.spyOn(prisma.verificationSession, "findUnique").mockResolvedValue({
+    prisma.verificationSession.findUnique.mockResolvedValue({
       id: "vs_1",
       userId: "user_a",
       status: "pending",
       regionCode: "US"
     } as any);
-    vi.spyOn(prisma.verificationSession, "update").mockResolvedValue({
+    prisma.verificationSession.update.mockResolvedValue({
       id: "vs_1",
       status: "approved"
     } as any);
 
-    const updateSpy = vi.spyOn(prisma.user, "update").mockResolvedValue({
+    const updateSpy = prisma.user.update.mockResolvedValue({
       id: "user_a",
       verifiedAt: new Date()
     } as any);
@@ -79,15 +100,15 @@ describe("verification flow e2e", () => {
   });
 
   test("region gated locales require human review", async () => {
-    vi.spyOn(prisma.consent, "findFirst").mockResolvedValue(null as any);
-    vi.spyOn(prisma.consent, "create").mockResolvedValue({ id: "consent_3" } as any);
-    vi.spyOn(prisma.verificationSession, "count").mockResolvedValue(0);
-    vi.spyOn(prisma.verificationSession, "create").mockResolvedValue({
+    prisma.consent.findFirst.mockResolvedValue(null as any);
+    prisma.consent.create.mockResolvedValue({ id: "consent_3" } as any);
+    prisma.verificationSession.count.mockResolvedValue(0);
+    prisma.verificationSession.create.mockResolvedValue({
       id: "vs_2",
       userId: "user_b",
       attempt: 1
     } as any);
-    vi.spyOn(prisma.verificationSession, "update").mockResolvedValue({
+    prisma.verificationSession.update.mockResolvedValue({
       id: "vs_2",
       userId: "user_b",
       status: "pending",

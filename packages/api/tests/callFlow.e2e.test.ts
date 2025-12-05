@@ -1,6 +1,25 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { CallSignalType, CallStatus } from "@prisma/client";
 
+vi.mock("@prisma/client", () => ({
+  CallStatus: {
+    pending: "pending",
+    ringing: "ringing",
+    active: "active",
+    completed: "completed",
+    cancelled: "cancelled",
+    failed: "failed"
+  },
+  CallSignalType: {
+    offer: "offer",
+    answer: "answer",
+    candidate: "candidate"
+  },
+  Prisma: {
+    InputJsonValue: Object
+  }
+}));
+
 const matches = new Map<string, { id: string; userAId: string; userBId: string }>();
 const calls = new Map<string, any>();
 const signals: any[] = [];
@@ -89,6 +108,7 @@ vi.mock("../src/services/moderationService", () => ({
 import { createCallSession, recordSignal, endCallSession, recordFeedback } from "../src/services/callService";
 import { createReport } from "../src/services/reportService";
 import { featureFlags } from "../src/featureFlags/sdk";
+import { prisma } from "../src/lib/prisma";
 
 describe("call flow e2e", () => {
   beforeEach(() => {
