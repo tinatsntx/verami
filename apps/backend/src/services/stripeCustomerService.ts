@@ -1,9 +1,9 @@
 import type { User } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
-import { createStripeClient } from "../shared/stripe";
+import { getStripeClient } from "../shared/stripe";
 
-const stripe = createStripeClient();
+const stripe = getStripeClient();
 
 export async function ensureStripeCustomer(user: User): Promise<string> {
   if (user.stripeCustomerId) {

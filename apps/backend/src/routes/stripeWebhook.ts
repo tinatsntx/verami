@@ -73,13 +73,13 @@ async function processStripeEvent(event: Stripe.Event, stripe: Stripe): Promise<
     case "checkout.session.completed":
       return handleCheckoutCompleted(event.data.object as CheckoutSession, stripe);
     case "invoice.paid":
-      return handleInvoicePaid(event.data.object as Invoice, stripe);
+      return handleInvoicePaid(event.data.object as Invoice);
     case "invoice.payment_failed":
-      return handleInvoiceFailed(event.data.object as Invoice, stripe);
+      return handleInvoiceFailed(event.data.object as Invoice);
     case "customer.subscription.deleted":
-      return handleSubscriptionDeleted(event.data.object as Subscription, stripe);
+      return handleSubscriptionDeleted(event.data.object as Subscription);
     case "setup_intent.succeeded":
-      return handleSetupIntentSucceeded(event.data.object as Stripe.SetupIntent, stripe);
+      return handleSetupIntentSucceeded(event.data.object as Stripe.SetupIntent);
     case "payment_intent.amount_capturable_updated":
     case "payment_intent.canceled":
     case "payment_intent.succeeded":
@@ -133,7 +133,7 @@ async function handleCheckoutCompleted(session: CheckoutSession, stripe: Stripe)
   return true;
 }
 
-async function handleInvoicePaid(invoice: Invoice, _stripe: Stripe): Promise<boolean> {
+async function handleInvoicePaid(invoice: Invoice): Promise<boolean> {
   const subscriptionId = getStripeId(invoice.subscription);
   const customerId = getStripeId(invoice.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -149,7 +149,7 @@ async function handleInvoicePaid(invoice: Invoice, _stripe: Stripe): Promise<boo
   return true;
 }
 
-async function handleInvoiceFailed(invoice: Invoice, _stripe: Stripe): Promise<boolean> {
+async function handleInvoiceFailed(invoice: Invoice): Promise<boolean> {
   const subscriptionId = getStripeId(invoice.subscription);
   const customerId = getStripeId(invoice.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -165,7 +165,7 @@ async function handleInvoiceFailed(invoice: Invoice, _stripe: Stripe): Promise<b
   return true;
 }
 
-async function handleSubscriptionDeleted(subscription: Subscription, _stripe: Stripe): Promise<boolean> {
+async function handleSubscriptionDeleted(subscription: Subscription): Promise<boolean> {
   const subscriptionId = subscription.id;
   const customerId = getStripeId(subscription.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -181,7 +181,7 @@ async function handleSubscriptionDeleted(subscription: Subscription, _stripe: St
   return true;
 }
 
-async function handleSetupIntentSucceeded(intent: Stripe.SetupIntent, stripe: Stripe): Promise<boolean> {
+async function handleSetupIntentSucceeded(intent: Stripe.SetupIntent): Promise<boolean> {
   const paymentMethodId = getStripeId(intent.payment_method);
   const customerId = getStripeId(intent.customer);
   const userId = normalizeString(intent.metadata?.userId);
