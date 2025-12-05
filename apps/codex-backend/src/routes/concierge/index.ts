@@ -140,8 +140,18 @@ function buildOpeningReply({
     }
   }
 
+  const OPENING_QUESTIONS = [
+    "Quick calibration: what's one thing you're absolutely done tolerating in dating?",
+    "How should a first meet feel for you right now — quick coffee, an activity, or dinner?",
+    "What's the top must-have you want me to remember as I search?"
+  ];
+
+  const question =
+    calibrationHighlights?.find((line) => line.trim().length > 0)?.trim() ?? OPENING_QUESTIONS[0];
+
   lines.push(
-    "Let me know what you'd like to tackle next — I can capture new preferences, surface intros, suggest date ideas, or set reminders."
+    "Let me know what you'd like to tackle next - I can capture new preferences, surface intros, suggest date ideas, or set reminders.",
+    question
   );
 
   return lines.join(' ');
