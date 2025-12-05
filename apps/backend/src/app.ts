@@ -5,6 +5,7 @@ import helmet from "helmet";
 import csurf from "csurf";
 import cors from "cors";
 
+import { paymentsProvider } from "./config/payments.js";
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { requireMembership } from "./middleware/requireMembership";
 import { router as health } from "./routes/health";
@@ -74,7 +75,9 @@ export function createApp(): Express {
     app.use(helmet());
   }
 
-  app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
+  if (paymentsProvider === "stripe") {
+    app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
+  }
   app.post("/api/paypal/webhook", express.raw({ type: "application/json" }), paypalWebhookHandler);
 
   registerCoreMiddleware(app);
@@ -114,7 +117,9 @@ export function createApp(): Express {
   app.use("/v1/matches", requireMembership(), matches);
   app.use("/v1/verification", verification);
   app.use("/v1", feedback);
-  app.use("/api/stripe", stripe);
+  if (paymentsProvider === "stripe") {
+    app.use("/api/stripe", stripe);
+  }
   app.use("/api/paypal", paypal);
   app.use("/api/stakes", requireMembership(), stakes);
   app.use("/api/identity", identity);

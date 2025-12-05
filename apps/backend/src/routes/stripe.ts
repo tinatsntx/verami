@@ -3,9 +3,10 @@ import { TRIAL_DAYS } from "@duet/shared";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
+import { paymentsProvider } from "../config/payments.js";
 import { validate } from "../middleware/validate";
 import { getOptionalEnv } from "../shared/env";
-import { stripe } from "../shared/stripe";
+import { getStripeClient, hasStripeConfig } from "../shared/stripe";
 
 const router = Router();
 
@@ -49,6 +50,21 @@ function buildWizardUrl(path: string): string {
   return `${base}${normalizedPath}`;
 }
 
+const stripeEnabled = paymentsProvider === "stripe" && hasStripeConfig();
+
+function requireStripe(res: any) {
+  if (!stripeEnabled) {
+    res.status(503).json({ ok: false, error: "stripe_disabled" });
+    return null;
+  }
+  try {
+    return getStripeClient();
+  } catch (error: any) {
+    res.status(503).json({ ok: false, error: "stripe_disabled" });
+    return null;
+  }
+}
+
 function requireMembershipPriceId(): string {
   const priceId =
     getOptionalEnv("STRIPE_VERAMI_MONTHLY_PRICE_ID") ?? getOptionalEnv("STRIPE_PRICE_MONTHLY");
@@ -66,6 +82,7 @@ async function ensureStripeCustomerId(
   if (currentCustomerId) {
     return currentCustomerId;
   }
+  const stripe = getStripeClient();
   const customer = await stripe.customers.create({
     email: email ?? undefined,
     metadata: { userId },
@@ -79,6 +96,8 @@ async function ensureStripeCustomerId(
 
 router.post("/setup-intent", validate(userPayloadSchema), async (req, res) => {
   try {
+    const stripe = requireStripe(res);
+    if (!stripe) return;
     const { userId } = req.body as z.infer<typeof userPayloadSchema>;
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -103,6 +122,8 @@ router.post("/setup-intent", validate(userPayloadSchema), async (req, res) => {
 
 router.post("/checkout-session", validate(userPayloadSchema), async (req, res) => {
   try {
+    const stripe = requireStripe(res);
+    if (!stripe) return;
     const { userId } = req.body as z.infer<typeof userPayloadSchema>;
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -143,6 +164,8 @@ router.post("/checkout-session", validate(userPayloadSchema), async (req, res) =
 
 router.post("/portal-session", validate(userPayloadSchema), async (req, res) => {
   try {
+    const stripe = requireStripe(res);
+    if (!stripe) return;
     const { userId } = req.body as z.infer<typeof userPayloadSchema>;
     const user = await prisma.user.findUnique({
       where: { id: userId },

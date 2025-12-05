@@ -10,7 +10,7 @@ AI-first dating app with an **AI concierge** front door and escrow-backed date s
 - Node.js 20+
 - npm 10+
 - Docker (for Postgres + pgvector)
-- OpenAI + Stripe credentials
+- OpenAI + PayPal sandbox credentials
 
 ### 1. Install dependencies
 ```bash
@@ -32,8 +32,10 @@ Backend expects `.env` (see `apps/backend/.env` for current values). Minimum key
 ```
 OPENAI_API_KEY=...
 DATABASE_URL=postgresql://duet:duet@localhost:5432/duet
-STRIPE_SECRET_KEY=...
-STRIPE_PRICE_MONTHLY=price_123
+PAYMENTS_PROVIDER=paypal
+PAYPAL_CLIENT_ID=...
+PAYPAL_CLIENT_SECRET=...
+PAYPAL_WEBHOOK_ID=...
 ```
 Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
@@ -96,38 +98,19 @@ npm run test:e2e
 ### Render blueprint
 Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisions the API + web services with the same `sk_test`/`pk_test` keys from `.env.example`. Apply it with `render blueprint apply infra/render/render.yaml` and hit `/health/stripe` to verify Render surfaced the env vars.
 
-### Membership checkout (Sprint 1)
-- Backend exposes `POST /api/stripe/checkout-session` and `POST /api/stripe/portal-session`. Provide `{ userId }` and you’ll receive a hosted Stripe URL—`checkout-session` starts the $19/mo plan with a 7-day trial, while `portal-session` opens the Billing Portal for updates/cancellations.
-- Configure `STRIPE_VERAMI_MONTHLY_PRICE_ID` (defaults to `STRIPE_PRICE_MONTHLY`) and `FRONTEND_ORIGIN` so Redirect URLs point back to the wizard (`/membership?state=success|cancel|manage`).
-- The wizard now shows “Start membership” / “Manage billing” buttons on the submission success card and dedicated Membership page (`/membership`). Buttons call the new endpoints and set `window.location.href = url`, so card data never touches our servers.
-- Stripe webhooks land on `POST /api/stripe/webhook` (raw body, verified with `STRIPE_WEBHOOK_SECRET`). We handle:
-  - `checkout.session.completed` → set `plan_status` to `active_trial` when the subscription is `trialing`, otherwise `active_paid`; store Stripe customer + subscription IDs.
-  - `invoice.paid` → promote to `active_paid`, `invoice.payment_failed` → `past_due`, and `customer.subscription.deleted` → `canceled`.
-  - Every event ID is persisted (`stripe_events` table) to guarantee idempotency. Point a Stripe Dashboard webhook to the Render API URL to keep staging/prod in sync; use `stripe listen --forward-to http://127.0.0.1:4000/api/stripe/webhook` for local testing.
-- Protected API routes can opt into `requireMembership()`; `/v1/matches/*` now returns `403 membership_required` unless the user’s `plan_status` is `active_trial` or `active_paid`.
+### Membership checkout (PayPal)
+- Payments provider flag: set `PAYMENTS_PROVIDER=paypal` (default). Stripe is legacy and not mounted unless explicitly enabled.
+- Backend exposes `POST /api/paypal/subscriptions` (body `{ userId }`) and returns `{ approveUrl, subscriptionId }`; redirect the user to `approveUrl`.
+- After PayPal approval, the app calls `GET /api/paypal/subscriptions/:id` (or `/subscribe/success` in web) to confirm, upsert `paypal_subscriptions`, and set `plan_status` (`active_trial` or `active_paid` based on PayPal billing info).
+- PayPal webhooks land on `POST /api/paypal/webhook` (raw body). Signature is verified with `PAYPAL_WEBHOOK_ID`; events are logged to `paypal_webhook_events` with hashes for idempotency. Key event handling: `BILLING.SUBSCRIPTION.ACTIVATED` (active_trial/active_paid), `BILLING.SUBSCRIPTION.CANCELLED` (canceled), `BILLING.SUBSCRIPTION.SUSPENDED` / `PAYMENT.SALE.DENIED` (past_due).
+- Protected API routes can opt into `requireMembership()`; `/v1/matches/*`, `/v1/concierge/*`, and `/v1/concierge/profiler` return `403 membership_required` unless the user’s `plan_status` is `active_trial` or `active_paid`.
 
-### Date stakes (Sprint 3)
-- Card collection: `POST /api/stripe/setup-intent` returns a client secret scoped to the user’s Stripe customer. The web wizard (Payment Element) and mobile app (Stripe PaymentSheet) confirm the Setup Intent client-side. Webhook `setup_intent.succeeded` sets the card as the customer default and stores the payment method on the user row.
-- Stakes API (all require membership and a saved card):
-  - `POST /api/stakes/hold` `{ userId, dateId }` → places a manual-capture $5 auth hold (PaymentIntent metadata: `kind=date_stake`) and records a row in `stake_intents`.
-  - `POST /api/stakes/capture` `{ paymentIntentId }` → captures the hold, marking the stake intent `captured`.
-  - `POST /api/stakes/release` `{ paymentIntentId }` → cancels the auth, marking the intent `canceled`.
-- Stripe webhooks keep stake state in sync:
-  - `payment_intent.amount_capturable_updated` → `requires_capture`
-  - `payment_intent.canceled` → `canceled`
-  - `payment_intent.succeeded` → `captured`
-- Database: `stake_intents` tracks amount, currency, PaymentIntent ID, and `auth_expires_at = created_at + 6 days` for future re-auth flows. Users now store `stripe_default_payment_method_id`.
-- Testing workflow:
-  1. `stripe listen --forward-to http://127.0.0.1:4000/api/stripe/webhook` (or configure the Render URL).
-  2. Call `/api/stripe/setup-intent` → confirm the client secret with the Stripe CLI or Payment Element → verify the user row now has `stripe_default_payment_method_id`.
-  3. Hit `/api/stakes/hold` and inspect the resulting PaymentIntent + the `stake_intents` table (status should be `requires_capture`).
-  4. Use `/api/stakes/capture` (or `/release`) and verify the PaymentIntent + table update, or trigger the same via `stripe trigger payment_intent.amount_capturable_updated` etc.
-- PayPal hold flow (Sprint 3 refresh):
-  1. `POST /api/stakes/hold` → creates a PayPal order (`intent=AUTHORIZE`) for $5, inserts a `stake_intents` row (`provider='paypal'`, `status='pending_approval'`) and returns `{ approveUrl, orderId, stakeIntentId }`.
-  2. Redirect the member to `approveUrl`. PayPal sends them back with `token=<orderId>`.
-  3. `POST /api/stakes/confirm` `{ orderId }` → calls `/v2/checkout/orders/{orderId}/authorize`, stores the `paypal_authorization_id`, and marks the row `authorized` (`auth_expires_at = now + 29d`).
-  4. `POST /api/stakes/capture` `{ stakeIntentId }` → captures the PayPal authorization and marks the stake `captured`. Use `POST /api/stakes/void` to void instead. Admin helpers: `GET /api/stakes/active` lists pending/authorized holds, `POST /api/stakes/void/:id` force-voids a specific stake.
-  5. Test in sandbox via `https://www.sandbox.paypal.com` buyers; verify `stake_intents` rows move through `pending_approval → authorized → captured/voided`. Webhooks for `PAYMENT.AUTHORIZATION.VOIDED` can be added later to mark `expired`, but captures/voids are initiated directly via the API for now.
+### Date stakes
+- PayPal-only: `POST /api/stakes/hold` creates an `intent=AUTHORIZE` PayPal order for $5, inserts a `stake_intents` row (`provider='paypal'`, `status='pending_approval'`), and returns `{ approveUrl, orderId, stakeIntentId }`.
+- Redirect the member to `approveUrl` (sandbox checkout). PayPal returns with `token=<orderId>`.
+- `POST /api/stakes/confirm` `{ orderId }` authorizes the order, stores `paypal_authorization_id`, and marks the row `authorized` (`auth_expires_at = now + 29d`).
+- `POST /api/stakes/capture` `{ stakeIntentId }` captures; `POST /api/stakes/void` (or `/void/:id` for admins) voids. `GET /api/stakes/active` lists pending/authorized holds.
+- Test with sandbox buyers on `https://www.sandbox.paypal.com`; verify `stake_intents` transition `pending_approval → authorized → captured/voided`.
 
 ### Identity verification (Sprint 4)
 - **Env vars**: set Twilio + selfie storage secrets (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`, `SELFIE_BUCKET_URL`, `SELFIE_BUCKET_REGION`, `SELFIE_BUCKET_ACCESS_KEY`, `SELFIE_BUCKET_SECRET_KEY`, `SELFIE_CAPTURE_BASE_URL`). The selfie helper currently writes to `uploads/selfies` and returns local URLs, so you can swap in S3/GCS later without touching the API surface.
@@ -174,7 +157,7 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 ## Troubleshooting
 - `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` specs for local deps.
 - Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` (and `VITE_LEGACY_API_URL` when legacy routes are still served from another origin) for simulators/emulators if needed.
-- Stripe/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
+- PayPal/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
 
 ---
 Starter scaffold originally generated 2025-08-08. This iteration adds typed env management, validation middleware, deterministic matching, OTP/verification endpoints, and the new web intake wizard.

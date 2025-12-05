@@ -7,19 +7,31 @@ import {
   findUserByMembershipIdentifiers,
   MembershipStatus,
 } from "../services/membershipService";
-import { getEnv } from "../shared/env";
-import { createStripeClient } from "../shared/stripe";
+import { paymentsProvider } from "../config/payments.js";
+import { getOptionalEnv } from "../shared/env";
+import { getStripeClient, hasStripeConfig } from "../shared/stripe";
 import { setDefaultPaymentMethod } from "../services/stripeCustomerService.js";
 import { mapPaymentIntentStatus, updateStakeIntentStatus } from "../services/stakeService.js";
 
-const stripe = createStripeClient();
-const webhookSecret = getEnv("STRIPE_WEBHOOK_SECRET");
+const stripeEnabled = paymentsProvider === "stripe" && hasStripeConfig();
+const webhookSecret = getOptionalEnv("STRIPE_WEBHOOK_SECRET");
 
 type CheckoutSession = Stripe.Checkout.Session;
 type Invoice = Stripe.Invoice;
 type Subscription = Stripe.Subscription;
 
 export async function stripeWebhookHandler(req: Request, res: Response) {
+  if (!stripeEnabled || !webhookSecret) {
+    return res.status(503).json({ ok: false, error: "stripe_disabled" });
+  }
+
+  let stripe: Stripe;
+  try {
+    stripe = getStripeClient();
+  } catch {
+    return res.status(503).json({ ok: false, error: "stripe_disabled" });
+  }
+
   const signature = req.headers["stripe-signature"];
   if (!signature) {
     return res.status(400).json({ ok: false, error: "missing_signature" });
@@ -44,7 +56,7 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
   }
 
   try {
-    const handled = await processStripeEvent(event);
+    const handled = await processStripeEvent(event, stripe);
     await prisma.stripeEvent.create({ data: { id: event.id, type: event.type ?? null } });
     res.json({ ok: true, handled });
   } catch (error: any) {
@@ -56,18 +68,18 @@ export async function stripeWebhookHandler(req: Request, res: Response) {
   }
 }
 
-async function processStripeEvent(event: Stripe.Event): Promise<boolean> {
+async function processStripeEvent(event: Stripe.Event, stripe: Stripe): Promise<boolean> {
   switch (event.type) {
     case "checkout.session.completed":
-      return handleCheckoutCompleted(event.data.object as CheckoutSession);
+      return handleCheckoutCompleted(event.data.object as CheckoutSession, stripe);
     case "invoice.paid":
-      return handleInvoicePaid(event.data.object as Invoice);
+      return handleInvoicePaid(event.data.object as Invoice, stripe);
     case "invoice.payment_failed":
-      return handleInvoiceFailed(event.data.object as Invoice);
+      return handleInvoiceFailed(event.data.object as Invoice, stripe);
     case "customer.subscription.deleted":
-      return handleSubscriptionDeleted(event.data.object as Subscription);
+      return handleSubscriptionDeleted(event.data.object as Subscription, stripe);
     case "setup_intent.succeeded":
-      return handleSetupIntentSucceeded(event.data.object as Stripe.SetupIntent);
+      return handleSetupIntentSucceeded(event.data.object as Stripe.SetupIntent, stripe);
     case "payment_intent.amount_capturable_updated":
     case "payment_intent.canceled":
     case "payment_intent.succeeded":
@@ -78,7 +90,7 @@ async function processStripeEvent(event: Stripe.Event): Promise<boolean> {
   }
 }
 
-async function handleCheckoutCompleted(session: CheckoutSession): Promise<boolean> {
+async function handleCheckoutCompleted(session: CheckoutSession, stripe: Stripe): Promise<boolean> {
   if (session.mode !== "subscription") {
     return false;
   }
@@ -93,7 +105,7 @@ async function handleCheckoutCompleted(session: CheckoutSession): Promise<boolea
     return false;
   }
 
-  const subscription = await ensureSubscription(subscriptionRef);
+  const subscription = await ensureSubscription(subscriptionRef, stripe);
   const status = subscription ? mapSubscriptionStatus(subscription.status) : "active_paid";
 
   const user = await findUserByMembershipIdentifiers({
@@ -121,7 +133,7 @@ async function handleCheckoutCompleted(session: CheckoutSession): Promise<boolea
   return true;
 }
 
-async function handleInvoicePaid(invoice: Invoice): Promise<boolean> {
+async function handleInvoicePaid(invoice: Invoice, _stripe: Stripe): Promise<boolean> {
   const subscriptionId = getStripeId(invoice.subscription);
   const customerId = getStripeId(invoice.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -137,7 +149,7 @@ async function handleInvoicePaid(invoice: Invoice): Promise<boolean> {
   return true;
 }
 
-async function handleInvoiceFailed(invoice: Invoice): Promise<boolean> {
+async function handleInvoiceFailed(invoice: Invoice, _stripe: Stripe): Promise<boolean> {
   const subscriptionId = getStripeId(invoice.subscription);
   const customerId = getStripeId(invoice.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -153,7 +165,7 @@ async function handleInvoiceFailed(invoice: Invoice): Promise<boolean> {
   return true;
 }
 
-async function handleSubscriptionDeleted(subscription: Subscription): Promise<boolean> {
+async function handleSubscriptionDeleted(subscription: Subscription, _stripe: Stripe): Promise<boolean> {
   const subscriptionId = subscription.id;
   const customerId = getStripeId(subscription.customer);
   const user = await findUserByMembershipIdentifiers({
@@ -169,7 +181,7 @@ async function handleSubscriptionDeleted(subscription: Subscription): Promise<bo
   return true;
 }
 
-async function handleSetupIntentSucceeded(intent: Stripe.SetupIntent): Promise<boolean> {
+async function handleSetupIntentSucceeded(intent: Stripe.SetupIntent, stripe: Stripe): Promise<boolean> {
   const paymentMethodId = getStripeId(intent.payment_method);
   const customerId = getStripeId(intent.customer);
   const userId = normalizeString(intent.metadata?.userId);
@@ -221,6 +233,7 @@ function normalizeString(value?: string | null): string | null {
 
 async function ensureSubscription(
   subscriptionInput: string | Stripe.Subscription | null | undefined,
+  stripe: Stripe,
 ): Promise<Stripe.Subscription | null> {
   if (!subscriptionInput) {
     return null;

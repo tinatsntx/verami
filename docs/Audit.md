@@ -2,7 +2,7 @@
 
 ## Stack Overview
 - Monorepo with npm workspaces; backend served by Express app bootstrapped in `apps/backend/src/server.ts` and route modules under `apps/backend/src/routes/`.
-- Backend integrations implied: Prisma database client (`apps/backend/src/routes/auth.ts`), OpenAI concierge flows (`apps/backend/src/routes/concierge.ts`), Stripe stakes (`apps/backend/src/routes/stakes.ts`), mock verification provider (`apps/backend/src/routes/verification.ts`).
+- Backend integrations implied: Prisma database client (`apps/backend/src/routes/auth.ts`), OpenAI concierge flows (`apps/backend/src/routes/concierge.ts`), PayPal stakes (`apps/backend/src/routes/stakes.ts`), mock verification provider (`apps/backend/src/routes/verification.ts`).
 - Frontend is a Vite + React Router SPA using React Query and Tailwind (`apps/web/src/main.tsx`, `apps/web/src/styles/tailwind.css`). Intake wizard rendered via `apps/web/src/routes/intake/*` with shared Zod schemas from `@duet/shared`.
 
 ## Current Behavior

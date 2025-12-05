@@ -14,6 +14,10 @@ export const paymentsConfig: PaymentsConfig = {
   },
 };
 
+const providerRaw = (getOptionalEnv("PAYMENTS_PROVIDER") ?? "paypal").toLowerCase();
+export const paymentsProvider: "paypal" | "stripe" = providerRaw === "stripe" ? "stripe" : "paypal";
+export const stripeEnabled = paymentsProvider === "stripe";
+
 function requireEnv(name: string): string {
   const value = getOptionalEnv(name as any);
   if (!value) {

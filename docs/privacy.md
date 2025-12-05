@@ -23,7 +23,7 @@ last_updated: 2025-09-24
 Consent, contract, legitimate interests (security/anti-fraud, improvement), legal obligation.
 
 ## Sharing & processors
-No selling of personal info. Vetted processors (e.g., Twilio SendGrid, Stripe, analytics/hosting) under DPAs.
+No selling of personal info. Vetted processors (e.g., Twilio SendGrid, PayPal, analytics/hosting) under DPAs.
 
 ## Retention
 While your account is active; deletion/anonymization after, subject to legal/safety holds.

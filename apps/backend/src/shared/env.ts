@@ -10,6 +10,7 @@ type ExtraEnv = {
   STRIPE_PUBLISHABLE_KEY?: string;
   STRIPE_VERAMI_MONTHLY_PRICE_ID?: string;
   STRIPE_API_VERSION: string;
+  PAYMENTS_PROVIDER?: string;
   VERIFY_MODE: VerifyMode;
   ENABLE_IDENTITY: boolean;
   PAYPAL_CLIENT_ID?: string;
@@ -53,6 +54,14 @@ function parseVerifyMode(input?: string): VerifyMode {
   return normalized === "stripe" ? "stripe" : "mock";
 }
 
+function parsePaymentsProvider(input?: string): "paypal" | "stripe" {
+  if (!input) {
+    return "paypal";
+  }
+  const normalized = input.trim().toLowerCase();
+  return normalized === "stripe" ? "stripe" : "paypal";
+}
+
 function parseBoolean(input: string | undefined, defaultValue: boolean) {
   if (!input) {
     return defaultValue;
@@ -81,6 +90,7 @@ const runtimeEnv: BackendEnv = {
   STRIPE_PUBLISHABLE_KEY: readEnvValue("STRIPE_PUBLISHABLE_KEY"),
   STRIPE_VERAMI_MONTHLY_PRICE_ID: readEnvValue("STRIPE_VERAMI_MONTHLY_PRICE_ID"),
   STRIPE_API_VERSION: readEnvValue("STRIPE_API_VERSION") ?? "2023-10-16",
+  PAYMENTS_PROVIDER: parsePaymentsProvider(readEnvValue("PAYMENTS_PROVIDER")),
   VERIFY_MODE: parseVerifyMode(readEnvValue("VERIFY_MODE")),
   ENABLE_IDENTITY: parseBoolean(readEnvValue("ENABLE_IDENTITY"), false),
   PAYPAL_CLIENT_ID: readEnvValue("PAYPAL_CLIENT_ID"),

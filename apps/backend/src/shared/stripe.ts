@@ -1,14 +1,27 @@
 import Stripe from "stripe";
 
-import { getEnv } from "./env.js";
+import { getOptionalEnv } from "./env.js";
 
-const stripeApiVersion = getEnv("STRIPE_API_VERSION") as Stripe.StripeConfig["apiVersion"];
+const stripeApiVersion = (getOptionalEnv("STRIPE_API_VERSION") as Stripe.StripeConfig["apiVersion"]) ?? "2023-10-16";
 
 export const STRIPE_API_VERSION = stripeApiVersion;
 
-export function createStripeClient(secretOverride?: string) {
-  const key = secretOverride ?? getEnv("STRIPE_SECRET_KEY");
-  return new Stripe(key, { apiVersion: stripeApiVersion });
+let cachedStripe: Stripe | null = null;
+
+export function hasStripeConfig(): boolean {
+  return Boolean(getOptionalEnv("STRIPE_SECRET_KEY") ?? getOptionalEnv("STRIPE_SECRET"));
 }
 
-export const stripe = createStripeClient();
+export function getStripeClient(secretOverride?: string): Stripe {
+  const key = secretOverride ?? getOptionalEnv("STRIPE_SECRET_KEY") ?? getOptionalEnv("STRIPE_SECRET");
+  if (!key) {
+    throw new Error("Stripe not configured");
+  }
+  if (secretOverride) {
+    return new Stripe(secretOverride, { apiVersion: stripeApiVersion });
+  }
+  if (!cachedStripe) {
+    cachedStripe = new Stripe(key, { apiVersion: stripeApiVersion });
+  }
+  return cachedStripe;
+}
