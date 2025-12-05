@@ -168,6 +168,13 @@ router.get("/subscriptions/:id", async (req, res) => {
       paypalPayerId: details.subscriber?.payer_id ?? null,
     });
 
+    console.info("[paypal] subscription lookup", {
+      subscriptionId,
+      userId: user.id,
+      planStatus: membership.planStatus,
+      nextBillingTime: membership.nextBillingTime ?? null,
+    });
+
     res.json({
       ok: true,
       subscription: {

@@ -70,6 +70,7 @@ router.post("/phone/check", validate(phoneCheckSchema), async (req, res) => {
         phoneVerifiedAt: new Date(),
       },
     });
+    console.info("[identity] phone verified", { userId, phoneNumber: normalized });
     res.json({ ok: true, phoneVerified: true });
   } catch (error: any) {
     console.error("[identity] phone check error:", error?.message || error);
@@ -154,6 +155,7 @@ router.post(
           },
         }),
       ]);
+      console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
       res.json({ ok: true, status: "pending" });
     } catch (error: any) {
       console.error("[identity] selfie upload error:", error?.message || error);
@@ -212,6 +214,7 @@ router.post("/admin/selfies/:userId/approve", requireAdmin, async (req, res) => 
         selfieLastCheckedAt: new Date(),
       },
     });
+    console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
     res.json({ ok: true });
   } catch (error: any) {
     console.error("[identity] admin approve error:", error?.message || error);
@@ -231,6 +234,7 @@ router.post("/admin/selfies/:userId/reject", requireAdmin, async (req, res) => {
         selfieLastCheckedAt: new Date(),
       },
     });
+    console.info("[identity] selfie rejected (admin)", { userId, actor: (req as any).adminUser, reason });
     res.json({ ok: true });
   } catch (error: any) {
     console.error("[identity] admin reject error:", error?.message || error);

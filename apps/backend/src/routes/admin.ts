@@ -4,6 +4,8 @@ import { Prisma, AdminVerifyStatus, AdminDisputeState } from "@prisma/client";
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfie } from "../services/selfieStorage.js";
+import { listActiveStakes, updateStakeStatusById } from "../services/stakeService.js";
+import { voidPaypalAuthorization } from "../services/paypalClient.js";
 
 const router = express.Router();
 
@@ -337,6 +339,94 @@ router.post("/selfies/:userId/reject", async (req, res) => {
   });
 
   res.json({ ok: true });
+});
+
+// Stakes ----------------------------------------------------------------------
+router.get("/stakes/active", async (_req, res) => {
+  const stakes = await listActiveStakes();
+  const withUsers = await Promise.all(
+    stakes.map(async (stake) => {
+      const user = stake.userId
+        ? await prisma.user.findUnique({ where: { id: stake.userId }, select: { email: true } })
+        : null;
+      return {
+        ...stake,
+        email: user?.email ?? null,
+      };
+    }),
+  );
+  res.json({ items: withUsers });
+});
+
+router.post("/stakes/:id/void", async (req, res) => {
+  const stakeId = req.params.id;
+  const stake = await prisma.stakeIntent.findUnique({ where: { id: stakeId } });
+  if (!stake || stake.provider !== "paypal") {
+    return res.status(404).json({ error: "not_found" });
+  }
+  if (!stake.paypalAuthorizationId) {
+    return res.status(400).json({ error: "missing_authorization" });
+  }
+  try {
+    await voidPaypalAuthorization(stake.paypalAuthorizationId);
+  } catch (error: any) {
+    console.error("[admin] void paypal auth failed", error?.message || error);
+    return res.status(502).json({ error: "void_failed" });
+  }
+  const updated = await updateStakeStatusById(stakeId, "voided");
+  await writeAudit({
+    actor: (req as any).adminUser as string,
+    action: "stake.void",
+    entityType: "stake_intent",
+    entityId: stakeId,
+    before: stake,
+    after: updated,
+    notes: "admin_void",
+  });
+  console.info("[admin] stake voided", { stakeId, authorizationId: stake.paypalAuthorizationId });
+  res.json({ ok: true, item: updated });
+});
+
+// Memberships -----------------------------------------------------------------
+router.get("/memberships/past-due", async (_req, res) => {
+  const users = await prisma.user.findMany({
+    where: { planStatus: { in: ["past_due", "canceled"] } },
+    select: {
+      id: true,
+      email: true,
+      planStatus: true,
+      paypalSubscriptionId: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  res.json({ items: users });
+});
+
+// Identity status -------------------------------------------------------------
+router.get("/identity", async (req, res) => {
+  const state = String(req.query.state || "").trim().toLowerCase();
+  const where: any = {};
+  if (state === "unverified") {
+    where.OR = [{ phoneVerified: false }, { selfieStatus: { notIn: ["approved"] } }];
+  } else if (state === "pending") {
+    where.OR = [{ selfieStatus: "pending" }, { phoneVerified: false }];
+  } else if (state === "rejected") {
+    where.selfieStatus = "rejected";
+  }
+  const users = await prisma.user.findMany({
+    where,
+    select: {
+      id: true,
+      email: true,
+      phoneVerified: true,
+      selfieStatus: true,
+      selfieReviewReason: true,
+      selfieUploadedAt: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+  });
+  res.json({ items: users });
 });
 
 export { router as adminRouter };

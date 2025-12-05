@@ -150,5 +150,13 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
     paypalPayerId: resource?.subscriber?.payer_id ?? user.paypalPayerId ?? null,
   });
 
+  console.info("[paypal:webhook] subscription update", {
+    eventType,
+    subscriptionId,
+    userId,
+    planStatus: statusUpdate.planStatus,
+    nextBillingTime: statusUpdate.nextBillingTime ?? null,
+  });
+
   return true;
 }

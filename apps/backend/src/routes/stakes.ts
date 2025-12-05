@@ -68,6 +68,14 @@ router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, r
       orderId: order.id,
       stakeIntentId: stake.id,
     });
+
+    console.info("[stakes] hold created", {
+      userId,
+      dateId,
+      orderId: order.id,
+      stakeIntentId: stake.id,
+      status: stake.status,
+    });
   } catch (error: any) {
     console.error("[stakes] hold error:", error?.message || error);
     res.status(500).json({ ok: false, error: "hold_failed" });
@@ -89,6 +97,13 @@ router.post("/confirm", validate(confirmSchema), async (req, res) => {
       status: updated.status,
       authorizationId: authorization.id,
     });
+
+    console.info("[stakes] authorized", {
+      stakeIntentId: updated.id,
+      orderId,
+      authorizationId: authorization.id,
+      status: updated.status,
+    });
   } catch (error: any) {
     console.error("[stakes] confirm error:", error?.message || error);
     res.status(500).json({ ok: false, error: "confirm_failed" });
@@ -108,6 +123,12 @@ router.post("/capture", validate(stakeIdSchema), async (req, res) => {
     await capturePaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "captured");
     res.json({ ok: true, status: updated.status });
+
+    console.info("[stakes] captured", {
+      stakeIntentId,
+      authorizationId: stake.paypalAuthorizationId,
+      status: updated.status,
+    });
   } catch (error: any) {
     console.error("[stakes] capture error:", error?.message || error);
     res.status(500).json({ ok: false, error: "capture_failed" });
@@ -127,6 +148,12 @@ router.post("/void", validate(stakeIdSchema), async (req, res) => {
     await voidPaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "voided");
     res.json({ ok: true, status: updated.status });
+
+    console.info("[stakes] voided", {
+      stakeIntentId,
+      authorizationId: stake.paypalAuthorizationId,
+      status: updated.status,
+    });
   } catch (error: any) {
     console.error("[stakes] void error:", error?.message || error);
     res.status(500).json({ ok: false, error: "void_failed" });
@@ -160,6 +187,12 @@ router.post("/void/:id", async (req, res) => {
     await voidPaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "voided");
     res.json({ ok: true, status: updated.status });
+
+    console.info("[stakes] admin voided", {
+      stakeIntentId,
+      authorizationId: stake.paypalAuthorizationId,
+      status: updated.status,
+    });
   } catch (error: any) {
     console.error("[stakes] admin void error:", error?.message || error);
     res.status(500).json({ ok: false, error: "void_failed" });
