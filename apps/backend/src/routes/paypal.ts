@@ -11,7 +11,7 @@ import {
   fetchPaypalSubscription,
   resolveAppUrl,
 } from "../services/paypalClient.js";
-import { applyMembershipStatus } from "../services/membershipService";
+import { applyMembershipStatus, normalizeMembershipStatus } from "../services/membershipService";
 import { deriveMembershipFromPaypalDetail } from "../services/paypalSubscriptionService.js";
 
 const router = Router();
@@ -182,6 +182,108 @@ router.get("/subscriptions/:id", async (req, res) => {
   } catch (error: any) {
     console.error("[paypal] subscription lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "subscription_lookup_failed" });
+  }
+});
+
+router.get("/subscriptions/user/:userId", async (req, res) => {
+  const userId = req.params.userId;
+  if (!userId) {
+    return res.status(400).json({ ok: false, error: "missing_user_id" });
+  }
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return res.status(404).json({ ok: false, error: "user_not_found" });
+    }
+
+    const subscriptionId = user.paypalSubscriptionId;
+    let subscriptionPayload: {
+      id: string;
+      status: string | null;
+      planId: string | null;
+      payerId: string | null;
+      nextBillingTime: Date | string | null;
+    } | null = null;
+
+    if (subscriptionId) {
+      const existing = await prisma.paypalSubscription.findUnique({ where: { subscriptionId } });
+      if (existing) {
+        subscriptionPayload = {
+          id: existing.subscriptionId,
+          status: existing.status,
+          planId: existing.planId ?? null,
+          payerId: existing.payerId ?? null,
+          nextBillingTime: existing.nextBillingTime ?? null,
+        };
+      }
+    }
+    let planStatus = normalizeMembershipStatus(user.planStatus);
+
+    if (subscriptionId) {
+      try {
+        const details = await fetchPaypalSubscription(subscriptionId);
+        const membership = deriveMembershipFromPaypalDetail(details);
+
+        await prisma.paypalSubscription.upsert({
+          where: { subscriptionId },
+          create: {
+            userId: user.id,
+            subscriptionId,
+            payerId: details.subscriber?.payer_id ?? null,
+            status: details.status,
+            planId: details.plan_id,
+            nextBillingTime: membership.nextBillingTime,
+            raw: details as any,
+          },
+          update: {
+            payerId: details.subscriber?.payer_id ?? null,
+            status: details.status,
+            planId: details.plan_id,
+            nextBillingTime: membership.nextBillingTime,
+            raw: details as any,
+          },
+        });
+
+        await applyMembershipStatus(user.id, membership.planStatus, {
+          paypalSubscriptionId: subscriptionId,
+          paypalPayerId: details.subscriber?.payer_id ?? null,
+        });
+
+        planStatus = membership.planStatus;
+        subscriptionPayload = {
+          id: subscriptionId,
+          payerId: details.subscriber?.payer_id ?? null,
+          status: details.status,
+          planId: details.plan_id ?? null,
+          nextBillingTime: membership.nextBillingTime ?? null,
+        };
+      } catch (lookupError: any) {
+        console.warn("[paypal] membership status refresh failed:", lookupError?.message || lookupError);
+      }
+    }
+
+    const subscription = subscriptionPayload
+      ? {
+          id: subscriptionPayload.id,
+          status: subscriptionPayload.status ?? "",
+          planId: subscriptionPayload.planId ?? null,
+          payerId: subscriptionPayload.payerId ?? null,
+          nextBillingTime: subscriptionPayload.nextBillingTime
+            ? new Date(subscriptionPayload.nextBillingTime).toISOString()
+            : null,
+        }
+      : null;
+
+    res.json({
+      ok: true,
+      membership: {
+        planStatus,
+        subscription,
+      },
+    });
+  } catch (error: any) {
+    console.error("[paypal] membership status error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "membership_status_failed" });
   }
 });
 

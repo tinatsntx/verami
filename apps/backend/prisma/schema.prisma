@@ -295,6 +295,20 @@ model PaypalEvent {
   @@map("paypal_events")
 }
 
+model PaypalWebhookEvent {
+  id           String   @id @default(uuid()) @db.Uuid
+  eventId      String   @unique @map("event_id")
+  eventType    String?  @map("event_type")
+  payloadHash  String?  @map("payload_hash")
+  processedAt  DateTime? @map("processed_at")
+  error        String?
+  payload      Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("paypal_webhook_events")
+}
+
 model SelfieVerificationSession {
   id         String   @id @default(uuid()) @db.Uuid
   userId     String   @db.Uuid @map("user_id")

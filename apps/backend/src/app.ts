@@ -80,7 +80,7 @@ export function createApp(): Express {
   registerCoreMiddleware(app);
 
   app.use(cookieParser() as any);
-  app.use("/v1/concierge/profiler", conciergeProfilerRouter);
+  app.use("/v1/concierge/profiler", requireMembership(), conciergeProfilerRouter);
 
   if (enableCsrf) {
     const csrfProtection = csurf({
@@ -110,7 +110,7 @@ export function createApp(): Express {
   app.use("/health", health);
   app.use("/v1/auth", auth);
   app.use("/v1/intake", intake);
-  app.use("/v1/concierge", concierge);
+  app.use("/v1/concierge", requireMembership(), concierge);
   app.use("/v1/matches", requireMembership(), matches);
   app.use("/v1/verification", verification);
   app.use("/v1", feedback);

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import type { Request, Response } from "express";
 
 import { prisma } from "../db/prisma";
@@ -12,8 +13,21 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
         ? req.body.toString("utf8")
         : typeof req.body === "string"
           ? req.body
-          : JSON.stringify(req.body);
+          : JSON.stringify(req.body ?? {});
+
     const event = JSON.parse(rawBody);
+    const eventId = String(event?.id ?? "").trim();
+    const payloadHash = crypto.createHash("sha256").update(rawBody, "utf8").digest("hex");
+
+    if (!eventId) {
+      return res.status(400).json({ ok: false, error: "missing_event_id" });
+    }
+
+    const existing = await prisma.paypalWebhookEvent.findUnique({ where: { eventId } }).catch(() => null);
+    if (existing?.processedAt) {
+      return res.json({ ok: true, duplicate: true });
+    }
+
     const headers = req.headers;
     const verified = await verifyPaypalWebhookSignature({
       transmissionId: String(headers["paypal-transmission-id"] || ""),
@@ -25,35 +39,53 @@ export async function paypalWebhookHandler(req: Request, res: Response) {
       eventBody: event,
     });
     if (!verified) {
-      return res.status(400).json({ ok: false, error: "invalid_signature" });
-    }
-
-    const existing = await prisma.paypalEvent.findUnique({ where: { id: event.id } }).catch(() => null);
-    if (existing?.processed) {
-      return res.json({ ok: true, duplicate: true });
-    }
-    if (!existing) {
-      await prisma.paypalEvent.create({
-        data: {
-          id: event.id,
-          eventType: event.event_type ?? null,
-          summary: event.summary ?? null,
+      await prisma.paypalWebhookEvent.upsert({
+        where: { eventId },
+        create: {
+          eventId,
+          eventType: event?.event_type ?? null,
+          payloadHash,
+          error: "invalid_signature",
+          payload: event,
+        },
+        update: {
+          payloadHash,
+          error: "invalid_signature",
           payload: event,
         },
       });
+      return res.status(400).json({ ok: false, error: "invalid_signature" });
     }
 
-    const handled = await handlePaypalEvent(event).catch((error) => {
-      console.error("[paypal] webhook processing error:", error?.message || error);
-      return false;
+    let handled = false;
+    let errorMessage: string | null = null;
+    try {
+      handled = await handlePaypalEvent(event);
+    } catch (error: any) {
+      errorMessage = error?.message || String(error);
+      console.error("[paypal] webhook processing error:", errorMessage);
+    }
+
+    await prisma.paypalWebhookEvent.upsert({
+      where: { eventId },
+      create: {
+        eventId,
+        eventType: event?.event_type ?? null,
+        payloadHash,
+        processedAt: handled ? new Date() : null,
+        error: handled ? null : errorMessage,
+        payload: event,
+      },
+      update: {
+        eventType: event?.event_type ?? null,
+        payloadHash,
+        processedAt: handled ? new Date() : null,
+        error: handled ? null : errorMessage,
+        payload: event,
+      },
     });
 
-    await prisma.paypalEvent.update({
-      where: { id: event.id },
-      data: { processed: handled },
-    });
-
-    res.json({ ok: true, handled });
+    res.json({ ok: true, handled, duplicate: false });
   } catch (error: any) {
     console.error("[paypal] webhook error:", error?.message || error);
     res.status(500).json({ ok: false, error: "webhook_failed" });

@@ -39,3 +39,20 @@ export async function fetchPaypalSubscriptionStatus(subscriptionId: string): Pro
   }
   return response.subscription;
 }
+
+type MembershipStatusResponse = {
+  ok: boolean;
+  membership?: {
+    planStatus: MembershipStatus;
+    subscription: Omit<PaypalSubscription, "planStatus"> | null;
+  };
+  error?: string;
+};
+
+export async function fetchMembershipStatus(userId: string): Promise<MembershipStatusResponse["membership"]> {
+  const response = await getJSON<MembershipStatusResponse>(`/api/paypal/subscriptions/user/${userId}`);
+  if (!response.ok || !response.membership) {
+    throw new Error(response.error ?? "Unable to load membership status");
+  }
+  return response.membership;
+}
