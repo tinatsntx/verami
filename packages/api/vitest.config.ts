@@ -9,5 +9,13 @@ export default defineConfig({
     coverage: {
       reporter: ["text", "lcov"]
     }
+  },
+  resolve: {
+    alias: {
+      "@verami/idv": path.resolve(__dirname, "../idv/src"),
+      "@duet/shared": path.resolve(__dirname, "../shared/src"),
+      "@duet/config": path.resolve(__dirname, "../config/src"),
+      "@duet/anti-abuse": path.resolve(__dirname, "../anti-abuse/src")
+    }
   }
 });

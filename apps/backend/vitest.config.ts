@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@duet/shared": path.resolve(__dirname, "../../packages/shared/src"),
+      "@duet/config": path.resolve(__dirname, "../../packages/config/src"),
+      "@duet/anti-abuse": path.resolve(__dirname, "../../packages/anti-abuse/src"),
     },
   },
 });

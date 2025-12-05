@@ -173,7 +173,7 @@ router.post('/verify-email', async (req, res, next) => {
     const now = new Date();
     const nextState = verification.user.state === 'UNVERIFIED' ? 'VERIFIED_ONBOARDING' : verification.user.state;
 
-    const updatedUser = await prisma.$transaction(async (tx) => {
+    const updatedUser = await prisma.$transaction(async (tx: typeof prisma) => {
       await tx.verificationToken.update({
         where: { id: verification.id },
         data: { consumedAt: now }
@@ -389,7 +389,7 @@ router.post('/verify-sms', authenticate, requireAuth, async (req, res, next) => 
     }
 
     const now = new Date();
-    const user = await prisma.$transaction(async (tx) => {
+    const user = await prisma.$transaction(async (tx: typeof prisma) => {
       await tx.verificationToken.update({
         where: { id: record.id },
         data: { consumedAt: now }
