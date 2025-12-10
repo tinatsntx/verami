@@ -105,7 +105,7 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
   const sid = await sendSmsNow(
     payload.userId,
-    evaluation.contact.e164 as string,
+    evaluation.contact.e164!,
     body,
     payload.templateKey
   );
