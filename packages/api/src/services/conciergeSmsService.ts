@@ -36,9 +36,12 @@ function ensureValidLocalNow(timezone?: string) {
   return localNow;
 }
 
-type UserContact = Prisma.UserContactPrefGetPayload<{
-  select: { userId: true; e164: true; smsOptIn: true; timezone: true };
-}> & { e164: string };
+type UserContact = {
+  userId: string;
+  e164: string;
+  smsOptIn: boolean;
+  timezone: string | null;
+};
 
 async function loadContact(userId: string): Promise<UserContact> {
   const contact = await prisma.userContactPref.findUnique({
@@ -52,8 +55,10 @@ async function loadContact(userId: string): Promise<UserContact> {
     throw new SmsConciergeError("NOT_OPTED_IN", "User has not opted into concierge SMS", 409);
   }
   return {
-    ...contact,
-    e164: contact.e164
+    userId: contact.userId,
+    e164: contact.e164,
+    smsOptIn: contact.smsOptIn,
+    timezone: contact.timezone
   };
 }
 
