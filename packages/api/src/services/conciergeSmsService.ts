@@ -53,11 +53,12 @@ async function loadContact(userId: string): Promise<UserContact> {
   if (!contact.smsOptIn) {
     throw new SmsConciergeError("NOT_OPTED_IN", "User has not opted into concierge SMS", 409);
   }
+  const e164 = contact.e164 as string;
   return {
     userId: contact.userId,
-    e164: contact.e164,
+    e164,
     smsOptIn: contact.smsOptIn,
-    timezone: contact.timezone
+    timezone: contact.timezone ?? null
   };
 }
 
@@ -107,11 +108,7 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   }
 
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
-  const toE164 = evaluation.contact.e164 ?? undefined;
-  if (!toE164) {
-    throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
-  }
-  const sid = await sendSmsNow(payload.userId, toE164, body, payload.templateKey);
+  const sid = await sendSmsNow(payload.userId, evaluation.contact.e164, body, payload.templateKey);
   await bumpQuota(payload.userId, evaluation.localDay);
   return { kind: "sent", sid };
 }
