@@ -43,10 +43,25 @@ async function loadContact(userId: string) {
   if (!contact.smsOptIn) {
     throw new SmsConciergeError("NOT_OPTED_IN", "User has not opted into concierge SMS", 409);
   }
-  return contact;
+  return {
+    ...contact,
+    e164: contact.e164 as string
+  };
 }
 
-async function evaluateWindow(userId: string) {
+type EvaluationBlocked = {
+  contact: Awaited<ReturnType<typeof loadContact>>;
+  localDay: string;
+  blockReason: BlockReason;
+  delayMs: number;
+};
+
+type EvaluationOk = {
+  contact: Awaited<ReturnType<typeof loadContact>>;
+  localDay: string;
+};
+
+async function evaluateWindow(userId: string): Promise<EvaluationBlocked | EvaluationOk> {
   const contact = await loadContact(userId);
   const localNow = ensureValidLocalNow(contact.timezone);
   const localDay = localNow.toISODate();
@@ -80,7 +95,7 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   }
 
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
-  const sid = await sendSmsNow(payload.userId, evaluation.contact.e164!, body, payload.templateKey);
+  const sid = await sendSmsNow(payload.userId, evaluation.contact.e164, body, payload.templateKey);
   await bumpQuota(payload.userId, evaluation.localDay);
   return { kind: "sent", sid };
 }

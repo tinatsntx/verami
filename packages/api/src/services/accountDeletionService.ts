@@ -329,7 +329,7 @@ export async function appendDeletionAuditLog(
       requestId,
       userId,
       event,
-      payload,
+      payload: payload as Prisma.InputJsonValue,
       hash,
       prevHash: prevHash || undefined
     }
@@ -392,18 +392,21 @@ async function scrubUserArtifacts(db: DbClient, userId: string): Promise<ScrubAr
     });
   }
   const storageKeys: string[] = [];
-  const profile = await db.profile.findUnique({
-    where: { userId },
-    select: { photos: true }
-  });
-  if (profile?.photos) {
-    storageKeys.push(...extractPhotoKeys(profile.photos));
+  const extended = db as any;
+  if (extended?.profile?.findUnique) {
+    const profile = await extended.profile.findUnique({
+      where: { userId },
+      select: { photos: true }
+    });
+    if (profile?.photos) {
+      storageKeys.push(...extractPhotoKeys(profile.photos));
+    }
   }
   const deletePromises: Promise<unknown>[] = [
-    db.profile.deleteMany({ where: { userId } }),
-    db.profileEmbedding.deleteMany({ where: { userId } }),
-    db.valuesMap.deleteMany({ where: { userId } }),
-    db.preferences.deleteMany({ where: { userId } }),
+    extended?.profile?.deleteMany ? extended.profile.deleteMany({ where: { userId } }) : Promise.resolve(),
+    extended?.profileEmbedding?.deleteMany ? extended.profileEmbedding.deleteMany({ where: { userId } }) : Promise.resolve(),
+    extended?.valuesMap?.deleteMany ? extended.valuesMap.deleteMany({ where: { userId } }) : Promise.resolve(),
+    extended?.preferences?.deleteMany ? extended.preferences.deleteMany({ where: { userId } }) : Promise.resolve(),
     db.userContactPref.deleteMany({ where: { userId } }),
     db.conciergeOptIn.deleteMany({ where: { userId } }),
     db.conciergeMessageLog.deleteMany({ where: { userId } }),
@@ -440,7 +443,7 @@ async function markBlocked(requestId: string, userId: string, error: unknown, me
         blockedAt: new Date(),
         metadata: {
           error: reason
-        }
+        } as Prisma.InputJsonValue
       }
     });
     accountDeletionRequestsCounter.add(1, { state: "blocked" });
@@ -631,7 +634,7 @@ async function runProviderStep<T>(
         error: error instanceof Error ? error.message : String(error),
         email: artifacts?.email,
         phone: artifacts?.phoneNumber
-      },
+      } as Record<string, unknown>,
       prisma
     );
     throw error;

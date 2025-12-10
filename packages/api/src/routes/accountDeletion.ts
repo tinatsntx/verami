@@ -7,7 +7,6 @@ import { featureFlags } from "../featureFlags/sdk";
 import {
   AccountDeletionError,
   cancelAccountDeletion,
-  ensureDeletionKillSwitch,
   getAccountDeletionState,
   requestAccountDeletion
 } from "../services/accountDeletionService";

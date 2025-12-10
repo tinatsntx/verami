@@ -209,8 +209,8 @@ export async function completeVerificationSession(args: {
     where: { id: session.id },
     data: {
       status,
-      scores: result.scores,
-      reasons: Array.from(reasons),
+      scores: result.scores as Prisma.InputJsonValue,
+      reasons: Array.from(reasons) as Prisma.InputJsonValue,
       rawCaptures: captureBundle as Prisma.InputJsonValue,
       ttlExpiresAt: new Date(Date.now() + env.IDV_CAPTURE_TTL_HOURS * 60 * 60 * 1000)
     }
