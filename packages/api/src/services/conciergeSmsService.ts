@@ -1,5 +1,4 @@
 import { DateTime } from "luxon";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { renderTemplate } from "./templates";
 import { sendSmsNow } from "./sms";
@@ -108,7 +107,7 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   }
 
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
-  const toE164: string = evaluation.contact.e164 ?? "";
+  const toE164 = evaluation.contact.e164 ?? undefined;
   if (!toE164) {
     throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
   }
