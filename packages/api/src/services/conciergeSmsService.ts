@@ -53,7 +53,10 @@ async function loadContact(userId: string): Promise<UserContact> {
   if (!contact.smsOptIn) {
     throw new SmsConciergeError("NOT_OPTED_IN", "User has not opted into concierge SMS", 409);
   }
-  const e164 = contact.e164 as string;
+  const e164: string = contact.e164 ?? "";
+  if (!e164) {
+    throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
+  }
   return {
     userId: contact.userId,
     e164,
