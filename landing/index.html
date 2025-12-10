@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     name="description"
-    content="Verami is a dating concierge for people who are serious about partnership. Start with a 7-minute guided intake that goes deeper than any dating app."
+    content="Verami is a human-first, AI-assisted dating concierge for people who are serious about partnership. Start with a 7-minute guided intake that goes deeper than any dating app."
   />
   <style>
     :root {
@@ -127,6 +127,9 @@
     .btn-icon { font-size: 1.15rem; }
 
     .hero-note { font-size: 0.8rem; color: var(--muted); }
+    .hero-support { margin: 0 0 1rem; }
+    .hero-meta { margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted); }
+    .hero-bullets { margin: 0.75rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.85rem; display: grid; gap: 0.35rem; }
     .hero-note strong { color: #e0e3ff; font-weight: 600; }
 
     .hero-right {
@@ -141,6 +144,7 @@
     .hero-card-title { font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
     .hero-chip { padding: 0.2rem 0.7rem; border-radius: var(--radius-pill); background: rgba(79, 70, 229, 0.14); color: #cfd2ff; font-size: 0.75rem; border: 1px solid rgba(79, 70, 229, 0.35); }
 
+    .hero-card-desc { font-size: 0.83rem; color: var(--muted); margin: 0 0 0.75rem; }
     .hero-card-body { display: grid; gap: 0.8rem; }
     .hero-question { font-size: 0.83rem; color: #dcdff4; }
     .hero-answer { font-size: 0.8rem; color: var(--muted); }
@@ -155,6 +159,7 @@
     .section-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); margin-bottom: 0.6rem; }
     .section-title { font-size: 1.5rem; margin: 0 0 0.7rem; letter-spacing: -0.03em; }
     .section-intro { margin: 0 0 1.7rem; font-size: 0.96rem; color: var(--muted); max-width: 40rem; }
+    .section-intro + .section-intro { margin-top: -0.6rem; }
 
     .pill-grid { display: grid; gap: 1.05rem; }
     .pill-card { padding: 1.1rem 1.1rem 1.0rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: linear-gradient(135deg, rgba(13, 17, 47, 0.96), rgba(10, 12, 33, 0.96)); }
@@ -178,6 +183,7 @@
 
     .bottom-cta { text-align: center; padding-bottom: 3rem; }
     .bottom-cta p { margin: 0.5rem auto 1.7rem; max-width: 32rem; color: var(--muted); font-size: 0.94rem; }
+    .bottom-cta .hero-meta { margin: 0.6rem auto 0; font-size: 0.82rem; color: var(--muted); }
 
     footer { border-top: 1px solid rgba(255, 255, 255, 0.04); padding: 1.3rem 0 1.6rem; font-size: 0.8rem; color: var(--muted); }
     footer .container { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
@@ -234,34 +240,46 @@
           <div>
             <div class="eyebrow">
               <span class="eyebrow-dot"></span>
-              <span>Dating concierge</span>
+              <span>Dating concierge &middot; Human-first, AI-assisted</span>
             </div>
             <h1>Dating for people who are serious about partnership.</h1>
             <p class="hero-subtitle">
-              Verami is a dating concierge that helps you move past endless swiping into real,
-              aligned partnership — starting with a 7-minute guided intake that asks better
-              questions than any app.
+              Verami is a human-first dating concierge that helps you move past endless swiping
+              into real, aligned partnership &mdash; starting with a 7-minute guided intake that
+              asks better questions than any app.
+            </p>
+            <p class="hero-note hero-support">
+              <strong>No games.</strong> No forced small talk. Just clarity on what you actually want
+              in partnership and how ready you are for it.
             </p>
             <div class="hero-ctas">
               <a class="btn btn-primary" href="https://duet-concierge-web.onrender.com">
-                <span>Start your 7-minute intake</span>
+                <span>Start my 7-minute intake</span>
                 <span class="btn-icon" aria-hidden="true">♥</span>
               </a>
               <a class="btn btn-secondary" href="#how-it-works">
                 How Verami works
               </a>
             </div>
-            <p class="hero-note">
-              <strong>No games.</strong> No forced small talk. Just clarity on what you actually
-              want in partnership.
+            <p class="hero-meta">
+              Free, private, ~7 minutes. We personally review every intake.
             </p>
+            <ul class="hero-bullets">
+              <li>Get clear on your patterns, values, and non-negotiables.</li>
+              <li>Use AI as a quiet coach — never as your stand-in.</li>
+              <li>See exactly what working with Verami would look like for you.</li>
+            </ul>
           </div>
 
           <aside class="hero-right" aria-label="Preview of Verami intake">
             <div class="hero-card-header">
-              <div class="hero-card-title">Verami Concierge Intake</div>
+              <div class="hero-card-title">Your 7-minute Readiness &amp; Alignment Check</div>
               <div class="hero-chip">~7 minutes</div>
             </div>
+            <p class="hero-card-desc">
+              Instead of tossing you straight into a feed of faces, we start with a short, guided
+              intake that surfaces what actually matters in your love life.
+            </p>
             <div class="hero-card-body">
               <div>
                 <div class="hero-question">“What does partnership look like for you?”</div>
@@ -271,10 +289,17 @@
                 </div>
               </div>
               <div>
-                <div class="hero-question">“What are you absolutely done tolerating?”</div>
+                <div class="hero-question">"What are you absolutely done tolerating?"</div>
                 <div class="hero-answer">
-                  Patterns, behaviors, or dating dynamics you’re no longer willing to make
+                  Patterns, behaviors, or dating dynamics you're no longer willing to make
                   excuses for.
+                </div>
+              </div>
+              <div>
+                <div class="hero-question">"What are you working on in yourself before your next relationship?"</div>
+                <div class="hero-answer">
+                  The inner work you want to do so your next partnership feels different &mdash;
+                  and better.
                 </div>
               </div>
             </div>
@@ -295,9 +320,14 @@
           <div class="section-label">Why Verami</div>
           <h2 class="section-title">Not another dating app. A partner in your love life.</h2>
           <p class="section-intro">
-            Apps are great at giving you more options. They’re not great at helping you choose
-            the right ones — or at slowing you down long enough to ask what partnership
+            Apps are great at giving you more options. They're not great at helping you choose
+            the right ones &mdash; or at slowing you down long enough to ask what partnership
             actually looks like for you. Verami flips that script.
+          </p>
+          <p class="section-intro">
+            We believe anything that helps you date should support your inner work and introduce
+            you to real, ready humans &mdash; using AI only to strengthen your agency, never to
+            impersonate your partner or trap you in endless swipes.
           </p>
 
           <div class="pill-grid">
@@ -305,21 +335,23 @@
               <div class="pill-title">Depth over profiles</div>
               <div class="pill-body">
                 We start by understanding your values, history, non-negotiables, and the life you
-                actually want to build—not just your hobbies and photos.
+                actually want to build &mdash; not just your hobbies and photos.
               </div>
             </div>
             <div class="pill-card">
-              <div class="pill-title">Intentional matches & strategy</div>
+              <div class="pill-title">Human + AI together</div>
               <div class="pill-body">
-                We use your answers to clarify who belongs in your dating life and who doesn’t,
-                so you can say no faster and invest more in the people who fit.
+                We pair thoughtful questions and human review with quiet AI tools that spot
+                patterns and reflect them back to you. You're always in control; AI never
+                pretends to be you or your matches.
               </div>
             </div>
             <div class="pill-card">
-              <div class="pill-title">Human, not hustle</div>
+              <div class="pill-title">Fewer, better dates</div>
               <div class="pill-body">
-                Verami is built for people who’d rather have a few meaningful dates than an
-                inbox full of ghosts and half-hearted “hey” messages.
+                We help you get radically clear on who belongs in your dating life and who
+                doesn't, so you can say no faster and invest more in the people who fit &mdash;
+                whether you meet them on apps, through friends, or anywhere else.
               </div>
             </div>
           </div>
@@ -333,34 +365,36 @@
           <h2 class="section-title">From intake to intentional dating.</h2>
           <p class="section-intro">
             Your first step is a guided intake designed to surface what actually matters in your
-            love life. From there, we review your answers and, if it’s a fit, invite you into a more
-            intentional way of dating.
+            love life. From there, we review your answers and, if it's a fit, invite you into a more
+            intentional way of dating &mdash; on or off apps.
           </p>
 
           <div class="steps-grid">
             <div class="step">
               <div class="step-label">Step 1</div>
-              <div class="step-title">Tell us what partnership looks like for you</div>
+              <div class="step-title">Step 1 &mdash; Tell us what partnership looks like for you</div>
               <div class="step-body">
-                Start with a 7-minute guided intake. You’ll answer thoughtful questions about
-                your relationship history, what’s worked, what hasn’t, and what a great
-                partnership looks like for you.
+                Start with a 7-minute guided intake. You'll answer thoughtful questions about
+                your relationship history, what's worked, what hasn't, and what a grounded,
+                fulfilling partnership looks like for you.
               </div>
             </div>
             <div class="step">
               <div class="step-label">Step 2</div>
-              <div class="step-title">We review your answers</div>
+              <div class="step-title">Step 2 &mdash; We map your patterns, values, and readiness</div>
               <div class="step-body">
-                We look for alignment between your patterns, your values, and the kind of
-                partner you’re likely to thrive with—not just who looks good on paper.
+                We review your answers with both human eyes and AI tools, looking for alignment
+                between your patterns, your values, and the kind of partner you're likely to thrive
+                with &mdash; not just who looks good on paper.
               </div>
             </div>
             <div class="step">
               <div class="step-label">Step 3</div>
-              <div class="step-title">If it’s a fit, we invite you to work with us</div>
+              <div class="step-title">Step 3 &mdash; If it's a fit, we invite you to work with us</div>
               <div class="step-body">
-                If Verami feels right for what you’re seeking, we’ll share what working together
-                looks like and how we support you as you date with more intention.
+                If Verami feels right for what you're seeking, we'll share what working together
+                looks like: how we can support you with clearer strategy, reflection, and
+                accountability as you date with more intention.
               </div>
             </div>
           </div>
@@ -380,18 +414,19 @@
             <div>
               <h3>Verami is for you if…</h3>
               <ul class="bullet-list">
-                <li>You’re genuinely ready for a committed relationship.</li>
-                <li>You’d rather have fewer, better dates than an endless scroll of faces.</li>
-                <li>You’re willing to look at your own patterns, not just blame the apps.</li>
-                <li>You want support and structure, not more noise in your inbox.</li>
+                <li>You're genuinely ready for a committed, emotionally healthy relationship.</li>
+                <li>You'd rather have fewer, better dates than an endless scroll of faces.</li>
+                <li>You're willing to look at your own patterns, not just blame the apps.</li>
+                <li>You want support and structure — and you're comfortable with AI as long as it's transparent and human-first.</li>
               </ul>
             </div>
             <div>
               <h3>Verami probably isn’t for you if…</h3>
               <ul class="bullet-list">
-                <li>You’re only interested in something casual or undefined.</li>
-                <li>You’re not ready to invest time or attention into your love life.</li>
+                <li>You're only interested in something casual or undefined.</li>
+                <li>You're not ready to invest time or attention into your love life.</li>
                 <li>You want instant results without any reflection or change.</li>
+                <li>You're looking for an AI to flirt for you or automate your dating life.</li>
               </ul>
             </div>
           </div>
@@ -414,15 +449,25 @@
             <div class="faq-q">Is Verami just another dating app?</div>
             <div class="faq-a">
               No. Think of Verami as a dating concierge and strategy partner. We care less about
-              swiping and more about the person you’re becoming and the partnership you’re
+              swiping and more about the person you're becoming and the partnership you're
               building.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <div class="faq-q">How does Verami use AI?</div>
+            <div class="faq-a">
+              We use AI behind the scenes as a reflection and insight tool &mdash; to help spot
+              patterns in your answers and suggest gentle prompts for you to consider. AI never
+              pretends to be you or your matches, never messages people on your behalf, and is
+              always optional.
             </div>
           </div>
 
           <div class="faq-item">
             <div class="faq-q">Where is Verami available?</div>
             <div class="faq-a">
-              We’re starting small and growing intentionally. You’ll see our current availability and
+              We're starting small and growing intentionally. You'll see our current availability and
               options inside the intake.
             </div>
           </div>
@@ -437,8 +482,8 @@
           <div class="faq-item">
             <div class="faq-q">What happens after I complete the intake?</div>
             <div class="faq-a">
-              We review your responses and let you know if Verami is a good fit for what you’re
-              seeking. If it is, we’ll share what working together looks like and how to move
+              We review your responses and let you know if Verami is a good fit for what you're
+              seeking. If it is, we'll share what working together looks like and how to move
               forward.
             </div>
           </div>
@@ -447,14 +492,14 @@
             <div class="faq-q">Will my answers be private?</div>
             <div class="faq-a">
               Yes. Your responses are used only to understand you and support your experience
-              with Verami—they’re not shared publicly.
+              with Verami &mdash; they're not shared publicly or used to generate fake profiles.
             </div>
           </div>
 
           <div class="faq-item">
             <div class="faq-q">Do I have to delete my dating apps?</div>
             <div class="faq-a">
-              That’s up to you. Many people use Verami alongside apps, but with more clarity and
+              That's up to you. Many people use Verami alongside apps, but with more clarity and
               boundaries around how they date.
             </div>
           </div>
@@ -467,12 +512,16 @@
           <div class="section-label">Start here</div>
           <h2 class="section-title">Ready to date like you actually mean it?</h2>
           <p>
-            If you’re done with half-effort dating and ready to move toward real partnership,
-            start with the 7-minute intake. It’s your first step toward a more intentional love life.
+            If you're done with half-effort dating and algorithm roulette &mdash; and you're ready
+            to move toward real partnership with more clarity and support &mdash; start with the
+            7-minute intake. It's your first step toward a more intentional love life.
           </p>
           <a class="btn btn-primary" href="https://duet-concierge-web.onrender.com">
             Start my 7-minute intake
           </a>
+          <p class="hero-meta">
+            Free, private, ~7 minutes. We personally review every response.
+          </p>
         </div>
       </section>
     </main>
