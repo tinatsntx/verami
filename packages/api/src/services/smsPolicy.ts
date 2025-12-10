@@ -18,7 +18,7 @@ export function getLocalNow(timezone?: string) {
   return DateTime.now().setZone(zone);
 }
 
-export function isWithinQuietHours(localNow: DateTime) {
+export function isWithinQuietHours(localNow: any) {
   const minutes = localNow.hour * 60 + localNow.minute;
   if (quietStartMin <= quietEndMin) {
     return minutes >= quietStartMin && minutes < quietEndMin;
@@ -26,7 +26,7 @@ export function isWithinQuietHours(localNow: DateTime) {
   return minutes >= quietStartMin || minutes < quietEndMin;
 }
 
-export function nextQuietHoursExit(localNow: DateTime) {
+export function nextQuietHoursExit(localNow: any) {
   const minutes = localNow.hour * 60 + localNow.minute;
   const target = localNow.set({
     hour: Math.floor(quietEndMin / 60),
@@ -46,7 +46,7 @@ export function nextQuietHoursExit(localNow: DateTime) {
   return target.plus({ days: 1 });
 }
 
-export function nextQuotaReset(localNow: DateTime) {
+export function nextQuotaReset(localNow: any) {
   return localNow.plus({ days: 1 }).startOf("day");
 }
 

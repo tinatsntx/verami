@@ -1,4 +1,5 @@
 import { DateTime } from "luxon";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { renderTemplate } from "./templates";
 import { sendSmsNow } from "./sms";
@@ -35,8 +36,15 @@ function ensureValidLocalNow(timezone?: string) {
   return localNow;
 }
 
-async function loadContact(userId: string) {
-  const contact = await prisma.userContactPref.findUnique({ where: { userId } });
+type UserContact = Prisma.UserContactPrefGetPayload<{
+  select: { userId: true; e164: true; smsOptIn: true; timezone: true };
+}> & { e164: string };
+
+async function loadContact(userId: string): Promise<UserContact> {
+  const contact = await prisma.userContactPref.findUnique({
+    where: { userId },
+    select: { userId: true, e164: true, smsOptIn: true, timezone: true }
+  });
   if (!contact || !contact.e164) {
     throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
   }
@@ -45,7 +53,7 @@ async function loadContact(userId: string) {
   }
   return {
     ...contact,
-    e164: contact.e164 as string
+    e164: contact.e164
   };
 }
 

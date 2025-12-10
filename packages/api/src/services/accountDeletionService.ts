@@ -538,7 +538,7 @@ export async function runAccountDeletionEraser(requestId: string) {
     return "blocked";
   }
 
-  let artifacts: ScrubArtifacts | null = null;
+  let artifacts: ScrubArtifacts = { storageKeys: [], email: null, phoneNumber: null, anonymousIds: [] };
   try {
     await prisma.$transaction(async (tx) => {
       artifacts = await scrubUserArtifacts(tx, request.userId);
@@ -546,7 +546,7 @@ export async function runAccountDeletionEraser(requestId: string) {
       await markAccountDeletionCompleted(request.id, tx);
     });
 
-    const storageResult = await deleteStorageObjects(request.userId, artifacts?.storageKeys ?? []);
+    const storageResult = await deleteStorageObjects(request.userId, artifacts.storageKeys ?? []);
     await appendDeletionAuditLog(request.id, request.userId, "storage_objects_deleted", storageResult);
 
     const searchResult = await purgeSearchProviders(request.userId);
@@ -559,14 +559,14 @@ export async function runAccountDeletionEraser(requestId: string) {
       request,
       "twilio",
       "twilio_scrubbed",
-      () => scrubTwilioResources(request.userId, artifacts?.phoneNumber),
+      () => scrubTwilioResources(request.userId, artifacts?.phoneNumber ?? undefined),
       artifacts
     );
     await runProviderStep(
       request,
       "email",
       "email_provider_scrubbed",
-      () => scrubEmailProviders(artifacts?.email),
+      () => scrubEmailProviders(artifacts?.email ?? undefined),
       artifacts
     );
     await runProviderStep(
@@ -580,21 +580,21 @@ export async function runAccountDeletionEraser(requestId: string) {
       request,
       "crm",
       "crm_scrubbed",
-      () => scrubCrmRecords(request.userId, artifacts?.email),
+      () => scrubCrmRecords(request.userId, artifacts?.email ?? undefined),
       artifacts
     );
     await runProviderStep(
       request,
       "warehouse",
       "warehouse_scrubbed",
-      () => purgeWarehouseRecords(request.userId, artifacts?.email),
+      () => purgeWarehouseRecords(request.userId, artifacts?.email ?? undefined),
       artifacts
     );
     await runProviderStep(
       request,
       "billing",
       "billing_closed",
-      () => closeBillingAccount(request.userId, artifacts?.email),
+      () => closeBillingAccount(request.userId, artifacts?.email ?? undefined),
       artifacts
     );
 
