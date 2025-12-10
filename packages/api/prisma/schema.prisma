@@ -108,6 +108,7 @@ model User {
   smsQuota              SmsSendQuota?
   dataDeletionRequests  DataDeletionRequest[]
   deletionAudits        DeletionAuditLog[]
+  accountDeletionRequests AccountDeletionRequest[]
   dataExports           DataExportJob[]
   experiments           ExperimentAssignment[]
   auditLogs             AuditLog[]
