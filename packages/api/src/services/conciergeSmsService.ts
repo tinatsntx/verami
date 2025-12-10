@@ -111,7 +111,11 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   }
 
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
-  const sid = await sendSmsNow(payload.userId, evaluation.contact.e164, body, payload.templateKey);
+  const toE164 = evaluation.contact.e164;
+  if (typeof toE164 !== "string" || !toE164.length) {
+    throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
+  }
+  const sid = await sendSmsNow(payload.userId, toE164, body, payload.templateKey);
   await bumpQuota(payload.userId, evaluation.localDay);
   return { kind: "sent", sid };
 }
