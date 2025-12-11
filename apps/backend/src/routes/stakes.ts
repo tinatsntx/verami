@@ -19,6 +19,8 @@ import {
   markStakeAuthorized,
   updateStakeStatusById,
 } from "../services/stakeService.js";
+import { createDateStake, getDateStake, setDateStakeStatus } from "../services/dateStakeService.js";
+import { authorizeOrder, createHold } from "../paypal/stakeClient.js";
 
 const router = Router();
 
@@ -35,6 +37,88 @@ const stakeIdSchema = z.object({
   stakeIntentId: z.string().uuid(),
 });
 
+const initiateStakeSchema = z.object({
+  matchId: z.string().uuid(),
+  initiatorId: z.string().uuid(),
+  counterpartId: z.string().uuid(),
+  amountCents: z.number().int().positive(),
+  currency: z.string().optional(),
+  graceWindowHours: z.number().int().positive().max(168)
+});
+
+const authorizeSchema = z.object({
+  orderId: z.string().min(1)
+});
+
+router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), async (req, res) => {
+  try {
+    const payload = req.body as z.infer<typeof initiateStakeSchema>;
+    const stake = await createDateStake(payload);
+    res.json({ ok: true, stake });
+  } catch (error: any) {
+    console.error("[date-stakes] initiate error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "initiate_failed" });
+  }
+});
+
+router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), async (req, res) => {
+  try {
+    const { id } = req.params as { id: string };
+    const stake = await getDateStake(id);
+    if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+    const order = await createHold(stake.amountCents, stake.currency);
+    const authorized = await authorizeOrder(order.id);
+    const authorizationId =
+      authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
+    const updated = await setDateStakeStatus(stake.id, "authorized", {
+      paypalOrderId: order.id,
+      updatedAt: new Date()
+    });
+    res.json({
+      ok: true,
+      stake: updated,
+      orderId: order.id,
+      authorizationId
+    });
+    console.info("[date-stakes] authorized", { stakeId: stake.id, orderId: order.id, authorizationId });
+  } catch (error: any) {
+    console.error("[date-stakes] authorize error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "authorize_failed" });
+  }
+});
+
+router.get("/:id", async (req, res) => {
+  const { id } = req.params as { id: string };
+  const stake = await getDateStake(id);
+  if (!stake) {
+    return res.status(404).json({ ok: false, error: "stake_not_found" });
+  }
+  res.json({ ok: true, stake });
+});
+
+router.post("/:id/cancel", async (req, res) => {
+  const { id } = req.params as { id: string };
+  const stake = await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  const updated = await setDateStakeStatus(id, "failed");
+  res.json({ ok: true, stake: updated });
+});
+
+router.post("/:id/confirm-show", async (req, res) => {
+  const { id } = req.params as { id: string };
+  const stake = await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  const updated = await setDateStakeStatus(id, "released_one");
+  res.json({ ok: true, stake: updated });
+});
+
+router.post("/:id/complete", async (req, res) => {
+  const { id } = req.params as { id: string };
+  const stake = await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  const updated = await setDateStakeStatus(id, "released_both");
+  res.json({ ok: true, stake: updated });
+});
 router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, res) => {
   try {
     const { userId, dateId } = req.body as z.infer<typeof holdSchema>;

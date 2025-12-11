@@ -1,0 +1,48 @@
+import type { DateStake } from "@prisma/client";
+import { prisma } from "../db/prisma";
+
+export async function createDateStake(params: {
+  matchId: string;
+  initiatorId: string;
+  counterpartId: string;
+  amountCents: number;
+  currency?: string;
+  graceWindowHours: number;
+}): Promise<DateStake> {
+  return prisma.dateStake.create({
+    data: {
+      matchId: params.matchId,
+      initiatorId: params.initiatorId,
+      counterpartId: params.counterpartId,
+      amountCents: params.amountCents,
+      currency: (params.currency ?? "USD").toUpperCase(),
+      status: "pending",
+      graceWindowHours: params.graceWindowHours
+    }
+  });
+}
+
+export async function getDateStake(id: string): Promise<DateStake | null> {
+  return prisma.dateStake.findUnique({ where: { id } });
+}
+
+export async function setDateStakeStatus(
+  id: string,
+  status: string,
+  extra: Partial<DateStake> = {}
+): Promise<DateStake> {
+  return prisma.dateStake.update({
+    where: { id },
+    data: {
+      status,
+      ...extra
+    }
+  });
+}
+
+export async function listStakesForMatch(matchId: string): Promise<DateStake[]> {
+  return prisma.dateStake.findMany({
+    where: { matchId },
+    orderBy: { createdAt: "desc" }
+  });
+}

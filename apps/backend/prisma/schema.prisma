@@ -196,6 +196,24 @@ model StakeIntent {
   @@map("stake_intents")
 }
 
+model DateStake {
+  id               String   @id @default(cuid())
+  matchId          String
+  initiatorId      String
+  counterpartId    String
+  amountCents      Int
+  currency         String   @default("USD")
+  status           String   // "pending", "authorized", "released_both", "released_one", "failed"
+  paypalOrderId    String?
+  graceWindowHours Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  Match       Match @relation(fields: [matchId], references: [id])
+  Initiator   User  @relation("InitiatorStake", fields: [initiatorId], references: [id])
+  Counterpart User  @relation("CounterpartStake", fields: [counterpartId], references: [id])
+}
+
 model Report {
   id        String   @id @default(uuid()) @db.Uuid
   reporter  String?  @db.Uuid
@@ -456,4 +474,3 @@ model AdminAudit {
   @@index([entityType, entityId], map: "admin_audit_entity_idx")
   @@map("admin_audit")
 }
-
