@@ -53,7 +53,16 @@ router.post("/initiate", requireBasicIdentity(), async (req, res) => {
     if (!matchOk) {
       return res.status(403).json({ ok: false, error: "match_participant_mismatch" });
     }
-    const stake = await createDateStake(payload);
+    const stake = await createDateStake({
+      matchId: payload.matchId,
+      initiatorId: payload.initiatorId,
+      counterpartId: payload.counterpartId,
+      amountCents: payload.amountCents,
+      currency: payload.currency,
+      graceWindowHours: payload.graceWindowHours,
+      initiatorOptIn: payload.initiatorOptIn,
+      counterpartOptIn: payload.counterpartOptIn
+    });
     res.json({ ok: true, stake });
   } catch (error: any) {
     console.error("[date-stakes] initiate error:", error?.message || error);

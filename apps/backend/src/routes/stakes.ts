@@ -59,17 +59,26 @@ const authorizeSchema = z.object({
 
 router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), async (req, res) => {
   try {
-    const payload = req.body as z.infer<typeof initiateStakeSchema>;
-    const matchOk = await assertMatchParticipants({
-      matchId: payload.matchId,
-      initiatorId: payload.initiatorId,
-      counterpartId: payload.counterpartId,
-    });
+  const payload = req.body as z.infer<typeof initiateStakeSchema>;
+  const matchOk = await assertMatchParticipants({
+    matchId: payload.matchId,
+    initiatorId: payload.initiatorId,
+    counterpartId: payload.counterpartId,
+  });
     if (!matchOk) {
       return res.status(403).json({ ok: false, error: "match_participant_mismatch" });
     }
-    const stake = await createDateStake(payload);
-    res.json({ ok: true, stake });
+  const stake = await createDateStake({
+    matchId: payload.matchId,
+    initiatorId: payload.initiatorId,
+    counterpartId: payload.counterpartId,
+    amountCents: payload.amountCents,
+    currency: payload.currency,
+    graceWindowHours: payload.graceWindowHours,
+    initiatorOptIn: true,
+    counterpartOptIn: true,
+  });
+  res.json({ ok: true, stake });
   } catch (error: any) {
     console.error("[date-stakes] initiate error:", error?.message || error);
     res.status(500).json({ ok: false, error: "initiate_failed" });

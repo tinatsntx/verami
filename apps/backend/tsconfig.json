@@ -4,8 +4,9 @@
     "rootDir": "../..",
     "rootDirs": ["src", "../../packages", "../../apps", "../../libs"],
     "composite": false,
-    "strict": false
+    "strict": false,
+    "types": ["node", "vitest"]
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }
