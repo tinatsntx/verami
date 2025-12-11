@@ -14,6 +14,7 @@ CREATE TABLE "DateStake" (
     "releasedAt" TIMESTAMP(3),
     "completedAt" TIMESTAMP(3),
     "ruleOutcome" TEXT,
+    "noShowUserId" UUID,
     "initiatorOptIn" BOOLEAN NOT NULL DEFAULT false,
     "counterpartOptIn" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

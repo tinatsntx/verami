@@ -211,6 +211,7 @@ model DateStake {
   releasedAt             DateTime?
   completedAt            DateTime?
   ruleOutcome            String?
+  noShowUserId           String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
   initiatorOptIn         Boolean  @default(false)
