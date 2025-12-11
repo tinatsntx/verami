@@ -43,6 +43,7 @@ describe("date-stakes routes (basic)", () => {
   it("rejects initiate if users not in match", async () => {
     const res = await request(app)
       .post("/api/date-stakes/initiate")
+      .set("x-user-id", initiatorId)
       .send({
         matchId,
         initiatorId,
@@ -57,6 +58,7 @@ describe("date-stakes routes (basic)", () => {
   it("initiates, opts in, authorizes, and cancels with void", async () => {
     const initRes = await request(app)
       .post("/api/date-stakes/initiate")
+      .set("x-user-id", initiatorId)
       .send({
         matchId,
         initiatorId,
