@@ -26,6 +26,7 @@ import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
 import { AdminConsole } from "./routes/admin/AdminConsole";
 import { OpsPage } from "./routes/admin/OpsPage";
 import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePage";
+import { StakesPage } from "./routes/static/StakesPage";
 
 export function App() {
   const useConversational =
@@ -59,6 +60,7 @@ export function App() {
           <Route path="/sms-consent" element={<SmsConsentPage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="/stakes" element={<StakesPage />} />
           <Route path="/subscribe/success" element={<SubscribeSuccessPage />} />
           <Route path="/subscribe/cancel" element={<SubscribeCancelPage />} />
           <Route path="/membership" element={<MembershipPage />} />
