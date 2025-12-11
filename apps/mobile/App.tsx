@@ -9,6 +9,7 @@ import { VerificationFlow } from "./src/screens/VerificationFlow";
 import { ProxySessionPanel } from "./src/screens/ProxySessionPanel";
 import { ModerationPanel } from "./src/screens/ModerationPanel";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
+import { StakeFlow } from "./src/screens/stakes/StakeFlow";
 
 type FlagResponse = {
   name: string;
@@ -155,6 +156,15 @@ export default function App() {
           <Text style={styles.title}>Conversation ID</Text>
           <TextInput style={styles.input} value={conversationId} onChangeText={setConversationId} />
           <PromptAnswerSheet conversationId={conversationId} />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.title}>Date Stakes (mobile flow)</Text>
+          <Text style={styles.copy}>
+            A tiny, refundable hold so both people commit to showing up. Walk through the stake setup and live status
+            below.
+          </Text>
+          <StakeFlow />
         </View>
 
         <View style={styles.section}>
