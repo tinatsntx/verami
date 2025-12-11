@@ -19,8 +19,8 @@ import {
   markStakeAuthorized,
   updateStakeStatusById,
 } from "../services/stakeService.js";
-import { createDateStake, getDateStake, setDateStakeStatus } from "../services/dateStakeService.js";
-import { authorizeOrder, createHold } from "../paypal/stakeClient.js";
+import { assertParticipant, createDateStake, getDateStake, setDateStakeStatus } from "../services/dateStakeService.js";
+import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
 
 const router = Router();
 
@@ -64,7 +64,8 @@ router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), 
 router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), async (req, res) => {
   try {
     const { id } = req.params as { id: string };
-    const stake = await getDateStake(id);
+    const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+    const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
     if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
     const order = await createHold(stake.amountCents, stake.currency);
     const authorized = await authorizeOrder(order.id);
@@ -72,6 +73,8 @@ router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIden
       authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
     const updated = await setDateStakeStatus(stake.id, "authorized", {
       paypalOrderId: order.id,
+      paypalAuthorizationId: authorizationId,
+      authorizedAt: new Date(),
       updatedAt: new Date()
     });
     res.json({
@@ -87,36 +90,40 @@ router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIden
   }
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const stake = await getDateStake(id);
+  const userId = (req.headers["x-user-id"] as string | undefined) || (req.query.userId as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) {
     return res.status(404).json({ ok: false, error: "stake_not_found" });
   }
   res.json({ ok: true, stake });
 });
 
-router.post("/:id/cancel", async (req, res) => {
+router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const stake = await getDateStake(id);
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "failed");
   res.json({ ok: true, stake: updated });
 });
 
-router.post("/:id/confirm-show", async (req, res) => {
+router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const stake = await getDateStake(id);
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  const updated = await setDateStakeStatus(id, "released_one");
+  const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
   res.json({ ok: true, stake: updated });
 });
 
-router.post("/:id/complete", async (req, res) => {
+router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const stake = await getDateStake(id);
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  const updated = await setDateStakeStatus(id, "released_both");
+  const updated = await setDateStakeStatus(id, "released_both", { completedAt: new Date() });
   res.json({ ok: true, stake: updated });
 });
 router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, res) => {

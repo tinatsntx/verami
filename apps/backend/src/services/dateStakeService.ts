@@ -40,6 +40,18 @@ export async function setDateStakeStatus(
   });
 }
 
+export async function assertParticipant(
+  stakeId: string,
+  userId: string
+): Promise<DateStake | null> {
+  const stake = await getDateStake(stakeId);
+  if (!stake) return null;
+  if (stake.initiatorId !== userId && stake.counterpartId !== userId) {
+    return null;
+  }
+  return stake;
+}
+
 export async function listStakesForMatch(matchId: string): Promise<DateStake[]> {
   return prisma.dateStake.findMany({
     where: { matchId },

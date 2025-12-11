@@ -205,7 +205,12 @@ model DateStake {
   currency         String   @default("USD")
   status           String   // "pending", "authorized", "released_both", "released_one", "failed"
   paypalOrderId    String?
+  paypalAuthorizationId String?
   graceWindowHours Int
+  authorizedAt     DateTime?
+  releasedAt       DateTime?
+  completedAt      DateTime?
+  ruleOutcome      String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
