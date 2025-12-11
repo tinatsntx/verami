@@ -2,5 +2,14 @@ module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
   roots: ["<rootDir>/__tests__"],
-  collectCoverage: false
+  collectCoverage: false,
+  globals: {
+    "ts-jest": {
+      tsconfig: "<rootDir>/tsconfig.json",
+      isolatedModules: true,
+      diagnostics: {
+        ignoreCodes: [151002],
+      },
+    },
+  },
 };
