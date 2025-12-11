@@ -52,6 +52,17 @@ export async function assertParticipant(
   return stake;
 }
 
+export async function assertMatchParticipants(opts: {
+  matchId: string;
+  initiatorId: string;
+  counterpartId: string;
+}): Promise<boolean> {
+  const match = await prisma.match.findUnique({ where: { id: opts.matchId } });
+  if (!match) return false;
+  const participants = new Set([match.a, match.b].filter(Boolean));
+  return participants.has(opts.initiatorId) && participants.has(opts.counterpartId);
+}
+
 export async function listStakesForMatch(matchId: string): Promise<DateStake[]> {
   return prisma.dateStake.findMany({
     where: { matchId },
