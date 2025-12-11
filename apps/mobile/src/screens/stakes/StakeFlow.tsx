@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import {
   initiateDateStake,
@@ -7,12 +7,14 @@ import {
   type DateStake,
 } from "../../api/stakes";
 import { notify, scheduleReminder } from "../../services/notifications";
+import { registerForPushNotificationsAsync, scheduleLocalNotification, ensureDefaultChannel } from "../../services/pushNotifications";
 import { stakeStyles } from "./StakeStyles";
 import { StakeIntroScreen } from "./StakeIntroScreen";
 import { StakeAmountScreen } from "./StakeAmountScreen";
 import { StakeRulesScreen } from "./StakeRulesScreen";
 import { StakeReviewScreen } from "./StakeReviewScreen";
 import { StakeStatusScreen } from "./StakeStatusScreen";
+import { fetchSession } from "../../api/session";
 
 type Step = "intro" | "amount" | "rules" | "review" | "status";
 
@@ -26,6 +28,7 @@ export function StakeFlow() {
   const [stake, setStake] = useState<DateStake | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pushToken, setPushToken] = useState<string | null>(null);
 
   const stepLabel = useMemo(() => {
     const order: Step[] = ["intro", "amount", "rules", "review", "status"];
@@ -44,6 +47,25 @@ export function StakeFlow() {
   const handleStart = () => setStep("amount");
   const handleAmount = () => setStep("rules");
   const handleRules = () => setStep("review");
+
+  useEffect(() => {
+    // Load current user for initiatorId
+    fetchSession()
+      .then((session) => {
+        if (session?.user?.id) {
+          setInitiatorId(session.user.id);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    // Register push channel/token
+    void ensureDefaultChannel();
+    registerForPushNotificationsAsync()
+      .then((token) => setPushToken(token))
+      .catch(() => undefined);
+  }, []);
 
   const handleConfirm = async () => {
     setLoading(true);
@@ -67,9 +89,12 @@ export function StakeFlow() {
       setStake(authorizedStake);
       notify("Stake authorized", "PayPal authorization is active.");
 
-      // Simulate future reminders
+      // Local reminders (fallback to Alert on web)
       scheduleReminder("Date starting soon", "Auto-checking stake status before you meet.", 4_000);
       scheduleReminder("Stake release", "If you both show, the hold will release automatically.", 8_000);
+      // Expo local notifications if permitted
+      scheduleLocalNotification("Stake created", "Your refundable hold is active.", 1);
+      scheduleLocalNotification("Meet soon", "We’ll release the hold when you both show up.", 5);
 
       setStep("status");
     } catch (err: any) {
