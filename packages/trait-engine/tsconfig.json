@@ -7,9 +7,9 @@
     "lib": ["ES2021"],
     "resolveJsonModule": true,
     "types": ["jest", "node"],
+    "isolatedModules": true,
     "declaration": true,
     "noEmit": true
   },
   "include": ["src", "__tests__"]
 }
-
