@@ -315,7 +315,7 @@ async function callLLM(
   const model =
     process.env.OPENAI_MODEL?.trim() ||
     process.env.OPENAI_COMPAT_MODEL?.trim() ||
-    "gpt-4o-mini";
+    "gpt-4.1";
 
   const { default: OpenAI } = await import("openai");
   const client = new OpenAI({ apiKey });
