@@ -307,6 +307,28 @@ Return a single JSON object with this shape (no extra commentary):
 async function callLLM(
   messages: { role: "system" | "user" | "assistant"; content: string }[]
 ): Promise<string> {
-  // TODO: Wire this to our actual LLM provider (OpenAI, etc.).
-  throw new Error("callLLM is not implemented yet.");
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not set; cannot call LLM.");
+  }
+
+  const model =
+    process.env.OPENAI_MODEL?.trim() ||
+    process.env.OPENAI_COMPAT_MODEL?.trim() ||
+    "gpt-4o-mini";
+
+  const { default: OpenAI } = await import("openai");
+  const client = new OpenAI({ apiKey });
+  const resp = await client.chat.completions.create({
+    model,
+    temperature: 0,
+    response_format: { type: "json_object" },
+    messages
+  });
+
+  const content = resp.choices[0]?.message?.content?.trim();
+  if (!content) {
+    throw new Error("LLM returned no content");
+  }
+  return content;
 }

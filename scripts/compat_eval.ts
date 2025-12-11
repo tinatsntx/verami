@@ -1,8 +1,15 @@
 import fs from "fs";
 import path from "path";
 import { performance } from "perf_hooks";
-import { computeCompatibilityScore } from "../packages/conversational-profiler/src/matching";
-import type { CompatibilityLabel, VeramiIntake } from "../packages/conversational-profiler/src/matching";
+import {
+  computeCompatibilityScore,
+  evaluateCompatibilityWithLLM
+} from "../packages/conversational-profiler/src/matching";
+import type {
+  CompatibilityLabel,
+  VeramiIntake,
+  CompatibilityResult
+} from "../packages/conversational-profiler/src/matching";
 
 type EvalCase = {
   id: string;
@@ -32,6 +39,7 @@ type Trace = {
 const root = path.resolve(process.cwd());
 const evalSetPath = path.join(root, "tools/evals/eval-set.compat.json");
 const outputPath = path.join(root, "runs.compat.jsonl");
+const matcherMode = (process.env.COMPAT_MATCHER_MODE || "baseline").toLowerCase();
 
 const cases: EvalCase[] = JSON.parse(fs.readFileSync(evalSetPath, "utf8"));
 
@@ -42,14 +50,44 @@ function p95(values: number[]) {
   return sorted[idx];
 }
 
-function run() {
+async function run() {
   const traces: Trace[] = [];
   let passed = 0;
   const durations: number[] = [];
 
-  cases.forEach((entry) => {
+  for (const entry of cases) {
     const start = performance.now();
-    const result = computeCompatibilityScore(entry.input.userA, entry.input.userB);
+    const baseline = computeCompatibilityScore(entry.input.userA, entry.input.userB);
+    let result: CompatibilityResult = baseline;
+    const toolCalls: { name: string; ok: boolean; latency_ms: number; retries: number; error?: string }[] =
+      [];
+
+    if (matcherMode === "llm" || matcherMode === "hybrid") {
+      const llmStart = performance.now();
+      try {
+        result = await evaluateCompatibilityWithLLM({
+          a: entry.input.userA,
+          b: entry.input.userB,
+          baseline
+        });
+        toolCalls.push({
+          name: "openai.chat.completions",
+          ok: true,
+          latency_ms: performance.now() - llmStart,
+          retries: 0
+        });
+      } catch (error) {
+        result = baseline;
+        toolCalls.push({
+          name: "openai.chat.completions",
+          ok: false,
+          latency_ms: performance.now() - llmStart,
+          retries: 0,
+          error: (error as Error).message
+        });
+      }
+    }
+
     const elapsed = performance.now() - start;
     durations.push(elapsed);
 
@@ -60,9 +98,9 @@ function run() {
     traces.push({
       run_id: runId,
       feature: "intake_compatibility",
-      model: "deterministic-baseline",
+      model: matcherMode === "baseline" ? "deterministic-baseline" : "llm",
       inputs: entry.input,
-      tool_calls: [],
+      tool_calls: toolCalls,
       output: {
         label: result.label,
         score: result.score,
@@ -80,8 +118,12 @@ function run() {
     });
 
     const marker = ok ? "[OK]" : "[X]";
-    console.log(`${marker} ${entry.id} expected=${entry.gold.label} got=${result.label}${entry.note ? ` (${entry.note})` : ""}`);
-  });
+    console.log(
+      `${marker} ${entry.id} expected=${entry.gold.label} got=${result.label}${
+        entry.note ? ` (${entry.note})` : ""
+      }`
+    );
+  }
 
   const successRate = passed / cases.length;
   const p95Ms = p95(durations);

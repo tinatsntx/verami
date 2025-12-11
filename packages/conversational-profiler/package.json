@@ -12,6 +12,9 @@
       "require": "./dist/index.cjs"
     }
   },
+  "dependencies": {
+    "openai": "^4.55.0"
+  },
   "sideEffects": false,
   "files": [
     "dist"
