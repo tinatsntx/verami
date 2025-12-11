@@ -16,3 +16,4 @@ export type Candidate = {
 export * from "./schemas";
 export * from "./config/payments";
 export * from "./payments/providers";
+export * from "./prompts/identityVerificationCopy";
