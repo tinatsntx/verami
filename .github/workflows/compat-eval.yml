@@ -1,0 +1,39 @@
+name: compat-eval
+
+on:
+  pull_request:
+    paths:
+      - "packages/**"
+      - "scripts/**"
+      - "tools/evals/**"
+      - ".github/workflows/compat-eval.yml"
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  run-compat-evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run compatibility evals
+        run: npx tsx scripts/compat_eval.ts | tee runs.compat.log
+
+      - name: Upload traces
+        uses: actions/upload-artifact@v4
+        with:
+          name: compat-traces
+          path: |
+            runs.compat.jsonl
+            runs.compat.log

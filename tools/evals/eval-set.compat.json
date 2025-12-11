@@ -1,0 +1,248 @@
+[
+  {
+    "id": "COMPAT_001",
+    "input": {
+      "userA": {
+        "userId": "A1",
+        "relationshipGoal12Months": ["A long-term, committed relationship"],
+        "partnerValues": ["honesty"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B1",
+        "relationshipGoal12Months": ["Casual dating only"],
+        "partnerValues": ["adventure"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 3
+      }
+    },
+    "gold": { "label": "blocked" },
+    "note": "Serious vs casual → hard block"
+  },
+  {
+    "id": "COMPAT_002",
+    "input": {
+      "userA": {
+        "userId": "A2",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": ["honesty", "kindness", "humor", "reliability"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 5
+      },
+      "userB": {
+        "userId": "B2",
+        "relationshipGoal12Months": ["Long-term partnership"],
+        "partnerValues": ["honesty", "kindness", "humor", "reliability"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 5
+      }
+    },
+    "gold": { "label": "great" },
+    "note": "Aligned goals, 4 shared values, same pace"
+  },
+  {
+    "id": "COMPAT_003",
+    "input": {
+      "userA": {
+        "userId": "A3",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "partnerValues": ["empathy", "honesty"],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B3",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "partnerValues": ["empathy", "honesty", "adventure"],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 3
+      }
+    },
+    "gold": { "label": "good" },
+    "note": "Both serious, 2+ shared values, similar pace, small readiness gap"
+  },
+  {
+    "id": "COMPAT_004",
+    "input": {
+      "userA": {
+        "userId": "A4",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": ["reliability"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B4",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": ["adventure"],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 3
+      }
+    },
+    "gold": { "label": "mixed" },
+    "note": "Serious goals but conflicting pace and no shared values"
+  },
+  {
+    "id": "COMPAT_005",
+    "input": {
+      "userA": {
+        "userId": "A5",
+        "relationshipGoal12Months": ["Long-term partnership"],
+        "partnerValues": ["growth"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 5
+      },
+      "userB": {
+        "userId": "B5",
+        "relationshipGoal12Months": ["Long-term partnership"],
+        "partnerValues": ["growth", "adventure"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 2
+      }
+    },
+    "gold": { "label": "mixed" },
+    "note": "Shared goal and some values but big readiness gap"
+  },
+  {
+    "id": "COMPAT_006",
+    "input": {
+      "userA": {
+        "userId": "A6",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "dealbreakers": [
+          "Doesn't want the same level of commitment I do",
+          "Very different values around money",
+          "Very different views on politics or social issues",
+          "Not emotionally self-aware / unwilling to work on themselves",
+          "Poor communication or conflict style"
+        ],
+        "partnerValues": ["reliability", "honesty"],
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B6",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "dealbreakers": ["Very different values around money"],
+        "partnerValues": ["reliability"],
+        "emotionalAvailability": 4
+      }
+    },
+    "gold": { "label": "blocked" },
+    "note": "One side has many hard dealbreakers while the other has very few"
+  },
+  {
+    "id": "COMPAT_007",
+    "input": {
+      "userA": {
+        "userId": "A7",
+        "relationshipGoal12Months": ["Casual dating only"],
+        "partnerValues": ["adventure", "humor", "intellect"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B7",
+        "relationshipGoal12Months": ["Let's see where it goes"],
+        "partnerValues": ["adventure", "humor", "intellect", "empathy"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 4
+      }
+    },
+    "gold": { "label": "good" },
+    "note": "Both casual/exploring with overlapping values and pace"
+  },
+  {
+    "id": "COMPAT_008",
+    "input": {
+      "userA": {
+        "userId": "A8",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": [],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B8",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": ["reliability"],
+        "paceOfDating": "Steady — I'm happy to meet fairly soon and see",
+        "emotionalAvailability": 4
+      }
+    },
+    "gold": { "label": "mixed" },
+    "note": "Goals align but one profile is sparse on values"
+  },
+  {
+    "id": "COMPAT_009",
+    "input": {
+      "userA": { "userId": "A9", "relationshipGoal12Months": ["Committed relationship"] },
+      "userB": { "userId": "B9", "relationshipGoal12Months": ["Committed relationship"] }
+    },
+    "gold": { "label": "mixed" },
+    "note": "Serious goals but little additional info"
+  },
+  {
+    "id": "COMPAT_010",
+    "input": {
+      "userA": {
+        "userId": "A10",
+        "relationshipGoal12Months": ["I'm honestly not sure yet"],
+        "partnerValues": [],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 2
+      },
+      "userB": {
+        "userId": "B10",
+        "relationshipGoal12Months": ["Committed relationship"],
+        "partnerValues": [],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 3
+      }
+    },
+    "gold": { "label": "poor" },
+    "note": "Unclear goals, pace mismatch, low readiness"
+  },
+  {
+    "id": "COMPAT_011",
+    "input": {
+      "userA": {
+        "userId": "A11",
+        "relationshipGoal12Months": ["Long-term partnership"],
+        "partnerValues": ["honesty", "reliability", "empathy", "humor"],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 4
+      },
+      "userB": {
+        "userId": "B11",
+        "relationshipGoal12Months": ["Long-term partnership"],
+        "partnerValues": ["honesty", "reliability", "empathy", "humor"],
+        "paceOfDating": "Slowly — I like to message a bit, then meet",
+        "emotionalAvailability": 4
+      }
+    },
+    "gold": { "label": "great" },
+    "note": "Identical profiles should score at the top end"
+  },
+  {
+    "id": "COMPAT_012",
+    "input": {
+      "userA": {
+        "userId": "A12",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "partnerValues": ["ambition", "honesty"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 3
+      },
+      "userB": {
+        "userId": "B12",
+        "relationshipGoal12Months": ["Serious relationship"],
+        "partnerValues": ["ambition", "curiosity"],
+        "paceOfDating": "Fast — I'd rather meet quickly and decide",
+        "emotionalAvailability": 4
+      }
+    },
+    "gold": { "label": "good" },
+    "note": "Serious goals, 1 shared value, aligned pace, moderate readiness"
+  }
+]

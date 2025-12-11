@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "verami_compat_trace",
+  "type": "object",
+  "required": [
+    "run_id",
+    "feature",
+    "model",
+    "inputs",
+    "output",
+    "timing_ms",
+    "tool_calls",
+    "labels"
+  ],
+  "properties": {
+    "run_id": { "type": "string" },
+    "feature": { "type": "string", "enum": ["intake_compatibility"] },
+    "build": { "type": "string" },
+    "model": { "type": "string" },
+    "tool_versions": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "inputs": {
+      "type": "object",
+      "required": ["userA", "userB"],
+      "properties": {
+        "userA": { "type": "object" },
+        "userB": { "type": "object" },
+        "baseline": { "type": "object" }
+      },
+      "additionalProperties": true
+    },
+    "tool_calls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "ok", "latency_ms", "retries"],
+        "properties": {
+          "name": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "latency_ms": { "type": "number" },
+          "retries": { "type": "integer" },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["label", "score", "summary"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "enum": ["great", "good", "mixed", "poor", "blocked"]
+        },
+        "score": { "type": "number" },
+        "summary": { "type": "string" },
+        "reasonsPositive": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reasonsNegative": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "hardBlockers": { "type": "array", "items": { "type": "string" } },
+        "suggestedConversationTopics": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "riskFlags": { "type": "array", "items": { "type": "string" } },
+        "tokens": {
+          "type": "object",
+          "properties": {
+            "prompt": { "type": "number" },
+            "completion": { "type": "number" }
+          }
+        }
+      }
+    },
+    "timing_ms": {
+      "type": "object",
+      "required": ["ttfb", "e2e"],
+      "properties": {
+        "ttfb": { "type": "number" },
+        "e2e": { "type": "number" }
+      }
+    },
+    "cost_usd": {
+      "type": "object",
+      "properties": {
+        "prompt": { "type": "number" },
+        "completion": { "type": "number" },
+        "tools": { "type": "number" }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "properties": {
+        "flagged": { "type": "boolean" },
+        "categories": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "labels": {
+      "type": "object",
+      "required": ["success", "reason"],
+      "properties": {
+        "success": { "type": "boolean" },
+        "reason": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": false
+}
