@@ -55,6 +55,8 @@ model User {
   adminVerifications      AdminVerification[] @relation("AdminVerificationUser")
   adminDisputes           AdminDispute[]      @relation("AdminDisputeUser")
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
+  dateStakesInitiated     DateStake[] @relation("InitiatorStake")
+  dateStakesCounterpart   DateStake[] @relation("CounterpartStake")
 
   @@map("users")
 }
@@ -126,6 +128,7 @@ model Match {
   negotiations BotNegotiation[]
   dates       DatePlan[]
   messages    MatchMessage[]
+  dateStakes  DateStake[] @relation("MatchDateStake")
 
   @@unique([a, b])
   @@map("matches")
@@ -217,7 +220,7 @@ model DateStake {
   initiatorOptIn         Boolean  @default(false)
   counterpartOptIn       Boolean  @default(false)
 
-  Match       Match @relation(fields: [matchId], references: [id])
+  Match       Match @relation("MatchDateStake", fields: [matchId], references: [id])
   Initiator   User  @relation("InitiatorStake", fields: [initiatorId], references: [id])
   Counterpart User  @relation("CounterpartStake", fields: [counterpartId], references: [id])
 }
