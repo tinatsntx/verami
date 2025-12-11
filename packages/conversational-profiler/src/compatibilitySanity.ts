@@ -251,7 +251,7 @@ function run() {
 
   results.forEach((r) => {
     const marker = r.ok ? "[OK]" : "[X]";
-    console.log(`${marker} ${r.name} — expected: ${r.expected}, got: ${r.got} (${r.reason})`);
+    console.log(`${marker} ${r.name} - expected: ${r.expected}, got: ${r.got} (${r.reason})`);
   });
 
   console.log(`\n${passed}/${CASES.length} cases passed`);
