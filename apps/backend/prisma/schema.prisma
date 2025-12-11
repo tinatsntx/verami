@@ -213,6 +213,8 @@ model DateStake {
   ruleOutcome            String?
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
+  initiatorOptIn         Boolean  @default(false)
+  counterpartOptIn       Boolean  @default(false)
 
   Match       Match @relation(fields: [matchId], references: [id])
   Initiator   User  @relation("InitiatorStake", fields: [initiatorId], references: [id])

@@ -8,6 +8,8 @@ export async function createDateStake(params: {
   amountCents: number;
   currency?: string;
   graceWindowHours: number;
+  initiatorOptIn?: boolean;
+  counterpartOptIn?: boolean;
 }): Promise<DateStake> {
   return prisma.dateStake.create({
     data: {
@@ -17,7 +19,9 @@ export async function createDateStake(params: {
       amountCents: params.amountCents,
       currency: (params.currency ?? "USD").toUpperCase(),
       status: "pending",
-      graceWindowHours: params.graceWindowHours
+      graceWindowHours: params.graceWindowHours,
+      initiatorOptIn: Boolean(params.initiatorOptIn),
+      counterpartOptIn: Boolean(params.counterpartOptIn)
     }
   });
 }
@@ -61,6 +65,15 @@ export async function assertMatchParticipants(opts: {
   if (!match) return false;
   const participants = new Set([match.a, match.b].filter(Boolean));
   return participants.has(opts.initiatorId) && participants.has(opts.counterpartId);
+}
+
+export function computeRuleOutcome(opts: {
+  bothShow: boolean;
+  graceTriggered: boolean;
+}): string {
+  if (opts.graceTriggered) return "grace_cancel";
+  if (opts.bothShow) return "both_show";
+  return "one_show";
 }
 
 export async function listStakesForMatch(matchId: string): Promise<DateStake[]> {

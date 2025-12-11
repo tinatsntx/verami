@@ -1,0 +1,140 @@
+import { Router } from "express";
+import { z } from "zod";
+
+import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
+import {
+  assertMatchParticipants,
+  assertParticipant,
+  computeRuleOutcome,
+  createDateStake,
+  getDateStake,
+  setDateStakeStatus
+} from "../services/dateStakeService.js";
+import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
+
+const router = Router();
+
+const initiateSchema = z.object({
+  matchId: z.string().uuid(),
+  initiatorId: z.string().uuid(),
+  counterpartId: z.string().uuid(),
+  amountCents: z.number().int().positive(),
+  currency: z.string().optional(),
+  graceWindowHours: z.number().int().positive().max(168),
+  initiatorOptIn: z.boolean().optional(),
+  counterpartOptIn: z.boolean().optional()
+});
+
+const optInSchema = z.object({
+  userId: z.string().uuid(),
+  optIn: z.boolean()
+});
+
+router.post("/initiate", requireBasicIdentity(), async (req, res) => {
+  try {
+    const payload = initiateSchema.parse(req.body);
+    const matchOk = await assertMatchParticipants({
+      matchId: payload.matchId,
+      initiatorId: payload.initiatorId,
+      counterpartId: payload.counterpartId
+    });
+    if (!matchOk) {
+      return res.status(403).json({ ok: false, error: "match_participant_mismatch" });
+    }
+    const stake = await createDateStake(payload);
+    res.json({ ok: true, stake });
+  } catch (error: any) {
+    console.error("[date-stakes] initiate error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "initiate_failed" });
+  }
+});
+
+router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const { userId, optIn } = optInSchema.parse(req.body);
+  const stake = await assertParticipant(id, userId);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  const update: any = {};
+  if (userId === stake.initiatorId) update.initiatorOptIn = optIn;
+  if (userId === stake.counterpartId) update.counterpartOptIn = optIn;
+  const updated = await setDateStakeStatus(id, stake.status, update);
+  res.json({ ok: true, stake: updated });
+});
+
+router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) => {
+  try {
+    const { id } = req.params as { id: string };
+    const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+    const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+    if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+    if (!stake.initiatorOptIn || !stake.counterpartOptIn) {
+      return res.status(400).json({ ok: false, error: "both_participants_must_opt_in" });
+    }
+    const order = await createHold(stake.amountCents, stake.currency);
+    const authorized = await authorizeOrder(order.id);
+    const authorizationId =
+      authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
+    const updated = await setDateStakeStatus(stake.id, "authorized", {
+      paypalOrderId: order.id,
+      paypalAuthorizationId: authorizationId,
+      authorizedAt: new Date(),
+      updatedAt: new Date()
+    });
+    res.json({
+      ok: true,
+      stake: updated,
+      orderId: order.id,
+      authorizationId
+    });
+  } catch (error: any) {
+    console.error("[date-stakes] authorize error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "authorize_failed" });
+  }
+});
+
+router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  if (stake.paypalAuthorizationId) {
+    try {
+      await voidAuthorization(stake.paypalAuthorizationId);
+    } catch (error: any) {
+      console.warn("[date-stakes] void on cancel failed", error?.message || error);
+    }
+  }
+  const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: "cancelled" });
+  res.json({ ok: true, stake: updated });
+});
+
+router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
+  res.json({ ok: true, stake: updated });
+});
+
+router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
+  const { id } = req.params as { id: string };
+  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
+  if (stake.paypalAuthorizationId) {
+    try {
+      await voidAuthorization(stake.paypalAuthorizationId);
+    } catch (error: any) {
+      console.warn("[date-stakes] void on complete failed", error?.message || error);
+    }
+  }
+  const updated = await setDateStakeStatus(id, "released_both", {
+    completedAt: new Date(),
+    releasedAt: new Date(),
+    ruleOutcome: computeRuleOutcome({ bothShow: true, graceTriggered: false })
+  });
+  res.json({ ok: true, stake: updated });
+});
+
+export { router };
