@@ -1,6 +1,18 @@
 import request from "supertest";
+import { vi } from "vitest";
+
+vi.mock("../paypal/stakeClient.js", () => ({
+  createHold: vi.fn(async () => ({ id: "order1" })),
+  authorizeOrder: vi.fn(async () => ({
+    id: "order1",
+    purchase_units: [{ payments: { authorizations: [{ id: "auth1" }] } }]
+  })),
+  voidAuthorization: vi.fn(async () => ({}))
+}));
+
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { createHold, authorizeOrder, voidAuthorization } from "../paypal/stakeClient.js";
 
 describe("date-stakes routes (basic)", () => {
   const app = createApp();
@@ -11,8 +23,8 @@ describe("date-stakes routes (basic)", () => {
   beforeAll(async () => {
     await prisma.user.createMany({
       data: [
-        { id: initiatorId, email: "init@example.com" },
-        { id: counterpartId, email: "count@example.com" }
+        { id: initiatorId, email: "init@example.com", phoneVerified: true, selfieStatus: "approved" },
+        { id: counterpartId, email: "count@example.com", phoneVerified: true, selfieStatus: "approved" }
       ],
       skipDuplicates: true
     });
@@ -40,5 +52,36 @@ describe("date-stakes routes (basic)", () => {
       })
       .expect(403);
     expect(res.body.ok).toBeFalsy();
+  });
+
+  it("initiates, opts in, authorizes, and cancels with void", async () => {
+    const initRes = await request(app)
+      .post("/api/date-stakes/initiate")
+      .send({
+        matchId,
+        initiatorId,
+        counterpartId,
+        amountCents: 500,
+        graceWindowHours: 2,
+        initiatorOptIn: true,
+        counterpartOptIn: true
+      })
+      .expect(200);
+    const stakeId = initRes.body.stake.id;
+
+    await request(app)
+      .post(`/api/date-stakes/${stakeId}/authorize-paypal`)
+      .send({ userId: initiatorId })
+      .expect(200);
+
+    expect(createHold).toHaveBeenCalled();
+    expect(authorizeOrder).toHaveBeenCalled();
+
+    await request(app)
+      .post(`/api/date-stakes/${stakeId}/cancel`)
+      .send({ userId: initiatorId, grace: true })
+      .expect(200);
+
+    expect(voidAuthorization).toHaveBeenCalled();
   });
 });

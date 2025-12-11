@@ -68,13 +68,14 @@ export async function assertMatchParticipants(opts: {
 }
 
 export function computeRuleOutcome(opts: {
-  bothShow: boolean;
-  graceTriggered: boolean;
+  bothShow?: boolean;
+  graceTriggered?: boolean;
   noShowUserId?: string | null;
 }): string {
   if (opts.graceTriggered) return "grace_cancel";
   if (opts.bothShow) return "both_show";
-  return opts.noShowUserId ? "one_show" : "one_show";
+  if (opts.noShowUserId) return "one_show";
+  return "one_show";
 }
 
 export async function listStakesForMatch(matchId: string): Promise<DateStake[]> {

@@ -30,6 +30,18 @@ const optInSchema = z.object({
   optIn: z.boolean()
 });
 
+const completeSchema = z.object({
+  userId: z.string().uuid().optional(),
+  bothShow: z.boolean().optional(),
+  grace: z.boolean().optional(),
+  noShowUserId: z.string().uuid().optional()
+});
+
+const cancelSchema = z.object({
+  userId: z.string().uuid().optional(),
+  grace: z.boolean().optional()
+});
+
 router.post("/initiate", requireBasicIdentity(), async (req, res) => {
   try {
     const payload = initiateSchema.parse(req.body);
@@ -94,7 +106,7 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
 
 router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const { userId, grace } = cancelSchema.parse(req.body);
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   if (stake.paypalAuthorizationId) {
@@ -104,7 +116,7 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
       console.warn("[date-stakes] void on cancel failed", error?.message || error);
     }
   }
-  const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: "cancelled" });
+  const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: grace ? "grace_cancel" : "cancelled" });
   res.json({ ok: true, stake: updated });
 });
 
@@ -119,10 +131,16 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const { userId, bothShow, grace, noShowUserId } = completeSchema.parse(req.body);
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
-  if (stake.paypalAuthorizationId) {
+  const ruleOutcome = computeRuleOutcome({
+    bothShow: bothShow ?? true,
+    graceTriggered: grace ?? false,
+    noShowUserId
+  });
+  const shouldVoid = ruleOutcome === "both_show" || ruleOutcome === "grace_cancel";
+  if (shouldVoid && stake.paypalAuthorizationId) {
     try {
       await voidAuthorization(stake.paypalAuthorizationId);
     } catch (error: any) {
@@ -132,7 +150,8 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
   const updated = await setDateStakeStatus(id, "released_both", {
     completedAt: new Date(),
     releasedAt: new Date(),
-    ruleOutcome: computeRuleOutcome({ bothShow: true, graceTriggered: false })
+    ruleOutcome,
+    noShowUserId: noShowUserId ?? stake.noShowUserId ?? null
   });
   res.json({ ok: true, stake: updated });
 });
