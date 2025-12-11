@@ -8,7 +8,7 @@ const MODEL =
   DEFAULTS.openAiModel ||
   "gpt-4o-mini";
 
-const shouldUseStub = !apiKey;
+export const shouldUseStub = !apiKey;
 
 export const openai = shouldUseStub
   ? ({
