@@ -251,11 +251,9 @@ function run() {
 
   results.forEach((r) => {
     const marker = r.ok ? "[OK]" : "[X]";
-    // eslint-disable-next-line no-console
     console.log(`${marker} ${r.name} — expected: ${r.expected}, got: ${r.got} (${r.reason})`);
   });
 
-  // eslint-disable-next-line no-console
   console.log(`\n${passed}/${CASES.length} cases passed`);
 }
 
