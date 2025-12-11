@@ -6,7 +6,6 @@ import { Alert, Platform } from "react-native";
  */
 export function notify(title: string, body: string) {
   if (Platform.OS === "web") {
-    // eslint-disable-next-line no-console
     console.log(`[notify] ${title}: ${body}`);
     return;
   }
