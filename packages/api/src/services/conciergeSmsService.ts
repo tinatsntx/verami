@@ -39,7 +39,7 @@ type UserContact = {
   userId: string;
   e164: string;
   smsOptIn: boolean;
-  timezone: string | null;
+  timezone?: string;
 };
 
 async function loadContact(userId: string): Promise<UserContact> {
@@ -61,7 +61,7 @@ async function loadContact(userId: string): Promise<UserContact> {
     userId: contact.userId,
     e164,
     smsOptIn: contact.smsOptIn,
-    timezone: contact.timezone ?? null
+    timezone: contact.timezone ?? undefined
   };
 }
 
@@ -79,7 +79,7 @@ type EvaluationOk = {
 
 async function evaluateWindow(userId: string): Promise<EvaluationBlocked | EvaluationOk> {
   const contact = await loadContact(userId);
-  const localNow = ensureValidLocalNow(contact.timezone);
+  const localNow = ensureValidLocalNow(contact.timezone ?? undefined);
   const localDay = localNow.toISODate();
   if (!localDay) {
     throw new SmsConciergeError("TIMEZONE_ERROR", "Could not determine local day for user", 500);
@@ -111,11 +111,11 @@ export async function sendConciergeMessage(payload: ConciergeSmsPayload): Promis
   }
 
   const body = await renderTemplate(payload.templateKey, payload.params ?? {});
-  const toE164 = evaluation.contact.e164;
+  const toE164: string = evaluation.contact.e164;
   if (typeof toE164 !== "string" || !toE164.length) {
     throw new SmsConciergeError("NO_CONTACT", "User does not have a verified E164 contact", 404);
   }
-  const sid = await sendSmsNow(payload.userId, toE164 || undefined, body, payload.templateKey);
+  const sid = await sendSmsNow(payload.userId, toE164, body, payload.templateKey);
   await bumpQuota(payload.userId, evaluation.localDay);
   return { kind: "sent", sid };
 }
