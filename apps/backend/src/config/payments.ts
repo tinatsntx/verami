@@ -14,9 +14,9 @@ export const paymentsConfig: PaymentsConfig = {
   },
 };
 
-const providerRaw = (getOptionalEnv("PAYMENTS_PROVIDER") ?? "paypal").toLowerCase();
-export const paymentsProvider: "paypal" | "stripe" = providerRaw === "stripe" ? "stripe" : "paypal";
-export const stripeEnabled = paymentsProvider === "stripe";
+export const paymentsProvider: "paypal" | "stripe" = "paypal";
+// Stripe is intentionally disabled; Date Stakes only uses PayPal holds.
+export const stripeEnabled = false;
 
 function requireEnv(name: string): string {
   const value = getOptionalEnv(name as any);
