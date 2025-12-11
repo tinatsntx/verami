@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { StepIndicator, type Step } from "../../components/StepIndicator";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { Link } from "react-router-dom";
 
 export const INTAKE_STEPS: Step[] = [
   { id: "account", title: "Account", description: "Verify email & contact", path: "/intake/account" },
@@ -39,6 +40,11 @@ export function IntakeLayout() {
     }
   }, [location.pathname, navigate, setCurrentStep]);
 
+  const useConversational =
+    typeof import.meta !== "undefined" &&
+    typeof (import.meta as any).env !== "undefined" &&
+    (import.meta as any).env.VITE_USE_CONVERSATIONAL_INTAKE === "1";
+
   return (
     <div className="min-h-screen bg-[var(--verami-color-neutral-light)]">
       <div className="mx-auto max-w-5xl px-6 py-10">
@@ -56,6 +62,14 @@ export function IntakeLayout() {
             This guided intake takes about 7 minutes. You can save at any time and pick up later. We only use this
             information to surface values-aligned matches and keep both sides safe.
           </p>
+          {useConversational && (
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm text-indigo-800">
+              Prefer a conversational version?{" "}
+              <Link to="/intake/conversational" className="font-semibold underline">
+                Try the conversational intake (beta)
+              </Link>
+            </div>
+          )}
         </header>
         {alertMessages.length > 0 && (
           <div
@@ -100,4 +114,3 @@ export function IntakeLayout() {
     </div>
   );
 }
-

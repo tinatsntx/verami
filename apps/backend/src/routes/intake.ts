@@ -9,6 +9,7 @@ import {
   type IntakeSubmitInput,
 } from "../schemas/intake";
 import { prisma } from "../db/prisma";
+import { generateProfileStory } from "../ai/profileStory";
 
 export const router = Router();
 
@@ -86,6 +87,16 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
     });
 
     res.json({ ok: true, submittedAt, submission });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/profile-story", validate(intakeSubmitSchema), async (req, res, next) => {
+  try {
+    const submission = sanitize(req.body as IntakeSubmitInput);
+    const story = await generateProfileStory({ intake: submission });
+    res.json(story);
   } catch (error) {
     next(error);
   }

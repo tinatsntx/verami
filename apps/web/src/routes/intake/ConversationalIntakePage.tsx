@@ -4,6 +4,7 @@ import type { ChangeEvent } from "react";
 import { conversationSteps, intakeQuestions, type IntakeQuestion, type IntakeQuestionId } from "../../config/intakeQuestions";
 import type { IntakeDraft } from "../../schemas/intake";
 import { generateProfileStoryStub, type ProfileStory } from "../../lib/profileStory";
+import { fetchProfileStory } from "../../api/profileStory";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 type Primitive = string | number | boolean | null | undefined | string[];
@@ -229,13 +230,23 @@ export function ConversationalIntakePage() {
     if (!nextStep) {
       setStoryStatus("loading");
       try {
-        const generated = await generateProfileStoryStub({ intake: draft });
+        const generated = await fetchProfileStory(draft);
         setStory(generated);
         setStoryStatus("done");
         trackEvent("intake_conversational_profile_story_generated", { ok: true });
       } catch (error) {
-        setStoryStatus("error");
-        trackEvent("intake_conversational_profile_story_generated", { ok: false, error: (error as Error).message });
+        try {
+          const fallback = await generateProfileStoryStub({ intake: draft });
+          setStory(fallback);
+          setStoryStatus("done");
+          trackEvent("intake_conversational_profile_story_generated", { ok: true, fallback: true });
+        } catch (fallbackError) {
+          setStoryStatus("error");
+          trackEvent("intake_conversational_profile_story_generated", {
+            ok: false,
+            error: (error as Error).message ?? (fallbackError as Error).message
+          });
+        }
       }
       return;
     }
