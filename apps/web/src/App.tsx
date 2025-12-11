@@ -25,8 +25,14 @@ import { MembershipPage } from "./routes/static/MembershipPage";
 import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
 import { AdminConsole } from "./routes/admin/AdminConsole";
 import { OpsPage } from "./routes/admin/OpsPage";
+import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePage";
 
 export function App() {
+  const useConversational =
+    typeof import.meta !== "undefined" &&
+    typeof (import.meta as any).env !== "undefined" &&
+    (import.meta as any).env.VITE_USE_CONVERSATIONAL_INTAKE === "1";
+
   return (
     <SessionProvider>
       <IntakeWizardProvider>
@@ -43,6 +49,9 @@ export function App() {
             <Route path="media" element={<MediaStep />} />
             <Route path="review" element={<ReviewConsentStep />} />
           </Route>
+          {useConversational && (
+            <Route path="/intake/conversational" element={<ConversationalIntakePage />} />
+          )}
           <Route path="/concierge" element={<ConciergeChatPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
