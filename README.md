@@ -95,6 +95,14 @@ Run the Playwright E2E suite:
 npm run test:e2e
 ```
 
+### Request tracing & health checks
+- Both APIs emit one structured log per request that includes `requestId`, method, path, status, and duration. `apps/backend` logs JSON to stdout; `packages/api` uses Pino (stdout).
+- Every response includes `X-Request-Id`; reuse it when correlating logs.
+- Health endpoints:
+  - Legacy API (apps/backend): `GET http://127.0.0.1:4000/health` → `{ ok, service: "duet-backend", gitSha?, timestamp }`
+  - Verami API (packages/api): `GET http://127.0.0.1:4000/health` when running that service → `{ ok, service: "verami-api", gitSha?, timestamp }`
+- To view logs locally, start the service (`npm run dev:backend` or `npm run dev:api`) and exercise endpoints; structured lines will appear in the terminal.
+
 ### Render blueprint
 Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisions the API + web services with the same `sk_test`/`pk_test` keys from `.env.example`. Apply it with `render blueprint apply infra/render/render.yaml` and hit `/health/stripe` to verify Render surfaced the env vars.
 

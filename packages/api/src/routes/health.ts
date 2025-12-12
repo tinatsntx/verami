@@ -9,12 +9,14 @@ const healthCheckCounter = meter.createCounter("app.health_check.counter", {
   description: "Counts health checks"
 });
 
-router.get("/health", async (_req, res) => {
+router.get("/", async (_req, res) => {
   healthCheckCounter.add(1);
   const flags = await flagsService.list();
   res.json({
-    status: "ok",
-    time: new Date().toISOString(),
+    ok: true,
+    service: "verami-api",
+    gitSha: process.env.GIT_SHA || process.env.COMMIT_SHA || undefined,
+    timestamp: new Date().toISOString(),
     flagsSeeded: flags.length > 0
   });
 });

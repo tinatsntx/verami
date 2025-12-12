@@ -17,6 +17,7 @@ import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
 import { redactRequestMiddleware } from "./middleware/redact";
 import { sloMiddleware } from "./middleware/slo";
+import { requestLogger } from "./middleware/requestLogger";
 import conciergeSmsRouter from "./routes/conciergeSms";
 import conciergeTemplatesRouter from "./routes/conciergeTemplates";
 import twilioSmsWebhookRouter from "./routes/webhooksTwilioSms";
@@ -29,6 +30,7 @@ const logger = createLogger("verami-api");
 const app = express();
 
 export function createApp() {
+  app.use(requestLogger());
   app.use(helmet());
   app.use(cors());
   app.use(express.urlencoded({ extended: false }));
@@ -37,7 +39,14 @@ export function createApp() {
   app.use(sloMiddleware);
 
   app.get("/", (_req, res) => res.status(200).send("Verami API OK"));
-  app.get("/health", (_req, res) => res.json({ ok: true }));
+  app.get("/health", (_req, res) =>
+    res.json({
+      ok: true,
+      service: "verami-api",
+      gitSha: process.env.GIT_SHA || process.env.COMMIT_SHA || undefined,
+      timestamp: new Date().toISOString()
+    })
+  );
   app.post("/webhooks/ping", (req, res) => {
     logger.info({ headers: req.headers, body: req.body }, "[PING]");
     res.status(200).send("ok");
@@ -79,7 +88,8 @@ export function createApp() {
         err,
         path: req.path,
         method: req.method,
-        body: req.redactedBody
+        body: req.redactedBody,
+        requestId: (req as any).requestId
       },
       "Unhandled error"
     );
