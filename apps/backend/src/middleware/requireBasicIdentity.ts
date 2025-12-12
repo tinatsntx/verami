@@ -2,22 +2,12 @@ import type { RequestHandler } from "express";
 
 import { prisma } from "../db/prisma";
 
-function extractUserId(req: any): string | null {
-  return (
-    req.body?.userId ||
-    req.params?.userId ||
-    req.query?.userId ||
-    req.headers["x-user-id"] ||
-    null
-  );
-}
-
 export function requireBasicIdentity(): RequestHandler {
   return async (req, res, next) => {
     try {
-      const userId = extractUserId(req);
-      if (!userId || typeof userId !== "string") {
-        return res.status(400).json({ ok: false, error: "user_required" });
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ ok: false, error: "unauthorized" });
       }
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user) {

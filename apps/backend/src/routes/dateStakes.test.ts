@@ -1,5 +1,6 @@
 import request from "supertest";
 import { vi, describe, it, beforeAll, afterAll, expect } from "vitest";
+import jwt from "jsonwebtoken";
 
 vi.mock("../paypal/stakeClient.js", () => ({
   createHold: vi.fn(async () => ({ id: "order1" })),
@@ -15,16 +16,30 @@ import { prisma } from "../db/prisma";
 import { createHold, authorizeOrder, voidAuthorization } from "../paypal/stakeClient.js";
 
 describe("date-stakes routes (basic)", () => {
+  process.env.JWT_SECRET = "test-jwt-secret";
   const app = createApp();
   const matchId = "00000000-0000-0000-0000-000000000001";
   const initiatorId = "00000000-0000-0000-0000-000000000002";
   const counterpartId = "00000000-0000-0000-0000-000000000003";
+  const initiatorToken = jwt.sign({ sub: initiatorId }, process.env.JWT_SECRET!);
 
   beforeAll(async () => {
     await prisma.user.createMany({
       data: [
-        { id: initiatorId, email: "init@example.com", phoneVerified: true, selfieStatus: "approved" },
-        { id: counterpartId, email: "count@example.com", phoneVerified: true, selfieStatus: "approved" }
+        {
+          id: initiatorId,
+          email: "init@example.com",
+          phoneVerified: true,
+          selfieStatus: "approved",
+          planStatus: "active_paid"
+        },
+        {
+          id: counterpartId,
+          email: "count@example.com",
+          phoneVerified: true,
+          selfieStatus: "approved",
+          planStatus: "active_paid"
+        }
       ],
       skipDuplicates: true
     });
@@ -43,7 +58,7 @@ describe("date-stakes routes (basic)", () => {
   it("rejects initiate if users not in match", async () => {
     const res = await request(app)
       .post("/api/date-stakes/initiate")
-      .set("x-user-id", initiatorId)
+      .set("Authorization", `Bearer ${initiatorToken}`)
       .send({
         matchId,
         initiatorId,
@@ -58,7 +73,7 @@ describe("date-stakes routes (basic)", () => {
   it("initiates, opts in, authorizes, and cancels with void", async () => {
     const initRes = await request(app)
       .post("/api/date-stakes/initiate")
-      .set("x-user-id", initiatorId)
+      .set("Authorization", `Bearer ${initiatorToken}`)
       .send({
         matchId,
         initiatorId,
@@ -73,7 +88,8 @@ describe("date-stakes routes (basic)", () => {
 
     await request(app)
       .post(`/api/date-stakes/${stakeId}/authorize-paypal`)
-      .send({ userId: initiatorId })
+      .set("Authorization", `Bearer ${initiatorToken}`)
+      .send({})
       .expect(200);
 
     expect(createHold).toHaveBeenCalled();
@@ -81,7 +97,8 @@ describe("date-stakes routes (basic)", () => {
 
     await request(app)
       .post(`/api/date-stakes/${stakeId}/cancel`)
-      .send({ userId: initiatorId, grace: true })
+      .set("Authorization", `Bearer ${initiatorToken}`)
+      .send({ grace: true })
       .expect(200);
 
     expect(voidAuthorization).toHaveBeenCalled();

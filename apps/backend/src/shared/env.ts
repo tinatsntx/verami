@@ -34,6 +34,8 @@ type ExtraEnv = {
   SELFIE_BUCKET_ACCESS_KEY?: string;
   SELFIE_BUCKET_SECRET_KEY?: string;
   SELFIE_CAPTURE_BASE_URL?: string;
+  JWT_SECRET?: string;
+  ALLOW_DEV_IMPERSONATION?: string;
 };
 
 export type BackendEnv = SharedEnv & ExtraEnv;
@@ -88,6 +90,8 @@ const stripeSecretKey =
 
 const runtimeEnv: BackendEnv = {
   ...sharedEnv,
+  JWT_SECRET: readEnvValue("JWT_SECRET"),
+  ALLOW_DEV_IMPERSONATION: readEnvValue("ALLOW_DEV_IMPERSONATION"),
   STRIPE_SECRET: readEnvValue("STRIPE_SECRET"),
   STRIPE_SECRET_KEY: stripeSecretKey,
   STRIPE_IDENTITY_WEBHOOK_SECRET: readEnvValue("STRIPE_IDENTITY_WEBHOOK_SECRET"),
@@ -129,6 +133,9 @@ export function getEnv<K extends BackendEnvKey>(key: K): NonNullable<BackendEnv[
   const value = runtimeEnv[key];
   if (isEmpty(value)) {
     if (process.env.NODE_ENV === "test") {
+      if (key === "JWT_SECRET") {
+        return "test-jwt-secret" as NonNullable<BackendEnv[K]>;
+      }
       return `test-${String(key).toLowerCase()}` as NonNullable<BackendEnv[K]>;
     }
     throw new Error(`Missing required environment variable: ${String(key)}`);

@@ -14,27 +14,23 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 const selfieUpload = upload.single("file");
 
 const phoneStartSchema = z.object({
-  userId: z.string().uuid(),
   phoneNumber: z.string().min(6),
 });
 
 const phoneCheckSchema = z.object({
-  userId: z.string().uuid(),
   phoneNumber: z.string().min(6),
   code: z.string().min(3),
 });
 
-const selfieSessionSchema = z.object({
-  userId: z.string().uuid(),
-});
-
-const statusQuerySchema = z.object({
-  userId: z.string().uuid(),
-});
+const selfieSessionSchema = z.object({});
 
 router.post("/phone/start", validate(phoneStartSchema), async (req, res) => {
   try {
-    const { userId, phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
+    const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const normalized = normalizePhoneNumber(phoneNumber);
     if (!normalized) {
       return res.status(400).json({ ok: false, error: "invalid_phone" });
@@ -53,7 +49,11 @@ router.post("/phone/start", validate(phoneStartSchema), async (req, res) => {
 
 router.post("/phone/check", validate(phoneCheckSchema), async (req, res) => {
   try {
-    const { userId, phoneNumber, code } = req.body as z.infer<typeof phoneCheckSchema>;
+    const { phoneNumber, code } = req.body as z.infer<typeof phoneCheckSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const normalized = normalizePhoneNumber(phoneNumber);
     if (!normalized) {
       return res.status(400).json({ ok: false, error: "invalid_phone" });
@@ -80,7 +80,10 @@ router.post("/phone/check", validate(phoneCheckSchema), async (req, res) => {
 
 router.post("/selfie/session", validate(selfieSessionSchema), async (req, res) => {
   try {
-    const { userId } = req.body as z.infer<typeof selfieSessionSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });
@@ -164,9 +167,12 @@ router.post(
   },
 );
 
-router.get("/status", validate(statusQuerySchema, "query"), async (req, res) => {
+router.get("/status", async (req, res) => {
   try {
-    const { userId } = req.query as z.infer<typeof statusQuerySchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });

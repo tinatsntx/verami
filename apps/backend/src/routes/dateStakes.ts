@@ -26,25 +26,29 @@ const initiateSchema = z.object({
 });
 
 const optInSchema = z.object({
-  userId: z.string().uuid(),
   optIn: z.boolean()
 });
 
 const completeSchema = z.object({
-  userId: z.string().uuid().optional(),
   bothShow: z.boolean().optional(),
   grace: z.boolean().optional(),
   noShowUserId: z.string().uuid().optional()
 });
 
 const cancelSchema = z.object({
-  userId: z.string().uuid().optional(),
   grace: z.boolean().optional()
 });
 
 router.post("/initiate", requireBasicIdentity(), async (req, res) => {
   try {
     const payload = initiateSchema.parse(req.body);
+    const requesterId = req.user?.id;
+    if (!requesterId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
+    if (payload.initiatorId !== requesterId) {
+      return res.status(403).json({ ok: false, error: "initiator_mismatch" });
+    }
     const matchOk = await assertMatchParticipants({
       matchId: payload.matchId,
       initiatorId: payload.initiatorId,
@@ -72,7 +76,11 @@ router.post("/initiate", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const { userId, optIn } = optInSchema.parse(req.body);
+  const { optIn } = optInSchema.parse(req.body);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
   const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const update: any = {};
@@ -85,8 +93,11 @@ router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
 router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) => {
   try {
     const { id } = req.params as { id: string };
-    const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
-    const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
+    const stake = await assertParticipant(id, userId);
     if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
     if (!stake.initiatorOptIn || !stake.counterpartOptIn) {
       return res.status(400).json({ ok: false, error: "both_participants_must_opt_in" });
@@ -115,8 +126,12 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
 
 router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const { userId, grace } = cancelSchema.parse(req.body);
-  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  const { grace } = cancelSchema.parse(req.body);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   if (stake.paypalAuthorizationId) {
     try {
@@ -131,8 +146,11 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
-  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
   res.json({ ok: true, stake: updated });
@@ -140,8 +158,12 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const { userId, bothShow, grace, noShowUserId } = completeSchema.parse(req.body);
-  const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
+  const { bothShow, grace, noShowUserId } = completeSchema.parse(req.body);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const ruleOutcome = computeRuleOutcome({
     bothShow: bothShow ?? true,

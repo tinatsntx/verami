@@ -1,18 +1,12 @@
 import { Router } from "express";
 import { TRIAL_DAYS } from "@duet/shared";
-import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { paymentsProvider } from "../config/payments.js";
-import { validate } from "../middleware/validate";
 import { getOptionalEnv } from "../shared/env";
 import { getStripeClient, hasStripeConfig } from "../shared/stripe";
 
 const router = Router();
-
-const userPayloadSchema = z.object({
-  userId: z.string().uuid(),
-});
 
 const DEFAULT_WIZARD_BASE = "http://127.0.0.1:5173";
 
@@ -94,11 +88,14 @@ async function ensureStripeCustomerId(
   return customer.id;
 }
 
-router.post("/setup-intent", validate(userPayloadSchema), async (req, res) => {
+router.post("/setup-intent", async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
-    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, stripeCustomerId: true },
@@ -120,11 +117,14 @@ router.post("/setup-intent", validate(userPayloadSchema), async (req, res) => {
   }
 });
 
-router.post("/checkout-session", validate(userPayloadSchema), async (req, res) => {
+router.post("/checkout-session", async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
-    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, stripeCustomerId: true },
@@ -162,11 +162,14 @@ router.post("/checkout-session", validate(userPayloadSchema), async (req, res) =
   }
 });
 
-router.post("/portal-session", validate(userPayloadSchema), async (req, res) => {
+router.post("/portal-session", async (req, res) => {
   try {
     const stripe = requireStripe(res);
     if (!stripe) return;
-    const { userId } = req.body as z.infer<typeof userPayloadSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, stripeCustomerId: true },

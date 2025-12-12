@@ -17,10 +17,6 @@ import { deriveMembershipFromPaypalDetail } from "../services/paypalSubscription
 const router = Router();
 const MEMBERSHIP_PRICE_USD = "19";
 
-const createSchema = z.object({
-  userId: z.string().uuid(),
-});
-
 router.post("/create-plan", async (_req, res) => {
   if (process.env.NODE_ENV === "production") {
     return res.status(403).json({ ok: false, error: "disabled_in_production" });
@@ -72,9 +68,12 @@ router.post("/create-plan", async (_req, res) => {
   }
 });
 
-router.post("/subscriptions", validate(createSchema), async (req, res) => {
+router.post("/subscriptions", async (req, res) => {
   try {
-    const { userId } = req.body as z.infer<typeof createSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });
@@ -128,6 +127,10 @@ router.post("/subscriptions", validate(createSchema), async (req, res) => {
 
 router.get("/subscriptions/:id", async (req, res) => {
   try {
+    const authUserId = req.user?.id;
+    if (!authUserId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const subscriptionId = req.params.id;
     if (!subscriptionId) {
       return res.status(400).json({ ok: false, error: "missing_subscription_id" });
@@ -139,6 +142,9 @@ router.get("/subscriptions/:id", async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: details.custom_id } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });
+    }
+    if (user.id !== authUserId) {
+      return res.status(403).json({ ok: false, error: "forbidden" });
     }
 
     const membership = deriveMembershipFromPaypalDetail(details);
@@ -193,12 +199,12 @@ router.get("/subscriptions/:id", async (req, res) => {
 });
 
 router.get("/subscriptions/user/:userId", async (req, res) => {
-  const userId = req.params.userId;
-  if (!userId) {
-    return res.status(400).json({ ok: false, error: "missing_user_id" });
+  const authUserId = req.user?.id;
+  if (!authUserId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
   }
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { id: authUserId } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });
     }

@@ -31,7 +31,6 @@ import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeCl
 const router = Router();
 
 const holdSchema = z.object({
-  userId: z.string().uuid(),
   dateId: z.string().uuid(),
 });
 
@@ -54,12 +53,18 @@ const initiateStakeSchema = z.object({
 
 const authorizeSchema = z.object({
   orderId: z.string().min(1),
-  userId: z.string().uuid().optional(),
 });
 
 router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), async (req, res) => {
   try {
   const payload = req.body as z.infer<typeof initiateStakeSchema>;
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  if (payload.initiatorId !== userId) {
+    return res.status(403).json({ ok: false, error: "initiator_mismatch" });
+  }
   const matchOk = await assertMatchParticipants({
     matchId: payload.matchId,
     initiatorId: payload.initiatorId,
@@ -88,7 +93,10 @@ router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), 
 router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), async (req, res) => {
   try {
     const { id } = req.params as { id: string };
-    const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
     if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
     const order = await createHold(stake.amountCents, stake.currency);
@@ -116,7 +124,10 @@ router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIden
 
 router.get("/:id", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.headers["x-user-id"] as string | undefined) || (req.query.userId as string | undefined);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) {
     return res.status(404).json({ ok: false, error: "stake_not_found" });
@@ -126,7 +137,10 @@ router.get("/:id", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   if (stake.paypalAuthorizationId) {
@@ -142,7 +156,10 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
@@ -151,7 +168,10 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
 
 router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
   const { id } = req.params as { id: string };
-  const userId = (req.body as any)?.userId || (req.headers["x-user-id"] as string | undefined);
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
   const stake = userId ? await assertParticipant(id, userId) : await getDateStake(id);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   if (stake.paypalAuthorizationId) {
@@ -170,7 +190,11 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
 });
 router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, res) => {
   try {
-    const { userId, dateId } = req.body as z.infer<typeof holdSchema>;
+    const userId = req.user?.id;
+    const { dateId } = req.body as z.infer<typeof holdSchema>;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return res.status(404).json({ ok: false, error: "user_not_found" });
@@ -218,9 +242,16 @@ router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, r
 router.post("/confirm", validate(confirmSchema), async (req, res) => {
   try {
     const { orderId } = req.body as z.infer<typeof confirmSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const stake = await getStakeIntentByOrderId(orderId);
     if (!stake) {
       return res.status(404).json({ ok: false, error: "stake_not_found" });
+    }
+    if (stake.userId && stake.userId !== userId) {
+      return res.status(403).json({ ok: false, error: "stake_forbidden" });
     }
     const authorization = await authorizePaypalOrder(orderId);
     const updated = await markStakeAuthorized(orderId, authorization.id);
@@ -246,12 +277,19 @@ router.post("/confirm", validate(confirmSchema), async (req, res) => {
 router.post("/capture", validate(stakeIdSchema), async (req, res) => {
   try {
     const { stakeIntentId } = req.body as z.infer<typeof stakeIdSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const stake = await getStakeIntentById(stakeIntentId);
     if (!stake || stake.provider !== "paypal") {
       return res.status(404).json({ ok: false, error: "stake_not_found" });
     }
     if (!stake.paypalAuthorizationId) {
       return res.status(400).json({ ok: false, error: "missing_authorization" });
+    }
+    if (stake.userId && stake.userId !== userId) {
+      return res.status(403).json({ ok: false, error: "stake_forbidden" });
     }
     await capturePaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "captured");
@@ -271,12 +309,19 @@ router.post("/capture", validate(stakeIdSchema), async (req, res) => {
 router.post("/void", validate(stakeIdSchema), async (req, res) => {
   try {
     const { stakeIntentId } = req.body as z.infer<typeof stakeIdSchema>;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const stake = await getStakeIntentById(stakeIntentId);
     if (!stake || stake.provider !== "paypal") {
       return res.status(404).json({ ok: false, error: "stake_not_found" });
     }
     if (!stake.paypalAuthorizationId) {
       return res.status(400).json({ ok: false, error: "missing_authorization" });
+    }
+    if (stake.userId && stake.userId !== userId) {
+      return res.status(403).json({ ok: false, error: "stake_forbidden" });
     }
     await voidPaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "voided");
@@ -295,7 +340,8 @@ router.post("/void", validate(stakeIdSchema), async (req, res) => {
 
 router.get("/active", async (req, res) => {
   try {
-    const { userId, dateId } = req.query as { userId?: string; dateId?: string };
+    const userId = req.user?.id;
+    const { dateId } = req.query as { dateId?: string };
     const stakes = await listActiveStakes({
       userId,
       dateId,
@@ -310,12 +356,19 @@ router.get("/active", async (req, res) => {
 router.post("/void/:id", async (req, res) => {
   try {
     const stakeIntentId = req.params.id;
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ ok: false, error: "unauthorized" });
+    }
     const stake = await getStakeIntentById(stakeIntentId);
     if (!stake || stake.provider !== "paypal") {
       return res.status(404).json({ ok: false, error: "stake_not_found" });
     }
     if (!stake.paypalAuthorizationId) {
       return res.status(400).json({ ok: false, error: "missing_authorization" });
+    }
+    if (stake.userId && stake.userId !== userId) {
+      return res.status(403).json({ ok: false, error: "stake_forbidden" });
     }
     await voidPaypalAuthorization(stake.paypalAuthorizationId);
     const updated = await updateStakeStatusById(stakeIntentId, "voided");
