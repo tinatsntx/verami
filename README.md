@@ -40,6 +40,11 @@ PAYPAL_WEBHOOK_ID=...
 ```
 Optional dev helper: set `ALLOW_DEV_IMPERSONATION=true` (non-production only) to keep header-based user spoofing for local/manual testing. Production always requires Bearer JWT.
 Admin endpoints require a JWT with `roles` including `admin`; optionally set `ALLOW_DEV_ADMIN_BASIC=true` in non-production to keep legacy Basic auth for local tooling.
+
+### CORS (fail closed)
+- Configure `ALLOWED_ORIGINS` as a comma-separated list (no spaces) of allowed browser origins.
+- Production will block all cross-origin requests if `ALLOWED_ORIGINS` is empty.
+- Dev defaults allow localhost ports 5173/4173/3000 when `NODE_ENV` is not production.
 Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
 ### 4. Run services

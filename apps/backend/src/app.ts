@@ -6,6 +6,7 @@ import csurf from "csurf";
 import cors from "cors";
 
 import { stripeEnabled } from "./config/payments.js";
+import { buildCorsOptions } from "./config/cors.js";
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { requireMembership } from "./middleware/requireMembership";
 import { authMiddleware } from "./middleware/auth";
@@ -34,37 +35,7 @@ export function createApp(): Express {
   const isProduction = nodeEnv === "production";
   const enableCsrf = process.env.ENABLE_CSRF === "true" || isProduction;
 
-  const rawOrigins = process.env.FRONTEND_ORIGIN ?? "";
-  const configured = rawOrigins
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  const extraAllowed = [
-    "https://duet-concierge-web.onrender.com",
-    "https://verami.app",
-    "https://www.verami.app",
-    "https://verami-landing.onrender.com",
-    "https://verami-intake-web.onrender.com",
-  ];
-
-  const ALLOWED = new Set<string>([...configured, ...extraAllowed]);
-  console.log("[duet] CORS ALLOWED:", [...ALLOWED]);
-
-  const corsOpts: cors.CorsOptions = {
-    origin(origin, callback) {
-      if (!origin || ALLOWED.size === 0 || ALLOWED.has(origin)) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error("CORS"));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "X-CSRF-Token", "Authorization"],
-    optionsSuccessStatus: 204,
-  };
+  const corsOpts = buildCorsOptions();
 
   app.set("trust proxy", 1);
   app.use((_req, res, next) => {

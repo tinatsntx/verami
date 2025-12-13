@@ -24,6 +24,7 @@ import twilioSmsWebhookRouter from "./routes/webhooksTwilioSms";
 import privacyRouter from "./routes/privacy";
 import accountDeletionRouter from "./routes/accountDeletion";
 import adminDeletionRouter from "./routes/adminDeletion";
+import { buildCorsOptions } from "./config/cors";
 
 const logger = createLogger("verami-api");
 
@@ -32,7 +33,7 @@ const app = express();
 export function createApp() {
   app.use(requestLogger());
   app.use(helmet());
-  app.use(cors());
+  app.use(cors(buildCorsOptions()));
   app.use(express.urlencoded({ extended: false }));
   app.use(express.json());
   app.use(redactRequestMiddleware);

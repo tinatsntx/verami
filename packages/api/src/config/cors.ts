@@ -1,0 +1,57 @@
+import type { CorsOptions } from "cors";
+
+const DEV_DEFAULTS = [
+  "http://127.0.0.1:5173",
+  "http://localhost:5173",
+  "http://127.0.0.1:4173",
+  "http://localhost:4173",
+  "http://127.0.0.1:3000",
+  "http://localhost:3000"
+];
+
+function parseOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((o) => o.trim())
+    .filter((o) => o.length > 0);
+}
+
+export function buildCorsOptions(): CorsOptions {
+  const nodeEnv = process.env.NODE_ENV ?? "development";
+  const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS);
+  const allowlist = new Set<string>(allowedEnv);
+
+  if (nodeEnv === "development" || nodeEnv === "test") {
+    DEV_DEFAULTS.forEach((o) => allowlist.add(o));
+  }
+
+  const failClosed = nodeEnv === "production" && allowedEnv.length === 0;
+
+  const opts: CorsOptions = {
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      if (failClosed) {
+        return callback(new Error("CORS_BLOCKED"));
+      }
+      if (allowlist.has(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error("CORS"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    optionsSuccessStatus: 204
+  };
+
+  if (failClosed) {
+    console.error("[cors] No ALLOWED_ORIGINS configured in production. All cross-origin requests blocked.");
+  } else {
+    console.log("[cors] allowlist:", Array.from(allowlist));
+  }
+
+  return opts;
+}
