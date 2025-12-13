@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 import cors from "cors";
 import request from "supertest";
 import express from "express";

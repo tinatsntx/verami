@@ -1,4 +1,4 @@
-import cors, { type CorsOptions } from "cors";
+import { type CorsOptions } from "cors";
 
 const DEV_DEFAULTS = [
   "http://127.0.0.1:5173",

@@ -36,6 +36,7 @@ type ExtraEnv = {
   SELFIE_CAPTURE_BASE_URL?: string;
   JWT_SECRET?: string;
   ALLOW_DEV_IMPERSONATION?: string;
+  OTP_TEST_MODE?: string;
 };
 
 export type BackendEnv = SharedEnv & ExtraEnv;

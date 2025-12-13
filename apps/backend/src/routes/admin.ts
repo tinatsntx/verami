@@ -50,7 +50,7 @@ async function writeAudit(params: {
   });
 }
 
-router.use(adminLimiter);
+router.use(adminLimiter as unknown as express.RequestHandler);
 router.use(requireAdmin);
 router.use(express.json());
 

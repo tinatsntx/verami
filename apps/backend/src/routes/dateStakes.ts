@@ -7,7 +7,6 @@ import {
   assertParticipant,
   computeRuleOutcome,
   createDateStake,
-  getDateStake,
   setDateStakeStatus
 } from "../services/dateStakeService.js";
 import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";

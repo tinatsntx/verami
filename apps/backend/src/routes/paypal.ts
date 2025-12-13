@@ -1,9 +1,6 @@
 import { TRIAL_DAYS } from "@duet/shared";
 import { Router } from "express";
-import { z } from "zod";
-
 import { prisma } from "../db/prisma";
-import { validate } from "../middleware/validate";
 import {
   createPaypalPlan,
   createPaypalProduct,

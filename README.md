@@ -45,6 +45,7 @@ Admin endpoints require a JWT with `roles` including `admin`; optionally set `AL
 - Configure `ALLOWED_ORIGINS` as a comma-separated list (no spaces) of allowed browser origins.
 - Production will block all cross-origin requests if `ALLOWED_ORIGINS` is empty.
 - Dev defaults allow localhost ports 5173/4173/3000 when `NODE_ENV` is not production.
+- OTP: set `OTP_TEST_MODE=true` only for automated tests to return debug codes. In production this must remain `false`; OTP endpoints are rate limited and lock out after repeated failures.
 Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
 ### 4. Run services
