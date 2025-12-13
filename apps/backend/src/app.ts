@@ -127,7 +127,7 @@ export function createApp(): Express {
   app.use("/api/stakes", authGuard, requireMembership(), stakes);
   app.use("/api/date-stakes", authGuard, requireMembership(), dateStakes);
   app.use("/api/identity", authGuard, identity);
-  app.use("/api/admin", adminRouter);
+  app.use("/api/admin", authGuard, adminRouter);
 
   return app;
 }

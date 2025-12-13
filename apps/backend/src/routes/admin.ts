@@ -1,4 +1,5 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 import { Prisma, AdminVerifyStatus, AdminDisputeState } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
@@ -8,6 +9,12 @@ import { listActiveStakes, updateStakeStatusById } from "../services/stakeServic
 import { voidPaypalAuthorization } from "../services/paypalClient.js";
 
 const router = express.Router();
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: true,
+  legacyHeaders: false
+});
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -22,8 +29,14 @@ async function writeAudit(params: {
   before?: unknown;
   after?: unknown;
   notes?: string | null;
+  requestId?: string | undefined;
+  payloadSummary?: Record<string, unknown> | undefined;
 }) {
-  const { actor, action, entityType, entityId, before, after, notes } = params;
+  const { actor, action, entityType, entityId, before, after, notes, requestId, payloadSummary } = params;
+  const summary = payloadSummary ? JSON.stringify(payloadSummary) : null;
+  const combinedNotes = [notes, summary, requestId ? `requestId=${requestId}` : null]
+    .filter(Boolean)
+    .join(" | ");
   await prisma.adminAudit.create({
     data: {
       actor,
@@ -32,11 +45,12 @@ async function writeAudit(params: {
       entityId,
       before: before ? (before as Prisma.InputJsonValue) : undefined,
       after: after ? (after as Prisma.InputJsonValue) : undefined,
-      notes: notes ?? undefined,
+      notes: combinedNotes || undefined,
     },
   });
 }
 
+router.use(adminLimiter);
 router.use(requireAdmin);
 router.use(express.json());
 
@@ -83,6 +97,8 @@ router.post("/verifications/:id/approve", async (req, res) => {
     before: current,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { id, notes }
   });
 
   res.json({ ok: true, item: updated });
@@ -111,6 +127,8 @@ router.post("/verifications/:id/deny", async (req, res) => {
     before: current,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { id, notes }
   });
 
   res.json({ ok: true, item: updated });
@@ -163,6 +181,8 @@ router.post("/disputes/:id/update", async (req, res) => {
     before: current,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { state, resolutionSummary, slaDue }
   });
 
   res.json({ ok: true, item: updated });
@@ -210,6 +230,8 @@ router.post("/ai-flags/:id/dismiss", async (req, res) => {
     before: current,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { id, status: "dismissed" }
   });
 
   res.json({ ok: true, item: updated });
@@ -238,6 +260,8 @@ router.post("/ai-flags/:id/escalate", async (req, res) => {
     before: current,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { id, status: "escalated" }
   });
 
   res.json({ ok: true, item: updated });
@@ -304,6 +328,8 @@ router.post("/selfies/:userId/approve", async (req, res) => {
     before,
     after: updated,
     notes,
+    requestId: (req as any).requestId,
+    payloadSummary: { userId, status: "approved" }
   });
 
   res.json({ ok: true });
@@ -336,6 +362,8 @@ router.post("/selfies/:userId/reject", async (req, res) => {
     before,
     after: updated,
     notes: reason,
+    requestId: (req as any).requestId,
+    payloadSummary: { userId, status: "rejected" }
   });
 
   res.json({ ok: true });
@@ -382,6 +410,8 @@ router.post("/stakes/:id/void", async (req, res) => {
     before: stake,
     after: updated,
     notes: "admin_void",
+    requestId: (req as any).requestId,
+    payloadSummary: { stakeId, authorizationId: stake.paypalAuthorizationId }
   });
   console.info("[admin] stake voided", { stakeId, authorizationId: stake.paypalAuthorizationId });
   res.json({ ok: true, item: updated });
