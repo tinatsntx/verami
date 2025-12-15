@@ -1,13 +1,11 @@
 import request from "supertest";
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
-import jwt from "jsonwebtoken";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { resetOtpGuards } from "../services/otpService";
 
-const JWT_SECRET = "test-jwt-secret";
-process.env.JWT_SECRET = JWT_SECRET;
+process.env.JWT_SECRET = "test-jwt-secret";
 process.env.OTP_TEST_MODE = "false";
 
 describe("OTP rate limiting and lockout", () => {

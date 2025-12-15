@@ -81,8 +81,7 @@ export async function requestOtpForEmail(email: string, ip: string) {
       email: identifier,
       codeHash,
       expiresAt,
-      attempts: 0,
-      requestId: randomUUID()
+      attempts: 0
     },
   });
 

@@ -1,24 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 
-import { prisma } from "../db/prisma";
-import { DEFAULTS } from "../config/defaults.js";
 import { validate } from "../middleware/validate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
-import {
-  authorizePaypalOrder,
-  capturePaypalAuthorization,
-  createPaypalOrder,
-  voidPaypalAuthorization,
-} from "../services/paypalClient.js";
-import {
-  createPaypalStakeIntent,
-  getStakeIntentById,
-  getStakeIntentByOrderId,
-  listActiveStakes,
-  markStakeAuthorized,
-  updateStakeStatusById,
-} from "../services/stakeService.js";
 import {
   assertMatchParticipants,
   assertParticipant,
@@ -30,18 +14,6 @@ import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeCl
 import { asyncHandler } from "../middleware/errors";
 
 const router = Router();
-
-const holdSchema = z.object({
-  dateId: z.string().uuid(),
-});
-
-const confirmSchema = z.object({
-  orderId: z.string().min(1),
-});
-
-const stakeIdSchema = z.object({
-  stakeIntentId: z.string().uuid(),
-});
 
 const initiateStakeSchema = z.object({
   matchId: z.string().uuid(),

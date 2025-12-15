@@ -1,4 +1,4 @@
-import { LEGACY_API, getJSON, postJSON } from './http';
+import { API, getJSON, postJSON } from './http';
 
 export type PlanReminder = {
   minutesBefore: number;
@@ -125,7 +125,7 @@ export async function suggestTimes(
 }
 
 export function planIcsUrl(email: string, id: string): string {
-  const url = new URL(`${LEGACY_API}/v1/calendar/ics`);
+  const url = new URL(`${API}/v1/calendar/ics`);
   url.searchParams.set('email', email);
   url.searchParams.set('id', id);
   return url.toString();
