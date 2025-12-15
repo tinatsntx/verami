@@ -1,5 +1,4 @@
-// Default production API host (Render backend)
-const DEFAULT_PROD_LEGACY = "https://duet-api.onrender.com";
+// Default production API host (canonical)
 const DEFAULT_PROD_API = "https://api.verami.app";
 
 const normalizeBase = (value?: string | null): string => {
@@ -28,13 +27,13 @@ const detectProductionHostBase = (): string => {
 };
 
 const resolvedPrimaryBase = (() => {
-  const explicitPrimary = normalizeBase(import.meta.env.VITE_API_URL);
+  const explicitPrimary = normalizeBase(import.meta.env.VITE_API_BASE_URL);
   if (explicitPrimary) {
     return explicitPrimary;
   }
-
-  const legacyEnv = normalizeBase(import.meta.env.VITE_API_BASE_URL);
+  const legacyEnv = normalizeBase(import.meta.env.VITE_API_URL);
   if (legacyEnv) {
+    console.warn("[web] VITE_API_URL is deprecated; use VITE_API_BASE_URL");
     return legacyEnv;
   }
 
@@ -46,32 +45,7 @@ const resolvedPrimaryBase = (() => {
   return DEFAULT_PROD_API;
 })();
 
-const resolvedLegacyBase = (() => {
-  const explicitLegacy = normalizeBase(import.meta.env.VITE_LEGACY_API_URL);
-  if (explicitLegacy) {
-    return explicitLegacy;
-  }
-
-  const legacyEnv = normalizeBase(import.meta.env.VITE_API_BASE_URL);
-  if (legacyEnv) {
-    return legacyEnv;
-  }
-
-  if (/codex/i.test(resolvedPrimaryBase)) {
-    return DEFAULT_PROD_LEGACY;
-  }
-
-  const inferred = detectProductionHostBase();
-  if (inferred) {
-    return inferred;
-  }
-
-  return resolvedPrimaryBase;
-})();
-
 export const API = resolvedPrimaryBase;
-export const LEGACY_API = resolvedLegacyBase;
-const legacyPathPattern = /^\/v1(\/|$)/;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -97,16 +71,12 @@ const resolveRequestTarget = (path: string) => {
   if (/^https?:/i.test(path)) {
     return {
       url: path,
-      base: null as string | null,
-      isLegacy: false,
+      base: null as string | null
     };
   }
-  const isLegacy = legacyPathPattern.test(path);
-  const base = isLegacy ? LEGACY_API : API;
   return {
-    url: `${base}${path}`,
-    base,
-    isLegacy,
+    url: `${API}${path}`,
+    base: API
   };
 };
 
@@ -199,7 +169,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers["Content-Type"] = "application/json";
     }
 
-    await maybeAttachCsrf(headers, target.isLegacy ? target.base : null, method, forceRefresh);
+    await maybeAttachCsrf(headers, target.base, method, forceRefresh);
 
     return fetch(target.url, {
       credentials: "include",
@@ -211,7 +181,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let response = await execute(false);
 
-  if (response.status === 403 && target.isLegacy && shouldAttachCsrf(method)) {
+  if (response.status === 403 && shouldAttachCsrf(method)) {
     csrfCache = null;
     inflightCsrf = null;
     response = await execute(true);
@@ -269,4 +239,3 @@ export function postFormData<T>(path: string, formData: FormData): Promise<T> {
     body: formData,
   });
 }
-
