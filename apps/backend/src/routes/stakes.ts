@@ -27,6 +27,7 @@ import {
   setDateStakeStatus,
 } from "../services/dateStakeService.js";
 import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
+import { asyncHandler } from "../middleware/errors";
 
 const router = Router();
 
@@ -55,7 +56,7 @@ const authorizeSchema = z.object({
   orderId: z.string().min(1),
 });
 
-router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), async (req, res) => {
+router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), asyncHandler(async (req, res) => {
   try {
   const payload = req.body as z.infer<typeof initiateStakeSchema>;
   const userId = req.user?.id;
@@ -88,9 +89,9 @@ router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), 
     console.error("[date-stakes] initiate error:", error?.message || error);
     res.status(500).json({ ok: false, error: "initiate_failed" });
   }
-});
+}));
 
-router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), async (req, res) => {
+router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIdentity(), asyncHandler(async (req, res) => {
   try {
     const { id } = req.params as { id: string };
     const userId = req.user?.id;
@@ -120,9 +121,9 @@ router.post("/:id/authorize-paypal", validate(authorizeSchema), requireBasicIden
     console.error("[date-stakes] authorize error:", error?.message || error);
     res.status(500).json({ ok: false, error: "authorize_failed" });
   }
-});
+}));
 
-router.get("/:id", requireBasicIdentity(), async (req, res) => {
+router.get("/:id", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const userId = req.user?.id;
   if (!userId) {
@@ -133,9 +134,9 @@ router.get("/:id", requireBasicIdentity(), async (req, res) => {
     return res.status(404).json({ ok: false, error: "stake_not_found" });
   }
   res.json({ ok: true, stake });
-});
+}));
 
-router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/cancel", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const userId = req.user?.id;
   if (!userId) {
@@ -152,9 +153,9 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
   }
   const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: "cancelled" });
   res.json({ ok: true, stake: updated });
-});
+}));
 
-router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/confirm-show", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const userId = req.user?.id;
   if (!userId) {
@@ -164,9 +165,9 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
   res.json({ ok: true, stake: updated });
-});
+}));
 
-router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
+router.post("/:id/complete", requireBasicIdentity(), asyncHandler(async (req, res) => {
   const { id } = req.params as { id: string };
   const userId = req.user?.id;
   if (!userId) {
@@ -187,202 +188,6 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
     ruleOutcome: "both_show"
   });
   res.json({ ok: true, stake: updated });
-});
-router.post("/hold", validate(holdSchema), requireBasicIdentity(), async (req, res) => {
-  try {
-    const userId = req.user?.id;
-    const { dateId } = req.body as z.infer<typeof holdSchema>;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ ok: false, error: "user_not_found" });
-    }
-    const amountValue = (DEFAULTS.stakeCents / 100).toFixed(2);
-    const order = await createPaypalOrder({
-      userId,
-      dateId,
-      amount: amountValue,
-      currency: "USD",
-    });
-    const approveUrl = order.links?.find((link) => link.rel === "approve")?.href;
-    if (!approveUrl) {
-      return res.status(502).json({ ok: false, error: "approve_url_missing" });
-    }
-
-    const stake = await createPaypalStakeIntent({
-      userId,
-      dateId,
-      orderId: order.id,
-      amountCents: DEFAULTS.stakeCents,
-      currency: "usd",
-    });
-
-    res.json({
-      ok: true,
-      approveUrl,
-      orderId: order.id,
-      stakeIntentId: stake.id,
-    });
-
-    console.info("[stakes] hold created", {
-      userId,
-      dateId,
-      orderId: order.id,
-      stakeIntentId: stake.id,
-      status: stake.status,
-    });
-  } catch (error: any) {
-    console.error("[stakes] hold error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "hold_failed" });
-  }
-});
-
-router.post("/confirm", validate(confirmSchema), async (req, res) => {
-  try {
-    const { orderId } = req.body as z.infer<typeof confirmSchema>;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = await getStakeIntentByOrderId(orderId);
-    if (!stake) {
-      return res.status(404).json({ ok: false, error: "stake_not_found" });
-    }
-    if (stake.userId && stake.userId !== userId) {
-      return res.status(403).json({ ok: false, error: "stake_forbidden" });
-    }
-    const authorization = await authorizePaypalOrder(orderId);
-    const updated = await markStakeAuthorized(orderId, authorization.id);
-    res.json({
-      ok: true,
-      stakeIntentId: updated.id,
-      status: updated.status,
-      authorizationId: authorization.id,
-    });
-
-    console.info("[stakes] authorized", {
-      stakeIntentId: updated.id,
-      orderId,
-      authorizationId: authorization.id,
-      status: updated.status,
-    });
-  } catch (error: any) {
-    console.error("[stakes] confirm error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "confirm_failed" });
-  }
-});
-
-router.post("/capture", validate(stakeIdSchema), async (req, res) => {
-  try {
-    const { stakeIntentId } = req.body as z.infer<typeof stakeIdSchema>;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = await getStakeIntentById(stakeIntentId);
-    if (!stake || stake.provider !== "paypal") {
-      return res.status(404).json({ ok: false, error: "stake_not_found" });
-    }
-    if (!stake.paypalAuthorizationId) {
-      return res.status(400).json({ ok: false, error: "missing_authorization" });
-    }
-    if (stake.userId && stake.userId !== userId) {
-      return res.status(403).json({ ok: false, error: "stake_forbidden" });
-    }
-    await capturePaypalAuthorization(stake.paypalAuthorizationId);
-    const updated = await updateStakeStatusById(stakeIntentId, "captured");
-    res.json({ ok: true, status: updated.status });
-
-    console.info("[stakes] captured", {
-      stakeIntentId,
-      authorizationId: stake.paypalAuthorizationId,
-      status: updated.status,
-    });
-  } catch (error: any) {
-    console.error("[stakes] capture error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "capture_failed" });
-  }
-});
-
-router.post("/void", validate(stakeIdSchema), async (req, res) => {
-  try {
-    const { stakeIntentId } = req.body as z.infer<typeof stakeIdSchema>;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = await getStakeIntentById(stakeIntentId);
-    if (!stake || stake.provider !== "paypal") {
-      return res.status(404).json({ ok: false, error: "stake_not_found" });
-    }
-    if (!stake.paypalAuthorizationId) {
-      return res.status(400).json({ ok: false, error: "missing_authorization" });
-    }
-    if (stake.userId && stake.userId !== userId) {
-      return res.status(403).json({ ok: false, error: "stake_forbidden" });
-    }
-    await voidPaypalAuthorization(stake.paypalAuthorizationId);
-    const updated = await updateStakeStatusById(stakeIntentId, "voided");
-    res.json({ ok: true, status: updated.status });
-
-    console.info("[stakes] voided", {
-      stakeIntentId,
-      authorizationId: stake.paypalAuthorizationId,
-      status: updated.status,
-    });
-  } catch (error: any) {
-    console.error("[stakes] void error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "void_failed" });
-  }
-});
-
-router.get("/active", async (req, res) => {
-  try {
-    const userId = req.user?.id;
-    const { dateId } = req.query as { dateId?: string };
-    const stakes = await listActiveStakes({
-      userId,
-      dateId,
-    });
-    res.json({ ok: true, stakes });
-  } catch (error: any) {
-    console.error("[stakes] list active error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "list_failed" });
-  }
-});
-
-router.post("/void/:id", async (req, res) => {
-  try {
-    const stakeIntentId = req.params.id;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const stake = await getStakeIntentById(stakeIntentId);
-    if (!stake || stake.provider !== "paypal") {
-      return res.status(404).json({ ok: false, error: "stake_not_found" });
-    }
-    if (!stake.paypalAuthorizationId) {
-      return res.status(400).json({ ok: false, error: "missing_authorization" });
-    }
-    if (stake.userId && stake.userId !== userId) {
-      return res.status(403).json({ ok: false, error: "stake_forbidden" });
-    }
-    await voidPaypalAuthorization(stake.paypalAuthorizationId);
-    const updated = await updateStakeStatusById(stakeIntentId, "voided");
-    res.json({ ok: true, status: updated.status });
-
-    console.info("[stakes] admin voided", {
-      stakeIntentId,
-      authorizationId: stake.paypalAuthorizationId,
-      status: updated.status,
-    });
-  } catch (error: any) {
-    console.error("[stakes] admin void error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "void_failed" });
-  }
-});
+}));
 
 export { router };

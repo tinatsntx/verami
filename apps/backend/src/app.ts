@@ -10,6 +10,7 @@ import { buildCorsOptions } from "./config/cors.js";
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { requireMembership } from "./middleware/requireMembership";
 import { authMiddleware } from "./middleware/auth";
+import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
@@ -99,6 +100,8 @@ export function createApp(): Express {
   app.use("/api/date-stakes", authGuard, requireMembership(), dateStakes);
   app.use("/api/identity", authGuard, identity);
   app.use("/api/admin", authGuard, adminRouter);
+
+  app.use(errorHandler(console));
 
   return app;
 }

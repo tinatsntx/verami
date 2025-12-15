@@ -1,12 +1,15 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import { Prisma, AdminVerifyStatus, AdminDisputeState } from "@prisma/client";
+import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfie } from "../services/selfieStorage.js";
 import { listActiveStakes, updateStakeStatusById } from "../services/stakeService.js";
 import { voidPaypalAuthorization } from "../services/paypalClient.js";
+import { asyncHandler } from "../middleware/errors";
+import { validateResource } from "../middleware/validateResource";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -15,6 +18,16 @@ const adminLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false
 });
+
+const idParamSchema = z.object({ id: z.string().uuid().or(z.string().min(1)) });
+const disputeUpdateSchema = z.object({
+  state: z.string().optional(),
+  resolutionSummary: z.string().optional(),
+  slaDue: z.string().optional(),
+  notes: z.string().optional()
+});
+const notesSchema = z.object({ notes: z.string().optional() });
+const reasonSchema = z.object({ reason: z.string().optional() });
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -74,7 +87,7 @@ router.get("/verifications", async (req, res) => {
   res.json({ items: records });
 });
 
-router.post("/verifications/:id/approve", async (req, res) => {
+router.post("/verifications/:id/approve", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
@@ -102,9 +115,9 @@ router.post("/verifications/:id/approve", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
-});
+}));
 
-router.post("/verifications/:id/deny", async (req, res) => {
+router.post("/verifications/:id/deny", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
@@ -132,7 +145,7 @@ router.post("/verifications/:id/deny", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
-});
+}));
 
 // Disputes ---------------------------------------------------------------------
 router.get("/disputes", async (req, res) => {
@@ -153,7 +166,7 @@ router.get("/disputes", async (req, res) => {
   res.json({ items });
 });
 
-router.post("/disputes/:id/update", async (req, res) => {
+router.post("/disputes/:id/update", validateResource({ params: idParamSchema, body: disputeUpdateSchema }), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const actor = (req as any).adminUser as string;
   const { state, resolutionSummary, slaDue } = req.body ?? {};
@@ -186,7 +199,7 @@ router.post("/disputes/:id/update", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
-});
+}));
 
 // AI Flags ---------------------------------------------------------------------
 router.get("/ai-flags", async (req, res) => {
@@ -207,7 +220,7 @@ router.get("/ai-flags", async (req, res) => {
   res.json({ items });
 });
 
-router.post("/ai-flags/:id/dismiss", async (req, res) => {
+router.post("/ai-flags/:id/dismiss", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
@@ -235,9 +248,9 @@ router.post("/ai-flags/:id/dismiss", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
-});
+}));
 
-router.post("/ai-flags/:id/escalate", async (req, res) => {
+router.post("/ai-flags/:id/escalate", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
@@ -265,7 +278,7 @@ router.post("/ai-flags/:id/escalate", async (req, res) => {
   });
 
   res.json({ ok: true, item: updated });
-});
+}));
 
 // Selfies ---------------------------------------------------------------------
 router.get("/selfies/pending", async (_req, res) => {
@@ -305,7 +318,7 @@ router.get("/selfies/:userId", async (req, res) => {
   }
 });
 
-router.post("/selfies/:userId/approve", async (req, res) => {
+router.post("/selfies/:userId/approve", validateResource({ params: z.object({ userId: z.string().uuid() }), body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const userId = req.params.userId;
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
@@ -337,9 +350,9 @@ router.post("/selfies/:userId/approve", async (req, res) => {
   });
 
   res.json({ ok: true });
-});
+}));
 
-router.post("/selfies/:userId/reject", async (req, res) => {
+router.post("/selfies/:userId/reject", validateResource({ params: z.object({ userId: z.string().uuid() }), body: reasonSchema.optional() }), asyncHandler(async (req, res) => {
   const userId = req.params.userId;
   const actor = (req as any).adminUser as string;
   const reason = (req.body?.reason as string | undefined)?.trim() || "manual_rejected";
@@ -371,7 +384,7 @@ router.post("/selfies/:userId/reject", async (req, res) => {
   });
 
   res.json({ ok: true });
-});
+}));
 
 // Stakes ----------------------------------------------------------------------
 router.get("/stakes/active", async (_req, res) => {
@@ -390,7 +403,7 @@ router.get("/stakes/active", async (_req, res) => {
   res.json({ items: withUsers });
 });
 
-router.post("/stakes/:id/void", async (req, res) => {
+router.post("/stakes/:id/void", validateResource({ params: idParamSchema }), asyncHandler(async (req, res) => {
   const stakeId = req.params.id;
   const stake = await prisma.stakeIntent.findUnique({ where: { id: stakeId } });
   if (!stake || stake.provider !== "paypal") {
@@ -419,7 +432,7 @@ router.post("/stakes/:id/void", async (req, res) => {
   });
   console.info("[admin] stake voided", { stakeId, authorizationId: stake.paypalAuthorizationId });
   res.json({ ok: true, item: updated });
-});
+}));
 
 // Memberships -----------------------------------------------------------------
 router.get("/memberships/past-due", async (_req, res) => {
