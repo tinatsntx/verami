@@ -67,8 +67,11 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 | `npm run build` | Build all workspaces that define a `build` script |
 | `npm run typecheck` | Run TypeScript checks across workspaces |
 | `npm run lint` | Execute ESLint (placeholder until rules land) |
-| `npm run fmt` | Verify Prettier formatting |
+| `npm run fmt:check` | Verify Prettier formatting |
+| `npm run fmt` | Format with Prettier |
 | `npm run test` | Aggregate unit test targets (backend wired, more TBD) |
+| `npm run bootstrap` | Install deps and generate Prisma clients |
+| `npm run dev:backend` / `dev:web` / `dev:api` | Run individual apps |
 
 ## Sprint 0 (Verami Platform) Quickstart
 

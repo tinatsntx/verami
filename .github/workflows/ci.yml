@@ -9,6 +9,19 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: duet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,7 +42,9 @@ jobs:
         run: npm run typecheck
 
       - name: Unit tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
         run: npm run test --workspaces --if-present
 
-      - name: Build API
-        run: npm run build --workspace packages/api
+      - name: Build
+        run: npm run build
