@@ -27,6 +27,7 @@ import { paypalWebhookHandler } from "./routes/paypalWebhook";
 import { router as identity } from "./routes/identity";
 import { adminRouter } from "./routes/admin";
 import { router as dateStakes } from "./routes/dateStakes";
+import { meRouter } from "./routes/me";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -100,6 +101,7 @@ export function createApp(): Express {
   app.use("/api/date-stakes", authGuard, requireMembership(), dateStakes);
   app.use("/api/identity", authGuard, identity);
   app.use("/api/admin", authGuard, adminRouter);
+  app.use("/", authGuard, meRouter);
 
   app.use(errorHandler(console));
 
