@@ -293,6 +293,10 @@ router.get("/selfies/:userId", async (req, res) => {
   }
   try {
     const selfie = await downloadSelfie(user.selfieUrl);
+    if (selfie.url) {
+      res.json({ url: selfie.url });
+      return;
+    }
     res.setHeader("Content-Type", selfie.contentType || "image/jpeg");
     res.send(selfie.data);
   } catch (error: any) {

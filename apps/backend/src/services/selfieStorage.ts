@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Readable } from "stream";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -31,79 +32,101 @@ async function ensureDir() {
   await fs.mkdir(uploadsDir, { recursive: true });
 }
 
+function safeKey(userId: string, filename: string): string {
+  return `selfies/${userId}/${filename}`;
+}
+
+function assertSafeKey(key: string): string {
+  if (!key.startsWith("selfies/")) {
+    console.warn("[selfie] invalid key prefix", { key });
+    throw new Error("invalid_selfie_key");
+  }
+  if (key.includes("..")) {
+    console.warn("[selfie] traversal detected", { key });
+    throw new Error("invalid_selfie_key");
+  }
+  return key;
+}
+
 export async function uploadSelfie(userId: string, file: Express.Multer.File): Promise<string> {
   const fallbackExt = path.extname(file.originalname) || ".jpg";
   const ext = deriveExtension(file.mimetype) ?? fallbackExt;
   const filename = `${Date.now()}-${randomUUID()}${ext}`;
+  const key = safeKey(userId, filename);
+  const safe = assertSafeKey(key);
 
   if (storageProvider === "s3") {
     const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
-    const key = `selfies/${userId}/${filename}`;
     const client = getS3Client();
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
-        Key: key,
+        Key: safe,
         Body: file.buffer,
         ContentType: file.mimetype || "image/jpeg",
       }),
     );
-    return key;
+    return safe;
   }
 
   await ensureDir();
-  const fullPath = path.join(uploadsDir, filename);
-  await fs.writeFile(fullPath, file.buffer);
-  return fullPath;
+  const targetPath = path.resolve(uploadsDir, safe.replace(/^selfies\//, ""));
+  if (!targetPath.startsWith(uploadsDir)) {
+    console.warn("[selfie] resolved path outside base", { safe, targetPath });
+    throw new Error("invalid_selfie_key");
+  }
+  await fs.writeFile(targetPath, file.buffer);
+  return safe;
 }
 
 export async function downloadSelfie(
-  location: string,
-): Promise<{ data: Buffer; contentType: string }> {
-  const provider = inferProvider(location);
+  key: string,
+): Promise<{ data?: Buffer; contentType?: string; url?: string }> {
+  const safe = assertSafeKey(key);
 
-  if (provider === "s3") {
+  if (storageProvider === "s3") {
     const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
-    const key = extractKey(location);
     const client = getS3Client();
-    const response = await client.send(
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      }),
-    );
-    const stream = response.Body as Readable;
-    const data = await streamToBuffer(stream);
-    return { data, contentType: response.ContentType ?? "image/jpeg" };
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: safe,
+    });
+    const url = await getSignedUrl(client, command, { expiresIn: 300 });
+    return { url };
   }
 
-  const data = await fs.readFile(location);
-  return { data, contentType: mimeFromPath(location) ?? "image/jpeg" };
+  await ensureDir();
+  const fullPath = path.resolve(uploadsDir, safe.replace(/^selfies\//, ""));
+  if (!fullPath.startsWith(uploadsDir)) {
+    console.warn("[selfie] resolved path outside base", { key });
+    throw new Error("invalid_selfie_key");
+  }
+  const data = await fs.readFile(fullPath);
+  return { data, contentType: mimeFromPath(fullPath) ?? "image/jpeg" };
 }
 
-export function buildPublicSelfieUrl(filePath: string): string {
-  const provider = inferProvider(filePath);
-  if (provider === "s3") {
+export function buildPublicSelfieUrl(key: string): string {
+  const safe = assertSafeKey(key);
+  if (storageProvider === "s3") {
     const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
     const region = getOptionalEnv("SELFIE_S3_REGION") ?? "us-east-1";
     if (!bucket) {
-      return filePath;
+      return safe;
     }
-    return `https://${bucket}.s3.${region}.amazonaws.com/${extractKey(filePath)}`;
+    return `https://${bucket}.s3.${region}.amazonaws.com/${safe}`;
   }
 
   const base = getOptionalEnv("SELFIE_BUCKET_URL");
   if (!base) {
-    return filePath;
+    return safe;
   }
-  const filename = path.basename(filePath);
-  return `${base.replace(/\/+$/, "")}/${filename}`;
+  return `${base.replace(/\/+$/, "")}/${safe.replace(/^selfies\//, "")}`;
 }
 
 function deriveExtension(mimeType?: string | null): string | null {
