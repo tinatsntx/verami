@@ -23,3 +23,10 @@ Proposed
 3) **Deprecation**: Emit warnings when clients hit legacy hosts or paths; remove dual-base config once telemetry shows negligible legacy use.
 4) **Infra**: Update deployment configs to run `packages/api` as the primary web service; keep `apps/backend` behind a maintenance banner only for transitional routes.
 5) **Documentation**: Keep this ADR in `docs/adr/` and update runbooks to reference `packages/api` endpoints and OpenAPI spec.
+
+## Data model convergence (staged)
+- Canonical schema: `packages/api/prisma/schema.prisma`.
+- Step 1 (this sprint): add enums + hot indexes to legacy schema to align safety/perf without breaking writes.
+- Step 2: backfill and align missing fields/models from canonical schema into legacy DB.
+- Step 3: cut over reads/writes to canonical API and schema.
+- Step 4: remove legacy schema usage after stable cutover and data parity checks.
