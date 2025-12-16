@@ -27,7 +27,7 @@ function deriveState(user: { phoneVerified: boolean; selfieStatus: string; planS
 }
 
 router.get(
-  "/me",
+  "/",
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {

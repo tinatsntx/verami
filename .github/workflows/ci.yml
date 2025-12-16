@@ -48,3 +48,29 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  intake-smoke:
+    runs-on: ubuntu-latest
+    needs: build-test
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install
+        run: npm install
+
+      - name: Install Playwright (Chromium only)
+        run: npx playwright install chromium
+
+      - name: Intake smoke test (/intake/account send link)
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:5173/api/mock
+          VITE_API_URL: http://127.0.0.1:5173/api/mock
+        run: npx playwright test apps/web/tests/e2e/intake-send-link.spec.ts
