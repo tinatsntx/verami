@@ -1,5 +1,5 @@
 // Default production API host (canonical)
-const DEFAULT_PROD_API = "https://api.verami.app";
+const DEFAULT_PROD_API = "https://duet-concierge.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {

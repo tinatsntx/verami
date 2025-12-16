@@ -46,7 +46,7 @@ Admin endpoints require a JWT with `roles` including `admin`; optionally set `AL
 - Production will block all cross-origin requests if `ALLOWED_ORIGINS` is empty.
 - Dev defaults allow localhost ports 5173/4173/3000 when `NODE_ENV` is not production.
 - OTP: set `OTP_TEST_MODE=true` only for automated tests to return debug codes. In production this must remain `false`; OTP endpoints are rate limited and lock out after repeated failures.
-Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
+Web intake expects `VITE_API_BASE_URL` (see `apps/web/.env.example`) pointing at `https://duet-concierge.onrender.com`; `VITE_API_URL` remains a legacy fallback. For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
 ### 4. Run services
 ```bash
@@ -176,7 +176,7 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 
 ## Troubleshooting
 - `npm install` fails with `workspace:` errors ? ensure you are at repo root with npm 10+. Packages now use `file:` specs for local deps.
-- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_URL` (and `VITE_LEGACY_API_URL` when legacy routes are still served from another origin) for simulators/emulators if needed.
+- Web wizard cannot reach API ? confirm backend runs on `127.0.0.1:4000` and adjust `VITE_API_BASE_URL` (or legacy `VITE_API_URL`) and `VITE_LEGACY_API_URL` when legacy routes are still served from another origin for simulators/emulators if needed.
 - PayPal/OpenAI missing ? set env vars or the backend will throw at startup (env loader enforces presence).
 
 ---
@@ -252,7 +252,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 
 ## CORS & CSRF in production
 - BACKEND env: FRONTEND_ORIGIN (exact static URL, no trailing slash), ENABLE_CSRF=true
-- STATIC SITE env: VITE_API_BASE_URL=https://<your-api>.onrender.com
+- STATIC SITE env: VITE_API_BASE_URL=https://duet-concierge.onrender.com
 - Preflight must succeed because Access-Control-Allow-Origin is NOT '*' when credentials are used
 - /v1/csrf-token exists even when CSRF is disabled (returns null)
 
@@ -261,7 +261,7 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
   - FRONTEND_ORIGIN=https://<your-static-site>.onrender.com # exact, no trailing slash
   - ENABLE_CSRF=true
 - STATIC SITE env:
-  - VITE_API_BASE_URL=https://<your-api>.onrender.com
+  - VITE_API_BASE_URL=https://duet-concierge.onrender.com
 - With credentials, CORS cannot use "*".
 - CSRF cookie uses SameSite=None; Secure for cross-site requests.
 - Token endpoint: GET /v1/csrf-token (always available; returns null when CSRF disabled).

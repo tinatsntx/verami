@@ -47,7 +47,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      - key: VITE_API_BASE_URL
+        value: https://duet-concierge.onrender.com
       - key: VITE_API_URL
-        value: https://duet-api.onrender.com
+        value: https://duet-concierge.onrender.com
       - key: VITE_STRIPE_PUBLISHABLE_KEY
         value: pk_test_51ExamplePublishableKey00000000000000

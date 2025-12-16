@@ -5,7 +5,7 @@ Proposed
 
 ## Context
 - The repo contains multiple backends (`apps/backend`, `apps/codex-backend`, `packages/api`).
-- Render blueprint and web env defaults currently point at `apps/backend` (`duet-api.onrender.com`), while product docs and OpenAPI references emphasize `packages/api`.
+- Render blueprint and web env defaults now point at the canonical API host (`https://duet-concierge.onrender.com`), while product docs and OpenAPI references emphasize `packages/api`.
 - Maintaining split API surfaces creates drift, duplicated logic, and security gaps.
 
 ## Decision

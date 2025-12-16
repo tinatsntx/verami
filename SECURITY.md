@@ -23,7 +23,7 @@
 
 ## Secrets & Configuration
 - Typed environment loading lives in `@duet/config`. Required keys (OpenAI, Stripe, database) must be provided before the
-  server boots. Web app expects `VITE_API_URL` to target the API origin.
+  server boots. Web app expects `VITE_API_BASE_URL` (or legacy `VITE_API_URL`) to target the API origin.
 
 ## Pending Hardening Tasks
 - Add rate limiting middleware (OTP endpoints first), structured request logging, and CSRF protection for state-changing
