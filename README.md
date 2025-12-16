@@ -149,6 +149,7 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
   - Web wizard: add a phone step (start/check endpoints) and a QR selfie step that polls `/api/identity/status`.
   - Mobile/expo: open via QR token, call the session + upload endpoints, and show a confirmation screen.
 - Legacy selfie paths: run the backfill in `docs/runbooks/selfie-backfill.md` to normalize to safe keys.
+- Enum migrations: run the preflight in `docs/runbooks/enum-preflight.md` before deploy to catch invalid status strings; the migration normalizes unexpected values to defaults.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI

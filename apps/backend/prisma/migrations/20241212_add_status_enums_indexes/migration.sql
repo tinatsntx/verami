@@ -12,6 +12,25 @@ BEGIN
   END IF;
 END $$;
 
+-- Normalize existing values to safe defaults before altering column types
+UPDATE "users"
+SET "plan_status" = 'inactive'
+WHERE "plan_status" IS NULL
+   OR trim("plan_status") = ''
+   OR lower("plan_status") NOT IN ('inactive','active_trial','active_paid','past_due','canceled');
+
+UPDATE "users"
+SET "selfie_status" = 'none'
+WHERE "selfie_status" IS NULL
+   OR trim("selfie_status") = ''
+   OR lower("selfie_status") NOT IN ('none','pending','approved','rejected');
+
+UPDATE "stake_intents"
+SET "status" = 'pending_approval'
+WHERE "status" IS NULL
+   OR trim("status") = ''
+   OR lower("status") NOT IN ('pending_approval','authorized','captured','voided');
+
 -- Migrate users.plan_status to enum
 ALTER TABLE "users"
   ALTER COLUMN "plan_status" TYPE "PlanStatus" USING
