@@ -72,8 +72,15 @@ export type SubmitIntakeResponse = {
   nextStep: NextStep;
 };
 
-export async function fetchSession(): Promise<SessionResponse> {
-  return getJSON<SessionResponse>("/me");
+export async function fetchSession(): Promise<SessionResponse | null> {
+  try {
+    return await getJSON<SessionResponse>("/me");
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 401) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function startEmailVerification(email: string): Promise<void> {

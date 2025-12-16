@@ -61,22 +61,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     forceTick((count) => count + 1);
     setStatus((prev) => (prev === "authenticated" ? prev : "loading"));
     setError(null);
-    try {
-      const nextSession = await fetchSession();
+    const nextSession = await fetchSession();
+    if (nextSession) {
       setSession(nextSession);
       setStatus("authenticated");
-    } catch (err) {
-      if (err instanceof HttpError && err.response.status === 401) {
-        setSession(null);
-        setStatus("unauthenticated");
-        setError(null);
-      } else {
-        console.error("Failed to refresh session", err);
-        setSession(null);
-        setStatus("error");
-        setError("Could not load your account. Please try again.");
-      }
-    } finally {
+      setError(null);
+    } else {
+      setSession(null);
+      setStatus("unauthenticated");
+      setError(null);
+    }
+  } catch (err) {
+    console.error("Failed to refresh session", err);
+    setSession(null);
+    setStatus("error");
+    setError("Could not load your account. Please try again.");
+  } finally {
       loadingRef.current = false;
       forceTick((count) => count + 1);
     }
