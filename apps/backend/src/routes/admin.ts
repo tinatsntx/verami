@@ -305,7 +305,7 @@ router.get("/selfies/:userId", async (req, res) => {
     return res.status(404).json({ error: "not_found" });
   }
   try {
-    const selfie = await downloadSelfie(user.selfieUrl);
+    const selfie = await downloadSelfie(user.selfieUrl, userId);
     if (selfie.url) {
       res.json({ url: selfie.url });
       return;
@@ -313,6 +313,9 @@ router.get("/selfies/:userId", async (req, res) => {
     res.setHeader("Content-Type", selfie.contentType || "image/jpeg");
     res.send(selfie.data);
   } catch (error: any) {
+    if (error?.message === "selfie_needs_reupload") {
+      return res.status(400).json({ error: "selfie_needs_reupload" });
+    }
     console.error("[admin] selfie download error:", error?.message || error);
     res.status(500).json({ error: "download_failed" });
   }

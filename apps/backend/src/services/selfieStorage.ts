@@ -47,12 +47,55 @@ function assertSafeKey(key: string): string {
   return key;
 }
 
+function extractLegacySafeKey(value: string): { key: string | null; legacy: boolean } {
+  const normalized = value.replace(/\\/g, "/").trim();
+  if (!normalized.length) {
+    return { key: null, legacy: false };
+  }
+  if (normalized.startsWith("selfies/")) {
+    return { key: normalized, legacy: false };
+  }
+
+  const idx = normalized.lastIndexOf("/selfies/");
+  if (idx === -1) {
+    return { key: null, legacy: true };
+  }
+  const slice = normalized.slice(idx + 1); // include leading selfies/...
+  if (!slice.startsWith("selfies/")) {
+    return { key: null, legacy: true };
+  }
+  return { key: slice, legacy: true };
+}
+
+export function normalizeSelfieKey(input: string, expectedUserId?: string): { key: string; legacy: boolean } {
+  const candidate = extractLegacySafeKey(input);
+  if (!candidate.key) {
+    throw new Error("selfie_needs_reupload");
+  }
+  const match = /^selfies\/([a-zA-Z0-9-]{8,})\/([^/]+)$/.exec(candidate.key);
+  if (!match) {
+    throw new Error("selfie_needs_reupload");
+  }
+  const userId = match[1];
+  const filePart = match[2];
+  if (expectedUserId && expectedUserId !== userId) {
+    console.warn("[selfie] userId mismatch for legacy key", { expectedUserId, userId });
+    throw new Error("selfie_needs_reupload");
+  }
+  const filename = path.posix.basename(filePart);
+  if (!filename || filename.includes("..")) {
+    throw new Error("selfie_needs_reupload");
+  }
+  const safe = assertSafeKey(`selfies/${userId}/${filename}`);
+  return { key: safe, legacy: candidate.legacy || candidate.key !== safe };
+}
+
 export async function uploadSelfie(userId: string, file: Express.Multer.File): Promise<string> {
   const fallbackExt = path.extname(file.originalname) || ".jpg";
   const ext = deriveExtension(file.mimetype) ?? fallbackExt;
   const filename = `${Date.now()}-${randomUUID()}${ext}`;
   const key = safeKey(userId, filename);
-  const safe = assertSafeKey(key);
+  const { key: safe } = normalizeSelfieKey(key, userId);
 
   if (storageProvider === "s3") {
     const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
@@ -77,14 +120,16 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
     console.warn("[selfie] resolved path outside base", { safe, targetPath });
     throw new Error("invalid_selfie_key");
   }
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
   await fs.writeFile(targetPath, file.buffer);
   return safe;
 }
 
 export async function downloadSelfie(
   key: string,
+  expectedUserId?: string,
 ): Promise<{ data?: Buffer; contentType?: string; url?: string }> {
-  const safe = assertSafeKey(key);
+  const { key: safe } = normalizeSelfieKey(key, expectedUserId);
 
   if (storageProvider === "s3") {
     const bucket = getOptionalEnv("SELFIE_S3_BUCKET");

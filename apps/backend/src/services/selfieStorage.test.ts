@@ -2,7 +2,7 @@ import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { promises as fs } from "fs";
 import path from "path";
 
-import { downloadSelfie, uploadSelfie } from "./selfieStorage";
+import { downloadSelfie, uploadSelfie, normalizeSelfieKey } from "./selfieStorage";
 
 const baseDir = path.resolve(process.cwd(), "uploads", "selfies");
 
@@ -35,7 +35,19 @@ describe("selfieStorage", () => {
     } as Express.Multer.File);
 
     expect(key.startsWith("selfies/")).toBe(true);
-    const result = await downloadSelfie(key);
+    const result = await downloadSelfie(key, userId);
     expect(result.data?.toString()).toBe("hello-selfie");
+  });
+
+  it("normalizes legacy paths to safe keys", () => {
+    const legacy = "/var/app/uploads/selfies/user-test/file.jpg";
+    const { key, legacy: isLegacy } = normalizeSelfieKey(legacy, userId);
+    expect(key).toBe("selfies/user-test/file.jpg");
+    expect(isLegacy).toBe(true);
+  });
+
+  it("requires reupload when key cannot be normalized", () => {
+    expect(() => normalizeSelfieKey("../../../evil")).toThrow("selfie_needs_reupload");
+    expect(() => normalizeSelfieKey("selfies/other-user/file.jpg", "user-test")).toThrow("selfie_needs_reupload");
   });
 });

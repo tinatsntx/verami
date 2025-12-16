@@ -148,6 +148,7 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 - **Frontend hints**:
   - Web wizard: add a phone step (start/check endpoints) and a QR selfie step that polls `/api/identity/status`.
   - Mobile/expo: open via QR token, call the session + upload endpoints, and show a confirmation screen.
+- Legacy selfie paths: run the backfill in `docs/runbooks/selfie-backfill.md` to normalize to safe keys.
 ## Repository Layout
 - `apps/backend`: Express API (OTP, consent, verification, deterministic match engine)
 - `apps/web`: Vite/React intake wizard with shared Zod validation + Tailwind UI
