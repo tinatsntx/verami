@@ -1,6 +1,4 @@
 import crypto from "crypto";
-import { randomUUID } from "crypto";
-
 import { prisma } from "../db/prisma";
 
 const OTP_EXPIRY_MINUTES = 10;

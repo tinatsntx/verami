@@ -1,6 +1,4 @@
 import { Router } from "express";
-import jwt from "jsonwebtoken";
-
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
 
