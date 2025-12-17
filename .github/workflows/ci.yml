@@ -41,10 +41,10 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
-      - name: DB migrate
+      - name: DB schema (push)
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
-        run: npm run db:migrate --workspace apps/backend
+        run: npm run db:push --workspace apps/backend
 
       - name: Unit tests
         env:
