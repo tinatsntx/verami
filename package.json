@@ -14,7 +14,7 @@
     "dev:web": "npm run dev --workspace apps/web",
     "dev:mobile": "npm run start --workspace apps/mobile",
     "build": "npm run build:packages && npm run build:apps",
-    "build:packages": "npm run build --workspaces --if-present --parallel",
+    "build:packages": "npm run build --workspaces --if-present",
     "build:apps": "npm run build --workspace apps/backend && npm run build --workspace apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . --ext .ts,.tsx --max-warnings=0",

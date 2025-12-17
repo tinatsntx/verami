@@ -1,6 +1,10 @@
 ﻿import "@testing-library/jest-dom/vitest";
+import * as matchers from "@testing-library/jest-dom/matchers";
+import { expect } from "vitest";
 import { webcrypto } from "crypto";
 import { TextDecoder, TextEncoder } from "util";
+
+expect.extend(matchers);
 
 if (!globalThis.crypto) {
   Object.defineProperty(globalThis, "crypto", {

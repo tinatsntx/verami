@@ -73,6 +73,14 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 | `npm run bootstrap` | Install deps and generate Prisma clients |
 | `npm run dev:backend` / `dev:web` / `dev:api` | Run individual apps |
 
+## Release checklist
+
+- `npm run lint`
+- `npm run typecheck`
+- Start Postgres (`cd infra && docker compose up -d`) and set `DATABASE_URL`, then run `npm run db:migrate` + `npm run test`
+- `npm run build`
+- Verify health endpoints and a basic intake flow in production
+
 ## Sprint 0 (Verami Platform) Quickstart
 
 The new Verami services live alongside the legacy Duet stack. Use the provided Make targets for consistent workflows:
