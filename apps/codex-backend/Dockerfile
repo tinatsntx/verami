@@ -22,4 +22,4 @@ COPY --from=base /usr/src/app/vendor ./vendor
 
 EXPOSE 4000
 
-CMD ["node", "dist/server.js"]
+CMD ["npm", "run", "start"]
