@@ -4,7 +4,8 @@
     "rootDir": "src",
     "outDir": "dist",
     "composite": true,
-    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo"
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo",
+    "paths": {}
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

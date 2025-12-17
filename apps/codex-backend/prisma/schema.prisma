@@ -44,12 +44,28 @@ enum NotificationType {
   NEW_MESSAGE
 }
 
+enum SelfieStatus {
+  NONE
+  UPLOADING
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SelfieVerificationSessionStatus {
+  ACTIVE
+  COMPLETED
+}
+
 model User {
   id               String              @id @default(cuid())
   email            String?             @unique
   emailVerifiedAt  DateTime?
   phone            String?             @unique
   phoneVerifiedAt  DateTime?
+  selfieStatus     SelfieStatus        @default(NONE)
+  selfieReviewReason String?
+  selfieUploadedAt DateTime?
   state            UserState           @default(UNVERIFIED)
   role             UserRole            @default(USER)
   passwordHash     String?
@@ -58,6 +74,7 @@ model User {
 
   verificationTokens VerificationToken[]
   sessions            Session[]
+  selfieSessions      SelfieVerificationSession[]
   profile             Profile?
   intakes             Intake[]
   matchesInitiated    Match[]           @relation("MatchUserA")
@@ -91,6 +108,20 @@ model Session {
   createdAt        DateTime @default(now())
   revokedAt        DateTime?
   expiresAt        DateTime
+
+  @@index([userId])
+}
+
+model SelfieVerificationSession {
+  token          String                        @id
+  user           User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  status         SelfieVerificationSessionStatus @default(ACTIVE)
+  expiresAt      DateTime
+  createdAt      DateTime                      @default(now())
+  completedAt    DateTime?
+  selfieMimeType String?
+  selfieData     Bytes?
 
   @@index([userId])
 }

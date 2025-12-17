@@ -77,6 +77,7 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
     console.warn("[selfie] resolved path outside base", { safe, targetPath });
     throw new Error("invalid_selfie_key");
   }
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
   await fs.writeFile(targetPath, file.buffer);
   return safe;
 }

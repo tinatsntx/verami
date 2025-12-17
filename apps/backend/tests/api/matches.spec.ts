@@ -1,4 +1,5 @@
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/db/prisma", () => {
@@ -38,6 +39,9 @@ import { prisma } from "../../src/db/prisma";
 import { loadCandidateSnapshots } from "../../src/match/candidateRepository";
 import { createApp } from "../../src/app";
 
+const JWT_SECRET = "test-jwt-secret";
+process.env.JWT_SECRET = JWT_SECRET;
+
 const app = createApp();
 const prismaMock = vi.mocked(prisma);
 const loadSnapshotsMock = vi.mocked(loadCandidateSnapshots);
@@ -54,6 +58,7 @@ describe("matches API", () => {
 
   it("does not surface omitted optional intake fields in matches or explanations", async () => {
     const email = `omit-field-${Date.now()}@example.com`;
+    const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
     const intakePayload = {
       account: {
         email,
@@ -123,6 +128,11 @@ describe("matches API", () => {
 
     prismaMock.user.findUnique.mockResolvedValueOnce({
       id: "seeker-1",
+      planStatus: "active_paid",
+    } as any);
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: "seeker-1",
       profile: { displayName: sanitized.basics.displayName },
       preferences: {
         ageMin: sanitized.preferences?.ageMin ?? null,
@@ -131,6 +141,7 @@ describe("matches API", () => {
         dealbreakers: sanitized.dealbreakers?.mustNot ?? [],
       },
       valuesMap: { map: valuesMap },
+      planStatus: "active_paid",
     } as any);
 
     loadSnapshotsMock.mockResolvedValueOnce([
@@ -146,7 +157,11 @@ describe("matches API", () => {
       },
     ]);
 
-    const matchesRes = await request(app).get("/v1/matches").query({ email }).expect(200);
+    const matchesRes = await request(app)
+      .get("/v1/matches")
+      .set("Authorization", `Bearer ${token}`)
+      .query({ email })
+      .expect(200);
 
     expect(matchesRes.body.ok).toBe(true);
     expect(matchesRes.body.items).toHaveLength(1);

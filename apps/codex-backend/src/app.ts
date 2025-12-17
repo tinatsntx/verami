@@ -11,6 +11,7 @@ import matchesRouter from './routes/matches';
 import conversationsRouter from './routes/conversations';
 import notificationsRouter from './routes/notifications';
 import adminRouter from './routes/admin';
+import identityRouter from './routes/identity';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
 import { conciergeProfilerRouter } from './routes/conciergeProfiler';
@@ -55,6 +56,7 @@ export const createApp = () => {
 
   app.get('/v1/csrf-token', (_req, res) => res.json({ ok: true, csrfEnabled: false, csrfToken: null }));
   app.use('/auth', authRouter);
+  app.use('/api/identity', identityRouter);
   app.use(onboardingRouter);
   app.use(matchesRouter);
   app.use(conversationsRouter);

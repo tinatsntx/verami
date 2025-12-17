@@ -135,7 +135,7 @@ viewerId: string,
 
 router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
   try {
-    const { email, limit } = req.query as MatchQueryInput;
+    const { email, limit } = req.query as unknown as MatchQueryInput;
     const normalizedEmail = email.trim().toLowerCase();
 
     const seeker = await prisma.user.findUnique({
@@ -366,7 +366,7 @@ router.post("/chat/consent", validate(chatConsentSchema), async (req, res) => {
 });
 
 router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (req, res) => {
-  const payload = req.query as z.infer<typeof chatMessagesQuerySchema>;
+  const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
   try {

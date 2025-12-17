@@ -75,11 +75,6 @@ const matcher = new ReciprocalMatcher({ embeddingDimensions: 48, topN: 5 });
 
 type RuntimeWithAdHoc = ProfilerRuntime & { adHocQuestions?: Record<string, Question> };
 
-type ProposalSlateEntry = Candidate & {
-  score?: number;
-  extras?: Record<string, unknown>;
-};
-
 type SessionMetrics = {
   turns: number;
   firstSlateTurn?: number;
@@ -349,7 +344,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     });
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
-    const initialSlate = turn.slate?.map((entry: ProposalSlateEntry) =>
+    const initialSlate = turn.slate?.map((entry) =>
       toSlatePayload({
         id: entry.id,
         displayName: entry.displayName,

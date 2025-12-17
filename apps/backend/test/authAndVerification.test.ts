@@ -1,4 +1,5 @@
-﻿import request from "supertest";
+import request from "supertest";
+import jwt from "jsonwebtoken";
 import { intakeWizardDraftSchema } from "@duet/shared";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -10,6 +11,7 @@ vi.mock("../src/ai/openai", () => ({
 vi.mock("../src/services/otpService", () => ({
   requestOtpForEmail: vi.fn(),
   verifyOtpForEmail: vi.fn(),
+  hashIdentifier: vi.fn((value: string) => `hash:${value}`),
 }));
 
 vi.mock("../src/db/prisma", () => {
@@ -44,6 +46,9 @@ import { verificationProvider } from "../src/verify";
 import { createApp } from "../src/app";
 
 const app = createApp();
+const JWT_SECRET = "test-jwt-secret";
+process.env.JWT_SECRET = JWT_SECRET;
+const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
 describe("auth routes", () => {
   beforeEach(() => {
@@ -53,7 +58,8 @@ describe("auth routes", () => {
     prisma.user.findUnique?.mockReset();
   });
 
-  it("returns debug OTP code in non-production env", async () => {
+  it("returns debug OTP code only when OTP_TEST_MODE is true", async () => {
+    process.env.OTP_TEST_MODE = "true";
     const expiresAt = new Date("2025-01-01T00:00:00Z");
     vi.mocked(requestOtpForEmail).mockResolvedValue({ code: "123456", expiresAt });
 
@@ -64,6 +70,7 @@ describe("auth routes", () => {
 
     expect(res.body).toMatchObject({ ok: true, debugCode: "123456" });
     expect(new Date(res.body.expiresAt).toISOString()).toBe(expiresAt.toISOString());
+    process.env.OTP_TEST_MODE = "false";
   });
 
   it("verifies OTP and returns user id", async () => {
@@ -166,6 +173,12 @@ describe("verification routes", () => {
 describe("concierge intake drafts", () => {
   it("saves and retrieves draft payload", async () => {
     const email = `draft-${Date.now()}@example.com`;
+    const userId = "draft-user";
+    prisma.user.findUnique?.mockResolvedValue({
+      id: userId,
+      planStatus: "active_paid",
+    } as any);
+    const token = tokenFor(userId);
     const draft = intakeWizardDraftSchema.parse({
       account: { email, phone: "", otpConsent: true },
       basics: { displayName: "Taylor", birthdate: "", pronouns: "", relationshipIntent: "long_term" },
@@ -187,11 +200,13 @@ describe("concierge intake drafts", () => {
 
     await request(app)
       .post("/v1/concierge/intake/draft")
+      .set("Authorization", `Bearer ${token}`)
       .send({ email, draft })
       .expect(200);
 
     const res = await request(app)
       .get("/v1/concierge/intake/draft")
+      .set("Authorization", `Bearer ${token}`)
       .query({ email })
       .expect(200);
 
