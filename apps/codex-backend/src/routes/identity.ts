@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 
@@ -34,8 +34,38 @@ const pickPrimaryFrontendUrl = (): string => {
   return candidates[0] ?? env.FRONTEND_URL;
 };
 
-const buildSelfieCaptureUrl = (token: string): string => {
-  const base = pickPrimaryFrontendUrl().replace(/\/+$/, '');
+const getAllowedCaptureOrigins = (): Set<string> => {
+  const configured = env.FRONTEND_URL.split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
+  const defaults = [
+    'https://duet-concierge-web.onrender.com',
+    'https://verami-intake-web.onrender.com',
+    'https://verami.app',
+    'https://www.verami.app'
+  ];
+
+  if (env.NODE_ENV !== 'production') {
+    defaults.push('http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173');
+  }
+
+  return new Set([...configured, ...defaults]);
+};
+
+const pickCaptureBase = (req: Request): string => {
+  const origin = req.get('origin')?.trim();
+  if (origin) {
+    const allowed = getAllowedCaptureOrigins();
+    if (allowed.has(origin)) {
+      return origin;
+    }
+  }
+  return pickPrimaryFrontendUrl();
+};
+
+const buildSelfieCaptureUrl = (req: Request, token: string): string => {
+  const base = pickCaptureBase(req).replace(/\/+$/, '');
   const encoded = encodeURIComponent(token);
   return `${base}/verify/selfie?token=${encoded}`;
 };
@@ -146,7 +176,7 @@ router.post('/selfie/session', authenticate, requireAuth, async (req, res) => {
     res.json({
       ok: true,
       token,
-      captureUrl: buildSelfieCaptureUrl(token)
+      captureUrl: buildSelfieCaptureUrl(req, token)
     });
   } catch (error) {
     logger.error('Identity selfie session creation failed', { error });
