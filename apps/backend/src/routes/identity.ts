@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import multer from "multer";
 import { randomBytes } from "crypto";
@@ -12,6 +12,43 @@ import { uploadSelfie } from "../services/selfieStorage.js";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const selfieUpload = upload.single("file");
+
+function parseOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+function pickSelfieCaptureBase(req: Request): string {
+  const origin = req.get("origin")?.trim();
+  const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
+  const extraAllowed = [
+    "https://duet-concierge-web.onrender.com",
+    "https://verami-intake-web.onrender.com",
+    "https://verami.app",
+    "https://www.verami.app"
+  ];
+
+  const allowlist = new Set<string>([...allowedEnv, ...extraAllowed]);
+  if (process.env.NODE_ENV !== "production") {
+    ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"].forEach(
+      (candidate) => allowlist.add(candidate),
+    );
+  }
+
+  if (origin && allowlist.has(origin)) {
+    return origin;
+  }
+
+  return (
+    process.env.SELFIE_CAPTURE_BASE_URL ??
+    process.env.FRONTEND_ORIGIN ??
+    process.env.APP_URL ??
+    "https://duet-concierge-web.onrender.com"
+  );
+}
 
 const phoneStartSchema = z.object({
   phoneNumber: z.string().min(6),
@@ -97,8 +134,11 @@ router.post("/selfie/session", validate(selfieSessionSchema), async (req, res) =
         expiresAt,
       },
     });
-    const captureBase = process.env.SELFIE_CAPTURE_BASE_URL || "https://app.verami.com/verify/selfie";
-    const captureUrl = `${captureBase.replace(/\/+$/, "")}?token=${token}`;
+    const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
+    const encodedToken = encodeURIComponent(token);
+    const captureUrl = captureBase.endsWith("/verify/selfie")
+      ? `${captureBase}?token=${encodedToken}`
+      : `${captureBase}/verify/selfie?token=${encodedToken}`;
     res.json({ ok: true, token, captureUrl });
   } catch (error: any) {
     console.error("[identity] selfie session error:", error?.message || error);
