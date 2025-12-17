@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15
+        image: supabase/postgres:15.14.1.066
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -44,7 +44,9 @@ jobs:
       - name: DB schema (push)
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
-        run: npm run db:push --workspace apps/backend
+        run: |
+          echo 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
+          npm run db:push --workspace apps/backend
 
       - name: Unit tests
         env:
