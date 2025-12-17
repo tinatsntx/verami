@@ -209,6 +209,7 @@ router.post('/selfie/upload', (req, res) => {
       }
 
       const now = new Date();
+      const selfieBytes = Uint8Array.from(file.buffer);
       await prisma.$transaction([
         prisma.selfieVerificationSession.update({
           where: { token },
@@ -216,7 +217,7 @@ router.post('/selfie/upload', (req, res) => {
             status: 'COMPLETED',
             completedAt: now,
             selfieMimeType: file.mimetype,
-            selfieData: file.buffer
+            selfieData: selfieBytes
           }
         }),
         prisma.user.update({
