@@ -45,7 +45,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
         run: |
-          echo 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
+          echo 'CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
           npm run db:push --workspace apps/backend
 
       - name: Unit tests
