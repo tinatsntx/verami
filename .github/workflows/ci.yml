@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: supabase/postgres:15.14.1.066
+        image: sodafountain/postgis_pgvector:15.3.4-20241202
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
