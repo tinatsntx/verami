@@ -111,6 +111,54 @@ export async function downloadSelfie(
   return { data, contentType: mimeFromPath(fullPath) ?? "image/jpeg" };
 }
 
+export async function downloadSelfieBytes(key: string): Promise<Buffer> {
+  const safe = assertSafeKey(key);
+
+  if (storageProvider === "s3") {
+    const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
+    if (!bucket) {
+      throw new Error("Missing SELFIE_S3_BUCKET");
+    }
+    const client = getS3Client();
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: safe,
+    });
+    const response = await client.send(command);
+    const body = response.Body;
+    if (!body) {
+      throw new Error("Missing S3 object body");
+    }
+
+    if (typeof (body as any).transformToByteArray === "function") {
+      const bytes = await (body as any).transformToByteArray();
+      return Buffer.from(bytes);
+    }
+
+    if (body instanceof Uint8Array) {
+      return Buffer.from(body);
+    }
+
+    if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
+      const chunks: Buffer[] = [];
+      for await (const chunk of body as any) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      return Buffer.concat(chunks);
+    }
+
+    throw new Error("Unsupported S3 body type");
+  }
+
+  await ensureDir();
+  const fullPath = path.resolve(uploadsDir, safe.replace(/^selfies\//, ""));
+  if (!fullPath.startsWith(uploadsDir)) {
+    console.warn("[selfie] resolved path outside base", { key });
+    throw new Error("invalid_selfie_key");
+  }
+  return fs.readFile(fullPath);
+}
+
 export function buildPublicSelfieUrl(key: string): string {
   const safe = assertSafeKey(key);
   if (storageProvider === "s3") {

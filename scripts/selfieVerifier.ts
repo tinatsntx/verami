@@ -1,45 +1,8 @@
 #!/usr/bin/env ts-node
-import sharp from "sharp";
 
 import { prisma, disconnectPrisma } from "../apps/backend/src/db/prisma";
-import { downloadSelfie } from "../apps/backend/src/services/selfieStorage.js";
-
-type Decision = {
-  outcome: "approved" | "rejected" | "pending";
-  reason?: string;
-};
-
-async function basicSelfieChecks(filePath: string): Promise<Decision> {
-  const { data } = await downloadSelfie(filePath);
-  const image = sharp(data);
-  const metadata = await image.metadata();
-  if (!metadata.width || !metadata.height) {
-    return { outcome: "rejected", reason: "invalid_image" };
-  }
-  if (metadata.width < 600 || metadata.height < 600) {
-    return { outcome: "rejected", reason: "resolution_too_low" };
-  }
-
-  const stats = await image.stats();
-  const r = stats.channels[0]?.mean ?? 0;
-  const g = stats.channels[1]?.mean ?? 0;
-  const b = stats.channels[2]?.mean ?? 0;
-  const brightness = (r + g + b) / 3;
-
-  if (brightness < 40) {
-    return { outcome: "rejected", reason: "too_dark" };
-  }
-  if (brightness > 220) {
-    return { outcome: "rejected", reason: "too_bright" };
-  }
-
-  const variance = stats.channels.reduce((sum, channel) => sum + (channel?.stdev ?? 0), 0) / stats.channels.length;
-  if (variance < 20) {
-    return { outcome: "rejected", reason: "low_contrast" };
-  }
-
-  return { outcome: "approved", reason: "auto_approved" };
-}
+import { downloadSelfieBytes } from "../apps/backend/src/services/selfieStorage.js";
+import { verifySelfie } from "../apps/backend/src/services/selfieVerification.js";
 
 async function runSelfieVerifier() {
   const pendingUsers = await prisma.user.findMany({
@@ -50,35 +13,36 @@ async function runSelfieVerifier() {
       continue;
     }
     try {
-      const decision = await basicSelfieChecks(user.selfieUrl);
-      if (decision.outcome === "approved") {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            selfieStatus: "approved",
-            selfieReviewReason: decision.reason,
-            selfieLastCheckedAt: new Date(),
-          },
-        });
+      const bytes = await downloadSelfieBytes(user.selfieUrl);
+      const result = await verifySelfie({ image: bytes });
+
+      const nextStatus =
+        result.decision === "approve"
+          ? "approved"
+          : result.decision === "reject"
+            ? "rejected"
+            : "needs_manual_review";
+
+      const updated = await prisma.user.updateMany({
+        where: { id: user.id, selfieStatus: "pending" },
+        data: {
+          selfieStatus: nextStatus,
+          selfieReviewReason: result.reason,
+          selfieLastCheckedAt: new Date(),
+        },
+      });
+
+      if (updated.count === 0) {
+        console.log("[selfieVerifier] skipped (no longer pending)", user.id);
+        continue;
+      }
+
+      if (nextStatus === "approved") {
         console.log("[selfieVerifier] approved", user.id);
-      } else if (decision.outcome === "rejected") {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            selfieStatus: "rejected",
-            selfieReviewReason: decision.reason ?? "auto_rejected",
-            selfieLastCheckedAt: new Date(),
-          },
-        });
-        console.log("[selfieVerifier] rejected", user.id, decision.reason);
+      } else if (nextStatus === "rejected") {
+        console.log("[selfieVerifier] rejected", user.id, result.reason);
       } else {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            selfieReviewReason: decision.reason ?? "needs_manual_review",
-            selfieLastCheckedAt: new Date(),
-          },
-        });
+        console.log("[selfieVerifier] needs manual review", user.id, result.reason);
       }
     } catch (error: any) {
       console.error("[selfieVerifier] error processing", user.id, error?.message || error);

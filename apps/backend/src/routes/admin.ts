@@ -283,12 +283,14 @@ router.post("/ai-flags/:id/escalate", validateResource({ params: idParamSchema, 
 // Selfies ---------------------------------------------------------------------
 router.get("/selfies/pending", async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { selfieStatus: "pending" },
+    where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
     select: {
       id: true,
       email: true,
       selfieUploadedAt: true,
-      selfieUrl: true,
+      selfieStatus: true,
+      selfieReviewReason: true,
+      selfieLastCheckedAt: true,
     },
     orderBy: { selfieUploadedAt: "desc" },
   });

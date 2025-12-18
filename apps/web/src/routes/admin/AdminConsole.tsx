@@ -37,6 +37,9 @@ type PendingSelfie = {
   id: string;
   email: string | null;
   selfieUploadedAt: string | null;
+  selfieStatus: string;
+  selfieReviewReason: string | null;
+  selfieLastCheckedAt: string | null;
 };
 
 type LoadState = "idle" | "loading" | "error";
@@ -259,6 +262,11 @@ export const AdminConsole: React.FC = () => {
               <span className="admin-selfie-meta">
                 <strong>{u.email ?? "(no email)"}</strong>
                 <span className="muted">{u.id}</span>
+                <span className={`badge badge-${u.selfieStatus}`}>{u.selfieStatus.replace(/_/g, " ")}</span>
+                {u.selfieReviewReason ? <span className="muted">Reason: {u.selfieReviewReason}</span> : null}
+                {u.selfieLastCheckedAt ? (
+                  <span className="muted">Last checked: {new Date(u.selfieLastCheckedAt).toLocaleString()}</span>
+                ) : null}
               </span>
               <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "—"}</span>
               <span>
@@ -316,6 +324,7 @@ export const AdminConsole: React.FC = () => {
     .badge-approved, .badge-resolved { background: #ecfdf3; color: #166534; }
     .badge-denied, .badge-dismissed { background: #fef2f2; color: #b91c1c; }
     .badge-needs_info, .badge-escalated { background: #eef2ff; color: #3730a3; }
+    .badge-needs_manual_review { background: #fffbeb; color: #92400e; }
   `;
 
   return (

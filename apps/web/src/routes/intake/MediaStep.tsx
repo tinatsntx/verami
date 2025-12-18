@@ -69,6 +69,8 @@ export function MediaStep() {
         return "Approved";
       case "pending":
         return "Pending review";
+      case "needs_manual_review":
+        return "Pending review";
       case "rejected":
         return "Needs another selfie";
       case "uploading":
@@ -83,6 +85,8 @@ export function MediaStep() {
       case "approved":
         return "bg-emerald-100 text-emerald-800";
       case "pending":
+        return "bg-amber-100 text-amber-800";
+      case "needs_manual_review":
         return "bg-amber-100 text-amber-800";
       case "rejected":
         return "bg-red-100 text-red-700";

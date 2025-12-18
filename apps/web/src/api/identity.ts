@@ -3,7 +3,7 @@ import { getJSON, postFormData, postJSON } from "./http";
 export type IdentityStatusResponse = {
   phoneVerified: boolean;
   phoneVerifiedAt?: string | null;
-  selfieStatus: "none" | "uploading" | "pending" | "approved" | "rejected";
+  selfieStatus: "none" | "uploading" | "pending" | "needs_manual_review" | "approved" | "rejected";
   selfieReviewReason?: string | null;
 };
 

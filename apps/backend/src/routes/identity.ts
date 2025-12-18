@@ -8,6 +8,7 @@ import { validate } from "../middleware/validate";
 import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
+import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -199,6 +200,15 @@ router.post(
         }),
       ]);
       console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
+
+      if (process.env.AUTO_VERIFY_SELFIES === "1") {
+        enqueueSelfieAutoReview({
+          userId: session.userId,
+          selfieKey: storagePath,
+          requestId: (req as any).requestId,
+        });
+      }
+
       res.json({ ok: true, status: "pending" });
     } catch (error: any) {
       console.error("[identity] selfie upload error:", error?.message || error);
@@ -233,12 +243,15 @@ router.get("/status", async (req, res) => {
 router.get("/admin/selfies/pending", requireAdmin, async (_req, res) => {
   try {
     const users = await prisma.user.findMany({
-      where: { selfieStatus: "pending" },
+      where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
       select: {
         id: true,
         email: true,
         selfieUrl: true,
         selfieUploadedAt: true,
+        selfieStatus: true,
+        selfieReviewReason: true,
+        selfieLastCheckedAt: true,
       },
       orderBy: { selfieUploadedAt: "desc" },
     });

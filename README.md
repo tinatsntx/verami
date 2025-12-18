@@ -150,7 +150,8 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
   - `GET /api/identity/selfie/session/:token` validates the QR session (status/expires).
   - `POST /api/identity/selfie/upload` multipart (`token`, `file`) stores the selfie, marks the session `completed`, and sets the user’s `selfie_status='pending'`.
   - `GET /api/identity/status?userId=` returns `{ phoneVerified, selfieStatus, selfieReviewReason }` for polling UI.
-- **Background worker**: `npm run selfie:verify` (or schedule via cron) loads all `selfie_status='pending'` users, runs basic heuristics (resolution, brightness, contrast via `sharp`), and auto-approves/auto-rejects with reasons. Adjust thresholds or plug in a real model later.
+- **Auto-review** (recommended): set `AUTO_VERIFY_SELFIES=1` to review selfies asynchronously after upload (non-blocking). It uses `sharp` quality heuristics + a lightweight blur check (no face recognition) and updates `selfie_status` to `approved`, `rejected`, or `needs_manual_review` with `selfie_review_reason` + `selfie_last_checked_at`.
+- **Scheduled fallback**: `npm run selfie:verify --workspace apps/backend` loads `selfie_status='pending'` users and applies the same checks. On Render, run this via a Cron Job if you prefer an out-of-process worker.
 - **Admin helpers**: `GET /api/identity/admin/selfies/pending`, `POST /api/identity/admin/selfies/:userId/approve`, and `POST /api/identity/admin/selfies/:userId/reject` offer manual overrides.
 - **Stakes gating**: `requireBasicIdentity()` now guards `POST /api/stakes/hold`; members must have `phone_verified=true` and `selfie_status='approved'` before creating a PayPal hold. Handle `403` responses on the frontend by routing users back to the phone/selfie steps.
 - **Frontend hints**:
