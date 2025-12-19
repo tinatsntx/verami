@@ -26,6 +26,7 @@ import { HttpError } from "../api/http";
 
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const DEFAULT_SMS_COOLDOWN_MS = 60 * 1000;
+const EMAIL_VERIFY_STORAGE_KEY = "verami:email-verified";
 
 type SessionStatus = "initial" | "loading" | "authenticated" | "unauthenticated" | "error";
 
@@ -85,6 +86,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== EMAIL_VERIFY_STORAGE_KEY) return;
+      void refresh();
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+    };
   }, [refresh]);
 
   const startEmail = useCallback(async (email: string) => {

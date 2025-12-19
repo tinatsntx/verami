@@ -9,6 +9,7 @@ type ToastState = {
 
 const VERIFIED_SUCCESS_MESSAGE = "Email verified! Nice work!";
 const VERIFIED_ERROR_MESSAGE = "Verification link expired or invalid.";
+const EMAIL_VERIFY_STORAGE_KEY = "verami:email-verified";
 
 function stripVerifiedParam() {
   const params = new URLSearchParams(window.location.search);
@@ -30,9 +31,25 @@ export function useEmailVerifyToast() {
     const verificationStatus = params.get("verified");
 
     if (verificationStatus === "1") {
+      try {
+        localStorage.setItem(
+          EMAIL_VERIFY_STORAGE_KEY,
+          JSON.stringify({ status: "verified", ts: Date.now() }),
+        );
+      } catch {
+        // ignore storage failures
+      }
       setToast({ message: VERIFIED_SUCCESS_MESSAGE, variant: "success" });
       stripVerifiedParam();
     } else if (verificationStatus === "0") {
+      try {
+        localStorage.setItem(
+          EMAIL_VERIFY_STORAGE_KEY,
+          JSON.stringify({ status: "failed", ts: Date.now() }),
+        );
+      } catch {
+        // ignore storage failures
+      }
       setToast({ message: VERIFIED_ERROR_MESSAGE, variant: "error" });
       stripVerifiedParam();
     }

@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type Request } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 import sg from "@sendgrid/mail";
 import rateLimit from "express-rate-limit";
@@ -16,8 +16,99 @@ const EMAIL_COOLDOWN_MS = 2 * 60 * 1000; // two minutes
 const verifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }) as unknown as express.RequestHandler;
 const jsonBody = express.json();
 
+const DEV_DEFAULTS = [
+  "http://127.0.0.1:5173",
+  "http://localhost:5173",
+  "http://127.0.0.1:4173",
+  "http://localhost:4173",
+  "http://127.0.0.1:3000",
+  "http://localhost:3000",
+];
+
+const EXTRA_ALLOWED_ORIGINS = [
+  "https://duet-concierge-web.onrender.com",
+  "https://verami.app",
+  "https://www.verami.app",
+  "https://verami-landing.onrender.com",
+  "https://verami-intake-web.onrender.com",
+];
+
 function isValidEmail(email: string): boolean {
   return /^\S+@\S+\.\S+$/.test(email);
+}
+
+function parseOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
+function normalizeBaseUrl(value: string): string {
+  return value.endsWith("/") ? value.slice(0, -1) : value;
+}
+
+function buildAllowlist(): Set<string> {
+  const nodeEnv = process.env.NODE_ENV ?? "development";
+  const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
+  const allowlist = new Set<string>([...allowedEnv, ...EXTRA_ALLOWED_ORIGINS]);
+
+  if (nodeEnv !== "production") {
+    DEV_DEFAULTS.forEach((origin) => allowlist.add(origin));
+  }
+
+  return allowlist;
+}
+
+function resolveVerifyBaseUrl(req: Request): string {
+  const envBase = process.env.VERIFY_BASE_URL;
+  if (envBase) {
+    return normalizeBaseUrl(envBase);
+  }
+  const host = req.get("host");
+  if (host) {
+    return normalizeBaseUrl(`${req.protocol}://${host}`);
+  }
+  return normalizeBaseUrl(VERIFY_BASE_URL);
+}
+
+function resolveRedirectFallback(): string {
+  const fallback =
+    process.env.FRONTEND_ORIGIN ||
+    process.env.APP_URL ||
+    VERIFY_BASE_URL;
+  return normalizeBaseUrl(fallback);
+}
+
+function resolveRedirectBase(req: Request): string {
+  const allowlist = buildAllowlist();
+  const origin = req.get("origin");
+  if (origin && allowlist.has(origin)) {
+    return origin;
+  }
+  const referer = req.get("referer");
+  if (referer) {
+    try {
+      const refererOrigin = new URL(referer).origin;
+      if (allowlist.has(refererOrigin)) {
+        return refererOrigin;
+      }
+    } catch {
+      // ignore invalid referer
+    }
+  }
+  return resolveRedirectFallback();
+}
+
+function resolveRedirectFromQuery(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const origin = new URL(raw).origin;
+    return buildAllowlist().has(origin) ? origin : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildVerifyHtml(email: string, url: string) {
@@ -31,12 +122,16 @@ function buildVerifyHtml(email: string, url: string) {
   `;
 }
 
-async function sendVerificationEmail(email: string) {
+async function sendVerificationEmail(email: string, verifyBaseUrl: string, redirectBaseUrl: string) {
   const token = jwt.sign({ sub: email, purpose: "email-verify" }, EMAIL_JWT_SECRET, {
     expiresIn: "15m",
   });
-  const verifyUrl = `${VERIFY_BASE_URL}/api/auth/verify?token=${encodeURIComponent(token)}`;
-  const html = buildVerifyHtml(email, verifyUrl);
+  const verifyUrl = new URL("/api/auth/verify", verifyBaseUrl);
+  verifyUrl.searchParams.set("token", token);
+  if (redirectBaseUrl) {
+    verifyUrl.searchParams.set("redirect", redirectBaseUrl);
+  }
+  const html = buildVerifyHtml(email, verifyUrl.toString());
 
   await sg.send({
     to: email,
@@ -113,7 +208,9 @@ export function mountEmailRoutes(app: express.Express) {
         return res.status(429).json({ error: "cooldown_active", retryInMs });
       }
 
-      await sendVerificationEmail(email);
+      const verifyBaseUrl = resolveVerifyBaseUrl(req);
+      const redirectBaseUrl = resolveRedirectBase(req);
+      await sendVerificationEmail(email, verifyBaseUrl, redirectBaseUrl);
       await prisma.user.update({
         where: { email },
         data: { verificationEmailSentAt: now },
@@ -154,7 +251,9 @@ export function mountEmailRoutes(app: express.Express) {
         return res.status(429).json({ error: "cooldown_active", retryInMs });
       }
 
-      await sendVerificationEmail(email);
+      const verifyBaseUrl = resolveVerifyBaseUrl(req);
+      const redirectBaseUrl = resolveRedirectBase(req);
+      await sendVerificationEmail(email, verifyBaseUrl, redirectBaseUrl);
       await prisma.user.update({
         where: { email },
         data: { verificationEmailSentAt: now },
@@ -170,9 +269,11 @@ export function mountEmailRoutes(app: express.Express) {
 
   // Verify token and mark account verified
   app.get("/api/auth/verify", async (req, res) => {
-    const { token } = req.query as { token?: string };
+    const { token, redirect } = req.query as { token?: string; redirect?: string };
+    const redirectBase =
+      resolveRedirectFromQuery(typeof redirect === "string" ? redirect : undefined) ?? resolveRedirectFallback();
     if (!token) {
-      return res.redirect("/intake/account?verified=0");
+      return res.redirect(`${redirectBase}/intake/account?verified=0`);
     }
 
     try {
@@ -196,11 +297,11 @@ export function mountEmailRoutes(app: express.Express) {
       });
 
       const redirectParams = new URLSearchParams({ verified: "1", email });
-      return res.redirect(`/intake/account?${redirectParams.toString()}`);
+      return res.redirect(`${redirectBase}/intake/account?${redirectParams.toString()}`);
     } catch (err) {
       const error = err as any;
       console.error("verify error", error?.message ?? error);
-      return res.redirect("/intake/account?verified=0");
+      return res.redirect(`${redirectBase}/intake/account?verified=0`);
     }
   });
 }
