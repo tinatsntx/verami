@@ -7,6 +7,12 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./test/setup.ts"],
     reporters: "default",
+    hookTimeout: 30000,
+    poolOptions: {
+      threads: {
+        singleThread: true,
+      },
+    },
   },
   resolve: {
     alias: {

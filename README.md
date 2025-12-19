@@ -110,6 +110,7 @@ Run the backend API suite:
 ```bash
 npm run test:api
 ```
+Backend test runs (`npm run test --workspace apps/backend`) require a reachable `DATABASE_URL`. If the database is missing locally, DB-backed suites are skipped unless `REQUIRE_DB=1` is set.
 Run the Playwright E2E suite:
 ```bash
 npm run test:e2e
