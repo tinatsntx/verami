@@ -27,7 +27,6 @@ describe("POST /api/identity/selfie/session", () => {
   afterAll(async () => {
     await prisma.selfieVerificationSession.deleteMany({ where: { userId } });
     await prisma.user.deleteMany({ where: { id: userId } });
-    await prisma.$disconnect();
   });
 
   it("returns captureUrl based on Origin", async () => {
@@ -46,4 +45,3 @@ describe("POST /api/identity/selfie/session", () => {
     expect(res.body.captureUrl).toContain(encodeURIComponent(res.body.token));
   });
 });
-

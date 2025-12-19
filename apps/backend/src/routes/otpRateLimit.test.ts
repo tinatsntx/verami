@@ -19,7 +19,6 @@ describe("OTP rate limiting and lockout", () => {
 
   afterAll(async () => {
     await prisma.otpToken.deleteMany({ where: { email } });
-    await prisma.$disconnect();
   });
 
   it("does not leak codes when OTP_TEST_MODE is false", async () => {

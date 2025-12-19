@@ -52,7 +52,6 @@ describe("date-stakes routes (basic)", () => {
     await prisma.dateStake.deleteMany({});
     await prisma.match.deleteMany({ where: { id: matchId } });
     await prisma.user.deleteMany({ where: { id: { in: [initiatorId, counterpartId] } } });
-    await prisma.$disconnect();
   });
 
   it("rejects initiate if users not in match", async () => {

@@ -31,7 +31,6 @@ describe("GET /me", () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: userId } });
-    await prisma.$disconnect();
   });
 
   it("returns 401 without token", async () => {

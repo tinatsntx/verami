@@ -33,7 +33,6 @@ describe("admin auth and audit", () => {
   afterAll(async () => {
     await prisma.adminAudit.deleteMany({});
     await prisma.user.deleteMany({ where: { id: targetUserId } });
-    await prisma.$disconnect();
   });
 
   it("returns 401 without token", async () => {

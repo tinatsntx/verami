@@ -7,6 +7,11 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./test/setup.ts"],
     reporters: "default",
+    poolOptions: {
+      threads: {
+        singleThread: true,
+      },
+    },
   },
   resolve: {
     alias: {

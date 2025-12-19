@@ -53,7 +53,6 @@ describe("auth and gating", () => {
   afterAll(async () => {
     await prisma.stakeIntent.deleteMany({});
     await prisma.user.deleteMany({ where: { id: { in: [inactiveId, unverifiedId, verifiedId] } } });
-    await prisma.$disconnect();
   });
 
   it("rejects missing token with 401", async () => {
