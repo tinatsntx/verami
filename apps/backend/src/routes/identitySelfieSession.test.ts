@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
@@ -14,6 +15,7 @@ describe("POST /api/identity/selfie/session", () => {
   const token = jwt.sign({ sub: userId }, JWT_SECRET);
 
   beforeAll(async () => {
+    await ensureDatabaseReady();
     await prisma.user.upsert({
       where: { id: userId },
       update: {},

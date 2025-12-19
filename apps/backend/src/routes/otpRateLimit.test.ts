@@ -4,6 +4,7 @@ import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { resetOtpGuards } from "../services/otpService";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 process.env.JWT_SECRET = "test-jwt-secret";
 process.env.OTP_TEST_MODE = "false";
@@ -13,6 +14,7 @@ describe("OTP rate limiting and lockout", () => {
   const email = "otp@example.com";
 
   beforeAll(async () => {
+    await ensureDatabaseReady();
     await prisma.otpToken.deleteMany({ where: { email } });
     resetOtpGuards();
   });

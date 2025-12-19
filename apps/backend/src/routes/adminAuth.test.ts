@@ -4,6 +4,7 @@ import { beforeAll, afterAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
@@ -16,6 +17,7 @@ describe("admin auth and audit", () => {
   const targetUserId = "10000000-0000-0000-0000-000000000001";
 
   beforeAll(async () => {
+    await ensureDatabaseReady();
     await prisma.user.upsert({
       where: { id: targetUserId },
       update: {},

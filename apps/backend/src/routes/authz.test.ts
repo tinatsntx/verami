@@ -20,6 +20,7 @@ vi.mock("../services/paypalClient.js", () => ({
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
@@ -33,6 +34,7 @@ describe("auth and gating", () => {
   const verifiedId = "00000000-0000-0000-0000-000000000012";
 
   beforeAll(async () => {
+    await ensureDatabaseReady();
     await prisma.user.createMany({
       data: [
         { id: inactiveId, email: "inactive@example.com", planStatus: "inactive", phoneVerified: false, selfieStatus: "none" },

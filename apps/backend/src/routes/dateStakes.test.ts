@@ -14,6 +14,7 @@ vi.mock("../paypal/stakeClient.js", () => ({
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { createHold, authorizeOrder, voidAuthorization } from "../paypal/stakeClient.js";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 describe("date-stakes routes (basic)", () => {
   process.env.JWT_SECRET = "test-jwt-secret";
@@ -24,6 +25,7 @@ describe("date-stakes routes (basic)", () => {
   const initiatorToken = jwt.sign({ sub: initiatorId }, process.env.JWT_SECRET!);
 
   beforeAll(async () => {
+    await ensureDatabaseReady();
     await prisma.user.createMany({
       data: [
         {
