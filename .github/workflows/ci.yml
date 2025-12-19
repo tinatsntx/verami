@@ -41,16 +41,25 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Wait for Postgres
+        run: |
+          for i in {1..30}; do
+            nc -z 127.0.0.1 5432 && echo "postgres ready" && exit 0
+            sleep 1
+          done
+          echo "postgres not ready on 127.0.0.1:5432" >&2
+          exit 1
+
       - name: DB schema (push)
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
         run: |
           echo 'CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
           npm run db:push --workspace apps/backend
 
       - name: Unit tests
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/duet
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
         run: npm run test --workspaces --if-present
 
       - name: Build
