@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "prebuild": "npm --prefix ../../packages/shared run build && npm --prefix ../../packages/config run build",
-    "build": "vite build",
+    "build": "vite build && npm run build:server",
+    "build:server": "tsc -p tsconfig.server.json",
     "preview": "vite preview",
+    "start": "node dist-server/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "fmt": "prettier --check \"src/**/*.{ts,tsx,css}\"",
@@ -17,6 +19,8 @@
   "dependencies": {
     "@duet/config": "file:../../packages/config",
     "@duet/shared": "file:../../packages/shared",
+    "@auth/core": "^0.40.0",
+    "@auth/express": "^0.10.0",
     "@headlessui/react": "^2.1.10",
     "@heroicons/react": "^2.1.5",
     "axios": "^1.7.7",
@@ -24,6 +28,7 @@
     "core-js": "^3.45.1",
     "duet-backend": "file:../backend",
     "duet-monorepo": "file:../..",
+    "express": "^4.21.2",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
