@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 
 import { StepIndicator, type Step } from "../../components/StepIndicator";
+import { SignedInBar } from "../../components/SignedInBar";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 export const INTAKE_STEPS: Step[] = [
@@ -57,6 +58,9 @@ export function IntakeLayout() {
             information to surface values-aligned matches and keep both sides safe.
           </p>
         </header>
+        <div className="mb-4">
+          <SignedInBar />
+        </div>
         {alertMessages.length > 0 && (
           <div
             role="alert"

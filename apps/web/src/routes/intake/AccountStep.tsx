@@ -6,6 +6,7 @@ import { WizardNavigation } from "../../components/WizardNavigation";
 import { useEmailVerifyToast } from "../../hooks/useEmailVerifyToast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
+import { useAuthSession } from "../../hooks/useAuthSession";
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { HttpError } from "../../api/http";
 import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
@@ -81,6 +82,7 @@ export function AccountStep() {
     error: sessionError,
     refresh,
   } = useSession();
+  const { session: authSession } = useAuthSession();
 
   const [oauthProviders, setOauthProviders] = useState<AuthProviders | null>(null);
   const [oauthError, setOauthError] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export function AccountStep() {
     () => `${location.pathname}${location.search}`,
     [location.pathname, location.search],
   );
+  const isAuthenticated = Boolean(authSession?.user);
   const appleEnabled = useMemo(() => Boolean(oauthProviders?.apple), [oauthProviders]);
 
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
@@ -157,12 +160,14 @@ export function AccountStep() {
       }
     };
 
-    void loadProviders();
+    if (!isAuthenticated) {
+      void loadProviders();
+    }
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (session?.user.email && !emailValue) {
@@ -412,7 +417,7 @@ export function AccountStep() {
   return (
     <>
       <div className="space-y-8">
-        {sessionStatus !== "authenticated" && (
+        {!isAuthenticated && (
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold text-slate-900">Sign in with Google</h2>
             <p className="mt-2 text-sm text-slate-600">

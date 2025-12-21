@@ -74,7 +74,7 @@ export const getProviders = async (): Promise<AuthProviders> => {
 };
 
 export const getSession = async (): Promise<AuthSession | null> => {
-  const response = await fetch("/api/auth/session", { credentials: "include" });
+  const response = await fetch("/api/auth/session", { credentials: "include", cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Request failed (${response.status}).`);
   }
@@ -133,7 +133,7 @@ export const signIn = async (providerId: string, callbackUrl: string): Promise<v
   throw new Error(data?.error ?? "Sign in failed.");
 };
 
-export const signOut = async (callbackUrl: string): Promise<void> => {
+export const signOut = async (callbackUrl = "/login"): Promise<void> => {
   const csrfToken = await getCsrfToken();
   const body = new URLSearchParams({
     csrfToken,

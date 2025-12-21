@@ -1,45 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
-import { getProviders, getSession, signIn, type AuthProviders } from "../../lib/authClient";
-
-const CALLBACK_URL = "/dashboard";
+import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
+import { useAuthSession } from "../../hooks/useAuthSession";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { session, loading: sessionLoading } = useAuthSession();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const callbackUrl = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const raw = params.get("callbackUrl");
+    if (!raw) {
+      return "/dashboard";
+    }
+    return raw.startsWith("/") ? raw : "/dashboard";
+  }, [location.search]);
 
   useEffect(() => {
-    let active = true;
-
-    const loadSession = async () => {
-      try {
-        const session = await getSession();
-        if (!active) {
-          return;
-        }
-        if (session?.user) {
-          navigate(CALLBACK_URL, { replace: true });
-          return;
-        }
-      } catch (err) {
-        console.warn("Failed to check session", err);
-      } finally {
-        if (active) {
-          setCheckingSession(false);
-        }
-      }
-    };
-
-    void loadSession();
-
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
+    if (sessionLoading) {
+      return;
+    }
+    if (session?.user) {
+      navigate(callbackUrl, { replace: true });
+    }
+  }, [callbackUrl, navigate, session, sessionLoading]);
 
   useEffect(() => {
     let active = true;
@@ -71,7 +59,7 @@ export function LoginPage() {
     setError(null);
     setBusyProvider(providerId);
     try {
-      await signIn(providerId, CALLBACK_URL);
+      await signIn(providerId, callbackUrl);
     } catch (err) {
       console.error("Sign in failed", err);
       setError("We could not start sign in. Please try again.");
@@ -83,7 +71,7 @@ export function LoginPage() {
   const buttonBase =
     "flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition";
 
-  if (checkingSession) {
+  if (sessionLoading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
         <div className="rounded-2xl bg-white px-6 py-4 shadow-md">

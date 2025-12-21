@@ -1,47 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { getSession, signOut, type AuthSession } from "../../lib/authClient";
-
-type Status = "loading" | "authenticated" | "unauthenticated";
+import { signOut } from "../../lib/authClient";
+import { useAuthSession } from "../../hooks/useAuthSession";
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const [status, setStatus] = useState<Status>("loading");
-  const [session, setSession] = useState<AuthSession | null>(null);
+  const { session, loading } = useAuthSession();
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    const loadSession = async () => {
-      try {
-        const data = await getSession();
-        if (!active) {
-          return;
-        }
-        if (data?.user) {
-          setSession(data);
-          setStatus("authenticated");
-          return;
-        }
-        setStatus("unauthenticated");
-        navigate("/login", { replace: true });
-      } catch (err) {
-        console.error("Failed to load session", err);
-        if (active) {
-          setStatus("unauthenticated");
-          navigate("/login", { replace: true });
-        }
-      }
-    };
-
-    void loadSession();
-
-    return () => {
-      active = false;
-    };
-  }, [navigate]);
 
   const userName = useMemo(() => session?.user?.name ?? session?.user?.email ?? "Member", [session]);
   const userEmail = useMemo(() => session?.user?.email ?? "No email on file", [session]);
@@ -56,7 +22,7 @@ export function DashboardPage() {
     }
   };
 
-  if (status === "loading") {
+  if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
         <div className="rounded-2xl bg-white px-6 py-4 shadow-md">
@@ -66,7 +32,7 @@ export function DashboardPage() {
     );
   }
 
-  if (status !== "authenticated" || !session?.user) {
+  if (!session?.user) {
     return null;
   }
 
