@@ -6,7 +6,7 @@ const MODEL =
   process.env.OPENAI_MODEL?.trim() ||
   DEFAULTS.openAIModel ||
   DEFAULTS.openAiModel ||
-  "gpt-4o-mini";
+  "gpt-5.2";
 
 export const shouldUseStub = !apiKey;
 

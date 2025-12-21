@@ -1,6 +1,6 @@
 import { getOptionalEnv } from "../shared/env.js";
 
-const openAIModel = getOptionalEnv("OPENAI_MODEL") ?? "gpt-4o-mini";
+const openAIModel = getOptionalEnv("OPENAI_MODEL") ?? "gpt-5.2";
 const planPriceId =
   getOptionalEnv("STRIPE_VERAMI_MONTHLY_PRICE_ID") ??
   getOptionalEnv("STRIPE_PRICE_MONTHLY") ??

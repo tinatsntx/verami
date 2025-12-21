@@ -43,7 +43,7 @@ export function getRerankTopK(): number {
 }
 
 export function getRerankModel(): string {
-  return getStr("RERANK_MODEL", "gpt-4o-mini");
+  return getStr("RERANK_MODEL", "gpt-5.2");
 }
 
 export function getEmbeddingsModel(): string {

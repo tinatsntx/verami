@@ -57,10 +57,40 @@ jobs:
           echo 'CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
           npm run db:push --workspace apps/backend
 
-      - name: Unit tests
+      - name: Unit tests (apps/backend)
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
-        run: npm run test --workspaces --if-present
+        run: npm run test --workspace apps/backend
+
+      - name: Unit tests (apps/web)
+        run: npm run test --workspace apps/web
+
+      - name: Unit tests (apps/mobile)
+        run: npm run test --workspace apps/mobile
+
+      - name: Unit tests (packages/api)
+        run: npm run test --workspace packages/api
+
+      - name: Unit tests (packages/anti-abuse)
+        run: npm run test --workspace packages/anti-abuse
+
+      - name: Unit tests (packages/conversational-profiler)
+        run: npm run test --workspace packages/conversational-profiler
+
+      - name: Unit tests (packages/idv)
+        run: npm run test --workspace packages/idv
+
+      - name: Unit tests (packages/reciprocal-matcher)
+        run: npm run test --workspace packages/reciprocal-matcher
+
+      - name: Unit tests (packages/rtc)
+        run: npm run test --workspace packages/rtc
+
+      - name: Unit tests (packages/trait-engine)
+        run: npm run test --workspace packages/trait-engine
+
+      - name: Unit tests (apps/codex-backend)
+        run: npm run test --workspace apps/codex-backend --if-present
 
       - name: Build
         run: npm run build

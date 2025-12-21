@@ -414,7 +414,7 @@ router.post("/suggest", async (req, res) => {
         })
       };
       const resp = await openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        model: process.env.OPENAI_MODEL || "gpt-5.2",
         temperature: 0,
         messages: [sys as any, usr as any]
       });

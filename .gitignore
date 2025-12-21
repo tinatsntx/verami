@@ -4,6 +4,7 @@ node_modules
 .DS_Store
 .env.*
 dist
+dist-server
 build
 !**/.env.example
 temp_base_ConciergeChatPage.tsx

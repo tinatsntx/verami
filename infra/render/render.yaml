@@ -42,8 +42,8 @@ services:
     plan: starter
     region: oregon
     rootDir: .
-    buildCommand: npm install && npm run build --workspace apps/web
-    startCommand: npm run preview --workspace apps/web -- --host 0.0.0.0 --port 4173
+    buildCommand: npm ci && npm --prefix apps/web run build && npm --prefix apps/web run build:server
+    startCommand: npm --prefix apps/web run start
     envVars:
       - key: NODE_VERSION
         value: "20"

@@ -39,7 +39,7 @@ export const generateProfileStory: GenerateProfileStory = async ({ intake }) => 
     process.env.OPENAI_PROFILE_MODEL?.trim() ||
     process.env.OPENAI_MODEL?.trim() ||
     process.env.OPENAI_COMPAT_MODEL?.trim() ||
-    "gpt-5.1";
+    "gpt-5.2";
 
   try {
     const resp = await openai.chat.completions.create({

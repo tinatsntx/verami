@@ -12,6 +12,8 @@ import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
 import { ConciergeChatPage } from "./routes/concierge/ConciergeChatPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
+import { LoginPage } from "./routes/auth/LoginPage";
+import { DashboardPage } from "./routes/auth/DashboardPage";
 import { ResultsPage } from "./routes/results/ResultsPage";
 import { PreferencesPage } from "./routes/static/PreferencesPage";
 import { PrivacyPage } from "./routes/static/PrivacyPage";
@@ -39,6 +41,8 @@ export function App() {
       <IntakeWizardProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/intake/account" replace />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/verify" element={<VerifyPage />} />
           <Route path="/intake" element={<IntakeLayout />}>
             <Route index element={<Navigate to="account" replace />} />
