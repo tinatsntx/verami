@@ -1,11 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useMemo } from "react";
 
-import { signOut } from "../lib/authClient";
 import { useAuthSession } from "../hooks/useAuthSession";
 
 export function SignedInBar() {
-  const { session } = useAuthSession();
+  const { session, signOut } = useAuthSession();
   const navigate = useNavigate();
 
   const email = session?.user?.email ?? "Signed in";

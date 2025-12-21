@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 const TIMEZONES = [
   "America/Chicago",
@@ -38,9 +38,9 @@ export function LocationAvailabilityStep() {
     validationErrors,
     fieldErrors,
   } = useIntakeWizard();
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "location");
-  const previous = INTAKE_STEPS[currentIndex - 1];
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "location");
+  const previous = intakeSteps[currentIndex - 1];
+  const next = intakeSteps[currentIndex + 1];
   const canContinue = Boolean((draft.location.city ?? '').trim() && draft.location.availability?.timezone);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

@@ -1,23 +1,17 @@
 ﻿import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 
-import { StepIndicator, type Step } from "../../components/StepIndicator";
+import { StepIndicator } from "../../components/StepIndicator";
 import { SignedInBar } from "../../components/SignedInBar";
+import { intakeSteps } from "../../config/intakeSteps";
+import { useAuthSession } from "../../hooks/useAuthSession";
+import { setLocalIntakeProgress } from "../../api/intakeStatus";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-
-export const INTAKE_STEPS: Step[] = [
-  { id: "account", title: "Account", description: "Verify email & contact", path: "/intake/account" },
-  { id: "basics", title: "Basics", description: "Name, intent, pronouns", path: "/intake/basics" },
-  { id: "location", title: "Location", description: "City & availability", path: "/intake/location" },
-  { id: "preferences", title: "Preferences", description: "Values & interests", path: "/intake/preferences" },
-  { id: "dealbreakers", title: "Deal-breakers", description: "Lifestyle & safety", path: "/intake/dealbreakers" },
-  { id: "media", title: "Media", description: "Photos & identity", path: "/intake/media" },
-  { id: "review", title: "Review & Consent", description: "Confirm & submit", path: "/intake/review" },
-];
 
 export function IntakeLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { session } = useAuthSession();
   const {
     setCurrentStep,
     currentStep,
@@ -32,13 +26,22 @@ export function IntakeLayout() {
   );
 
   useEffect(() => {
-    const step = INTAKE_STEPS.find((item) => location.pathname.startsWith(item.path));
+    const step = intakeSteps.find((item) => location.pathname.startsWith(item.path));
     if (step) {
       setCurrentStep(step.id);
+      if (session?.user) {
+        setLocalIntakeProgress({
+          userId: session.user.id ?? null,
+          email: session.user.email ?? null,
+          stepId: step.id,
+        });
+      }
+    } else if (location.pathname.startsWith("/intake/conversational")) {
+      setCurrentStep(intakeSteps[0]?.id ?? "account");
     } else {
-      navigate(INTAKE_STEPS[0].path, { replace: true });
+      navigate(intakeSteps[0].path, { replace: true });
     }
-  }, [location.pathname, navigate, setCurrentStep]);
+  }, [location.pathname, navigate, setCurrentStep, session?.user?.email, session?.user?.id]);
 
   return (
     <div className="min-h-screen bg-[var(--verami-color-neutral-light)]">
@@ -96,7 +99,7 @@ export function IntakeLayout() {
             )}
           </div>
         )}
-        <StepIndicator steps={INTAKE_STEPS} currentStep={currentStep || INTAKE_STEPS[0].id} />
+        <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} />
         <main className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <Outlet />
         </main>

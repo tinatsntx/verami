@@ -10,7 +10,7 @@ import { useAuthSession } from "../../hooks/useAuthSession";
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { HttpError } from "../../api/http";
 import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const PHONE_COOLDOWN_MS = 60 * 1000;
@@ -103,9 +103,10 @@ export function AccountStep() {
   const [phoneCooldownExpiresAt, setPhoneCooldownExpiresAt] = useState<number | null>(null);
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
+  const [useDifferentEmail, setUseDifferentEmail] = useState(false);
 
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "account");
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "account");
+  const next = intakeSteps[currentIndex + 1];
 
   const sessionUserId = session?.user?.id ?? null;
   const oauthCallbackUrl = useMemo(
@@ -120,9 +121,13 @@ export function AccountStep() {
   const selectedDial = useMemo(() => getDialForCountry(phoneCountry), [phoneCountry]);
   const normalizedPhone = useMemo(() => toE164(phoneValue, selectedDial), [phoneValue, selectedDial]);
 
-  const emailVerified = Boolean(session?.user.emailVerifiedAt);
+  const backendEmail = session?.user?.email ?? null;
+  const emailMatchesBackend =
+    backendEmail && emailValue ? backendEmail.toLowerCase() === emailValue.toLowerCase() : false;
+  const emailVerified =
+    (isAuthenticated && !useDifferentEmail) || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
   const phoneVerified = Boolean(session?.user.phoneVerifiedAt);
-  const emailLocked = emailVerified;
+  const emailLocked = emailVerified && !useDifferentEmail;
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
 
@@ -174,6 +179,12 @@ export function AccountStep() {
       updateDraft("account", { email: session.user.email });
     }
   }, [session?.user.email, emailValue, updateDraft]);
+
+  useEffect(() => {
+    if (authSession?.user?.email && !emailValue) {
+      updateDraft("account", { email: authSession.user.email });
+    }
+  }, [authSession?.user?.email, emailValue, updateDraft]);
 
   useEffect(() => {
     if (session?.user.phone) {
@@ -282,14 +293,17 @@ export function AccountStep() {
   );
 
   const handleUnlockEmail = useCallback(async () => {
-    await logout();
+    setUseDifferentEmail(true);
     setHasRequestedEmail(false);
     setEmailCooldownExpiresAt(null);
     setEmailCooldownRemainingMs(0);
     setPhoneCooldownExpiresAt(null);
     setPhoneCooldownRemainingMs(0);
     updateDraft("account", { otpConsent: false });
-  }, [logout, updateDraft]);
+    if (!isAuthenticated) {
+      await logout();
+    }
+  }, [isAuthenticated, logout, updateDraft]);
 
   const handleSendVerification = useCallback(async () => {
     if (!emailValue) {
@@ -495,34 +509,46 @@ export function AccountStep() {
                   {fieldErrors["account.email"]}
                 </p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleSendVerification}
-                  disabled={emailLocked || sendingEmail || cooldownActive || sessionStatus === "loading"}
-                  className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
-                    emailLocked
-                      ? "bg-emerald-100 text-emerald-700"
-                      : sendingEmail
-                        ? "bg-brand-300 text-white"
-                        : cooldownActive
-                          ? "bg-slate-200 text-slate-600"
-                          : "bg-brand-600 text-white hover:bg-brand-700"
-                  }`}
-                >
-                  {emailLocked ? "Email verified" : sendingEmail ? "Sending..." : hasRequestedEmail ? "Resend link" : "Send link"}
-                </button>
-                {cooldownActive && (
-                  <span className="text-xs text-slate-500">
-                    You can resend in {formatSeconds(cooldownSeconds)}.
-                  </span>
-                )}
-                {sessionLoading && <span className="text-xs text-slate-500">Checking your session…</span>}
-              </div>
-              {verificationPending && (
-                <p className="mt-2 text-xs font-semibold text-amber-600">
-                  Check your inbox for the verification link. Once you click it, this page will refresh automatically.
-                </p>
+              {!isAuthenticated || useDifferentEmail ? (
+                <>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleSendVerification}
+                      disabled={emailLocked || sendingEmail || cooldownActive || sessionStatus === "loading"}
+                      className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
+                        emailLocked
+                          ? "bg-emerald-100 text-emerald-700"
+                          : sendingEmail
+                            ? "bg-brand-300 text-white"
+                            : cooldownActive
+                              ? "bg-slate-200 text-slate-600"
+                              : "bg-brand-600 text-white hover:bg-brand-700"
+                      }`}
+                    >
+                      {emailLocked
+                        ? "Email verified"
+                        : sendingEmail
+                          ? "Sending..."
+                          : hasRequestedEmail
+                            ? "Resend link"
+                            : "Send link"}
+                    </button>
+                    {cooldownActive && (
+                      <span className="text-xs text-slate-500">
+                        You can resend in {formatSeconds(cooldownSeconds)}.
+                      </span>
+                    )}
+                    {sessionLoading && <span className="text-xs text-slate-500">Checking your session...</span>}
+                  </div>
+                  {verificationPending && (
+                    <p className="mt-2 text-xs font-semibold text-amber-600">
+                      Check your inbox for the verification link. Once you click it, this page will refresh automatically.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-3 text-xs text-slate-500">You are signed in, so your email is already verified.</p>
               )}
             </div>
           </fieldset>
@@ -531,7 +557,7 @@ export function AccountStep() {
             <legend className="text-lg font-semibold text-slate-900">Phone number</legend>
             <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
               <p className="text-sm text-slate-600">
-                We’ll text you a one-time code to confirm this number. A verified phone number is required for concierge coordination.
+                We'll text you a one-time code to confirm this number. A verified phone number is required for concierge coordination.
               </p>
               <div className="mt-3 flex flex-col gap-3 md:flex-row">
                 <label className="flex w-full flex-col gap-1 md:w-64">
@@ -681,3 +707,5 @@ export function AccountStep() {
     </>
   );
 }
+
+

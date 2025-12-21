@@ -6,7 +6,6 @@ import type { IntakeDraft } from "../../schemas/intake";
 import { generateProfileStoryStub, type ProfileStory } from "../../lib/profileStory";
 import { fetchProfileStory } from "../../api/profileStory";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { SignedInBar } from "../../components/SignedInBar";
 
 type Primitive = string | number | boolean | null | undefined | string[];
 
@@ -271,9 +270,6 @@ export function ConversationalIntakePage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6">
-        <SignedInBar />
-      </div>
       <div className="mb-6">
         <p className="text-sm text-slate-500">
           Step {stepIndex + 1} of {conversationSteps.length}

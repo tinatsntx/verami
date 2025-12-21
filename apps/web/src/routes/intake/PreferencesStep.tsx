@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 const VALUES_POOL = [
   "Faith-forward",
@@ -39,9 +39,9 @@ export function PreferencesStep() {
     validationErrors,
     fieldErrors,
   } = useIntakeWizard();
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "preferences");
-  const previous = INTAKE_STEPS[currentIndex - 1];
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "preferences");
+  const previous = intakeSteps[currentIndex - 1];
+  const next = intakeSteps[currentIndex + 1];
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

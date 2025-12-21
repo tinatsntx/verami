@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { GENDER_IDENTITY_OPTIONS, RELATIONSHIP_STYLE_OPTIONS, SEXUAL_ORIENTATION_OPTIONS } from "../../constants/identity";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 const PRONOUN_OPTIONS = ["she/her", "he/him", "they/them", "she/they", "he/they"];
 
@@ -47,9 +47,9 @@ export function BasicsStep() {
     fieldErrors,
   } = useIntakeWizard();
 
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "basics");
-  const previous = INTAKE_STEPS[currentIndex - 1];
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "basics");
+  const previous = intakeSteps[currentIndex - 1];
+  const next = intakeSteps[currentIndex + 1];
 
   const basicsSelections: IdentityDraft = {
     genderIdentities: draft.basics.genderIdentities ?? [],

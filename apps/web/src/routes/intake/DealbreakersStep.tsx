@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 const SAFETY_PRESETS = [
   "First meet in public",
@@ -25,9 +25,9 @@ export function DealbreakersStep() {
     validationErrors,
     fieldErrors,
   } = useIntakeWizard();
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "dealbreakers");
-  const previous = INTAKE_STEPS[currentIndex - 1];
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "dealbreakers");
+  const previous = intakeSteps[currentIndex - 1];
+  const next = intakeSteps[currentIndex + 1];
   const lifestyle = draft.dealbreakers.lifestyle ?? { smoking: undefined, drinking: undefined, wantsKids: undefined };
   const canContinue = Boolean(lifestyle.smoking && lifestyle.drinking && lifestyle.wantsKids);
 

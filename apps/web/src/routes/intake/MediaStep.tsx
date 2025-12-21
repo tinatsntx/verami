@@ -6,7 +6,7 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
 import { createSelfieSession, fetchIdentityStatus, type IdentityStatusResponse } from "../../api/identity";
 import { QRCodeSVG } from "qrcode.react";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 export function MediaStep() {
   const navigate = useNavigate();
@@ -20,9 +20,9 @@ export function MediaStep() {
     validationErrors,
     fieldErrors,
   } = useIntakeWizard();
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "media");
-  const previous = INTAKE_STEPS[currentIndex - 1];
-  const next = INTAKE_STEPS[currentIndex + 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "media");
+  const previous = intakeSteps[currentIndex - 1];
+  const next = intakeSteps[currentIndex + 1];
   const photoError = fieldErrors["media.photos"] ?? Object.entries(fieldErrors).find(([key]) => key.startsWith("media.photos."))?.[1];
   const { session } = useSession();
   const userId = session?.user.id ?? null;

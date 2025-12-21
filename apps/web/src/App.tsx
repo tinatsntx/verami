@@ -48,20 +48,20 @@ export function App() {
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
               <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/intake" element={<IntakeLayout />}>
-                <Route index element={<Navigate to="account" replace />} />
-                <Route path="account" element={<AccountStep />} />
-                <Route path="basics" element={<BasicsStep />} />
-                <Route path="location" element={<LocationAvailabilityStep />} />
-                <Route path="preferences" element={<PreferencesStep />} />
-                <Route path="dealbreakers" element={<DealbreakersStep />} />
-                <Route path="media" element={<MediaStep />} />
-                <Route path="review" element={<ReviewConsentStep />} />
-              </Route>
+            <Route path="/intake" element={<IntakeLayout />}>
+              <Route index element={<Navigate to="account" replace />} />
+              <Route path="account" element={<AccountStep />} />
+              <Route path="basics" element={<BasicsStep />} />
+              <Route path="location" element={<LocationAvailabilityStep />} />
+              <Route path="preferences" element={<PreferencesStep />} />
+              <Route path="dealbreakers" element={<DealbreakersStep />} />
+              <Route path="media" element={<MediaStep />} />
+              <Route path="review" element={<ReviewConsentStep />} />
               {useConversational && (
-                <Route path="/intake/conversational" element={<ConversationalIntakePage />} />
+                <Route path="conversational" element={<ConversationalIntakePage />} />
               )}
             </Route>
+          </Route>
             <Route path="/concierge" element={<ConciergeChatPage />} />
             <Route path="/results" element={<ResultsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />

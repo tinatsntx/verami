@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ZodError, type ZodIssue } from "zod";
 
 import { useSession } from "./useSession";
+import { useAuthSession } from "./useAuthSession";
 
 import {
   buildSubmitPayload,
@@ -14,6 +15,8 @@ import {
   type IntakeDraft,
   type IntakeSubmitInput,
 } from "../schemas/intake";
+import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord } from "../api/intakeDraft";
+import { setLocalIntakeProgress } from "../api/intakeStatus";
 
 type SaveDraftOptions = {
   background?: boolean;
@@ -82,9 +85,13 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     error: sessionError,
     startEmail: resendSignInLink,
   } = useSession();
+  const { session: authSession } = useAuthSession();
 
   const lastSyncedIntakeRef = useRef<string | null>(null);
+  const lastLocalPrefillRef = useRef<string | null>(null);
   const accountEmail = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
+  const authUserId = authSession?.user?.id ?? null;
+  const authEmail = authSession?.user?.email ?? null;
 
   useEffect(() => {
     setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
@@ -132,6 +139,37 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       console.warn("Failed to parse intake payload from session", error);
     }
   }, [session, sessionStatus, draft.account.email]);
+
+  useEffect(() => {
+    if (!authSession?.user) {
+      return;
+    }
+    if (session?.intake?.payload) {
+      return;
+    }
+    const key = `${authUserId ?? "user"}:${authEmail ?? "email"}`;
+    if (lastLocalPrefillRef.current === key) {
+      return;
+    }
+    let active = true;
+    const loadDraft = async () => {
+      const saved = await fetchIntakeDraft({ userId: authUserId, email: authEmail });
+      if (!active || !saved) {
+        return;
+      }
+      try {
+        const parsed = intakeDraftSchema.parse(saved);
+        setDraft(mergeWithDefaults(parsed));
+        lastLocalPrefillRef.current = key;
+      } catch (error) {
+        console.warn("Failed to parse stored intake draft", error);
+      }
+    };
+    void loadDraft();
+    return () => {
+      active = false;
+    };
+  }, [authEmail, authSession?.user, authUserId, session?.intake?.payload]);
 
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
     if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
@@ -181,6 +219,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     try {
       const payload = pruneDraftForSave(draft);
       await saveDraftToServer(payload);
+      void saveIntakeDraftRecord({ userId: authUserId, email: authEmail ?? accountEmail ?? null, draft });
 
       clearIssues(["account"]);
       setValidationErrors((prev) => {
@@ -191,6 +230,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("save draft error", error);
       setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
+      void saveIntakeDraftRecord({ userId: authUserId, email: authEmail ?? accountEmail ?? null, draft });
     } finally {
       if (!background) {
         setSaving(false);
@@ -202,6 +242,15 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     setLoadingDraft(true);
     try {
       await refreshSession();
+      const saved = await fetchIntakeDraft({ userId: authUserId, email: authEmail ?? accountEmail ?? null });
+      if (saved) {
+        try {
+          const parsed = intakeDraftSchema.parse(saved);
+          setDraft(mergeWithDefaults(parsed));
+        } catch (error) {
+          console.warn("Failed to parse intake draft", error);
+        }
+      }
     } catch (error) {
       console.error("load draft error", error);
     } finally {
@@ -227,6 +276,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
           email: normalizedEmail,
         },
       }));
+      setLocalIntakeProgress({
+        userId: authUserId,
+        email: authEmail ?? normalizedEmail,
+        stepId: "review",
+        isComplete: true,
+      });
       setSubmitStatus("success");
     } catch (error) {
       if (error instanceof ZodError) {

@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { getSession, type AuthSession } from "../lib/authClient";
+import { getSession, signOut as authSignOut, type AuthSession } from "../lib/authClient";
 
 type AuthSessionContextValue = {
   session: AuthSession | null;
   loading: boolean;
   refreshSession: () => Promise<AuthSession | null>;
+  signOut: (callbackUrl?: string) => Promise<void>;
 };
 
 const AuthSessionContext = createContext<AuthSessionContextValue | undefined>(undefined);
@@ -47,7 +48,17 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   }, [refreshSession]);
 
   const value = useMemo<AuthSessionContextValue>(
-    () => ({ session, loading, refreshSession }),
+    () => ({
+      session,
+      loading,
+      refreshSession,
+      signOut: async (callbackUrl?: string) => {
+        await authSignOut(callbackUrl ?? "/login");
+        if (mountedRef.current) {
+          setSession(null);
+        }
+      },
+    }),
     [session, loading, refreshSession],
   );
 

@@ -6,7 +6,7 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { UnifiedProfilerPanel } from "../concierge/components/UnifiedProfilerPanel";
 import { SubmitErrorState } from "./SubmitErrorState";
 import { SubmitSuccessState } from "./SubmitSuccessState";
-import { INTAKE_STEPS } from "./IntakeLayout";
+import { intakeSteps } from "../../config/intakeSteps";
 
 export function ReviewConsentStep() {
   const navigate = useNavigate();
@@ -24,8 +24,8 @@ export function ReviewConsentStep() {
     submitResult,
     submitError,
   } = useIntakeWizard();
-  const currentIndex = INTAKE_STEPS.findIndex((step) => step.id === "review");
-  const previous = INTAKE_STEPS[currentIndex - 1];
+  const currentIndex = intakeSteps.findIndex((step) => step.id === "review");
+  const previous = intakeSteps[currentIndex - 1];
   const canSubmit = Boolean(draft.review.matchmakingConsent && draft.review.verificationConsent);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
