@@ -29,6 +29,7 @@ const EXTRA_ALLOWED_ORIGINS = [
   "https://duet-concierge-web.onrender.com",
   "https://verami.app",
   "https://www.verami.app",
+  "https://intake.verami.app",
   "https://verami-landing.onrender.com",
   "https://verami-intake-web-node.onrender.com",
 ];

@@ -9,6 +9,7 @@ const configuredOrigins = env.FRONTEND_URL.split(',')
 const defaultOrigins = [
   'https://verami.app',
   'https://www.verami.app',
+  'https://intake.verami.app',
   'https://duet-concierge-web.onrender.com',
   'https://verami-intake-web-node.onrender.com',
 ];

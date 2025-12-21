@@ -17,7 +17,7 @@ const detectProductionHostBase = (): string => {
     return "";
   }
   const host = window.location.hostname;
-  if (host === "verami.app" || host === "www.verami.app") {
+  if (host === "verami.app" || host === "www.verami.app" || host === "intake.verami.app") {
     return DEFAULT_PROD_API;
   }
   if (host.includes("duet-concierge-web.onrender.com") || host.includes("verami-intake-web-node.onrender.com")) {
