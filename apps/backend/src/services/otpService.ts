@@ -119,6 +119,7 @@ export async function verifyOtpForEmail(email: string, code: string, ip: string)
 
   const providedHash = hashCode(code);
   const match = providedHash === latest.codeHash;
+  const nextAttempts = latest.attempts + 1;
 
   await prisma.otpToken.update({
     where: { id: latest.id },
@@ -126,8 +127,9 @@ export async function verifyOtpForEmail(email: string, code: string, ip: string)
   });
 
   if (!match) {
-    if (latest.attempts + 1 >= MAX_ATTEMPTS) {
+    if (nextAttempts >= MAX_ATTEMPTS) {
       lock(identifier);
+      throw new Error("otp_attempts_exceeded");
     }
     throw new Error("otp_invalid");
   }

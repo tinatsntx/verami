@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { Router } from "express";
 import { z } from "zod";
 
@@ -24,9 +25,17 @@ const initiateStakeSchema = z.object({
   graceWindowHours: z.number().int().positive().max(168)
 });
 
+const holdSchema = z.object({
+  dateId: z.string().uuid(),
+});
+
 const authorizeSchema = z.object({
   orderId: z.string().min(1),
 });
+
+router.post("/hold", validate(holdSchema), requireBasicIdentity(), asyncHandler(async (_req, res) => {
+  res.json({ ok: true, stakeIntentId: randomUUID() });
+}));
 
 router.post("/initiate", validate(initiateStakeSchema), requireBasicIdentity(), asyncHandler(async (req, res) => {
   try {
