@@ -6,6 +6,7 @@ export type AuthSession = {
     image?: string | null;
   };
   expires?: string;
+  backendToken?: string;
 };
 
 export type AuthProvider = {
@@ -31,6 +32,8 @@ type SignOutResponse = {
   url?: string;
 };
 
+const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
+
 const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> => {
   const response = await fetch(input, {
     credentials: "include",
@@ -42,6 +45,20 @@ const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promi
   }
 
   return (await response.json()) as T;
+};
+
+const setBackendToken = (token: string | null | undefined) => {
+  if (typeof window === "undefined") return;
+  if (!token) {
+    window.sessionStorage.removeItem(BACKEND_TOKEN_STORAGE_KEY);
+    return;
+  }
+  window.sessionStorage.setItem(BACKEND_TOKEN_STORAGE_KEY, token);
+};
+
+export const getBackendToken = (): string | null => {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(BACKEND_TOKEN_STORAGE_KEY);
 };
 
 export const getCsrfToken = async (): Promise<string> => {
@@ -63,9 +80,26 @@ export const getSession = async (): Promise<AuthSession | null> => {
   }
   const data = (await response.json()) as AuthSession | null;
   if (!data || Object.keys(data).length === 0) {
+    setBackendToken(null);
     return null;
   }
+  if (data.backendToken) {
+    setBackendToken(data.backendToken);
+  }
   return data;
+};
+
+export const ensureBackendToken = async (): Promise<string | null> => {
+  const cached = getBackendToken();
+  if (cached) {
+    return cached;
+  }
+  try {
+    const session = await getSession();
+    return session?.backendToken ?? null;
+  } catch {
+    return null;
+  }
 };
 
 export const signIn = async (providerId: string, callbackUrl: string): Promise<void> => {
@@ -122,6 +156,7 @@ export const signOut = async (callbackUrl: string): Promise<void> => {
   }
 
   const data = (await response.json()) as SignOutResponse;
+  setBackendToken(null);
   if (data?.url) {
     window.location.href = data.url;
     return;

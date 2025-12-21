@@ -23,6 +23,7 @@ import {
   type SubmitIntakeResponse,
 } from "../api/session";
 import { HttpError } from "../api/http";
+import { ensureBackendToken } from "../lib/authClient";
 
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const DEFAULT_SMS_COOLDOWN_MS = 60 * 1000;
@@ -63,6 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus((prev) => (prev === "authenticated" ? prev : "loading"));
     setError(null);
     try {
+      await ensureBackendToken();
       const nextSession = await fetchSession();
       if (nextSession) {
         setSession(nextSession);

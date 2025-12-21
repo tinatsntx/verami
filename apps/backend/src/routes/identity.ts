@@ -28,6 +28,7 @@ function pickSelfieCaptureBase(req: Request): string {
   const extraAllowed = [
     "https://duet-concierge-web.onrender.com",
     "https://verami-intake-web.onrender.com",
+    "https://verami-intake-web-node.onrender.com",
     "https://verami.app",
     "https://www.verami.app"
   ];

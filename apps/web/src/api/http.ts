@@ -48,6 +48,7 @@ const resolvedPrimaryBase = (() => {
 export const API = resolvedPrimaryBase;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
+const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
 
 type CsrfCacheEntry = {
   base: string;
@@ -78,6 +79,13 @@ const resolveRequestTarget = (path: string) => {
     url: `${API}${path}`,
     base: API
   };
+};
+
+const readBackendToken = (): string | null => {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.sessionStorage.getItem(BACKEND_TOKEN_STORAGE_KEY);
 };
 
 const shouldAttachCsrf = (method?: string): boolean => {
@@ -167,6 +175,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       delete headers["Content-Type"];
     } else if (hasBody && !headers["Content-Type"]) {
       headers["Content-Type"] = "application/json";
+    }
+
+    if (!headers.Authorization && target.base !== null) {
+      const token = readBackendToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
     }
 
     await maybeAttachCsrf(headers, target.base, method, forceRefresh);

@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
 import { getEnv, getOptionalEnv } from "../shared/env.js";
+import { prisma } from "../db/prisma";
 
 export type AuthUser = {
   id: string;
@@ -18,10 +19,52 @@ const allowDevImpersonation =
   (process.env.NODE_ENV !== "production" && getOptionalEnv("ALLOW_DEV_IMPERSONATION") === "true") ||
   false;
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const isEmail = (value: string | null | undefined): value is string => {
+  if (!value) return false;
+  return /^\S+@\S+\.\S+$/.test(value);
+};
+
+const normalizeEmail = (value: string | null | undefined): string | null => {
+  if (!isEmail(value)) return null;
+  return value.trim().toLowerCase();
+};
+
+const resolveUserId = async (subject: string, emailClaim?: string | null): Promise<string> => {
+  if (UUID_PATTERN.test(subject)) {
+    return subject;
+  }
+
+  const email = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
+  if (!email) {
+    return subject;
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+  if (existing) {
+    return existing.id;
+  }
+
+  const created = await prisma.user.create({
+    data: {
+      email,
+      verified: true,
+      verifiedAt: new Date(),
+    },
+    select: { id: true },
+  });
+  return created.id;
+};
+
 export function authMiddleware() {
   const secret = getEnv("JWT_SECRET");
 
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
     const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
       ? authHeader.slice("Bearer ".length).trim()
@@ -48,7 +91,9 @@ export function authMiddleware() {
         return;
       }
       const roles = typeof payload === "string" ? [] : (payload.roles as string[] | undefined);
-      req.user = { id: subject, roles };
+      const emailClaim = typeof payload === "string" ? null : (payload.email as string | undefined);
+      const userId = await resolveUserId(subject, emailClaim);
+      req.user = { id: userId, roles };
       next();
     } catch (error: any) {
       console.warn("[auth] token verification failed", error?.message || error);

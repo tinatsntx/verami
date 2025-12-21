@@ -412,33 +412,35 @@ export function AccountStep() {
   return (
     <>
       <div className="space-y-8">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-semibold text-slate-900">Sign in with Google</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Use a trusted provider to sign in before continuing your intake.
-          </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              onClick={() => void handleOAuthSignIn("google")}
-              disabled={oauthBusyProvider !== null}
-            >
-              Continue with Google
-            </button>
-            {appleEnabled && (
+        {sessionStatus !== "authenticated" && (
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-semibold text-slate-900">Sign in with Google</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Use a trusted provider to sign in before continuing your intake.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
-                className="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={() => void handleOAuthSignIn("apple")}
+                className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => void handleOAuthSignIn("google")}
                 disabled={oauthBusyProvider !== null}
               >
-                Continue with Apple
+                Continue with Google
               </button>
-            )}
+              {appleEnabled && (
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => void handleOAuthSignIn("apple")}
+                  disabled={oauthBusyProvider !== null}
+                >
+                  Continue with Apple
+                </button>
+              )}
+            </div>
+            {oauthError && <p className="mt-3 text-sm text-rose-600">{oauthError}</p>}
           </div>
-          {oauthError && <p className="mt-3 text-sm text-rose-600">{oauthError}</p>}
-        </div>
+        )}
 
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold text-slate-900">Verify your contact info</h2>
