@@ -12,6 +12,8 @@ export function IntakeLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { session } = useAuthSession();
+  const userId = session?.user?.id ?? null;
+  const userEmail = session?.user?.email ?? null;
   const {
     setCurrentStep,
     currentStep,
@@ -29,10 +31,10 @@ export function IntakeLayout() {
     const step = intakeSteps.find((item) => location.pathname.startsWith(item.path));
     if (step) {
       setCurrentStep(step.id);
-      if (session?.user) {
+      if (userId || userEmail) {
         setLocalIntakeProgress({
-          userId: session.user.id ?? null,
-          email: session.user.email ?? null,
+          userId,
+          email: userEmail,
           stepId: step.id,
         });
       }
@@ -41,7 +43,7 @@ export function IntakeLayout() {
     } else {
       navigate(intakeSteps[0].path, { replace: true });
     }
-  }, [location.pathname, navigate, setCurrentStep, session?.user?.email, session?.user?.id]);
+  }, [location.pathname, navigate, setCurrentStep, userEmail, userId]);
 
   return (
     <div className="min-h-screen bg-[var(--verami-color-neutral-light)]">
