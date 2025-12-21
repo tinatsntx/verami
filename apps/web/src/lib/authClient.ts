@@ -80,6 +80,7 @@ export const signIn = async (providerId: string, callbackUrl: string): Promise<v
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
+      "X-Auth-Return-Redirect": "1",
     },
     body,
     credentials: "include",
@@ -110,6 +111,7 @@ export const signOut = async (callbackUrl: string): Promise<void> => {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
+      "X-Auth-Return-Redirect": "1",
     },
     body,
     credentials: "include",
