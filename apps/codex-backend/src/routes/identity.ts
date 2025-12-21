@@ -41,7 +41,7 @@ const getAllowedCaptureOrigins = (): Set<string> => {
 
   const defaults = [
     'https://duet-concierge-web.onrender.com',
-    'https://verami-intake-web.onrender.com',
+    'https://verami-intake-web-node.onrender.com',
     'https://verami.app',
     'https://www.verami.app'
   ];

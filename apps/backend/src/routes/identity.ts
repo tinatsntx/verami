@@ -27,7 +27,6 @@ function pickSelfieCaptureBase(req: Request): string {
   const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
   const extraAllowed = [
     "https://duet-concierge-web.onrender.com",
-    "https://verami-intake-web.onrender.com",
     "https://verami-intake-web-node.onrender.com",
     "https://verami.app",
     "https://www.verami.app"

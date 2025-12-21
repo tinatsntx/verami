@@ -30,7 +30,6 @@ const EXTRA_ALLOWED_ORIGINS = [
   "https://verami.app",
   "https://www.verami.app",
   "https://verami-landing.onrender.com",
-  "https://verami-intake-web.onrender.com",
   "https://verami-intake-web-node.onrender.com",
 ];
 

@@ -10,7 +10,7 @@ const defaultOrigins = [
   'https://verami.app',
   'https://www.verami.app',
   'https://duet-concierge-web.onrender.com',
-  'https://verami-intake-web.onrender.com',
+  'https://verami-intake-web-node.onrender.com',
 ];
 
 const allowedOrigins = Array.from(new Set([...configuredOrigins, ...defaultOrigins]));

@@ -20,7 +20,7 @@ const detectProductionHostBase = (): string => {
   if (host === "verami.app" || host === "www.verami.app") {
     return DEFAULT_PROD_API;
   }
-  if (host.includes("duet-concierge-web.onrender.com") || host.includes("verami-intake-web.onrender.com")) {
+  if (host.includes("duet-concierge-web.onrender.com") || host.includes("verami-intake-web-node.onrender.com")) {
     return DEFAULT_PROD_API;
   }
   return "";
