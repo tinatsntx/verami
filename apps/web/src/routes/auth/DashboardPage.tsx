@@ -12,10 +12,10 @@ export function DashboardPage() {
   const [intakeStatus, setIntakeStatus] = useState<IntakeStatus | null>(null);
   const [intakeLoading, setIntakeLoading] = useState(false);
   const userId = session?.user?.id ?? null;
-  const userEmail = session?.user?.email ?? null;
+  const sessionEmail = session?.user?.email ?? null;
 
   useEffect(() => {
-    if (!userId && !userEmail) {
+    if (!userId && !sessionEmail) {
       return;
     }
     let active = true;
@@ -24,7 +24,7 @@ export function DashboardPage() {
       try {
         const status = await fetchIntakeStatus({
           userId,
-          email: userEmail,
+          email: sessionEmail,
         });
         if (active) {
           setIntakeStatus(status);
@@ -41,10 +41,10 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [userEmail, userId]);
+  }, [sessionEmail, userId]);
 
   const userName = useMemo(() => session?.user?.name ?? session?.user?.email ?? "Member", [session]);
-  const userEmail = useMemo(() => session?.user?.email ?? "No email on file", [session]);
+  const userEmail = useMemo(() => sessionEmail ?? "No email on file", [sessionEmail]);
   const avatarUrl = session?.user?.image ?? null;
 
   const handleSignOut = async () => {
@@ -63,8 +63,8 @@ export function DashboardPage() {
   };
 
   const handleRestart = () => {
-    clearLocalIntakeDraft(userId, userEmail);
-    clearLocalIntakeStatus(userId, userEmail);
+    clearLocalIntakeDraft(userId, sessionEmail);
+    clearLocalIntakeStatus(userId, sessionEmail);
     navigate("/intake/account");
   };
 
