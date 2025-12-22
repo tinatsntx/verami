@@ -7,11 +7,11 @@ export type IdentityStatusResponse = {
   selfieReviewReason?: string | null;
 };
 
-export async function startPhoneVerification(params: { userId: string; phoneNumber: string }) {
+export async function startPhoneVerification(params: { phoneNumber: string }) {
   return postJSON<{ ok: boolean; error?: string }>("/api/identity/phone/start", params);
 }
 
-export async function checkPhoneVerification(params: { userId: string; phoneNumber: string; code: string }) {
+export async function checkPhoneVerification(params: { phoneNumber: string; code: string }) {
   return postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", params);
 }
 

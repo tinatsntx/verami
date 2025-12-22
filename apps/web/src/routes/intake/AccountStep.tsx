@@ -7,7 +7,7 @@ import { useEmailVerifyToast } from "../../hooks/useEmailVerifyToast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
 import { useAuthSession } from "../../hooks/useAuthSession";
-import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
+import { ensureBackendToken, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { HttpError } from "../../api/http";
 import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
 import { intakeSteps } from "../../config/intakeSteps";
@@ -108,7 +108,6 @@ export function AccountStep() {
   const currentIndex = intakeSteps.findIndex((step) => step.id === "account");
   const next = intakeSteps[currentIndex + 1];
 
-  const sessionUserId = session?.user?.id ?? null;
   const oauthCallbackUrl = useMemo(
     () => `${location.pathname}${location.search}`,
     [location.pathname, location.search],
@@ -329,8 +328,8 @@ export function AccountStep() {
   }, [emailValue, showError, showInfo, startEmail]);
 
   const handleSendPhoneCode = useCallback(async () => {
-    const userId = sessionUserId;
-    if (!userId) {
+    const token = await ensureBackendToken();
+    if (!token) {
       showError("Please sign in again before verifying your phone.");
       return;
     }
@@ -344,7 +343,7 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
-      await startPhoneVerification({ userId, phoneNumber: normalizedPhone });
+      await startPhoneVerification({ phoneNumber: normalizedPhone });
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
@@ -370,10 +369,11 @@ export function AccountStep() {
     } finally {
       setSendingPhoneCode(false);
     }
-  }, [emailVerified, normalizedPhone, sessionUserId, showError, showInfo]);
+  }, [emailVerified, normalizedPhone, showError, showInfo]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
-    if (!sessionUserId) {
+    const token = await ensureBackendToken();
+    if (!token) {
       showError("Please sign in again before verifying your phone.");
       return;
     }
@@ -388,7 +388,6 @@ export function AccountStep() {
     try {
       setVerifyingPhoneCode(true);
       await checkPhoneVerification({
-        userId: sessionUserId,
         phoneNumber: normalizedPhone,
         code: phoneCode.trim(),
       });
@@ -404,7 +403,7 @@ export function AccountStep() {
     } finally {
       setVerifyingPhoneCode(false);
     }
-  }, [sessionUserId, normalizedPhone, phoneCode, refresh, showError, showSuccess]);
+  }, [normalizedPhone, phoneCode, refresh, showError, showSuccess]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -607,7 +606,7 @@ export function AccountStep() {
                     phoneVerified ||
                     phoneCooldownActive ||
                     !phoneValue ||
-                    sessionStatus !== "authenticated"
+                    !isAuthenticated
                   }
                   className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
                     phoneVerified
