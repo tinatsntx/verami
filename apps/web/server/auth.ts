@@ -22,7 +22,7 @@ if (appleClientId && appleClientSecret) {
 }
 
 const authSecret = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
-const backendJwtSecret = process.env.JWT_SECRET;
+const backendJwtSecret = process.env.JWT_SECRET ?? process.env.JWT_ACCESS_SECRET;
 
 const createBackendToken = (email?: string | null): string | null => {
   if (!backendJwtSecret) {
