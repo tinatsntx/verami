@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
@@ -11,6 +11,8 @@ export function LoginPage() {
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
+  const [emailValue, setEmailValue] = useState("");
+  const [emailStatus, setEmailStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const callbackUrl = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const raw = params.get("callbackUrl");
@@ -54,6 +56,17 @@ export function LoginPage() {
   }, []);
 
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
+  const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
+  const emailCallbackUrl = useMemo(() => {
+    if (callbackUrl.startsWith("/intake")) {
+      return callbackUrl;
+    }
+    return "/intake/account";
+  }, [callbackUrl]);
+  const sentFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("sent") === "1";
+  }, [location.search]);
 
   const handleProvider = async (providerId: string) => {
     setError(null);
@@ -65,6 +78,26 @@ export function LoginPage() {
       setError("We could not start sign in. Please try again.");
     } finally {
       setBusyProvider(null);
+    }
+  };
+
+  const handleEmailSignIn = async (event?: FormEvent) => {
+    event?.preventDefault();
+    setError(null);
+    const trimmed = emailValue.trim();
+    if (!trimmed || !/^\S+@\S+\.\S+$/.test(trimmed)) {
+      setEmailStatus("error");
+      setError("Enter a valid email to continue.");
+      return;
+    }
+    try {
+      setEmailStatus("sending");
+      await signIn("email", emailCallbackUrl, { email: trimmed, redirect: false });
+      setEmailStatus("sent");
+    } catch (err) {
+      console.error("Email sign in failed", err);
+      setEmailStatus("error");
+      setError("We could not send the link. Please try again.");
     }
   };
 
@@ -123,13 +156,44 @@ export function LoginPage() {
                 </button>
               )}
 
-              <button
-                type="button"
-                className={`${buttonBase} cursor-not-allowed border-brand-100 bg-brand-50 text-brand-300`}
-                disabled
-              >
-                Continue with Email
-              </button>
+              {emailEnabled ? (
+                <form className="space-y-3" onSubmit={handleEmailSignIn}>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    Continue with Email
+                  </label>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@verami.app"
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                      value={emailValue}
+                      onChange={(event) => setEmailValue(event.target.value)}
+                      disabled={emailStatus === "sending"}
+                    />
+                    <button
+                      type="submit"
+                      className={`${buttonBase} border-transparent bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60`}
+                      disabled={emailStatus === "sending"}
+                    >
+                      {emailStatus === "sending" ? "Sending..." : "Send magic link"}
+                    </button>
+                  </div>
+                  {(emailStatus === "sent" || sentFromQuery) && (
+                    <p className="text-sm text-brand-600">
+                      Check your inbox for the sign-in link. It expires in 15 minutes.
+                    </p>
+                  )}
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className={`${buttonBase} cursor-not-allowed border-brand-100 bg-brand-50 text-brand-300`}
+                  disabled
+                >
+                  Continue with Email
+                </button>
+              )}
 
               {error && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">

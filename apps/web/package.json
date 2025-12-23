@@ -23,6 +23,7 @@
     "@duet/shared": "file:../../packages/shared",
     "@headlessui/react": "^2.1.10",
     "@heroicons/react": "^2.1.5",
+    "@sendgrid/mail": "^8.1.6",
     "axios": "^1.7.7",
     "clsx": "^2.1.1",
     "core-js": "^3.45.1",

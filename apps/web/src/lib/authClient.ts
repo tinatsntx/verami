@@ -32,6 +32,11 @@ type SignOutResponse = {
   url?: string;
 };
 
+export type SignInOptions = {
+  email?: string;
+  redirect?: boolean;
+};
+
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
 
 const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> => {
@@ -106,13 +111,20 @@ export const ensureBackendToken = async (): Promise<string | null> => {
   }
 };
 
-export const signIn = async (providerId: string, callbackUrl: string): Promise<void> => {
+export const signIn = async (
+  providerId: string,
+  callbackUrl: string,
+  options?: SignInOptions,
+): Promise<string | void> => {
   const csrfToken = await getCsrfToken();
   const body = new URLSearchParams({
     csrfToken,
     callbackUrl,
     json: "true",
   });
+  if (options?.email) {
+    body.set("email", options.email);
+  }
 
   const response = await fetch(`/api/auth/signin/${providerId}`, {
     method: "POST",
@@ -130,6 +142,9 @@ export const signIn = async (providerId: string, callbackUrl: string): Promise<v
 
   const data = (await response.json()) as SignInResponse;
   if (data?.url) {
+    if (options?.redirect === false) {
+      return data.url;
+    }
     window.location.href = data.url;
     return;
   }
