@@ -69,7 +69,7 @@ export function LoginPage() {
   };
 
   const buttonBase =
-    "flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition";
+    "flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
   if (sessionLoading) {
     return (
@@ -82,16 +82,16 @@ export function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100">
+    <main className="min-h-screen bg-[var(--verami-color-neutral-light)]">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl items-stretch px-4 py-10 sm:px-8">
         <div className="grid w-full overflow-hidden rounded-3xl bg-white shadow-2xl lg:grid-cols-[1.1fr_0.9fr]">
           <section className="flex flex-col justify-between gap-10 bg-white p-8 sm:p-12">
             <div className="space-y-3">
-              <span className="inline-flex items-center rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-700">
+              <span className="inline-flex items-center rounded-full border border-brand-200 bg-brand-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
                 Verami
               </span>
               <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Log into your account</h1>
-              <p className="text-sm text-slate-500 sm:text-base">
+              <p className="text-sm text-slate-600 sm:text-base">
                 Continue with a trusted provider to access your concierge dashboard and intake flow.
               </p>
             </div>
@@ -99,11 +99,11 @@ export function LoginPage() {
             <div className="space-y-4">
               <button
                 type="button"
-                className={`${buttonBase} border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50`}
+                className={`${buttonBase} border-brand-200 bg-white text-slate-900 hover:border-brand-300 hover:bg-brand-50/40`}
                 onClick={() => void handleProvider("google")}
                 disabled={busyProvider !== null}
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
                   G
                 </span>
                 Continue with Google
@@ -125,7 +125,7 @@ export function LoginPage() {
 
               <button
                 type="button"
-                className={`${buttonBase} cursor-not-allowed border-slate-100 bg-slate-100 text-slate-400`}
+                className={`${buttonBase} cursor-not-allowed border-brand-100 bg-brand-50 text-brand-300`}
                 disabled
               >
                 Continue with Email
@@ -143,21 +143,21 @@ export function LoginPage() {
             </div>
           </section>
 
-          <section className="relative overflow-hidden bg-slate-950 px-8 py-12 text-white sm:px-12">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_#1f2937,_#0f172a_55%,_#020617_100%)]" />
-            <div className="absolute -left-20 top-10 h-48 w-48 rounded-full bg-indigo-500/30 blur-3xl" />
-            <div className="absolute bottom-0 right-0 h-64 w-64 rounded-full bg-rose-400/20 blur-[120px]" />
+          <section className="relative overflow-hidden bg-brand-900 px-8 py-12 text-white sm:px-12">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_#4f46e5,_#1e1b4b_55%,_#0b1020_100%)]" />
+            <div className="absolute -left-20 top-10 h-48 w-48 rounded-full bg-brand-500/30 blur-3xl" />
+            <div className="absolute bottom-0 right-0 h-64 w-64 rounded-full bg-accent-500/20 blur-[120px]" />
             <div className="relative flex h-full flex-col justify-between gap-6">
               <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-300">Members</p>
-                <h2 className="text-2xl font-semibold leading-tight sm:text-3xl">
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-brand-200">Members</p>
+                <h2 className="text-2xl font-semibold leading-tight text-white sm:text-3xl">
                   Make every introduction feel intentional.
                 </h2>
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-brand-100">
                   Verami pairs you with a concierge and a tailored journey. Sign in to pick up right where you left off.
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-xs text-slate-200">
+              <div className="rounded-2xl border border-white/10 bg-white/10 p-4 text-xs text-white/80">
                 Secure OAuth sessions. Your account details never leave the Verami platform.
               </div>
             </div>
