@@ -14,7 +14,7 @@
     "dev:web": "npm run dev --workspace apps/web",
     "dev:mobile": "npm run start --workspace apps/mobile",
     "build": "npm run build:packages && npm run build:apps",
-    "build:packages": "npm run build --workspaces --if-present",
+    "build:packages": "npm run build --if-present --workspace packages/anti-abuse --workspace packages/api --workspace packages/config --workspace packages/conversational-profiler --workspace packages/idv --workspace packages/reciprocal-matcher --workspace packages/rtc --workspace packages/shared --workspace packages/trait-engine",
     "build:apps": "npm run build --workspace apps/backend && npm run build --workspace apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . --ext .ts,.tsx --max-warnings=0",
