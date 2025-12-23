@@ -1,3 +1,5 @@
+import { clearBackendToken, getSession } from "../lib/authClient";
+
 // Default production API host (canonical)
 const DEFAULT_PROD_API = "https://api.verami.app";
 
@@ -195,6 +197,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   };
 
   let response = await execute(false);
+
+  if (response.status === 401 && readBackendToken()) {
+    clearBackendToken();
+    try {
+      await getSession();
+    } catch {
+      // ignore refresh failures
+    }
+    response = await execute(false);
+  }
 
   if (response.status === 403 && shouldAttachCsrf(method)) {
     csrfCache = null;

@@ -61,6 +61,10 @@ export const getBackendToken = (): string | null => {
   return window.sessionStorage.getItem(BACKEND_TOKEN_STORAGE_KEY);
 };
 
+export const clearBackendToken = (): void => {
+  setBackendToken(null);
+};
+
 export const getCsrfToken = async (): Promise<string> => {
   const data = await fetchJson<CsrfResponse>("/api/auth/csrf");
   if (!data?.csrfToken) {
