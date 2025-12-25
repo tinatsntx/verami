@@ -18,9 +18,15 @@ const providers: ExpressAuthConfig["providers"] = [
 const sendgridApiKey = process.env.SENDGRID_API_KEY;
 const mailFromName = process.env.MAIL_FROM_NAME ?? "Verami";
 const mailFromEmail =
-  process.env.MAIL_FROM_EMAIL ?? process.env.MAIL_FROM ?? process.env.SENDGRID_SINGLE_SENDER ?? null;
+  process.env.MAIL_FROM_EMAIL ??
+  process.env.EMAIL_FROM ??
+  process.env.MAIL_FROM ??
+  process.env.SENDGRID_FROM ??
+  process.env.SENDGRID_SINGLE_SENDER ??
+  null;
 const mailFrom =
   mailFromEmail ? (mailFromName ? `${mailFromName} <${mailFromEmail}>` : mailFromEmail) : null;
+const emailServerUrl = process.env.EMAIL_SERVER_URL ?? process.env.SMTP_URL ?? process.env.SENDGRID_SMTP_URL ?? null;
 const emailServerHost = process.env.EMAIL_SERVER_HOST ?? process.env.SENDGRID_SMTP_HOST ?? "smtp.sendgrid.net";
 const emailServerPort = Number.parseInt(
   process.env.EMAIL_SERVER_PORT ?? process.env.SENDGRID_SMTP_PORT ?? "587",
@@ -30,16 +36,16 @@ const emailServerUser = process.env.EMAIL_SERVER_USER ?? process.env.SENDGRID_SM
 const emailServerPass =
   process.env.EMAIL_SERVER_PASSWORD ?? process.env.SENDGRID_SMTP_PASSWORD ?? sendgridApiKey ?? null;
 
-if (emailServerPass && mailFrom) {
+if (mailFrom && (emailServerUrl || emailServerPass)) {
   providers.push(
     Email({
       from: mailFrom,
-      server: {
+      server: emailServerUrl ?? {
         host: emailServerHost,
         port: emailServerPort,
         auth: {
           user: emailServerUser,
-          pass: emailServerPass,
+          pass: emailServerPass ?? "",
         },
       },
     }),
