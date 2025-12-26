@@ -25,9 +25,9 @@ const mailFromEmail =
   process.env.MAIL_FROM ??
   process.env.SENDGRID_FROM ??
   process.env.SENDGRID_SINGLE_SENDER ??
-  null;
+  undefined;
 const mailFrom =
-  mailFromEmail ? (mailFromName ? `${mailFromName} <${mailFromEmail}>` : mailFromEmail) : null;
+  mailFromEmail ? (mailFromName ? `${mailFromName} <${mailFromEmail}>` : mailFromEmail) : undefined;
 const emailServerUrl = process.env.EMAIL_SERVER_URL ?? process.env.SMTP_URL ?? process.env.SENDGRID_SMTP_URL ?? null;
 const emailServerHost = process.env.EMAIL_SERVER_HOST ?? process.env.SENDGRID_SMTP_HOST ?? "smtp.sendgrid.net";
 const emailServerPort = Number.parseInt(
