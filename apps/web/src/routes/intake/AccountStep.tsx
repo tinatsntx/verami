@@ -337,13 +337,21 @@ export function AccountStep() {
       showError("Verify your email before sending a code.");
       return;
     }
+    if (!emailValue) {
+      showError("Enter your email before sending a code.");
+      return;
+    }
     if (!normalizedPhone) {
       showError("Enter your phone number before sending a code.");
       return;
     }
     try {
       setSendingPhoneCode(true);
-      await startPhoneVerification({ phoneNumber: normalizedPhone });
+      await startPhoneVerification({
+        phoneNumber: normalizedPhone,
+        email: emailValue,
+        country: phoneCountry,
+      });
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
@@ -369,7 +377,7 @@ export function AccountStep() {
     } finally {
       setSendingPhoneCode(false);
     }
-  }, [emailVerified, normalizedPhone, showError, showInfo]);
+  }, [emailValue, emailVerified, normalizedPhone, phoneCountry, showError, showInfo]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
     const token = await ensureBackendToken();
@@ -381,6 +389,10 @@ export function AccountStep() {
       showError("Enter your phone number before confirming the code.");
       return;
     }
+    if (!emailValue) {
+      showError("Enter your email before confirming the code.");
+      return;
+    }
     if (phoneCode.trim().length < 4) {
       showError("Enter the code we sent you.");
       return;
@@ -390,6 +402,8 @@ export function AccountStep() {
       await checkPhoneVerification({
         phoneNumber: normalizedPhone,
         code: phoneCode.trim(),
+        email: emailValue,
+        country: phoneCountry,
       });
       await refresh();
       showSuccess("Phone verified!");
@@ -403,7 +417,7 @@ export function AccountStep() {
     } finally {
       setVerifyingPhoneCode(false);
     }
-  }, [normalizedPhone, phoneCode, refresh, showError, showSuccess]);
+  }, [emailValue, normalizedPhone, phoneCode, phoneCountry, refresh, showError, showSuccess]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

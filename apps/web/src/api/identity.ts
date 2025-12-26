@@ -1,4 +1,4 @@
-import { getJSON, postFormData, postJSON } from "./http";
+import { HttpError, getJSON, postFormData, postJSON } from "./http";
 
 export type IdentityStatusResponse = {
   phoneVerified: boolean;
@@ -7,12 +7,56 @@ export type IdentityStatusResponse = {
   selfieReviewReason?: string | null;
 };
 
-export async function startPhoneVerification(params: { phoneNumber: string }) {
-  return postJSON<{ ok: boolean; error?: string }>("/api/identity/phone/start", params);
+type StartPhoneParams = {
+  phoneNumber: string;
+  email: string;
+  country?: string;
+};
+
+type CheckPhoneParams = {
+  phoneNumber: string;
+  code: string;
+  email: string;
+  country?: string;
+};
+
+export async function startPhoneVerification(params: StartPhoneParams) {
+  try {
+    return await postJSON<{ ok: boolean; error?: string }>("/api/identity/phone/start", {
+      phoneNumber: params.phoneNumber,
+    });
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 401) {
+      return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", {
+        email: params.email,
+        phone: params.phoneNumber,
+        country: params.country,
+      });
+    }
+    throw error;
+  }
 }
 
-export async function checkPhoneVerification(params: { phoneNumber: string; code: string }) {
-  return postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", params);
+export async function checkPhoneVerification(params: CheckPhoneParams) {
+  try {
+    return await postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", {
+      phoneNumber: params.phoneNumber,
+      code: params.code,
+    });
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 401) {
+      return postJSON<{ ok: boolean; result?: { status?: string } }>(
+        "/v1/verification/phone/check",
+        {
+          email: params.email,
+          phone: params.phoneNumber,
+          code: params.code,
+          country: params.country,
+        },
+      );
+    }
+    throw error;
+  }
 }
 
 export async function fetchIdentityStatus(userId: string): Promise<IdentityStatusResponse> {
