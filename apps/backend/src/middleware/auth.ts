@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
-import { getEnv, getOptionalEnv } from "../shared/env.js";
+import { getOptionalEnv } from "../shared/env.js";
 import { prisma } from "../db/prisma";
 
 export type AuthUser = {
@@ -62,7 +62,15 @@ const resolveUserId = async (subject: string, emailClaim?: string | null): Promi
 };
 
 export function authMiddleware() {
-  const secret = getEnv("JWT_SECRET");
+  const primarySecret = getOptionalEnv("JWT_SECRET");
+  const fallbackSecret = process.env.JWT_ACCESS_SECRET;
+  const secrets = [primarySecret, fallbackSecret].filter(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+
+  if (!secrets.length) {
+    throw new Error("Missing required environment variable: JWT_SECRET or JWT_ACCESS_SECRET");
+  }
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
@@ -83,8 +91,21 @@ export function authMiddleware() {
       return;
     }
 
+    let payload: jwt.JwtPayload | string | null = null;
+    let lastError: unknown = null;
+    for (const secret of secrets) {
+      try {
+        payload = jwt.verify(bearerToken, secret) as jwt.JwtPayload | string;
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
     try {
-      const payload = jwt.verify(bearerToken, secret) as jwt.JwtPayload | string;
+      if (!payload) {
+        throw lastError ?? new Error("token_verification_failed");
+      }
       const subject = typeof payload === "string" ? null : payload.sub;
       if (!subject || typeof subject !== "string") {
         res.status(401).json({ ok: false, error: "unauthorized" });
