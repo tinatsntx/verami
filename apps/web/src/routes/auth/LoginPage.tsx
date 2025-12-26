@@ -23,25 +23,22 @@ export function LoginPage() {
   }, [location.search]);
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
   const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
-  const emailCallbackUrl = useMemo(() => {
-    if (callbackUrl.startsWith("/intake")) {
-      return callbackUrl;
-    }
-    return "/intake/account";
-  }, [callbackUrl]);
+  const emailCallbackUrl = useMemo(() => "/dashboard", []);
   const sentFromQuery = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return params.get("sent") === "1";
   }, [location.search]);
+  const isEmailFlow = emailEnabled && (emailStatus === "sent" || sentFromQuery);
+  const redirectTarget = isEmailFlow ? "/dashboard" : callbackUrl;
 
   useEffect(() => {
     if (sessionLoading) {
       return;
     }
     if (session?.user) {
-      navigate(callbackUrl, { replace: true });
+      navigate(redirectTarget, { replace: true });
     }
-  }, [callbackUrl, navigate, session, sessionLoading]);
+  }, [navigate, redirectTarget, session, sessionLoading]);
 
   useEffect(() => {
     let active = true;
@@ -87,7 +84,7 @@ export function LoginPage() {
         return;
       }
       if (next?.user) {
-        navigate(callbackUrl, { replace: true });
+        navigate(redirectTarget, { replace: true });
         return;
       }
       if (attempts < maxAttempts) {
@@ -103,7 +100,7 @@ export function LoginPage() {
         window.clearTimeout(timeoutId);
       }
     };
-  }, [callbackUrl, emailEnabled, emailStatus, navigate, refreshSession, sentFromQuery]);
+  }, [emailEnabled, emailStatus, navigate, redirectTarget, refreshSession, sentFromQuery]);
 
   const handleProvider = async (providerId: string) => {
     setError(null);
