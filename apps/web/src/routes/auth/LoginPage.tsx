@@ -7,7 +7,7 @@ import { useAuthSession } from "../../hooks/useAuthSession";
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session, loading: sessionLoading } = useAuthSession();
+  const { session, loading: sessionLoading, refreshSession } = useAuthSession();
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
@@ -54,6 +54,44 @@ export function LoginPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!emailEnabled) {
+      return;
+    }
+    if (!sentFromQuery && emailStatus !== "sent") {
+      return;
+    }
+
+    let cancelled = false;
+    let attempts = 0;
+    const maxAttempts = 40;
+    let timeoutId: number | null = null;
+
+    const poll = async () => {
+      attempts += 1;
+      const next = await refreshSession();
+      if (cancelled) {
+        return;
+      }
+      if (next?.user) {
+        navigate(callbackUrl, { replace: true });
+        return;
+      }
+      if (attempts < maxAttempts) {
+        timeoutId = window.setTimeout(poll, 3000);
+      }
+    };
+
+    timeoutId = window.setTimeout(poll, 1500);
+
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [callbackUrl, emailEnabled, emailStatus, navigate, refreshSession, sentFromQuery]);
 
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
   const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
