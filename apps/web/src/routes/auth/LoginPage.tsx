@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { useAuthSession } from "../../hooks/useAuthSession";
@@ -203,7 +203,15 @@ export function LoginPage() {
             </div>
 
             <div className="text-xs text-slate-400">
-              By continuing you agree to Verami&apos;s terms and privacy policy.
+              By continuing you agree to Verami&apos;s{" "}
+              <Link className="text-brand-600 hover:underline" to="/terms">
+                terms
+              </Link>{" "}
+              and{" "}
+              <Link className="text-brand-600 hover:underline" to="/privacy">
+                privacy policy
+              </Link>
+              .
             </div>
           </section>
 
