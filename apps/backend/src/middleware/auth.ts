@@ -64,12 +64,16 @@ const resolveUserId = async (subject: string, emailClaim?: string | null): Promi
 export function authMiddleware() {
   const primarySecret = getOptionalEnv("JWT_SECRET");
   const fallbackSecret = process.env.JWT_ACCESS_SECRET;
-  const secrets = [primarySecret, fallbackSecret].filter(
+  let secrets = [primarySecret, fallbackSecret].filter(
     (value): value is string => typeof value === "string" && value.trim().length > 0,
   );
 
   if (!secrets.length) {
-    throw new Error("Missing required environment variable: JWT_SECRET or JWT_ACCESS_SECRET");
+    if (process.env.NODE_ENV === "test") {
+      secrets = ["test-jwt-secret"];
+    } else {
+      throw new Error("Missing required environment variable: JWT_SECRET or JWT_ACCESS_SECRET");
+    }
   }
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
