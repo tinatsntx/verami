@@ -21,6 +21,18 @@ export function LoginPage() {
     }
     return raw.startsWith("/") ? raw : "/dashboard";
   }, [location.search]);
+  const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
+  const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
+  const emailCallbackUrl = useMemo(() => {
+    if (callbackUrl.startsWith("/intake")) {
+      return callbackUrl;
+    }
+    return "/intake/account";
+  }, [callbackUrl]);
+  const sentFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get("sent") === "1";
+  }, [location.search]);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -92,19 +104,6 @@ export function LoginPage() {
       }
     };
   }, [callbackUrl, emailEnabled, emailStatus, navigate, refreshSession, sentFromQuery]);
-
-  const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
-  const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
-  const emailCallbackUrl = useMemo(() => {
-    if (callbackUrl.startsWith("/intake")) {
-      return callbackUrl;
-    }
-    return "/intake/account";
-  }, [callbackUrl]);
-  const sentFromQuery = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get("sent") === "1";
-  }, [location.search]);
 
   const handleProvider = async (providerId: string) => {
     setError(null);
