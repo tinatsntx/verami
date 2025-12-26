@@ -4,6 +4,8 @@ import Google from "@auth/core/providers/google";
 import type { ExpressAuthConfig } from "@auth/express";
 import jwt from "jsonwebtoken";
 
+import { createMemoryAdapter } from "./memoryAdapter.js";
+
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
@@ -36,7 +38,10 @@ const emailServerUser = process.env.EMAIL_SERVER_USER ?? process.env.SENDGRID_SM
 const emailServerPass =
   process.env.EMAIL_SERVER_PASSWORD ?? process.env.SENDGRID_SMTP_PASSWORD ?? sendgridApiKey ?? null;
 
-if (mailFrom && (emailServerUrl || emailServerPass)) {
+const emailEnabled = Boolean(mailFrom && (emailServerUrl || emailServerPass));
+const adapter = emailEnabled ? createMemoryAdapter() : undefined;
+
+if (emailEnabled) {
   providers.push(
     Email({
       from: mailFrom,
@@ -76,6 +81,7 @@ const createBackendToken = (email?: string | null): string | null => {
 export const authConfig: ExpressAuthConfig = {
   providers,
   secret: authSecret,
+  adapter,
   session: { strategy: "jwt" },
   pages: { signIn: "/login", verifyRequest: "/login?sent=1" },
   useSecureCookies: process.env.NODE_ENV === "production",
