@@ -140,4 +140,124 @@ router.post(
   }
 );
 
+const selfieNotesSchema = z.object({
+  notes: z.string().min(1).max(2000).optional()
+});
+
+const selfieRejectSchema = z.object({
+  reason: z.string().min(1).max(2000).optional()
+});
+
+router.get(
+  '/admin/selfies/pending',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (_req, res, next) => {
+    try {
+      const pending = await prisma.user.findMany({
+        where: { selfieStatus: 'PENDING' },
+        select: {
+          id: true,
+          email: true,
+          selfieStatus: true,
+          selfieReviewReason: true,
+          selfieUploadedAt: true
+        },
+        orderBy: { selfieUploadedAt: 'desc' }
+      });
+
+      res.json({ ok: true, items: pending });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
+  '/admin/selfies/:userId',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const userId = req.params.userId;
+      const session = await prisma.selfieVerificationSession.findFirst({
+        where: {
+          userId,
+          status: 'COMPLETED',
+          selfieData: { not: null }
+        },
+        orderBy: { completedAt: 'desc' }
+      });
+
+      if (!session || !session.selfieData) {
+        res.status(404).json({ ok: false, error: 'selfie_not_found' });
+        return;
+      }
+
+      res.setHeader('Content-Type', session.selfieMimeType ?? 'image/jpeg');
+      res.send(session.selfieData);
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  '/admin/selfies/:userId/approve',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const userId = req.params.userId;
+      const { notes } = selfieNotesSchema.parse(req.body ?? {});
+
+      const user = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          selfieStatus: 'APPROVED',
+          selfieReviewReason: notes ?? 'manual_approved'
+        }
+      });
+
+      res.json({
+        user: serializeUser(user),
+        nextStep: computeNextStep(user.state)
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  '/admin/selfies/:userId/reject',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const userId = req.params.userId;
+      const { reason } = selfieRejectSchema.parse(req.body ?? {});
+
+      const user = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          selfieStatus: 'REJECTED',
+          selfieReviewReason: reason ?? 'manual_rejected'
+        }
+      });
+
+      res.json({
+        user: serializeUser(user),
+        nextStep: computeNextStep(user.state)
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export default router;

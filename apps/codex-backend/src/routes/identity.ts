@@ -8,6 +8,7 @@ import { prisma } from '../lib/prisma';
 import { smsProvider } from '../lib/sms';
 import { logger } from '../lib/logger';
 import { authenticate, requireAuth } from '../middleware/auth';
+import { enqueueSelfieAutoReview } from '../services/selfieAutoReview';
 
 const router = Router();
 
@@ -260,6 +261,13 @@ router.post('/selfie/upload', (req, res) => {
           }
         })
       ]);
+
+      if (process.env.AUTO_VERIFY_SELFIES === '1') {
+        enqueueSelfieAutoReview({
+          userId: session.userId,
+          token
+        });
+      }
 
       res.json({ ok: true, status: 'pending' });
     } catch (error) {
