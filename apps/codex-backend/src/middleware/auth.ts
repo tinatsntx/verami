@@ -17,6 +17,77 @@ const extractToken = (req: Request) => {
   return undefined;
 };
 
+const isEmail = (value?: string | null): value is string => {
+  if (!value) return false;
+  return /^\S+@\S+\.\S+$/.test(value);
+};
+
+const normalizeEmail = (value?: string | null) => {
+  if (!isEmail(value)) return null;
+  return value.trim().toLowerCase();
+};
+
+const resolveUser = async (payload: { sub: string; email?: string | null }) => {
+  const userById = await prisma.user.findUnique({
+    where: { id: payload.sub }
+  });
+  if (userById) {
+    return userById;
+  }
+
+  const email = normalizeEmail(payload.email ?? payload.sub);
+  if (!email) {
+    return null;
+  }
+
+  const existing = await prisma.user.findUnique({
+    where: { email }
+  });
+
+  const now = new Date();
+
+  if (existing) {
+    if (existing.state === 'SUSPENDED') {
+      return existing;
+    }
+
+    if (!existing.emailVerifiedAt || existing.state === 'UNVERIFIED') {
+      const nextState = existing.state === 'UNVERIFIED' ? 'VERIFIED_ONBOARDING' : existing.state;
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          emailVerifiedAt: existing.emailVerifiedAt ?? now,
+          state: nextState
+        }
+      });
+    }
+
+    await prisma.profile.upsert({
+      where: { userId: existing.id },
+      update: {},
+      create: { userId: existing.id }
+    });
+
+    return existing;
+  }
+
+  const created = await prisma.user.create({
+    data: {
+      email,
+      emailVerifiedAt: now,
+      state: 'VERIFIED_ONBOARDING'
+    }
+  });
+
+  await prisma.profile.upsert({
+    where: { userId: created.id },
+    update: {},
+    create: { userId: created.id }
+  });
+
+  return created;
+};
+
 export const authenticate = async (req: Request, _res: Response, next: NextFunction) => {
   try {
     const token = extractToken(req);
@@ -24,8 +95,9 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
       return next();
     }
     const payload = verifyAccessToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub }
+    const user = await resolveUser({
+      sub: payload.sub,
+      email: (payload as { email?: string | null }).email ?? null
     });
     if (!user || user.state === 'SUSPENDED') {
       return next(createError(401, 'Unauthorized'));
