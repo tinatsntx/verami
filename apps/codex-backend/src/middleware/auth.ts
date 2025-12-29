@@ -27,6 +27,21 @@ const normalizeEmail = (value?: string | null) => {
   return value.trim().toLowerCase();
 };
 
+const parseAdminEmails = (value: string | undefined): Set<string> => {
+  if (!value) return new Set();
+  return new Set(
+    value
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0)
+  );
+};
+
+const adminEmailSet = new Set<string>([
+  ...parseAdminEmails(process.env.ADMIN_EMAILS),
+  ...parseAdminEmails(process.env.ADMIN_EMAIL)
+]);
+
 const resolveUser = async (payload: { sub: string; email?: string | null }) => {
   const userById = await prisma.user.findUnique({
     where: { id: payload.sub }
@@ -95,12 +110,22 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
       return next();
     }
     const payload = verifyAccessToken(token);
-    const user = await resolveUser({
+    let user = await resolveUser({
       sub: payload.sub,
       email: (payload as { email?: string | null }).email ?? null
     });
     if (!user || user.state === 'SUSPENDED') {
       return next(createError(401, 'Unauthorized'));
+    }
+    const normalizedEmail =
+      normalizeEmail(user.email) ??
+      normalizeEmail((payload as { email?: string | null }).email ?? null) ??
+      normalizeEmail(payload.sub);
+    if (normalizedEmail && adminEmailSet.has(normalizedEmail) && user.role !== 'ADMIN') {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { role: 'ADMIN' }
+      });
     }
     req.user = user;
     return next();
