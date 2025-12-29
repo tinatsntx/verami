@@ -32,6 +32,21 @@ const normalizeEmail = (value: string | null | undefined): string | null => {
   return value.trim().toLowerCase();
 };
 
+const parseAdminEmails = (value: string | undefined): Set<string> => {
+  if (!value) return new Set();
+  return new Set(
+    value
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+  );
+};
+
+const adminEmailSet = new Set<string>([
+  ...parseAdminEmails(process.env.ADMIN_EMAILS),
+  ...parseAdminEmails(process.env.ADMIN_EMAIL),
+]);
+
 const resolveUserId = async (subject: string, emailClaim?: string | null): Promise<string> => {
   if (UUID_PATTERN.test(subject)) {
     return subject;
@@ -118,7 +133,12 @@ export function authMiddleware() {
       const roles = typeof payload === "string" ? [] : (payload.roles as string[] | undefined);
       const emailClaim = typeof payload === "string" ? null : (payload.email as string | undefined);
       const userId = await resolveUserId(subject, emailClaim);
-      req.user = { id: userId, roles };
+      const normalizedEmail = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
+      let resolvedRoles = roles ?? [];
+      if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
+        resolvedRoles = Array.from(new Set([...resolvedRoles, "admin"]));
+      }
+      req.user = { id: userId, roles: resolvedRoles };
       next();
     } catch (error: any) {
       console.warn("[auth] token verification failed", error?.message || error);
