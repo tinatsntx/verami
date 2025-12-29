@@ -61,7 +61,7 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
 
 export async function fetchIdentityStatus(userId: string): Promise<IdentityStatusResponse> {
   const encoded = encodeURIComponent(userId);
-  return getJSON<IdentityStatusResponse>(`/api/identity/status?userId=${encoded}`);
+  return getJSON<IdentityStatusResponse>(`/api/identity/status?userId=${encoded}`, { cache: "no-store" });
 }
 
 export type SelfieSessionResponse = {
@@ -75,7 +75,7 @@ export async function createSelfieSession(userId: string): Promise<SelfieSession
 }
 
 export async function getSelfieSessionStatus(token: string): Promise<{ ok: boolean }> {
-  return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`);
+  return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`, { cache: "no-store" });
 }
 
 export async function uploadSelfie(payload: { token: string; file: File }): Promise<{ ok: boolean; status: string }> {

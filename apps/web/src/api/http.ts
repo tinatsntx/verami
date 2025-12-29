@@ -234,8 +234,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
-export function getJSON<T>(path: string): Promise<T> {
-  return request<T>(path);
+export function getJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init);
 }
 
 export function postJSON<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {

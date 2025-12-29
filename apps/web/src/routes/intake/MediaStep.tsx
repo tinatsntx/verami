@@ -226,7 +226,7 @@ export function MediaStep() {
           </p>
         )}
         {selfieStatus === "approved" ? (
-          <p className="text-sm text-emerald-700">Thanks! Your selfie is approved—you’re ready for concierge invitations.</p>
+          <p className="text-sm text-emerald-700">Thanks! Your selfie is approved - you're ready for concierge invitations.</p>
         ) : (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-3">
