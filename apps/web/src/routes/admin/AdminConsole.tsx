@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { API, HttpError, getJSON, postJSON } from "../../api/http";
+
 type Verification = {
   id: string;
   userId: string | null;
@@ -44,17 +46,44 @@ type PendingSelfie = {
 
 type LoadState = "idle" | "loading" | "error";
 
-async function jsonFetch<T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> {
-  const res = await fetch(input, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    ...init,
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
+type AdminBase = "/api/admin" | "/admin";
+
+const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
+
+async function requestAdmin<T>(
+  path: string,
+  options: { method?: "GET" | "POST"; body?: unknown } = {},
+  preferredBase?: AdminBase | null,
+): Promise<{ data: T; base: AdminBase }> {
+  const bases = preferredBase ? [preferredBase] : ADMIN_BASES;
+  let lastError: unknown;
+
+  for (const base of bases) {
+    try {
+      if (options.method === "POST") {
+        const data = await postJSON<T>(`${base}${path}`, options.body ?? {});
+        return { data, base };
+      }
+      const data = await getJSON<T>(`${base}${path}`);
+      return { data, base };
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.response.status === 404 && !preferredBase) {
+          lastError = error;
+          continue;
+        }
+        if ((error.response.status === 401 || error.response.status === 403) && !preferredBase) {
+          throw Object.assign(error, { adminBase: base });
+        }
+      }
+      lastError = error;
+      if (preferredBase) {
+        break;
+      }
+    }
   }
-  return (await res.json()) as T;
+
+  throw lastError ?? new Error("Admin API not available");
 }
 
 const Card: React.FC<{ title: string; children: React.ReactNode; description?: string }> = ({
@@ -73,6 +102,7 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 
 export const AdminConsole: React.FC = () => {
   const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies">("verifications");
+  const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
   const [verifications, setVerifications] = useState<Verification[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
@@ -86,68 +116,125 @@ export const AdminConsole: React.FC = () => {
     setState("loading");
     setError(null);
     try {
-      const [v, d, f, s] = await Promise.all([
-        jsonFetch<{ items: Verification[] }>("/api/admin/verifications"),
-        jsonFetch<{ items: Dispute[] }>("/api/admin/disputes"),
-        jsonFetch<{ items: AiFlag[] }>("/api/admin/ai-flags"),
-        jsonFetch<{ items: PendingSelfie[] }>("/api/admin/selfies/pending"),
+      const selfieResponse = await requestAdmin<{ items: PendingSelfie[] }>("/selfies/pending", {}, adminBase);
+      setSelfies(selfieResponse.data.items);
+      if (!adminBase) {
+        setAdminBase(selfieResponse.base);
+      }
+
+      const resolveOptional = async <T,>(path: string, fallback: T) => {
+        try {
+          const response = await requestAdmin<T>(path, {}, adminBase ?? selfieResponse.base);
+          return response.data;
+        } catch (error) {
+          if (error instanceof HttpError && error.response.status === 404) {
+            return fallback;
+          }
+          throw error;
+        }
+      };
+
+      const [v, d, f] = await Promise.all([
+        resolveOptional<{ items: Verification[] }>("/verifications", { items: [] }),
+        resolveOptional<{ items: Dispute[] }>("/disputes", { items: [] }),
+        resolveOptional<{ items: AiFlag[] }>("/ai-flags", { items: [] }),
       ]);
+
       setVerifications(v.items);
       setDisputes(d.items);
       setFlags(f.items);
-      setSelfies(s.items);
       setState("idle");
     } catch (err) {
       console.error(err);
-      setError((err as Error).message);
+      if (!adminBase && err && typeof err === "object" && "adminBase" in err) {
+        const base = (err as { adminBase?: AdminBase }).adminBase;
+        if (base) {
+          setAdminBase(base);
+        }
+      }
+      if (err instanceof HttpError) {
+        if (err.response.status === 401) {
+          setError("Admin access required. Sign in with an admin account.");
+        } else if (err.response.status === 403) {
+          setError("Admin permissions required for this account.");
+        } else if (err.response.status === 404) {
+          setError("Admin API not available for this environment.");
+        } else {
+          setError(`Admin request failed (${err.response.status}).`);
+        }
+      } else {
+        setError((err as Error).message);
+      }
       setState("error");
     }
-  }, []);
+  }, [adminBase]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const approve = useCallback(async (id: string) => {
-    await jsonFetch(`/api/admin/verifications/${id}/approve`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/verifications/${id}/approve`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const deny = useCallback(async (id: string) => {
-    await jsonFetch(`/api/admin/verifications/${id}/deny`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/verifications/${id}/deny`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const updateDisputeState = useCallback(
     async (id: string, state: string) => {
-      await jsonFetch(`/api/admin/disputes/${id}/update`, {
-        method: "POST",
-        body: JSON.stringify({ state }),
-      });
+      const response = await requestAdmin(
+        `/disputes/${id}/update`,
+        { method: "POST", body: { state } },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
       await load();
     },
-    [load],
+    [adminBase, load],
   );
 
   const dismissFlag = useCallback(async (id: string) => {
-    await jsonFetch(`/api/admin/ai-flags/${id}/dismiss`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/ai-flags/${id}/dismiss`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const escalateFlag = useCallback(async (id: string) => {
-    await jsonFetch(`/api/admin/ai-flags/${id}/escalate`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/ai-flags/${id}/escalate`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const approveSelfie = useCallback(async (userId: string) => {
-    await jsonFetch(`/api/admin/selfies/${userId}/approve`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/selfies/${userId}/approve`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const rejectSelfie = useCallback(async (userId: string) => {
-    await jsonFetch(`/api/admin/selfies/${userId}/reject`, { method: "POST", body: "{}" });
+    const response = await requestAdmin(`/selfies/${userId}/reject`, { method: "POST" }, adminBase);
+    if (!adminBase) {
+      setAdminBase(response.base);
+    }
     await load();
-  }, [load]);
+  }, [adminBase, load]);
 
   const renderVerifications = useMemo(
     () => (
@@ -271,7 +358,7 @@ export const AdminConsole: React.FC = () => {
               <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "—"}</span>
               <span>
                 <img
-                  src={`/api/admin/selfies/${u.id}`}
+                  src={`${API}${(adminBase ?? "/api/admin")}/selfies/${u.id}`}
                   alt="User selfie"
                   className="admin-selfie-img"
                   loading="lazy"
@@ -291,7 +378,7 @@ export const AdminConsole: React.FC = () => {
         </div>
       </Card>
     ),
-    [approveSelfie, rejectSelfie, selfies],
+    [adminBase, approveSelfie, rejectSelfie, selfies],
   );
 
   const styles = `
