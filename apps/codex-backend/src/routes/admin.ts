@@ -175,6 +175,36 @@ router.get(
 );
 
 router.get(
+  '/admin/selfies/recent',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? Number(req.query.limit) : NaN;
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 25;
+
+      const reviewed = await prisma.user.findMany({
+        where: { selfieStatus: { in: ['APPROVED', 'REJECTED'] } },
+        select: {
+          id: true,
+          email: true,
+          selfieStatus: true,
+          selfieReviewReason: true,
+          selfieUploadedAt: true
+        },
+        orderBy: { selfieUploadedAt: 'desc' },
+        take: limit
+      });
+
+      res.json({ ok: true, items: reviewed });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.get(
   '/admin/selfies/:userId',
   authenticate,
   requireAuth,

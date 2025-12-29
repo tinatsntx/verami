@@ -109,6 +109,7 @@ export const AdminConsole: React.FC = () => {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [flags, setFlags] = useState<AiFlag[]>([]);
   const [selfies, setSelfies] = useState<PendingSelfie[]>([]);
+  const [selfieScope, setSelfieScope] = useState<"pending" | "reviewed">("pending");
   const [selfiePreviews, setSelfiePreviews] = useState<Record<string, string>>({});
   const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
   const selfiePreviewRef = useRef<Record<string, string>>({});
@@ -120,15 +121,34 @@ export const AdminConsole: React.FC = () => {
     setState("loading");
     setError(null);
     try {
-      const selfieResponse = await requestAdmin<{ items: PendingSelfie[] }>("/selfies/pending", {}, adminBase);
-      setSelfies(selfieResponse.data.items);
+      const baseResponse = await requestAdmin<{ items: PendingSelfie[] }>("/selfies/pending", {}, adminBase);
+      const activeBase = adminBase ?? baseResponse.base;
       if (!adminBase) {
-        setAdminBase(selfieResponse.base);
+        setAdminBase(baseResponse.base);
       }
+
+      let selfieResponse = baseResponse;
+      if (selfieScope === "reviewed") {
+        try {
+          selfieResponse = await requestAdmin<{ items: PendingSelfie[] }>(
+            "/selfies/recent",
+            {},
+            activeBase,
+          );
+        } catch (error) {
+          if (error instanceof HttpError && error.response.status === 404) {
+            selfieResponse = { data: { items: [] }, base: activeBase as AdminBase };
+          } else {
+            throw error;
+          }
+        }
+      }
+
+      setSelfies(selfieResponse.data.items);
 
       const resolveOptional = async <T,>(path: string, fallback: T) => {
         try {
-          const response = await requestAdmin<T>(path, {}, adminBase ?? selfieResponse.base);
+          const response = await requestAdmin<T>(path, {}, activeBase);
           return response.data;
         } catch (error) {
           if (error instanceof HttpError && error.response.status === 404) {
@@ -171,7 +191,7 @@ export const AdminConsole: React.FC = () => {
       }
       setState("error");
     }
-  }, [adminBase]);
+  }, [adminBase, selfieScope]);
 
   useEffect(() => {
     void load();
@@ -455,6 +475,20 @@ export const AdminConsole: React.FC = () => {
   const renderSelfies = useMemo(
     () => (
       <Card title="Selfies" description="Review pending selfies and override decisions.">
+        <div className="admin-selfie-filters">
+          <button
+            className={selfieScope === "pending" ? "active" : ""}
+            onClick={() => setSelfieScope("pending")}
+          >
+            Pending
+          </button>
+          <button
+            className={selfieScope === "reviewed" ? "active" : ""}
+            onClick={() => setSelfieScope("reviewed")}
+          >
+            Reviewed
+          </button>
+        </div>
         <div className="admin-table admin-table--selfies">
           <div className="admin-table__head admin-table__head--selfie">
             <span>User</span>
@@ -498,11 +532,11 @@ export const AdminConsole: React.FC = () => {
               </span>
             </div>
           ))}
-          {!selfies.length && <div className="admin-table__empty">No pending selfies.</div>}
+          {!selfies.length && <div className="admin-table__empty">No selfies found.</div>}
         </div>
       </Card>
     ),
-    [approveSelfie, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies],
+    [approveSelfie, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
   );
 
   const styles = `
@@ -513,6 +547,9 @@ export const AdminConsole: React.FC = () => {
     .admin-tabs button { border: 1px solid #e5e7eb; background: #fff; padding: 0.45rem 0.85rem; border-radius: 999px; cursor: pointer; }
     .admin-tabs button.active { background: #111827; color: #fff; border-color: #111827; }
     .admin-tabs button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .admin-selfie-filters { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .admin-selfie-filters button { border: 1px solid #e5e7eb; background: #fff; padding: 0.35rem 0.75rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
+    .admin-selfie-filters button.active { background: #111827; color: #fff; border-color: #111827; }
     .admin-error { padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; }
     .admin-grid { display: grid; gap: 1.25rem; }
     .admin-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; background: #fff; }
