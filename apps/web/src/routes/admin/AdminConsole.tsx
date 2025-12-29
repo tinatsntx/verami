@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { API, HttpError, getJSON, postJSON } from "../../api/http";
+import { ensureBackendToken } from "../../lib/authClient";
 
 type Verification = {
   id: string;
@@ -108,6 +109,9 @@ export const AdminConsole: React.FC = () => {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [flags, setFlags] = useState<AiFlag[]>([]);
   const [selfies, setSelfies] = useState<PendingSelfie[]>([]);
+  const [selfiePreviews, setSelfiePreviews] = useState<Record<string, string>>({});
+  const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
+  const selfiePreviewRef = useRef<Record<string, string>>({});
 
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +176,120 @@ export const AdminConsole: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const activeIds = new Set(selfies.map((item) => item.id));
+    setSelfiePreviews((prev) => {
+      let changed = false;
+      const next: Record<string, string> = {};
+      for (const [id, url] of Object.entries(prev)) {
+        if (activeIds.has(id)) {
+          next[id] = url;
+        } else {
+          URL.revokeObjectURL(url);
+          changed = true;
+        }
+      }
+      if (changed) {
+        selfiePreviewRef.current = next;
+        return next;
+      }
+      return prev;
+    });
+    setSelfiePreviewErrors((prev) => {
+      let changed = false;
+      const next: Record<string, string> = {};
+      for (const [id, message] of Object.entries(prev)) {
+        if (activeIds.has(id)) {
+          next[id] = message;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [selfies]);
+
+  useEffect(() => {
+    if (!adminBase || !selfies.length) {
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const loadPreviews = async () => {
+      const token = await ensureBackendToken();
+      if (!token || cancelled) {
+        return;
+      }
+
+      const missing = selfies.filter((item) => !selfiePreviews[item.id]);
+      if (!missing.length) {
+        return;
+      }
+
+      await Promise.all(
+        missing.map(async (item) => {
+          try {
+            const response = await fetch(`${API}${adminBase}/selfies/${item.id}`, {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              credentials: "include",
+              signal: controller.signal,
+            });
+
+            if (!response.ok) {
+              throw new Error(`Selfie preview unavailable (${response.status}).`);
+            }
+
+            const blob = await response.blob();
+            if (cancelled) {
+              return;
+            }
+
+            const url = URL.createObjectURL(blob);
+            setSelfiePreviews((prev) => {
+              if (prev[item.id]) {
+                URL.revokeObjectURL(url);
+                return prev;
+              }
+              const next = { ...prev, [item.id]: url };
+              selfiePreviewRef.current = next;
+              return next;
+            });
+          } catch (error) {
+            if (cancelled) {
+              return;
+            }
+            setSelfiePreviewErrors((prev) => {
+              if (prev[item.id]) {
+                return prev;
+              }
+              return { ...prev, [item.id]: "Preview unavailable" };
+            });
+          }
+        }),
+      );
+    };
+
+    void loadPreviews();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [adminBase, selfies, selfiePreviews]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(selfiePreviewRef.current).forEach((url) => {
+        URL.revokeObjectURL(url);
+      });
+    };
+  }, []);
 
   const approve = useCallback(async (id: string) => {
     const response = await requestAdmin(`/verifications/${id}/approve`, { method: "POST" }, adminBase);
@@ -355,14 +473,20 @@ export const AdminConsole: React.FC = () => {
                   <span className="muted">Last checked: {new Date(u.selfieLastCheckedAt).toLocaleString()}</span>
                 ) : null}
               </span>
-              <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "—"}</span>
+              <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "N/A"}</span>
               <span>
-                <img
-                  src={`${API}${(adminBase ?? "/api/admin")}/selfies/${u.id}`}
-                  alt="User selfie"
-                  className="admin-selfie-img"
-                  loading="lazy"
-                />
+                {selfiePreviews[u.id] ? (
+                  <img
+                    src={selfiePreviews[u.id]}
+                    alt="User selfie"
+                    className="admin-selfie-img"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="admin-selfie-placeholder">
+                    {selfiePreviewErrors[u.id] ?? "Loading preview..."}
+                  </div>
+                )}
               </span>
               <span className="admin-actions">
                 <button className="success" onClick={() => void approveSelfie(u.id)}>
@@ -378,7 +502,7 @@ export const AdminConsole: React.FC = () => {
         </div>
       </Card>
     ),
-    [adminBase, approveSelfie, rejectSelfie, selfies],
+    [approveSelfie, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies],
   );
 
   const styles = `
@@ -400,6 +524,7 @@ export const AdminConsole: React.FC = () => {
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
     .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
     .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+    .admin-selfie-placeholder { width: 140px; height: 140px; border-radius: 8px; border: 1px dashed #cbd5f5; color: #6b7280; display: grid; place-items: center; font-size: 0.8rem; text-align: center; padding: 0.5rem; }
     .admin-selfie-meta { display: grid; gap: 0.15rem; }
     .muted { color: #6b7280; font-size: 0.85rem; }
     .admin-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
