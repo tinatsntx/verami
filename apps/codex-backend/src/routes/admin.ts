@@ -140,6 +140,32 @@ router.post(
   }
 );
 
+router.post(
+  '/admin/users/:id/delete',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const userId = req.params.id;
+      const user = await prisma.user.findUnique({
+        where: { id: userId }
+      });
+      if (!user) {
+        throw createError(404, 'User not found');
+      }
+
+      await prisma.user.delete({
+        where: { id: userId }
+      });
+
+      res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 const selfieNotesSchema = z.object({
   notes: z.string().min(1).max(2000).optional()
 });

@@ -374,6 +374,24 @@ export const AdminConsole: React.FC = () => {
     await load();
   }, [adminBase, load]);
 
+  const deleteUser = useCallback(
+    async (userId: string, email: string | null) => {
+      const label = email ?? userId;
+      const confirmed = window.confirm(
+        `Delete user ${label}? This permanently removes their account and intake data.`,
+      );
+      if (!confirmed) {
+        return;
+      }
+      const response = await requestAdmin(`/users/${userId}/delete`, { method: "POST" }, adminBase);
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
+
   const renderVerifications = useMemo(
     () => (
       <Card title="Verifications" description="Review and decision pending verifications.">
@@ -529,6 +547,9 @@ export const AdminConsole: React.FC = () => {
                 <button className="danger" onClick={() => void rejectSelfie(u.id)}>
                   Reject
                 </button>
+                <button className="danger" onClick={() => void deleteUser(u.id, u.email)}>
+                  Delete user
+                </button>
               </span>
             </div>
           ))}
@@ -536,7 +557,7 @@ export const AdminConsole: React.FC = () => {
         </div>
       </Card>
     ),
-    [approveSelfie, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
+    [approveSelfie, deleteUser, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
   );
 
   const styles = `
