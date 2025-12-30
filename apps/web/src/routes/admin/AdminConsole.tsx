@@ -46,6 +46,7 @@ type PendingSelfie = {
 };
 
 type LoadState = "idle" | "loading" | "error";
+type DeleteState = "idle" | "working" | "done" | "error";
 
 type AdminBase = "/api/admin" | "/admin";
 
@@ -113,6 +114,9 @@ export const AdminConsole: React.FC = () => {
   const [selfiePreviews, setSelfiePreviews] = useState<Record<string, string>>({});
   const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
   const selfiePreviewRef = useRef<Record<string, string>>({});
+  const [deleteEmail, setDeleteEmail] = useState("");
+  const [deleteState, setDeleteState] = useState<DeleteState>("idle");
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -392,6 +396,43 @@ export const AdminConsole: React.FC = () => {
     [adminBase, load],
   );
 
+  const deleteByEmail = useCallback(async () => {
+    const normalizedEmail = deleteEmail.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setDeleteError("Enter an email to delete.");
+      setDeleteState("error");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Delete user ${normalizedEmail}? This permanently removes their account and intake data.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+    setDeleteState("working");
+    setDeleteError(null);
+    try {
+      const response = await requestAdmin(
+        "/users/delete-by-email",
+        { method: "POST", body: { email: normalizedEmail } },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      setDeleteState("done");
+      setDeleteEmail("");
+      await load();
+    } catch (err) {
+      if (err instanceof HttpError) {
+        setDeleteError(`Delete failed (${err.response.status}).`);
+      } else {
+        setDeleteError((err as Error).message);
+      }
+      setDeleteState("error");
+    }
+  }, [adminBase, deleteEmail, load]);
+
   const renderVerifications = useMemo(
     () => (
       <Card title="Verifications" description="Review and decision pending verifications.">
@@ -560,6 +601,38 @@ export const AdminConsole: React.FC = () => {
     [approveSelfie, deleteUser, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
   );
 
+  const renderDangerZone = useMemo(
+    () => (
+      <Card title="Danger Zone" description="Delete a user account to start over.">
+        <div className="admin-danger">
+          <label className="admin-danger__label">Email</label>
+          <div className="admin-danger__row">
+            <input
+              type="email"
+              value={deleteEmail}
+              placeholder="name@example.com"
+              onChange={(event) => setDeleteEmail(event.target.value)}
+            />
+            <button
+              className="danger"
+              onClick={() => void deleteByEmail()}
+              disabled={deleteState === "working"}
+            >
+              {deleteState === "working" ? "Deleting..." : "Delete user"}
+            </button>
+          </div>
+          <p className="admin-danger__hint">
+            Admin access is granted by email allowlist, so deleting this account will remove data but
+            you can sign back in to recreate it.
+          </p>
+          {deleteError ? <div className="admin-danger__error">{deleteError}</div> : null}
+          {deleteState === "done" ? <div className="admin-danger__success">User deleted.</div> : null}
+        </div>
+      </Card>
+    ),
+    [deleteByEmail, deleteEmail, deleteError, deleteState],
+  );
+
   const styles = `
     .admin-shell { padding: 2rem; display: grid; gap: 1.5rem; }
     .admin-shell__header { display: grid; gap: 0.6rem; }
@@ -576,6 +649,13 @@ export const AdminConsole: React.FC = () => {
     .admin-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; background: #fff; }
     .admin-card__header h3 { margin: 0 0 0.25rem 0; }
     .admin-card__desc { margin: 0; color: #6b7280; }
+    .admin-danger { display: grid; gap: 0.75rem; }
+    .admin-danger__row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .admin-danger__row input { flex: 1; min-width: 220px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.4rem 0.6rem; }
+    .admin-danger__label { font-weight: 600; color: #111827; }
+    .admin-danger__hint { color: #6b7280; margin: 0; font-size: 0.9rem; }
+    .admin-danger__error { padding: 0.5rem 0.75rem; border-radius: 10px; border: 1px solid #fecdd3; background: #fff1f2; color: #b91c1c; }
+    .admin-danger__success { padding: 0.5rem 0.75rem; border-radius: 10px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #15803d; }
     .admin-table { width: 100%; display: grid; gap: 0.35rem; }
     .admin-table__head, .admin-table__row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; align-items: center; }
     .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
@@ -628,6 +708,7 @@ export const AdminConsole: React.FC = () => {
         {tab === "disputes" && renderDisputes}
         {tab === "flags" && renderFlags}
         {tab === "selfies" && renderSelfies}
+        {tab === "selfies" && renderDangerZone}
       </main>
     </div>
   );

@@ -174,6 +174,10 @@ const selfieRejectSchema = z.object({
   reason: z.string().min(1).max(2000).optional()
 });
 
+const deleteByEmailSchema = z.object({
+  email: z.string().email()
+});
+
 router.get(
   '/admin/selfies/pending',
   authenticate,
@@ -310,6 +314,34 @@ router.post(
         user: serializeUser(user),
         nextStep: computeNextStep(user.state)
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.post(
+  '/admin/users/delete-by-email',
+  authenticate,
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const { email } = deleteByEmailSchema.parse(req.body ?? {});
+      const normalizedEmail = email.toLowerCase().trim();
+      const user = await prisma.user.findUnique({
+        where: { email: normalizedEmail }
+      });
+
+      if (!user) {
+        throw createError(404, 'User not found');
+      }
+
+      await prisma.user.delete({
+        where: { id: user.id }
+      });
+
+      res.json({ ok: true, deletedUserId: user.id });
     } catch (error) {
       next(error);
     }
