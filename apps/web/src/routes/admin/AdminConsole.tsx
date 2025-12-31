@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { API, HttpError, getJSON, postJSON } from "../../api/http";
+import { clearLocalIntakeDraft, clearLocalIntakeStatus } from "../../api/intakeStorage";
+import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken } from "../../lib/authClient";
 
 type Verification = {
@@ -43,6 +45,21 @@ type PendingSelfie = {
   selfieStatus: string;
   selfieReviewReason: string | null;
   selfieLastCheckedAt: string | null;
+};
+
+type UserSummary = {
+  id: string;
+  email: string | null;
+  verified: boolean;
+  verifiedAt: string | null;
+  phone?: string | null;
+  phoneNumber?: string | null;
+  phoneVerified: boolean;
+  phoneVerifiedAt: string | null;
+  selfieStatus: string | null;
+  selfieUploadedAt: string | null;
+  planStatus: string | null;
+  createdAt: string;
 };
 
 type LoadState = "idle" | "loading" | "error";
@@ -103,9 +120,10 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 );
 
 export const AdminConsole: React.FC = () => {
-  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies">("verifications");
+  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies" | "users">("verifications");
   const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
+  const { session: authSession } = useAuthSession();
   const [verifications, setVerifications] = useState<Verification[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [flags, setFlags] = useState<AiFlag[]>([]);
@@ -114,12 +132,41 @@ export const AdminConsole: React.FC = () => {
   const [selfiePreviews, setSelfiePreviews] = useState<Record<string, string>>({});
   const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
   const selfiePreviewRef = useRef<Record<string, string>>({});
+  const [users, setUsers] = useState<UserSummary[]>([]);
+  const [userQuery, setUserQuery] = useState("");
+  const [userState, setUserState] = useState<LoadState>("idle");
+  const [userError, setUserError] = useState<string | null>(null);
   const [deleteEmail, setDeleteEmail] = useState("");
   const [deleteState, setDeleteState] = useState<DeleteState>("idle");
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resetState, setResetState] = useState<DeleteState>("idle");
+  const [resetError, setResetError] = useState<string | null>(null);
 
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
+
+  const clearLocalIntakeCaches = useCallback(
+    (email?: string | null, userId?: string | null) => {
+      const currentId = authSession?.user?.id ?? null;
+      const currentEmail = authSession?.user?.email?.toLowerCase() ?? null;
+      const normalizedEmail = email?.toLowerCase() ?? null;
+      const isMatch =
+        (currentId && userId && currentId === userId) ||
+        (currentEmail && normalizedEmail && currentEmail === normalizedEmail);
+      if (!isMatch) {
+        return;
+      }
+      if (currentId) {
+        clearLocalIntakeStatus(currentId, null);
+        clearLocalIntakeDraft(currentId, null);
+      }
+      if (currentEmail) {
+        clearLocalIntakeStatus(null, currentEmail);
+        clearLocalIntakeDraft(null, currentEmail);
+      }
+    },
+    [authSession],
+  );
 
   const load = useCallback(async () => {
     setState("loading");
@@ -197,9 +244,60 @@ export const AdminConsole: React.FC = () => {
     }
   }, [adminBase, selfieScope]);
 
+  const loadUsers = useCallback(
+    async (queryOverride?: string) => {
+      setUserState("loading");
+      setUserError(null);
+      try {
+        const query = (queryOverride ?? userQuery).trim();
+        const params = new URLSearchParams();
+        if (query) {
+          params.set("query", query);
+        }
+        params.set("limit", "50");
+        const path = params.toString() ? `/users?${params.toString()}` : "/users";
+        const response = await requestAdmin<{ items: UserSummary[] }>(path, {}, adminBase);
+        if (!adminBase) {
+          setAdminBase(response.base);
+        }
+        setUsers(response.data.items);
+        setUserState("idle");
+      } catch (err) {
+        console.error(err);
+        if (err instanceof HttpError) {
+          setUserError(`User search failed (${err.response.status}).`);
+        } else {
+          setUserError((err as Error).message);
+        }
+        setUserState("error");
+      }
+    },
+    [adminBase, userQuery],
+  );
+
+  const handleUserSearch = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void loadUsers();
+    },
+    [loadUsers],
+  );
+
+  const handleUserClear = useCallback(() => {
+    setUserQuery("");
+    void loadUsers("");
+  }, [loadUsers]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (tab !== "users") {
+      return;
+    }
+    void loadUsers();
+  }, [tab, loadUsers]);
 
   useEffect(() => {
     const activeIds = new Set(selfies.map((item) => item.id));
@@ -210,7 +308,9 @@ export const AdminConsole: React.FC = () => {
         if (activeIds.has(id)) {
           next[id] = url;
         } else {
-          URL.revokeObjectURL(url);
+          if (url.startsWith("blob:")) {
+            URL.revokeObjectURL(url);
+          }
           changed = true;
         }
       }
@@ -269,15 +369,31 @@ export const AdminConsole: React.FC = () => {
               throw new Error(`Selfie preview unavailable (${response.status}).`);
             }
 
-            const blob = await response.blob();
-            if (cancelled) {
-              return;
+            const contentType = response.headers.get("Content-Type") ?? "";
+            let url: string | null = null;
+            if (contentType.includes("application/json")) {
+              const data = (await response.json()) as { url?: string };
+              if (typeof data?.url === "string" && data.url.length) {
+                url = data.url;
+              } else {
+                throw new Error("Selfie preview unavailable.");
+              }
+            } else {
+              const blob = await response.blob();
+              if (cancelled) {
+                return;
+              }
+              url = URL.createObjectURL(blob);
             }
 
-            const url = URL.createObjectURL(blob);
+            if (cancelled || !url) {
+              return;
+            }
             setSelfiePreviews((prev) => {
               if (prev[item.id]) {
-                URL.revokeObjectURL(url);
+                if (url.startsWith("blob:")) {
+                  URL.revokeObjectURL(url);
+                }
                 return prev;
               }
               const next = { ...prev, [item.id]: url };
@@ -310,7 +426,9 @@ export const AdminConsole: React.FC = () => {
   useEffect(() => {
     return () => {
       Object.values(selfiePreviewRef.current).forEach((url) => {
-        URL.revokeObjectURL(url);
+        if (url.startsWith("blob:")) {
+          URL.revokeObjectURL(url);
+        }
       });
     };
   }, []);
@@ -391,9 +509,35 @@ export const AdminConsole: React.FC = () => {
       if (!adminBase) {
         setAdminBase(response.base);
       }
+      clearLocalIntakeCaches(email, userId);
       await load();
+      if (tab === "users") {
+        await loadUsers();
+      }
     },
-    [adminBase, load],
+    [adminBase, clearLocalIntakeCaches, load, loadUsers, tab],
+  );
+
+  const resetUser = useCallback(
+    async (userId: string, email: string | null) => {
+      const label = email ?? userId;
+      const confirmed = window.confirm(
+        `Reset data for ${label}? This clears intake, selfie, and phone verification but keeps the account.`,
+      );
+      if (!confirmed) {
+        return;
+      }
+      const response = await requestAdmin(`/users/${userId}/reset`, { method: "POST" }, adminBase);
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      clearLocalIntakeCaches(email, userId);
+      await load();
+      if (tab === "users") {
+        await loadUsers();
+      }
+    },
+    [adminBase, clearLocalIntakeCaches, load, loadUsers, tab],
   );
 
   const deleteByEmail = useCallback(async () => {
@@ -420,9 +564,13 @@ export const AdminConsole: React.FC = () => {
       if (!adminBase) {
         setAdminBase(response.base);
       }
+      clearLocalIntakeCaches(normalizedEmail, null);
       setDeleteState("done");
       setDeleteEmail("");
       await load();
+      if (tab === "users") {
+        await loadUsers();
+      }
     } catch (err) {
       if (err instanceof HttpError) {
         setDeleteError(`Delete failed (${err.response.status}).`);
@@ -431,7 +579,47 @@ export const AdminConsole: React.FC = () => {
       }
       setDeleteState("error");
     }
-  }, [adminBase, deleteEmail, load]);
+  }, [adminBase, clearLocalIntakeCaches, deleteEmail, load, loadUsers, tab]);
+
+  const resetByEmail = useCallback(async () => {
+    const normalizedEmail = deleteEmail.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setResetError("Enter an email to reset.");
+      setResetState("error");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Reset data for ${normalizedEmail}? This clears intake, selfie, and phone verification but keeps the account.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+    setResetState("working");
+    setResetError(null);
+    try {
+      const response = await requestAdmin(
+        "/users/reset-by-email",
+        { method: "POST", body: { email: normalizedEmail } },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      clearLocalIntakeCaches(normalizedEmail, null);
+      setResetState("done");
+      await load();
+      if (tab === "users") {
+        await loadUsers();
+      }
+    } catch (err) {
+      if (err instanceof HttpError) {
+        setResetError(`Reset failed (${err.response.status}).`);
+      } else {
+        setResetError((err as Error).message);
+      }
+      setResetState("error");
+    }
+  }, [adminBase, clearLocalIntakeCaches, deleteEmail, load, loadUsers, tab]);
 
   const renderVerifications = useMemo(
     () => (
@@ -531,6 +719,76 @@ export const AdminConsole: React.FC = () => {
     [dismissFlag, escalateFlag, flags],
   );
 
+  const renderUsers = useMemo(
+    () => (
+      <Card title="Users" description="Search accounts and reset or delete their data.">
+        <form className="admin-user-search" onSubmit={handleUserSearch}>
+          <input
+            type="text"
+            placeholder="Search by email, user ID, or phone"
+            value={userQuery}
+            onChange={(event) => setUserQuery(event.target.value)}
+          />
+          <button type="submit" disabled={userState === "loading"}>
+            {userState === "loading" ? "Searching..." : "Search"}
+          </button>
+          <button type="button" onClick={handleUserClear} disabled={userState === "loading"}>
+            Clear
+          </button>
+        </form>
+        {userError ? <div className="admin-error">Error: {userError}</div> : null}
+        <div className="admin-table admin-table--users">
+          <div className="admin-table__head admin-table__head--users">
+            <span>User</span>
+            <span>Status</span>
+            <span>Phone</span>
+            <span>Selfie</span>
+            <span>Created</span>
+            <span>Actions</span>
+          </div>
+          {users.map((u) => (
+            <div className="admin-table__row admin-table__row--users" key={u.id}>
+              <span className="admin-user-meta">
+                <strong>{u.email ?? "(no email)"}</strong>
+                <span className="muted">{u.id}</span>
+                {u.planStatus ? <span className="muted">Plan: {u.planStatus}</span> : null}
+              </span>
+              <span>{u.verified ? "Verified" : "Unverified"}</span>
+              <span>
+                {u.phoneVerified ? "Verified" : "Unverified"}
+                {u.phoneNumber ? ` · ${u.phoneNumber}` : u.phone ? ` · ${u.phone}` : ""}
+              </span>
+              <span className={`badge badge-${u.selfieStatus ?? "none"}`}>{u.selfieStatus ?? "none"}</span>
+              <span>{new Date(u.createdAt).toLocaleString()}</span>
+              <span className="admin-actions">
+                <button onClick={() => void resetUser(u.id, u.email)}>Reset</button>
+                <button className="danger" onClick={() => void deleteUser(u.id, u.email)}>
+                  Delete
+                </button>
+              </span>
+            </div>
+          ))}
+          {userState === "loading" && (
+            <div className="admin-table__empty">Loading users...</div>
+          )}
+          {userState !== "loading" && !users.length && (
+            <div className="admin-table__empty">No users found.</div>
+          )}
+        </div>
+      </Card>
+    ),
+    [
+      deleteUser,
+      handleUserClear,
+      handleUserSearch,
+      resetUser,
+      userError,
+      userQuery,
+      userState,
+      users,
+    ],
+  );
+
   const renderSelfies = useMemo(
     () => (
       <Card title="Selfies" description="Review pending selfies and override decisions.">
@@ -603,7 +861,7 @@ export const AdminConsole: React.FC = () => {
 
   const renderDangerZone = useMemo(
     () => (
-      <Card title="Danger Zone" description="Delete a user account to start over.">
+      <Card title="Danger Zone" description="Reset or delete a user account to start over.">
         <div className="admin-danger">
           <label className="admin-danger__label">Email</label>
           <div className="admin-danger__row">
@@ -613,6 +871,14 @@ export const AdminConsole: React.FC = () => {
               placeholder="name@example.com"
               onChange={(event) => setDeleteEmail(event.target.value)}
             />
+          </div>
+          <div className="admin-danger__actions">
+            <button
+              onClick={() => void resetByEmail()}
+              disabled={resetState === "working"}
+            >
+              {resetState === "working" ? "Resetting..." : "Reset data"}
+            </button>
             <button
               className="danger"
               onClick={() => void deleteByEmail()}
@@ -622,15 +888,16 @@ export const AdminConsole: React.FC = () => {
             </button>
           </div>
           <p className="admin-danger__hint">
-            Admin access is granted by email allowlist, so deleting this account will remove data but
-            you can sign back in to recreate it.
+            Reset keeps the account but clears intake, phone, and selfie data. Delete removes the account entirely.
           </p>
+          {resetError ? <div className="admin-danger__error">{resetError}</div> : null}
           {deleteError ? <div className="admin-danger__error">{deleteError}</div> : null}
+          {resetState === "done" ? <div className="admin-danger__success">User data reset.</div> : null}
           {deleteState === "done" ? <div className="admin-danger__success">User deleted.</div> : null}
         </div>
       </Card>
     ),
-    [deleteByEmail, deleteEmail, deleteError, deleteState],
+    [deleteByEmail, deleteEmail, deleteError, deleteState, resetByEmail, resetError, resetState],
   );
 
   const styles = `
@@ -651,6 +918,7 @@ export const AdminConsole: React.FC = () => {
     .admin-card__desc { margin: 0; color: #6b7280; }
     .admin-danger { display: grid; gap: 0.75rem; }
     .admin-danger__row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .admin-danger__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .admin-danger__row input { flex: 1; min-width: 220px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.4rem 0.6rem; }
     .admin-danger__label { font-weight: 600; color: #111827; }
     .admin-danger__hint { color: #6b7280; margin: 0; font-size: 0.9rem; }
@@ -661,9 +929,14 @@ export const AdminConsole: React.FC = () => {
     .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
     .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
+    .admin-table--users .admin-table__head, .admin-table--users .admin-table__row { grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; }
     .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     .admin-selfie-placeholder { width: 140px; height: 140px; border-radius: 8px; border: 1px dashed #cbd5f5; color: #6b7280; display: grid; place-items: center; font-size: 0.8rem; text-align: center; padding: 0.5rem; }
     .admin-selfie-meta { display: grid; gap: 0.15rem; }
+    .admin-user-meta { display: grid; gap: 0.15rem; }
+    .admin-user-search { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .admin-user-search input { flex: 1; min-width: 220px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.4rem 0.6rem; }
+    .admin-user-search button { border: 1px solid #e5e7eb; background: #f9fafb; padding: 0.35rem 0.75rem; border-radius: 8px; cursor: pointer; }
     .muted { color: #6b7280; font-size: 0.85rem; }
     .admin-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
     .admin-actions button { border: 1px solid #e5e7eb; background: #f9fafb; padding: 0.25rem 0.6rem; border-radius: 8px; cursor: pointer; }
@@ -693,6 +966,9 @@ export const AdminConsole: React.FC = () => {
           <button className={tab === "flags" ? "active" : ""} onClick={() => setTab("flags")}>
             AI Flags
           </button>
+          <button className={tab === "users" ? "active" : ""} onClick={() => setTab("users")}>
+            Users
+          </button>
           <button className={tab === "selfies" ? "active" : ""} onClick={() => setTab("selfies")}>
             Selfies
           </button>
@@ -707,6 +983,7 @@ export const AdminConsole: React.FC = () => {
         {tab === "verifications" && renderVerifications}
         {tab === "disputes" && renderDisputes}
         {tab === "flags" && renderFlags}
+        {tab === "users" && renderUsers}
         {tab === "selfies" && renderSelfies}
         {tab === "selfies" && renderDangerZone}
       </main>

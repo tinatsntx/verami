@@ -10,15 +10,13 @@ import {
 } from "../schemas/intake";
 import { prisma } from "../db/prisma";
 import { generateProfileStory } from "../ai/profileStory";
+import { intakeDraftStore } from "../services/intakeDraftStore";
 
 export const router = Router();
 
-const drafts = new Map<string, { draft: IntakeDraftInput; updatedAt: string }>();
-const submissions = new Map<string, { submission: IntakeSubmitInput; submittedAt: string }>();
-
 router.get("/draft", validate(intakeDraftQuerySchema, "query"), (req, res) => {
   const { email } = req.query as { email: string };
-  const record = drafts.get(email.toLowerCase());
+  const record = intakeDraftStore.getDraft(email);
 
   res.json({
     ok: true,
@@ -29,14 +27,10 @@ router.get("/draft", validate(intakeDraftQuerySchema, "query"), (req, res) => {
 
 router.post("/save-draft", validate(intakeSaveDraftSchema), (req, res) => {
   const { email, draft } = req.body as { email: string; draft: IntakeDraftInput };
-  const normalizedEmail = email.toLowerCase();
-
   const sanitizedDraft = sanitize(draft);
-  const updatedAt = new Date().toISOString();
+  const record = intakeDraftStore.saveDraft(email, sanitizedDraft);
 
-  drafts.set(normalizedEmail, { draft: sanitizedDraft, updatedAt });
-
-  res.json({ ok: true, draft: sanitizedDraft, updatedAt });
+  res.json({ ok: true, draft: sanitizedDraft, updatedAt: record.updatedAt });
 });
 
 router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
@@ -44,9 +38,7 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
     const submission = sanitize(req.body as IntakeSubmitInput);
     const email = submission.account.email.toLowerCase();
 
-    const submittedAt = new Date().toISOString();
-    submissions.set(email, { submission, submittedAt });
-    drafts.delete(email);
+    const record = intakeDraftStore.saveSubmission(email, submission);
 
     await prisma.user.upsert({
       where: { email },
@@ -86,7 +78,7 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
       },
     });
 
-    res.json({ ok: true, submittedAt, submission });
+    res.json({ ok: true, submittedAt: record.submittedAt, submission });
   } catch (error) {
     next(error);
   }

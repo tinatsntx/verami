@@ -10,6 +10,7 @@ import { listActiveStakes, updateStakeStatusById } from "../services/stakeServic
 import { voidPaypalAuthorization } from "../services/paypalClient.js";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
+import { intakeDraftStore } from "../services/intakeDraftStore";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -28,10 +29,16 @@ const disputeUpdateSchema = z.object({
 });
 const notesSchema = z.object({ notes: z.string().optional() });
 const reasonSchema = z.object({ reason: z.string().optional() });
+const emailSchema = z.object({ email: z.string().email() });
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+const normalizeEmail = (value?: string | null) => {
+  if (!value) return null;
+  return value.trim().toLowerCase();
 };
 
 async function writeAudit(params: {
@@ -61,6 +68,99 @@ async function writeAudit(params: {
       notes: combinedNotes || undefined,
     },
   });
+}
+
+async function purgeUserAssociations(params: { userId: string; email?: string | null }) {
+  const { userId } = params;
+  const normalizedEmail = normalizeEmail(params.email);
+
+  await prisma.matchMessage.deleteMany({ where: { senderId: userId } });
+  await prisma.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } });
+  await prisma.feedback.deleteMany({ where: { fromUser: userId } });
+  await prisma.dateStake.deleteMany({ where: { OR: [{ initiatorId: userId }, { counterpartId: userId }] } });
+  await prisma.stake.deleteMany({ where: { userId } });
+  await prisma.stakeIntent.deleteMany({ where: { userId } });
+  await prisma.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } });
+  await prisma.paypalSubscription.deleteMany({ where: { userId } });
+  await prisma.selfieVerificationSession.deleteMany({ where: { userId } });
+  await prisma.verificationStatus.deleteMany({ where: { userId } });
+  await prisma.phoneVerification.deleteMany({ where: { userId } });
+  await prisma.profileEmbedding.deleteMany({ where: { userId } });
+  await prisma.preferences.deleteMany({ where: { userId } });
+  await prisma.valuesMap.deleteMany({ where: { userId } });
+  await prisma.profile.deleteMany({ where: { userId } });
+  await prisma.adminVerification.deleteMany({ where: { userId } });
+  await prisma.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
+
+  if (normalizedEmail) {
+    await prisma.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
+    await prisma.otpToken.deleteMany({ where: { email: normalizedEmail } });
+    await prisma.conciergeSnapshot.deleteMany({ where: { email: normalizedEmail } });
+    intakeDraftStore.clear(normalizedEmail);
+  }
+}
+
+async function resetUserData(params: { userId: string; email?: string | null }) {
+  const { userId } = params;
+  const normalizedEmail = normalizeEmail(params.email);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.matchMessage.deleteMany({ where: { senderId: userId } });
+    await tx.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } });
+    await tx.feedback.deleteMany({ where: { fromUser: userId } });
+    await tx.dateStake.deleteMany({ where: { OR: [{ initiatorId: userId }, { counterpartId: userId }] } });
+    await tx.stake.deleteMany({ where: { userId } });
+    await tx.stakeIntent.deleteMany({ where: { userId } });
+    await tx.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } });
+    await tx.paypalSubscription.deleteMany({ where: { userId } });
+    await tx.selfieVerificationSession.deleteMany({ where: { userId } });
+    await tx.verificationStatus.deleteMany({ where: { userId } });
+    await tx.phoneVerification.deleteMany({ where: { userId } });
+    await tx.profileEmbedding.deleteMany({ where: { userId } });
+    await tx.preferences.deleteMany({ where: { userId } });
+    await tx.valuesMap.deleteMany({ where: { userId } });
+    await tx.profile.deleteMany({ where: { userId } });
+    await tx.adminVerification.deleteMany({ where: { userId } });
+    await tx.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
+    if (normalizedEmail) {
+      await tx.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
+      await tx.otpToken.deleteMany({ where: { email: normalizedEmail } });
+      await tx.conciergeSnapshot.deleteMany({ where: { email: normalizedEmail } });
+    }
+
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        verified: false,
+        verifiedAt: null,
+        verificationEmailSentAt: null,
+        phone: null,
+        phoneNumber: null,
+        phoneVerified: false,
+        phoneVerifiedAt: null,
+        phoneCarrierType: null,
+        phoneCarrierName: null,
+        selfieStatus: "none",
+        selfieUrl: null,
+        selfieUploadedAt: null,
+        selfieReviewReason: null,
+        selfieLastCheckedAt: null,
+        isVerifiedToday: false,
+        verificationRefreshedAt: null,
+        stripeCustomerId: null,
+        stripeSubscriptionId: null,
+        stripeDefaultPaymentMethodId: null,
+        paypalSubscriptionId: null,
+        paypalPayerId: null,
+        planStatus: "inactive",
+        passwordHash: null,
+      },
+    });
+  });
+
+  if (normalizedEmail) {
+    intakeDraftStore.clear(normalizedEmail);
+  }
 }
 
 router.use(adminLimiter as unknown as express.RequestHandler);
@@ -387,6 +487,170 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
 
   res.json({ ok: true });
 }));
+
+// Users -----------------------------------------------------------------------
+router.get("/users", async (req, res) => {
+  const limit = toInt(req.query.limit as string | undefined, 50);
+  const query = (req.query.query as string | undefined)?.trim();
+
+  const where: Prisma.UserWhereInput = {};
+  if (query) {
+    where.OR = [
+      { email: { contains: query, mode: "insensitive" } },
+      { id: { contains: query } },
+      { phone: { contains: query } },
+      { phoneNumber: { contains: query } },
+    ];
+  }
+
+  const users = await prisma.user.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      email: true,
+      verified: true,
+      verifiedAt: true,
+      phone: true,
+      phoneNumber: true,
+      phoneVerified: true,
+      phoneVerifiedAt: true,
+      selfieStatus: true,
+      selfieUploadedAt: true,
+      planStatus: true,
+      createdAt: true,
+    },
+  });
+
+  res.json({ items: users });
+});
+
+router.post(
+  "/users/:id/reset",
+  validateResource({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    const userId = req.params.id;
+    const actor = (req as any).adminUser as string;
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    await resetUserData({ userId, email: user.email });
+    const after = await prisma.user.findUnique({ where: { id: userId } });
+
+    await writeAudit({
+      actor,
+      action: "user.reset",
+      entityType: "user",
+      entityId: userId,
+      before: user,
+      after: after ?? undefined,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId }
+    });
+
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  "/users/reset-by-email",
+  validateResource({ body: emailSchema }),
+  asyncHandler(async (req, res) => {
+    const { email } = emailSchema.parse(req.body ?? {});
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+      return res.status(400).json({ error: "invalid_email" });
+    }
+    const actor = (req as any).adminUser as string;
+
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!user) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    await resetUserData({ userId: user.id, email: user.email });
+    const after = await prisma.user.findUnique({ where: { id: user.id } });
+
+    await writeAudit({
+      actor,
+      action: "user.reset",
+      entityType: "user",
+      entityId: user.id,
+      before: user,
+      after: after ?? undefined,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId: user.id, email: normalizedEmail }
+    });
+
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  "/users/:id/delete",
+  validateResource({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    const userId = req.params.id;
+    const actor = (req as any).adminUser as string;
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    await purgeUserAssociations({ userId: user.id, email: user.email });
+    await prisma.user.delete({ where: { id: user.id } });
+
+    await writeAudit({
+      actor,
+      action: "user.delete",
+      entityType: "user",
+      entityId: user.id,
+      before: user,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId: user.id, email: normalizeEmail(user.email) }
+    });
+
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  "/users/delete-by-email",
+  validateResource({ body: emailSchema }),
+  asyncHandler(async (req, res) => {
+    const { email } = emailSchema.parse(req.body ?? {});
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+      return res.status(400).json({ error: "invalid_email" });
+    }
+    const actor = (req as any).adminUser as string;
+
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!user) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    await purgeUserAssociations({ userId: user.id, email: user.email });
+    await prisma.user.delete({ where: { id: user.id } });
+
+    await writeAudit({
+      actor,
+      action: "user.delete",
+      entityType: "user",
+      entityId: user.id,
+      before: user,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId: user.id, email: normalizedEmail }
+    });
+
+    res.json({ ok: true });
+  }),
+);
 
 // Stakes ----------------------------------------------------------------------
 router.get("/stakes/active", async (_req, res) => {
