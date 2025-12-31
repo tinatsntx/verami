@@ -41,6 +41,9 @@ const normalizeEmail = (value?: string | null) => {
   return value.trim().toLowerCase();
 };
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 async function writeAudit(params: {
   actor: string;
   action: string;
@@ -495,12 +498,15 @@ router.get("/users", async (req, res) => {
 
   const where: Prisma.UserWhereInput = {};
   if (query) {
-    where.OR = [
+    const or: Prisma.UserWhereInput[] = [
       { email: { contains: query, mode: "insensitive" } },
-      { id: { contains: query } },
       { phone: { contains: query } },
       { phoneNumber: { contains: query } },
     ];
+    if (UUID_PATTERN.test(query)) {
+      or.push({ id: query });
+    }
+    where.OR = or;
   }
 
   const users = await prisma.user.findMany({
