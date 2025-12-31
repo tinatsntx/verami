@@ -499,9 +499,9 @@ router.get("/users", async (req, res) => {
   const where: Prisma.UserWhereInput = {};
   if (query) {
     const or: Prisma.UserWhereInput[] = [
-      { email: { contains: query, mode: "insensitive" } },
-      { phone: { contains: query } },
-      { phoneNumber: { contains: query } },
+      { email: { contains: query, mode: "insensitive" } as Prisma.StringFilter<"User"> },
+      { phone: { contains: query } as Prisma.StringNullableFilter<"User"> },
+      { phoneNumber: { contains: query } as Prisma.StringNullableFilter<"User"> },
     ];
     if (UUID_PATTERN.test(query)) {
       or.push({ id: query });

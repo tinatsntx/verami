@@ -67,7 +67,7 @@ type DeleteState = "idle" | "working" | "done" | "error";
 
 type AdminBase = "/api/admin" | "/admin";
 
-const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
+const ADMIN_BASES: AdminBase[] = ["/admin", "/api/admin"];
 
 async function requestAdmin<T>(
   path: string,
