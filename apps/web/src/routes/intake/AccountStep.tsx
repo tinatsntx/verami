@@ -129,8 +129,9 @@ export function AccountStep() {
   const emailLocked = emailVerified && !useDifferentEmail;
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
+  const otpConsent = Boolean(draft.account.otpConsent) || phoneVerified;
 
-  const canContinue = Boolean(emailVerified && phoneValue && phoneVerified && draft.account.otpConsent);
+  const canContinue = Boolean(emailVerified && phoneValue && phoneVerified && otpConsent);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -146,6 +147,12 @@ export function AccountStep() {
       window.history.replaceState({}, "", nextUrl);
     }
   }, [location.pathname, location.search, updateDraft]);
+
+  useEffect(() => {
+    if (phoneVerified && !draft.account.otpConsent) {
+      updateDraft("account", { otpConsent: true });
+    }
+  }, [draft.account.otpConsent, phoneVerified, updateDraft]);
 
   useEffect(() => {
     let active = true;
@@ -328,6 +335,10 @@ export function AccountStep() {
   }, [emailValue, showError, showInfo, startEmail]);
 
   const handleSendPhoneCode = useCallback(async () => {
+    if (!draft.account.otpConsent) {
+      showError("Please consent to receiving one-time passcodes before sending a code.");
+      return;
+    }
     const token = await ensureBackendToken();
     if (!token) {
       showError("Please sign in again before verifying your phone.");
@@ -377,7 +388,7 @@ export function AccountStep() {
     } finally {
       setSendingPhoneCode(false);
     }
-  }, [emailValue, emailVerified, normalizedPhone, phoneCountry, showError, showInfo]);
+  }, [draft.account.otpConsent, emailValue, emailVerified, normalizedPhone, phoneCountry, showError, showInfo]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
     const token = await ensureBackendToken();
@@ -611,6 +622,26 @@ export function AccountStep() {
                   {fieldErrors["account.phone"]}
                 </p>
               )}
+              {!phoneVerified && (
+                <div className="mt-4">
+                  <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      className={`mt-1 h-5 w-5 rounded border ${fieldErrors["account.otpConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+                      checked={Boolean(draft.account.otpConsent)}
+                      onChange={(event) => updateDraft("account", { otpConsent: event.target.checked })}
+                    />
+                    <span>
+                      I consent to Duet sending one-time passcodes to verify this phone number.
+                    </span>
+                  </label>
+                  {fieldErrors["account.otpConsent"] && (
+                    <p className="mt-2 text-sm text-red-600" role="alert">
+                      {fieldErrors["account.otpConsent"]}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
@@ -620,7 +651,8 @@ export function AccountStep() {
                     phoneVerified ||
                     phoneCooldownActive ||
                     !phoneValue ||
-                    !isAuthenticated
+                    !isAuthenticated ||
+                    (!draft.account.otpConsent && !phoneVerified)
                   }
                   className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
                     phoneVerified
@@ -680,24 +712,6 @@ export function AccountStep() {
                 </div>
               )}
             </div>
-          </fieldset>
-
-          <fieldset className="space-y-4">
-            <legend className="text-lg font-semibold text-slate-900">Verification consent</legend>
-            <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className={`mt-1 h-5 w-5 rounded border ${fieldErrors["account.otpConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
-                checked={Boolean(draft.account.otpConsent)}
-                onChange={(event) => updateDraft("account", { otpConsent: event.target.checked })}
-              />
-              <span>I consent to Duet sending one-time passcodes to verify this contact information.</span>
-            </label>
-            {fieldErrors["account.otpConsent"] && (
-              <p className="text-sm text-red-600" role="alert">
-                {fieldErrors["account.otpConsent"]}
-              </p>
-            )}
           </fieldset>
 
           {validationErrors.account && (
