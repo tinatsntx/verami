@@ -362,8 +362,12 @@ router.get(
         return;
       }
 
+      const selfieBuffer = Buffer.isBuffer(session.selfieData)
+        ? session.selfieData
+        : Buffer.from(session.selfieData);
       res.setHeader('Content-Type', session.selfieMimeType ?? 'image/jpeg');
-      res.send(session.selfieData);
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(selfieBuffer);
     } catch (error) {
       next(error);
     }

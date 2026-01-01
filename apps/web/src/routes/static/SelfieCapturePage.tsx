@@ -1,16 +1,52 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { HttpError } from "../../api/http";
 import { getSelfieSessionStatus, uploadSelfie } from "../../api/identity";
 
+type SessionState = "loading" | "ready" | "invalid" | "submitted";
+
+const stopMediaStream = (stream: MediaStream | null) => {
+  if (!stream) return;
+  stream.getTracks().forEach((track) => track.stop());
+};
+
 export function SelfieCapturePage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
-  const [sessionState, setSessionState] = useState<"loading" | "ready" | "invalid" | "submitted">("loading");
+  const [sessionState, setSessionState] = useState<SessionState>("loading");
   const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [capturedBlob, setCapturedBlob] = useState<Blob | null>(null);
+  const [capturedUrl, setCapturedUrl] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const isReady = sessionState === "ready";
+  const isSubmitted = sessionState === "submitted";
+
+  const startCamera = useCallback(async () => {
+    if (!isReady || capturedBlob) {
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera access isn’t supported on this device.");
+      return;
+    }
+    setCameraError(null);
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false,
+      });
+      setStream(media);
+    } catch (err) {
+      console.warn("Selfie camera error", err);
+      setCameraError("We couldn't access your camera. Please allow camera access and try again.");
+    }
+  }, [capturedBlob, isReady]);
 
   useEffect(() => {
     if (!token) {
@@ -35,15 +71,92 @@ export function SelfieCapturePage() {
     };
   }, [token]);
 
+  useEffect(() => {
+    if (!isReady) {
+      stopMediaStream(stream);
+      return;
+    }
+    if (!stream && !capturedBlob) {
+      void startCamera();
+    }
+  }, [capturedBlob, isReady, startCamera, stream]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !stream) {
+      return;
+    }
+    video.srcObject = stream;
+    video.play().catch(() => undefined);
+  }, [stream]);
+
+  useEffect(() => {
+    return () => {
+      stopMediaStream(stream);
+      if (capturedUrl) {
+        URL.revokeObjectURL(capturedUrl);
+      }
+    };
+  }, [capturedUrl, stream]);
+
+  const captureSelfie = useCallback(async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) {
+      setError("Camera not ready. Please try again.");
+      return;
+    }
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) {
+      setError("Camera not ready. Please wait a moment and try again.");
+      return;
+    }
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      setError("Camera not ready. Please try again.");
+      return;
+    }
+    ctx.drawImage(video, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92),
+    );
+    if (!blob) {
+      setError("We couldn't capture that selfie. Please try again.");
+      return;
+    }
+    stopMediaStream(stream);
+    setStream(null);
+    if (capturedUrl) {
+      URL.revokeObjectURL(capturedUrl);
+    }
+    setCapturedBlob(blob);
+    setCapturedUrl(URL.createObjectURL(blob));
+    setError(null);
+  }, [capturedUrl, stream]);
+
+  const retakeSelfie = useCallback(() => {
+    if (capturedUrl) {
+      URL.revokeObjectURL(capturedUrl);
+    }
+    setCapturedBlob(null);
+    setCapturedUrl(null);
+    setError(null);
+    void startCamera();
+  }, [capturedUrl, startCamera]);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!file || !token) {
-      setError("Select a selfie before uploading.");
+    if (!capturedBlob || !token) {
+      setError("Take a selfie before uploading.");
       return;
     }
     setUploading(true);
     setError(null);
     try {
+      const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
       await uploadSelfie({ token, file });
       setSessionState("submitted");
     } catch (err) {
@@ -68,6 +181,13 @@ export function SelfieCapturePage() {
     }
   };
 
+  const helperText = useMemo(() => {
+    if (cameraError) {
+      return cameraError;
+    }
+    return "Make sure your face is well-lit and centered. This capture uses your front camera.";
+  }, [cameraError]);
+
   let body: JSX.Element;
 
   if (!token) {
@@ -88,35 +208,64 @@ export function SelfieCapturePage() {
     body = (
       <div className="space-y-3 text-center">
         <p className="text-lg font-semibold text-emerald-700">Selfie submitted!</p>
-        <p className="text-sm text-slate-600">You can close this page. We’ll review your selfie in the background.</p>
+        <p className="text-sm text-slate-600">You can close this page. We'll review your selfie in the background.</p>
       </div>
     );
   } else {
     body = (
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <p className="text-sm text-slate-600">
-          Snap a clear photo of yourself in good lighting. We’ll auto-approve most selfies within a minute.
+          This selfie must be taken live on your phone. We’ll auto-approve most selfies within a minute.
         </p>
-        <input
-          type="file"
-          accept="image/*"
-          capture="user"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          required
-        />
+        <div className="space-y-3">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            {capturedUrl ? (
+              <img src={capturedUrl} alt="Your selfie" className="h-72 w-full object-cover" />
+            ) : (
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="h-72 w-full object-cover"
+              />
+            )}
+          </div>
+          <canvas ref={canvasRef} className="hidden" />
+          <p className={`text-xs ${cameraError ? "text-red-600" : "text-slate-500"}`}>{helperText}</p>
+        </div>
         {error && (
           <p className="text-sm text-red-600" role="alert">
             {error}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={!file || uploading}
-          className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {uploading ? "Uploading..." : "Submit selfie"}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {!capturedBlob ? (
+            <button
+              type="button"
+              onClick={() => void captureSelfie()}
+              disabled={Boolean(cameraError) || !isReady || uploading}
+              className="flex-1 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Take selfie
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void retakeSelfie()}
+              className="flex-1 rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-300"
+            >
+              Retake
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={!capturedBlob || uploading}
+            className="flex-1 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {uploading ? "Uploading..." : "Submit selfie"}
+          </button>
+        </div>
         <p className="text-xs text-slate-500">
           We store this selfie securely and only use it to keep both sides safe. By uploading, you agree to our privacy
           policy.
