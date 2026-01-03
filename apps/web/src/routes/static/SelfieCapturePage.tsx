@@ -25,7 +25,6 @@ export function SelfieCapturePage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isReady = sessionState === "ready";
-  const isSubmitted = sessionState === "submitted";
 
   const startCamera = useCallback(async () => {
     if (!isReady || capturedBlob) {
