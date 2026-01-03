@@ -65,6 +65,9 @@ router.post("/create-plan", async (_req, res) => {
   }
 });
 
+const resolvePlanId = () =>
+  process.env.PAYPAL_PLAN_ID_VERAMI_MONTHLY ?? process.env.PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP ?? null;
+
 router.post("/subscriptions", async (req, res) => {
   try {
     const userId = req.user?.id;
@@ -76,7 +79,7 @@ router.post("/subscriptions", async (req, res) => {
       return res.status(404).json({ ok: false, error: "user_not_found" });
     }
 
-    const planId = process.env.PAYPAL_PLAN_ID_VERAMI_MONTHLY;
+    const planId = resolvePlanId();
     if (!planId) {
       return res.status(500).json({ ok: false, error: "plan_not_configured" });
     }

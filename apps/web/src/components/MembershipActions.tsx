@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 
 import { startPaypalSubscription } from "../api/paypal";
 import { HttpError } from "../api/http";
+import { ensureBackendToken } from "../lib/authClient";
 import { useSession } from "../hooks/useSession";
 
 const TRIAL_DAYS = 7;
@@ -25,6 +26,7 @@ export function MembershipActions() {
     setError(null);
     setStartBusy(true);
     try {
+      await ensureBackendToken();
       const { approveUrl } = await startPaypalSubscription(userId);
       redirectTo(approveUrl);
     } catch (err) {

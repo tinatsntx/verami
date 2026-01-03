@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { MembershipActions } from "../../components/MembershipActions";
 
@@ -10,8 +11,26 @@ const formatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat(undefine
   minute: "2-digit",
 }) : null;
 
+const AUTO_LAUNCH_SECONDS = 3;
+
 export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   const readable = safeFormat(submittedAt);
+  const navigate = useNavigate();
+  const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(true);
+  const [secondsRemaining, setSecondsRemaining] = useState(AUTO_LAUNCH_SECONDS);
+
+  useEffect(() => {
+    if (!autoLaunchEnabled) return;
+    if (secondsRemaining <= 0) {
+      navigate("/concierge?autostart=1&override=1");
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSecondsRemaining((prev) => prev - 1);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [autoLaunchEnabled, secondsRemaining, navigate]);
+
   return (
     <div
       role="status"
@@ -23,12 +42,26 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       <p className="text-emerald-900">
         Our concierge now takes over. The unified profiler above keeps capturing any high-signal gaps, or jump straight into concierge chat when you are ready.
       </p>
+      {autoLaunchEnabled ? (
+        <p className="text-xs text-emerald-700">
+          Launching concierge chat in {secondsRemaining} second{secondsRemaining === 1 ? "" : "s"}...
+        </p>
+      ) : (
+        <p className="text-xs text-emerald-700">Auto-launch paused. You can start chat anytime.</p>
+      )}
       <Link
-        to="/concierge?autostart=1"
+        to="/concierge?autostart=1&override=1"
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
-        Launch concierge chat
+        Launch concierge chat now
       </Link>
+      <button
+        type="button"
+        onClick={() => setAutoLaunchEnabled(false)}
+        className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+      >
+        Stay on this page
+      </button>
       <MembershipActions />
     </div>
   );

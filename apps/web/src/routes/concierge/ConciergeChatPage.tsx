@@ -1322,9 +1322,24 @@ export function ConciergeChatPage() {
     return flag === '1' || flag === 'true' || flag === 'yes';
   }, [searchParams]);
 
+  const autoLaunchOverrideRequested = useMemo(() => {
+    const flag = (searchParams.get('override') ?? '').trim().toLowerCase();
+    return flag === '1' || flag === 'true' || flag === 'yes';
+  }, [searchParams]);
+
   useEffect(() => {
     persistConciergeEmail(activeEmail ?? null);
   }, [activeEmail]);
+
+  useEffect(() => {
+    if (!autoLaunchOverrideRequested) {
+      return;
+    }
+    if (profilerOverride) {
+      return;
+    }
+    setProfilerOverride(true);
+  }, [autoLaunchOverrideRequested, profilerOverride]);
 
   useEffect(() => {
     const wizardName =
@@ -2225,7 +2240,8 @@ export function ConciergeChatPage() {
     if (!email || !trimmedName.length) {
       return;
     }
-    if (profilerCalibration && !profilerCalibration.ready && !profilerOverride) {
+    const allowAutoLaunch = autoLaunchOverrideRequested || profilerOverride;
+    if (profilerCalibration && !profilerCalibration.ready && !allowAutoLaunch) {
       return;
     }
     autoLaunchAttemptedRef.current = true;
@@ -2238,6 +2254,7 @@ export function ConciergeChatPage() {
     name,
     profilerCalibration,
     profilerOverride,
+    autoLaunchOverrideRequested,
     begin,
   ]);
 
