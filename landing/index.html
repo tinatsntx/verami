@@ -195,6 +195,157 @@
       .two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: flex-start; }
       .hero h1 { font-size: 2.6rem; }
     }
+
+    .no-scroll { overflow: hidden; }
+
+    .gate-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: rgba(5, 7, 18, 0.82);
+      z-index: 80;
+    }
+
+    .gate-modal.is-open { display: flex; }
+
+    .gate-backdrop {
+      position: absolute;
+      inset: 0;
+    }
+
+    .gate-panel {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 560px;
+      border-radius: var(--radius-lg);
+      background: #0f152b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-soft);
+    }
+
+    .gate-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.2rem 0.7rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(79, 70, 229, 0.12);
+      color: #cfd2ff;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 1rem;
+    }
+
+    .gate-title { font-size: 1.45rem; margin: 0 0 0.55rem; }
+    .gate-copy { margin: 0 0 1.2rem; color: var(--muted); font-size: 0.93rem; }
+
+    .gate-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .gate-actions { display: grid; gap: 0.85rem; }
+
+    .gate-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.8rem 1rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.9rem;
+      border: none;
+      cursor: pointer;
+    }
+
+    .gate-btn.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0c0c22;
+      font-weight: 600;
+    }
+
+    .gate-btn.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .gate-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .gate-zip {
+      display: grid;
+      gap: 0.6rem;
+      grid-template-columns: 1fr;
+    }
+
+    .gate-input {
+      width: 100%;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(9, 12, 32, 0.9);
+      padding: 0.7rem 0.75rem;
+      color: var(--fg);
+      font-size: 0.9rem;
+    }
+
+    .gate-note {
+      margin-top: 0.9rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .gate-message {
+      margin-top: 0.85rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .gate-message.error { color: #fca5a5; }
+
+    .gate-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.86rem;
+      color: #cfd2ff;
+      text-decoration: underline;
+    }
+
+    .gate-form {
+      display: grid;
+      gap: 0.8rem;
+      margin-top: 1rem;
+    }
+
+    .gate-form label { font-size: 0.82rem; color: var(--muted); }
+
+    .gate-success {
+      padding: 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(90, 196, 126, 0.4);
+      background: rgba(22, 72, 52, 0.5);
+      color: #d2f5df;
+      font-size: 0.9rem;
+    }
+
+    @media (min-width: 640px) {
+      .gate-zip { grid-template-columns: 1fr auto; align-items: center; }
+    }
   </style>
 </head>
 <body>
@@ -253,7 +404,7 @@
               in partnership and how ready you are for it.
             </p>
             <div class="hero-ctas">
-              <a class="btn btn-primary" href="https://intake.verami.app">
+              <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">
                 <span>Start my 7-minute intake</span>
                 <span class="btn-icon" aria-hidden="true">♥</span>
               </a>
@@ -400,7 +551,7 @@
           </div>
 
           <div class="section-cta">
-            <a class="btn btn-primary" href="https://intake.verami.app">Start my 7-minute intake</a>
+            <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">Start my 7-minute intake</a>
           </div>
         </div>
       </section>
@@ -561,7 +712,7 @@
             to move toward real partnership with more clarity and support &mdash; start with the
             7-minute intake. It's your first step toward a more intentional love life.
           </p>
-          <a class="btn btn-primary" href="https://intake.verami.app">
+          <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">
             Start my 7-minute intake
           </a>
           <p class="hero-meta">
@@ -570,6 +721,61 @@
         </div>
       </section>
     </main>
+
+    <div class="gate-modal" id="launch-gate-modal" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="gate-backdrop" data-gate-close></div>
+      <div class="gate-panel" role="document">
+        <button class="gate-close" type="button" data-gate-close aria-label="Close">x</button>
+
+        <div class="gate-step" data-step="check">
+          <div class="gate-eyebrow">Pilot launch</div>
+          <h3 class="gate-title">We're live in Dallas-Fort Worth</h3>
+          <p class="gate-copy">
+            We're starting local to keep match quality high. If you're in DFW, we'll get you started now.
+            If not, join the waitlist for your area.
+          </p>
+          <div class="gate-actions">
+            <button class="gate-btn primary" id="gate-use-location" type="button">Use my location</button>
+            <div class="gate-zip">
+              <input class="gate-input" id="gate-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="ZIP code (5 digits)" />
+              <button class="gate-btn secondary" id="gate-zip-submit" type="button">Check ZIP</button>
+            </div>
+            <a class="gate-link" id="gate-waitlist-link" href="https://intake.verami.app/waitlist?src=landing">Join waitlist instead</a>
+          </div>
+          <div class="gate-message" id="gate-message" aria-live="polite"></div>
+          <div class="gate-note">Location is only used to confirm you're in the pilot area.</div>
+        </div>
+
+        <div class="gate-step" data-step="waitlist" hidden>
+          <div class="gate-eyebrow">Waitlist</div>
+          <h3 class="gate-title">Join the waitlist</h3>
+          <p class="gate-copy">
+            We're launching new cities next. Leave your email or phone and we'll let you know when Verami is live nearby.
+          </p>
+          <form class="gate-form" id="gate-waitlist-form">
+            <label for="gate-waitlist-email">Email (optional)</label>
+            <input class="gate-input" id="gate-waitlist-email" type="email" placeholder="you@example.com" autocomplete="email" />
+            <label for="gate-waitlist-phone">Phone (optional)</label>
+            <input class="gate-input" id="gate-waitlist-phone" type="tel" placeholder="(555) 555-5555" autocomplete="tel" />
+            <button class="gate-btn primary" type="submit">Join waitlist</button>
+            <button class="gate-btn secondary" id="gate-back" type="button">Check another location</button>
+          </form>
+          <div class="gate-message" id="gate-waitlist-message" aria-live="polite"></div>
+          <div class="gate-note">Please add at least one way to reach you.</div>
+        </div>
+
+        <div class="gate-step" data-step="success" hidden>
+          <div class="gate-eyebrow">You're on the list</div>
+          <h3 class="gate-title">We'll be in touch</h3>
+          <div class="gate-success">
+            You're on the list. We'll notify you when Verami launches near you.
+          </div>
+          <div class="gate-actions">
+            <a class="gate-link" href="#how-it-works" data-gate-close>Continue to explore how it works</a>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <footer>
       <div class="container">
@@ -582,6 +788,13 @@
     </footer>
   </div>
 
+  <!--
+    Launch gate modal config is in landing.js:
+    - INTAKE_APP_URL, WAITLIST_URL, API_BASE_URL
+    Location is requested only after the CTA click.
+    Test: open the landing page and click "Start my 7-minute intake".
+  -->
+  <script src="landing.js" defer></script>
   <script>
     document.getElementById("year").textContent = new Date().getFullYear();
   </script>
