@@ -94,6 +94,8 @@ export function LocationAvailabilityStep() {
     () => normalizeCoordinates(draft.location.coordinates),
     [draft.location.coordinates],
   );
+  const coordinateLat = coordinates?.latitude ?? null;
+  const coordinateLng = coordinates?.longitude ?? null;
 
   const setMapPoint = useCallback((point: Coordinates, zoom = FOCUSED_ZOOM) => {
     if (!mapRef.current || !markerRef.current) return;
@@ -257,13 +259,13 @@ export function LocationAvailabilityStep() {
   }, [applyCoordinates, coordinates]);
 
   useEffect(() => {
-    if (!coordinates || !mapRef.current || !markerRef.current) return;
-    markerRef.current.setLatLng([coordinates.latitude, coordinates.longitude]);
+    if (coordinateLat == null || coordinateLng == null || !mapRef.current || !markerRef.current) return;
+    markerRef.current.setLatLng([coordinateLat, coordinateLng]);
     mapRef.current.setView(
-      [coordinates.latitude, coordinates.longitude],
+      [coordinateLat, coordinateLng],
       Math.max(mapRef.current.getZoom(), FOCUSED_ZOOM),
     );
-  }, [coordinates?.latitude, coordinates?.longitude]);
+  }, [coordinateLat, coordinateLng]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
