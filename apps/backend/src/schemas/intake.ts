@@ -23,6 +23,12 @@ const timezoneSchema = z
   .trim()
   .min(1, "Timezone is required");
 
+const postalCodeSchema = z
+  .string()
+  .trim()
+  .min(3, "Postal code must be at least 3 characters")
+  .max(16, "Postal code must be 16 characters or fewer");
+
 const urlSchema = z
   .string()
   .trim()
@@ -106,6 +112,7 @@ const basicsSubmitSchema = basicsDraftSchema.extend({
 const locationDraftSchema = z
   .object({
     city: z.string().trim().min(1, "City is required").optional(),
+    postalCode: postalCodeSchema.optional(),
     coordinates: coordinatesSchema.optional(),
     willingToTravelKm: z.number().int().min(0).max(500).nullable().optional(),
     availability: availabilitySchema.optional(),

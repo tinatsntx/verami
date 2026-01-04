@@ -1,4 +1,4 @@
-import { FormEvent } from "react";
+import { FormEvent, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
@@ -27,6 +27,10 @@ export function ReviewConsentStep() {
   const currentIndex = intakeSteps.findIndex((step) => step.id === "review");
   const previous = intakeSteps[currentIndex - 1];
   const canSubmit = Boolean(draft.review.matchmakingConsent && draft.review.verificationConsent);
+  const locationLabel = useMemo(() => {
+    const parts = [draft.location.city, draft.location.postalCode].filter(Boolean);
+    return parts.length ? parts.join(", ") : "-";
+  }, [draft.location.city, draft.location.postalCode]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,7 +59,7 @@ export function ReviewConsentStep() {
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">City</dt>
-            <dd className="text-sm text-slate-800">{draft.location.city || "-"}</dd>
+            <dd className="text-sm text-slate-800">{locationLabel}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-slate-500">Values focus</dt>

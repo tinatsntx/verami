@@ -35,6 +35,7 @@ export type IntakeQuestionId =
   | "basics.sexualOrientations"
   | "basics.relationshipStyles"
   | "location.city"
+  | "location.postalCode"
   | "location.coordinates"
   | "location.willingToTravelKm"
   | "location.availability.timezone"
@@ -154,13 +155,21 @@ export const intakeQuestions: IntakeQuestion[] = [
     order: 30
   },
   {
+    id: "location.postalCode",
+    type: "free_text",
+    title: "Postal or ZIP code",
+    required: false,
+    groupKey: "location",
+    order: 31
+  },
+  {
     id: "location.coordinates",
     type: "free_text",
     title: "Coordinates (optional, improves distance accuracy)",
     description: "Lat/long if you want us to be precise.",
     required: false,
     groupKey: "location",
-    order: 31
+    order: 32
   },
   {
     id: "location.willingToTravelKm",
@@ -168,7 +177,7 @@ export const intakeQuestions: IntakeQuestion[] = [
     title: "How far are you willing to travel? (km)",
     required: false,
     groupKey: "location",
-    order: 32
+    order: 33
   },
   {
     id: "location.availability.timezone",
@@ -176,7 +185,7 @@ export const intakeQuestions: IntakeQuestion[] = [
     title: "What’s your timezone?",
     required: true,
     groupKey: "availability",
-    order: 33
+    order: 34
   },
   {
     id: "location.availability.typicalWeek",
@@ -185,7 +194,7 @@ export const intakeQuestions: IntakeQuestion[] = [
     description: "List windows or days you’re usually free.",
     required: false,
     groupKey: "availability",
-    order: 34
+    order: 35
   },
   {
     id: "location.availability.budget",
@@ -199,7 +208,7 @@ export const intakeQuestions: IntakeQuestion[] = [
     ],
     required: false,
     groupKey: "availability",
-    order: 35
+    order: 36
   },
   {
     id: "preferences.ageMin",
@@ -365,6 +374,7 @@ export const conversationSteps: ConversationStep[] = [
     title: "Where and how you date.",
     questionIds: [
       "location.city",
+      "location.postalCode",
       "location.coordinates",
       "location.willingToTravelKm",
       "location.availability.timezone",

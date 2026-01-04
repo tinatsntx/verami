@@ -8,6 +8,7 @@ import {
   type IntakeDraftInput,
   type IntakeSubmitInput,
 } from "../schemas/intake";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db/prisma";
 import { generateProfileStory } from "../ai/profileStory";
 import { intakeDraftStore } from "../services/intakeDraftStore";
@@ -39,6 +40,18 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
     const email = submission.account.email.toLowerCase();
 
     const record = intakeDraftStore.saveSubmission(email, submission);
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { valuesMap: { select: { map: true } } },
+    });
+    const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;
+    const locationValues = buildLocationValues(submission);
+    const nextMap = { ...currentMap, ...locationValues } as Prisma.InputJsonValue;
+    const preferencePayload = {
+      ageMin: submission.preferences.ageMin ?? null,
+      ageMax: submission.preferences.ageMax ?? null,
+      maxDistanceKm: submission.location.willingToTravelKm ?? null,
+    };
 
     await prisma.user.upsert({
       where: { email },
@@ -61,6 +74,18 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
             },
           },
         },
+        valuesMap: {
+          upsert: {
+            create: { map: nextMap },
+            update: { map: nextMap },
+          },
+        },
+        preferences: {
+          upsert: {
+            create: preferencePayload,
+            update: preferencePayload,
+          },
+        },
       },
       create: {
         email,
@@ -74,6 +99,12 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
             consentMatchmaking: submission.review.matchmakingConsent,
             consentVerification: submission.review.verificationConsent,
           },
+        },
+        valuesMap: {
+          create: { map: nextMap },
+        },
+        preferences: {
+          create: preferencePayload,
         },
       },
     });
@@ -96,4 +127,39 @@ router.post("/profile-story", validate(intakeSubmitSchema), async (req, res, nex
 
 function sanitize<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+type Coordinates = { latitude: number; longitude: number };
+
+function normalizeCoordinates(value: unknown): Coordinates | null {
+  if (!value) return null;
+  if (Array.isArray(value) && value.length >= 2) {
+    const latitude = Number(value[0]);
+    const longitude = Number(value[1]);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const latitude = Number(record.latitude);
+    const longitude = Number(record.longitude);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  return null;
+}
+
+function buildLocationValues(submission: IntakeSubmitInput): Record<string, unknown> {
+  const coordinates = normalizeCoordinates(submission.location.coordinates);
+  return {
+    city: submission.location.city ?? null,
+    postal_code: submission.location.postalCode ?? null,
+    coordinates: coordinates ?? null,
+    distance_km: submission.location.willingToTravelKm ?? null,
+    availability: submission.location.availability?.typicalWeek ?? [],
+    timezone: submission.location.availability?.timezone ?? null,
+    budget: submission.location.availability?.budget ?? null,
+  };
 }

@@ -50,6 +50,26 @@ function safeString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
 
+function parseCoordinates(value: unknown): CandidateSnapshot["location"] | null {
+  if (!value) return null;
+  if (Array.isArray(value) && value.length >= 2) {
+    const latitude = Number(value[0]);
+    const longitude = Number(value[1]);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const latitude = Number(record.latitude);
+    const longitude = Number(record.longitude);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  return null;
+}
+
 function calculateAge(birthdate?: Date | null): number | null {
   if (!birthdate) return null;
   const now = new Date();
@@ -75,6 +95,7 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
       ? dealbreakersFromProfile
       : jsonToStringArray(user.preferences?.dealbreakers);
     const readyFor = safeArray(mapData.readyFor);
+    const location = parseCoordinates(mapData.coordinates);
 
     const candidate: CandidateSnapshot = {
       id: user.id,
@@ -91,6 +112,7 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
       interests,
       lifestyle: safeLifestyle(mapData.lifestyle),
       readyFor: readyFor.length ? readyFor : null,
+      location: location ?? undefined,
     };
 
     return candidate;

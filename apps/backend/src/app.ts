@@ -16,6 +16,7 @@ import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
 import { conciergeProfilerRouter } from "./routes/conciergeProfiler";
 import { router as intake } from "./routes/intake";
+import { router as geo } from "./routes/geo";
 import { router as matches } from "./routes/matches";
 import { router as verification } from "./routes/verification";
 import { router as stakes } from "./routes/stakes";
@@ -89,6 +90,7 @@ export function createApp(): Express {
   app.use("/health", health);
   app.use("/v1/auth", auth);
   app.use("/v1/intake", intake);
+  app.use("/v1/geo", geo);
   app.use("/v1/concierge", authGuard, requireMembership(), concierge);
   app.use("/v1/matches", authGuard, requireMembership(), matches);
   app.use("/v1/verification", verification);

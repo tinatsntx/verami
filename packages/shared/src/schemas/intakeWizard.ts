@@ -27,7 +27,13 @@ export const intakeWizardDraftSchema = z.object({
   }),
   location: z.object({
     city: z.string().min(1, "City is required"),
-    coordinates: z.tuple([z.number(), z.number()]).optional(),
+    postalCode: z.string().min(3).max(16).optional(),
+    coordinates: z
+      .union([
+        z.tuple([z.number(), z.number()]),
+        z.object({ latitude: z.number(), longitude: z.number() }).strict(),
+      ])
+      .optional(),
     willingToTravelKm: z.number().int().min(0).max(500).nullable().optional(),
     availability: availabilitySchema,
   }),
