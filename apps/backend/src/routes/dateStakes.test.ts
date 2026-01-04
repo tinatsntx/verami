@@ -33,14 +33,16 @@ describe("date-stakes routes (basic)", () => {
           email: "init@example.com",
           phoneVerified: true,
           selfieStatus: "approved",
-          planStatus: "active_paid"
+          planStatus: "active_paid",
+          launchMode: "IN_PILOT"
         },
         {
           id: counterpartId,
           email: "count@example.com",
           phoneVerified: true,
           selfieStatus: "approved",
-          planStatus: "active_paid"
+          planStatus: "active_paid",
+          launchMode: "IN_PILOT"
         }
       ],
       skipDuplicates: true

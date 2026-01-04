@@ -37,15 +37,30 @@ describe("auth and gating", () => {
     await ensureDatabaseReady();
     await prisma.user.createMany({
       data: [
-        { id: inactiveId, email: "inactive@example.com", planStatus: "inactive", phoneVerified: false, selfieStatus: "none" },
-        { id: unverifiedId, email: "unverified@example.com", planStatus: "active_paid", phoneVerified: false, selfieStatus: "pending" },
+        {
+          id: inactiveId,
+          email: "inactive@example.com",
+          planStatus: "inactive",
+          phoneVerified: false,
+          selfieStatus: "none",
+          launchMode: "IN_PILOT"
+        },
+        {
+          id: unverifiedId,
+          email: "unverified@example.com",
+          planStatus: "active_paid",
+          phoneVerified: false,
+          selfieStatus: "pending",
+          launchMode: "IN_PILOT"
+        },
         {
           id: verifiedId,
           email: "verified@example.com",
           planStatus: "active_paid",
           phoneVerified: true,
           phoneVerifiedAt: new Date(),
-          selfieStatus: "approved"
+          selfieStatus: "approved",
+          launchMode: "IN_PILOT"
         }
       ],
       skipDuplicates: true
