@@ -12,6 +12,7 @@ import conversationsRouter from './routes/conversations';
 import notificationsRouter from './routes/notifications';
 import adminRouter from './routes/admin';
 import identityRouter from './routes/identity';
+import launchRouter from './routes/launch';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
 import { conciergeProfilerRouter } from './routes/conciergeProfiler';
@@ -53,6 +54,7 @@ export const createApp = () => {
   app.use('/v1/concierge/profiler', conciergeProfilerRouter);
   app.use('/v1/concierge', createConciergeRouter());
   app.use('/v1/calendar', calendarRouter);
+  app.use('/v1/launch', launchRouter);
 
   app.get('/v1/csrf-token', (_req, res) => res.json({ ok: true, csrfEnabled: false, csrfToken: null }));
   app.use('/auth', authRouter);

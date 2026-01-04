@@ -4,11 +4,12 @@ import createError from 'http-errors';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireAuth } from '../middleware/auth';
+import { requireHighTrust, requireLaunchGate } from '../middleware/requireLaunchGate';
 import { requireState } from '../middleware/requireState';
 import { emitToUser } from '../realtime/io';
 
 const router = Router();
-const ensureActiveState = [authenticate, requireAuth, requireState('ACTIVE')] as const;
+const ensureActiveState = [authenticate, requireAuth, requireLaunchGate(), requireState('ACTIVE')] as const;
 
 router.get('/conversations', ...ensureActiveState, async (req, res, next) => {
   try {
@@ -103,7 +104,7 @@ const newMessageSchema = z.object({
   body: z.string().min(1).max(2000)
 });
 
-router.post('/conversations/:id/messages', ...ensureActiveState, async (req, res, next) => {
+router.post('/conversations/:id/messages', ...ensureActiveState, requireHighTrust(), async (req, res, next) => {
   try {
     const { body } = newMessageSchema.parse(req.body);
     const conversation = await prisma.conversation.findFirst({

@@ -3,10 +3,11 @@ import { Router } from 'express';
 import createError from 'http-errors';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireAuth } from '../middleware/auth';
+import { requireLaunchGate } from '../middleware/requireLaunchGate';
 
 const router = Router();
 
-router.get('/notifications', authenticate, requireAuth, async (req, res, next) => {
+router.get('/notifications', authenticate, requireAuth, requireLaunchGate(), async (req, res, next) => {
   try {
     const notifications = await prisma.notification.findMany({
       where: {
@@ -24,7 +25,7 @@ router.get('/notifications', authenticate, requireAuth, async (req, res, next) =
   }
 });
 
-router.post('/notifications/:id/read', authenticate, requireAuth, async (req, res, next) => {
+router.post('/notifications/:id/read', authenticate, requireAuth, requireLaunchGate(), async (req, res, next) => {
   try {
     const notification = await prisma.notification.findUnique({
       where: { id: req.params.id }

@@ -3,12 +3,13 @@ import { Router } from 'express';
 import createError from 'http-errors';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireAuth } from '../middleware/auth';
+import { requireLaunchGate } from '../middleware/requireLaunchGate';
 import { requireState } from '../middleware/requireState';
 import { emitToUser } from '../realtime/io';
 
 const router = Router();
 
-const ensureActiveState = [authenticate, requireAuth, requireState('ACTIVE')] as const;
+const ensureActiveState = [authenticate, requireAuth, requireLaunchGate(), requireState('ACTIVE')] as const;
 
 router.get('/matches/recommendations', ...ensureActiveState, async (req, res, next) => {
   try {

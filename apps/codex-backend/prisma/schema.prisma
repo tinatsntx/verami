@@ -66,6 +66,9 @@ model User {
   selfieStatus     SelfieStatus        @default(NONE)
   selfieReviewReason String?
   selfieUploadedAt DateTime?
+  launchMode       String?
+  launchCheckedAt  DateTime?
+  launchRiskFlags  Json?
   state            UserState           @default(UNVERIFIED)
   role             UserRole            @default(USER)
   passwordHash     String?
@@ -205,4 +208,20 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId])
+}
+
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  email     String?
+  phone     String?
+  source    String?
+  ip        String?
+  userAgent String?
+  ipCountry String?
+  ipRegion  String?
+  ipCity    String?
+  latTrunc  Float?
+  lngTrunc  Float?
+  zip       String?
 }
