@@ -9,6 +9,8 @@ type WaitlistFormProps = {
   lat?: number | null;
   lng?: number | null;
   source?: "landing" | "app" | "unknown";
+  onSubmit?: () => void;
+  onSuccess?: () => void;
 };
 
 export function WaitlistForm({
@@ -18,6 +20,8 @@ export function WaitlistForm({
   lat = null,
   lng = null,
   source = "app",
+  onSubmit,
+  onSuccess,
 }: WaitlistFormProps) {
   const [email, setEmail] = useState(initialEmail);
   const [phone, setPhone] = useState(initialPhone);
@@ -33,6 +37,7 @@ export function WaitlistForm({
       setError("Add an email or phone number to join the waitlist.");
       return;
     }
+    onSubmit?.();
     setStatus("submitting");
     try {
       await joinWaitlist({
@@ -44,6 +49,7 @@ export function WaitlistForm({
         source,
       });
       setStatus("success");
+      onSuccess?.();
     } catch (err) {
       console.error("waitlist submit failed", err);
       setStatus("error");
