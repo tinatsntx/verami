@@ -26,6 +26,7 @@ describe("date-stakes routes (basic)", () => {
 
   beforeAll(async () => {
     await ensureDatabaseReady();
+    await prisma.user.deleteMany({ where: { id: { in: [initiatorId, counterpartId] } } });
     await prisma.user.createMany({
       data: [
         {
@@ -44,8 +45,7 @@ describe("date-stakes routes (basic)", () => {
           planStatus: "active_paid",
           launchMode: "IN_PILOT"
         }
-      ],
-      skipDuplicates: true
+      ]
     });
     await prisma.match.create({
       data: { id: matchId, a: initiatorId, b: counterpartId, status: "pending" }

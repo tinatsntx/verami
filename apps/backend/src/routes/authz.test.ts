@@ -35,6 +35,7 @@ describe("auth and gating", () => {
 
   beforeAll(async () => {
     await ensureDatabaseReady();
+    await prisma.user.deleteMany({ where: { id: { in: [inactiveId, unverifiedId, verifiedId] } } });
     await prisma.user.createMany({
       data: [
         {
@@ -62,8 +63,7 @@ describe("auth and gating", () => {
           selfieStatus: "approved",
           launchMode: "IN_PILOT"
         }
-      ],
-      skipDuplicates: true
+      ]
     });
   });
 
