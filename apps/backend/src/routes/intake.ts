@@ -46,7 +46,11 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
     });
     const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;
     const locationValues = buildLocationValues(submission);
-    const nextMap = { ...currentMap, ...locationValues } as Prisma.InputJsonValue;
+    const nextMap = {
+      ...currentMap,
+      ...locationValues,
+      video_check_ok: submission.review.videoCheckOk ?? null,
+    } as Prisma.InputJsonValue;
     const preferencePayload = {
       ageMin: submission.preferences.ageMin ?? null,
       ageMax: submission.preferences.ageMax ?? null,

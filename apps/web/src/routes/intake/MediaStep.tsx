@@ -196,15 +196,9 @@ export function MediaStep() {
           </ul>
         </div>
 
-        <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            checked={Boolean(draft.media.selfieVerified)}
-            onChange={(event) => updateDraft("media", { selfieVerified: event.target.checked })}
-          />
-          <span>I'm open to a quick selfie video check if a match requests it (never stored).</span>
-        </label>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+          Video checks are requested later in the match flow if needed.
+        </div>
       </fieldset>
 
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
@@ -257,7 +251,7 @@ export function MediaStep() {
               </div>
             )}
             <p className="text-xs text-slate-500">
-              Leave this page open. We’ll refresh the status automatically once your selfie is uploaded and reviewed.
+              Leave this page open. We'll refresh the status automatically once your selfie is uploaded and reviewed.
             </p>
           </div>
         )}

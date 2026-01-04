@@ -112,6 +112,15 @@ export function ReviewConsentStep() {
             {fieldErrors["review.verificationConsent"]}
           </p>
         )}
+        <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
+          <input
+            type="checkbox"
+            className="mt-1 h-5 w-5 rounded border border-slate-300 text-brand-600 focus:ring-brand-500"
+            checked={Boolean(draft.review.videoCheckOk)}
+            onChange={(event) => updateDraft("review", { videoCheckOk: event.target.checked })}
+          />
+          <span>If a match requests a quick video check, I'm open to it (I can decline later).</span>
+        </label>
         <div className="space-y-1">
           <label htmlFor="notes" className="block text-sm font-medium text-slate-700">
             Anything else you want your matchmaker to know?

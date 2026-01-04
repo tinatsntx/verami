@@ -170,6 +170,7 @@ const reviewDraftSchema = z
   .object({
     matchmakingConsent: z.boolean().optional(),
     verificationConsent: z.boolean().optional(),
+    videoCheckOk: z.boolean().optional(),
     notesForMatchmaker: z.string().trim().max(2000).optional(),
   })
   .strict();
@@ -257,6 +258,7 @@ export function createEmptyDraft(): IntakeDraft {
     review: {
       matchmakingConsent: false,
       verificationConsent: false,
+      videoCheckOk: false,
       notesForMatchmaker: undefined,
     },
   };

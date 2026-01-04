@@ -51,9 +51,9 @@ export type IntakeQuestionId =
   | "dealbreakers.lifestyle.wantsKids"
   | "dealbreakers.safety"
   | "media.photos"
-  | "media.selfieVerified"
   | "review.matchmakingConsent"
   | "review.verificationConsent"
+  | "review.videoCheckOk"
   | "review.notesForMatchmaker";
 
 // Intake questions aligned 1:1 with IntakeDraft fields.
@@ -306,14 +306,6 @@ export const intakeQuestions: IntakeQuestion[] = [
     order: 60
   },
   {
-    id: "media.selfieVerified",
-    type: "boolean",
-    title: "Have you completed selfie verification?",
-    required: false,
-    groupKey: "media",
-    order: 61
-  },
-  {
     id: "review.matchmakingConsent",
     type: "boolean",
     title: "Do you consent to matchmaking?",
@@ -330,12 +322,21 @@ export const intakeQuestions: IntakeQuestion[] = [
     order: 71
   },
   {
+    id: "review.videoCheckOk",
+    type: "boolean",
+    title: "Are you open to a quick video check if a match requests it?",
+    description: "You can always decline later.",
+    required: false,
+    groupKey: "consent",
+    order: 72
+  },
+  {
     id: "review.notesForMatchmaker",
     type: "free_text",
     title: "Anything you want the matchmaker to know?",
     required: false,
     groupKey: "consent",
-    order: 72
+    order: 73
   }
 ];
 
@@ -409,7 +410,7 @@ export const conversationSteps: ConversationStep[] = [
   {
     id: "media",
     title: "Photos and verification.",
-    questionIds: ["media.photos", "media.selfieVerified"],
+    questionIds: ["media.photos"],
     nextStepId: "consent"
   },
   {
@@ -418,6 +419,7 @@ export const conversationSteps: ConversationStep[] = [
     questionIds: [
       "review.matchmakingConsent",
       "review.verificationConsent",
+      "review.videoCheckOk",
       "review.notesForMatchmaker"
     ]
   }

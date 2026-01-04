@@ -59,6 +59,7 @@ export const intakeWizardDraftSchema = z.object({
   review: z.object({
     consentToMatchmaking: z.boolean().default(false),
     consentToVerification: z.boolean().default(false),
+    videoCheckOk: z.boolean().default(false),
     notesForMatchmaker: z.string().optional(),
   }),
 });
