@@ -177,6 +177,8 @@ describe("concierge intake drafts", () => {
     prisma.user.findUnique?.mockResolvedValue({
       id: userId,
       planStatus: "active_paid",
+      launchMode: "IN_PILOT",
+      launchRiskFlags: [],
     } as any);
     const token = tokenFor(userId);
     const draft = intakeWizardDraftSchema.parse({

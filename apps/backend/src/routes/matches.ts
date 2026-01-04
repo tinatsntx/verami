@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
+import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
@@ -304,7 +305,7 @@ router.post("/intro/draft", async (req, res) => {
   }
 });
 
-router.post("/chat/consent", validate(chatConsentSchema), async (req, res) => {
+router.post("/chat/consent", requireHighTrust(), validate(chatConsentSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -415,7 +416,7 @@ router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (
   }
 });
 
-router.post("/chat/messages", validate(chatMessageSendSchema), async (req, res) => {
+router.post("/chat/messages", requireHighTrust(), validate(chatMessageSendSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 

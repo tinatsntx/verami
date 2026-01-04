@@ -127,6 +127,11 @@ describe("matches API", () => {
     }
 
     prismaMock.user.findUnique.mockResolvedValueOnce({
+      launchMode: "IN_PILOT",
+      launchRiskFlags: [],
+    } as any);
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "active_paid",
     } as any);

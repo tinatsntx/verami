@@ -48,6 +48,29 @@ Admin endpoints require a JWT with `roles` including `admin`; optionally set `AL
 - OTP: set `OTP_TEST_MODE=true` only for automated tests to return debug codes. In production this must remain `false`; OTP endpoints are rate limited and lock out after repeated failures.
 Web intake expects `VITE_API_URL` (see `apps/web/.env.example`). For legacy `/v1/*` endpoints, set `VITE_LEGACY_API_URL` (defaults to the same local backend). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
+### Launch gating (pilot)
+Launch gating keeps the web experience limited to the Dallas-Fort Worth pilot and a US-only rollout. The backend evaluates GPS first, then ZIP, then IP as a fallback. VPNs are not blocked automatically; IP and GPS mismatches are flagged for risk-based gating.
+
+Backend env config (apps/backend):
+```
+ALLOWED_COUNTRY_CODES=US
+PILOT_REGION_NAME=Dallas-Fort Worth
+PILOT_CENTER_LAT=32.7767
+PILOT_CENTER_LNG=-96.7970
+PILOT_RADIUS_MILES=40
+GEO_MISMATCH_THRESHOLD_MILES=100
+GEO_MAX_ACCURACY_METERS=5000
+PILOT_ZIP_PREFIXES=750,751,752,753,754,760,761,762,763,764,765
+```
+
+Key endpoints:
+- `POST /v1/launch/geo-check` to evaluate the current location.
+- `POST /v1/launch/waitlist` to register out-of-pilot users.
+
+Frontend routes:
+- `/launch-gate` prompts for location or ZIP before onboarding.
+- `/waitlist` captures email/phone for users outside the pilot.
+
 ### 4. Run services
 ```bash
 # Terminal 1 - backend API

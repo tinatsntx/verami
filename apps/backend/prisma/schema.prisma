@@ -35,6 +35,9 @@ model User {
   selfieUploadedAt        DateTime?    @map("selfie_uploaded_at")
   selfieReviewReason      String?      @map("selfie_review_reason")
   selfieLastCheckedAt     DateTime?    @map("selfie_last_checked_at")
+  launchMode              String?      @map("launch_mode")
+  launchCheckedAt         DateTime?    @map("launch_checked_at")
+  launchRiskFlags         Json?        @map("launch_risk_flags")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -484,4 +487,22 @@ model AdminAudit {
 
   @@index([entityType, entityId], map: "admin_audit_entity_idx")
   @@map("admin_audit")
+}
+
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now()) @map("created_at")
+  email     String?
+  phone     String?
+  source    String?
+  ip        String?
+  userAgent String?  @map("user_agent")
+  ipCountry String?  @map("ip_country")
+  ipRegion  String?  @map("ip_region")
+  ipCity    String?  @map("ip_city")
+  latTrunc  Float?   @map("lat_trunc")
+  lngTrunc  Float?   @map("lng_trunc")
+  zip       String?
+
+  @@map("waitlist_entries")
 }

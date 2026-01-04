@@ -76,7 +76,7 @@ const resolveUserId = async (subject: string, emailClaim?: string | null): Promi
   return created.id;
 };
 
-export function authMiddleware() {
+const resolveSecrets = (): string[] => {
   const primarySecret = getOptionalEnv("JWT_SECRET");
   const fallbackSecret = process.env.JWT_ACCESS_SECRET;
   let secrets = [primarySecret, fallbackSecret].filter(
@@ -90,7 +90,42 @@ export function authMiddleware() {
       throw new Error("Missing required environment variable: JWT_SECRET or JWT_ACCESS_SECRET");
     }
   }
+  return secrets;
+};
 
+const verifyBearerToken = async (token: string, secrets: string[]): Promise<AuthUser | null> => {
+  let payload: jwt.JwtPayload | string | null = null;
+  let lastError: unknown = null;
+  for (const secret of secrets) {
+    try {
+      payload = jwt.verify(token, secret) as jwt.JwtPayload | string;
+      break;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (!payload) {
+    throw lastError ?? new Error("token_verification_failed");
+  }
+
+  const subject = typeof payload === "string" ? null : payload.sub;
+  if (!subject || typeof subject !== "string") {
+    return null;
+  }
+  const roles = typeof payload === "string" ? [] : (payload.roles as string[] | undefined);
+  const emailClaim = typeof payload === "string" ? null : (payload.email as string | undefined);
+  const userId = await resolveUserId(subject, emailClaim);
+  const normalizedEmail = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
+  let resolvedRoles = roles ?? [];
+  if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
+    resolvedRoles = Array.from(new Set([...resolvedRoles, "admin"]));
+  }
+  return { id: userId, roles: resolvedRoles };
+};
+
+export function authMiddleware() {
+  const secrets = resolveSecrets();
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
     const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
@@ -110,39 +145,42 @@ export function authMiddleware() {
       return;
     }
 
-    let payload: jwt.JwtPayload | string | null = null;
-    let lastError: unknown = null;
-    for (const secret of secrets) {
-      try {
-        payload = jwt.verify(bearerToken, secret) as jwt.JwtPayload | string;
-        break;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-
     try {
-      if (!payload) {
-        throw lastError ?? new Error("token_verification_failed");
-      }
-      const subject = typeof payload === "string" ? null : payload.sub;
-      if (!subject || typeof subject !== "string") {
+      const user = await verifyBearerToken(bearerToken, secrets);
+      if (!user) {
         res.status(401).json({ ok: false, error: "unauthorized" });
         return;
       }
-      const roles = typeof payload === "string" ? [] : (payload.roles as string[] | undefined);
-      const emailClaim = typeof payload === "string" ? null : (payload.email as string | undefined);
-      const userId = await resolveUserId(subject, emailClaim);
-      const normalizedEmail = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
-      let resolvedRoles = roles ?? [];
-      if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
-        resolvedRoles = Array.from(new Set([...resolvedRoles, "admin"]));
-      }
-      req.user = { id: userId, roles: resolvedRoles };
+      req.user = user;
       next();
     } catch (error: any) {
       console.warn("[auth] token verification failed", error?.message || error);
       res.status(401).json({ ok: false, error: "unauthorized" });
     }
+  };
+}
+
+export function optionalAuthMiddleware() {
+  const secrets = resolveSecrets();
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    const authHeader = req.headers.authorization;
+    const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length).trim()
+      : null;
+
+    if (!bearerToken) {
+      next();
+      return;
+    }
+
+    try {
+      const user = await verifyBearerToken(bearerToken, secrets);
+      if (user) {
+        req.user = user;
+      }
+    } catch (error: any) {
+      console.warn("[auth] optional token verification failed", error?.message || error);
+    }
+    next();
   };
 }

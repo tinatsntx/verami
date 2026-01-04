@@ -31,6 +31,9 @@ import { OpsPage } from "./routes/admin/OpsPage";
 import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePage";
 import { StakesPage } from "./routes/static/StakesPage";
 import { RequireAuth } from "./components/RequireAuth";
+import { RequireLaunchGate } from "./components/RequireLaunchGate";
+import { LaunchGatePage } from "./routes/launch/LaunchGatePage";
+import { WaitlistPage } from "./routes/launch/WaitlistPage";
 
 export function App() {
   const useConversational =
@@ -43,27 +46,31 @@ export function App() {
       <SessionProvider>
         <IntakeWizardProvider>
           <Routes>
-            <Route path="/" element={<Navigate to="/intake/account" replace />} />
+            <Route path="/" element={<Navigate to="/launch-gate" replace />} />
+            <Route path="/launch-gate" element={<LaunchGatePage />} />
+            <Route path="/waitlist" element={<WaitlistPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/intake" element={<IntakeLayout />}>
-              <Route index element={<Navigate to="account" replace />} />
-              <Route path="account" element={<AccountStep />} />
-              <Route path="basics" element={<BasicsStep />} />
-              <Route path="location" element={<LocationAvailabilityStep />} />
-              <Route path="preferences" element={<PreferencesStep />} />
-              <Route path="dealbreakers" element={<DealbreakersStep />} />
-              <Route path="media" element={<MediaStep />} />
-              <Route path="review" element={<ReviewConsentStep />} />
-              {useConversational && (
-                <Route path="conversational" element={<ConversationalIntakePage />} />
-              )}
+              <Route element={<RequireLaunchGate />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/intake" element={<IntakeLayout />}>
+                  <Route index element={<Navigate to="account" replace />} />
+                  <Route path="account" element={<AccountStep />} />
+                  <Route path="basics" element={<BasicsStep />} />
+                  <Route path="location" element={<LocationAvailabilityStep />} />
+                  <Route path="preferences" element={<PreferencesStep />} />
+                  <Route path="dealbreakers" element={<DealbreakersStep />} />
+                  <Route path="media" element={<MediaStep />} />
+                  <Route path="review" element={<ReviewConsentStep />} />
+                  {useConversational && (
+                    <Route path="conversational" element={<ConversationalIntakePage />} />
+                  )}
+                </Route>
+                <Route path="/concierge" element={<ConciergeChatPage />} />
+                <Route path="/results" element={<ResultsPage />} />
+              </Route>
             </Route>
-          </Route>
-            <Route path="/concierge" element={<ConciergeChatPage />} />
-            <Route path="/results" element={<ResultsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/sms-consent" element={<SmsConsentPage />} />
