@@ -82,6 +82,9 @@ export function LocationAvailabilityStep() {
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const reverseRequestRef = useRef(0);
+  const applyCoordinatesRef = useRef<
+    (point: Coordinates, reason: string, withReverse?: boolean) => void
+  >(() => undefined);
 
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -101,7 +104,7 @@ export function LocationAvailabilityStep() {
     if (!mapRef.current || !markerRef.current) return;
     markerRef.current.setLatLng([point.latitude, point.longitude]);
     mapRef.current.setView([point.latitude, point.longitude], zoom, { animate: true });
-  }, []);
+  }, [coordinates]);
 
   const applyCoordinates = useCallback(
     async (point: Coordinates, reason: string, withReverse = false) => {
@@ -141,6 +144,12 @@ export function LocationAvailabilityStep() {
     },
     [draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
   );
+
+  useEffect(() => {
+    applyCoordinatesRef.current = (point, reason, withReverse) => {
+      void applyCoordinates(point, reason, withReverse);
+    };
+  }, [applyCoordinates]);
 
   const applySearchResult = useCallback(
     (result: GeoResult, index: number) => {
@@ -240,12 +249,16 @@ export function LocationAvailabilityStep() {
 
     marker.on("dragend", () => {
       const point = marker.getLatLng();
-      void applyCoordinates({ latitude: point.lat, longitude: point.lng }, "Pin updated from map.", true);
+      applyCoordinatesRef.current({ latitude: point.lat, longitude: point.lng }, "Pin updated from map.", true);
     });
 
     map.on("click", (event: L.LeafletMouseEvent) => {
       marker.setLatLng(event.latlng);
-      void applyCoordinates({ latitude: event.latlng.lat, longitude: event.latlng.lng }, "Pin updated from map.", true);
+      applyCoordinatesRef.current(
+        { latitude: event.latlng.lat, longitude: event.latlng.lng },
+        "Pin updated from map.",
+        true,
+      );
     });
 
     mapRef.current = map;
@@ -255,8 +268,10 @@ export function LocationAvailabilityStep() {
 
     return () => {
       map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
     };
-  }, [applyCoordinates, coordinates]);
+  }, []);
 
   useEffect(() => {
     if (coordinateLat == null || coordinateLng == null || !mapRef.current || !markerRef.current) return;
