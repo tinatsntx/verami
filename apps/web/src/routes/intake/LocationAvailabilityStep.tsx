@@ -99,12 +99,13 @@ export function LocationAvailabilityStep() {
   );
   const coordinateLat = coordinates?.latitude ?? null;
   const coordinateLng = coordinates?.longitude ?? null;
+  const initialCoordinatesRef = useRef<Coordinates | null>(coordinates);
 
   const setMapPoint = useCallback((point: Coordinates, zoom = FOCUSED_ZOOM) => {
     if (!mapRef.current || !markerRef.current) return;
     markerRef.current.setLatLng([point.latitude, point.longitude]);
     mapRef.current.setView([point.latitude, point.longitude], zoom, { animate: true });
-  }, [coordinates]);
+  }, []);
 
   const applyCoordinates = useCallback(
     async (point: Coordinates, reason: string, withReverse = false) => {
@@ -235,8 +236,9 @@ export function LocationAvailabilityStep() {
       shadowUrl: new URL("leaflet/dist/images/marker-shadow.png", import.meta.url).toString(),
     });
 
-    const startPoint = coordinates ?? DEFAULT_CENTER;
-    const startZoom = coordinates ? FOCUSED_ZOOM : DEFAULT_ZOOM;
+    const initialPoint = initialCoordinatesRef.current;
+    const startPoint = initialPoint ?? DEFAULT_CENTER;
+    const startZoom = initialPoint ? FOCUSED_ZOOM : DEFAULT_ZOOM;
     const map = L.map(mapContainerRef.current, { zoomControl: true }).setView(
       [startPoint.latitude, startPoint.longitude],
       startZoom,
