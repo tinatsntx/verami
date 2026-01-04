@@ -177,7 +177,7 @@ export function LaunchGatePage() {
             </p>
             <WaitlistForm
               source="app"
-              zip={geoPayload?.zip ?? zip.trim() || null}
+              zip={geoPayload?.zip ?? (zip.trim() || null)}
               lat={geoPayload?.lat ?? null}
               lng={geoPayload?.lng ?? null}
             />
