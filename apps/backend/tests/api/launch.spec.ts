@@ -9,7 +9,11 @@ vi.mock("../../src/db/prisma", () => {
   const waitlistEntry = {
     create: vi.fn(),
   };
-  return { prisma: { user, waitlistEntry } };
+  const regionLaunchConfig = {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+  };
+  return { prisma: { user, waitlistEntry, regionLaunchConfig } };
 });
 
 vi.mock("../../src/services/ipGeo", () => {
@@ -31,6 +35,21 @@ describe("launch gate API", () => {
     lookupIpGeoMock.mockReset();
     prismaMock.user.update.mockReset();
     prismaMock.waitlistEntry.create.mockReset();
+    prismaMock.regionLaunchConfig.findUnique.mockReset();
+    prismaMock.regionLaunchConfig.create.mockReset();
+
+    prismaMock.regionLaunchConfig.findUnique.mockResolvedValue({
+      regionKey: "dfw",
+      name: "Dallas-Fort Worth",
+      centerLat: 32.7767,
+      centerLng: -96.797,
+      radiusMiles: 40,
+      mode: "PUBLIC",
+      updatedAt: new Date(),
+      updatedByAdminId: null,
+      autoPromoteEnabled: false,
+      promoteCriteriaJson: null,
+    } as any);
   });
 
   it("returns IN_PILOT for GPS in pilot radius", async () => {

@@ -27,6 +27,12 @@ const buildDefaultRegionConfig = (regionKey: string): RegionConfigDefaults => ({
   promoteCriteriaJson: null,
 });
 
+const buildDefaultRegionRecord = (regionKey: string): RegionLaunchConfig => ({
+  ...buildDefaultRegionConfig(regionKey),
+  updatedAt: new Date(),
+  updatedByAdminId: null,
+});
+
 export const buildLaunchGateConfigForRegion = (region: RegionLaunchConfig) => ({
   ...launchGateConfig,
   pilotRegionName: region.name,
@@ -37,16 +43,23 @@ export const buildLaunchGateConfigForRegion = (region: RegionLaunchConfig) => ({
 
 export async function ensureRegionLaunchConfig(regionKey?: string | null): Promise<RegionLaunchConfig> {
   const key = normalizeRegionKey(regionKey);
-  const existing = await prisma.regionLaunchConfig.findUnique({ where: { regionKey: key } });
+  const delegate = prisma.regionLaunchConfig;
+  if (!delegate) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RegionLaunchConfig model is unavailable in Prisma client.");
+    }
+    return buildDefaultRegionRecord(key);
+  }
+  const existing = await delegate.findUnique({ where: { regionKey: key } });
   if (existing) return existing;
 
   try {
-    return await prisma.regionLaunchConfig.create({
+    return await delegate.create({
       data: buildDefaultRegionConfig(key),
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      const fallback = await prisma.regionLaunchConfig.findUnique({ where: { regionKey: key } });
+      const fallback = await delegate.findUnique({ where: { regionKey: key } });
       if (fallback) return fallback;
     }
     throw error;
