@@ -1,6 +1,7 @@
 import express from "express";
+import crypto from "crypto";
 import rateLimit from "express-rate-limit";
-import { Prisma, AdminVerifyStatus, AdminDisputeState } from "@prisma/client";
+import { Prisma, AdminVerifyStatus, AdminDisputeState, InviteSource, LaunchAccessMode } from "@prisma/client";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
@@ -11,6 +12,9 @@ import { voidPaypalAuthorization } from "../services/paypalClient.js";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
 import { intakeDraftStore } from "../services/intakeDraftStore";
+import { getRegionLaunchConfig } from "../services/launchConfig";
+import { hashInviteToken } from "../services/inviteService";
+import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -30,6 +34,32 @@ const disputeUpdateSchema = z.object({
 const notesSchema = z.object({ notes: z.string().optional() });
 const reasonSchema = z.object({ reason: z.string().optional() });
 const emailSchema = z.object({ email: z.string().email() });
+const regionParamSchema = z.object({ regionKey: z.string().min(1) });
+const launchModeSchema = z.object({
+  mode: z.enum(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"]),
+  autoPromoteEnabled: z.boolean().optional(),
+  promoteCriteria: z
+    .object({
+      verifiedWauThreshold: z.number().int().positive().optional(),
+      maxReportsPer100Wau: z.number().int().positive().optional(),
+      minConsecutiveDays: z.number().int().positive().optional(),
+    })
+    .optional(),
+});
+const inviteCampaignSchema = z.object({
+  name: z.string().min(2),
+  source: z.nativeEnum(InviteSource),
+  maxUses: z.number().int().positive().optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+  inviteMaxUses: z.number().int().positive().optional().nullable(),
+});
+const inviteSchema = z.object({
+  maxUses: z.number().int().positive().optional().nullable(),
+  expiresAt: z.string().datetime().optional().nullable(),
+  intendedEmail: z.string().email().optional().nullable(),
+  intendedPhone: z.string().optional().nullable(),
+  campaignId: z.string().uuid().optional().nullable(),
+});
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -39,6 +69,25 @@ const toInt = (value: string | undefined, fallback: number): number => {
 const normalizeEmail = (value?: string | null) => {
   if (!value) return null;
   return value.trim().toLowerCase();
+};
+
+const parseOptionalDate = (value?: string | null) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const resolveAppUrl = (): string => {
+  const base = (process.env.APP_URL || process.env.FRONTEND_URL || "https://intake.verami.app").trim();
+  return base.replace(/\/+$/, "");
+};
+
+const generateInviteToken = (): string => {
+  return crypto.randomBytes(16).toString("base64url");
+};
+
+const buildInviteUrl = (token: string): string => {
+  return `${resolveAppUrl()}/launch-gate?src=invite&invite=${encodeURIComponent(token)}`;
 };
 
 const UUID_PATTERN =
@@ -498,10 +547,11 @@ router.get("/users", async (req, res) => {
 
   const where: Prisma.UserWhereInput = {};
   if (query) {
+    const normalizedEmail = normalizeEmail(query);
     const or: Prisma.UserWhereInput[] = [
-      { email: { contains: query, mode: "insensitive" } as Prisma.StringFilter<"User"> },
-      { phone: { contains: query } as Prisma.StringNullableFilter<"User"> },
-      { phoneNumber: { contains: query } as Prisma.StringNullableFilter<"User"> },
+      { email: normalizedEmail ?? query },
+      { phone: query },
+      { phoneNumber: query },
     ];
     if (UUID_PATTERN.test(query)) {
       or.push({ id: query });
@@ -655,6 +705,185 @@ router.post(
     });
 
     res.json({ ok: true });
+  }),
+);
+
+// Pilot launch ----------------------------------------------------------------
+router.get(
+  "/pilot/:regionKey",
+  validateResource({ params: regionParamSchema }),
+  asyncHandler(async (req, res) => {
+    const { regionKey } = regionParamSchema.parse(req.params);
+    const region = await getRegionLaunchConfig(regionKey);
+    const { records } = await refreshPilotKpis(region, 7);
+    const eligibility = evaluatePromotionEligibility(region, records);
+
+    res.json({
+      regionKey: region.regionKey,
+      name: region.name,
+      mode: region.mode,
+      inviteRequired: region.mode === "INVITE_ONLY",
+      radiusMiles: region.radiusMiles,
+      autoPromoteEnabled: region.autoPromoteEnabled,
+      promoteCriteria: region.promoteCriteriaJson ?? null,
+      kpis: {
+        daily: records,
+        latest: records.length ? records[records.length - 1] : null,
+      },
+      eligibleForPublic: eligibility.eligibleForPublic,
+      consecutiveDays: eligibility.consecutiveDays,
+      criteria: eligibility.criteria,
+    });
+  }),
+);
+
+router.post(
+  "/pilot/:regionKey/mode",
+  validateResource({ params: regionParamSchema, body: launchModeSchema }),
+  asyncHandler(async (req, res) => {
+    const { regionKey } = regionParamSchema.parse(req.params);
+    const { mode, autoPromoteEnabled, promoteCriteria } = launchModeSchema.parse(req.body ?? {});
+    const actor = (req as any).adminUser as string;
+
+    const region = await getRegionLaunchConfig(regionKey);
+    const update: Prisma.RegionLaunchConfigUpdateInput = {
+      mode: mode as LaunchAccessMode,
+      updatedByAdminId: actor,
+    };
+
+    if (typeof autoPromoteEnabled === "boolean") {
+      update.autoPromoteEnabled = autoPromoteEnabled;
+    }
+    if (promoteCriteria) {
+      update.promoteCriteriaJson = promoteCriteria;
+    }
+
+    const updated = await prisma.regionLaunchConfig.update({
+      where: { regionKey: region.regionKey },
+      data: update,
+    });
+
+    await writeAudit({
+      actor,
+      action: "launch.mode.update",
+      entityType: "region_launch_config",
+      entityId: region.regionKey,
+      before: region,
+      after: updated,
+      requestId: (req as any).requestId,
+      payloadSummary: { mode, autoPromoteEnabled, promoteCriteria },
+    });
+
+    res.json({ ok: true, item: updated });
+  }),
+);
+
+// Invites ---------------------------------------------------------------------
+router.post(
+  "/invites/campaigns",
+  validateResource({ body: inviteCampaignSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = inviteCampaignSchema.parse(req.body ?? {});
+    const actor = (req as any).adminUser as string;
+
+    const campaign = await prisma.inviteCampaign.create({
+      data: {
+        name: payload.name,
+        source: payload.source,
+        maxUses: payload.maxUses ?? null,
+        expiresAt: parseOptionalDate(payload.expiresAt),
+      },
+    });
+
+    const token = generateInviteToken();
+    const invite = await prisma.invite.create({
+      data: {
+        tokenHash: hashInviteToken(token),
+        campaignId: campaign.id,
+        maxUses: payload.inviteMaxUses ?? null,
+        expiresAt: parseOptionalDate(payload.expiresAt),
+        createdByAdminId: actor,
+      },
+    });
+
+    await writeAudit({
+      actor,
+      action: "invite_campaign.create",
+      entityType: "invite_campaign",
+      entityId: campaign.id,
+      after: campaign,
+      requestId: (req as any).requestId,
+      payloadSummary: { name: campaign.name, source: campaign.source },
+    });
+
+    await writeAudit({
+      actor,
+      action: "invite.create",
+      entityType: "invite",
+      entityId: invite.id,
+      after: invite,
+      requestId: (req as any).requestId,
+      payloadSummary: { campaignId: campaign.id, maxUses: invite.maxUses },
+    });
+
+    const inviteUrl = buildInviteUrl(token);
+    res.json({
+      ok: true,
+      campaign,
+      invite,
+      inviteToken: token,
+      inviteUrl,
+      qrPayload: inviteUrl,
+    });
+  }),
+);
+
+router.post(
+  "/invites",
+  validateResource({ body: inviteSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = inviteSchema.parse(req.body ?? {});
+    const actor = (req as any).adminUser as string;
+    const intendedEmail = normalizeEmail(payload.intendedEmail ?? null);
+
+    if (payload.campaignId) {
+      const campaignExists = await prisma.inviteCampaign.findUnique({ where: { id: payload.campaignId } });
+      if (!campaignExists) {
+        return res.status(404).json({ error: "campaign_not_found" });
+      }
+    }
+
+    const token = generateInviteToken();
+    const invite = await prisma.invite.create({
+      data: {
+        tokenHash: hashInviteToken(token),
+        campaignId: payload.campaignId ?? null,
+        maxUses: payload.maxUses ?? null,
+        expiresAt: parseOptionalDate(payload.expiresAt),
+        intendedEmail,
+        intendedPhone: payload.intendedPhone ?? null,
+        createdByAdminId: actor,
+      },
+    });
+
+    await writeAudit({
+      actor,
+      action: "invite.create",
+      entityType: "invite",
+      entityId: invite.id,
+      after: invite,
+      requestId: (req as any).requestId,
+      payloadSummary: { campaignId: invite.campaignId, maxUses: invite.maxUses },
+    });
+
+    const inviteUrl = buildInviteUrl(token);
+    res.json({
+      ok: true,
+      invite,
+      inviteToken: token,
+      inviteUrl,
+      qrPayload: inviteUrl,
+    });
   }),
 );
 

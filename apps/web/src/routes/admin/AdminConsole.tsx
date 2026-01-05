@@ -62,6 +62,49 @@ type UserSummary = {
   createdAt: string;
 };
 
+type PilotKpiMetrics = {
+  totalSignupsInPilot: number;
+  verifiedWAUInPilot: number;
+  reportsPer100WAU: number | null;
+  medianViableProfilesCount: number | null;
+};
+
+type PilotKpiDaily = {
+  date: string;
+  metrics: PilotKpiMetrics;
+};
+
+type PilotStatus = {
+  regionKey: string;
+  name: string;
+  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  inviteRequired: boolean;
+  radiusMiles: number;
+  autoPromoteEnabled: boolean;
+  promoteCriteria: {
+    verifiedWauThreshold?: number;
+    maxReportsPer100Wau?: number;
+    minConsecutiveDays?: number;
+  } | null;
+  kpis: {
+    daily: PilotKpiDaily[];
+    latest: PilotKpiDaily | null;
+  };
+  eligibleForPublic: boolean;
+  consecutiveDays: number;
+  criteria: {
+    verifiedWauThreshold: number;
+    maxReportsPer100Wau: number;
+    minConsecutiveDays: number;
+  };
+};
+
+type InviteResult = {
+  inviteToken: string;
+  inviteUrl: string;
+  qrPayload?: string;
+};
+
 type LoadState = "idle" | "loading" | "error";
 type DeleteState = "idle" | "working" | "done" | "error";
 
@@ -120,7 +163,7 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 );
 
 export const AdminConsole: React.FC = () => {
-  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies" | "users">("verifications");
+  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies" | "users" | "pilot">("verifications");
   const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
   const { session: authSession } = useAuthSession();
@@ -145,6 +188,18 @@ export const AdminConsole: React.FC = () => {
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
 
+  const [pilotState, setPilotState] = useState<LoadState>("idle");
+  const [pilotError, setPilotError] = useState<string | null>(null);
+  const [pilotStatus, setPilotStatus] = useState<PilotStatus | null>(null);
+  const [pilotInviteResult, setPilotInviteResult] = useState<InviteResult | null>(null);
+  const [pilotInviteError, setPilotInviteError] = useState<string | null>(null);
+  const [pilotInviteBusy, setPilotInviteBusy] = useState(false);
+  const [pilotCampaignName, setPilotCampaignName] = useState("DFW Pilot");
+  const [pilotCampaignSource, setPilotCampaignSource] = useState<"qr" | "partner" | "manual">("qr");
+  const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState("250");
+  const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState("1");
+  const [pilotCampaignExpires, setPilotCampaignExpires] = useState("");
+
   const clearLocalIntakeCaches = useCallback(
     (email?: string | null, userId?: string | null) => {
       const currentId = authSession?.user?.id ?? null;
@@ -167,6 +222,11 @@ export const AdminConsole: React.FC = () => {
     },
     [authSession],
   );
+
+  const parseOptionalInt = useCallback((value: string): number | null => {
+    const parsed = Number.parseInt(value.trim(), 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  }, []);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -275,6 +335,130 @@ export const AdminConsole: React.FC = () => {
     [adminBase, userQuery],
   );
 
+  const pilotRegionKey = "dfw";
+
+  const loadPilot = useCallback(async () => {
+    setPilotState("loading");
+    setPilotError(null);
+    try {
+      const response = await requestAdmin<PilotStatus>(`/pilot/${pilotRegionKey}`, {}, adminBase);
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      setPilotStatus(response.data);
+      setPilotState("idle");
+    } catch (err) {
+      console.error(err);
+      if (err instanceof HttpError) {
+        setPilotError(`Pilot status failed (${err.response.status}).`);
+      } else {
+        setPilotError((err as Error).message);
+      }
+      setPilotState("error");
+    }
+  }, [adminBase]);
+
+  const updatePilotMode = useCallback(
+    async (mode: PilotStatus["mode"]) => {
+      if (!pilotStatus) {
+        return;
+      }
+      setPilotState("loading");
+      setPilotError(null);
+      try {
+        await requestAdmin(
+          `/pilot/${pilotRegionKey}/mode`,
+          {
+            method: "POST",
+            body: { mode, autoPromoteEnabled: pilotStatus.autoPromoteEnabled },
+          },
+          adminBase,
+        );
+        await loadPilot();
+      } catch (err) {
+        console.error(err);
+        if (err instanceof HttpError) {
+          setPilotError(`Mode update failed (${err.response.status}).`);
+        } else {
+          setPilotError((err as Error).message);
+        }
+        setPilotState("error");
+      }
+    },
+    [adminBase, loadPilot, pilotStatus],
+  );
+
+  const toggleAutoPromote = useCallback(
+    async (enabled: boolean) => {
+      if (!pilotStatus) {
+        return;
+      }
+      setPilotState("loading");
+      setPilotError(null);
+      try {
+        await requestAdmin(
+          `/pilot/${pilotRegionKey}/mode`,
+          {
+            method: "POST",
+            body: { mode: pilotStatus.mode, autoPromoteEnabled: enabled },
+          },
+          adminBase,
+        );
+        await loadPilot();
+      } catch (err) {
+        console.error(err);
+        if (err instanceof HttpError) {
+          setPilotError(`Auto-promote update failed (${err.response.status}).`);
+        } else {
+          setPilotError((err as Error).message);
+        }
+        setPilotState("error");
+      }
+    },
+    [adminBase, loadPilot, pilotStatus],
+  );
+
+  const createPilotCampaign = useCallback(async () => {
+    setPilotInviteBusy(true);
+    setPilotInviteError(null);
+    setPilotInviteResult(null);
+    const payload = {
+      name: pilotCampaignName.trim() || "DFW Pilot",
+      source: pilotCampaignSource,
+      maxUses: parseOptionalInt(pilotCampaignMaxUses),
+      inviteMaxUses: parseOptionalInt(pilotCampaignInviteUses),
+      expiresAt: pilotCampaignExpires.trim() || null,
+    };
+    try {
+      const response = await requestAdmin<InviteResult>(
+        "/invites/campaigns",
+        { method: "POST", body: payload },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      setPilotInviteResult(response.data);
+      setPilotInviteBusy(false);
+    } catch (err) {
+      console.error(err);
+      if (err instanceof HttpError) {
+        setPilotInviteError(`Invite generation failed (${err.response.status}).`);
+      } else {
+        setPilotInviteError((err as Error).message);
+      }
+      setPilotInviteBusy(false);
+    }
+  }, [
+    adminBase,
+    parseOptionalInt,
+    pilotCampaignExpires,
+    pilotCampaignInviteUses,
+    pilotCampaignMaxUses,
+    pilotCampaignName,
+    pilotCampaignSource,
+  ]);
+
   const handleUserSearch = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -298,6 +482,13 @@ export const AdminConsole: React.FC = () => {
     }
     void loadUsers();
   }, [tab, loadUsers]);
+
+  useEffect(() => {
+    if (tab !== "pilot") {
+      return;
+    }
+    void loadPilot();
+  }, [tab, loadPilot]);
 
   useEffect(() => {
     const activeIds = new Set(selfies.map((item) => item.id));
@@ -756,7 +947,7 @@ export const AdminConsole: React.FC = () => {
               <span>{u.verified ? "Verified" : "Unverified"}</span>
               <span>
                 {u.phoneVerified ? "Verified" : "Unverified"}
-                {u.phoneNumber ? ` · ${u.phoneNumber}` : u.phone ? ` · ${u.phone}` : ""}
+                {u.phoneNumber ? ` - ${u.phoneNumber}` : u.phone ? ` - ${u.phone}` : ""}
               </span>
               <span className={`badge badge-${u.selfieStatus ?? "none"}`}>{u.selfieStatus ?? "none"}</span>
               <span>{new Date(u.createdAt).toLocaleString()}</span>
@@ -859,6 +1050,224 @@ export const AdminConsole: React.FC = () => {
     [approveSelfie, deleteUser, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
   );
 
+  const renderPilot = useMemo(() => {
+    const latestKpi = pilotStatus?.kpis.latest ?? null;
+    const latestMetrics = latestKpi?.metrics ?? null;
+    const dailyRows = (pilotStatus?.kpis.daily ?? []).slice(-7).reverse();
+
+    const formatMetric = (value: number | null | undefined, suffix = "") => {
+      if (value == null || Number.isNaN(value)) {
+        return "-";
+      }
+      return `${value}${suffix}`;
+    };
+
+    return (
+      <div className="admin-grid admin-pilot">
+        <Card title="Pilot control" description="Manage launch mode and invite access for DFW.">
+          {pilotError ? <div className="admin-error">Error: {pilotError}</div> : null}
+          {pilotStatus ? (
+            <div className="admin-pilot__summary">
+              <div>
+                <p className="admin-pilot__label">Region</p>
+                <p className="admin-pilot__value">
+                  {pilotStatus.name} ({pilotStatus.regionKey.toUpperCase()})
+                </p>
+              </div>
+              <div>
+                <p className="admin-pilot__label">Mode</p>
+                <div className="admin-pill">{pilotStatus.mode.replace(/_/g, " ")}</div>
+              </div>
+              <div>
+                <p className="admin-pilot__label">Invite required</p>
+                <div className={`admin-pill ${pilotStatus.inviteRequired ? "warn" : "success"}`}>
+                  {pilotStatus.inviteRequired ? "Yes" : "No"}
+                </div>
+              </div>
+              <div>
+                <p className="admin-pilot__label">Eligibility</p>
+                <div className={`admin-pill ${pilotStatus.eligibleForPublic ? "success" : "warn"}`}>
+                  {pilotStatus.eligibleForPublic ? "Ready to promote" : "Not yet"}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="admin-table__empty">Load pilot status to view details.</div>
+          )}
+
+          <div className="admin-mode-buttons">
+            {(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"] as const).map((mode) => (
+              <button
+                key={mode}
+                className={pilotStatus?.mode === mode ? "active" : ""}
+                disabled={pilotState === "loading" || !pilotStatus}
+                onClick={() => {
+                  if (!pilotStatus || pilotStatus.mode === mode) {
+                    return;
+                  }
+                  const confirmed = window.confirm(`Switch pilot mode to ${mode.replace(/_/g, " ")}?`);
+                  if (confirmed) {
+                    void updatePilotMode(mode);
+                  }
+                }}
+              >
+                {mode.replace(/_/g, " ")}
+              </button>
+            ))}
+          </div>
+
+          {pilotStatus ? (
+            <div className="admin-pilot__toggle">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={pilotStatus.autoPromoteEnabled}
+                  disabled={pilotState === "loading"}
+                  onChange={(event) => void toggleAutoPromote(event.target.checked)}
+                />
+                Enable auto-promote when criteria are met
+              </label>
+              <p className="admin-pilot__hint">
+                Criteria: WAU at least {pilotStatus.criteria.verifiedWauThreshold}, reports/100 at most{" "}
+                {pilotStatus.criteria.maxReportsPer100Wau}, {pilotStatus.criteria.minConsecutiveDays} days.
+              </p>
+            </div>
+          ) : null}
+        </Card>
+
+        <Card title="KPI snapshot" description="Daily rollups for the DFW pilot.">
+          {latestKpi ? (
+            <div className="admin-kpi-grid">
+              <div className="admin-kpi-card">
+                <p>Total signups</p>
+                <strong>{formatMetric(latestMetrics?.totalSignupsInPilot)}</strong>
+              </div>
+              <div className="admin-kpi-card">
+                <p>Verified WAU</p>
+                <strong>{formatMetric(latestMetrics?.verifiedWAUInPilot)}</strong>
+              </div>
+              <div className="admin-kpi-card">
+                <p>Reports / 100 WAU</p>
+                <strong>{formatMetric(latestMetrics?.reportsPer100WAU)}</strong>
+              </div>
+              <div className="admin-kpi-card">
+                <p>Median viable profiles</p>
+                <strong>{formatMetric(latestMetrics?.medianViableProfilesCount)}</strong>
+              </div>
+            </div>
+          ) : (
+            <div className="admin-table__empty">No KPI data yet.</div>
+          )}
+
+          {dailyRows.length ? (
+            <div className="admin-table admin-table--kpi">
+              <div className="admin-table__head admin-table__head--kpi">
+                <span>Date</span>
+                <span>Signups</span>
+                <span>Verified WAU</span>
+                <span>Reports/100</span>
+                <span>Median viable</span>
+              </div>
+              {dailyRows.map((row) => (
+                <div className="admin-table__row admin-table__row--kpi" key={row.date}>
+                  <span>{new Date(row.date).toLocaleDateString()}</span>
+                  <span>{formatMetric(row.metrics.totalSignupsInPilot)}</span>
+                  <span>{formatMetric(row.metrics.verifiedWAUInPilot)}</span>
+                  <span>{formatMetric(row.metrics.reportsPer100WAU)}</span>
+                  <span>{formatMetric(row.metrics.medianViableProfilesCount)}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </Card>
+
+        <Card title="Generate invites" description="Create a QR invite campaign for the pilot.">
+          <div className="admin-pilot__form">
+            <label>
+              Campaign name
+              <input
+                type="text"
+                value={pilotCampaignName}
+                onChange={(event) => setPilotCampaignName(event.target.value)}
+              />
+            </label>
+            <label>
+              Source
+              <select
+                value={pilotCampaignSource}
+                onChange={(event) => setPilotCampaignSource(event.target.value as "qr" | "partner" | "manual")}
+              >
+                <option value="qr">QR</option>
+                <option value="partner">Partner</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            <label>
+              Campaign max uses
+              <input
+                type="number"
+                min={1}
+                value={pilotCampaignMaxUses}
+                onChange={(event) => setPilotCampaignMaxUses(event.target.value)}
+              />
+            </label>
+            <label>
+              Uses per invite
+              <input
+                type="number"
+                min={1}
+                value={pilotCampaignInviteUses}
+                onChange={(event) => setPilotCampaignInviteUses(event.target.value)}
+              />
+            </label>
+            <label>
+              Expires at (optional)
+              <input
+                type="datetime-local"
+                value={pilotCampaignExpires}
+                onChange={(event) => setPilotCampaignExpires(event.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="admin-primary"
+              disabled={pilotInviteBusy}
+              onClick={() => void createPilotCampaign()}
+            >
+              {pilotInviteBusy ? "Generating..." : "Generate invite campaign"}
+            </button>
+            {pilotInviteError ? <div className="admin-error">Error: {pilotInviteError}</div> : null}
+            {pilotInviteResult ? (
+              <div className="admin-pilot__result">
+                <p>
+                  Invite URL: <a href={pilotInviteResult.inviteUrl}>{pilotInviteResult.inviteUrl}</a>
+                </p>
+                {pilotInviteResult.qrPayload ? (
+                  <p className="muted">QR payload: {pilotInviteResult.qrPayload}</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </Card>
+      </div>
+    );
+  }, [
+    createPilotCampaign,
+    pilotCampaignExpires,
+    pilotCampaignInviteUses,
+    pilotCampaignMaxUses,
+    pilotCampaignName,
+    pilotCampaignSource,
+    pilotError,
+    pilotInviteBusy,
+    pilotInviteError,
+    pilotInviteResult,
+    pilotState,
+    pilotStatus,
+    toggleAutoPromote,
+    updatePilotMode,
+  ]);
+
   const renderDangerZone = useMemo(
     () => (
       <Card title="Danger Zone" description="Reset or delete a user account to start over.">
@@ -930,6 +1339,7 @@ export const AdminConsole: React.FC = () => {
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
     .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
     .admin-table--users .admin-table__head, .admin-table--users .admin-table__row { grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; }
+    .admin-table--kpi .admin-table__head, .admin-table--kpi .admin-table__row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     .admin-selfie-placeholder { width: 140px; height: 140px; border-radius: 8px; border: 1px dashed #cbd5f5; color: #6b7280; display: grid; place-items: center; font-size: 0.8rem; text-align: center; padding: 0.5rem; }
     .admin-selfie-meta { display: grid; gap: 0.15rem; }
@@ -948,6 +1358,28 @@ export const AdminConsole: React.FC = () => {
     .badge-denied, .badge-dismissed { background: #fef2f2; color: #b91c1c; }
     .badge-needs_info, .badge-escalated { background: #eef2ff; color: #3730a3; }
     .badge-needs_manual_review { background: #fffbeb; color: #92400e; }
+    .admin-pilot { gap: 1.5rem; }
+    .admin-pilot__summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .admin-pilot__label { margin: 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6b7280; }
+    .admin-pilot__value { margin: 0.15rem 0 0; font-weight: 600; color: #111827; }
+    .admin-pill { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.25rem 0.75rem; background: #eef2ff; color: #3730a3; font-size: 0.8rem; font-weight: 600; width: fit-content; }
+    .admin-pill.success { background: #ecfdf3; color: #166534; }
+    .admin-pill.warn { background: #fffbeb; color: #92400e; }
+    .admin-mode-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .admin-mode-buttons button { border: 1px solid #e5e7eb; background: #fff; padding: 0.4rem 0.85rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
+    .admin-mode-buttons button.active { background: #111827; color: #fff; border-color: #111827; }
+    .admin-pilot__toggle { margin-top: 1rem; display: grid; gap: 0.5rem; }
+    .admin-pilot__toggle input { margin-right: 0.5rem; }
+    .admin-pilot__hint { color: #6b7280; font-size: 0.85rem; margin: 0; }
+    .admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .admin-kpi-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.75rem; background: #f9fafb; display: grid; gap: 0.35rem; }
+    .admin-kpi-card p { margin: 0; font-size: 0.8rem; color: #6b7280; }
+    .admin-kpi-card strong { font-size: 1.1rem; color: #111827; }
+    .admin-pilot__form { display: grid; gap: 0.75rem; }
+    .admin-pilot__form label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: #374151; }
+    .admin-pilot__form input, .admin-pilot__form select { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.35rem 0.6rem; }
+    .admin-primary { border: none; background: #111827; color: #fff; padding: 0.5rem 0.9rem; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .admin-pilot__result { border-radius: 10px; background: #f3f4f6; padding: 0.75rem; font-size: 0.85rem; color: #111827; }
   `;
 
   return (
@@ -972,6 +1404,9 @@ export const AdminConsole: React.FC = () => {
           <button className={tab === "selfies" ? "active" : ""} onClick={() => setTab("selfies")}>
             Selfies
           </button>
+          <button className={tab === "pilot" ? "active" : ""} onClick={() => setTab("pilot")}>
+            Pilot
+          </button>
           <button onClick={() => void load()} disabled={state === "loading"}>
             Refresh
           </button>
@@ -986,6 +1421,7 @@ export const AdminConsole: React.FC = () => {
         {tab === "users" && renderUsers}
         {tab === "selfies" && renderSelfies}
         {tab === "selfies" && renderDangerZone}
+        {tab === "pilot" && renderPilot}
       </main>
     </div>
   );

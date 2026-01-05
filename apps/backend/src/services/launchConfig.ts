@@ -1,0 +1,67 @@
+import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "@prisma/client";
+
+import { launchGateConfig } from "../config/launchGate";
+import { prisma } from "../db/prisma";
+
+type RegionConfigDefaults = Omit<
+  RegionLaunchConfig,
+  "updatedAt" | "updatedByAdminId" | "autoPromoteEnabled" | "promoteCriteriaJson"
+> & {
+  autoPromoteEnabled?: boolean;
+  promoteCriteriaJson?: Prisma.JsonValue | null;
+};
+
+const normalizeRegionKey = (regionKey?: string | null): string => {
+  const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
+  return key.length ? key : launchGateConfig.pilotRegionKey;
+};
+
+const buildDefaultRegionConfig = (regionKey: string): RegionConfigDefaults => ({
+  regionKey,
+  name: launchGateConfig.pilotRegionName,
+  centerLat: launchGateConfig.pilotCenterLat,
+  centerLng: launchGateConfig.pilotCenterLng,
+  radiusMiles: launchGateConfig.pilotRadiusMiles,
+  mode: launchGateConfig.defaultLaunchMode as LaunchAccessMode,
+  autoPromoteEnabled: false,
+  promoteCriteriaJson: null,
+});
+
+export const buildLaunchGateConfigForRegion = (region: RegionLaunchConfig) => ({
+  ...launchGateConfig,
+  pilotRegionName: region.name,
+  pilotCenterLat: region.centerLat,
+  pilotCenterLng: region.centerLng,
+  pilotRadiusMiles: region.radiusMiles,
+});
+
+export async function ensureRegionLaunchConfig(regionKey?: string | null): Promise<RegionLaunchConfig> {
+  const key = normalizeRegionKey(regionKey);
+  const existing = await prisma.regionLaunchConfig.findUnique({ where: { regionKey: key } });
+  if (existing) return existing;
+
+  try {
+    return await prisma.regionLaunchConfig.create({
+      data: buildDefaultRegionConfig(key),
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const fallback = await prisma.regionLaunchConfig.findUnique({ where: { regionKey: key } });
+      if (fallback) return fallback;
+    }
+    throw error;
+  }
+}
+
+export async function getRegionLaunchConfig(regionKey?: string | null): Promise<RegionLaunchConfig> {
+  const key = normalizeRegionKey(regionKey);
+  return ensureRegionLaunchConfig(key);
+}
+
+export function isInviteRequired(mode: LaunchAccessMode): boolean {
+  return mode === "INVITE_ONLY";
+}
+
+export function isWaitlistOnly(mode: LaunchAccessMode): boolean {
+  return mode === "WAITLIST_ONLY";
+}

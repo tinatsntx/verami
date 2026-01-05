@@ -333,6 +333,8 @@
     }
 
     .gate-form label { font-size: 0.82rem; color: var(--muted); }
+    .gate-invite { display: grid; gap: 0.4rem; }
+    .gate-label { font-size: 0.82rem; color: var(--muted); }
 
     .gate-success {
       padding: 1rem;
@@ -739,6 +741,14 @@
             <div class="gate-zip">
               <input class="gate-input" id="gate-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="ZIP code (5 digits)" />
               <button class="gate-btn secondary" id="gate-zip-submit" type="button">Check ZIP</button>
+            </div>
+            <div class="gate-invite" id="gate-invite-section" hidden>
+              <label class="gate-label" for="gate-invite">Invite code</label>
+              <div class="gate-zip">
+                <input class="gate-input" id="gate-invite" placeholder="Enter invite code" />
+                <button class="gate-btn secondary" id="gate-invite-submit" type="button">Validate code</button>
+              </div>
+              <div class="gate-message" id="gate-invite-message" aria-live="polite"></div>
             </div>
             <a class="gate-link" id="gate-waitlist-link" href="https://intake.verami.app/waitlist?src=landing">Join waitlist instead</a>
           </div>

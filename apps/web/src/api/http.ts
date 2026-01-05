@@ -1,4 +1,5 @@
 import { clearBackendToken, getSession } from "../lib/authClient";
+import { readInviteToken } from "../lib/inviteStorage";
 
 // Default production API host (canonical)
 const DEFAULT_PROD_API = "https://api.verami.app";
@@ -183,6 +184,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       const token = readBackendToken();
       if (token) {
         headers.Authorization = `Bearer ${token}`;
+      }
+    }
+
+    if (!headers["X-Invite-Token"] && target.base !== null) {
+      const inviteToken = readInviteToken();
+      if (inviteToken) {
+        headers["X-Invite-Token"] = inviteToken;
       }
     }
 

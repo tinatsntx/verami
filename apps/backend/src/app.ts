@@ -28,6 +28,7 @@ import { stripeWebhookHandler } from "./routes/stripeWebhook";
 import { router as paypal } from "./routes/paypal";
 import { paypalWebhookHandler } from "./routes/paypalWebhook";
 import { router as identity } from "./routes/identity";
+import { router as invites } from "./routes/invites";
 import { adminRouter } from "./routes/admin";
 import { router as dateStakes } from "./routes/dateStakes";
 import { meRouter } from "./routes/me";
@@ -94,6 +95,7 @@ export function createApp(): Express {
   app.use("/health", health);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
+  app.use("/v1/invites", invites);
   app.use("/v1/intake", intake);
   app.use("/v1/geo", geo);
   app.use("/v1/concierge", authGuard, launchGate, requireMembership(), concierge);

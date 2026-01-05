@@ -38,6 +38,8 @@ model User {
   launchMode              String?      @map("launch_mode")
   launchCheckedAt         DateTime?    @map("launch_checked_at")
   launchRiskFlags         Json?        @map("launch_risk_flags")
+  inviteId                String?      @db.Uuid @map("invite_id")
+  inviteConsumedAt         DateTime?    @map("invite_consumed_at")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -60,6 +62,7 @@ model User {
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
   dateStakesInitiated     DateStake[] @relation("InitiatorStake")
   dateStakesCounterpart   DateStake[] @relation("CounterpartStake")
+  invite                  Invite?     @relation(fields: [inviteId], references: [id], onDelete: SetNull)
 
   @@map("users")
 }
@@ -420,6 +423,18 @@ enum AdminDisputeState {
   resolved
 }
 
+enum LaunchAccessMode {
+  WAITLIST_ONLY
+  INVITE_ONLY
+  PUBLIC
+}
+
+enum InviteSource {
+  qr
+  partner
+  manual
+}
+
 model AdminVerification {
   id            String            @id @default(uuid()) @db.Uuid
   userId        String?           @db.Uuid @map("user_id")
@@ -487,6 +502,65 @@ model AdminAudit {
 
   @@index([entityType, entityId], map: "admin_audit_entity_idx")
   @@map("admin_audit")
+}
+
+model RegionLaunchConfig {
+  regionKey           String          @id @map("region_key")
+  name                String
+  centerLat           Float           @map("center_lat")
+  centerLng           Float           @map("center_lng")
+  radiusMiles         Float           @map("radius_miles")
+  mode                LaunchAccessMode @default(INVITE_ONLY)
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+  updatedByAdminId    String?         @map("updated_by_admin_id")
+  autoPromoteEnabled  Boolean         @default(false) @map("auto_promote_enabled")
+  promoteCriteriaJson Json?           @map("promote_criteria_json")
+
+  @@map("region_launch_configs")
+}
+
+model InviteCampaign {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  source    InviteSource
+  maxUses   Int?         @map("max_uses")
+  expiresAt DateTime?    @map("expires_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  invites   Invite[]
+
+  @@map("invite_campaigns")
+}
+
+model Invite {
+  id              String         @id @default(uuid()) @db.Uuid
+  tokenHash       String         @unique @map("token_hash")
+  campaignId      String?        @db.Uuid @map("campaign_id")
+  maxUses         Int?           @map("max_uses")
+  usesCount       Int            @default(0) @map("uses_count")
+  expiresAt       DateTime?      @map("expires_at")
+  revokedAt       DateTime?      @map("revoked_at")
+  intendedEmail   String?        @map("intended_email")
+  intendedPhone   String?        @map("intended_phone")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  createdByAdminId String?       @map("created_by_admin_id")
+
+  campaign        InviteCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  users           User[]
+
+  @@index([campaignId], map: "invite_campaign_idx")
+  @@map("invites")
+}
+
+model PilotKpiDaily {
+  id        String   @id @default(cuid())
+  date      DateTime
+  regionKey String   @map("region_key")
+  metrics   Json     @map("metrics_json")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([date, regionKey])
+  @@map("pilot_kpi_daily")
 }
 
 model WaitlistEntry {

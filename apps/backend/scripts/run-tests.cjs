@@ -79,6 +79,8 @@ async function checkDatabase(env) {
 
 async function main() {
   const env = { ...process.env };
+  env.NODE_ENV = "test";
+  env.SKIP_LAUNCH_GATE = "1";
   await checkDatabase(env);
 
   const binSuffix = process.platform === "win32" ? ".cmd" : "";

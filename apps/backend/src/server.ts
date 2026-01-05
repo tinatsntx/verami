@@ -5,6 +5,8 @@ import { router as verify } from "./routes/verify";
 import { router as photos } from "./routes/photos";
 import { router as calendar } from "./routes/calendar";
 import { mountEmailRoutes } from "./server/authEmail";
+import { getRegionLaunchConfig } from "./services/launchConfig";
+import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 
 const app = createApp();
 
@@ -13,6 +15,27 @@ app.use("/v1/photos", photos);
 app.use("/v1/calendar", calendar);
 
 mountEmailRoutes(app);
+
+const schedulePilotKpiRefresh = () => {
+  if (process.env.NODE_ENV === "test" || process.env.DISABLE_PILOT_KPI_CRON === "1") {
+    return;
+  }
+
+  const intervalMs = Number(process.env.PILOT_KPI_REFRESH_MS ?? 6 * 60 * 60 * 1000);
+
+  const refresh = async () => {
+    try {
+      const region = await getRegionLaunchConfig();
+      const { records } = await refreshPilotKpis(region, 7);
+      await maybeAutoPromoteRegion(region, records);
+    } catch (error) {
+      console.error("[pilot-kpi] refresh failed", error);
+    }
+  };
+
+  void refresh();
+  setInterval(refresh, Number.isFinite(intervalMs) ? intervalMs : 6 * 60 * 60 * 1000);
+};
 
 app.get("/", (_req, res) => {
   res
@@ -26,4 +49,6 @@ app.listen(port, host, () => {
   const displayHost = host === "0.0.0.0" ? "localhost" : host;
   console.log("[duet] API listening on http://" + displayHost + ":" + port + " (bound to " + host + ")");
 });
+
+schedulePilotKpiRefresh();
 

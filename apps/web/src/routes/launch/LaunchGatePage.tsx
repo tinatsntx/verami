@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { geoCheck, type LaunchGateResponse } from "../../api/launch";
+import {
+  fetchLaunchStatus,
+  geoCheck,
+  validateInviteToken,
+  type LaunchGateResponse,
+  type LaunchStatus,
+} from "../../api/launch";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 import { useAuthSession } from "../../hooks/useAuthSession";
+import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
 import { WaitlistForm } from "./WaitlistForm";
 import { buildLaunchGateNextPath, getGateHintMessage, getLaunchGateVariant } from "./launchGateUtils";
 
@@ -14,31 +21,53 @@ type GeoPayload = {
   zip?: string | null;
 };
 
-type GateState = "idle" | "requesting_geo" | "checking" | "in_pilot" | "out_of_pilot" | "need_zip" | "error";
+type GateState =
+  | "idle"
+  | "requesting_geo"
+  | "checking"
+  | "in_pilot"
+  | "out_of_pilot"
+  | "need_zip"
+  | "invite_required"
+  | "error";
+
+type InviteState = "idle" | "checking" | "valid" | "invalid";
 
 const DEBUG = false;
 
 export function LaunchGatePage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session } = useAuthSession();
-  const [zip, setZip] = useState("");
-  const [gateState, setGateState] = useState<GateState>("idle");
-  const [geoPayload, setGeoPayload] = useState<GeoPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [showZip, setShowZip] = useState(false);
-
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const src = params.get("src");
   const gateHint = params.get("gate");
   const callbackUrl = params.get("callbackUrl");
+  const inviteParam = params.get("invite");
+
+  const { session } = useAuthSession();
+  const [zip, setZip] = useState("");
+  const [gateState, setGateState] = useState<GateState>("idle");
+  const [geoPayload, setGeoPayload] = useState<GeoPayload | null>(null);
+  const [lastDecision, setLastDecision] = useState<LaunchGateResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [showZip, setShowZip] = useState(false);
+  const [launchStatus, setLaunchStatus] = useState<LaunchStatus | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [inviteToken, setInviteToken] = useState(() => inviteParam ?? readInviteToken() ?? "");
+  const [inviteState, setInviteState] = useState<InviteState>("idle");
+  const [inviteError, setInviteError] = useState<string | null>(null);
   const variant = useMemo(() => getLaunchGateVariant(src), [src]);
   const gateHintMessage = useMemo(() => getGateHintMessage(gateHint), [gateHint]);
   const nextPath = useMemo(
     () => buildLaunchGateNextPath({ src, callbackUrl }),
     [src, callbackUrl],
   );
+  const regionName = launchStatus?.name ?? "Dallas-Fort Worth";
+  const inviteRequired = launchStatus?.inviteRequired ?? false;
+  const isWaitlistOnly = launchStatus?.mode === "WAITLIST_ONLY";
+  const inviteValid = inviteState === "valid";
+  const needsInvite = inviteRequired && !inviteValid;
 
   const track = useCallback((event: string, payload?: Record<string, unknown>) => {
     const tracker = (
@@ -59,14 +88,88 @@ export function LaunchGatePage() {
     track("launch_gate_view", { src, gate: gateHint });
   }, [gateHint, src, track]);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const status = await fetchLaunchStatus();
+        if (!active) return;
+        setLaunchStatus(status);
+        setStatusError(null);
+      } catch (err) {
+        if (!active) return;
+        console.error("launch gate status failed", err);
+        setStatusError("We could not load launch status. Please try again.");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const proceedToNextStep = useCallback(() => {
     track("launch_gate_continue_to_intake", { src });
     navigate(nextPath, { replace: true });
   }, [navigate, nextPath, src, track]);
 
+  const handleInviteValidation = useCallback(
+    async (token: string) => {
+      const trimmed = token.trim();
+      if (!trimmed) {
+        setInviteError("Enter an invite code to continue.");
+        setInviteState("invalid");
+        return;
+      }
+      if (isWaitlistOnly) {
+        setInviteError("We're in waitlist-only mode right now.");
+        setInviteState("invalid");
+        return;
+      }
+      setInviteState("checking");
+      setInviteError(null);
+      try {
+        const result = await validateInviteToken(trimmed);
+        if (!result.valid) {
+          setInviteState("invalid");
+          setInviteError("Invite code not recognized. Please double-check.");
+          return;
+        }
+        setInviteState("valid");
+        setInviteError(null);
+        writeInviteToken(trimmed);
+        track("launch_gate_invite_valid", { src });
+        if (lastDecision?.allowed && lastDecision.mode === "IN_PILOT") {
+          proceedToNextStep();
+        }
+      } catch (err) {
+        console.error("invite validation failed", err);
+        setInviteState("invalid");
+        setInviteError("We could not validate that invite right now. Try again.");
+      }
+    },
+    [isWaitlistOnly, lastDecision, proceedToNextStep, src, track],
+  );
+
+  useEffect(() => {
+    if (inviteParam) {
+      setInviteToken(inviteParam);
+      setInviteState("idle");
+      setInviteError(null);
+    }
+  }, [inviteParam]);
+
+  useEffect(() => {
+    if (!inviteRequired) return;
+    if (!inviteToken) return;
+    if (inviteState !== "idle") return;
+    void handleInviteValidation(inviteToken);
+  }, [handleInviteValidation, inviteRequired, inviteState, inviteToken]);
+
   const handleDecision = useCallback(
     (response: LaunchGateResponse, payload: GeoPayload) => {
       setGeoPayload(payload);
+      setLastDecision(response);
+      const inviteTokenPresent = inviteValid || Boolean(readInviteToken());
       writeLaunchGateState({
         mode: response.mode,
         allowed: response.allowed,
@@ -74,6 +177,8 @@ export function LaunchGatePage() {
         userId: session?.user?.id ?? null,
         reasonCodes: response.reasonCodes,
         riskFlags: response.riskFlags,
+        inviteRequired,
+        inviteTokenPresent,
       });
       track("launch_gate_geo_result", {
         mode: response.mode,
@@ -82,7 +187,18 @@ export function LaunchGatePage() {
         src,
       });
 
+      if (isWaitlistOnly) {
+        setGateState("out_of_pilot");
+        setInfo("We're currently in waitlist-only mode. Join the list to stay updated.");
+        return;
+      }
+
       if (response.allowed && response.mode === "IN_PILOT") {
+        if (needsInvite) {
+          setGateState("invite_required");
+          setInfo("This pilot is invite-only. Enter your invite code to continue.");
+          return;
+        }
         setGateState("in_pilot");
         proceedToNextStep();
         return;
@@ -97,7 +213,7 @@ export function LaunchGatePage() {
       setShowZip(true);
       setInfo("No worries - enter your ZIP to check availability.");
     },
-    [proceedToNextStep, session?.user?.id, src, track],
+    [inviteRequired, inviteValid, isWaitlistOnly, needsInvite, proceedToNextStep, session?.user?.id, src, track],
   );
 
   const runGeoCheck = useCallback(
@@ -159,6 +275,8 @@ export function LaunchGatePage() {
   const isBusy = gateState === "checking" || gateState === "requesting_geo";
   const showWaitlist = gateState === "out_of_pilot";
   const showZipSection = showZip || gateState === "need_zip";
+  const inviteBusy = inviteState === "checking";
+  const showInviteSection = inviteRequired || gateState === "invite_required";
 
   const resolvedZip = useMemo(() => {
     if (geoPayload?.zip) {
@@ -168,10 +286,10 @@ export function LaunchGatePage() {
     return trimmed ? trimmed : null;
   }, [geoPayload?.zip, zip]);
 
-  const title = isLandingVariant ? "Welcome - we're live in Dallas-Fort Worth" : "Confirm your area";
+  const title = isLandingVariant ? `Welcome - we're live in ${regionName}` : "Confirm your area";
   const bodyCopy = isLandingVariant
     ? "We're starting local to keep match quality high. To confirm you're in our pilot area, we'll need your location (or a ZIP)."
-    : "We're currently live in Dallas-Fort Worth. Confirm your location to get started, or enter your ZIP to check availability.";
+    : `We're currently live in ${regionName}. Confirm your location to get started, or enter your ZIP to check availability.`;
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -185,6 +303,11 @@ export function LaunchGatePage() {
           {gateHintMessage && (
             <div className="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700">
               {gateHintMessage}
+            </div>
+          )}
+          {statusError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+              {statusError}
             </div>
           )}
           {isLandingVariant && (
@@ -219,7 +342,7 @@ export function LaunchGatePage() {
               Use ZIP instead
             </button>
             <div className="rounded-xl border border-white bg-white px-4 py-3 text-sm text-slate-600">
-              We will only use your location to confirm you are inside the Dallas-Fort Worth pilot region.
+              We will only use your location to confirm you are inside the {regionName} pilot region.
             </div>
             <p className="text-xs text-slate-500">Using a VPN? That is okay - location helps us place you correctly.</p>
           </section>
@@ -264,12 +387,60 @@ export function LaunchGatePage() {
           </div>
         )}
 
+        {showInviteSection && (
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-6">
+            <h2 className="text-lg font-semibold text-slate-900">Invite access</h2>
+            <p className="text-sm text-slate-600">
+              {inviteRequired
+                ? "This pilot is invite-only. Enter your invite code to continue."
+                : "Have an invite code? Enter it to unlock early access."}
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="text"
+                placeholder="Invite code"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                value={inviteToken}
+                onChange={(event) => {
+                  setInviteToken(event.target.value);
+                  setInviteError(null);
+                  setInviteState("idle");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void handleInviteValidation(inviteToken);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-70"
+                onClick={() => void handleInviteValidation(inviteToken)}
+                disabled={inviteBusy}
+              >
+                {inviteBusy ? "Validating..." : "Validate"}
+              </button>
+            </div>
+            {inviteState === "valid" && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                Invite verified. You can continue once your location is confirmed.
+              </div>
+            )}
+            {inviteError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
+                {inviteError}
+              </div>
+            )}
+          </div>
+        )}
+
         {showWaitlist && (
           <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-6">
             <h2 className="text-lg font-semibold text-slate-900">Not live in your area yet</h2>
             <p className="text-sm text-slate-600">
-              We&apos;re currently live in Dallas-Fort Worth. Join the waitlist and we&apos;ll let you know when we
-              launch near you.
+              We&apos;re currently live in {regionName}. Join the waitlist and we&apos;ll let you know when we launch
+              near you.
             </p>
             <WaitlistForm
               source="app"

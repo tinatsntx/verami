@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { useAuthSession } from "../hooks/useAuthSession";
 import { isLaunchGateFresh, readLaunchGateState } from "../lib/launchGateStorage";
+import { readInviteToken } from "../lib/inviteStorage";
 
 type RequireLaunchGateProps = {
   children?: ReactNode;
@@ -16,6 +17,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
   const stored = readLaunchGateState();
   const isFresh = isLaunchGateFresh(stored);
   const userId = session?.user?.id ?? null;
+  const inviteToken = readInviteToken();
 
   if (!stored || !isFresh) {
     return (
@@ -40,6 +42,12 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
   }
 
   if (stored.mode !== "IN_PILOT") {
+    return (
+      <Navigate to={`/launch-gate?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
+    );
+  }
+
+  if (stored.inviteRequired && !inviteToken) {
     return (
       <Navigate to={`/launch-gate?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
     );

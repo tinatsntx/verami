@@ -1,4 +1,4 @@
-import { postJSON } from "./http";
+import { getJSON, postJSON } from "./http";
 
 export type LaunchGateResponse = {
   allowed: boolean;
@@ -7,6 +7,14 @@ export type LaunchGateResponse = {
   reasonCodes: string[];
   riskFlags: string[];
   recommendedNextStep: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
+};
+
+export type LaunchStatus = {
+  regionKey: string;
+  name: string;
+  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  inviteRequired: boolean;
+  radiusMiles: number;
 };
 
 export type LaunchGeoInput = {
@@ -25,10 +33,35 @@ export type WaitlistInput = {
   source?: "landing" | "app" | "unknown";
 };
 
+export type InviteValidationResponse = {
+  valid: boolean;
+  reason?: string | null;
+  inviteId?: string | null;
+  campaign?: {
+    id: string;
+    name: string;
+    source: string;
+    maxUses?: number | null;
+    expiresAt?: string | null;
+  } | null;
+};
+
 export async function geoCheck(input: LaunchGeoInput): Promise<LaunchGateResponse> {
   return postJSON<LaunchGateResponse>("/v1/launch/geo-check", input);
 }
 
+export async function fetchLaunchStatus(regionKey = "dfw"): Promise<LaunchStatus> {
+  return getJSON<LaunchStatus>(`/v1/launch/status?region=${encodeURIComponent(regionKey)}`);
+}
+
 export async function joinWaitlist(input: WaitlistInput): Promise<{ ok: true }> {
   return postJSON<{ ok: true }>("/v1/launch/waitlist", input);
+}
+
+export async function validateInviteToken(token: string): Promise<InviteValidationResponse> {
+  return postJSON<InviteValidationResponse>("/v1/invites/validate", { token });
+}
+
+export async function consumeInviteToken(token: string, userId: string): Promise<{ ok: true; inviteId?: string | null }> {
+  return postJSON<{ ok: true; inviteId?: string | null }>("/v1/invites/consume", { token, userId });
 }

@@ -82,6 +82,7 @@ export function LocationAvailabilityStep() {
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const reverseRequestRef = useRef(0);
+  const invalidateTimerRef = useRef<number | null>(null);
   const applyCoordinatesRef = useRef<
     (point: Coordinates, reason: string, withReverse?: boolean) => void
   >(() => undefined);
@@ -102,9 +103,13 @@ export function LocationAvailabilityStep() {
   const initialCoordinatesRef = useRef<Coordinates | null>(coordinates);
 
   const setMapPoint = useCallback((point: Coordinates, zoom = FOCUSED_ZOOM) => {
-    if (!mapRef.current || !markerRef.current) return;
-    markerRef.current.setLatLng([point.latitude, point.longitude]);
-    mapRef.current.setView([point.latitude, point.longitude], zoom, { animate: true });
+    const map = mapRef.current;
+    const marker = markerRef.current;
+    if (!map || !marker) return;
+    const container = map.getContainer?.();
+    if (!container || !container.isConnected) return;
+    marker.setLatLng([point.latitude, point.longitude]);
+    map.setView([point.latitude, point.longitude], zoom, { animate: true });
   }, []);
 
   const applyCoordinates = useCallback(
@@ -266,9 +271,19 @@ export function LocationAvailabilityStep() {
     mapRef.current = map;
     markerRef.current = marker;
 
-    setTimeout(() => map.invalidateSize(), 0);
+    invalidateTimerRef.current = window.setTimeout(() => {
+      const container = map.getContainer?.();
+      if (!container || !container.isConnected) {
+        return;
+      }
+      map.invalidateSize();
+    }, 0);
 
     return () => {
+      if (invalidateTimerRef.current) {
+        window.clearTimeout(invalidateTimerRef.current);
+        invalidateTimerRef.current = null;
+      }
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
@@ -276,12 +291,14 @@ export function LocationAvailabilityStep() {
   }, []);
 
   useEffect(() => {
-    if (coordinateLat == null || coordinateLng == null || !mapRef.current || !markerRef.current) return;
-    markerRef.current.setLatLng([coordinateLat, coordinateLng]);
-    mapRef.current.setView(
-      [coordinateLat, coordinateLng],
-      Math.max(mapRef.current.getZoom(), FOCUSED_ZOOM),
-    );
+    if (coordinateLat == null || coordinateLng == null) return;
+    const map = mapRef.current;
+    const marker = markerRef.current;
+    if (!map || !marker) return;
+    const container = map.getContainer?.();
+    if (!container || !container.isConnected) return;
+    marker.setLatLng([coordinateLat, coordinateLng]);
+    map.setView([coordinateLat, coordinateLng], Math.max(map.getZoom(), FOCUSED_ZOOM));
   }, [coordinateLat, coordinateLng]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

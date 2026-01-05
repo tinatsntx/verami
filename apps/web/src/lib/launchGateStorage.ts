@@ -7,6 +7,8 @@ export type LaunchGateState = {
   userId?: string | null;
   reasonCodes?: string[];
   riskFlags?: string[];
+  inviteRequired?: boolean;
+  inviteTokenPresent?: boolean;
 };
 
 const STORAGE_KEY = "verami:launch-gate";

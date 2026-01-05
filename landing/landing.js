@@ -28,6 +28,10 @@
   const waitlistEmail = document.getElementById("gate-waitlist-email");
   const waitlistPhone = document.getElementById("gate-waitlist-phone");
   const backButton = document.getElementById("gate-back");
+  const inviteSection = document.getElementById("gate-invite-section");
+  const inviteInput = document.getElementById("gate-invite");
+  const inviteSubmitButton = document.getElementById("gate-invite-submit");
+  const inviteMessage = document.getElementById("gate-invite-message");
 
   let lastGeo = {
     lat: null,
@@ -35,6 +39,12 @@
     accuracyMeters: null,
     zip: null
   };
+  let lastDecision = null;
+  let launchMode = null;
+  let inviteRequired = false;
+  let inviteValid = false;
+  let inviteToken = "";
+  let statusLoaded = false;
 
   function track(event, payload) {
     if (typeof window !== "undefined" && typeof window.veramiTrack === "function") {
@@ -64,6 +74,41 @@
     }
   }
 
+  function setInviteVisible(show) {
+    if (!inviteSection) {
+      return;
+    }
+    inviteSection.hidden = !show;
+  }
+
+  function setInviteMessage(message, isError) {
+    setMessage(inviteMessage, message, isError);
+  }
+
+  async function loadLaunchStatus() {
+    if (statusLoaded) {
+      return;
+    }
+    statusLoaded = true;
+    try {
+      const response = await fetch(`${API_BASE_URL}/v1/launch/status?region=dfw`);
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      launchMode = data && data.mode ? data.mode : null;
+      inviteRequired = Boolean(data && data.inviteRequired);
+      setInviteVisible(inviteRequired);
+      if (launchMode === "WAITLIST_ONLY") {
+        showWaitlist("We're in waitlist-only mode right now. Join the waitlist below.");
+      }
+    } catch (error) {
+      if (DEBUG) {
+        console.debug("[landing] launch status failed", error);
+      }
+    }
+  }
+
   function openModal() {
     lastGeo = {
       lat: null,
@@ -71,12 +116,18 @@
       accuracyMeters: null,
       zip: null
     };
+    lastDecision = null;
+    inviteValid = false;
+    inviteToken = "";
     setStep("check");
     setMessage(stepMessage, "");
     setMessage(waitlistMessage, "");
+    setInviteMessage("");
+    setInviteVisible(inviteRequired);
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("no-scroll");
+    void loadLaunchStatus();
   }
 
   function closeModal() {
@@ -91,6 +142,9 @@
     }
     if (zipSubmitButton) {
       zipSubmitButton.disabled = isBusy;
+    }
+    if (inviteSubmitButton) {
+      inviteSubmitButton.disabled = isBusy;
     }
   }
 
@@ -119,6 +173,11 @@
       ...payload
     };
 
+    if (launchMode === "WAITLIST_ONLY") {
+      showWaitlist("We're in waitlist-only mode right now. Join the waitlist below.");
+      return;
+    }
+
     let response;
     try {
       response = await postJson(`${API_BASE_URL}/v1/launch/geo-check`, payload);
@@ -139,18 +198,73 @@
       return;
     }
 
+    lastDecision = data;
     track("landing_geo_result", {
       mode: data.mode,
       reasonCodes: data.reasonCodes
     });
 
     if (data.allowed && data.mode === "IN_PILOT") {
+      if (inviteRequired && !inviteValid) {
+        setInviteVisible(true);
+        setInviteMessage("Invite code required to continue.", true);
+        return;
+      }
       const gateParam = sourceLabel === "zip" ? "zip_in_pilot" : "in_pilot";
-      window.location.assign(`${INTAKE_APP_URL}/launch-gate?src=landing&gate=${gateParam}`);
+      const inviteParam = inviteValid && inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : "";
+      window.location.assign(`${INTAKE_APP_URL}/launch-gate?src=landing&gate=${gateParam}${inviteParam}`);
       return;
     }
 
     showWaitlist("Looks like we're not in your area yet. Join the waitlist below.");
+  }
+
+  async function validateInvite(token) {
+    const trimmed = token.trim();
+    if (!trimmed) {
+      inviteValid = false;
+      setInviteMessage("Enter an invite code to continue.", true);
+      return;
+    }
+    if (launchMode === "WAITLIST_ONLY") {
+      inviteValid = false;
+      setInviteMessage("We're in waitlist-only mode right now.", true);
+      return;
+    }
+    setInviteMessage("Validating invite...", false);
+    let response;
+    try {
+      response = await postJson(`${API_BASE_URL}/v1/invites/validate`, { token: trimmed });
+    } catch (error) {
+      response = null;
+    }
+
+    if (!response || !response.ok) {
+      inviteValid = false;
+      setInviteMessage("We could not validate that invite right now.", true);
+      return;
+    }
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = null;
+    }
+
+    if (!data || !data.valid) {
+      inviteValid = false;
+      setInviteMessage("Invite code not recognized. Please double-check.", true);
+      return;
+    }
+
+    inviteValid = true;
+    inviteToken = trimmed;
+    setInviteMessage("Invite verified. You can continue.", false);
+    if (lastDecision && lastDecision.allowed && lastDecision.mode === "IN_PILOT") {
+      const inviteParam = `&invite=${encodeURIComponent(inviteToken)}`;
+      window.location.assign(`${INTAKE_APP_URL}/launch-gate?src=landing&gate=in_pilot${inviteParam}`);
+    }
   }
 
   ctaLinks.forEach((link) => {
@@ -240,6 +354,18 @@
       } finally {
         setBusy(false);
       }
+    });
+  }
+
+  if (inviteSubmitButton && inviteInput) {
+    inviteInput.addEventListener("input", () => {
+      inviteToken = inviteInput.value;
+      inviteValid = false;
+      setInviteMessage("");
+    });
+    inviteSubmitButton.addEventListener("click", async () => {
+      inviteToken = inviteInput.value;
+      await validateInvite(inviteToken);
     });
   }
 

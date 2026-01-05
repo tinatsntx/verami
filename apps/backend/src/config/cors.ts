@@ -53,7 +53,7 @@ export function buildCorsOptions(): CorsOptions {
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "X-CSRF-Token", "Authorization"],
+    allowedHeaders: ["Content-Type", "X-CSRF-Token", "Authorization", "X-Invite-Token"],
     optionsSuccessStatus: 204
   };
 

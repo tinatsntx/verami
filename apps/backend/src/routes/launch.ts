@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { optionalAuthMiddleware } from "../middleware/auth";
-import { launchGateConfig } from "../config/launchGate";
 import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
+import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired } from "../services/launchConfig";
 
 export const router = Router();
 
@@ -56,6 +56,7 @@ router.post("/geo-check", async (req, res) => {
     return;
   }
 
+  const region = await getRegionLaunchConfig();
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
 
@@ -65,7 +66,7 @@ router.post("/geo-check", async (req, res) => {
     accuracyMeters: parsed.data.accuracyMeters ?? null,
     zip: parsed.data.zip ?? null,
     ipGeo,
-  });
+  }, buildLaunchGateConfigForRegion(region));
 
   if (req.user?.id) {
     try {
@@ -101,10 +102,22 @@ router.post("/geo-check", async (req, res) => {
     ok: true,
     allowed: decision.allowed,
     mode: decision.mode,
-    pilotRegionName: launchGateConfig.pilotRegionName,
+    pilotRegionName: region.name,
     reasonCodes: decision.reasonCodes,
     riskFlags: decision.riskFlags,
     recommendedNextStep: decision.recommendedNextStep,
+  });
+});
+
+router.get("/status", async (req, res) => {
+  const regionKey = typeof req.query.region === "string" ? req.query.region : null;
+  const region = await getRegionLaunchConfig(regionKey);
+  res.json({
+    regionKey: region.regionKey,
+    name: region.name,
+    mode: region.mode,
+    inviteRequired: isInviteRequired(region.mode),
+    radiusMiles: region.radiusMiles,
   });
 });
 
