@@ -3,7 +3,7 @@ import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "@prisma/
 import { launchGateConfig } from "../config/launchGate";
 import { prisma } from "../db/prisma";
 
-type RegionConfigDefaults = Omit<RegionLaunchConfig, "updatedAt" | "updatedByAdminId">;
+type RegionConfigDefaults = Prisma.RegionLaunchConfigCreateInput;
 
 const normalizeRegionKey = (regionKey?: string | null): string => {
   const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
@@ -18,11 +18,18 @@ const buildDefaultRegionConfig = (regionKey: string): RegionConfigDefaults => ({
   radiusMiles: launchGateConfig.pilotRadiusMiles,
   mode: launchGateConfig.defaultLaunchMode as LaunchAccessMode,
   autoPromoteEnabled: false,
-  promoteCriteriaJson: null,
+  promoteCriteriaJson: Prisma.DbNull,
 });
 
 const buildDefaultRegionRecord = (regionKey: string): RegionLaunchConfig => ({
-  ...buildDefaultRegionConfig(regionKey),
+  regionKey,
+  name: launchGateConfig.pilotRegionName,
+  centerLat: launchGateConfig.pilotCenterLat,
+  centerLng: launchGateConfig.pilotCenterLng,
+  radiusMiles: launchGateConfig.pilotRadiusMiles,
+  mode: launchGateConfig.defaultLaunchMode as LaunchAccessMode,
+  autoPromoteEnabled: false,
+  promoteCriteriaJson: null,
   updatedAt: new Date(),
   updatedByAdminId: null,
 });

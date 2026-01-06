@@ -231,7 +231,7 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
         inviteConsumedAt: null,
         launchMode: null,
         launchCheckedAt: null,
-        launchRiskFlags: null,
+        launchRiskFlags: Prisma.DbNull,
         lastActivityIp: null,
         lastActivityUserAgent: null,
         intakeComplete: false,
