@@ -118,8 +118,13 @@ export const evaluateLaunchGate = (
       riskFlags.push("IP_NON_US");
     } else if (ipGeo?.latitude != null && ipGeo.longitude != null) {
       const inPilot = isInPilotRadius(ipGeo.latitude, ipGeo.longitude, config);
-      mode = inPilot ? "IN_PILOT" : "OUT_OF_PILOT";
-      reasonCodes.push(inPilot ? "IP_IN_PILOT_COARSE" : "IP_OUT_OF_PILOT");
+      if (inPilot) {
+        mode = "IN_PILOT";
+        reasonCodes.push("IP_IN_PILOT_COARSE");
+      } else {
+        mode = "UNKNOWN";
+        reasonCodes.push("IP_OUT_OF_PILOT_COARSE");
+      }
     } else {
       mode = "UNKNOWN";
       reasonCodes.push("IP_GEO_MISSING");

@@ -216,6 +216,11 @@
       return;
     }
 
+    if (data.mode === "UNKNOWN" || data.recommendedNextStep === "REQUEST_GEO") {
+      setMessage(stepMessage, "We need a more precise location. Enter your ZIP to continue.", true);
+      return;
+    }
+
     showWaitlist("Looks like we're not in your area yet. Join the waitlist below.");
   }
 
