@@ -35,7 +35,7 @@ export function buildCorsOptions(): CorsOptions {
     DEV_DEFAULTS.forEach((o) => allowlist.add(o));
   }
 
-  const failClosed = nodeEnv === "production" && allowedEnv.length === 0;
+  const failClosed = nodeEnv === "production" && allowlist.size === 0;
 
   const opts: CorsOptions = {
     origin(origin, callback) {

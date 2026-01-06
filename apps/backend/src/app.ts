@@ -114,6 +114,7 @@ export function createApp(): Express {
   app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
   app.use("/api/identity", authGuard, trackActivity, identity);
   app.use("/api/admin", authGuard, trackActivity, adminRouter);
+  app.use("/admin", authGuard, trackActivity, adminRouter);
   app.use("/", authGuard, trackActivity, meRouter);
 
   app.use(errorHandler(console));
