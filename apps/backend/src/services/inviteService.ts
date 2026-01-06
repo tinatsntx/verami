@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db/prisma";
 
 export type InviteValidationResult = {
@@ -19,6 +20,16 @@ const normalizeToken = (token: string): string => token.trim();
 
 export const hashInviteToken = (token: string): string => {
   return crypto.createHash("sha256").update(normalizeToken(token)).digest("hex");
+};
+
+const HASH_PATTERN = /^[a-f0-9]{64}$/i;
+
+export const resolveInviteTokenHash = (token: string): string => {
+  const normalized = normalizeToken(token);
+  if (HASH_PATTERN.test(normalized)) {
+    return normalized.toLowerCase();
+  }
+  return hashInviteToken(normalized);
 };
 
 const resolveMaxUses = (invite: { maxUses: number | null; campaign?: { maxUses: number | null } | null }) => {
@@ -62,7 +73,7 @@ const evaluateInvite = (
 
 export async function validateInviteToken(token: string): Promise<InviteValidationResult> {
   const invite = await prisma.invite.findUnique({
-    where: { tokenHash: hashInviteToken(token) },
+    where: { tokenHash: resolveInviteTokenHash(token) },
     include: { campaign: true },
   });
   return evaluateInvite(invite);
@@ -81,7 +92,7 @@ export async function consumeInviteToken(token: string, userId: string): Promise
   }
 
   const invite = await prisma.invite.findUnique({
-    where: { tokenHash: hashInviteToken(token) },
+    where: { tokenHash: resolveInviteTokenHash(token) },
     include: { campaign: true },
   });
   const evaluation = evaluateInvite(invite);
@@ -119,6 +130,25 @@ export async function consumeInviteToken(token: string, userId: string): Promise
         inviteConsumedAt: now,
       },
     });
+
+    if (invite.referrerUserId && invite.referrerUserId !== userId) {
+      try {
+        await tx.referral.create({
+          data: {
+            referrerUserId: invite.referrerUserId,
+            referredUserId: userId,
+            inviteId: invite.id,
+            status: "PENDING",
+          },
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          // Referral already exists; ignore.
+        } else {
+          throw error;
+        }
+      }
+    }
   });
 
   return evaluation;

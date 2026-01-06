@@ -9,6 +9,7 @@ import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
 import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
+import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -110,6 +111,7 @@ router.post("/phone/check", validate(phoneCheckSchema), async (req, res) => {
       },
     });
     console.info("[identity] phone verified", { userId, phoneNumber: normalized });
+    await maybeHandleAcceptedUser(userId);
     res.json({ ok: true, phoneVerified: true });
   } catch (error: any) {
     console.error("[identity] phone check error:", error?.message || error);
@@ -275,6 +277,7 @@ router.post("/admin/selfies/:userId/approve", requireAdmin, async (req, res) => 
       },
     });
     console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
+    await maybeHandleAcceptedUser(userId);
     res.json({ ok: true });
   } catch (error: any) {
     console.error("[identity] admin approve error:", error?.message || error);

@@ -7,6 +7,7 @@ import { router as calendar } from "./routes/calendar";
 import { mountEmailRoutes } from "./server/authEmail";
 import { getRegionLaunchConfig } from "./services/launchConfig";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
+import { evaluatePendingReferrals } from "./services/referralProgram";
 
 const app = createApp();
 
@@ -51,4 +52,25 @@ app.listen(port, host, () => {
 });
 
 schedulePilotKpiRefresh();
+
+const scheduleReferralEvaluation = () => {
+  if (process.env.NODE_ENV === "test" || process.env.DISABLE_REFERRAL_CRON === "1") {
+    return;
+  }
+
+  const intervalMs = Number(process.env.REFERRAL_EVAL_INTERVAL_MS ?? 6 * 60 * 60 * 1000);
+
+  const refresh = async () => {
+    try {
+      await evaluatePendingReferrals();
+    } catch (error) {
+      console.error("[referrals] evaluation failed", error);
+    }
+  };
+
+  void refresh();
+  setInterval(refresh, Number.isFinite(intervalMs) ? intervalMs : 6 * 60 * 60 * 1000);
+};
+
+scheduleReferralEvaluation();
 

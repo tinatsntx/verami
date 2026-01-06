@@ -1,6 +1,7 @@
 import { prisma } from "../db/prisma";
 import { downloadSelfieBytes } from "./selfieStorage.js";
 import { verifySelfie } from "./selfieVerification.js";
+import { maybeHandleAcceptedUser } from "./referralProgram";
 
 type ReviewJob = {
   userId: string;
@@ -88,6 +89,10 @@ async function processJob(job: ReviewJob): Promise<void> {
   if (updated.count === 0) {
     logInfo("selfie_auto_review_skip", { userId, selfieKey, requestId, reason: "stale_or_manual_override" });
     return;
+  }
+
+  if (nextStatus === "approved") {
+    await maybeHandleAcceptedUser(userId);
   }
 
   logInfo("selfie_auto_reviewed", {

@@ -7,6 +7,7 @@ import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
 import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired } from "../services/launchConfig";
+import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
 
@@ -78,6 +79,7 @@ router.post("/geo-check", async (req, res) => {
           launchRiskFlags: decision.riskFlags,
         },
       });
+      await maybeHandleAcceptedUser(req.user.id);
     } catch (error) {
       console.warn("[launch] failed to persist user launch state", error);
     }

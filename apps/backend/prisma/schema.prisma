@@ -28,6 +28,10 @@ model User {
   paypalSubscriptionId    String?      @map("paypal_subscription_id")
   paypalPayerId           String?      @map("paypal_payer_id")
   planStatus              String       @default("inactive") @map("plan_status")
+  membershipActiveUntil   DateTime?    @map("membership_active_until")
+  membershipStatus        MembershipEntitlementStatus @default(INACTIVE) @map("membership_status")
+  membershipSource        MembershipSource? @map("membership_source")
+  intakeComplete          Boolean      @default(false) @map("intake_complete")
   phoneNumber             String?      @map("phone_number")
   phoneVerified           Boolean      @default(false) @map("phone_verified")
   selfieStatus            String       @default("none") @map("selfie_status")
@@ -40,6 +44,8 @@ model User {
   launchRiskFlags         Json?        @map("launch_risk_flags")
   inviteId                String?      @db.Uuid @map("invite_id")
   inviteConsumedAt         DateTime?    @map("invite_consumed_at")
+  lastActivityIp          String?      @map("last_activity_ip")
+  lastActivityUserAgent   String?      @map("last_activity_user_agent")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -62,7 +68,12 @@ model User {
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
   dateStakesInitiated     DateStake[] @relation("InitiatorStake")
   dateStakesCounterpart   DateStake[] @relation("CounterpartStake")
-  invite                  Invite?     @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+  invite                  Invite?     @relation("InviteConsumed", fields: [inviteId], references: [id], onDelete: SetNull)
+  referralInvites         Invite[]    @relation("InviteReferrer")
+  referralsMade           Referral[]  @relation("ReferralReferrer")
+  referralsReceived       Referral[]  @relation("ReferralReferred")
+  creditLedger            CreditLedger[]
+  activityDays            UserActivityDay[]
 
   @@map("users")
 }
@@ -435,6 +446,30 @@ enum InviteSource {
   manual
 }
 
+enum MembershipEntitlementStatus {
+  INACTIVE
+  ACTIVE
+}
+
+enum MembershipSource {
+  PAYPAL
+  FOUNDING
+  REFERRAL
+}
+
+enum CreditType {
+  FOUNDING
+  REFERRAL
+  REVERSAL
+}
+
+enum ReferralStatus {
+  PENDING
+  ACCEPTED
+  QUALIFIED
+  REVOKED
+}
+
 model AdminVerification {
   id            String            @id @default(uuid()) @db.Uuid
   userId        String?           @db.Uuid @map("user_id")
@@ -536,6 +571,7 @@ model Invite {
   id              String         @id @default(uuid()) @db.Uuid
   tokenHash       String         @unique @map("token_hash")
   campaignId      String?        @db.Uuid @map("campaign_id")
+  referrerUserId  String?        @db.Uuid @map("referrer_user_id")
   maxUses         Int?           @map("max_uses")
   usesCount       Int            @default(0) @map("uses_count")
   expiresAt       DateTime?      @map("expires_at")
@@ -546,10 +582,70 @@ model Invite {
   createdByAdminId String?       @map("created_by_admin_id")
 
   campaign        InviteCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  users           User[]
+  referrerUser    User?          @relation("InviteReferrer", fields: [referrerUserId], references: [id], onDelete: SetNull)
+  users           User[]         @relation("InviteConsumed")
+  referrals       Referral[]
 
   @@index([campaignId], map: "invite_campaign_idx")
+  @@index([referrerUserId], map: "invite_referrer_idx")
   @@map("invites")
+}
+
+model CreditLedger {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  type      CreditType
+  months    Int      @map("months_int")
+  metadata  Json?    @map("metadata_json")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "credit_ledger_user_idx")
+  @@map("credit_ledger")
+}
+
+model Referral {
+  id             String         @id @default(uuid()) @db.Uuid
+  referrerUserId String         @db.Uuid @map("referrer_user_id")
+  referredUserId String         @db.Uuid @map("referred_user_id")
+  inviteId       String?        @db.Uuid @map("invite_id")
+  status         ReferralStatus @default(PENDING)
+  qualifiedAt    DateTime?      @map("qualified_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  referrerUser User @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Cascade)
+  referredUser User @relation("ReferralReferred", fields: [referredUserId], references: [id], onDelete: Cascade)
+  invite       Invite? @relation(fields: [inviteId], references: [id], onDelete: SetNull)
+
+  @@unique([referredUserId], map: "referral_referred_unique")
+  @@index([referrerUserId], map: "referral_referrer_idx")
+  @@map("referrals")
+}
+
+model UserActivityDay {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  day       DateTime @map("day")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, day], map: "user_activity_day_unique")
+  @@map("user_activity_days")
+}
+
+model ReferralConfig {
+  regionKey         String   @id @map("region_key")
+  foundingMonths    Int      @default(2) @map("founding_months")
+  referralMonths    Int      @default(1) @map("referral_months")
+  annualReferralCap Int      @default(6) @map("annual_referral_cap")
+  minActiveDays     Int      @default(2) @map("min_active_days")
+  minMessages       Int      @default(1) @map("min_messages")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  updatedByAdminId  String?  @map("updated_by_admin_id")
+
+  @@map("referral_config")
 }
 
 model PilotKpiDaily {

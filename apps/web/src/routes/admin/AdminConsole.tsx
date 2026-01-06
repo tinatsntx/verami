@@ -105,6 +105,27 @@ type InviteResult = {
   qrPayload?: string;
 };
 
+type ReferralMetrics = {
+  regionKey: string;
+  config: {
+    foundingMonths: number;
+    referralMonths: number;
+    annualReferralCap: number;
+    minActiveDays: number;
+    minMessages: number;
+  };
+  counts: {
+    pending: number;
+    accepted: number;
+    qualified: number;
+    revoked: number;
+  };
+  credits: {
+    totalMonths: number;
+  };
+  acceptedUsers: number;
+};
+
 type LoadState = "idle" | "loading" | "error";
 type DeleteState = "idle" | "working" | "done" | "error";
 
@@ -163,7 +184,9 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 );
 
 export const AdminConsole: React.FC = () => {
-  const [tab, setTab] = useState<"verifications" | "disputes" | "flags" | "selfies" | "users" | "pilot">("verifications");
+  const [tab, setTab] = useState<
+    "verifications" | "disputes" | "flags" | "selfies" | "users" | "pilot" | "referrals"
+  >("verifications");
   const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
   const { session: authSession } = useAuthSession();
@@ -199,6 +222,17 @@ export const AdminConsole: React.FC = () => {
   const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState("250");
   const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState("1");
   const [pilotCampaignExpires, setPilotCampaignExpires] = useState("");
+
+  const [referralState, setReferralState] = useState<LoadState>("idle");
+  const [referralError, setReferralError] = useState<string | null>(null);
+  const [referralMetrics, setReferralMetrics] = useState<ReferralMetrics | null>(null);
+  const [referralConfigForm, setReferralConfigForm] = useState({
+    foundingMonths: "",
+    referralMonths: "",
+    annualReferralCap: "",
+    minActiveDays: "",
+    minMessages: "",
+  });
 
   const clearLocalIntakeCaches = useCallback(
     (email?: string | null, userId?: string | null) => {
@@ -459,6 +493,67 @@ export const AdminConsole: React.FC = () => {
     pilotCampaignSource,
   ]);
 
+  const loadReferrals = useCallback(async () => {
+    setReferralState("loading");
+    setReferralError(null);
+    try {
+      const response = await requestAdmin<ReferralMetrics>(`/referrals/metrics?region=${pilotRegionKey}`, {}, adminBase);
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      setReferralMetrics(response.data);
+      setReferralConfigForm({
+        foundingMonths: response.data.config.foundingMonths.toString(),
+        referralMonths: response.data.config.referralMonths.toString(),
+        annualReferralCap: response.data.config.annualReferralCap.toString(),
+        minActiveDays: response.data.config.minActiveDays.toString(),
+        minMessages: response.data.config.minMessages.toString(),
+      });
+      setReferralState("idle");
+    } catch (err) {
+      console.error(err);
+      if (err instanceof HttpError) {
+        setReferralError(`Referral metrics failed (${err.response.status}).`);
+      } else {
+        setReferralError((err as Error).message);
+      }
+      setReferralState("error");
+    }
+  }, [adminBase, pilotRegionKey]);
+
+  const saveReferralConfig = useCallback(async () => {
+    if (!referralMetrics) {
+      return;
+    }
+    setReferralState("loading");
+    setReferralError(null);
+    try {
+      const payload: Record<string, number> = {};
+      const foundingMonths = parseOptionalInt(referralConfigForm.foundingMonths);
+      const referralMonths = parseOptionalInt(referralConfigForm.referralMonths);
+      const annualReferralCap = parseOptionalInt(referralConfigForm.annualReferralCap);
+      const minActiveDays = parseOptionalInt(referralConfigForm.minActiveDays);
+      const minMessages = parseOptionalInt(referralConfigForm.minMessages);
+
+      if (foundingMonths !== null) payload.foundingMonths = foundingMonths;
+      if (referralMonths !== null) payload.referralMonths = referralMonths;
+      if (annualReferralCap !== null) payload.annualReferralCap = annualReferralCap;
+      if (minActiveDays !== null) payload.minActiveDays = minActiveDays;
+      if (minMessages !== null) payload.minMessages = minMessages;
+
+      await requestAdmin("/referrals/config", { method: "POST", body: payload }, adminBase);
+      await loadReferrals();
+    } catch (err) {
+      console.error(err);
+      if (err instanceof HttpError) {
+        setReferralError(`Referral config update failed (${err.response.status}).`);
+      } else {
+        setReferralError((err as Error).message);
+      }
+      setReferralState("error");
+    }
+  }, [adminBase, loadReferrals, parseOptionalInt, referralConfigForm, referralMetrics]);
+
   const handleUserSearch = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -489,6 +584,13 @@ export const AdminConsole: React.FC = () => {
     }
     void loadPilot();
   }, [tab, loadPilot]);
+
+  useEffect(() => {
+    if (tab !== "referrals") {
+      return;
+    }
+    void loadReferrals();
+  }, [tab, loadReferrals]);
 
   useEffect(() => {
     const activeIds = new Set(selfies.map((item) => item.id));
@@ -1268,6 +1370,129 @@ export const AdminConsole: React.FC = () => {
     updatePilotMode,
   ]);
 
+  const renderReferrals = useMemo(() => {
+    const metrics = referralMetrics;
+    return (
+      <div className="admin-grid admin-referrals">
+        <Card title="Referral metrics" description="Track founding + referral credits for the pilot.">
+          {referralError ? <div className="admin-error">Error: {referralError}</div> : null}
+          {metrics ? (
+            <>
+              <div className="admin-pilot__summary">
+                <div>
+                  <p className="admin-pilot__label">Region</p>
+                  <p className="admin-pilot__value">{metrics.regionKey.toUpperCase()}</p>
+                </div>
+                <div>
+                  <p className="admin-pilot__label">Accepted users</p>
+                  <p className="admin-pilot__value">{metrics.acceptedUsers}</p>
+                </div>
+                <div>
+                  <p className="admin-pilot__label">Total credit months</p>
+                  <p className="admin-pilot__value">{metrics.credits.totalMonths}</p>
+                </div>
+              </div>
+              <div className="admin-kpi-grid">
+                <div className="admin-kpi-card">
+                  <p>Pending referrals</p>
+                  <strong>{metrics.counts.pending}</strong>
+                </div>
+                <div className="admin-kpi-card">
+                  <p>Accepted referrals</p>
+                  <strong>{metrics.counts.accepted}</strong>
+                </div>
+                <div className="admin-kpi-card">
+                  <p>Qualified referrals</p>
+                  <strong>{metrics.counts.qualified}</strong>
+                </div>
+                <div className="admin-kpi-card">
+                  <p>Revoked referrals</p>
+                  <strong>{metrics.counts.revoked}</strong>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="admin-table__empty">Load referral metrics to view totals.</div>
+          )}
+        </Card>
+
+        <Card title="Referral configuration" description="Tune founding and referral credits.">
+          <div className="admin-pilot__form">
+            <label>
+              Founding months
+              <input
+                type="number"
+                min={0}
+                value={referralConfigForm.foundingMonths}
+                onChange={(event) =>
+                  setReferralConfigForm((prev) => ({ ...prev, foundingMonths: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Referral months
+              <input
+                type="number"
+                min={0}
+                value={referralConfigForm.referralMonths}
+                onChange={(event) =>
+                  setReferralConfigForm((prev) => ({ ...prev, referralMonths: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Annual referral cap (months)
+              <input
+                type="number"
+                min={0}
+                value={referralConfigForm.annualReferralCap}
+                onChange={(event) =>
+                  setReferralConfigForm((prev) => ({ ...prev, annualReferralCap: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Min active days
+              <input
+                type="number"
+                min={0}
+                value={referralConfigForm.minActiveDays}
+                onChange={(event) =>
+                  setReferralConfigForm((prev) => ({ ...prev, minActiveDays: event.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Min messages
+              <input
+                type="number"
+                min={0}
+                value={referralConfigForm.minMessages}
+                onChange={(event) =>
+                  setReferralConfigForm((prev) => ({ ...prev, minMessages: event.target.value }))
+                }
+              />
+            </label>
+            <button
+              type="button"
+              className="admin-primary"
+              disabled={referralState === "loading"}
+              onClick={() => void saveReferralConfig()}
+            >
+              {referralState === "loading" ? "Saving..." : "Save config"}
+            </button>
+          </div>
+        </Card>
+      </div>
+    );
+  }, [
+    referralConfigForm,
+    referralError,
+    referralMetrics,
+    referralState,
+    saveReferralConfig,
+  ]);
+
   const renderDangerZone = useMemo(
     () => (
       <Card title="Danger Zone" description="Reset or delete a user account to start over.">
@@ -1404,6 +1629,9 @@ export const AdminConsole: React.FC = () => {
           <button className={tab === "selfies" ? "active" : ""} onClick={() => setTab("selfies")}>
             Selfies
           </button>
+          <button className={tab === "referrals" ? "active" : ""} onClick={() => setTab("referrals")}>
+            Referrals
+          </button>
           <button className={tab === "pilot" ? "active" : ""} onClick={() => setTab("pilot")}>
             Pilot
           </button>
@@ -1421,6 +1649,7 @@ export const AdminConsole: React.FC = () => {
         {tab === "users" && renderUsers}
         {tab === "selfies" && renderSelfies}
         {tab === "selfies" && renderDangerZone}
+        {tab === "referrals" && renderReferrals}
         {tab === "pilot" && renderPilot}
       </main>
     </div>

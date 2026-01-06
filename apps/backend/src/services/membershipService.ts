@@ -26,14 +26,31 @@ export function normalizeMembershipStatus(input?: string | null): MembershipStat
   }
 }
 
+export function isMembershipActive(user: { planStatus: string; membershipActiveUntil: Date | null }): boolean {
+  const planActive = ACTIVE_MEMBERSHIP_STATUSES.has(normalizeMembershipStatus(user.planStatus));
+  const creditActive = Boolean(user.membershipActiveUntil && user.membershipActiveUntil > new Date());
+  return planActive || creditActive;
+}
+
 export async function applyMembershipStatus(
   userId: string,
   status: MembershipStatus,
   extras: MembershipUpdateExtras = {},
 ): Promise<void> {
+  const current = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { membershipActiveUntil: true },
+  });
+  const planActive = ACTIVE_MEMBERSHIP_STATUSES.has(normalizeMembershipStatus(status));
+  const creditActive = Boolean(current?.membershipActiveUntil && current.membershipActiveUntil > new Date());
+
   const data: Prisma.UserUpdateInput = {
     planStatus: status,
+    membershipStatus: planActive || creditActive ? "ACTIVE" : "INACTIVE",
   };
+  if (planActive) {
+    data.membershipSource = "PAYPAL";
+  }
   if (Object.prototype.hasOwnProperty.call(extras, "stripeCustomerId")) {
     data.stripeCustomerId = extras.stripeCustomerId ?? null;
   }

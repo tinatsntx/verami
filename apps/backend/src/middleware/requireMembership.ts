@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { prisma } from "../db/prisma";
-import { ACTIVE_MEMBERSHIP_STATUSES, normalizeMembershipStatus } from "../services/membershipService";
+import { isMembershipActive } from "../services/membershipService";
 
 export function requireMembership(): RequestHandler {
   return async (req, res, next) => {
@@ -16,8 +16,7 @@ export function requireMembership(): RequestHandler {
       if (!user) {
         return res.status(403).json({ ok: false, error: "membership_required" });
       }
-      const status = normalizeMembershipStatus(user.planStatus);
-      if (!ACTIVE_MEMBERSHIP_STATUSES.has(status)) {
+      if (!isMembershipActive(user)) {
         return res.status(403).json({ ok: false, error: "membership_required" });
       }
       (req as any).membershipUser = user;

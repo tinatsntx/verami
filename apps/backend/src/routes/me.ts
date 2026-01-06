@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
+import { isMembershipActive } from "../services/membershipService";
 
 type SessionUser = {
   id: string;
@@ -16,11 +17,16 @@ type SessionUser = {
 
 const router = Router();
 
-function deriveState(user: { phoneVerified: boolean; selfieStatus: string; planStatus: string }): SessionUser["state"] {
+function deriveState(user: {
+  phoneVerified: boolean;
+  selfieStatus: string;
+  planStatus: string;
+  membershipActiveUntil: Date | null;
+}): SessionUser["state"] {
   if (!user.phoneVerified || user.selfieStatus !== "approved") {
     return "UNVERIFIED";
   }
-  if (user.planStatus === "active_paid" || user.planStatus === "active_trial") {
+  if (isMembershipActive(user)) {
     return "ACTIVE";
   }
   return "VERIFIED_ONBOARDING";
@@ -50,7 +56,8 @@ router.get(
       state: deriveState({
         phoneVerified: user.phoneVerified,
         selfieStatus: user.selfieStatus,
-        planStatus: user.planStatus
+        planStatus: user.planStatus,
+        membershipActiveUntil: user.membershipActiveUntil ?? null,
       }),
       role: "USER",
       createdAt: user.createdAt.toISOString(),

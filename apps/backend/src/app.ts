@@ -11,6 +11,7 @@ import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { requireMembership } from "./middleware/requireMembership";
 import { authMiddleware } from "./middleware/auth";
 import { requireHighTrust, requireLaunchGate } from "./middleware/requireLaunchGate";
+import { trackUserActivity } from "./middleware/trackUserActivity";
 import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
 import { router as auth } from "./routes/auth";
@@ -29,6 +30,7 @@ import { router as paypal } from "./routes/paypal";
 import { paypalWebhookHandler } from "./routes/paypalWebhook";
 import { router as identity } from "./routes/identity";
 import { router as invites } from "./routes/invites";
+import { router as referrals } from "./routes/referrals";
 import { adminRouter } from "./routes/admin";
 import { router as dateStakes } from "./routes/dateStakes";
 import { meRouter } from "./routes/me";
@@ -63,9 +65,10 @@ export function createApp(): Express {
   const authGuard = authMiddleware();
   const launchGate = requireLaunchGate();
   const highTrust = requireHighTrust();
+  const trackActivity = trackUserActivity();
 
   app.use(cookieParser() as any);
-  app.use("/v1/concierge/profiler", authGuard, launchGate, requireMembership(), conciergeProfilerRouter);
+  app.use("/v1/concierge/profiler", authGuard, trackActivity, launchGate, requireMembership(), conciergeProfilerRouter);
 
   if (enableCsrf) {
     const csrfProtection = csurf({
@@ -96,21 +99,22 @@ export function createApp(): Express {
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
   app.use("/v1/invites", invites);
+  app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", intake);
   app.use("/v1/geo", geo);
-  app.use("/v1/concierge", authGuard, launchGate, requireMembership(), concierge);
-  app.use("/v1/matches", authGuard, launchGate, requireMembership(), matches);
+  app.use("/v1/concierge", authGuard, trackActivity, launchGate, requireMembership(), concierge);
+  app.use("/v1/matches", authGuard, trackActivity, launchGate, requireMembership(), matches);
   app.use("/v1/verification", verification);
   app.use("/v1", feedback);
   if (stripeEnabled) {
-    app.use("/api/stripe", authGuard, launchGate, highTrust, stripe);
+    app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);
   }
-  app.use("/api/paypal", authGuard, launchGate, highTrust, paypal);
-  app.use("/api/stakes", authGuard, launchGate, requireMembership(), highTrust, stakes);
-  app.use("/api/date-stakes", authGuard, launchGate, requireMembership(), highTrust, dateStakes);
-  app.use("/api/identity", authGuard, identity);
-  app.use("/api/admin", authGuard, adminRouter);
-  app.use("/", authGuard, meRouter);
+  app.use("/api/paypal", authGuard, trackActivity, launchGate, highTrust, paypal);
+  app.use("/api/stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, stakes);
+  app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
+  app.use("/api/identity", authGuard, trackActivity, identity);
+  app.use("/api/admin", authGuard, trackActivity, adminRouter);
+  app.use("/", authGuard, trackActivity, meRouter);
 
   app.use(errorHandler(console));
 

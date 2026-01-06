@@ -8,6 +8,7 @@ import {
 } from "@duet/shared";
 
 import { prisma } from "../db/prisma";
+import { maybeHandleAcceptedUser } from "./referralProgram";
 
 type VerificationStatus = "pending" | "approved" | "canceled" | "denied";
 
@@ -217,12 +218,15 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
         where: { id: user.id },
         data: {
           phone: normalizedPhone,
+          phoneVerified: true,
           phoneVerifiedAt: now,
           phoneCarrierType: user.phoneVerification.lineType,
           phoneCarrierName: user.phoneVerification.carrierName,
         },
       }),
     ]);
+
+    await maybeHandleAcceptedUser(user.id);
 
     return {
       ok: true,
@@ -258,6 +262,7 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
         where: { id: user.id },
         data: {
           phone: normalizedPhone,
+          phoneVerified: true,
           phoneVerifiedAt: now,
           phoneCarrierType: user.phoneVerification.lineType,
           phoneCarrierName: user.phoneVerification.carrierName,
@@ -272,6 +277,8 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
     }
     throw error;
   }
+
+  await maybeHandleAcceptedUser(user.id);
 
   return {
     ok: true,

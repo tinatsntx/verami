@@ -12,6 +12,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../db/prisma";
 import { generateProfileStory } from "../ai/profileStory";
 import { intakeDraftStore } from "../services/intakeDraftStore";
+import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
 
@@ -57,9 +58,10 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
       maxDistanceKm: submission.location.willingToTravelKm ?? null,
     };
 
-    await prisma.user.upsert({
+    const updatedUser = await prisma.user.upsert({
       where: { email },
       update: {
+        intakeComplete: true,
         profile: {
           upsert: {
             update: {
@@ -93,6 +95,7 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
       },
       create: {
         email,
+        intakeComplete: true,
         profile: {
           create: {
             displayName: submission.basics.displayName,
@@ -111,7 +114,10 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
           create: preferencePayload,
         },
       },
+      select: { id: true },
     });
+
+    await maybeHandleAcceptedUser(updatedUser.id);
 
     res.json({ ok: true, submittedAt: record.submittedAt, submission });
   } catch (error) {

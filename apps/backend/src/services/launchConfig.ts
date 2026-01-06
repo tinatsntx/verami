@@ -3,13 +3,7 @@ import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "@prisma/
 import { launchGateConfig } from "../config/launchGate";
 import { prisma } from "../db/prisma";
 
-type RegionConfigDefaults = Omit<
-  RegionLaunchConfig,
-  "updatedAt" | "updatedByAdminId" | "autoPromoteEnabled" | "promoteCriteriaJson"
-> & {
-  autoPromoteEnabled?: boolean;
-  promoteCriteriaJson?: Prisma.JsonValue | null;
-};
+type RegionConfigDefaults = Omit<RegionLaunchConfig, "updatedAt" | "updatedByAdminId">;
 
 const normalizeRegionKey = (regionKey?: string | null): string => {
   const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
@@ -43,8 +37,10 @@ export const buildLaunchGateConfigForRegion = (region: RegionLaunchConfig) => ({
 
 export async function ensureRegionLaunchConfig(regionKey?: string | null): Promise<RegionLaunchConfig> {
   const key = normalizeRegionKey(regionKey);
-  const delegate = prisma.regionLaunchConfig;
-  if (!delegate) {
+  const delegate = prisma?.regionLaunchConfig;
+  const canFind = typeof delegate?.findUnique === "function";
+  const canCreate = typeof delegate?.create === "function";
+  if (!canFind || !canCreate) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RegionLaunchConfig model is unavailable in Prisma client.");
     }

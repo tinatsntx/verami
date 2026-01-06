@@ -15,6 +15,7 @@ import { intakeDraftStore } from "../services/intakeDraftStore";
 import { getRegionLaunchConfig } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
+import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -60,6 +61,13 @@ const inviteSchema = z.object({
   intendedPhone: z.string().optional().nullable(),
   campaignId: z.string().uuid().optional().nullable(),
 });
+const referralConfigSchema = z.object({
+  foundingMonths: z.number().int().min(0).optional(),
+  referralMonths: z.number().int().min(0).optional(),
+  annualReferralCap: z.number().int().min(0).optional(),
+  minActiveDays: z.number().int().min(0).optional(),
+  minMessages: z.number().int().min(0).optional(),
+});
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -92,6 +100,9 @@ const buildInviteUrl = (token: string): string => {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const hasDelegateMethod = (delegate: unknown, method: string): boolean => {
+  return Boolean(delegate && typeof (delegate as Record<string, unknown>)[method] === "function");
+};
 
 async function writeAudit(params: {
   actor: string;
@@ -143,6 +154,10 @@ async function purgeUserAssociations(params: { userId: string; email?: string | 
   await prisma.profile.deleteMany({ where: { userId } });
   await prisma.adminVerification.deleteMany({ where: { userId } });
   await prisma.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
+  await prisma.creditLedger.deleteMany({ where: { userId } });
+  await prisma.referral.deleteMany({ where: { OR: [{ referrerUserId: userId }, { referredUserId: userId }] } });
+  await prisma.userActivityDay.deleteMany({ where: { userId } });
+  await prisma.invite.deleteMany({ where: { referrerUserId: userId } });
 
   if (normalizedEmail) {
     await prisma.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
@@ -174,6 +189,10 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
     await tx.profile.deleteMany({ where: { userId } });
     await tx.adminVerification.deleteMany({ where: { userId } });
     await tx.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
+    await tx.creditLedger.deleteMany({ where: { userId } });
+    await tx.referral.deleteMany({ where: { OR: [{ referrerUserId: userId }, { referredUserId: userId }] } });
+    await tx.userActivityDay.deleteMany({ where: { userId } });
+    await tx.invite.deleteMany({ where: { referrerUserId: userId } });
     if (normalizedEmail) {
       await tx.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
       await tx.otpToken.deleteMany({ where: { email: normalizedEmail } });
@@ -205,6 +224,17 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
         paypalSubscriptionId: null,
         paypalPayerId: null,
         planStatus: "inactive",
+        membershipStatus: "INACTIVE",
+        membershipActiveUntil: null,
+        membershipSource: null,
+        inviteId: null,
+        inviteConsumedAt: null,
+        launchMode: null,
+        launchCheckedAt: null,
+        launchRiskFlags: null,
+        lastActivityIp: null,
+        lastActivityUserAgent: null,
+        intakeComplete: false,
         passwordHash: null,
       },
     });
@@ -490,6 +520,8 @@ router.post("/selfies/:userId/approve", validateResource({ params: z.object({ us
       selfieLastCheckedAt: new Date(),
     },
   });
+
+  await maybeHandleAcceptedUser(userId);
 
   await writeAudit({
     actor,
@@ -884,6 +916,162 @@ router.post(
       inviteUrl,
       qrPayload: inviteUrl,
     });
+  }),
+);
+
+// Referrals -------------------------------------------------------------------
+router.get(
+  "/referrals/metrics",
+  asyncHandler(async (req, res) => {
+    const regionKey = typeof req.query.region === "string" ? req.query.region : null;
+    const config = await getReferralConfig(regionKey);
+
+    const referralDelegate = prisma.referral;
+    const creditDelegate = prisma.creditLedger;
+
+    const counts = hasDelegateMethod(referralDelegate, "count")
+      ? await Promise.all([
+          referralDelegate.count({ where: { status: "PENDING" } }),
+          referralDelegate.count({ where: { status: "ACCEPTED" } }),
+          referralDelegate.count({ where: { status: "QUALIFIED" } }),
+          referralDelegate.count({ where: { status: "REVOKED" } }),
+        ])
+      : [0, 0, 0, 0];
+
+    const creditTotals = hasDelegateMethod(creditDelegate, "aggregate")
+      ? await creditDelegate.aggregate({
+          where: { type: { in: ["FOUNDING", "REFERRAL", "REVERSAL"] } },
+          _sum: { months: true },
+        })
+      : { _sum: { months: 0 } };
+
+    const acceptedUsers = await prisma.user.count({
+      where: {
+        intakeComplete: true,
+        phoneVerified: true,
+        selfieStatus: "approved",
+        launchMode: "IN_PILOT",
+      },
+    });
+
+    res.json({
+      ok: true,
+      regionKey: config.regionKey,
+      config: {
+        foundingMonths: config.foundingMonths,
+        referralMonths: config.referralMonths,
+        annualReferralCap: config.annualReferralCap,
+        minActiveDays: config.minActiveDays,
+        minMessages: config.minMessages,
+      },
+      counts: {
+        pending: counts[0],
+        accepted: counts[1],
+        qualified: counts[2],
+        revoked: counts[3],
+      },
+      credits: {
+        totalMonths: creditTotals._sum.months ?? 0,
+      },
+      acceptedUsers,
+    });
+  }),
+);
+
+router.post(
+  "/referrals/config",
+  validateResource({ body: referralConfigSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = referralConfigSchema.parse(req.body ?? {});
+    const actor = (req as any).adminUser as string;
+
+    const current = await getReferralConfig();
+    const update: Prisma.ReferralConfigUpdateInput = {
+      updatedByAdminId: actor,
+    };
+
+    if (payload.foundingMonths !== undefined) update.foundingMonths = payload.foundingMonths;
+    if (payload.referralMonths !== undefined) update.referralMonths = payload.referralMonths;
+    if (payload.annualReferralCap !== undefined) update.annualReferralCap = payload.annualReferralCap;
+    if (payload.minActiveDays !== undefined) update.minActiveDays = payload.minActiveDays;
+    if (payload.minMessages !== undefined) update.minMessages = payload.minMessages;
+
+    const updated = await prisma.referralConfig.update({
+      where: { regionKey: current.regionKey },
+      data: update,
+    });
+
+    await writeAudit({
+      actor,
+      action: "referrals.config.update",
+      entityType: "referral_config",
+      entityId: current.regionKey,
+      before: current,
+      after: updated,
+      requestId: (req as any).requestId,
+      payloadSummary: payload,
+    });
+
+    res.json({ ok: true, config: updated });
+  }),
+);
+
+router.post(
+  "/referrals/:id/revoke",
+  validateResource({ params: idParamSchema, body: reasonSchema.optional() }),
+  asyncHandler(async (req, res) => {
+    const referralId = req.params.id;
+    const actor = (req as any).adminUser as string;
+    const reason = (req.body?.reason as string | undefined)?.trim() ?? "admin_revoke";
+
+    const referral = await prisma.referral.findUnique({ where: { id: referralId } });
+    if (!referral) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    const updated = await prisma.referral.update({
+      where: { id: referralId },
+      data: { status: "REVOKED" },
+    });
+
+    let reversalApplied = false;
+    if (referral.status === "QUALIFIED") {
+      const credited = await prisma.creditLedger.findFirst({
+        where: {
+          userId: referral.referrerUserId,
+          type: "REFERRAL",
+          metadata: {
+            path: ["referralId"],
+            equals: referral.id,
+          },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      if (credited && credited.months > 0) {
+        await applyMembershipCredit({
+          userId: referral.referrerUserId,
+          months: -credited.months,
+          source: "REFERRAL",
+          type: "REVERSAL",
+          metadata: { referralId: referral.id, reason },
+        });
+        reversalApplied = true;
+      }
+    }
+
+    await writeAudit({
+      actor,
+      action: "referrals.revoke",
+      entityType: "referral",
+      entityId: referral.id,
+      before: referral,
+      after: updated,
+      requestId: (req as any).requestId,
+      notes: reason,
+      payloadSummary: { referralId: referral.id, reversalApplied },
+    });
+
+    res.json({ ok: true, item: updated, reversalApplied });
   }),
 );
 
