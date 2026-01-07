@@ -34,11 +34,6 @@ const resolvedPrimaryBase = (() => {
   if (explicitPrimary) {
     return explicitPrimary;
   }
-  const legacyEnv = normalizeBase(import.meta.env.VITE_API_URL);
-  if (legacyEnv) {
-    console.warn("[web] VITE_API_URL is deprecated; use VITE_API_BASE_URL");
-    return legacyEnv;
-  }
 
   const inferred = detectProductionHostBase();
   if (inferred) {

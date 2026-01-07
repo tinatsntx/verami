@@ -16,6 +16,7 @@ import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
+import { conciergeTurnRouter } from "./routes/conciergeTurn";
 import { conciergeProfilerRouter } from "./routes/conciergeProfiler";
 import { router as intake } from "./routes/intake";
 import { router as geo } from "./routes/geo";
@@ -69,6 +70,7 @@ export function createApp(): Express {
   const trackActivity = trackUserActivity();
 
   app.use(cookieParser() as any);
+  app.use("/v1/concierge/turn", authGuard, trackActivity, launchGate, requireMembership(), conciergeTurnRouter);
   app.use("/v1/concierge/profiler", authGuard, trackActivity, launchGate, requireMembership(), conciergeProfilerRouter);
 
   if (enableCsrf) {
@@ -97,6 +99,7 @@ export function createApp(): Express {
   });
 
   app.use("/health", health);
+  app.use("/healthz", health);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
   app.use("/v1/invites", invites);

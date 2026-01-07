@@ -11,7 +11,7 @@ import { LocationAvailabilityStep } from "./routes/intake/LocationAvailabilitySt
 import { MediaStep } from "./routes/intake/MediaStep";
 import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
-import { ConciergeChatPage } from "./routes/concierge/ConciergeChatPage";
+import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
 import { LoginPage } from "./routes/auth/LoginPage";
 import { DashboardPage } from "./routes/auth/DashboardPage";
@@ -67,7 +67,7 @@ export function App() {
                     <Route path="conversational" element={<ConversationalIntakePage />} />
                   )}
                 </Route>
-                <Route path="/concierge" element={<ConciergeChatPage />} />
+                <Route path="/concierge" element={<ConciergeTurnPage />} />
                 <Route path="/results" element={<ResultsPage />} />
               </Route>
             </Route>
