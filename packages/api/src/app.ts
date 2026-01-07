@@ -12,6 +12,7 @@ import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
 import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
+import launchRouter from "./routes/launch";
 import { openApiDocument } from "./openapi/spec";
 import { env } from "./config/env";
 import { createLogger } from "./lib/logger";
@@ -63,6 +64,7 @@ export function createApp() {
 
   app.use("/health", healthRouter as unknown as express.RequestHandler);
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
+  app.use("/", launchRouter as unknown as express.RequestHandler);
   app.use("/", openingMovesRouter as unknown as express.RequestHandler);
   app.use("/", matchesRouter as unknown as express.RequestHandler);
   app.use("/v1", matchesRouter as unknown as express.RequestHandler);
