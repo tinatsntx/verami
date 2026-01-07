@@ -8,6 +8,7 @@ import {
   type LaunchGateResponse,
   type LaunchStatus,
 } from "../../api/launch";
+import { HttpError } from "../../api/http";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
@@ -99,6 +100,13 @@ export function LaunchGatePage() {
       } catch (err) {
         if (!active) return;
         console.error("launch gate status failed", err);
+        if (err instanceof HttpError) {
+          const status = err.response.status;
+          if (status === 401 || status === 404) {
+            setStatusError(null);
+            return;
+          }
+        }
         setStatusError("We could not load launch status. Please try again.");
       }
     })();
