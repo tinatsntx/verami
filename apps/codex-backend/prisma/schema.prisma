@@ -7,6 +7,67 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum EducationLevel {
+  HS
+  SOME_COLLEGE
+  BACHELORS
+  MASTERS
+  DOCTORATE
+  TRADE
+  OTHER
+  PREFER_NOT
+}
+
+enum FinancialComfort {
+  TIGHT
+  STABLE
+  COMFORTABLE
+  VERY_COMFORTABLE
+  PREFER_NOT
+}
+
+enum SpendingStyle {
+  SAVER
+  BALANCED
+  SPENDER
+  PREFER_NOT
+}
+
+enum WorkIntensity {
+  PREDICTABLE
+  SEASONAL
+  STARTUP_HOURS
+  TRAVEL_HEAVY
+  SHIFT_WORK
+  PREFER_NOT
+}
+
+enum EducationPreferenceStrictness {
+  NO_PREF
+  NICE_TO_HAVE
+  MUST_HAVE
+}
+
+enum Industry {
+  TECH
+  HEALTHCARE
+  EDUCATION
+  GOVERNMENT
+  TRADES
+  CREATIVE
+  FINANCE
+  HOSPITALITY
+  OTHER
+  PREFER_NOT
+}
+
+enum WorkStyle {
+  REMOTE
+  HYBRID
+  ONSITE
+  PREFER_NOT
+}
+
 enum UserState {
   UNVERIFIED
   VERIFIED_ONBOARDING
@@ -84,6 +145,7 @@ model User {
   matchesReceived     Match[]           @relation("MatchUserB")
   messages            Message[]
   notifications       Notification[]
+  abuseSignals        AbuseSignal[]
 }
 
 model VerificationToken {
@@ -136,6 +198,14 @@ model Profile {
   birthdate   DateTime?
   gender      String?
   bio         String?
+  educationLevel EducationLevel?
+  financialComfort FinancialComfort?
+  spendingStyle SpendingStyle?
+  workIntensity WorkIntensity?
+  educationPreferenceStrictness EducationPreferenceStrictness?
+  lifestylePreferences Json?
+  industry   Industry?
+  workStyle  WorkStyle?
   photos      String[]  @default([])
   location    String?
   visible     Boolean   @default(false)
@@ -196,6 +266,17 @@ model Message {
 
   @@index([conversationId])
   @@index([createdAt])
+}
+
+model AbuseSignal {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, type, createdAt])
 }
 
 model Notification {

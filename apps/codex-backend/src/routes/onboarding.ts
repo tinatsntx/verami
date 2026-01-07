@@ -5,7 +5,7 @@ import createError from 'http-errors';
 import { prisma } from '../lib/prisma';
 import { authenticate, requireAuth } from '../middleware/auth';
 import { requireState } from '../middleware/requireState';
-import { computeFeatureFlags, computeNextStep, serializeUser } from './helpers';
+import { computeFeatureFlags, computeNextStep, serializeUser, toPrivateProfile } from './helpers';
 
 const router = Router();
 
@@ -31,7 +31,7 @@ router.get('/me', authenticate, requireAuth, async (req, res, next) => {
 
     res.json({
       user: serializeUser(user),
-      profile: user.profile,
+      profile: toPrivateProfile(user.profile),
       intake: latestIntake && {
         id: latestIntake.id,
         status: latestIntake.status,

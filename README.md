@@ -40,6 +40,10 @@ PAYPAL_WEBHOOK_ID=...
 ```
 Optional dev helper: set `ALLOW_DEV_IMPERSONATION=true` (non-production only) to keep header-based user spoofing for local/manual testing. Production always requires Bearer JWT.
 Admin endpoints require a JWT with `roles` including `admin`; optionally set `ALLOW_DEV_ADMIN_BASIC=true` in non-production to keep legacy Basic auth for local tooling.
+Abuse guardrails (optional rollout):
+- `ABUSE_GUARDRAILS_ENABLED=1`
+- `JOB_SOLICITATION_COOLDOWN_THRESHOLD=3`
+- `JOB_SOLICITATION_COOLDOWN_SECONDS=86400`
 
 ### CORS (fail closed)
 - Configure `ALLOWED_ORIGINS` as a comma-separated list (no spaces) of allowed browser origins.

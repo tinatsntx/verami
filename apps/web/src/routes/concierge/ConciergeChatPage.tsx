@@ -49,6 +49,7 @@ import {
   UnifiedProfilerPanel,
   type ProfilerCalibrationMemo
 } from './components/UnifiedProfilerPanel';
+import { JobSolicitationModal } from '../../components/JobSolicitationModal';
 
 type ChatRole = 'user' | 'assistant';
 
@@ -1182,6 +1183,7 @@ export function ConciergeChatPage() {
   const [chatBusyId, setChatBusyId] = useState<string | null>(null);
   const [chatSendBusyId, setChatSendBusyId] = useState<string | null>(null);
   const [chatErrorById, setChatErrorById] = useState<Record<string, string | null>>({});
+  const [guardrailOpen, setGuardrailOpen] = useState(false);
   const [plans, setPlans] = useState<PlanEvent[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -2555,6 +2557,28 @@ export function ConciergeChatPage() {
       setChatErrorById((prev) => ({ ...prev, [suggestion.id]: null }));
       try {
         const response = await sendMatchChatMessage(email, chat.matchId, draftMessage);
+        if (!response.ok) {
+          if (response.code === "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION") {
+            setGuardrailOpen(true);
+            return;
+          }
+          if (response.code === "MESSAGING_COOLDOWN_JOB_SOLICITATION") {
+            const retry =
+              typeof response.retryAfterSeconds === "number" && response.retryAfterSeconds > 0
+                ? ` Try again in about ${Math.ceil(response.retryAfterSeconds / 60)} minutes.`
+                : "";
+            setChatErrorById((prev) => ({
+              ...prev,
+              [suggestion.id]: `Messaging is temporarily restricted due to repeated job solicitation attempts.${retry}`,
+            }));
+            return;
+          }
+          setChatErrorById((prev) => ({
+            ...prev,
+            [suggestion.id]: 'Could not send message. Try again.',
+          }));
+          return;
+        }
         setChatMessagesById((prev) => ({
           ...prev,
           [suggestion.id]: [...(prev[suggestion.id] ?? []), response.message],
@@ -3886,6 +3910,7 @@ export function ConciergeChatPage() {
                                   {isChatSendBusy ? 'Sending...' : 'Send'}
                                 </button>
                               </div>
+                              <p className="text-xs text-slate-500">Work talk is fine - job solicitation isn't.</p>
                             </div>
                           ) : null}
                         </div>
@@ -3899,6 +3924,11 @@ export function ConciergeChatPage() {
         ) : null}
         <div className="pointer-events-none h-[80vh] sm:h-[70vh] md:h-[60vh]" />
       </main>
+      <JobSolicitationModal
+        open={guardrailOpen}
+        onCancel={() => setGuardrailOpen(false)}
+        onEdit={() => setGuardrailOpen(false)}
+      />
     </div>
   );
 }

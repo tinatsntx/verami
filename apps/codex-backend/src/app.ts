@@ -13,6 +13,7 @@ import notificationsRouter from './routes/notifications';
 import adminRouter from './routes/admin';
 import identityRouter from './routes/identity';
 import launchRouter from './routes/launch';
+import profilesRouter from './routes/profiles';
 import { errorHandler } from './middleware/error';
 import { logger } from './lib/logger';
 import { conciergeProfilerRouter } from './routes/conciergeProfiler';
@@ -60,6 +61,7 @@ export const createApp = () => {
   app.use('/auth', authRouter);
   app.use('/api/identity', identityRouter);
   app.use(onboardingRouter);
+  app.use(profilesRouter);
   app.use(matchesRouter);
   app.use(conversationsRouter);
   app.use(notificationsRouter);

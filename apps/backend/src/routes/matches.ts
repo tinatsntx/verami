@@ -9,6 +9,12 @@ import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
+import { detectJobSolicitation } from "../policy/jobSolicitation";
+import {
+  abuseGuardrailsEnabled,
+  getJobSolicitationCooldown,
+  recordJobSolicitationSignal
+} from "../services/abuseSignalService";
 
 export const router = Router();
 
@@ -458,6 +464,64 @@ router.post("/chat/messages", requireHighTrust(), validate(chatMessageSendSchema
     if (!trimmedBody) {
       res.status(400).json({ ok: false, error: "empty_message" });
       return;
+    }
+
+    const guardrailsEnabled = abuseGuardrailsEnabled();
+    if (guardrailsEnabled) {
+      const cooldown = await getJobSolicitationCooldown(viewer.id);
+      if (cooldown.blocked) {
+        res.status(429).json({
+          ok: false,
+          error: "messaging_cooldown_job_solicitation",
+          code: "MESSAGING_COOLDOWN_JOB_SOLICITATION",
+          retryAfterSeconds: cooldown.retryAfterSeconds
+        });
+        return;
+      }
+    }
+
+    if (guardrailsEnabled) {
+      const priorCount = await prisma.matchMessage.count({ where: { matchId: match.id } });
+      const isFirstMessage = priorCount === 0;
+      if (isFirstMessage) {
+        const detection = detectJobSolicitation(trimmedBody);
+        if (detection.flagged) {
+          await recordJobSolicitationSignal({
+            userId: viewer.id,
+            score: detection.score,
+            reasons: detection.reasons
+          });
+          console.info(
+            JSON.stringify({
+              event: "job_solicitation.flagged",
+              requestId: (req as any).requestId,
+              userId: viewer.id,
+              matchId: match.id,
+              score: detection.score,
+              reasons: detection.reasons
+            })
+          );
+          const cooldown = await getJobSolicitationCooldown(viewer.id);
+          if (cooldown.blocked) {
+            res.status(429).json({
+              ok: false,
+              error: "messaging_cooldown_job_solicitation",
+              code: "MESSAGING_COOLDOWN_JOB_SOLICITATION",
+              retryAfterSeconds: cooldown.retryAfterSeconds
+            });
+            return;
+          }
+          res.status(422).json({
+            ok: false,
+            error: "message_needs_edit_job_solicitation",
+            code: "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION",
+            userMessage:
+              "Verami isn't for recruiting or job referrals. Please rephrase to keep it dating-focused.",
+            reasons: ["JOB_SOLICITATION"]
+          });
+          return;
+        }
+      }
     }
 
     if (!match.chatOpenedAt) {

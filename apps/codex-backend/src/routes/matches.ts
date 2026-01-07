@@ -6,6 +6,7 @@ import { authenticate, requireAuth } from '../middleware/auth';
 import { requireLaunchGate } from '../middleware/requireLaunchGate';
 import { requireState } from '../middleware/requireState';
 import { emitToUser } from '../realtime/io';
+import { toPublicProfile } from './helpers';
 
 const router = Router();
 
@@ -26,12 +27,19 @@ router.get('/matches/recommendations', ...ensureActiveState, async (req, res, ne
         displayName: true,
         bio: true,
         location: true,
-        photos: true
+        photos: true,
+        educationLevel: true,
+        industry: true,
+        workStyle: true
       },
       take: 10
     });
 
-    res.json({ recommendations });
+    res.json({
+      recommendations: recommendations
+        .map((profile) => toPublicProfile(profile))
+        .filter((profile): profile is NonNullable<typeof profile> => Boolean(profile))
+    });
   } catch (error) {
     next(error);
   }

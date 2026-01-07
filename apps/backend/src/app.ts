@@ -34,6 +34,7 @@ import { router as referrals } from "./routes/referrals";
 import { adminRouter } from "./routes/admin";
 import { router as dateStakes } from "./routes/dateStakes";
 import { meRouter } from "./routes/me";
+import { reportsRouter } from "./routes/reports";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -104,6 +105,7 @@ export function createApp(): Express {
   app.use("/v1/geo", geo);
   app.use("/v1/concierge", authGuard, trackActivity, launchGate, requireMembership(), concierge);
   app.use("/v1/matches", authGuard, trackActivity, launchGate, requireMembership(), matches);
+  app.use("/v1/reports", authGuard, trackActivity, launchGate, requireMembership(), reportsRouter);
   app.use("/v1/verification", verification);
   app.use("/v1", feedback);
   if (stripeEnabled) {

@@ -7,6 +7,13 @@ import { authenticate, requireAuth } from '../middleware/auth';
 import { requireHighTrust, requireLaunchGate } from '../middleware/requireLaunchGate';
 import { requireState } from '../middleware/requireState';
 import { emitToUser } from '../realtime/io';
+import { detectJobSolicitation } from '../policy/jobSolicitation';
+import {
+  abuseGuardrailsEnabled,
+  getJobSolicitationCooldown,
+  recordJobSolicitationSignal
+} from '../services/abuseSignalService';
+import { logger } from '../lib/logger';
 
 const router = Router();
 const ensureActiveState = [authenticate, requireAuth, requireLaunchGate(), requireState('ACTIVE')] as const;
@@ -122,6 +129,62 @@ router.post('/conversations/:id/messages', ...ensureActiveState, requireHighTrus
 
     if (!conversation) {
       throw createError(404, 'Conversation not found');
+    }
+
+    const guardrailsEnabled = abuseGuardrailsEnabled();
+    if (guardrailsEnabled) {
+      const cooldown = await getJobSolicitationCooldown(req.user!.id);
+      if (cooldown.blocked) {
+        res.status(429).json({
+          error: {
+            code: 'MESSAGING_COOLDOWN_JOB_SOLICITATION',
+            message: 'Messaging is temporarily restricted due to repeated job solicitation attempts.',
+            details: { retryAfterSeconds: cooldown.retryAfterSeconds }
+          }
+        });
+        return;
+      }
+    }
+
+    if (guardrailsEnabled) {
+      const priorCount = await prisma.message.count({ where: { conversationId: conversation.id } });
+      const isFirstMessage = priorCount === 0;
+      if (isFirstMessage) {
+        const detection = detectJobSolicitation(body);
+        if (detection.flagged) {
+          await recordJobSolicitationSignal({
+            userId: req.user!.id,
+            score: detection.score,
+            reasons: detection.reasons
+          });
+          logger.info('job_solicitation.flagged', {
+            userId: req.user!.id,
+            conversationId: conversation.id,
+            score: detection.score,
+            reasons: detection.reasons
+          });
+          const cooldown = await getJobSolicitationCooldown(req.user!.id);
+          if (cooldown.blocked) {
+            res.status(429).json({
+              error: {
+                code: 'MESSAGING_COOLDOWN_JOB_SOLICITATION',
+                message: 'Messaging is temporarily restricted due to repeated job solicitation attempts.',
+                details: { retryAfterSeconds: cooldown.retryAfterSeconds }
+              }
+            });
+            return;
+          }
+          res.status(422).json({
+            error: {
+              code: 'MESSAGE_NEEDS_EDIT_JOB_SOLICITATION',
+              message:
+                'Verami isn\'t for recruiting or job referrals. Please rephrase to keep it dating-focused.',
+              details: { reasons: ['JOB_SOLICITATION'] }
+            }
+          });
+          return;
+        }
+      }
     }
 
     const otherUserId =

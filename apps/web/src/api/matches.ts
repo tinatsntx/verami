@@ -1,4 +1,4 @@
-import { getJSON, postJSON } from "./http";
+import { getJSON, postJSON, HttpError } from "./http";
 
 export type MatchChatState = {
   matchId: string;
@@ -135,14 +135,47 @@ type ChatMessageSendResponse = {
   message: MatchChatMessage;
 };
 
-export async function sendMatchChatMessage(email: string, matchId: string, body: string) {
-  const payload = await postJSON<ChatMessageSendResponse>("/v1/matches/chat/messages", {
-    email,
-    matchId,
-    body,
-  });
-  if (!payload.ok) {
-    throw new Error("Unable to send chat message.");
+export type ChatMessageSendResult =
+  | { ok: true; message: MatchChatMessage }
+  | { ok: false; code: string; userMessage?: string; reasons?: string[]; retryAfterSeconds?: number };
+
+export async function sendMatchChatMessage(
+  email: string,
+  matchId: string,
+  body: string,
+): Promise<ChatMessageSendResult> {
+  try {
+    const payload = await postJSON<ChatMessageSendResponse>("/v1/matches/chat/messages", {
+      email,
+      matchId,
+      body,
+    });
+    if (!payload.ok) {
+      return { ok: false, code: "unknown_error" };
+    }
+    return { ok: true, message: payload.message };
+  } catch (error) {
+    if (error instanceof HttpError) {
+      let data: any = null;
+      try {
+        data = await error.response.json();
+      } catch {
+        data = null;
+      }
+      if (data && typeof data === "object") {
+        const code = data.code || data.error;
+        if (code) {
+          return {
+            ok: false,
+            code: String(code),
+            userMessage: typeof data.userMessage === "string" ? data.userMessage : undefined,
+            reasons: Array.isArray(data.reasons) ? data.reasons : undefined,
+            retryAfterSeconds:
+              typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined
+          };
+        }
+      }
+    }
+    throw error;
   }
-  return payload;
 }

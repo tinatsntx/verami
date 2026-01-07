@@ -1,7 +1,10 @@
 import { Router } from "express";
+import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
 import { isMembershipActive } from "../services/membershipService";
+import { validateProfileText } from "../policy/profileTextPolicy";
+import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
 
 type SessionUser = {
   id: string;
@@ -16,6 +19,55 @@ type SessionUser = {
 };
 
 const router = Router();
+
+const educationLevelSchema = z.enum([
+  "HS",
+  "SOME_COLLEGE",
+  "BACHELORS",
+  "MASTERS",
+  "DOCTORATE",
+  "TRADE",
+  "OTHER",
+  "PREFER_NOT"
+]);
+const financialComfortSchema = z.enum(["TIGHT", "STABLE", "COMFORTABLE", "VERY_COMFORTABLE", "PREFER_NOT"]);
+const spendingStyleSchema = z.enum(["SAVER", "BALANCED", "SPENDER", "PREFER_NOT"]);
+const workIntensitySchema = z.enum([
+  "PREDICTABLE",
+  "SEASONAL",
+  "STARTUP_HOURS",
+  "TRAVEL_HEAVY",
+  "SHIFT_WORK",
+  "PREFER_NOT"
+]);
+const educationPreferenceSchema = z.enum(["NO_PREF", "NICE_TO_HAVE", "MUST_HAVE"]);
+const industrySchema = z.enum([
+  "TECH",
+  "HEALTHCARE",
+  "EDUCATION",
+  "GOVERNMENT",
+  "TRADES",
+  "CREATIVE",
+  "FINANCE",
+  "HOSPITALITY",
+  "OTHER",
+  "PREFER_NOT"
+]);
+const workStyleSchema = z.enum(["REMOTE", "HYBRID", "ONSITE", "PREFER_NOT"]);
+
+const profileUpdateSchema = z
+  .object({
+    bio: z.string().trim().max(2000).optional().nullable(),
+    educationLevel: educationLevelSchema.optional().nullable(),
+    financialComfort: financialComfortSchema.optional().nullable(),
+    spendingStyle: spendingStyleSchema.optional().nullable(),
+    workIntensity: workIntensitySchema.optional().nullable(),
+    educationPreferenceStrictness: educationPreferenceSchema.optional().nullable(),
+    lifestylePreferences: z.record(z.any()).optional().nullable(),
+    industry: industrySchema.optional().nullable(),
+    workStyle: workStyleSchema.optional().nullable()
+  })
+  .strict();
 
 function deriveState(user: {
   phoneVerified: boolean;
@@ -71,6 +123,15 @@ router.get(
           birthdate: user.profile.birthdate ? user.profile.birthdate.toISOString() : null,
           gender: user.profile.gender ?? null,
           bio: user.profile.bio ?? null,
+          educationLevel: user.profile.educationLevel ?? null,
+          financialComfort: user.profile.financialComfort ?? null,
+          spendingStyle: user.profile.spendingStyle ?? null,
+          workIntensity: user.profile.workIntensity ?? null,
+          educationPreferenceStrictness: user.profile.educationPreferenceStrictness ?? null,
+          lifestylePreferences: user.profile.lifestylePreferences ?? null,
+          educationLevelPublic: user.profile.educationLevel ?? null,
+          industry: user.profile.industry ?? null,
+          workStyle: user.profile.workStyle ?? null,
           photos: Array.isArray(user.profile.photos) ? (user.profile.photos as string[]) : [],
           location: null,
           visible: user.profile.visibility === "standard",
@@ -92,6 +153,92 @@ router.get(
         profileStatus: sessionUser.state
       },
       nextStep: sessionUser.state === "ACTIVE" ? "READY_TO_USE" : "COMPLETE_INTAKE"
+    });
+  })
+);
+
+router.patch(
+  "/me/profile",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const payload = profileUpdateSchema.parse(req.body);
+    const existing = await prisma.profile.findUnique({ where: { userId } });
+    if (!existing) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const updateData: Record<string, unknown> = {};
+
+    if (payload.bio !== undefined) {
+      const normalizedBio = payload.bio ? payload.bio.trim() : null;
+      if (normalizedBio && abuseGuardrailsEnabled()) {
+        const policy = validateProfileText(normalizedBio);
+        if (!policy.ok) {
+          res.status(400).json({
+            ok: false,
+            error: policy.violation.code,
+            message: policy.violation.message,
+            details: policy.violation.details
+          });
+          return;
+        }
+      }
+      updateData.bio = normalizedBio;
+    }
+
+    if (payload.educationLevel !== undefined) updateData.educationLevel = payload.educationLevel;
+    if (payload.financialComfort !== undefined) updateData.financialComfort = payload.financialComfort;
+    if (payload.spendingStyle !== undefined) updateData.spendingStyle = payload.spendingStyle;
+    if (payload.workIntensity !== undefined) updateData.workIntensity = payload.workIntensity;
+    if (payload.educationPreferenceStrictness !== undefined) {
+      updateData.educationPreferenceStrictness = payload.educationPreferenceStrictness;
+    }
+    if (payload.lifestylePreferences !== undefined) updateData.lifestylePreferences = payload.lifestylePreferences;
+    if (payload.industry !== undefined) updateData.industry = payload.industry;
+    if (payload.workStyle !== undefined) updateData.workStyle = payload.workStyle;
+
+    const updated = await prisma.profile.update({
+      where: { userId },
+      data: updateData
+    });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { createdAt: true, verificationRefreshedAt: true }
+    });
+    const createdAt = user?.createdAt ? user.createdAt.toISOString() : new Date().toISOString();
+    const updatedAt = user?.verificationRefreshedAt
+      ? user.verificationRefreshedAt.toISOString()
+      : createdAt;
+
+    res.json({
+      ok: true,
+      profile: {
+        userId,
+        displayName: updated.displayName,
+        birthdate: updated.birthdate ? updated.birthdate.toISOString() : null,
+        gender: updated.gender ?? null,
+        bio: updated.bio ?? null,
+        educationLevel: updated.educationLevel ?? null,
+        financialComfort: updated.financialComfort ?? null,
+        spendingStyle: updated.spendingStyle ?? null,
+        workIntensity: updated.workIntensity ?? null,
+        educationPreferenceStrictness: updated.educationPreferenceStrictness ?? null,
+        lifestylePreferences: updated.lifestylePreferences ?? null,
+        educationLevelPublic: updated.educationLevel ?? null,
+        industry: updated.industry ?? null,
+        workStyle: updated.workStyle ?? null,
+        photos: Array.isArray(updated.photos) ? (updated.photos as string[]) : [],
+        location: null,
+        visible: updated.visibility === "standard",
+        reviewNotes: null,
+        lastSubmittedAt: null,
+        createdAt,
+        updatedAt
+      }
     });
   })
 );

@@ -1,5 +1,5 @@
 // file: src/routes/helpers.ts
-import type { User } from '@prisma/client';
+import type { Profile, User } from '@prisma/client';
 import type { FeatureFlags, NextStep } from '../types';
 
 export const computeNextStep = (state: User['state']): NextStep => {
@@ -39,3 +39,57 @@ export const serializeUser = (user: User) => ({
   createdAt: user.createdAt,
   updatedAt: user.updatedAt
 });
+
+export type PublicProfileDTO = {
+  userId: string;
+  displayName: string | null;
+  bio: string | null;
+  location: string | null;
+  photos: string[];
+  educationLevelPublic: Profile['educationLevel'] | null;
+  industry: Profile['industry'] | null;
+  workStyle: Profile['workStyle'] | null;
+};
+
+type PublicProfileInput = Pick<
+  Profile,
+  "userId" | "displayName" | "bio" | "location" | "photos" | "educationLevel" | "industry" | "workStyle"
+>;
+
+export type PrivateProfileDTO = PublicProfileDTO & {
+  educationLevel: Profile['educationLevel'] | null;
+  financialComfort: Profile['financialComfort'] | null;
+  spendingStyle: Profile['spendingStyle'] | null;
+  workIntensity: Profile['workIntensity'] | null;
+  educationPreferenceStrictness: Profile['educationPreferenceStrictness'] | null;
+  lifestylePreferences: Profile['lifestylePreferences'] | null;
+};
+
+export const toPublicProfile = (profile: PublicProfileInput | null): PublicProfileDTO | null => {
+  if (!profile) return null;
+  return {
+    userId: profile.userId,
+    displayName: profile.displayName ?? null,
+    bio: profile.bio ?? null,
+    location: profile.location ?? null,
+    photos: profile.photos ?? [],
+    educationLevelPublic: profile.educationLevel ?? null,
+    industry: profile.industry ?? null,
+    workStyle: profile.workStyle ?? null
+  };
+};
+
+export const toPrivateProfile = (profile: Profile | null): PrivateProfileDTO | null => {
+  if (!profile) return null;
+  const publicProfile = toPublicProfile(profile);
+  if (!publicProfile) return null;
+  return {
+    ...publicProfile,
+    educationLevel: profile.educationLevel ?? null,
+    financialComfort: profile.financialComfort ?? null,
+    spendingStyle: profile.spendingStyle ?? null,
+    workIntensity: profile.workIntensity ?? null,
+    educationPreferenceStrictness: profile.educationPreferenceStrictness ?? null,
+    lifestylePreferences: profile.lifestylePreferences ?? null
+  };
+};

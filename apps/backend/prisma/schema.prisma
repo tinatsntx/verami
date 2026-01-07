@@ -8,6 +8,67 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum EducationLevel {
+  HS
+  SOME_COLLEGE
+  BACHELORS
+  MASTERS
+  DOCTORATE
+  TRADE
+  OTHER
+  PREFER_NOT
+}
+
+enum FinancialComfort {
+  TIGHT
+  STABLE
+  COMFORTABLE
+  VERY_COMFORTABLE
+  PREFER_NOT
+}
+
+enum SpendingStyle {
+  SAVER
+  BALANCED
+  SPENDER
+  PREFER_NOT
+}
+
+enum WorkIntensity {
+  PREDICTABLE
+  SEASONAL
+  STARTUP_HOURS
+  TRAVEL_HEAVY
+  SHIFT_WORK
+  PREFER_NOT
+}
+
+enum EducationPreferenceStrictness {
+  NO_PREF
+  NICE_TO_HAVE
+  MUST_HAVE
+}
+
+enum Industry {
+  TECH
+  HEALTHCARE
+  EDUCATION
+  GOVERNMENT
+  TRADES
+  CREATIVE
+  FINANCE
+  HOSPITALITY
+  OTHER
+  PREFER_NOT
+}
+
+enum WorkStyle {
+  REMOTE
+  HYBRID
+  ONSITE
+  PREFER_NOT
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -74,6 +135,7 @@ model User {
   referralsReceived       Referral[]  @relation("ReferralReferred")
   creditLedger            CreditLedger[]
   activityDays            UserActivityDay[]
+  abuseSignals            AbuseSignal[]
 
   @@map("users")
 }
@@ -85,6 +147,14 @@ model Profile {
   gender     String?
   location   Unsupported("geography(Point,4326)")?
   bio        String?
+  educationLevel EducationLevel? @map("education_level")
+  financialComfort FinancialComfort? @map("financial_comfort")
+  spendingStyle SpendingStyle? @map("spending_style")
+  workIntensity WorkIntensity? @map("work_intensity")
+  educationPreferenceStrictness EducationPreferenceStrictness? @map("education_preference_strictness")
+  lifestylePreferences Json? @map("lifestyle_preferences")
+  industry  Industry? @map("industry")
+  workStyle WorkStyle? @map("work_style")
   photos     Json?
   visibility String   @default("standard")
   consentMatchmaking Boolean @default(false) @map("consent_matchmaking")
@@ -292,6 +362,19 @@ model MatchMessage {
 
   @@index([matchId], map: "match_messages_match_id_idx")
   @@map("match_messages")
+}
+
+model AbuseSignal {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  type      String
+  metadata  Json?    @map("metadata")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, createdAt], map: "abuse_signals_user_type_created_at_idx")
+  @@map("abuse_signals")
 }
 
 model OtpToken {

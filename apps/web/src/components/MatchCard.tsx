@@ -7,6 +7,8 @@ import {
   type MatchChatMessage,
   type MatchChatState,
 } from "../api/matches";
+import { JobSolicitationModal } from "./JobSolicitationModal";
+import { submitReport } from "../api/reports";
 
 export type MatchCardProps = {
   viewerEmail: string;
@@ -51,6 +53,10 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messageInput, setMessageInput] = useState("");
   const [sendBusy, setSendBusy] = useState(false);
+  const [guardrailOpen, setGuardrailOpen] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("JOB_SOLICITATION");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const previousMatchIdRef = useRef<string | null>(item.chat?.matchId ?? null);
 
@@ -155,6 +161,22 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
     setChatError(null);
     try {
       const response = await sendMatchChatMessage(viewerEmail, chat.matchId, trimmed);
+      if (!response.ok) {
+        if (response.code === "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION") {
+          setGuardrailOpen(true);
+          return;
+        }
+        if (response.code === "MESSAGING_COOLDOWN_JOB_SOLICITATION") {
+          const retry =
+            typeof response.retryAfterSeconds === "number" && response.retryAfterSeconds > 0
+              ? ` Try again in about ${Math.ceil(response.retryAfterSeconds / 60)} minutes.`
+              : "";
+          setChatError(`Messaging is temporarily restricted due to repeated job solicitation attempts.${retry}`);
+          return;
+        }
+        setChatError("Could not send message. Try again.");
+        return;
+      }
       setMessages((prev) => [...prev, response.message]);
       setMessageInput("");
       setChat((prev) =>
@@ -195,6 +217,10 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
 
   const name = item.safeProfileSummary.displayName ?? "Potential match";
   const city = item.safeProfileSummary.city;
+  const lastOtherMessage = useMemo(
+    () => [...messages].reverse().find((message) => !message.isYou) ?? null,
+    [messages],
+  );
 
   const canConfirm = !chat || !chat.youConfirmed;
   const canCancel = chat?.youConfirmed && !chat.canChat;
@@ -348,6 +374,70 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
                 {sendBusy ? "Sending..." : "Send"}
               </button>
             </div>
+            <p className="text-xs text-slate-500">Work talk is fine - job solicitation isn't.</p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <select
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+                value={reportReason}
+                onChange={(event) => setReportReason(event.target.value)}
+                disabled={reportBusy}
+              >
+                <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
+                <option value="HARASSMENT">Harassment</option>
+                <option value="JOB_SOLICITATION">Job solicitation / recruiting / networking</option>
+              </select>
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                disabled={reportBusy}
+                onClick={async () => {
+                  if (reportBusy) return;
+                  setReportBusy(true);
+                  setReportNotice(null);
+                  try {
+                    await submitReport({
+                      targetType: "profile",
+                      targetId: item.id,
+                      reason: reportReason
+                    });
+                    setReportNotice("Report submitted.");
+                  } catch (error) {
+                    console.error("report profile failed", error);
+                    setReportNotice("Could not submit report.");
+                  } finally {
+                    setReportBusy(false);
+                  }
+                }}
+              >
+                Report profile
+              </button>
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                disabled={reportBusy || !lastOtherMessage}
+                onClick={async () => {
+                  if (reportBusy || !lastOtherMessage) return;
+                  setReportBusy(true);
+                  setReportNotice(null);
+                  try {
+                    await submitReport({
+                      targetType: "message",
+                      targetId: lastOtherMessage.id,
+                      reason: reportReason
+                    });
+                    setReportNotice("Report submitted.");
+                  } catch (error) {
+                    console.error("report message failed", error);
+                    setReportNotice("Could not submit report.");
+                  } finally {
+                    setReportBusy(false);
+                  }
+                }}
+              >
+                Report last message
+              </button>
+              {reportNotice ? <span className="text-xs text-slate-500">{reportNotice}</span> : null}
+            </div>
           </div>
         ) : null}
 
@@ -362,6 +452,11 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
           </button>
         ) : null}
       </div>
+      <JobSolicitationModal
+        open={guardrailOpen}
+        onCancel={() => setGuardrailOpen(false)}
+        onEdit={() => setGuardrailOpen(false)}
+      />
     </article>
   );
 }

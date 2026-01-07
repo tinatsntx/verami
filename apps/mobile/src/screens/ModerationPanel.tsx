@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, TextInput, Button, StyleSheet, Alert } from "react-native";
+import { View, Text, TextInput, Button, StyleSheet, Alert, Modal, Pressable } from "react-native";
 import { moderateText, fetchRiskSummary, blockProfile, submitReport, ModerationDecision } from "../api/moderation";
 
 const VIEWER_ID = "user_a";
@@ -10,7 +10,16 @@ export function ModerationPanel() {
   const [loading, setLoading] = useState(false);
   const [risk, setRisk] = useState<{ score: number; status: string } | null>(null);
   const [blockTarget, setBlockTarget] = useState("user_b");
-  const [reportReason, setReportReason] = useState("Unsafe behavior");
+  const [reportReason, setReportReason] = useState("UNSAFE_BEHAVIOR");
+  const [guardrailOpen, setGuardrailOpen] = useState(false);
+
+  const REPORT_REASONS = [
+    { label: "Unsafe behavior", value: "UNSAFE_BEHAVIOR" },
+    { label: "Harassment", value: "HARASSMENT" },
+    { label: "Job solicitation / recruiting / networking", value: "JOB_SOLICITATION" },
+  ];
+  const selectedReason =
+    REPORT_REASONS.find((reason) => reason.value === reportReason)?.label ?? reportReason;
 
   useEffect(() => {
     const loadRisk = async () => {
@@ -26,6 +35,10 @@ export function ModerationPanel() {
 
   const handleModerate = async () => {
     if (!draft.trim()) return;
+    if (shouldWarnJobSolicitation(draft)) {
+      setGuardrailOpen(true);
+      return;
+    }
     setLoading(true);
     try {
       const result = await moderateText(draft, true);
@@ -98,15 +111,49 @@ export function ModerationPanel() {
       </View>
 
       <View style={styles.blockGroup}>
-        <TextInput
-          placeholder="Report reason"
-          style={styles.input}
-          value={reportReason}
-          onChangeText={setReportReason}
-        />
+        <Text style={styles.copy}>Report reason: {selectedReason}</Text>
+        <View style={styles.reasonRow}>
+          {REPORT_REASONS.map((reason) => (
+            <Button
+              key={reason.value}
+              title={reason.value === reportReason ? `* ${reason.label}` : reason.label}
+              onPress={() => setReportReason(reason.value)}
+            />
+          ))}
+        </View>
         <Button title="Report user" onPress={handleReport} />
       </View>
+
+      <Modal visible={guardrailOpen} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Keep it dating-focused</Text>
+            <Text style={styles.modalBody}>
+              Verami isn't for recruiting, job referrals, or professional networking. Please edit your message to keep it
+              about dating.
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setGuardrailOpen(false)} style={styles.modalSecondary}>
+                <Text style={styles.modalSecondaryText}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => setGuardrailOpen(false)} style={styles.modalPrimary}>
+                <Text style={styles.modalPrimaryText}>Edit message</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
+  );
+}
+
+function shouldWarnJobSolicitation(text: string) {
+  const normalized = text.toLowerCase();
+  return (
+    /refer me|referral/.test(normalized) ||
+    /are you hiring|is your company hiring/.test(normalized) ||
+    /recruiter|hiring manager|talent acquisition/.test(normalized) ||
+    /connect on linkedin|linkedin/.test(normalized)
   );
 }
 
@@ -152,5 +199,58 @@ const styles = StyleSheet.create({
   },
   blockGroup: {
     gap: 8
+  },
+  reasonRow: {
+    gap: 6
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24
+  },
+  modalCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 16,
+    padding: 20,
+    width: "100%",
+    maxWidth: 420,
+    gap: 12
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0f172a"
+  },
+  modalBody: {
+    fontSize: 14,
+    color: "#475569"
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10
+  },
+  modalPrimary: {
+    backgroundColor: "#059669",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10
+  },
+  modalPrimaryText: {
+    color: "#ffffff",
+    fontWeight: "600"
+  },
+  modalSecondary: {
+    borderWidth: 1,
+    borderColor: "#cbd5f5",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10
+  },
+  modalSecondaryText: {
+    color: "#334155",
+    fontWeight: "600"
   }
 });
