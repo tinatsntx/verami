@@ -45,7 +45,11 @@ describe("chat guardrails", () => {
 
   it("returns needs_edit when first message is job solicitation", async () => {
     const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
-    prismaMock.user.findUnique.mockResolvedValue({ id: "user-1" } as any);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      planStatus: "active_paid",
+      membershipActiveUntil: null
+    } as any);
     prismaMock.match.findUnique.mockResolvedValue({
       id: "match-1",
       a: "user-1",
@@ -75,7 +79,11 @@ describe("chat guardrails", () => {
     process.env.JOB_SOLICITATION_COOLDOWN_THRESHOLD = "1";
 
     const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
-    prismaMock.user.findUnique.mockResolvedValue({ id: "user-1" } as any);
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      planStatus: "active_paid",
+      membershipActiveUntil: null
+    } as any);
     prismaMock.match.findUnique.mockResolvedValue({
       id: "match-1",
       a: "user-1",
