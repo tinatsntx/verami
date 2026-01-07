@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
 import { isMembershipActive } from "../services/membershipService";
-import { validateProfileText } from "../policy/profileTextPolicy";
+import { isProfileTextPolicyViolation, validateProfileText } from "../policy/profileTextPolicy";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
 
 type SessionUser = {
@@ -177,7 +177,7 @@ router.patch(
       const normalizedBio = payload.bio ? payload.bio.trim() : null;
       if (normalizedBio && abuseGuardrailsEnabled()) {
         const policy = validateProfileText(normalizedBio);
-        if (!policy.ok) {
+        if (isProfileTextPolicyViolation(policy)) {
           res.status(400).json({
             ok: false,
             error: policy.violation.code,

@@ -7,7 +7,7 @@ export type ProfileTextPolicyViolation = {
   };
 };
 
-type PolicyResult = { ok: true } | { ok: false; violation: ProfileTextPolicyViolation };
+export type ProfileTextPolicyResult = { ok: true } | { ok: false; violation: ProfileTextPolicyViolation };
 
 type Pattern = { label: string; regex: RegExp };
 
@@ -47,7 +47,7 @@ function findMatches(text: string, patterns: Pattern[]): string[] {
   return matches;
 }
 
-export function validateProfileText(text: string): PolicyResult {
+export function validateProfileText(text: string): ProfileTextPolicyResult {
   const normalized = normalize(text ?? "");
   if (!normalized) {
     return { ok: true };
@@ -84,4 +84,10 @@ export function validateProfileText(text: string): PolicyResult {
   }
 
   return { ok: true };
+}
+
+export function isProfileTextPolicyViolation(
+  result: ProfileTextPolicyResult
+): result is { ok: false; violation: ProfileTextPolicyViolation } {
+  return result.ok === false;
 }
