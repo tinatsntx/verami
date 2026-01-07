@@ -648,12 +648,12 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  let sessionId = randomUUID();
+  let sessionId: string = randomUUID();
   let state: ProfileState | null = null;
 
   if (stateToken) {
     const decoded = decodeConciergeTurnState(stateToken, userId);
-    if (!decoded.ok) {
+    if ("error" in decoded) {
       const status = decoded.error === "expired" ? 401 : decoded.error === "user_mismatch" ? 403 : 400;
       res.status(status).json({ error: decoded.error, requestId });
       return;
