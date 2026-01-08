@@ -1,8 +1,8 @@
 import { clearBackendToken, getSession } from "../lib/authClient";
 import { readInviteToken } from "../lib/inviteStorage";
 
-// Default production API host (canonical)
-const DEFAULT_PROD_API = "https://api.verami.app";
+// Default production API host for the intake app (apps/backend).
+const DEFAULT_PROD_API = "https://duet-concierge.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
