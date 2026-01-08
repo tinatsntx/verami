@@ -1,8 +1,10 @@
 import { clearBackendToken, getSession } from "../lib/authClient";
 import { readInviteToken } from "../lib/inviteStorage";
 
-// Default production API host for the intake app (apps/backend).
-const DEFAULT_PROD_API = "https://duet-concierge.onrender.com";
+// Default production API host for the main app.
+const DEFAULT_PROD_API = "https://api.verami.app";
+// Legacy backend that powers the intake flow.
+const LEGACY_INTAKE_API = "https://duet-concierge.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
@@ -20,24 +22,30 @@ const detectProductionHostBase = (): string => {
     return "";
   }
   const host = window.location.hostname;
-  if (host === "verami.app" || host === "www.verami.app" || host === "intake.verami.app") {
+  if (host === "intake.verami.app") {
+    return LEGACY_INTAKE_API;
+  }
+  if (host === "verami.app" || host === "www.verami.app") {
     return DEFAULT_PROD_API;
   }
   if (host.includes("duet-concierge-web.onrender.com") || host.includes("verami-intake-web-node.onrender.com")) {
-    return DEFAULT_PROD_API;
+    return LEGACY_INTAKE_API;
   }
   return "";
 };
 
 const resolvedPrimaryBase = (() => {
+  const hostOverride = detectProductionHostBase();
   const explicitPrimary = normalizeBase(import.meta.env.VITE_API_BASE_URL);
+  if (hostOverride === LEGACY_INTAKE_API) {
+    return hostOverride;
+  }
   if (explicitPrimary) {
     return explicitPrimary;
   }
 
-  const inferred = detectProductionHostBase();
-  if (inferred) {
-    return inferred;
+  if (hostOverride) {
+    return hostOverride;
   }
 
   return DEFAULT_PROD_API;
