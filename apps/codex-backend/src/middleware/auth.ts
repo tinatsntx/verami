@@ -134,6 +134,37 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
   }
 };
 
+export const optionalAuthenticate = async (req: Request, _res: Response, next: NextFunction) => {
+  try {
+    const token = extractToken(req);
+    if (!token) {
+      return next();
+    }
+    const payload = verifyAccessToken(token);
+    let user = await resolveUser({
+      sub: payload.sub,
+      email: (payload as { email?: string | null }).email ?? null
+    });
+    if (!user || user.state === 'SUSPENDED') {
+      return next();
+    }
+    const normalizedEmail =
+      normalizeEmail(user.email) ??
+      normalizeEmail((payload as { email?: string | null }).email ?? null) ??
+      normalizeEmail(payload.sub);
+    if (normalizedEmail && adminEmailSet.has(normalizedEmail) && user.role !== 'ADMIN') {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { role: 'ADMIN' }
+      });
+    }
+    req.user = user;
+    return next();
+  } catch {
+    return next();
+  }
+};
+
 export const requireAuth = (req: Request, _res: Response, next: NextFunction) => {
   if (!req.user) {
     return next(createError(401, 'Unauthorized'));

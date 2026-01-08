@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
-import { authenticate } from '../middleware/auth';
+import { optionalAuthenticate } from '../middleware/auth';
 import { launchGateConfig } from '../config/launchGate';
 import { evaluateLaunchGate } from '../services/launchGate';
 import { lookupIpGeo } from '../services/ipGeo';
@@ -12,7 +12,7 @@ import { getRequestIp } from '../services/requestIp';
 
 const router = Router();
 
-router.use(authenticate);
+router.use(optionalAuthenticate);
 
 const geoCheckSchema = z
   .object({
@@ -50,6 +50,26 @@ const truncateCoord = (value: number | null | undefined): number | null => {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Number.parseFloat(value.toFixed(3));
 };
+
+const parseLaunchMode = (value: string | undefined) => {
+  const normalized = (value ?? '').trim().toUpperCase();
+  if (normalized === 'WAITLIST_ONLY' || normalized === 'INVITE_ONLY' || normalized === 'PUBLIC') {
+    return normalized;
+  }
+  return 'INVITE_ONLY';
+};
+
+router.get('/status', async (_req, res) => {
+  const mode = parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT);
+  const regionKey = (process.env.PILOT_REGION_KEY ?? 'dfw').trim().toLowerCase();
+  res.json({
+    regionKey,
+    name: launchGateConfig.pilotRegionName,
+    mode,
+    inviteRequired: mode === 'INVITE_ONLY',
+    radiusMiles: launchGateConfig.pilotRadiusMiles
+  });
+});
 
 router.post('/geo-check', async (req, res) => {
   const parsed = geoCheckSchema.safeParse(req.body);
