@@ -37,7 +37,7 @@ const parseLaunchMode = (value: string | undefined, fallback: LaunchMode) => {
 };
 
 const nodeEnv = process.env.NODE_ENV ?? "development";
-const defaultMode = nodeEnv === "test" ? "PUBLIC" : parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT, "INVITE_ONLY");
+const defaultMode = nodeEnv === "test" ? "PUBLIC" : parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT, "PUBLIC");
 
 export const launchGateConfig: LaunchGateConfig = {
   allowedCountryCodes: parseList(process.env.ALLOWED_COUNTRY_CODES ?? "US"),

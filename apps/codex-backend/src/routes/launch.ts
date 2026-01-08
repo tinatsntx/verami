@@ -56,7 +56,7 @@ const parseLaunchMode = (value: string | undefined) => {
   if (normalized === 'WAITLIST_ONLY' || normalized === 'INVITE_ONLY' || normalized === 'PUBLIC') {
     return normalized;
   }
-  return 'INVITE_ONLY';
+  return 'PUBLIC';
 };
 
 router.get('/status', async (_req, res) => {
