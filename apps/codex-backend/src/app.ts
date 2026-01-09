@@ -20,6 +20,7 @@ import { conciergeProfilerRouter } from './routes/conciergeProfiler';
 import { createConciergeRouter } from './routes/concierge';
 import { calendarRouter } from './routes/calendar';
 import { createLegacyProxyRouter } from './routes/legacyProxy';
+import verificationRouter from './routes/verification';
 
 export const createApp = () => {
   const app = express();
@@ -56,6 +57,7 @@ export const createApp = () => {
   app.use('/v1/concierge', createConciergeRouter());
   app.use('/v1/calendar', calendarRouter);
   app.use('/v1/launch', launchRouter);
+  app.use('/v1/verification', verificationRouter);
 
   app.get('/v1/csrf-token', (_req, res) => res.json({ ok: true, csrfEnabled: false, csrfToken: null }));
   app.use('/auth', authRouter);
