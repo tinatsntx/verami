@@ -56,8 +56,22 @@ class ProxyError extends Error {
   }
 }
 
-const defaultProxyBase = env.NODE_ENV === 'production' ? 'https://api.verami.app' : '';
-const proxyBase = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL ?? defaultProxyBase);
+const resolveProxyBase = (): string => {
+  const explicit = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL);
+  if (explicit) {
+    return explicit;
+  }
+  const appUrl = normalizeBase(env.APP_URL);
+  if (appUrl.includes('onrender.com') || appUrl.includes('verami.app')) {
+    return 'https://api.verami.app';
+  }
+  if (env.NODE_ENV === 'production') {
+    return 'https://api.verami.app';
+  }
+  return '';
+};
+
+const proxyBase = resolveProxyBase();
 const appBase = normalizeBase(env.APP_URL);
 const proxyEnabled = Boolean(proxyBase && proxyBase !== appBase);
 
