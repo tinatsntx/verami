@@ -154,7 +154,12 @@ const ensureUserForEmail = async (email: string) => {
 
 router.post('/phone/start', async (req, res) => {
   try {
-    const payload = phoneStartSchema.parse(req.body);
+    const parsed = phoneStartSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'invalid_payload' });
+      return;
+    }
+    const payload = parsed.data;
     const rawPhone = payload.phone ?? payload.phoneNumber ?? '';
     const normalizedPhone = normalizePhoneNumber(rawPhone);
 
@@ -218,7 +223,12 @@ router.post('/phone/start', async (req, res) => {
 
 router.post('/phone/check', async (req, res) => {
   try {
-    const payload = phoneCheckSchema.parse(req.body);
+    const parsed = phoneCheckSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'invalid_payload' });
+      return;
+    }
+    const payload = parsed.data;
     const rawPhone = payload.phone ?? payload.phoneNumber ?? '';
     const normalizedPhone = normalizePhoneNumber(rawPhone);
 
