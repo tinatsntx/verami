@@ -56,7 +56,7 @@ class ProxyError extends Error {
   }
 }
 
-const defaultProxyBase = process.env.NODE_ENV === 'production' ? 'https://api.verami.app' : '';
+const defaultProxyBase = env.NODE_ENV === 'production' ? 'https://api.verami.app' : '';
 const proxyBase = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL ?? defaultProxyBase);
 const appBase = normalizeBase(env.APP_URL);
 const proxyEnabled = Boolean(proxyBase && proxyBase !== appBase);
