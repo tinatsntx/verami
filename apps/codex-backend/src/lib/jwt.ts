@@ -17,13 +17,35 @@ export type RefreshTokenPayload = {
 export const ACCESS_TOKEN_TTL_SECONDS = env.ACCESS_TOKEN_TTL_MINUTES * 60;
 export const REFRESH_TOKEN_TTL_SECONDS = env.SESSION_TTL_DAYS * 24 * 60 * 60;
 
+const resolveAccessSecrets = (): string[] => {
+  const secrets = [env.JWT_ACCESS_SECRET];
+  const fallback = process.env.JWT_SECRET;
+  if (fallback) {
+    const trimmed = fallback.trim();
+    if (trimmed.length && !secrets.includes(trimmed)) {
+      secrets.push(trimmed);
+    }
+  }
+  return secrets;
+};
+
 export const signAccessToken = (payload: AccessTokenPayload) =>
   jwt.sign(payload, env.JWT_ACCESS_SECRET, {
     expiresIn: ACCESS_TOKEN_TTL_SECONDS
   });
 
-export const verifyAccessToken = (token: string): AccessTokenPayload =>
-  jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
+export const verifyAccessToken = (token: string): AccessTokenPayload => {
+  const secrets = resolveAccessSecrets();
+  let lastError: unknown = null;
+  for (const secret of secrets) {
+    try {
+      return jwt.verify(token, secret) as AccessTokenPayload;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError ?? new Error('token_verification_failed');
+};
 
 export const signRefreshToken = (payload: RefreshTokenPayload) =>
   jwt.sign(payload, env.JWT_REFRESH_SECRET, {
