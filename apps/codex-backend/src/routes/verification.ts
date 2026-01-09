@@ -56,7 +56,8 @@ class ProxyError extends Error {
   }
 }
 
-const proxyBase = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL);
+const defaultProxyBase = process.env.NODE_ENV === 'production' ? 'https://api.verami.app' : '';
+const proxyBase = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL ?? defaultProxyBase);
 const appBase = normalizeBase(env.APP_URL);
 const proxyEnabled = Boolean(proxyBase && proxyBase !== appBase);
 
@@ -93,6 +94,20 @@ const parseProxyErrorCode = (payload: unknown): string | null => {
 
 const isPrismaUniqueError = (error: any) =>
   Boolean(error?.code === 'P2002' || (Array.isArray(error?.meta?.target) && error.meta.target.includes('phone')));
+
+const readProviderCode = (error: any): string | null => {
+  if (!error) return null;
+  if (typeof error.code === 'string' && error.code.trim().length) {
+    return error.code.trim();
+  }
+  if (typeof error.code === 'number' && Number.isFinite(error.code)) {
+    return String(error.code);
+  }
+  if (typeof error.status === 'number' && Number.isFinite(error.status)) {
+    return `status_${error.status}`;
+  }
+  return null;
+};
 
 const ensureUserForEmail = async (email: string) => {
   const normalized = normalizeEmail(email);
@@ -171,11 +186,16 @@ router.post('/phone/start', async (req, res) => {
       }
     }
 
-    const result = await smsProvider.sendOtp(normalizedPhone);
-    res.json({
-      ok: true,
-      mockCode: smsProvider.type === 'mock' && process.env.NODE_ENV !== 'production' ? result.mockCode ?? null : undefined
-    });
+    try {
+      const result = await smsProvider.sendOtp(normalizedPhone);
+      res.json({
+        ok: true,
+        mockCode: smsProvider.type === 'mock' && process.env.NODE_ENV !== 'production' ? result.mockCode ?? null : undefined
+      });
+    } catch (sendError: any) {
+      const providerCode = readProviderCode(sendError);
+      res.status(502).json({ ok: false, error: 'sms_provider_failed', providerCode });
+    }
   } catch (error) {
     logger.error('Verification phone start failed', { error });
     res.status(500).json({ ok: false, error: 'phone_verification_failed' });
@@ -248,27 +268,32 @@ router.post('/phone/check', async (req, res) => {
       }
     }
 
-    const valid = await smsProvider.verifyOtp(normalizedPhone, payload.code);
-    if (!valid) {
-      res.status(400).json({ ok: false, error: 'invalid_code' });
-      return;
-    }
-
-    const now = new Date();
     try {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { phone: normalizedPhone, phoneVerifiedAt: now }
-      });
-    } catch (updateError: any) {
-      if (isPrismaUniqueError(updateError)) {
-        res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+      const valid = await smsProvider.verifyOtp(normalizedPhone, payload.code);
+      if (!valid) {
+        res.status(400).json({ ok: false, error: 'invalid_code' });
         return;
       }
-      throw updateError;
-    }
 
-    res.json({ ok: true, result: { status: 'approved' } });
+      const now = new Date();
+      try {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { phone: normalizedPhone, phoneVerifiedAt: now }
+        });
+      } catch (updateError: any) {
+        if (isPrismaUniqueError(updateError)) {
+          res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+          return;
+        }
+        throw updateError;
+      }
+
+      res.json({ ok: true, result: { status: 'approved' } });
+    } catch (verifyError: any) {
+      const providerCode = readProviderCode(verifyError);
+      res.status(502).json({ ok: false, error: 'sms_provider_failed', providerCode });
+    }
   } catch (error) {
     logger.error('Verification phone check failed', { error });
     res.status(500).json({ ok: false, error: 'phone_verification_failed' });
