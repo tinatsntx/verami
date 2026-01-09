@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { smsProvider } from '../lib/sms';
 import { logger } from '../lib/logger';
+import { env } from '../config/env';
 
 const router = Router();
 
@@ -36,6 +37,62 @@ const normalizePhoneNumber = (value: string): string | null => {
 };
 
 const normalizeEmail = (value: string): string => value.trim().toLowerCase();
+
+const normalizeBase = (value?: string | null): string => {
+  if (!value) return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/\/+$/, '');
+};
+
+class ProxyError extends Error {
+  status: number;
+  payload: unknown;
+
+  constructor(status: number, payload: unknown) {
+    super(`Proxy HTTP ${status}`);
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+const proxyBase = normalizeBase(process.env.PHONE_VERIFICATION_PROXY_URL);
+const appBase = normalizeBase(env.APP_URL);
+const proxyEnabled = Boolean(proxyBase && proxyBase !== appBase);
+
+const buildProxyUrl = (path: string) => `${proxyBase}${path.startsWith('/') ? path : `/${path}`}`;
+
+const postProxy = async <T>(path: string, payload: Record<string, unknown>): Promise<T> => {
+  const response = await fetch(buildProxyUrl(path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  const text = await response.text();
+  const data = text ? (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  })() : null;
+
+  if (!response.ok) {
+    throw new ProxyError(response.status, data);
+  }
+
+  return data as T;
+};
+
+const parseProxyErrorCode = (payload: unknown): string | null => {
+  if (!payload || typeof payload !== 'object') return null;
+  const record = payload as Record<string, unknown>;
+  return typeof record.error === 'string' ? record.error : null;
+};
+
+const isPrismaUniqueError = (error: any) =>
+  Boolean(error?.code === 'P2002' || (Array.isArray(error?.meta?.target) && error.meta.target.includes('phone')));
 
 const ensureUserForEmail = async (email: string) => {
   const normalized = normalizeEmail(email);
@@ -79,10 +136,40 @@ router.post('/phone/start', async (req, res) => {
 
     const user = await ensureUserForEmail(payload.email);
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { phone: normalizedPhone, phoneVerifiedAt: null }
-    });
+    try {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { phone: normalizedPhone, phoneVerifiedAt: null }
+      });
+    } catch (updateError: any) {
+      if (isPrismaUniqueError(updateError)) {
+        res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+        return;
+      }
+      throw updateError;
+    }
+
+    const proxyPayload = {
+      email: payload.email,
+      phone: normalizedPhone,
+      country: payload.country
+    };
+
+    if (proxyEnabled) {
+      try {
+        const proxyResult = await postProxy<Record<string, unknown>>('/v1/verification/phone/start', proxyPayload);
+        res.json({ ok: true, result: proxyResult });
+        return;
+      } catch (error) {
+        if (!(error instanceof ProxyError) || error.status >= 500) {
+          logger.warn('Proxy verification start failed, falling back to local provider.', { error });
+        } else {
+          const proxyCode = parseProxyErrorCode(error.payload) ?? 'phone_verification_failed';
+          res.status(error.status).json({ ok: false, error: proxyCode });
+          return;
+        }
+      }
+    }
 
     const result = await smsProvider.sendOtp(normalizedPhone);
     res.json({
@@ -115,6 +202,52 @@ router.post('/phone/check', async (req, res) => {
       return;
     }
 
+    const proxyPayload = {
+      email: payload.email,
+      phone: normalizedPhone,
+      country: payload.country,
+      code: payload.code
+    };
+
+    if (proxyEnabled) {
+      try {
+        const proxyResult = await postProxy<Record<string, unknown>>('/v1/verification/phone/check', proxyPayload);
+        const status =
+          proxyResult && typeof proxyResult === 'object'
+            ? ((proxyResult as Record<string, any>).result?.status as string | undefined)
+            : undefined;
+        if (status && status !== 'approved') {
+          res.status(400).json({ ok: false, error: 'invalid_code' });
+          return;
+        }
+
+        const now = new Date();
+        try {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { phone: normalizedPhone, phoneVerifiedAt: now }
+          });
+        } catch (updateError: any) {
+          if (isPrismaUniqueError(updateError)) {
+            res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+            return;
+          }
+          throw updateError;
+        }
+
+        res.json({ ok: true, result: { status: 'approved' } });
+        return;
+      } catch (error) {
+        if (!(error instanceof ProxyError) || error.status >= 500) {
+          logger.warn('Proxy verification check failed, falling back to local provider.', { error });
+        } else {
+          const proxyCode = parseProxyErrorCode(error.payload) ?? 'phone_verification_failed';
+          res.status(error.status).json({ ok: false, error: proxyCode });
+          return;
+        }
+      }
+    }
+
     const valid = await smsProvider.verifyOtp(normalizedPhone, payload.code);
     if (!valid) {
       res.status(400).json({ ok: false, error: 'invalid_code' });
@@ -128,7 +261,7 @@ router.post('/phone/check', async (req, res) => {
         data: { phone: normalizedPhone, phoneVerifiedAt: now }
       });
     } catch (updateError: any) {
-      if (updateError?.code === 'P2002' || updateError?.meta?.target?.includes('phone')) {
+      if (isPrismaUniqueError(updateError)) {
         res.status(400).json({ ok: false, error: 'phone_already_in_use' });
         return;
       }
