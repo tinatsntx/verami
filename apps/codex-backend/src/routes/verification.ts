@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request as ExpressRequest } from 'express';
 import { z } from 'zod';
 
 import { prisma } from '../lib/prisma';
@@ -106,7 +106,7 @@ const parseProxyErrorCode = (payload: unknown): string | null => {
   return typeof record.error === 'string' ? record.error : null;
 };
 
-const shouldDebug = (req: Request): boolean => req.get('x-debug-phone') === '1';
+const shouldDebug = (req: ExpressRequest): boolean => req.get('x-debug-phone') === '1';
 
 const buildDebugPayload = (error: unknown, stage: string) => {
   if (!error || typeof error !== 'object') {
