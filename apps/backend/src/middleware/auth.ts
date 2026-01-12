@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 
 import { getOptionalEnv } from "../shared/env.js";
 import { prisma } from "../db/prisma";
+import { AppError } from "./errors";
 
 export type AuthUser = {
   id: string;
@@ -141,21 +142,19 @@ export function authMiddleware() {
     }
 
     if (!bearerToken) {
-      res.status(401).json({ ok: false, error: "unauthorized" });
-      return;
+      return next(new AppError(401, "UNAUTHORIZED", "Unauthorized"));
     }
 
     try {
       const user = await verifyBearerToken(bearerToken, secrets);
       if (!user) {
-        res.status(401).json({ ok: false, error: "unauthorized" });
-        return;
+        return next(new AppError(401, "UNAUTHORIZED", "Unauthorized"));
       }
       req.user = user;
       next();
     } catch (error: any) {
       console.warn("[auth] token verification failed", error?.message || error);
-      res.status(401).json({ ok: false, error: "unauthorized" });
+      return next(new AppError(401, "UNAUTHORIZED", "Unauthorized"));
     }
   };
 }

@@ -7,7 +7,7 @@ export function requestLogger() {
   return (req: Request, res: Response, next: NextFunction): void => {
     const start = process.hrtime.bigint();
     const incomingId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"].trim() : "";
-    const requestId = incomingId || randomUUID();
+    const requestId = incomingId || `req_${randomUUID()}`;
 
     (req as any).requestId = requestId;
     res.setHeader("X-Request-Id", requestId);

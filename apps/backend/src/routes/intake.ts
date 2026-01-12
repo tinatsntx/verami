@@ -1,6 +1,7 @@
 import { Router } from "express";
 
-import { validate } from "../middleware/validate";
+import { asyncHandler } from "../middleware/errors";
+import { validateBody, validateQuery } from "../middleware/validate";
 import {
   intakeDraftQuerySchema,
   intakeSaveDraftSchema,
@@ -16,7 +17,7 @@ import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
 
-router.get("/draft", validate(intakeDraftQuerySchema, "query"), (req, res) => {
+router.get("/draft", validateQuery(intakeDraftQuerySchema), asyncHandler(async (req, res) => {
   const { email } = req.query as { email: string };
   const record = intakeDraftStore.getDraft(email);
 
@@ -25,78 +26,49 @@ router.get("/draft", validate(intakeDraftQuerySchema, "query"), (req, res) => {
     draft: record?.draft ?? null,
     updatedAt: record?.updatedAt ?? null,
   });
-});
+}));
 
-router.post("/save-draft", validate(intakeSaveDraftSchema), (req, res) => {
+router.post("/save-draft", validateBody(intakeSaveDraftSchema), asyncHandler(async (req, res) => {
   const { email, draft } = req.body as { email: string; draft: IntakeDraftInput };
   const sanitizedDraft = sanitize(draft);
   const record = intakeDraftStore.saveDraft(email, sanitizedDraft);
 
   res.json({ ok: true, draft: sanitizedDraft, updatedAt: record.updatedAt });
-});
+}));
 
-router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
-  try {
-    const submission = sanitize(req.body as IntakeSubmitInput);
-    const email = submission.account.email.toLowerCase();
+router.post("/submit", validateBody(intakeSubmitSchema), asyncHandler(async (req, res) => {
+  const submission = sanitize(req.body as IntakeSubmitInput);
+  const email = submission.account.email.toLowerCase();
 
-    const record = intakeDraftStore.saveSubmission(email, submission);
-    const existing = await prisma.user.findUnique({
-      where: { email },
-      select: { valuesMap: { select: { map: true } } },
-    });
-    const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;
-    const locationValues = buildLocationValues(submission);
-    const nextMap = {
-      ...currentMap,
-      ...locationValues,
-      video_check_ok: submission.review.videoCheckOk ?? null,
-    } as Prisma.InputJsonValue;
-    const preferencePayload = {
-      ageMin: submission.preferences.ageMin ?? null,
-      ageMax: submission.preferences.ageMax ?? null,
-      maxDistanceKm: submission.location.willingToTravelKm ?? null,
-    };
+  const record = intakeDraftStore.saveSubmission(email, submission);
+  const existing = await prisma.user.findUnique({
+    where: { email },
+    select: { valuesMap: { select: { map: true } } },
+  });
+  const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;
+  const locationValues = buildLocationValues(submission);
+  const nextMap = {
+    ...currentMap,
+    ...locationValues,
+    video_check_ok: submission.review.videoCheckOk ?? null,
+  } as Prisma.InputJsonValue;
+  const preferencePayload = {
+    ageMin: submission.preferences.ageMin ?? null,
+    ageMax: submission.preferences.ageMax ?? null,
+    maxDistanceKm: submission.location.willingToTravelKm ?? null,
+  };
 
-    const updatedUser = await prisma.user.upsert({
-      where: { email },
-      update: {
-        intakeComplete: true,
-        profile: {
-          upsert: {
-            update: {
-              displayName: submission.basics.displayName,
-              consentMatchmaking: submission.review.matchmakingConsent,
-              consentVerification: submission.review.verificationConsent,
-            },
-            create: {
-              displayName: submission.basics.displayName,
-              birthdate: submission.basics.birthdate ? new Date(submission.basics.birthdate) : new Date("1990-01-01"),
-              visibility: "standard",
-              bio: null,
-              photos: submission.media.photos ?? [],
-              consentMatchmaking: submission.review.matchmakingConsent,
-              consentVerification: submission.review.verificationConsent,
-            },
+  const updatedUser = await prisma.user.upsert({
+    where: { email },
+    update: {
+      intakeComplete: true,
+      profile: {
+        upsert: {
+          update: {
+            displayName: submission.basics.displayName,
+            consentMatchmaking: submission.review.matchmakingConsent,
+            consentVerification: submission.review.verificationConsent,
           },
-        },
-        valuesMap: {
-          upsert: {
-            create: { map: nextMap },
-            update: { map: nextMap },
-          },
-        },
-        preferences: {
-          upsert: {
-            create: preferencePayload,
-            update: preferencePayload,
-          },
-        },
-      },
-      create: {
-        email,
-        intakeComplete: true,
-        profile: {
           create: {
             displayName: submission.basics.displayName,
             birthdate: submission.basics.birthdate ? new Date(submission.basics.birthdate) : new Date("1990-01-01"),
@@ -107,33 +79,54 @@ router.post("/submit", validate(intakeSubmitSchema), async (req, res, next) => {
             consentVerification: submission.review.verificationConsent,
           },
         },
-        valuesMap: {
+      },
+      valuesMap: {
+        upsert: {
           create: { map: nextMap },
-        },
-        preferences: {
-          create: preferencePayload,
+          update: { map: nextMap },
         },
       },
-      select: { id: true },
-    });
+      preferences: {
+        upsert: {
+          create: preferencePayload,
+          update: preferencePayload,
+        },
+      },
+    },
+    create: {
+      email,
+      intakeComplete: true,
+      profile: {
+        create: {
+          displayName: submission.basics.displayName,
+          birthdate: submission.basics.birthdate ? new Date(submission.basics.birthdate) : new Date("1990-01-01"),
+          visibility: "standard",
+          bio: null,
+          photos: submission.media.photos ?? [],
+          consentMatchmaking: submission.review.matchmakingConsent,
+          consentVerification: submission.review.verificationConsent,
+        },
+      },
+      valuesMap: {
+        create: { map: nextMap },
+      },
+      preferences: {
+        create: preferencePayload,
+      },
+    },
+    select: { id: true },
+  });
 
-    await maybeHandleAcceptedUser(updatedUser.id);
+  await maybeHandleAcceptedUser(updatedUser.id);
 
-    res.json({ ok: true, submittedAt: record.submittedAt, submission });
-  } catch (error) {
-    next(error);
-  }
-});
+  res.json({ ok: true, submittedAt: record.submittedAt, submission });
+}));
 
-router.post("/profile-story", validate(intakeSubmitSchema), async (req, res, next) => {
-  try {
-    const submission = sanitize(req.body as IntakeSubmitInput);
-    const story = await generateProfileStory({ intake: submission });
-    res.json(story);
-  } catch (error) {
-    next(error);
-  }
-});
+router.post("/profile-story", validateBody(intakeSubmitSchema), asyncHandler(async (req, res) => {
+  const submission = sanitize(req.body as IntakeSubmitInput);
+  const story = await generateProfileStory({ intake: submission });
+  res.json(story);
+}));
 
 function sanitize<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;

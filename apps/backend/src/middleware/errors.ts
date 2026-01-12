@@ -1,11 +1,18 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
+export type ErrorDetails = {
+  fields?: Record<string, string[]>;
+  retryable?: boolean;
+  reason?: string;
+  [key: string]: unknown;
+};
+
 export class AppError extends Error {
   statusCode: number;
   code: string;
-  details?: unknown;
+  details?: ErrorDetails;
 
-  constructor(statusCode: number, code: string, message?: string, details?: unknown) {
+  constructor(statusCode: number, code: string, message?: string, details?: ErrorDetails) {
     super(message || code);
     this.statusCode = statusCode;
     this.code = code;
@@ -29,11 +36,49 @@ export function requestContext() {
   };
 }
 
+type ErrorEnvelope = {
+  error: {
+    code: string;
+    message: string;
+    requestId: string | null;
+    details?: ErrorDetails;
+  };
+};
+
+const normalizeErrorCode = (code: string): string => {
+  if (!code) return "INTERNAL_ERROR";
+  return code.trim().toUpperCase();
+};
+
+const resolveRequestId = (req: Request): string | null => {
+  const raw = (req as any).requestId ?? req.headers["x-request-id"];
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.trim();
+  }
+  return null;
+};
+
+export function buildErrorEnvelope(req: Request, code: string, message: string, details?: ErrorDetails): ErrorEnvelope {
+  const envelope: ErrorEnvelope = {
+    error: {
+      code: normalizeErrorCode(code),
+      message,
+      requestId: resolveRequestId(req),
+    },
+  };
+  if (details && Object.keys(details).length > 0) {
+    envelope.error.details = details;
+  }
+  return envelope;
+}
+
 export function errorHandler(logger: { error: (meta: any, msg?: string) => void }) {
   return (err: any, req: Request, res: Response, _next: NextFunction) => {
     const status = err instanceof AppError ? err.statusCode : 500;
-    const code = err instanceof AppError ? err.code : "internal_error";
-    const requestId = (req as any).requestId;
+    const code = err instanceof AppError ? err.code : "INTERNAL_ERROR";
+    const message = err instanceof AppError ? err.message : "Internal server error";
+    const requestId = resolveRequestId(req);
+    const details = err instanceof AppError ? err.details : undefined;
 
     logger.error(
       {
@@ -41,17 +86,12 @@ export function errorHandler(logger: { error: (meta: any, msg?: string) => void 
         path: req.path,
         method: req.method,
         status,
-        code,
+        code: normalizeErrorCode(code),
         err: err?.stack || err?.message || err
       },
       "request_error"
     );
 
-    res.status(status).json({
-      ok: false,
-      error: code,
-      message: err instanceof AppError ? err.message : "Internal server error",
-      requestId
-    });
+    res.status(status).json(buildErrorEnvelope(req, code, message, details));
   };
 }

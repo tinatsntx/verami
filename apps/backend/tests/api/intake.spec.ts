@@ -110,7 +110,8 @@ describe("verification document flow", () => {
       .send({ email: "noconset@example.com", documentType: "passport" })
       .expect(403);
 
-    expect(res.body).toMatchObject({ ok: false, error: "verification_consent_required" });
+    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.details?.reason).toBe("verification_consent_required");
     expect(startDocumentCheckMock).not.toHaveBeenCalled();
   });
 });

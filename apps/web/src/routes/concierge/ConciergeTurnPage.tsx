@@ -9,6 +9,7 @@ import {
   type ConciergeTurnFollowUp,
 } from "../../api/conciergeTurn";
 import { HttpError } from "../../api/http";
+import { logRequestId, readErrorEnvelope, resolveRequestId } from "../../api/errorEnvelope";
 import { ConciergeQuestion } from "../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../components/concierge/ConciergeSlate";
 import { useSession } from "../../hooks/useSession";
@@ -167,15 +168,9 @@ export function ConciergeTurnPage() {
           if (err.response.status === 401 || err.response.status === 403) {
             message = "Please sign in again to continue with the concierge.";
           }
-          requestId = err.response.headers.get("X-Request-Id");
-          try {
-            const body = (await err.response.json()) as { requestId?: string };
-            if (body?.requestId) {
-              requestId = body.requestId;
-            }
-          } catch {
-            // ignore parse failures
-          }
+          const envelope = await readErrorEnvelope(err);
+          requestId = resolveRequestId(err, envelope);
+          logRequestId("concierge-turn", requestId);
         }
         setError({ message, requestId });
       } finally {

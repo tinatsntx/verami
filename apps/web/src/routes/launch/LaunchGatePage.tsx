@@ -9,6 +9,13 @@ import {
   type LaunchStatus,
 } from "../../api/launch";
 import { HttpError } from "../../api/http";
+import {
+  isRetryableError,
+  logRequestId,
+  normalizeFieldErrors,
+  readErrorEnvelope,
+  resolveRequestId,
+} from "../../api/errorEnvelope";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
@@ -51,6 +58,9 @@ export function LaunchGatePage() {
   const [geoPayload, setGeoPayload] = useState<GeoPayload | null>(null);
   const [lastDecision, setLastDecision] = useState<LaunchGateResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [retryableError, setRetryableError] = useState(false);
+  const [lastGeoAttempt, setLastGeoAttempt] = useState<GeoPayload | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showZip, setShowZip] = useState(false);
   const [launchStatus, setLaunchStatus] = useState<LaunchStatus | null>(null);
@@ -228,13 +238,24 @@ export function LaunchGatePage() {
     async (payload: GeoPayload) => {
       setGateState("checking");
       setError(null);
+      setZipError(null);
+      setRetryableError(false);
+      setLastGeoAttempt(payload);
       setInfo(null);
       try {
         const response = await geoCheck(payload);
         handleDecision(response, payload);
       } catch (err) {
         console.error("launch gate check failed", err);
-        setError("We could not confirm your location. Please try again.");
+        const envelope = await readErrorEnvelope(err);
+        const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+        const requestId = resolveRequestId(err, envelope);
+        logRequestId("launch-gate", requestId);
+        setRetryableError(isRetryableError(envelope, err));
+        if (fields.zip) {
+          setZipError(fields.zip);
+        }
+        setError(envelope?.message ?? "We could not confirm your location. Please try again.");
         setGateState("error");
       }
     },
@@ -272,7 +293,8 @@ export function LaunchGatePage() {
   const handleZipCheck = useCallback(async () => {
     const trimmed = zip.trim();
     if (!/^[0-9]{5}$/.test(trimmed)) {
-      setError("Enter a valid 5-digit ZIP code.");
+      setZipError("Enter a valid 5-digit ZIP code.");
+      setError(null);
       return;
     }
     setShowZip(true);
@@ -363,9 +385,12 @@ export function LaunchGatePage() {
                   type="text"
                   inputMode="numeric"
                   placeholder="ZIP code"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+                  className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${zipError ? "border-rose-400" : "border-slate-200"}`}
                   value={zip}
-                  onChange={(event) => setZip(event.target.value)}
+                  onChange={(event) => {
+                    setZip(event.target.value);
+                    setZipError(null);
+                  }}
                 />
                 <button
                   type="button"
@@ -376,6 +401,11 @@ export function LaunchGatePage() {
                   Check ZIP
                 </button>
               </div>
+              {zipError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">
+                  {zipError}
+                </div>
+              )}
               <p className="text-xs text-slate-500">
                 ZIP checks are approximate. For the best accuracy, use location services.
               </p>
@@ -391,7 +421,19 @@ export function LaunchGatePage() {
 
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-600">
-            {error}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{error}</span>
+              {retryableError && lastGeoAttempt ? (
+                <button
+                  type="button"
+                  onClick={() => void runGeoCheck(lastGeoAttempt)}
+                  disabled={isBusy}
+                  className="rounded-lg border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
+                >
+                  Try again
+                </button>
+              ) : null}
+            </div>
           </div>
         )}
 

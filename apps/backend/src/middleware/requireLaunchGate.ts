@@ -4,6 +4,7 @@ import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";
 import { getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { AppError, asyncHandler } from "./errors";
 
 type LaunchUser = {
   launchMode: string | null;
@@ -34,7 +35,7 @@ const readInviteToken = (req: Request): string | null => {
 };
 
 export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRegionKey) => {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
       process.env.NODE_ENV !== "production" || process.env.SKIP_LAUNCH_GATE === "1";
     if (skipLaunchGate) {
@@ -44,21 +45,18 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
 
     const userId = req.user?.id;
     if (!userId) {
-      res.status(401).json({ ok: false, error: "unauthorized" });
-      return;
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
     }
 
     const region = await getRegionLaunchConfig(regionKey);
     const pilotRegionName = region.name;
 
     if (isWaitlistOnly(region.mode)) {
-      res.status(403).json({
-        ok: false,
-        code: "WAITLIST_ONLY",
+      throw new AppError(403, "FORBIDDEN", "Pilot is waitlist-only", {
+        reason: "WAITLIST_ONLY",
         pilotRegionName,
         waitlistUrl: "/waitlist",
       });
-      return;
     }
 
     const user = await prisma.user.findUnique({
@@ -67,22 +65,18 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     }) as LaunchUser | null;
 
     if (!user?.launchMode || user.launchMode === "UNKNOWN") {
-      res.status(428).json({
-        ok: false,
-        code: "GEO_REQUIRED",
+      throw new AppError(428, "PRECONDITION_REQUIRED", "Launch check required", {
+        reason: "GEO_REQUIRED",
         pilotRegionName,
       });
-      return;
     }
 
     if (user.launchMode !== "IN_PILOT") {
-      res.status(403).json({
-        ok: false,
-        code: "OUT_OF_PILOT",
+      throw new AppError(403, "FORBIDDEN", "Outside pilot region", {
+        reason: "OUT_OF_PILOT",
         pilotRegionName,
         waitlistUrl: "/waitlist",
       });
-      return;
     }
 
     if (isInviteRequired(region.mode)) {
@@ -92,31 +86,34 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
 
       const inviteToken = readInviteToken(req);
       if (!inviteToken) {
-        res.status(403).json({ ok: false, code: "INVITE_REQUIRED" });
-        return;
+        throw new AppError(403, "FORBIDDEN", "Invite required", { reason: "INVITE_REQUIRED" });
       }
 
       const validation = await validateInviteToken(inviteToken);
       if (!validation.valid) {
-        res.status(403).json({ ok: false, code: "INVITE_INVALID", reason: validation.reason });
-        return;
+        throw new AppError(403, "FORBIDDEN", "Invite invalid", {
+          reason: "INVITE_INVALID",
+          inviteReason: validation.reason,
+        });
       }
 
       const consumed = await consumeInviteToken(inviteToken, userId);
       if (!consumed.valid) {
-        res.status(403).json({ ok: false, code: "INVITE_INVALID", reason: consumed.reason });
-        return;
+        throw new AppError(403, "FORBIDDEN", "Invite invalid", {
+          reason: "INVITE_INVALID",
+          inviteReason: consumed.reason,
+        });
       }
     }
 
     next();
-  };
+  });
 };
 
 export const requireLaunchGate = () => requireLaunchAccess();
 
 export const requireHighTrust = () => {
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
       process.env.NODE_ENV !== "production" || process.env.SKIP_LAUNCH_GATE === "1";
     if (skipLaunchGate) {
@@ -126,8 +123,7 @@ export const requireHighTrust = () => {
 
     const userId = req.user?.id;
     if (!userId) {
-      res.status(401).json({ ok: false, error: "unauthorized" });
-      return;
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
     }
 
     const user = await prisma.user.findUnique({
@@ -137,13 +133,11 @@ export const requireHighTrust = () => {
 
     const riskFlags = normalizeRiskFlags(user?.launchRiskFlags);
     if (riskFlags.includes("GPS_IP_MISMATCH")) {
-      res.status(403).json({
-        ok: false,
-        code: "ADDITIONAL_VERIFICATION_REQUIRED",
+      throw new AppError(403, "FORBIDDEN", "Additional verification required", {
+        reason: "ADDITIONAL_VERIFICATION_REQUIRED",
       });
-      return;
     }
 
     next();
-  };
+  });
 };

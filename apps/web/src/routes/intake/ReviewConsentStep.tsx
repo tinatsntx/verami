@@ -23,6 +23,7 @@ export function ReviewConsentStep() {
     submitStatus,
     submitResult,
     submitError,
+    submitRetryable,
   } = useIntakeWizard();
   const currentIndex = intakeSteps.findIndex((step) => step.id === "review");
   const previous = intakeSteps[currentIndex - 1];
@@ -44,7 +45,12 @@ export function ReviewConsentStep() {
       {submitStatus === "success" && submitResult ? (
         <SubmitSuccessState submittedAt={submitResult.submittedAt} />
       ) : null}
-      {submitStatus === "error" && submitError && <SubmitErrorState message={submitError} />}
+      {submitStatus === "error" && submitError && (
+        <SubmitErrorState
+          message={submitError}
+          onRetry={submitRetryable ? () => void submitDraft() : undefined}
+        />
+      )}
 
       <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
         <h2 className="text-lg font-semibold text-slate-900">Quick review</h2>

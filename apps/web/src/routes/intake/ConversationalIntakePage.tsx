@@ -176,6 +176,7 @@ export function ConversationalIntakePage() {
     submitDraft,
     submitStatus,
     submitError,
+    submitRetryable,
     validationErrors,
     fieldErrors,
     validateSection,
@@ -351,7 +352,11 @@ export function ConversationalIntakePage() {
             disabled={submitStatus === "submitting"}
             className="rounded bg-emerald-600 px-4 py-2 text-white disabled:opacity-50"
           >
-            {submitStatus === "submitting" ? "Submitting..." : "Submit intake"}
+            {submitStatus === "submitting"
+              ? "Submitting..."
+              : submitRetryable && submitStatus === "error"
+              ? "Try again"
+              : "Submit intake"}
           </button>
           {submitError && <p className="text-sm text-red-600">{submitError}</p>}
           {Object.values(validationErrors).length > 0 && (

@@ -17,6 +17,14 @@ import {
 } from "../schemas/intake";
 import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord } from "../api/intakeDraft";
 import { setLocalIntakeProgress } from "../api/intakeStatus";
+import { HttpError } from "../api/http";
+import {
+  isRetryableError,
+  logRequestId,
+  normalizeFieldErrors,
+  readErrorEnvelope,
+  resolveRequestId,
+} from "../api/errorEnvelope";
 
 type SaveDraftOptions = {
   background?: boolean;
@@ -36,6 +44,7 @@ export type IntakeWizardContextValue = {
   submitStatus: "idle" | "submitting" | "success" | "error";
   submitResult: { submittedAt: string; submission: IntakeSubmitInput } | null;
   submitError: string | null;
+  submitRetryable: boolean;
   currentStep: string;
   setCurrentStep: (step: string) => void;
   validationErrors: Record<string, string>;
@@ -72,6 +81,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const [submitStatus, setSubmitStatus] = useState<IntakeWizardContextValue["submitStatus"]>("idle");
   const [submitResult, setSubmitResult] = useState<IntakeWizardContextValue["submitResult"]>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitRetryable, setSubmitRetryable] = useState(false);
   const [sessionReauthStatus, setSessionReauthStatus] = useState<SessionReauthStatus>("idle");
   const [sessionMessageOverride, setSessionMessageOverride] = useState<string | null>(null);
 
@@ -261,6 +271,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const submitDraft = async () => {
     setSubmitStatus("submitting");
     setSubmitError(null);
+    setSubmitRetryable(false);
     try {
       await saveDraft({ background: true });
       const payload = buildSubmitPayload(draft);
@@ -288,6 +299,28 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         recordIssues("review", error.issues.map(normalizeIssue));
         setSubmitStatus("error");
         setSubmitError("Please resolve the highlighted fields.");
+        return;
+      }
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+        const requestId = resolveRequestId(error, envelope);
+        logRequestId("intake-submit", requestId);
+
+        if (Object.keys(fields).length) {
+          recordIssues(
+            "review",
+            Object.entries(fields).map(([path, message]) => ({
+              path: path.split(".").filter(Boolean),
+              message,
+            })),
+          );
+          setSubmitError("Please resolve the highlighted fields.");
+        } else {
+          setSubmitError(envelope?.message ?? "Something went wrong submitting your intake. Try again in a moment.");
+        }
+        setSubmitRetryable(isRetryableError(envelope, error));
+        setSubmitStatus("error");
         return;
       }
       console.error("submit intake error", error);
@@ -353,6 +386,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       setSubmitStatus("idle");
       setSubmitResult(null);
       setSubmitError(null);
+      setSubmitRetryable(false);
       setSessionReauthStatus("idle");
     },
     saving,
@@ -363,6 +397,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     submitStatus,
     submitResult,
     submitError,
+    submitRetryable,
     currentStep,
     setCurrentStep,
     validationErrors,
