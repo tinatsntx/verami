@@ -3,8 +3,15 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
 import { isMembershipActive } from "../services/membershipService";
-import { isProfileTextPolicyViolation, validateProfileText } from "../policy/profileTextPolicy";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
+import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
+import {
+  applySolicitationStrike,
+  buildSolicitationContext,
+  recordModerationSignal,
+  shouldThrottle,
+  shouldWarn
+} from "../services/solicitationGuardrails";
 
 type SessionUser = {
   id: string;
@@ -172,19 +179,55 @@ router.patch(
     }
 
     const updateData: Record<string, unknown> = {};
+    let safetyResult: { action: "warn" | "throttle"; score: number; reasons: string[]; signalId: string } | null =
+      null;
 
     if (payload.bio !== undefined) {
       const normalizedBio = payload.bio ? payload.bio.trim() : null;
       if (normalizedBio && abuseGuardrailsEnabled()) {
-        const policy = validateProfileText(normalizedBio);
-        if (isProfileTextPolicyViolation(policy)) {
-          res.status(400).json({
-            ok: false,
-            error: policy.violation.code,
-            message: policy.violation.message,
-            details: policy.violation.details
+        const domains = extractDomains(normalizedBio);
+        const score = scoreSolicitation({
+          bio: normalizedBio,
+          outboundDomains: domains,
+          messages: []
+        });
+        if (shouldWarn(score.score) || shouldThrottle(score.score)) {
+          const signal = await recordModerationSignal({
+            userId,
+            kind: "job_solicitation",
+            score: score.score,
+            reasons: score.reasons,
+            context: buildSolicitationContext({
+              source: "profile",
+              score,
+              domains,
+              messageCount: 0,
+              containsLinks: domains.length > 0
+            })
           });
-          return;
+          if (shouldThrottle(score.score)) {
+            const state = await prisma.user.findUnique({
+              where: { id: userId },
+              select: { solicitationStrikes: true, lastSolicitationAt: true }
+            });
+            if (state) {
+              await applySolicitationStrike({ userId, state });
+            }
+            updateData.visibility = "limited";
+            safetyResult = {
+              action: "throttle",
+              score: score.score,
+              reasons: score.reasons,
+              signalId: signal.id
+            };
+          } else {
+            safetyResult = {
+              action: "warn",
+              score: score.score,
+              reasons: score.reasons,
+              signalId: signal.id
+            };
+          }
         }
       }
       updateData.bio = normalizedBio;
@@ -238,7 +281,8 @@ router.patch(
         lastSubmittedAt: null,
         createdAt,
         updatedAt
-      }
+      },
+      safety: safetyResult ?? undefined
     });
   })
 );

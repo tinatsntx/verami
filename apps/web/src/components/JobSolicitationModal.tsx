@@ -2,9 +2,19 @@ type JobSolicitationModalProps = {
   open: boolean;
   onEdit: () => void;
   onCancel: () => void;
+  message?: string;
+  onDispute?: () => void;
+  disputeBusy?: boolean;
 };
 
-export function JobSolicitationModal({ open, onEdit, onCancel }: JobSolicitationModalProps) {
+export function JobSolicitationModal({
+  open,
+  onEdit,
+  onCancel,
+  message,
+  onDispute,
+  disputeBusy
+}: JobSolicitationModalProps) {
   if (!open) return null;
 
   return (
@@ -19,8 +29,8 @@ export function JobSolicitationModal({ open, onEdit, onCancel }: JobSolicitation
           Keep it dating-focused
         </h3>
         <p className="mt-2 text-sm text-slate-600">
-          Verami isn't for recruiting, job referrals, or professional networking. Please edit your message to keep it
-          about dating.
+          {message ??
+            "Verami isn't for recruiting, job referrals, or sales networking. Please edit your message to keep it about dating."}
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <button
@@ -30,6 +40,16 @@ export function JobSolicitationModal({ open, onEdit, onCancel }: JobSolicitation
           >
             Cancel
           </button>
+          {onDispute ? (
+            <button
+              type="button"
+              className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+              onClick={onDispute}
+              disabled={disputeBusy}
+            >
+              {disputeBusy ? "Sending..." : "This is wrong"}
+            </button>
+          ) : null}
           <button
             type="button"
             className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"

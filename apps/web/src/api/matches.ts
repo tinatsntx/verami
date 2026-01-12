@@ -137,7 +137,14 @@ type ChatMessageSendResponse = {
 
 export type ChatMessageSendResult =
   | { ok: true; message: MatchChatMessage }
-  | { ok: false; code: string; userMessage?: string; reasons?: string[]; retryAfterSeconds?: number };
+  | {
+      ok: false;
+      code: string;
+      userMessage?: string;
+      reasons?: string[];
+      retryAfterSeconds?: number;
+      signalId?: string;
+    };
 
 export async function sendMatchChatMessage(
   email: string,
@@ -171,7 +178,8 @@ export async function sendMatchChatMessage(
             userMessage: typeof data.userMessage === "string" ? data.userMessage : undefined,
             reasons: Array.isArray(data.reasons) ? data.reasons : undefined,
             retryAfterSeconds:
-              typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined
+              typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined,
+            signalId: typeof data.signalId === "string" ? data.signalId : undefined
           };
         }
       }

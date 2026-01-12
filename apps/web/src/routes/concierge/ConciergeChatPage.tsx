@@ -24,6 +24,7 @@ import {
   type MatchSuggestion,
   sendMatchChatMessage,
 } from '../../api/matches';
+import { submitSafetySignalFeedback } from '../../api/safety';
 import {
   cancelPlan,
   clearReminder,
@@ -1184,6 +1185,9 @@ export function ConciergeChatPage() {
   const [chatSendBusyId, setChatSendBusyId] = useState<string | null>(null);
   const [chatErrorById, setChatErrorById] = useState<Record<string, string | null>>({});
   const [guardrailOpen, setGuardrailOpen] = useState(false);
+  const [guardrailSignalId, setGuardrailSignalId] = useState<string | null>(null);
+  const [guardrailMessage, setGuardrailMessage] = useState<string | null>(null);
+  const [guardrailBusy, setGuardrailBusy] = useState(false);
   const [plans, setPlans] = useState<PlanEvent[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -2558,11 +2562,20 @@ export function ConciergeChatPage() {
       try {
         const response = await sendMatchChatMessage(email, chat.matchId, draftMessage);
         if (!response.ok) {
-          if (response.code === "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION") {
+          if (
+            response.code === "MESSAGE_NEEDS_EDIT_SOLICITATION" ||
+            response.code === "MESSAGE_BLOCKED_OUTBOUND_LINKS" ||
+            response.code === "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION"
+          ) {
+            setGuardrailSignalId(response.signalId ?? null);
+            setGuardrailMessage(response.userMessage ?? null);
             setGuardrailOpen(true);
             return;
           }
-          if (response.code === "MESSAGING_COOLDOWN_JOB_SOLICITATION") {
+          if (
+            response.code === "MESSAGING_COOLDOWN_SOLICITATION" ||
+            response.code === "MESSAGING_COOLDOWN_JOB_SOLICITATION"
+          ) {
             const retry =
               typeof response.retryAfterSeconds === "number" && response.retryAfterSeconds > 0
                 ? ` Try again in about ${Math.ceil(response.retryAfterSeconds / 60)} minutes.`
@@ -3926,8 +3939,36 @@ export function ConciergeChatPage() {
       </main>
       <JobSolicitationModal
         open={guardrailOpen}
-        onCancel={() => setGuardrailOpen(false)}
-        onEdit={() => setGuardrailOpen(false)}
+        message={guardrailMessage ?? undefined}
+        onCancel={() => {
+          setGuardrailOpen(false);
+          setGuardrailSignalId(null);
+          setGuardrailMessage(null);
+        }}
+        onEdit={() => {
+          setGuardrailOpen(false);
+          setGuardrailSignalId(null);
+          setGuardrailMessage(null);
+        }}
+        onDispute={
+          guardrailSignalId
+            ? async () => {
+                if (guardrailBusy) return;
+                setGuardrailBusy(true);
+                try {
+                  await submitSafetySignalFeedback(guardrailSignalId);
+                  setGuardrailOpen(false);
+                  setGuardrailSignalId(null);
+                  setGuardrailMessage(null);
+                } catch (err) {
+                  console.error("signal feedback failed", err);
+                } finally {
+                  setGuardrailBusy(false);
+                }
+              }
+            : undefined
+        }
+        disputeBusy={guardrailBusy}
       />
     </div>
   );

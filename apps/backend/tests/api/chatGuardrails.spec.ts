@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../src/db/prisma", () => {
   const user = {
     findUnique: vi.fn(),
+    update: vi.fn(),
   };
   const match = {
     findUnique: vi.fn(),
@@ -12,13 +13,16 @@ vi.mock("../../src/db/prisma", () => {
   };
   const matchMessage = {
     count: vi.fn(),
-    create: vi.fn(),
-  };
-  const abuseSignal = {
     findMany: vi.fn(),
     create: vi.fn(),
   };
-  return { prisma: { user, match, matchMessage, abuseSignal } };
+  const profile = {
+    updateMany: vi.fn(),
+  };
+  const moderationSignal = {
+    create: vi.fn(),
+  };
+  return { prisma: { user, match, matchMessage, profile, moderationSignal } };
 });
 
 import { prisma } from "../../src/db/prisma";
@@ -33,20 +37,25 @@ const prismaMock = vi.mocked(prisma);
 describe("chat guardrails", () => {
   beforeEach(() => {
     process.env.ABUSE_GUARDRAILS_ENABLED = "1";
-    process.env.JOB_SOLICITATION_COOLDOWN_THRESHOLD = "3";
+    process.env.JOB_SOLICITATION_COOLDOWN_THRESHOLD = "2";
     process.env.JOB_SOLICITATION_COOLDOWN_SECONDS = "86400";
 
     prismaMock.user.findUnique.mockReset();
+    prismaMock.user.update.mockReset();
     prismaMock.match.findUnique.mockReset();
     prismaMock.matchMessage.count.mockReset();
-    prismaMock.abuseSignal.findMany.mockReset();
-    prismaMock.abuseSignal.create.mockReset();
+    prismaMock.matchMessage.findMany.mockReset();
+    prismaMock.profile.updateMany.mockReset();
+    prismaMock.moderationSignal.create.mockReset();
   });
 
-  it("returns needs_edit when first message is job solicitation", async () => {
+  it("returns needs_edit when early message contains book a call", async () => {
     const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
     prismaMock.user.findUnique.mockResolvedValue({
       id: "user-1",
+      solicitationStrikes: 0,
+      lastSolicitationAt: null,
+      profile: { bio: null },
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);
@@ -59,7 +68,7 @@ describe("chat guardrails", () => {
       chatOpenedAt: null,
     } as any);
     prismaMock.matchMessage.count.mockResolvedValue(0);
-    prismaMock.abuseSignal.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    prismaMock.matchMessage.findMany.mockResolvedValue([]);
 
     const res = await request(app)
       .post("/v1/matches/chat/messages")
@@ -67,20 +76,21 @@ describe("chat guardrails", () => {
       .send({
         email: "user-1@example.com",
         matchId: "match-1",
-        body: "Can you refer me?",
+        body: "We should book a call this week.",
       })
       .expect(422);
 
-    expect(res.body.code).toBe("MESSAGE_NEEDS_EDIT_JOB_SOLICITATION");
-    expect(prismaMock.abuseSignal.create).toHaveBeenCalled();
+    expect(res.body.code).toBe("MESSAGE_NEEDS_EDIT_SOLICITATION");
+    expect(prismaMock.moderationSignal.create).toHaveBeenCalled();
   });
 
   it("returns cooldown when user exceeded threshold", async () => {
-    process.env.JOB_SOLICITATION_COOLDOWN_THRESHOLD = "1";
-
     const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
     prismaMock.user.findUnique.mockResolvedValue({
       id: "user-1",
+      solicitationStrikes: 2,
+      lastSolicitationAt: new Date(Date.now() - 60 * 1000),
+      profile: { bio: null },
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);
@@ -92,10 +102,6 @@ describe("chat guardrails", () => {
       bChatConfirmedAt: new Date(),
       chatOpenedAt: null,
     } as any);
-    prismaMock.matchMessage.count.mockResolvedValue(0);
-    prismaMock.abuseSignal.findMany.mockResolvedValue([
-      { createdAt: new Date(Date.now() - 60 * 1000) }
-    ] as any);
 
     const res = await request(app)
       .post("/v1/matches/chat/messages")
@@ -107,6 +113,6 @@ describe("chat guardrails", () => {
       })
       .expect(429);
 
-    expect(res.body.code).toBe("MESSAGING_COOLDOWN_JOB_SOLICITATION");
+    expect(res.body.code).toBe("MESSAGING_COOLDOWN_SOLICITATION");
   });
 });

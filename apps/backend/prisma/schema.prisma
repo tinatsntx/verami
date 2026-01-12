@@ -107,6 +107,8 @@ model User {
   inviteConsumedAt         DateTime?    @map("invite_consumed_at")
   lastActivityIp          String?      @map("last_activity_ip")
   lastActivityUserAgent   String?      @map("last_activity_user_agent")
+  solicitationStrikes     Int         @default(0) @map("solicitation_strikes")
+  lastSolicitationAt       DateTime?   @map("last_solicitation_at")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -136,6 +138,8 @@ model User {
   creditLedger            CreditLedger[]
   activityDays            UserActivityDay[]
   abuseSignals            AbuseSignal[]
+  moderationSignals       ModerationSignal[]
+  moderationSignalFeedback ModerationSignalFeedback[]
 
   @@map("users")
 }
@@ -375,6 +379,38 @@ model AbuseSignal {
 
   @@index([userId, type, createdAt], map: "abuse_signals_user_type_created_at_idx")
   @@map("abuse_signals")
+}
+
+model ModerationSignal {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  kind      String
+  score     Float
+  reasons   Json?
+  context   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedback  ModerationSignalFeedback[]
+
+  @@index([userId, kind, createdAt], map: "moderation_signals_user_kind_created_at_idx")
+  @@map("moderation_signals")
+}
+
+model ModerationSignalFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  signalId  String   @db.Uuid @map("signal_id")
+  userId    String   @db.Uuid @map("user_id")
+  action    String
+  context   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  signal  ModerationSignal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@index([signalId, createdAt], map: "moderation_signal_feedback_signal_created_at_idx")
+  @@index([userId, createdAt], map: "moderation_signal_feedback_user_created_at_idx")
+  @@map("moderation_signal_feedback")
 }
 
 model OtpToken {

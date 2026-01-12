@@ -9,12 +9,17 @@ import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
-import { detectJobSolicitation } from "../policy/jobSolicitation";
+import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
+import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
 import {
-  abuseGuardrailsEnabled,
-  getJobSolicitationCooldown,
-  recordJobSolicitationSignal
-} from "../services/abuseSignalService";
+  applySolicitationStrike,
+  applyVisibilityThrottle,
+  buildSolicitationContext,
+  getSolicitationCooldown,
+  recordModerationSignal,
+  shouldThrottle,
+  shouldWarn
+} from "../services/solicitationGuardrails";
 
 export const router = Router();
 
@@ -379,7 +384,12 @@ router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (
   try {
     const viewer = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true },
+      select: {
+        id: true,
+        solicitationStrikes: true,
+        lastSolicitationAt: true,
+        profile: { select: { bio: true } }
+      },
     });
     if (!viewer) {
       res.status(404).json({ ok: false, error: "viewer_not_found" });
@@ -468,56 +478,112 @@ router.post("/chat/messages", requireHighTrust(), validate(chatMessageSendSchema
 
     const guardrailsEnabled = abuseGuardrailsEnabled();
     if (guardrailsEnabled) {
-      const cooldown = await getJobSolicitationCooldown(viewer.id);
+      const cooldown = getSolicitationCooldown({
+        solicitationStrikes: viewer.solicitationStrikes ?? 0,
+        lastSolicitationAt: viewer.lastSolicitationAt ?? null
+      });
       if (cooldown.blocked) {
         res.status(429).json({
           ok: false,
-          error: "messaging_cooldown_job_solicitation",
-          code: "MESSAGING_COOLDOWN_JOB_SOLICITATION",
+          error: "messaging_cooldown_solicitation",
+          code: "MESSAGING_COOLDOWN_SOLICITATION",
           retryAfterSeconds: cooldown.retryAfterSeconds
         });
         return;
       }
-    }
 
-    if (guardrailsEnabled) {
       const priorCount = await prisma.matchMessage.count({ where: { matchId: match.id } });
-      const isFirstMessage = priorCount === 0;
-      if (isFirstMessage) {
-        const detection = detectJobSolicitation(trimmedBody);
-        if (detection.flagged) {
-          await recordJobSolicitationSignal({
+      if (priorCount < 5) {
+        const priorMessages = await prisma.matchMessage.findMany({
+          where: { matchId: match.id },
+          orderBy: { createdAt: "asc" },
+          take: 4,
+          select: { body: true, createdAt: true }
+        });
+        const now = new Date();
+        const messagesForScoring = [
+          ...priorMessages.map((message) => ({ text: message.body, createdAt: message.createdAt })),
+          { text: trimmedBody, createdAt: now }
+        ].slice(0, 5);
+
+        const bio = viewer.profile?.bio ?? null;
+        const currentMessageDomains = extractDomains(trimmedBody);
+        const priorMessageDomains = new Set<string>();
+        for (const message of priorMessages) {
+          for (const domain of extractDomains(message.body)) {
+            priorMessageDomains.add(domain);
+          }
+        }
+        const allMessageDomains = Array.from(
+          new Set([...priorMessageDomains, ...currentMessageDomains])
+        );
+        const bioDomains = bio ? extractDomains(bio) : [];
+        const outboundDomains = Array.from(new Set([...allMessageDomains, ...bioDomains]));
+
+        const score = scoreSolicitation({
+          bio,
+          outboundDomains,
+          messages: messagesForScoring
+        });
+
+        if (shouldWarn(score.score) || shouldThrottle(score.score)) {
+          const signal = await recordModerationSignal({
             userId: viewer.id,
-            score: detection.score,
-            reasons: detection.reasons
+            kind: "job_solicitation",
+            score: score.score,
+            reasons: score.reasons,
+            context: buildSolicitationContext({
+              source: "message",
+              score,
+              domains: outboundDomains,
+              messageCount: messagesForScoring.length,
+              containsLinks: currentMessageDomains.length > 0
+            })
           });
+
           console.info(
             JSON.stringify({
-              event: "job_solicitation.flagged",
+              event: "solicitation_guardrail.triggered",
               requestId: (req as any).requestId,
               userId: viewer.id,
               matchId: match.id,
-              score: detection.score,
-              reasons: detection.reasons
+              score: score.score,
+              reasons: score.reasons
             })
           );
-          const cooldown = await getJobSolicitationCooldown(viewer.id);
-          if (cooldown.blocked) {
-            res.status(429).json({
-              ok: false,
-              error: "messaging_cooldown_job_solicitation",
-              code: "MESSAGING_COOLDOWN_JOB_SOLICITATION",
-              retryAfterSeconds: cooldown.retryAfterSeconds
+
+          if (shouldThrottle(score.score)) {
+            await applyVisibilityThrottle(viewer.id);
+            const strikeResult = await applySolicitationStrike({
+              userId: viewer.id,
+              state: {
+                solicitationStrikes: viewer.solicitationStrikes ?? 0,
+                lastSolicitationAt: viewer.lastSolicitationAt ?? null
+              },
+              now
             });
-            return;
+            if (strikeResult.cooldown.blocked) {
+              res.status(429).json({
+                ok: false,
+                error: "messaging_cooldown_solicitation",
+                code: "MESSAGING_COOLDOWN_SOLICITATION",
+                retryAfterSeconds: strikeResult.cooldown.retryAfterSeconds,
+                signalId: signal.id
+              });
+              return;
+            }
           }
+
+          const blockLinks = shouldThrottle(score.score) && currentMessageDomains.length > 0;
           res.status(422).json({
             ok: false,
-            error: "message_needs_edit_job_solicitation",
-            code: "MESSAGE_NEEDS_EDIT_JOB_SOLICITATION",
-            userMessage:
-              "Verami isn't for recruiting or job referrals. Please rephrase to keep it dating-focused.",
-            reasons: ["JOB_SOLICITATION"]
+            error: blockLinks ? "message_blocked_outbound_links" : "message_needs_edit_solicitation",
+            code: blockLinks ? "MESSAGE_BLOCKED_OUTBOUND_LINKS" : "MESSAGE_NEEDS_EDIT_SOLICITATION",
+            userMessage: blockLinks
+              ? "Outbound links are blocked when early messages look like networking or sales. Please remove links and keep it dating-focused."
+              : "Verami isn't for recruiting, job referrals, or professional networking. Please rephrase to keep it dating-focused.",
+            reasons: score.reasons,
+            signalId: signal.id
           });
           return;
         }
