@@ -106,6 +106,23 @@ const parseProxyErrorCode = (payload: unknown): string | null => {
   return typeof record.error === 'string' ? record.error : null;
 };
 
+const shouldDebug = (req: Request): boolean => req.get('x-debug-phone') === '1';
+
+const buildDebugPayload = (error: unknown, stage: string) => {
+  if (!error || typeof error !== 'object') {
+    return { stage, code: null, name: null };
+  }
+  const record = error as { code?: unknown; name?: unknown };
+  const code =
+    typeof record.code === 'string'
+      ? record.code
+      : typeof record.code === 'number'
+        ? String(record.code)
+        : null;
+  const name = typeof record.name === 'string' ? record.name : null;
+  return { stage, code, name };
+};
+
 const isPrismaUniqueError = (error: any) =>
   Boolean(error?.code === 'P2002' || (Array.isArray(error?.meta?.target) && error.meta.target.includes('phone')));
 
@@ -153,6 +170,7 @@ const ensureUserForEmail = async (email: string) => {
 };
 
 router.post('/phone/start', async (req, res) => {
+  let stage = 'parse';
   try {
     const parsed = phoneStartSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -160,6 +178,7 @@ router.post('/phone/start', async (req, res) => {
       return;
     }
     const payload = parsed.data;
+    stage = 'normalize';
     const rawPhone = payload.phone ?? payload.phoneNumber ?? '';
     const normalizedPhone = normalizePhoneNumber(rawPhone);
 
@@ -168,8 +187,10 @@ router.post('/phone/start', async (req, res) => {
       return;
     }
 
+    stage = 'ensure_user';
     const user = await ensureUserForEmail(payload.email);
 
+    stage = 'update_user';
     try {
       await prisma.user.update({
         where: { id: user.id },
@@ -189,6 +210,7 @@ router.post('/phone/start', async (req, res) => {
       country: payload.country
     };
 
+    stage = 'proxy';
     if (proxyEnabled) {
       try {
         const proxyResult = await postProxy<Record<string, unknown>>('/v1/verification/phone/start', proxyPayload);
@@ -205,6 +227,7 @@ router.post('/phone/start', async (req, res) => {
       }
     }
 
+    stage = 'sms';
     try {
       const result = await smsProvider.sendOtp(normalizedPhone);
       res.json({
@@ -216,12 +239,14 @@ router.post('/phone/start', async (req, res) => {
       res.status(502).json({ ok: false, error: 'sms_provider_failed', providerCode });
     }
   } catch (error) {
-    logger.error('Verification phone start failed', { error });
-    res.status(500).json({ ok: false, error: 'phone_verification_failed' });
+    logger.error('Verification phone start failed', { stage, error });
+    const debug = shouldDebug(req) ? buildDebugPayload(error, stage) : null;
+    res.status(500).json({ ok: false, error: 'phone_verification_failed', ...(debug ? { debug } : {}) });
   }
 });
 
 router.post('/phone/check', async (req, res) => {
+  let stage = 'parse';
   try {
     const parsed = phoneCheckSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -229,6 +254,7 @@ router.post('/phone/check', async (req, res) => {
       return;
     }
     const payload = parsed.data;
+    stage = 'normalize';
     const rawPhone = payload.phone ?? payload.phoneNumber ?? '';
     const normalizedPhone = normalizePhoneNumber(rawPhone);
 
@@ -237,6 +263,7 @@ router.post('/phone/check', async (req, res) => {
       return;
     }
 
+    stage = 'lookup_user';
     const user = await prisma.user.findUnique({
       where: { email: normalizeEmail(payload.email) }
     });
@@ -253,6 +280,7 @@ router.post('/phone/check', async (req, res) => {
       code: payload.code
     };
 
+    stage = 'proxy';
     if (proxyEnabled) {
       try {
         const proxyResult = await postProxy<Record<string, unknown>>('/v1/verification/phone/check', proxyPayload);
@@ -292,6 +320,7 @@ router.post('/phone/check', async (req, res) => {
       }
     }
 
+    stage = 'sms';
     try {
       const valid = await smsProvider.verifyOtp(normalizedPhone, payload.code);
       if (!valid) {
@@ -319,8 +348,9 @@ router.post('/phone/check', async (req, res) => {
       res.status(502).json({ ok: false, error: 'sms_provider_failed', providerCode });
     }
   } catch (error) {
-    logger.error('Verification phone check failed', { error });
-    res.status(500).json({ ok: false, error: 'phone_verification_failed' });
+    logger.error('Verification phone check failed', { stage, error });
+    const debug = shouldDebug(req) ? buildDebugPayload(error, stage) : null;
+    res.status(500).json({ ok: false, error: 'phone_verification_failed', ...(debug ? { debug } : {}) });
   }
 });
 
