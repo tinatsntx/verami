@@ -101,7 +101,18 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     };
   }
 
-  const { carrierType, carrierName } = await lookupCarrier(normalizedPhone);
+  let carrierType: string | null = null;
+  let carrierName: string | null = null;
+  try {
+    const lookup = await lookupCarrier(normalizedPhone);
+    carrierType = lookup.carrierType;
+    carrierName = lookup.carrierName;
+  } catch (error: any) {
+    console.warn("[verify][phone] carrier lookup failed; proceeding without carrier classification", {
+      phone: normalizedPhone,
+      error: error?.message || error,
+    });
+  }
   const normalizedTypeRaw =
     typeof carrierType === "string" && carrierType.trim().length ? carrierType.trim().toLowerCase() : "";
   const normalizedType = normalizedTypeRaw || "unknown";
@@ -371,11 +382,19 @@ async function lookupCarrier(phone: string): Promise<CarrierLookupResult> {
   const url = new URL(`https://lookups.twilio.com/v2/PhoneNumbers/${encodeURIComponent(phone)}`);
   url.searchParams.set("Type", "carrier");
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      Authorization: buildAuthHeader(),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      headers: {
+        Authorization: buildAuthHeader(),
+      },
+    });
+  } catch (error: any) {
+    const fetchError = new Error("twilio_lookup_failed");
+    (fetchError as any).code = "twilio_lookup_failed";
+    (fetchError as any).cause = error;
+    throw fetchError;
+  }
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
@@ -407,14 +426,22 @@ async function sendVerification(phone: string): Promise<{ sid?: string | null; s
     Channel: "sms",
   });
 
-  const response = await fetch(url.toString(), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: buildAuthHeader(),
-    },
-    body: body.toString(),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: buildAuthHeader(),
+      },
+      body: body.toString(),
+    });
+  } catch (error: any) {
+    const fetchError = new Error("twilio_verification_failed");
+    (fetchError as any).code = "twilio_verification_failed";
+    (fetchError as any).cause = error;
+    throw fetchError;
+  }
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
@@ -439,14 +466,22 @@ async function checkVerification(phone: string, code: string) {
     Code: code,
   });
 
-  const response = await fetch(url.toString(), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: buildAuthHeader(),
-    },
-    body: body.toString(),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: buildAuthHeader(),
+      },
+      body: body.toString(),
+    });
+  } catch (error: any) {
+    const fetchError = new Error("twilio_check_failed");
+    (fetchError as any).code = "twilio_check_failed";
+    (fetchError as any).cause = error;
+    throw fetchError;
+  }
 
   if (!response.ok) {
     const payload = await response.json().catch(() => null);

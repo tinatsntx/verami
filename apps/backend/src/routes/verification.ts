@@ -88,7 +88,7 @@ router.post("/phone/start", validate(phoneVerificationStartSchema), async (req, 
     const result = await startPhoneVerification(req.body as PhoneVerificationStartInput);
     res.json({ ok: true, result });
   } catch (error: any) {
-    const code = typeof error?.code === "string" ? error.code : "phone_verification_failed";
+    const code = resolvePhoneErrorCode(error);
     const status = code === "phone_not_mobile" || code === "invalid_phone" ? 400 : 500;
     res.status(status).json({ ok: false, error: code });
   }
@@ -99,7 +99,7 @@ router.post("/phone/check", validate(phoneVerificationCheckSchema), async (req, 
     const result = await checkPhoneVerification(req.body as PhoneVerificationCheckInput);
     res.json({ ok: true, result });
   } catch (error: any) {
-    const code = typeof error?.code === "string" ? error.code : "phone_verification_failed";
+    const code = resolvePhoneErrorCode(error);
     const status =
       code === "verification_code_invalid" ||
       code === "phone_verification_not_started" ||
@@ -160,4 +160,21 @@ function normalizeStatus(input: unknown): StoredStatus | null {
     reference: typeof record.reference === "string" ? record.reference : null,
     redactedUrl: typeof record.redactedUrl === "string" ? record.redactedUrl : null,
   };
+}
+
+function resolvePhoneErrorCode(error: unknown): string {
+  if (!error || typeof error !== "object") {
+    return "phone_verification_failed";
+  }
+  const record = error as { code?: unknown; message?: unknown };
+  if (typeof record.code === "string" && record.code.trim().length) {
+    return record.code.trim();
+  }
+  if (typeof record.code === "number" && Number.isFinite(record.code)) {
+    return String(record.code);
+  }
+  if (typeof record.message === "string" && record.message.startsWith("twilio_")) {
+    return record.message;
+  }
+  return "phone_verification_failed";
 }
