@@ -4,7 +4,7 @@ import { readInviteToken } from "../lib/inviteStorage";
 // Default production API host for the main app.
 const DEFAULT_PROD_API = "https://api.verami.app";
 // Legacy backend that powers the intake flow.
-const LEGACY_INTAKE_API = "https://duet-concierge.onrender.com";
+export const LEGACY_INTAKE_API = "https://duet-concierge.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
@@ -52,6 +52,7 @@ const resolvedPrimaryBase = (() => {
 })();
 
 export const API = resolvedPrimaryBase;
+export const IS_LEGACY_INTAKE = API === LEGACY_INTAKE_API;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";

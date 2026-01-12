@@ -22,7 +22,7 @@ import {
   type StartSmsResponse,
   type SubmitIntakeResponse,
 } from "../api/session";
-import { HttpError } from "../api/http";
+import { HttpError, IS_LEGACY_INTAKE } from "../api/http";
 import { ensureBackendToken } from "../lib/authClient";
 
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
@@ -64,7 +64,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus((prev) => (prev === "authenticated" ? prev : "loading"));
     setError(null);
     try {
-      await ensureBackendToken();
+      const token = await ensureBackendToken();
+      if (!token && IS_LEGACY_INTAKE) {
+        setSession(null);
+        setStatus("unauthenticated");
+        setError(null);
+        return;
+      }
       const nextSession = await fetchSession();
       if (nextSession) {
         setSession(nextSession);
