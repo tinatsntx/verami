@@ -262,7 +262,7 @@ const updateUserPhone = async (userId: string, phone: string, verifiedAt: Date |
 
   const setClause = Prisma.join(
     updates.map((update) => Prisma.sql`${Prisma.raw(quoteIdent(update.column))} = ${update.value}`),
-    Prisma.raw(', ')
+    ', '
   );
 
   await prisma.$executeRaw(
