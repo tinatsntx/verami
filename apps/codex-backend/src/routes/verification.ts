@@ -1,5 +1,6 @@
 import { Router, type Request as ExpressRequest } from 'express';
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 
 import { prisma } from '../lib/prisma';
 import { smsProvider } from '../lib/sms';
@@ -43,6 +44,68 @@ const normalizeBase = (value?: string | null): string => {
   const trimmed = value.trim();
   if (!trimmed) return '';
   return trimmed.replace(/\/+$/, '');
+};
+
+type UserSchemaInfo = {
+  table: string;
+  idColumn: string;
+  emailColumn: string;
+  phoneColumn: string | null;
+  phoneNumberColumn: string | null;
+  phoneVerifiedAtColumn: string | null;
+  phoneVerifiedColumn: string | null;
+};
+
+let cachedUserSchema: UserSchemaInfo | null = null;
+
+const quoteIdent = (value: string) => `"${value.replace(/"/g, '""')}"`;
+const rawIdent = (value: string) => Prisma.raw(quoteIdent(value));
+
+const resolveUserSchema = async (): Promise<UserSchemaInfo> => {
+  if (cachedUserSchema) {
+    return cachedUserSchema;
+  }
+
+  const tableRows = await prisma.$queryRaw<{ table_name: string }[]>`
+    SELECT table_name
+    FROM information_schema.tables
+    WHERE table_schema = 'public'
+      AND table_name IN ('User', 'users')
+  `;
+
+  const table =
+    tableRows.find((row) => row.table_name === 'User')?.table_name ??
+    tableRows.find((row) => row.table_name === 'users')?.table_name ??
+    'users';
+
+  const columnRows = await prisma.$queryRaw<{ column_name: string }[]>`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = ${table}
+  `;
+  const columnSet = new Set(columnRows.map((row) => row.column_name));
+
+  const info: UserSchemaInfo = {
+    table,
+    idColumn: 'id',
+    emailColumn: 'email',
+    phoneColumn: columnSet.has('phone') ? 'phone' : null,
+    phoneNumberColumn: columnSet.has('phone_number') ? 'phone_number' : null,
+    phoneVerifiedAtColumn: columnSet.has('phoneVerifiedAt')
+      ? 'phoneVerifiedAt'
+      : columnSet.has('phone_verified_at')
+        ? 'phone_verified_at'
+        : null,
+    phoneVerifiedColumn: columnSet.has('phoneVerified')
+      ? 'phoneVerified'
+      : columnSet.has('phone_verified')
+        ? 'phone_verified'
+        : null
+  };
+
+  cachedUserSchema = info;
+  return info;
 };
 
 class ProxyError extends Error {
@@ -123,8 +186,12 @@ const buildDebugPayload = (error: unknown, stage: string) => {
   return { stage, code, name };
 };
 
-const isPrismaUniqueError = (error: any) =>
-  Boolean(error?.code === 'P2002' || (Array.isArray(error?.meta?.target) && error.meta.target.includes('phone')));
+const isUniqueConstraintError = (error: any) =>
+  Boolean(
+    error?.code === 'P2002' ||
+      error?.code === '23505' ||
+      (Array.isArray(error?.meta?.target) && error.meta.target.includes('phone'))
+  );
 
 const readProviderCode = (error: any): string | null => {
   if (!error) return null;
@@ -140,33 +207,67 @@ const readProviderCode = (error: any): string | null => {
   return null;
 };
 
-const ensureUserForEmail = async (email: string) => {
-  const normalized = normalizeEmail(email);
-  let user = await prisma.user.findUnique({ where: { email: normalized } });
-  const now = new Date();
+const findUserIdByEmail = async (email: string): Promise<string | null> => {
+  const schema = await resolveUserSchema();
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT ${rawIdent(schema.idColumn)} AS id
+    FROM ${Prisma.raw(quoteIdent(schema.table))}
+    WHERE ${rawIdent(schema.emailColumn)} = ${email}
+    LIMIT 1
+  `;
+  return rows[0]?.id ?? null;
+};
 
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        email: normalized,
-        emailVerifiedAt: now,
-        state: 'VERIFIED_ONBOARDING'
-      }
-    });
-  } else if (!user.emailVerifiedAt && user.state === 'UNVERIFIED') {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { emailVerifiedAt: now, state: 'VERIFIED_ONBOARDING' }
-    });
+const ensureUserForEmail = async (email: string): Promise<string | null> => {
+  const normalized = normalizeEmail(email);
+  const existingId = await findUserIdByEmail(normalized);
+  if (existingId) {
+    return existingId;
   }
 
-  await prisma.profile.upsert({
-    where: { userId: user.id },
-    update: {},
-    create: { userId: user.id }
-  });
+  const schema = await resolveUserSchema();
+  try {
+    const rows = await prisma.$queryRaw<{ id: string }[]>`
+      INSERT INTO ${Prisma.raw(quoteIdent(schema.table))} (${rawIdent(schema.emailColumn)})
+      VALUES (${normalized})
+      RETURNING ${rawIdent(schema.idColumn)} AS id
+    `;
+    return rows[0]?.id ?? null;
+  } catch (error) {
+    logger.warn('Phone verification could not create user record', { error });
+    return null;
+  }
+};
 
-  return user;
+const updateUserPhone = async (userId: string, phone: string, verifiedAt: Date | null) => {
+  const schema = await resolveUserSchema();
+  const updates: { column: string; value: unknown }[] = [];
+
+  if (schema.phoneColumn) {
+    updates.push({ column: schema.phoneColumn, value: phone });
+  }
+  if (schema.phoneNumberColumn) {
+    updates.push({ column: schema.phoneNumberColumn, value: phone });
+  }
+  if (schema.phoneVerifiedAtColumn) {
+    updates.push({ column: schema.phoneVerifiedAtColumn, value: verifiedAt });
+  }
+  if (schema.phoneVerifiedColumn) {
+    updates.push({ column: schema.phoneVerifiedColumn, value: Boolean(verifiedAt) });
+  }
+
+  if (!updates.length) {
+    return;
+  }
+
+  const setClause = Prisma.join(
+    updates.map((update) => Prisma.sql`${Prisma.raw(quoteIdent(update.column))} = ${update.value}`),
+    Prisma.raw(', ')
+  );
+
+  await prisma.$executeRaw(
+    Prisma.sql`UPDATE ${Prisma.raw(quoteIdent(schema.table))} SET ${setClause} WHERE ${rawIdent(schema.idColumn)} = ${userId}`
+  );
 };
 
 router.post('/phone/start', async (req, res) => {
@@ -188,20 +289,19 @@ router.post('/phone/start', async (req, res) => {
     }
 
     stage = 'ensure_user';
-    const user = await ensureUserForEmail(payload.email);
+    const userId = await ensureUserForEmail(payload.email);
 
     stage = 'update_user';
-    try {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { phone: normalizedPhone, phoneVerifiedAt: null }
-      });
-    } catch (updateError: any) {
-      if (isPrismaUniqueError(updateError)) {
-        res.status(400).json({ ok: false, error: 'phone_already_in_use' });
-        return;
+    if (userId) {
+      try {
+        await updateUserPhone(userId, normalizedPhone, null);
+      } catch (updateError: any) {
+        if (isUniqueConstraintError(updateError)) {
+          res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+          return;
+        }
+        throw updateError;
       }
-      throw updateError;
     }
 
     const proxyPayload = {
@@ -264,11 +364,9 @@ router.post('/phone/check', async (req, res) => {
     }
 
     stage = 'lookup_user';
-    const user = await prisma.user.findUnique({
-      where: { email: normalizeEmail(payload.email) }
-    });
+    const userId = await findUserIdByEmail(normalizeEmail(payload.email));
 
-    if (!user) {
+    if (!userId) {
       res.status(404).json({ ok: false, error: 'user_not_found' });
       return;
     }
@@ -295,12 +393,9 @@ router.post('/phone/check', async (req, res) => {
 
         const now = new Date();
         try {
-          await prisma.user.update({
-            where: { id: user.id },
-            data: { phone: normalizedPhone, phoneVerifiedAt: now }
-          });
+          await updateUserPhone(userId, normalizedPhone, now);
         } catch (updateError: any) {
-          if (isPrismaUniqueError(updateError)) {
+          if (isUniqueConstraintError(updateError)) {
             res.status(400).json({ ok: false, error: 'phone_already_in_use' });
             return;
           }
@@ -330,12 +425,9 @@ router.post('/phone/check', async (req, res) => {
 
       const now = new Date();
       try {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { phone: normalizedPhone, phoneVerifiedAt: now }
-        });
+        await updateUserPhone(userId, normalizedPhone, now);
       } catch (updateError: any) {
-        if (isPrismaUniqueError(updateError)) {
+        if (isUniqueConstraintError(updateError)) {
           res.status(400).json({ ok: false, error: 'phone_already_in_use' });
           return;
         }
