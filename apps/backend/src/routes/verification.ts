@@ -22,6 +22,27 @@ import {
 
 export const router = Router();
 
+const shouldDebug = (req: { get?: (header: string) => string | undefined }): boolean =>
+  req.get?.("x-debug-phone") === "1";
+
+const buildDebugPayload = (error: unknown) => {
+  if (!error || typeof error !== "object") {
+    return { code: null, name: null, message: null };
+  }
+  const record = error as { code?: unknown; name?: unknown; message?: unknown };
+  const code =
+    typeof record.code === "string"
+      ? record.code
+      : typeof record.code === "number"
+        ? String(record.code)
+        : null;
+  return {
+    code,
+    name: typeof record.name === "string" ? record.name : null,
+    message: typeof record.message === "string" ? record.message : null,
+  };
+};
+
 router.post("/document/start", validate(verificationStartSchema), async (req, res) => {
   const { email, documentType } = req.body as VerificationStartInput;
   const normalizedEmail = email.toLowerCase();
@@ -90,7 +111,8 @@ router.post("/phone/start", validate(phoneVerificationStartSchema), async (req, 
   } catch (error: any) {
     const code = resolvePhoneErrorCode(error);
     const status = code === "phone_not_mobile" || code === "invalid_phone" ? 400 : 500;
-    res.status(status).json({ ok: false, error: code });
+    const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
+    res.status(status).json({ ok: false, error: code, ...(debug ? { debug } : {}) });
   }
 });
 
@@ -107,7 +129,8 @@ router.post("/phone/check", validate(phoneVerificationCheckSchema), async (req, 
       code === "phone_already_in_use"
         ? 400
         : 500;
-    res.status(status).json({ ok: false, error: code });
+    const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
+    res.status(status).json({ ok: false, error: code, ...(debug ? { debug } : {}) });
   }
 });
 
