@@ -1,6 +1,6 @@
 import { backendRequest, BackendError } from "./backendClient";
 import { readLocalIntakeDraft, writeLocalIntakeDraft } from "./intakeStorage";
-import type { IntakeDraft } from "../schemas/intake";
+import type { IntakeDraft, IntakeSubmitInput } from "../schemas/intake";
 
 type IntakeDraftResponse = {
   ok?: boolean;
@@ -57,4 +57,17 @@ export async function saveIntakeDraft(params: {
     }
     return;
   }
+}
+
+type IntakeSubmitResponse = {
+  ok?: boolean;
+  submittedAt?: string;
+  submission?: IntakeSubmitInput;
+};
+
+export async function submitIntakeDraftLegacy(payload: IntakeSubmitInput): Promise<IntakeSubmitResponse> {
+  return backendRequest<IntakeSubmitResponse>(`/v1/intake/submit`, {
+    method: "POST",
+    jsonBody: payload,
+  });
 }

@@ -15,7 +15,7 @@ import {
   type IntakeDraft,
   type IntakeSubmitInput,
 } from "../schemas/intake";
-import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord } from "../api/intakeDraft";
+import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord, submitIntakeDraftLegacy } from "../api/intakeDraft";
 import { setLocalIntakeProgress } from "../api/intakeStatus";
 
 type SaveDraftOptions = {
@@ -218,7 +218,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
     try {
       const payload = pruneDraftForSave(draft);
-      await saveDraftToServer(payload);
+      if (sessionStatus === "authenticated") {
+        await saveDraftToServer(payload);
+      }
       void saveIntakeDraftRecord({ userId: authUserId, email: authEmail ?? accountEmail ?? null, draft });
 
       clearIssues(["account"]);
@@ -241,7 +243,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const loadDraft = async (_email: string) => {
     setLoadingDraft(true);
     try {
-      await refreshSession();
+      if (sessionStatus === "authenticated") {
+        await refreshSession();
+      }
       const saved = await fetchIntakeDraft({ userId: authUserId, email: authEmail ?? accountEmail ?? null });
       if (saved) {
         try {
@@ -264,7 +268,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     try {
       await saveDraft({ background: true });
       const payload = buildSubmitPayload(draft);
-      await submitDraftToServer();
+      if (sessionStatus === "authenticated") {
+        await submitDraftToServer();
+      } else {
+        await submitIntakeDraftLegacy(payload);
+      }
       const normalizedEmail = payload.account.email.trim();
       clearIssues(SECTION_KEYS);
       setSubmitResult({ submittedAt: new Date().toISOString(), submission: payload });
