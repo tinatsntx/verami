@@ -4,7 +4,8 @@ import multer from "multer";
 import { randomBytes } from "crypto";
 
 import { prisma } from "../db/prisma";
-import { validate } from "../middleware/validate";
+import { AppError, asyncHandler } from "../middleware/errors";
+import { validateBody, validateParams } from "../middleware/validate";
 import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
@@ -62,247 +63,265 @@ const phoneCheckSchema = z.object({
   code: z.string().min(3),
 });
 
-const selfieSessionSchema = z.object({});
+const selfieSessionSchema = z
+  .object({
+    userId: z.string().optional(),
+  })
+  .strict();
 
-router.post("/phone/start", validate(phoneStartSchema), async (req, res) => {
-  try {
-    const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const normalized = normalizePhoneNumber(phoneNumber);
-    if (!normalized) {
-      return res.status(400).json({ ok: false, error: "invalid_phone" });
-    }
-    await prisma.user.update({
-      where: { id: userId },
-      data: { phoneNumber: normalized, phoneVerified: false },
+router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (req, res) => {
+  const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const normalized = normalizePhoneNumber(phoneNumber);
+  if (!normalized) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
+      reason: "invalid_phone",
+      fields: { phoneNumber: ["Enter a valid phone number."] },
     });
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { phoneNumber: normalized, phoneVerified: false },
+  });
+  try {
     await sendVerificationCode(normalized);
-    res.json({ ok: true });
   } catch (error: any) {
     console.error("[identity] phone start error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "phone_verification_failed" });
-  }
-});
-
-router.post("/phone/check", validate(phoneCheckSchema), async (req, res) => {
-  try {
-    const { phoneNumber, code } = req.body as z.infer<typeof phoneCheckSchema>;
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const normalized = normalizePhoneNumber(phoneNumber);
-    if (!normalized) {
-      return res.status(400).json({ ok: false, error: "invalid_phone" });
-    }
-    const valid = await checkVerificationCode(normalized, code);
-    if (!valid) {
-      return res.status(400).json({ ok: false, error: "invalid_code" });
-    }
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        phoneNumber: normalized,
-        phoneVerified: true,
-        phoneVerifiedAt: new Date(),
-      },
+    throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
+      reason: error?.code ?? error?.message ?? "phone_verification_failed",
+      service: "twilio",
+      retryable: true,
     });
-    console.info("[identity] phone verified", { userId, phoneNumber: normalized });
-    await maybeHandleAcceptedUser(userId);
-    res.json({ ok: true, phoneVerified: true });
+  }
+  res.json({ ok: true });
+}));
+
+router.post("/phone/check", validateBody(phoneCheckSchema), asyncHandler(async (req, res) => {
+  const { phoneNumber, code } = req.body as z.infer<typeof phoneCheckSchema>;
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const normalized = normalizePhoneNumber(phoneNumber);
+  if (!normalized) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
+      reason: "invalid_phone",
+      fields: { phoneNumber: ["Enter a valid phone number."] },
+    });
+  }
+  let valid = false;
+  try {
+    valid = await checkVerificationCode(normalized, code);
   } catch (error: any) {
     console.error("[identity] phone check error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "phone_verification_failed" });
-  }
-});
-
-router.post("/selfie/session", validate(selfieSessionSchema), async (req, res) => {
-  try {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ ok: false, error: "user_not_found" });
-    }
-    const token = randomBytes(6).toString("hex");
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await prisma.selfieVerificationSession.create({
-      data: {
-        userId,
-        token,
-        expiresAt,
-      },
+    throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
+      reason: error?.code ?? error?.message ?? "phone_verification_failed",
+      service: "twilio",
+      retryable: true,
     });
-    const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
-    const encodedToken = encodeURIComponent(token);
-    const captureUrl = captureBase.endsWith("/verify/selfie")
-      ? `${captureBase}?token=${encodedToken}`
-      : `${captureBase}/verify/selfie?token=${encodedToken}`;
-    res.json({ ok: true, token, captureUrl });
-  } catch (error: any) {
-    console.error("[identity] selfie session error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "selfie_session_failed" });
   }
-});
+  if (!valid) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid verification code", {
+      reason: "invalid_code",
+      fields: { code: ["Enter the 6-digit code we sent you."] },
+    });
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      phoneNumber: normalized,
+      phoneVerified: true,
+      phoneVerifiedAt: new Date(),
+    },
+  });
+  console.info("[identity] phone verified", { userId, phoneNumber: normalized });
+  await maybeHandleAcceptedUser(userId);
+  res.json({ ok: true, phoneVerified: true });
+}));
 
-router.get("/selfie/session/:token", async (req, res) => {
-  try {
-    const token = req.params.token;
-    const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
-    if (!session || session.status !== "active" || session.expiresAt < new Date()) {
-      return res.status(404).json({ ok: false, error: "session_invalid" });
-    }
-    res.json({ ok: true });
-  } catch (error: any) {
-    console.error("[identity] selfie session lookup error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "session_lookup_failed" });
+router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
   }
-});
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
+  }
+  const token = randomBytes(6).toString("hex");
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  await prisma.selfieVerificationSession.create({
+    data: {
+      userId,
+      token,
+      expiresAt,
+    },
+  });
+  const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
+  const encodedToken = encodeURIComponent(token);
+  const captureUrl = captureBase.endsWith("/verify/selfie")
+    ? `${captureBase}?token=${encodedToken}`
+    : `${captureBase}/verify/selfie?token=${encodedToken}`;
+  res.json({ ok: true, token, captureUrl });
+}));
+
+const selfieSessionParamSchema = z
+  .object({
+    token: z.string().trim().min(1),
+  })
+  .strict();
+
+router.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), asyncHandler(async (req, res) => {
+  const token = (req.params as { token: string }).token;
+  const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+  if (!session || session.status !== "active" || session.expiresAt < new Date()) {
+    throw new AppError(404, "NOT_FOUND", "Session invalid", { reason: "session_invalid" });
+  }
+  res.json({ ok: true });
+}));
 
 router.post(
   "/selfie/upload",
   selfieUpload as any,
-  async (req, res) => {
+  asyncHandler(async (req, res) => {
+    const token = req.body?.token;
+    if (!token || typeof token !== "string") {
+      throw new AppError(400, "VALIDATION_ERROR", "Session token required", {
+        reason: "token_required",
+        fields: { token: ["Provide a valid selfie session token."] },
+      });
+    }
+    const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+    if (!session || session.status !== "active" || session.expiresAt < new Date()) {
+      throw new AppError(400, "VALIDATION_ERROR", "Session invalid", {
+        reason: "session_invalid",
+        fields: { token: ["This selfie link has expired."] },
+      });
+    }
+    const file = req.file;
+    if (!file) {
+      throw new AppError(400, "VALIDATION_ERROR", "File required", {
+        reason: "file_required",
+        fields: { file: ["Upload a selfie image to continue."] },
+      });
+    }
+    if (!["image/jpeg", "image/png"].includes(file.mimetype)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Unsupported file type", {
+        reason: "unsupported_type",
+        fields: { file: ["Upload a JPEG or PNG image."] },
+      });
+    }
+    let storagePath: string;
     try {
-      const token = req.body?.token;
-      const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
-      if (!session || session.status !== "active" || session.expiresAt < new Date()) {
-        return res.status(400).json({ ok: false, error: "session_invalid" });
-      }
-      const file = req.file;
-      if (!file) {
-        return res.status(400).json({ ok: false, error: "file_required" });
-      }
-      if (!["image/jpeg", "image/png"].includes(file.mimetype)) {
-        return res.status(400).json({ ok: false, error: "unsupported_type" });
-      }
-      const storagePath = await uploadSelfie(session.userId, file);
-      await prisma.$transaction([
-        prisma.selfieVerificationSession.update({
-          where: { token },
-          data: {
-            status: "completed",
-            selfieUrl: storagePath,
-            completedAt: new Date(),
-          },
-        }),
-        prisma.user.update({
-          where: { id: session.userId },
-          data: {
-            selfieStatus: "pending",
-            selfieUrl: storagePath,
-            selfieUploadedAt: new Date(),
-            selfieLastCheckedAt: null,
-            selfieReviewReason: null,
-          },
-        }),
-      ]);
-      console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
-
-      if (process.env.AUTO_VERIFY_SELFIES === "1") {
-        enqueueSelfieAutoReview({
-          userId: session.userId,
-          selfieKey: storagePath,
-          requestId: (req as any).requestId,
-        });
-      }
-
-      res.json({ ok: true, status: "pending" });
+      storagePath = await uploadSelfie(session.userId, file);
     } catch (error: any) {
       console.error("[identity] selfie upload error:", error?.message || error);
-      res.status(500).json({ ok: false, error: "selfie_upload_failed" });
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Selfie upload is temporarily unavailable. Please try again.", {
+        reason: error?.message ?? "selfie_upload_failed",
+        service: "storage",
+        retryable: true,
+      });
     }
-  },
+    await prisma.$transaction([
+      prisma.selfieVerificationSession.update({
+        where: { token },
+        data: {
+          status: "completed",
+          selfieUrl: storagePath,
+          completedAt: new Date(),
+        },
+      }),
+      prisma.user.update({
+        where: { id: session.userId },
+        data: {
+          selfieStatus: "pending",
+          selfieUrl: storagePath,
+          selfieUploadedAt: new Date(),
+          selfieLastCheckedAt: null,
+          selfieReviewReason: null,
+        },
+      }),
+    ]);
+    console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
+
+    if (process.env.AUTO_VERIFY_SELFIES === "1") {
+      enqueueSelfieAutoReview({
+        userId: session.userId,
+        selfieKey: storagePath,
+        requestId: (req as any).requestId,
+      });
+    }
+
+    res.json({ ok: true, status: "pending" });
+  }),
 );
 
-router.get("/status", async (req, res) => {
-  try {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({ ok: false, error: "unauthorized" });
-    }
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      return res.status(404).json({ ok: false, error: "user_not_found" });
-    }
-    res.json({
-      ok: true,
-      phoneVerified: user.phoneVerified,
-      phoneVerifiedAt: user.phoneVerifiedAt,
-      selfieStatus: user.selfieStatus,
-      selfieReviewReason: user.selfieReviewReason,
-    });
-  } catch (error: any) {
-    console.error("[identity] status error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "status_failed" });
+router.get("/status", asyncHandler(async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
   }
-});
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
+  }
+  res.json({
+    ok: true,
+    phoneVerified: user.phoneVerified,
+    phoneVerifiedAt: user.phoneVerifiedAt,
+    selfieStatus: user.selfieStatus,
+    selfieReviewReason: user.selfieReviewReason,
+  });
+}));
 
-router.get("/admin/selfies/pending", requireAdmin, async (_req, res) => {
-  try {
-    const users = await prisma.user.findMany({
-      where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
-      select: {
-        id: true,
-        email: true,
-        selfieUrl: true,
-        selfieUploadedAt: true,
-        selfieStatus: true,
-        selfieReviewReason: true,
-        selfieLastCheckedAt: true,
-      },
-      orderBy: { selfieUploadedAt: "desc" },
-    });
-    res.json({ ok: true, users });
-  } catch (error: any) {
-    console.error("[identity] admin pending error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "admin_list_failed" });
-  }
-});
+router.get("/admin/selfies/pending", requireAdmin, asyncHandler(async (_req, res) => {
+  const users = await prisma.user.findMany({
+    where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
+    select: {
+      id: true,
+      email: true,
+      selfieUrl: true,
+      selfieUploadedAt: true,
+      selfieStatus: true,
+      selfieReviewReason: true,
+      selfieLastCheckedAt: true,
+    },
+    orderBy: { selfieUploadedAt: "desc" },
+  });
+  res.json({ ok: true, users });
+}));
 
-router.post("/admin/selfies/:userId/approve", requireAdmin, async (req, res) => {
-  try {
-    const userId = req.params.userId;
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        selfieStatus: "approved",
-        selfieReviewReason: "manual_approved",
-        selfieLastCheckedAt: new Date(),
-      },
-    });
-    console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
-    await maybeHandleAcceptedUser(userId);
-    res.json({ ok: true });
-  } catch (error: any) {
-    console.error("[identity] admin approve error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "admin_update_failed" });
-  }
-});
+router.post("/admin/selfies/:userId/approve", requireAdmin, asyncHandler(async (req, res) => {
+  const userId = req.params.userId;
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      selfieStatus: "approved",
+      selfieReviewReason: "manual_approved",
+      selfieLastCheckedAt: new Date(),
+    },
+  });
+  console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
+  await maybeHandleAcceptedUser(userId);
+  res.json({ ok: true });
+}));
 
-router.post("/admin/selfies/:userId/reject", requireAdmin, async (req, res) => {
-  try {
-    const userId = req.params.userId;
-    const reason = req.body?.reason ?? "manual_rejected";
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        selfieStatus: "rejected",
-        selfieReviewReason: reason,
-        selfieLastCheckedAt: new Date(),
-      },
-    });
-    console.info("[identity] selfie rejected (admin)", { userId, actor: (req as any).adminUser, reason });
-    res.json({ ok: true });
-  } catch (error: any) {
-    console.error("[identity] admin reject error:", error?.message || error);
-    res.status(500).json({ ok: false, error: "admin_update_failed" });
-  }
-});
+router.post("/admin/selfies/:userId/reject", requireAdmin, asyncHandler(async (req, res) => {
+  const userId = req.params.userId;
+  const reason = req.body?.reason ?? "manual_rejected";
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      selfieStatus: "rejected",
+      selfieReviewReason: reason,
+      selfieLastCheckedAt: new Date(),
+    },
+  });
+  console.info("[identity] selfie rejected (admin)", { userId, actor: (req as any).adminUser, reason });
+  res.json({ ok: true });
+}));
 
 export { router };

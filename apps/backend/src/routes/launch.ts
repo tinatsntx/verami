@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { optionalAuthMiddleware } from "../middleware/auth";
+import { AppError, asyncHandler } from "../middleware/errors";
+import { validateBody, validateQuery } from "../middleware/validate";
 import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
@@ -33,6 +35,12 @@ const waitlistSchema = z
   })
   .strict();
 
+const statusQuerySchema = z
+  .object({
+    region: z.string().trim().optional(),
+  })
+  .strict();
+
 const normalizeEmail = (value: string | null | undefined): string | null => {
   if (!value) return null;
   const trimmed = value.trim().toLowerCase();
@@ -50,24 +58,23 @@ const truncateCoord = (value: number | null | undefined): number | null => {
   return Number.parseFloat(value.toFixed(3));
 };
 
-router.post("/geo-check", async (req, res) => {
-  const parsed = geoCheckSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ ok: false, error: "invalid_payload" });
-    return;
-  }
+router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req, res) => {
+  const parsed = req.body as z.infer<typeof geoCheckSchema>;
 
   const region = await getRegionLaunchConfig();
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
 
-  const decision = evaluateLaunchGate({
-    lat: parsed.data.lat ?? null,
-    lng: parsed.data.lng ?? null,
-    accuracyMeters: parsed.data.accuracyMeters ?? null,
-    zip: parsed.data.zip ?? null,
-    ipGeo,
-  }, buildLaunchGateConfigForRegion(region));
+  const decision = evaluateLaunchGate(
+    {
+      lat: parsed.lat ?? null,
+      lng: parsed.lng ?? null,
+      accuracyMeters: parsed.accuracyMeters ?? null,
+      zip: parsed.zip ?? null,
+      ipGeo,
+    },
+    buildLaunchGateConfigForRegion(region),
+  );
 
   if (req.user?.id) {
     try {
@@ -85,10 +92,7 @@ router.post("/geo-check", async (req, res) => {
     }
   }
 
-  const requestId =
-    (typeof req.headers["x-request-id"] === "string" && req.headers["x-request-id"]) ||
-    (typeof req.headers["x-amzn-trace-id"] === "string" && req.headers["x-amzn-trace-id"]) ||
-    null;
+  const requestId = (req as any).requestId ?? null;
 
   console.info("[launch] geo-check", {
     requestId,
@@ -109,11 +113,11 @@ router.post("/geo-check", async (req, res) => {
     riskFlags: decision.riskFlags,
     recommendedNextStep: decision.recommendedNextStep,
   });
-});
+}));
 
-router.get("/status", async (req, res) => {
-  const regionKey = typeof req.query.region === "string" ? req.query.region : null;
-  const region = await getRegionLaunchConfig(regionKey);
+router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req, res) => {
+  const regionKey = (req.query as { region?: string }).region ?? null;
+  const region = await getRegionLaunchConfig(regionKey ?? undefined);
   res.json({
     regionKey: region.regionKey,
     name: region.name,
@@ -121,32 +125,32 @@ router.get("/status", async (req, res) => {
     inviteRequired: isInviteRequired(region.mode),
     radiusMiles: region.radiusMiles,
   });
-});
+}));
 
-router.post("/waitlist", async (req, res) => {
-  const parsed = waitlistSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ ok: false, error: "invalid_payload" });
-    return;
-  }
+router.post("/waitlist", validateBody(waitlistSchema), asyncHandler(async (req, res) => {
+  const parsed = req.body as z.infer<typeof waitlistSchema>;
 
-  const email = normalizeEmail(parsed.data.email ?? null);
-  const phone = normalizePhone(parsed.data.phone ?? null);
+  const email = normalizeEmail(parsed.email ?? null);
+  const phone = normalizePhone(parsed.phone ?? null);
   if (!email && !phone) {
-    res.status(400).json({ ok: false, error: "missing_contact" });
-    return;
+    throw new AppError(400, "VALIDATION_ERROR", "Email or phone required", {
+      fields: {
+        email: ["Add an email or phone number to join the waitlist."],
+        phone: ["Add an email or phone number to join the waitlist."],
+      },
+    });
   }
 
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
-  const latTrunc = truncateCoord(parsed.data.lat ?? null);
-  const lngTrunc = truncateCoord(parsed.data.lng ?? null);
+  const latTrunc = truncateCoord(parsed.lat ?? null);
+  const lngTrunc = truncateCoord(parsed.lng ?? null);
 
   await prisma.waitlistEntry.create({
     data: {
       email,
       phone,
-      source: parsed.data.source ?? "unknown",
+      source: parsed.source ?? "unknown",
       ip: ipGeo?.ip ?? ip ?? null,
       userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null,
       ipCountry: ipGeo?.country ?? null,
@@ -154,9 +158,9 @@ router.post("/waitlist", async (req, res) => {
       ipCity: ipGeo?.city ?? null,
       latTrunc,
       lngTrunc,
-      zip: parsed.data.zip ?? null,
+      zip: parsed.zip ?? null,
     },
   });
 
   res.json({ ok: true });
-});
+}));

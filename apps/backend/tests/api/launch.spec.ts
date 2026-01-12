@@ -72,6 +72,16 @@ describe("launch gate API", () => {
     expect(res.body.reasonCodes).toContain("GPS_IN_PILOT");
   });
 
+  it("returns validation error details for invalid geo payloads", async () => {
+    const res = await request(app)
+      .post("/v1/launch/geo-check")
+      .send({ lat: "nope" })
+      .expect(400);
+
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(res.body.error.details?.fields?.lat?.length).toBeGreaterThan(0);
+  });
+
   it("persists waitlist entries with truncated coordinates", async () => {
     lookupIpGeoMock.mockReturnValue({
       ip: "8.8.4.4",

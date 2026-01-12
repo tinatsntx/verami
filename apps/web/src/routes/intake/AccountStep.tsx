@@ -9,6 +9,12 @@ import { useSession } from "../../hooks/useSession";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { HttpError } from "../../api/http";
+import {
+  logRequestId,
+  normalizeFieldErrors,
+  readErrorEnvelope,
+  resolveRequestId,
+} from "../../api/errorEnvelope";
 import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
 import { intakeSteps } from "../../config/intakeSteps";
 
@@ -382,15 +388,11 @@ export function AccountStep() {
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
       setPhoneCooldownRemainingMs(cooldownMs);
       if (error instanceof HttpError) {
-        let message = "Could not send a code right now. Try again soon.";
-        try {
-          const details = (await error.response.json()) as { error?: string };
-          if (details?.error === "invalid_phone") {
-            message = "That phone number looks invalid. Please double-check it.";
-          }
-        } catch {
-          // ignore
-        }
+        const envelope = await readErrorEnvelope(error);
+        const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+        const requestId = resolveRequestId(error, envelope);
+        logRequestId("intake-phone-start", requestId);
+        const message = fields.phoneNumber ?? fields.phone ?? envelope?.message ?? "Could not send a code right now. Try again soon.";
         showError(message);
       } else {
         showError("Could not send a code right now. Try again soon.");
@@ -446,7 +448,12 @@ export function AccountStep() {
       setPhoneCode("");
     } catch (error) {
       if (error instanceof HttpError) {
-        showError("That code did not work. Try again.");
+        const envelope = await readErrorEnvelope(error);
+        const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+        const requestId = resolveRequestId(error, envelope);
+        logRequestId("intake-phone-check", requestId);
+        const message = fields.code ?? envelope?.message ?? "That code did not work. Try again.";
+        showError(message);
       } else {
         showError("We could not verify that code right now.");
       }

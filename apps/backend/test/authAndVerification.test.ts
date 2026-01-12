@@ -131,7 +131,8 @@ describe("verification routes", () => {
       .send({ email: "user@example.com", documentType: "passport" })
       .expect(403);
 
-    expect(res.body).toMatchObject({ ok: false, error: "verification_consent_required" });
+    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.details?.reason).toBe("verification_consent_required");
   });
 
   it("stores verification result when consented", async () => {

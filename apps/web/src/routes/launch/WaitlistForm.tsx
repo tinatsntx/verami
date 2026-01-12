@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from "react";
 
 import { joinWaitlist } from "../../api/launch";
+import {
+  isRetryableError,
+  logRequestId,
+  normalizeFieldErrors,
+  readErrorEnvelope,
+  resolveRequestId,
+} from "../../api/errorEnvelope";
 
 type WaitlistFormProps = {
   initialEmail?: string;
@@ -27,10 +34,14 @@ export function WaitlistForm({
   const [phone, setPhone] = useState(initialPhone);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [retryable, setRetryable] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
+    setRetryable(false);
     const trimmedEmail = email.trim();
     const trimmedPhone = phone.trim();
     if (!trimmedEmail && !trimmedPhone) {
@@ -52,8 +63,15 @@ export function WaitlistForm({
       onSuccess?.();
     } catch (err) {
       console.error("waitlist submit failed", err);
+      const envelope = await readErrorEnvelope(err);
+      const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+      const requestId = resolveRequestId(err, envelope);
+      logRequestId("waitlist", requestId);
+      const retry = isRetryableError(envelope, err);
+      setRetryable(retry);
+      setFieldErrors(fields);
       setStatus("error");
-      setError("We could not add you yet. Please try again.");
+      setError(envelope?.message ?? "We could not add you yet. Please try again.");
     }
   };
 
@@ -73,20 +91,48 @@ export function WaitlistForm({
           <input
             type="email"
             placeholder="you@verami.app"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.email ? "border-rose-400" : "border-slate-200"}`}
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.email;
+                  return next;
+                });
+              }
+            }}
           />
+          {fieldErrors.email && (
+            <span className="text-xs text-rose-600" role="alert">
+              {fieldErrors.email}
+            </span>
+          )}
         </label>
         <label className="space-y-1 text-sm text-slate-600">
           <span className="font-semibold text-slate-700">Phone</span>
           <input
             type="tel"
             placeholder="+1 555 555 5555"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+            className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.phone ? "border-rose-400" : "border-slate-200"}`}
             value={phone}
-            onChange={(event) => setPhone(event.target.value)}
+            onChange={(event) => {
+              setPhone(event.target.value);
+              if (fieldErrors.phone) {
+                setFieldErrors((prev) => {
+                  const next = { ...prev };
+                  delete next.phone;
+                  return next;
+                });
+              }
+            }}
           />
+          {fieldErrors.phone && (
+            <span className="text-xs text-rose-600" role="alert">
+              {fieldErrors.phone}
+            </span>
+          )}
         </label>
       </div>
       {error && (
@@ -99,7 +145,7 @@ export function WaitlistForm({
         className="w-full rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-70"
         disabled={status === "submitting"}
       >
-        {status === "submitting" ? "Joining..." : "Join the waitlist"}
+        {status === "submitting" ? "Joining..." : retryable && status === "error" ? "Try again" : "Join the waitlist"}
       </button>
     </form>
   );

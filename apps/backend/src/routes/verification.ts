@@ -1,6 +1,7 @@
 import { Router } from "express";
 
-import { validate } from "../middleware/validate";
+import { AppError, asyncHandler } from "../middleware/errors";
+import { validateBody, validateQuery } from "../middleware/validate";
 import {
   verificationStartSchema,
   verificationStatusQuerySchema,
@@ -43,17 +44,19 @@ const buildDebugPayload = (error: unknown) => {
   };
 };
 
-router.post("/document/start", validate(verificationStartSchema), async (req, res) => {
+router.post("/document/start", validateBody(verificationStartSchema), asyncHandler(async (req, res) => {
   const { email, documentType } = req.body as VerificationStartInput;
   const normalizedEmail = email.toLowerCase();
 
   const user = await ensureVerificationConsent(normalizedEmail);
   if (!user) {
-    return res.status(404).json({ ok: false, error: "user_not_found" });
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
 
   if (!user.profile?.consentVerification) {
-    return res.status(403).json({ ok: false, error: "verification_consent_required" });
+    throw new AppError(403, "FORBIDDEN", "Verification consent required", {
+      reason: "verification_consent_required",
+    });
   }
 
   let startResult: unknown = null;
@@ -77,9 +80,9 @@ router.post("/document/start", validate(verificationStartSchema), async (req, re
   await persistStatus(user.id, providerStatus);
 
   res.json({ ok: true, result: providerStatus });
-});
+}));
 
-router.get("/status", validate(verificationStatusQuerySchema, "query"), async (req, res) => {
+router.get("/status", validateQuery(verificationStatusQuerySchema), asyncHandler(async (req, res) => {
   const { email } = req.query as { email: string };
   const normalizedEmail = email.toLowerCase();
 
@@ -89,7 +92,9 @@ router.get("/status", validate(verificationStatusQuerySchema, "query"), async (r
   }
 
   if (!user.profile?.consentVerification) {
-    return res.status(403).json({ ok: false, error: "verification_consent_required" });
+    throw new AppError(403, "FORBIDDEN", "Verification consent required", {
+      reason: "verification_consent_required",
+    });
   }
 
   const providerStatus =
@@ -102,39 +107,27 @@ router.get("/status", validate(verificationStatusQuerySchema, "query"), async (r
   }
 
   res.json({ ok: true, status: providerStatus ?? null });
-});
+}));
 
-router.post("/phone/start", validate(phoneVerificationStartSchema), async (req, res) => {
+router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHandler(async (req, res) => {
   try {
     const result = await startPhoneVerification(req.body as PhoneVerificationStartInput);
     res.json({ ok: true, result });
   } catch (error: any) {
-    const code = resolvePhoneErrorCode(error);
-    const status = code === "phone_not_mobile" || code === "invalid_phone" ? 400 : 500;
-    const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
-    res.status(status).json({ ok: false, error: code, ...(debug ? { debug } : {}) });
+    throw mapPhoneError(error, req, "start");
   }
-});
+}));
 
-router.post("/phone/check", validate(phoneVerificationCheckSchema), async (req, res) => {
+router.post("/phone/check", validateBody(phoneVerificationCheckSchema), asyncHandler(async (req, res) => {
   try {
     const result = await checkPhoneVerification(req.body as PhoneVerificationCheckInput);
     res.json({ ok: true, result });
   } catch (error: any) {
-    const code = resolvePhoneErrorCode(error);
-    const status =
-      code === "verification_code_invalid" ||
-      code === "phone_verification_not_started" ||
-      code === "phone_mismatch" ||
-      code === "phone_already_in_use"
-        ? 400
-        : 500;
-    const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
-    res.status(status).json({ ok: false, error: code, ...(debug ? { debug } : {}) });
+    throw mapPhoneError(error, req, "check");
   }
-});
+}));
 
-router.get("/phone/status", validate(phoneVerificationStatusQuerySchema, "query"), async (req, res) => {
+router.get("/phone/status", validateQuery(phoneVerificationStatusQuerySchema), asyncHandler(async (req, res) => {
   const { email } = req.query as { email: string };
   const status = await getPhoneVerificationStatus(email);
   res.json({
@@ -142,7 +135,7 @@ router.get("/phone/status", validate(phoneVerificationStatusQuerySchema, "query"
     status,
     provider: resolvePhoneProvider(),
   });
-});
+}));
 
 async function ensureVerificationConsent(email: string) {
   return prisma.user.findUnique({
@@ -200,4 +193,62 @@ function resolvePhoneErrorCode(error: unknown): string {
     return record.message;
   }
   return "phone_verification_failed";
+}
+
+function mapPhoneError(error: unknown, req: { get?: (header: string) => string | undefined }, context: "start" | "check") {
+  const code = resolvePhoneErrorCode(error);
+  const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
+
+  if (code === "invalid_phone" || code === "phone_not_mobile") {
+    return new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
+      reason: code,
+      fields: {
+        phone: [code === "phone_not_mobile" ? "Use a mobile number for verification." : "Enter a valid phone number."],
+      },
+      ...(debug ? { debug } : {}),
+    });
+  }
+
+  if (
+    code === "verification_code_invalid" ||
+    code === "phone_verification_not_started" ||
+    code === "phone_mismatch" ||
+    code === "phone_already_in_use"
+  ) {
+    const message =
+      code === "phone_verification_not_started"
+        ? "Start phone verification before checking a code."
+        : code === "phone_already_in_use"
+          ? "That phone number is already in use."
+          : code === "phone_mismatch"
+            ? "That phone number does not match the one being verified."
+          : "The verification code is invalid.";
+    const field =
+      code === "verification_code_invalid"
+        ? "code"
+        : context === "start"
+          ? "phone"
+          : "phone";
+    return new AppError(400, "VALIDATION_ERROR", message, {
+      reason: code,
+      fields: {
+        [field]: [message],
+      },
+      ...(debug ? { debug } : {}),
+    });
+  }
+
+  if (code.startsWith("twilio")) {
+    return new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
+      reason: code,
+      service: "twilio",
+      retryable: true,
+      ...(debug ? { debug } : {}),
+    });
+  }
+
+  return new AppError(500, "INTERNAL_ERROR", "Phone verification failed", {
+    reason: code,
+    ...(debug ? { debug } : {}),
+  });
 }

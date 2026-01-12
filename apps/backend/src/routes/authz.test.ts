@@ -73,7 +73,8 @@ describe("auth and gating", () => {
   });
 
   it("rejects missing token with 401", async () => {
-    await request(app).get("/api/identity/status").expect(401);
+    const res = await request(app).get("/api/identity/status").expect(401);
+    expect(res.body.error.code).toBe("UNAUTHORIZED");
   });
 
   it("rejects inactive membership with 403", async () => {
@@ -82,7 +83,8 @@ describe("auth and gating", () => {
       .get("/v1/concierge")
       .set("Authorization", `Bearer ${token}`)
       .expect(403);
-    expect(res.body.error).toBe("membership_required");
+    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.details?.reason).toBe("membership_required");
   });
 
   it("rejects identity gating when phone/selfie incomplete", async () => {
@@ -92,7 +94,8 @@ describe("auth and gating", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({ dateId: "00000000-0000-0000-0000-000000000099" })
       .expect(403);
-    expect(res.body.error).toBe("phone_verification_required");
+    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.details?.reason).toBe("phone_verification_required");
   });
 
   it("allows identity + membership and returns 200", async () => {

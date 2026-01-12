@@ -1,4 +1,5 @@
 import { getJSON, postJSON, HttpError } from "./http";
+import { readErrorEnvelope } from "./errorEnvelope";
 
 export type MatchChatState = {
   matchId: string;
@@ -163,6 +164,19 @@ export async function sendMatchChatMessage(
     return { ok: true, message: payload.message };
   } catch (error) {
     if (error instanceof HttpError) {
+      const envelope = await readErrorEnvelope(error);
+      if (envelope?.code) {
+        return {
+          ok: false,
+          code: envelope.code,
+          userMessage: typeof envelope.message === "string" ? envelope.message : undefined,
+          reasons: Array.isArray(envelope.details?.reasons) ? (envelope.details?.reasons as string[]) : undefined,
+          retryAfterSeconds:
+            typeof envelope.details?.retryAfterSeconds === "number"
+              ? (envelope.details?.retryAfterSeconds as number)
+              : undefined
+        };
+      }
       let data: any = null;
       try {
         data = await error.response.json();
@@ -170,7 +184,7 @@ export async function sendMatchChatMessage(
         data = null;
       }
       if (data && typeof data === "object") {
-        const code = data.code || data.error;
+        const code = data.code || (typeof data.error === "string" ? data.error : null);
         if (code) {
           return {
             ok: false,

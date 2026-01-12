@@ -38,19 +38,19 @@ describe("error handling middleware", () => {
 
   it("returns 400 with requestId on validation error", async () => {
     const res = await request(app).post("/validate").send({}).expect(400);
-    expect(res.body.error).toBe("validation_error");
-    expect(res.body.requestId).toBeDefined();
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+    expect(res.body.error.requestId).toBeDefined();
   });
 
   it("returns AppError status/code", async () => {
     const res = await request(app).get("/app-error").expect(418);
-    expect(res.body.error).toBe("teapot");
-    expect(res.body.requestId).toBeDefined();
+    expect(res.body.error.code).toBe("TEAPOT");
+    expect(res.body.error.requestId).toBeDefined();
   });
 
   it("returns 500 with requestId on unknown errors", async () => {
     const res = await request(app).get("/unknown").expect(500);
-    expect(res.body.error).toBe("internal_error");
-    expect(res.body.requestId).toBeDefined();
+    expect(res.body.error.code).toBe("INTERNAL_ERROR");
+    expect(res.body.error.requestId).toBeDefined();
   });
 });

@@ -2,6 +2,11 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useSearchParams } from "react-router-dom";
 
 import { HttpError } from "../../api/http";
+import {
+  logRequestId,
+  readErrorEnvelope,
+  resolveRequestId,
+} from "../../api/errorEnvelope";
 import { getSelfieSessionStatus, uploadSelfie } from "../../api/identity";
 
 type SessionState = "loading" | "ready" | "invalid" | "submitted";
@@ -160,17 +165,16 @@ export function SelfieCapturePage() {
       setSessionState("submitted");
     } catch (err) {
       if (err instanceof HttpError) {
-        try {
-          const details = (await err.response.json()) as { error?: string };
-          if (details?.error === "session_invalid") {
-            setError("This link has expired. Ask the concierge for a new QR code.");
-          } else if (details?.error === "unsupported_type") {
-            setError("Upload a JPEG or PNG image.");
-          } else {
-            setError("We could not upload that selfie. Please try again.");
-          }
-        } catch {
-          setError("We could not upload that selfie. Please try again.");
+        const envelope = await readErrorEnvelope(err);
+        const requestId = resolveRequestId(err, envelope);
+        logRequestId("selfie-upload", requestId);
+        const reason = envelope?.details?.reason;
+        if (reason === "session_invalid") {
+          setError("This link has expired. Ask the concierge for a new QR code.");
+        } else if (reason === "unsupported_type") {
+          setError("Upload a JPEG or PNG image.");
+        } else {
+          setError(envelope?.message ?? "We could not upload that selfie. Please try again.");
         }
       } else {
         setError("We could not upload that selfie. Please try again.");
