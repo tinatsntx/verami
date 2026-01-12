@@ -11,6 +11,7 @@ type StartPhoneParams = {
   phoneNumber: string;
   email: string;
   country?: string;
+  preferLegacy?: boolean;
 };
 
 type CheckPhoneParams = {
@@ -18,9 +19,17 @@ type CheckPhoneParams = {
   code: string;
   email: string;
   country?: string;
+  preferLegacy?: boolean;
 };
 
 export async function startPhoneVerification(params: StartPhoneParams) {
+  if (params.preferLegacy) {
+    return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", {
+      email: params.email,
+      phone: params.phoneNumber,
+      country: params.country,
+    });
+  }
   try {
     return await postJSON<{ ok: boolean; error?: string }>("/api/identity/phone/start", {
       phoneNumber: params.phoneNumber,
@@ -38,6 +47,17 @@ export async function startPhoneVerification(params: StartPhoneParams) {
 }
 
 export async function checkPhoneVerification(params: CheckPhoneParams) {
+  if (params.preferLegacy) {
+    return postJSON<{ ok: boolean; result?: { status?: string } }>(
+      "/v1/verification/phone/check",
+      {
+        email: params.email,
+        phone: params.phoneNumber,
+        code: params.code,
+        country: params.country,
+      },
+    );
+  }
   try {
     return await postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", {
       phoneNumber: params.phoneNumber,

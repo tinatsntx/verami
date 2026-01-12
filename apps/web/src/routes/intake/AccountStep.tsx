@@ -104,6 +104,7 @@ export function AccountStep() {
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
   const [useDifferentEmail, setUseDifferentEmail] = useState(false);
+  const [phoneVerifiedOverrideAt, setPhoneVerifiedOverrideAt] = useState<string | null>(null);
 
   const currentIndex = intakeSteps.findIndex((step) => step.id === "account");
   const next = intakeSteps[currentIndex + 1];
@@ -125,7 +126,8 @@ export function AccountStep() {
     backendEmail && emailValue ? backendEmail.toLowerCase() === emailValue.toLowerCase() : false;
   const emailVerified =
     (isAuthenticated && !useDifferentEmail) || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
-  const phoneVerified = Boolean(session?.user.phoneVerifiedAt);
+  const phoneVerifiedAt = session?.user.phoneVerifiedAt ?? phoneVerifiedOverrideAt;
+  const phoneVerified = Boolean(phoneVerifiedAt);
   const emailLocked = emailVerified && !useDifferentEmail;
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
@@ -153,6 +155,12 @@ export function AccountStep() {
       updateDraft("account", { otpConsent: true });
     }
   }, [draft.account.otpConsent, phoneVerified, updateDraft]);
+
+  useEffect(() => {
+    if (session?.user.phoneVerifiedAt) {
+      setPhoneVerifiedOverrideAt(null);
+    }
+  }, [session?.user.phoneVerifiedAt]);
 
   useEffect(() => {
     let active = true;
@@ -340,10 +348,11 @@ export function AccountStep() {
       return;
     }
     const token = await ensureBackendToken();
-    if (!token) {
+    if (!token && !isAuthenticated) {
       showError("Please sign in again before verifying your phone.");
       return;
     }
+    const preferLegacy = sessionStatus !== "authenticated" || !token;
     if (!emailVerified) {
       showError("Verify your email before sending a code.");
       return;
@@ -362,6 +371,7 @@ export function AccountStep() {
         phoneNumber: normalizedPhone,
         email: emailValue,
         country: phoneCountry,
+        preferLegacy,
       });
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
@@ -388,14 +398,25 @@ export function AccountStep() {
     } finally {
       setSendingPhoneCode(false);
     }
-  }, [draft.account.otpConsent, emailValue, emailVerified, normalizedPhone, phoneCountry, showError, showInfo]);
+  }, [
+    draft.account.otpConsent,
+    emailValue,
+    emailVerified,
+    normalizedPhone,
+    phoneCountry,
+    isAuthenticated,
+    sessionStatus,
+    showError,
+    showInfo,
+  ]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
     const token = await ensureBackendToken();
-    if (!token) {
+    if (!token && !isAuthenticated) {
       showError("Please sign in again before verifying your phone.");
       return;
     }
+    const preferLegacy = sessionStatus !== "authenticated" || !token;
     if (!normalizedPhone) {
       showError("Enter your phone number before confirming the code.");
       return;
@@ -415,8 +436,12 @@ export function AccountStep() {
         code: phoneCode.trim(),
         email: emailValue,
         country: phoneCountry,
+        preferLegacy,
       });
-      await refresh();
+      setPhoneVerifiedOverrideAt(new Date().toISOString());
+      if (sessionStatus === "authenticated") {
+        await refresh();
+      }
       showSuccess("Phone verified!");
       setPhoneCode("");
     } catch (error) {
@@ -428,7 +453,17 @@ export function AccountStep() {
     } finally {
       setVerifyingPhoneCode(false);
     }
-  }, [emailValue, normalizedPhone, phoneCode, phoneCountry, refresh, showError, showSuccess]);
+  }, [
+    emailValue,
+    normalizedPhone,
+    phoneCode,
+    phoneCountry,
+    isAuthenticated,
+    sessionStatus,
+    refresh,
+    showError,
+    showSuccess,
+  ]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -676,7 +711,7 @@ export function AccountStep() {
                 )}
                 {phoneVerified && (
                   <span className="text-xs text-slate-500">
-                    Verified {session?.user.phoneVerifiedAt ? new Date(session.user.phoneVerifiedAt).toLocaleString() : ""}.
+                    Verified {phoneVerifiedAt ? new Date(phoneVerifiedAt).toLocaleString() : ""}.
                   </span>
                 )}
               </div>
