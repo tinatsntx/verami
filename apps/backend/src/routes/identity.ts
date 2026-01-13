@@ -10,6 +10,7 @@ import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
 import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
+import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 const router = Router();
@@ -296,7 +297,7 @@ router.get("/admin/selfies/pending", requireAdmin, asyncHandler(async (_req, res
 
 router.post("/admin/selfies/:userId/approve", requireAdmin, asyncHandler(async (req, res) => {
   const userId = req.params.userId;
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: userId },
     data: {
       selfieStatus: "approved",
@@ -305,6 +306,17 @@ router.post("/admin/selfies/:userId/approve", requireAdmin, asyncHandler(async (
     },
   });
   console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
+  const riskFlags = normalizeRiskFlags(updated.launchRiskFlags);
+  const riskScore = scoreLaunchRisk(riskFlags);
+  if (requiresStepUp(riskFlags, riskScore)) {
+    console.info("[launch] step-up completed", {
+      requestId: (req as any).requestId ?? null,
+      userId,
+      riskFlags,
+      riskScore,
+      vpnLikely: isVpnLikely(riskFlags),
+    });
+  }
   await maybeHandleAcceptedUser(userId);
   res.json({ ok: true });
 }));

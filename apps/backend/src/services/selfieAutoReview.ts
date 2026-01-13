@@ -1,4 +1,5 @@
 import { prisma } from "../db/prisma";
+import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "./launchRisk";
 import { downloadSelfieBytes } from "./selfieStorage.js";
 import { verifySelfie } from "./selfieVerification.js";
 import { maybeHandleAcceptedUser } from "./referralProgram";
@@ -49,13 +50,17 @@ async function processJob(job: ReviewJob): Promise<void> {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { selfieStatus: true, selfieUrl: true },
+    select: { selfieStatus: true, selfieUrl: true, launchRiskFlags: true },
   });
 
   if (!user) {
     logInfo("selfie_auto_review_skip", { userId, selfieKey, requestId, reason: "user_not_found" });
     return;
   }
+
+  const riskFlags = normalizeRiskFlags(user.launchRiskFlags);
+  const riskScore = scoreLaunchRisk(riskFlags);
+  const stepUpRequired = requiresStepUp(riskFlags, riskScore);
 
   // Preserve manual overrides and avoid stale updates.
   if (user.selfieStatus !== "pending") {
@@ -93,6 +98,16 @@ async function processJob(job: ReviewJob): Promise<void> {
 
   if (nextStatus === "approved") {
     await maybeHandleAcceptedUser(userId);
+    if (stepUpRequired) {
+      logInfo("launch.step_up.completed", {
+        userId,
+        selfieKey,
+        requestId,
+        riskFlags,
+        riskScore,
+        vpnLikely: isVpnLikely(riskFlags),
+      });
+    }
   }
 
   logInfo("selfie_auto_reviewed", {

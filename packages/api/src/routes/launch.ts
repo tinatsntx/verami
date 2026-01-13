@@ -85,6 +85,9 @@ router.post("/v1/launch/geo-check", async (req, res) => {
       gpsInPilot: decision.reasonCodes.includes("GPS_IN_PILOT"),
       ipInUS: ipGeo?.country ? ipGeo.country.toUpperCase() === "US" : null,
       riskFlags: decision.riskFlags,
+      riskScore: decision.riskScore,
+      vpnLikely: decision.vpnLikely,
+      recommendedAction: decision.recommendedAction,
       reasonCodes: decision.reasonCodes
     },
     "launch.geo_check"
@@ -97,6 +100,9 @@ router.post("/v1/launch/geo-check", async (req, res) => {
     pilotRegionName: decision.pilotRegionName,
     reasonCodes: decision.reasonCodes,
     riskFlags: decision.riskFlags,
+    vpnLikely: decision.vpnLikely,
+    riskScore: decision.riskScore,
+    recommendedAction: decision.recommendedAction,
     recommendedNextStep: decision.recommendedNextStep
   });
 });

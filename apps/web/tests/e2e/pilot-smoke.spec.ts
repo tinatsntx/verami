@@ -85,6 +85,9 @@ test.describe("Pilot intake smoke", () => {
           pilotRegionName: "Dallas-Fort Worth",
           reasonCodes: ["GPS_IN_PILOT"],
           riskFlags: [],
+          vpnLikely: false,
+          riskScore: 0,
+          recommendedAction: "ALLOW",
           recommendedNextStep: "CONTINUE",
         }),
       });

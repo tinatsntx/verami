@@ -1,4 +1,5 @@
 import { launchGateConfig, type LaunchGateConfig } from "../config/launchGate";
+import { VPN_RISK_FLAG, requiresStepUp, scoreLaunchRisk } from "./launchRisk";
 import type { IpGeo } from "./ipGeo";
 
 export type LaunchMode = "IN_PILOT" | "OUT_OF_PILOT" | "UNKNOWN";
@@ -17,6 +18,9 @@ export type LaunchGateDecision = {
   pilotRegionName: string;
   reasonCodes: string[];
   riskFlags: string[];
+  vpnLikely: boolean;
+  riskScore: number;
+  recommendedAction: "ALLOW" | "ALLOW_STEP_UP" | "WAITLIST";
   recommendedNextStep: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
 };
 
@@ -89,8 +93,9 @@ export const evaluateLaunchGate = (
   const ipCountry = ipGeo?.country ? ipGeo.country.toUpperCase() : null;
   const isIpUs = ipCountry ? config.allowedCountryCodes.includes(ipCountry) : null;
 
+  let ipDistance: number | null = null;
   if (hasAccurateGps && lat != null && lng != null) {
-    const ipDistance = computeIpDistance(ipGeo, lat, lng);
+    ipDistance = computeIpDistance(ipGeo, lat, lng);
     if (ipCountry && isIpUs === false) {
       riskFlags.push("IP_NON_US", "GPS_IP_MISMATCH");
       reasonCodes.push("IP_OUTSIDE_US", "GPS_IP_MISMATCH");
@@ -98,6 +103,13 @@ export const evaluateLaunchGate = (
       riskFlags.push("GPS_IP_MISMATCH");
       reasonCodes.push("GPS_IP_MISMATCH");
     }
+  }
+  const vpnLikely =
+    hasAccurateGps &&
+    ((ipCountry && isIpUs === false) ||
+      (ipDistance != null && ipDistance > config.geoMismatchThresholdMiles));
+  if (vpnLikely) {
+    riskFlags.push(VPN_RISK_FLAG);
   }
 
   if (!mode) {
@@ -133,13 +145,20 @@ export const evaluateLaunchGate = (
 
   const allowed = mode === "IN_PILOT";
   const recommendedNextStep = allowed ? "CONTINUE" : mode === "OUT_OF_PILOT" ? "JOIN_WAITLIST" : "REQUEST_GEO";
+  const normalizedRiskFlags = Array.from(new Set(riskFlags));
+  const riskScore = scoreLaunchRisk(normalizedRiskFlags);
+  const stepUpRequired = allowed && requiresStepUp(normalizedRiskFlags, riskScore);
+  const recommendedAction = allowed ? (stepUpRequired ? "ALLOW_STEP_UP" : "ALLOW") : "WAITLIST";
 
   return {
     allowed,
     mode,
     pilotRegionName,
     reasonCodes: Array.from(new Set(reasonCodes)),
-    riskFlags: Array.from(new Set(riskFlags)),
+    riskFlags: normalizedRiskFlags,
+    vpnLikely: normalizedRiskFlags.includes(VPN_RISK_FLAG),
+    riskScore,
+    recommendedAction,
     recommendedNextStep,
   };
 };

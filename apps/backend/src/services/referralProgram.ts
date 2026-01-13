@@ -2,6 +2,7 @@ import { Prisma, type CreditType, type MembershipSource, type Referral, type Ref
 
 import { launchGateConfig } from "../config/launchGate";
 import { prisma } from "../db/prisma";
+import { normalizeRiskFlags } from "./launchRisk";
 import { ACTIVE_MEMBERSHIP_STATUSES, isMembershipActive, normalizeMembershipStatus } from "./membershipService";
 
 type AcceptedUser = Pick<User, "intakeComplete" | "phoneVerified" | "selfieStatus" | "launchMode">;
@@ -35,14 +36,6 @@ const resolveActiveUntil = (current: Date | null, months: number, now: Date): Da
 
 const hasActivePlan = (planStatus: string): boolean => {
   return ACTIVE_MEMBERSHIP_STATUSES.has(normalizeMembershipStatus(planStatus));
-};
-
-const normalizeRiskFlags = (value: unknown): string[] => {
-  if (!value) return [];
-  if (Array.isArray(value)) {
-    return value.filter((entry): entry is string => typeof entry === "string");
-  }
-  return [];
 };
 
 const hasDelegateMethod = (delegate: unknown, method: string): boolean => {

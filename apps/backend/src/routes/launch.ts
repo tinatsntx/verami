@@ -9,6 +9,7 @@ import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
 import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired } from "../services/launchConfig";
+import { buildRiskFlagRecords, requiresStepUp } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
@@ -75,6 +76,8 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
     },
     buildLaunchGateConfigForRegion(region),
   );
+  const checkedAt = new Date();
+  const riskFlagRecords = buildRiskFlagRecords(decision.riskFlags, checkedAt);
 
   if (req.user?.id) {
     try {
@@ -82,8 +85,8 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
         where: { id: req.user.id },
         data: {
           launchMode: decision.mode,
-          launchCheckedAt: new Date(),
-          launchRiskFlags: decision.riskFlags,
+          launchCheckedAt: checkedAt,
+          launchRiskFlags: riskFlagRecords,
         },
       });
       await maybeHandleAcceptedUser(req.user.id);
@@ -93,6 +96,7 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
   }
 
   const requestId = (req as any).requestId ?? null;
+  const stepUpRequired = decision.allowed && requiresStepUp(decision.riskFlags, decision.riskScore);
 
   console.info("[launch] geo-check", {
     requestId,
@@ -101,8 +105,21 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
     gpsInPilot: decision.reasonCodes.includes("GPS_IN_PILOT"),
     ipInUS: ipGeo?.country ? ipGeo.country.toUpperCase() === "US" : null,
     riskFlags: decision.riskFlags,
+    riskScore: decision.riskScore,
+    vpnLikely: decision.vpnLikely,
+    recommendedAction: decision.recommendedAction,
+    stepUpRequired,
     reasonCodes: decision.reasonCodes,
   });
+  if (stepUpRequired) {
+    console.info("[launch] step-up required", {
+      requestId,
+      userId: req.user?.id ?? null,
+      riskFlags: decision.riskFlags,
+      riskScore: decision.riskScore,
+      vpnLikely: decision.vpnLikely,
+    });
+  }
 
   res.json({
     ok: true,
@@ -111,6 +128,9 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
     pilotRegionName: region.name,
     reasonCodes: decision.reasonCodes,
     riskFlags: decision.riskFlags,
+    vpnLikely: decision.vpnLikely,
+    riskScore: decision.riskScore,
+    recommendedAction: decision.recommendedAction,
     recommendedNextStep: decision.recommendedNextStep,
   });
 }));

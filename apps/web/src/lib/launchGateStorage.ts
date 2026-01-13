@@ -7,6 +7,9 @@ export type LaunchGateState = {
   userId?: string | null;
   reasonCodes?: string[];
   riskFlags?: string[];
+  vpnLikely?: boolean;
+  riskScore?: number;
+  recommendedAction?: "ALLOW" | "ALLOW_STEP_UP" | "WAITLIST";
   inviteRequired?: boolean;
   inviteTokenPresent?: boolean;
 };

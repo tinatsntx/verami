@@ -6,6 +6,9 @@ export type LaunchGateResponse = {
   pilotRegionName: string;
   reasonCodes: string[];
   riskFlags: string[];
+  vpnLikely: boolean;
+  riskScore: number;
+  recommendedAction: "ALLOW" | "ALLOW_STEP_UP" | "WAITLIST";
   recommendedNextStep: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
 };
 

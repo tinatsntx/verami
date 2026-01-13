@@ -4,6 +4,7 @@ import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";
 import { getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { normalizeRiskFlags } from "../services/launchRisk";
 import { AppError, asyncHandler } from "./errors";
 
 type LaunchUser = {
@@ -11,14 +12,6 @@ type LaunchUser = {
   launchRiskFlags: unknown;
   inviteConsumedAt: Date | null;
   inviteId: string | null;
-};
-
-const normalizeRiskFlags = (value: unknown): string[] => {
-  if (!value) return [];
-  if (Array.isArray(value)) {
-    return value.filter((entry): entry is string => typeof entry === "string");
-  }
-  return [];
 };
 
 const readInviteToken = (req: Request): string | null => {

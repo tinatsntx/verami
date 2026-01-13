@@ -36,6 +36,7 @@ type GateState =
   | "in_pilot"
   | "out_of_pilot"
   | "need_zip"
+  | "step_up"
   | "invite_required"
   | "error";
 
@@ -79,6 +80,8 @@ export function LaunchGatePage() {
   const isWaitlistOnly = launchStatus?.mode === "WAITLIST_ONLY";
   const inviteValid = inviteState === "valid";
   const needsInvite = inviteRequired && !inviteValid;
+  const stepUpMessage =
+    "We detected a VPN/proxy or unusual network. Disable it or complete a quick verification to continue.";
 
   const track = useCallback((event: string, payload?: Record<string, unknown>) => {
     const tracker = (
@@ -157,6 +160,11 @@ export function LaunchGatePage() {
         writeInviteToken(trimmed);
         track("launch_gate_invite_valid", { src });
         if (lastDecision?.allowed && lastDecision.mode === "IN_PILOT") {
+          if (lastDecision.recommendedAction === "ALLOW_STEP_UP") {
+            setGateState("step_up");
+            setInfo(null);
+            return;
+          }
           proceedToNextStep();
         }
       } catch (err) {
@@ -188,6 +196,7 @@ export function LaunchGatePage() {
       setGeoPayload(payload);
       setLastDecision(response);
       const inviteTokenPresent = inviteValid || Boolean(readInviteToken());
+      const stepUpRequired = response.recommendedAction === "ALLOW_STEP_UP";
       writeLaunchGateState({
         mode: response.mode,
         allowed: response.allowed,
@@ -195,6 +204,9 @@ export function LaunchGatePage() {
         userId: session?.user?.id ?? null,
         reasonCodes: response.reasonCodes,
         riskFlags: response.riskFlags,
+        vpnLikely: response.vpnLikely,
+        riskScore: response.riskScore,
+        recommendedAction: response.recommendedAction,
         inviteRequired,
         inviteTokenPresent,
       });
@@ -202,6 +214,9 @@ export function LaunchGatePage() {
         mode: response.mode,
         reasonCodes: response.reasonCodes,
         riskFlags: response.riskFlags,
+        vpnLikely: response.vpnLikely,
+        riskScore: response.riskScore,
+        recommendedAction: response.recommendedAction,
         src,
       });
 
@@ -215,6 +230,11 @@ export function LaunchGatePage() {
         if (needsInvite) {
           setGateState("invite_required");
           setInfo("This pilot is invite-only. Enter your invite code to continue.");
+          return;
+        }
+        if (stepUpRequired) {
+          setGateState("step_up");
+          setInfo(null);
           return;
         }
         setGateState("in_pilot");
@@ -307,6 +327,7 @@ export function LaunchGatePage() {
   const showZipSection = showZip || gateState === "need_zip";
   const inviteBusy = inviteState === "checking";
   const showInviteSection = inviteRequired || gateState === "invite_required";
+  const showStepUp = gateState === "step_up";
 
   const resolvedZip = useMemo(() => {
     if (geoPayload?.zip) {
@@ -482,6 +503,32 @@ export function LaunchGatePage() {
                 {inviteError}
               </div>
             )}
+          </div>
+        )}
+
+        {showStepUp && (
+          <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-6">
+            <h2 className="text-lg font-semibold text-slate-900">Quick verification required</h2>
+            <p className="text-sm text-slate-700">{stepUpMessage}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-black"
+                onClick={() => navigate("/intake/media")}
+              >
+                Start verification
+              </button>
+              <button
+                type="button"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-slate-300 hover:bg-slate-50"
+                onClick={proceedToNextStep}
+              >
+                Continue to intake
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              You can also disable your VPN and re-check your location at any time.
+            </p>
           </div>
         )}
 

@@ -17,10 +17,21 @@ export type LaunchGateDecision = {
   pilotRegionName: string;
   reasonCodes: string[];
   riskFlags: string[];
+  vpnLikely: boolean;
+  riskScore: number;
+  recommendedAction: "ALLOW" | "ALLOW_STEP_UP" | "WAITLIST";
   recommendedNextStep: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
 };
 
 const EARTH_RADIUS_MILES = 3958.8;
+const VPN_RISK_FLAG = "VPN_PROXY_LIKELY";
+const STEP_UP_SCORE_THRESHOLD = 60;
+const RISK_SCORE_WEIGHTS: Record<string, number> = {
+  [VPN_RISK_FLAG]: 70,
+  "GPS_IP_MISMATCH": 40,
+  "IP_NON_US": 30,
+  "LOW_ACCURACY_GPS": 10,
+};
 
 const toRadians = (value: number) => (value * Math.PI) / 180;
 
@@ -57,6 +68,20 @@ const computeIpDistance = (ipGeo: IpGeo | null | undefined, lat: number, lng: nu
   return haversineMiles(lat, lng, ipGeo.latitude, ipGeo.longitude);
 };
 
+const scoreLaunchRisk = (flags: string[]): number => {
+  const unique = Array.from(new Set(flags));
+  const score = unique.reduce((total, flag) => total + (RISK_SCORE_WEIGHTS[flag] ?? 0), 0);
+  if (!Number.isFinite(score) || score <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.round(score));
+};
+
+const requiresStepUp = (flags: string[], riskScore?: number): boolean => {
+  const score = typeof riskScore === "number" ? riskScore : scoreLaunchRisk(flags);
+  return flags.includes(VPN_RISK_FLAG) || score >= STEP_UP_SCORE_THRESHOLD;
+};
+
 export const evaluateLaunchGate = (
   input: LaunchGateInput,
   config: LaunchGateConfig = launchGateConfig
@@ -89,8 +114,9 @@ export const evaluateLaunchGate = (
   const ipCountry = ipGeo?.country ? ipGeo.country.toUpperCase() : null;
   const isIpUs = ipCountry ? config.allowedCountryCodes.includes(ipCountry) : null;
 
+  let ipDistance: number | null = null;
   if (hasAccurateGps && lat != null && lng != null) {
-    const ipDistance = computeIpDistance(ipGeo, lat, lng);
+    ipDistance = computeIpDistance(ipGeo, lat, lng);
     if (ipCountry && isIpUs === false) {
       riskFlags.push("IP_NON_US", "GPS_IP_MISMATCH");
       reasonCodes.push("IP_OUTSIDE_US", "GPS_IP_MISMATCH");
@@ -98,6 +124,13 @@ export const evaluateLaunchGate = (
       riskFlags.push("GPS_IP_MISMATCH");
       reasonCodes.push("GPS_IP_MISMATCH");
     }
+  }
+  const vpnLikely =
+    hasAccurateGps &&
+    ((ipCountry && isIpUs === false) ||
+      (ipDistance != null && ipDistance > config.geoMismatchThresholdMiles));
+  if (vpnLikely) {
+    riskFlags.push(VPN_RISK_FLAG);
   }
 
   if (!mode) {
@@ -133,13 +166,20 @@ export const evaluateLaunchGate = (
 
   const allowed = mode === "IN_PILOT";
   const recommendedNextStep = allowed ? "CONTINUE" : mode === "OUT_OF_PILOT" ? "JOIN_WAITLIST" : "REQUEST_GEO";
+  const normalizedRiskFlags = Array.from(new Set(riskFlags));
+  const riskScore = scoreLaunchRisk(normalizedRiskFlags);
+  const stepUpRequired = allowed && requiresStepUp(normalizedRiskFlags, riskScore);
+  const recommendedAction = allowed ? (stepUpRequired ? "ALLOW_STEP_UP" : "ALLOW") : "WAITLIST";
 
   return {
     allowed,
     mode,
     pilotRegionName,
     reasonCodes: Array.from(new Set(reasonCodes)),
-    riskFlags: Array.from(new Set(riskFlags)),
+    riskFlags: normalizedRiskFlags,
+    vpnLikely: normalizedRiskFlags.includes(VPN_RISK_FLAG),
+    riskScore,
+    recommendedAction,
     recommendedNextStep
   };
 };
