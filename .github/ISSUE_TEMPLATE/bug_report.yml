@@ -1,0 +1,69 @@
+name: Bug Report
+description: Report a bug with repro steps and expected behavior.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include as much detail as you can.
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One sentence summary of the bug.
+      placeholder: "Chat send fails after attaching a photo"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Repro steps
+      description: Step by step reproduction. Include any data needed.
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: "Message is sent and appears in the thread."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      placeholder: "Message fails with error XYZ."
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: App version, device, OS, browser, region, any flags.
+      placeholder: "Web 1.2.3, Chrome 121, MacOS 14.2, DFW"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or requestId
+      description: Paste logs, requestId, or error payloads. Redact sensitive info.
+      placeholder: "requestId=..."
+    validations:
+      required: false
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - "Low - minor UX issue"
+        - "Medium - workflow degraded"
+        - "High - core flow blocked"
+        - "Critical - data loss or security risk"
+    validations:
+      required: true

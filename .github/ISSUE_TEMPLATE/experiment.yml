@@ -1,0 +1,67 @@
+name: Experiment
+description: Design an experiment with hypothesis and stop conditions.
+title: "[Experiment]: "
+labels: ["experiment"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Define hypothesis, metrics, and guardrails before implementation.
+  - type: textarea
+    id: hypothesis
+    attributes:
+      label: Hypothesis
+      placeholder: "If we ... then ... because ..."
+    validations:
+      required: true
+  - type: textarea
+    id: primary_metric
+    attributes:
+      label: Primary metric
+      placeholder: "Chat open rate within 24h"
+    validations:
+      required: true
+  - type: textarea
+    id: secondary_metrics
+    attributes:
+      label: Secondary metrics
+      placeholder: "Retention, reports per 100 WAU"
+    validations:
+      required: false
+  - type: textarea
+    id: sample_size
+    attributes:
+      label: Sample size guess
+      description: Rough estimate or reasoning.
+      placeholder: "500 users per variant or 2 weeks of DFW pilot traffic"
+    validations:
+      required: false
+  - type: textarea
+    id: duration
+    attributes:
+      label: Planned duration
+      placeholder: "2 weeks"
+    validations:
+      required: true
+  - type: textarea
+    id: stop
+    attributes:
+      label: Stop condition
+      description: When to stop early or roll back.
+      placeholder: "Stop if reports per 100 WAU increases by 20%"
+    validations:
+      required: true
+  - type: textarea
+    id: variants
+    attributes:
+      label: Variants
+      placeholder: "control, variantA (spark), variantB (stability)"
+    validations:
+      required: true
+  - type: textarea
+    id: surface
+    attributes:
+      label: Exposure surface
+      placeholder: "match_slate, chat_open"
+    validations:
+      required: true
