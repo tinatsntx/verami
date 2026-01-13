@@ -6,6 +6,7 @@ vi.mock("../../src/db/prisma", () => {
   const user = {
     upsert: vi.fn(),
     findUnique: vi.fn(),
+    findMany: vi.fn(),
   };
   const verificationStatus = {
     upsert: vi.fn(),
@@ -63,6 +64,8 @@ describe("matches API", () => {
     prismaMock.match.findMany.mockResolvedValue([]);
     prismaMock.match.findFirst.mockReset();
     prismaMock.match.create.mockReset();
+    prismaMock.user.findMany.mockReset();
+    prismaMock.user.findMany.mockResolvedValue([]);
     prismaMock.experiment.findUnique.mockReset();
     prismaMock.experimentAssignment.findUnique.mockReset();
     prismaMock.experimentAssignment.create.mockReset();
