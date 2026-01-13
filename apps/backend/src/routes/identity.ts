@@ -10,6 +10,7 @@ import { requireAdmin } from "../middleware/adminAuth";
 import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
 import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
+import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
@@ -130,13 +131,34 @@ router.post("/phone/check", validateBody(phoneCheckSchema), asyncHandler(async (
       fields: { code: ["Enter the 6-digit code we sent you."] },
     });
   }
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      phoneNumber: normalized,
-      phoneVerified: true,
-      phoneVerifiedAt: new Date(),
-    },
+  const verifiedAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    const previous = await tx.user.findUnique({
+      where: { id: userId },
+      select: { phoneVerified: true, selfieStatus: true },
+    });
+
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        phoneNumber: normalized,
+        phoneVerified: true,
+        phoneVerifiedAt: verifiedAt,
+      },
+    });
+
+    if (previous && !previous.phoneVerified) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: true,
+        selfieStatus: previous.selfieStatus ?? null,
+        previous: {
+          phoneVerified: previous.phoneVerified,
+          selfieStatus: previous.selfieStatus ?? null,
+        },
+        source: "phone_check",
+      });
+    }
   });
   console.info("[identity] phone verified", { userId, phoneNumber: normalized });
   await maybeHandleAcceptedUser(userId);
@@ -297,13 +319,36 @@ router.get("/admin/selfies/pending", requireAdmin, asyncHandler(async (_req, res
 
 router.post("/admin/selfies/:userId/approve", requireAdmin, asyncHandler(async (req, res) => {
   const userId = req.params.userId;
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      selfieStatus: "approved",
-      selfieReviewReason: "manual_approved",
-      selfieLastCheckedAt: new Date(),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const previous = await tx.user.findUnique({
+      where: { id: userId },
+      select: { selfieStatus: true, phoneVerified: true },
+    });
+
+    const next = await tx.user.update({
+      where: { id: userId },
+      data: {
+        selfieStatus: "approved",
+        selfieReviewReason: "manual_approved",
+        selfieLastCheckedAt: new Date(),
+      },
+      select: { selfieStatus: true, launchRiskFlags: true, phoneVerified: true },
+    });
+
+    if (previous && previous.selfieStatus !== next.selfieStatus) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: next.phoneVerified,
+        selfieStatus: next.selfieStatus ?? null,
+        previous: {
+          phoneVerified: previous.phoneVerified,
+          selfieStatus: previous.selfieStatus ?? null,
+        },
+        source: "selfie_admin",
+      });
+    }
+
+    return next;
   });
   console.info("[identity] selfie approved (admin)", { userId, actor: (req as any).adminUser });
   const riskFlags = normalizeRiskFlags(updated.launchRiskFlags);
@@ -324,13 +369,34 @@ router.post("/admin/selfies/:userId/approve", requireAdmin, asyncHandler(async (
 router.post("/admin/selfies/:userId/reject", requireAdmin, asyncHandler(async (req, res) => {
   const userId = req.params.userId;
   const reason = req.body?.reason ?? "manual_rejected";
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      selfieStatus: "rejected",
-      selfieReviewReason: reason,
-      selfieLastCheckedAt: new Date(),
-    },
+  await prisma.$transaction(async (tx) => {
+    const previous = await tx.user.findUnique({
+      where: { id: userId },
+      select: { selfieStatus: true, phoneVerified: true },
+    });
+
+    const next = await tx.user.update({
+      where: { id: userId },
+      data: {
+        selfieStatus: "rejected",
+        selfieReviewReason: reason,
+        selfieLastCheckedAt: new Date(),
+      },
+      select: { selfieStatus: true, phoneVerified: true },
+    });
+
+    if (previous && previous.selfieStatus !== next.selfieStatus) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: next.phoneVerified,
+        selfieStatus: next.selfieStatus ?? null,
+        previous: {
+          phoneVerified: previous.phoneVerified,
+          selfieStatus: previous.selfieStatus ?? null,
+        },
+        source: "selfie_admin",
+      });
+    }
   });
   console.info("[identity] selfie rejected (admin)", { userId, actor: (req as any).adminUser, reason });
   res.json({ ok: true });

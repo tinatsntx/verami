@@ -22,7 +22,12 @@ vi.mock("../../src/db/prisma", () => {
   const moderationSignal = {
     create: vi.fn(),
   };
-  return { prisma: { user, match, matchMessage, profile, moderationSignal } };
+  const domainEvent = {
+    create: vi.fn(),
+  };
+  const prisma = { user, match, matchMessage, profile, moderationSignal, domainEvent, $transaction: vi.fn() };
+  prisma.$transaction.mockImplementation(async (callback: any) => callback(prisma));
+  return { prisma };
 });
 
 import { prisma } from "../../src/db/prisma";
@@ -48,6 +53,8 @@ describe("chat guardrails", () => {
     prismaMock.profile.updateMany.mockReset();
     prismaMock.moderationSignal.create.mockReset();
     prismaMock.moderationSignal.create.mockResolvedValue({ id: "signal-1" } as any);
+    prismaMock.domainEvent.create.mockReset();
+    prismaMock.$transaction.mockClear();
   });
 
   it("returns needs_edit when early message contains book a call", async () => {

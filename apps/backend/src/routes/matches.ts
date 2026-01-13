@@ -11,6 +11,7 @@ import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
 import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
+import { emitMatchCreated, emitMessageReceived } from "../services/domainEvents";
 import {
   applySolicitationStrike,
   applyVisibilityThrottle,
@@ -114,12 +115,22 @@ async function ensureMatch(userId: string, otherUserId: string) {
   if (existing) {
     return existing;
   }
-  return prisma.match.create({
-    data: {
-      a: userId,
-      b: otherUserId,
-      status: "chat_pending",
-    },
+  return prisma.$transaction(async (tx) => {
+    const match = await tx.match.create({
+      data: {
+        a: userId,
+        b: otherUserId,
+        status: "chat_pending",
+      },
+    });
+
+    await emitMatchCreated(tx, {
+      matchId: match.id,
+      userIds: [match.a, match.b].filter(Boolean) as string[],
+      status: match.status,
+    });
+
+    return match;
   });
 }
 
@@ -590,19 +601,32 @@ router.post("/chat/messages", requireHighTrust(), validate(chatMessageSendSchema
       }
     }
 
-    if (!match.chatOpenedAt) {
-      await prisma.match.update({
-        where: { id: match.id },
-        data: { chatOpenedAt: new Date(), status: "chat_open" },
-      });
-    }
+    const now = new Date();
+    const message = await prisma.$transaction(async (tx) => {
+      if (!match.chatOpenedAt) {
+        await tx.match.update({
+          where: { id: match.id },
+          data: { chatOpenedAt: now, status: "chat_open" },
+        });
+      }
 
-    const message = await prisma.matchMessage.create({
-      data: {
+      const created = await tx.matchMessage.create({
+        data: {
+          matchId: match.id,
+          senderId: viewer.id,
+          body: trimmedBody,
+          createdAt: now,
+        },
+      });
+
+      await emitMessageReceived(tx, {
+        messageId: created.id,
         matchId: match.id,
         senderId: viewer.id,
-        body: trimmedBody,
-      },
+        createdAt: now.toISOString(),
+      });
+
+      return created;
     });
 
     res.json({

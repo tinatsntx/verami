@@ -9,6 +9,7 @@ import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfie } from "../services/selfieStorage.js";
 import { listActiveStakes, updateStakeStatusById } from "../services/stakeService.js";
 import { voidPaypalAuthorization } from "../services/paypalClient.js";
+import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
 import { intakeDraftStore } from "../services/intakeDraftStore";
@@ -507,33 +508,54 @@ router.post("/selfies/:userId/approve", validateResource({ params: z.object({ us
   const actor = (req as any).adminUser as string;
   const notes = (req.body?.notes as string | undefined)?.trim();
 
-  const before = await prisma.user.findUnique({ where: { id: userId } });
-  if (!before) {
+  const result = await prisma.$transaction(async (tx) => {
+    const before = await tx.user.findUnique({ where: { id: userId } });
+    if (!before) {
+      return { before: null, updated: null };
+    }
+
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: {
+        selfieStatus: "approved",
+        selfieReviewReason: notes ?? "manual_approved",
+        selfieLastCheckedAt: new Date(),
+      },
+    });
+
+    if (before.selfieStatus !== updated.selfieStatus) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: updated.phoneVerified,
+        selfieStatus: updated.selfieStatus ?? null,
+        previous: {
+          phoneVerified: before.phoneVerified,
+          selfieStatus: before.selfieStatus ?? null,
+        },
+        source: "selfie_admin",
+      });
+    }
+
+    return { before, updated };
+  });
+
+  if (!result.before || !result.updated) {
     return res.status(404).json({ error: "not_found" });
   }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      selfieStatus: "approved",
-      selfieReviewReason: notes ?? "manual_approved",
-      selfieLastCheckedAt: new Date(),
-    },
-  });
-
   await maybeHandleAcceptedUser(userId);
 
-  await writeAudit({
-    actor,
-    action: "selfie.approve",
-    entityType: "user",
-    entityId: userId,
-    before,
-    after: updated,
-    notes,
-    requestId: (req as any).requestId,
-    payloadSummary: { userId, status: "approved" }
-  });
+    await writeAudit({
+      actor,
+      action: "selfie.approve",
+      entityType: "user",
+      entityId: userId,
+      before: result.before,
+      after: result.updated,
+      notes,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId, status: "approved" }
+    });
 
   res.json({ ok: true });
 }));
@@ -543,31 +565,52 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
   const actor = (req as any).adminUser as string;
   const reason = (req.body?.reason as string | undefined)?.trim() || "manual_rejected";
 
-  const before = await prisma.user.findUnique({ where: { id: userId } });
-  if (!before) {
+  const result = await prisma.$transaction(async (tx) => {
+    const before = await tx.user.findUnique({ where: { id: userId } });
+    if (!before) {
+      return { before: null, updated: null };
+    }
+
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: {
+        selfieStatus: "rejected",
+        selfieReviewReason: reason,
+        selfieLastCheckedAt: new Date(),
+      },
+    });
+
+    if (before.selfieStatus !== updated.selfieStatus) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: updated.phoneVerified,
+        selfieStatus: updated.selfieStatus ?? null,
+        previous: {
+          phoneVerified: before.phoneVerified,
+          selfieStatus: before.selfieStatus ?? null,
+        },
+        source: "selfie_admin",
+      });
+    }
+
+    return { before, updated };
+  });
+
+  if (!result.before || !result.updated) {
     return res.status(404).json({ error: "not_found" });
   }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: {
-      selfieStatus: "rejected",
-      selfieReviewReason: reason,
-      selfieLastCheckedAt: new Date(),
-    },
-  });
-
-  await writeAudit({
-    actor,
-    action: "selfie.reject",
-    entityType: "user",
-    entityId: userId,
-    before,
-    after: updated,
-    notes: reason,
-    requestId: (req as any).requestId,
-    payloadSummary: { userId, status: "rejected" }
-  });
+    await writeAudit({
+      actor,
+      action: "selfie.reject",
+      entityType: "user",
+      entityId: userId,
+      before: result.before,
+      after: result.updated,
+      notes: reason,
+      requestId: (req as any).requestId,
+      payloadSummary: { userId, status: "rejected" }
+    });
 
   res.json({ ok: true });
 }));

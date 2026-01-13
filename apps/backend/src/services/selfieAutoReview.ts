@@ -1,5 +1,6 @@
 import { prisma } from "../db/prisma";
 import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "./launchRisk";
+import { emitUserVerificationUpdated } from "./domainEvents";
 import { downloadSelfieBytes } from "./selfieStorage.js";
 import { verifySelfie } from "./selfieVerification.js";
 import { maybeHandleAcceptedUser } from "./referralProgram";
@@ -82,13 +83,26 @@ async function processJob(job: ReviewJob): Promise<void> {
         ? "rejected"
         : "needs_manual_review";
 
-  const updated = await prisma.user.updateMany({
-    where: { id: userId, selfieStatus: "pending", selfieUrl: selfieKey },
-    data: {
-      selfieStatus: nextStatus,
-      selfieReviewReason: result.reason,
-      selfieLastCheckedAt: new Date(),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const resultCount = await tx.user.updateMany({
+      where: { id: userId, selfieStatus: "pending", selfieUrl: selfieKey },
+      data: {
+        selfieStatus: nextStatus,
+        selfieReviewReason: result.reason,
+        selfieLastCheckedAt: new Date(),
+      },
+    });
+
+    if (resultCount.count > 0) {
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        selfieStatus: nextStatus,
+        previous: { selfieStatus: "pending" },
+        source: "selfie_auto",
+      });
+    }
+
+    return resultCount;
   });
 
   if (updated.count === 0) {

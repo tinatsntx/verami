@@ -15,8 +15,14 @@ vi.mock("../../src/db/prisma", () => {
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
   };
-  return { prisma: { user, verificationStatus, match } };
+  const domainEvent = {
+    create: vi.fn(),
+  };
+  const prisma = { user, verificationStatus, match, domainEvent, $transaction: vi.fn() };
+  prisma.$transaction.mockImplementation(async (callback: any) => callback(prisma));
+  return { prisma };
 });
 
 vi.mock("../../src/verify", () => {
@@ -53,6 +59,9 @@ describe("matches API", () => {
     prismaMock.match.findMany.mockResolvedValue([]);
     prismaMock.match.findFirst.mockReset();
     prismaMock.match.create.mockReset();
+    prismaMock.match.update.mockReset();
+    prismaMock.domainEvent.create.mockReset();
+    prismaMock.$transaction.mockClear();
     loadSnapshotsMock.mockReset();
   });
 
@@ -175,5 +184,48 @@ describe("matches API", () => {
     expect(combinedConflicts).not.toContain("Schedules do not overlap in the stored data.");
     expect(JSON.stringify(firstMatch)).not.toContain("Shared interests");
     expect(JSON.stringify(firstMatch)).not.toContain("Similar availability");
+  });
+
+  it("emits an outbox event when a new match is created", async () => {
+    const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({ id: "user-1" } as any);
+    prismaMock.user.findUnique.mockResolvedValueOnce({ id: "user-2" } as any);
+    prismaMock.match.findFirst.mockResolvedValue(null as any);
+    prismaMock.match.create.mockResolvedValue({
+      id: "match-1",
+      a: "user-1",
+      b: "user-2",
+      status: "chat_pending",
+      aChatConfirmedAt: null,
+      bChatConfirmedAt: null,
+      chatOpenedAt: null,
+    } as any);
+    prismaMock.match.update.mockResolvedValue({
+      id: "match-1",
+      a: "user-1",
+      b: "user-2",
+      status: "chat_pending",
+      aChatConfirmedAt: new Date(),
+      bChatConfirmedAt: null,
+      chatOpenedAt: null,
+    } as any);
+    prismaMock.domainEvent.create.mockResolvedValue({ id: "event-1" } as any);
+
+    await request(app)
+      .post("/v1/matches/chat/consent")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ email: "user-1@example.com", targetUserId: "user-2" })
+      .expect(200);
+
+    expect(prismaMock.domainEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          type: "match.created",
+          aggregateType: "match",
+          aggregateId: "match-1",
+        }),
+      }),
+    );
   });
 });

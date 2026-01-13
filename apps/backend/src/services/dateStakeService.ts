@@ -1,5 +1,6 @@
 import type { DateStake } from "@prisma/client";
 import { prisma } from "../db/prisma";
+import { emitStakeStatusChanged } from "./domainEvents";
 
 export async function createDateStake(params: {
   matchId: string;
@@ -35,12 +36,30 @@ export async function setDateStakeStatus(
   status: string,
   extra: Partial<DateStake> = {}
 ): Promise<DateStake> {
-  return prisma.dateStake.update({
-    where: { id },
-    data: {
-      status,
-      ...extra
+  return prisma.$transaction(async (tx) => {
+    const previous = await tx.dateStake.findUnique({
+      where: { id },
+      select: { status: true, matchId: true },
+    });
+
+    const updated = await tx.dateStake.update({
+      where: { id },
+      data: {
+        status,
+        ...extra,
+      },
+    });
+
+    if (previous && previous.status !== updated.status) {
+      await emitStakeStatusChanged(tx, {
+        stakeId: updated.id,
+        matchId: updated.matchId,
+        status: updated.status,
+        previousStatus: previous.status,
+      });
     }
+
+    return updated;
   });
 }
 

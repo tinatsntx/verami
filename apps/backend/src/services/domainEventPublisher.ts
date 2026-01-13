@@ -1,0 +1,214 @@
+import type { DomainEvent, PrismaClient } from "@prisma/client";
+
+import { prisma } from "../db/prisma";
+
+const LOCK_KEY = BigInt("7429180351");
+const DEFAULT_INTERVAL_MS = 5000;
+const DEFAULT_BATCH_SIZE = 50;
+const DEFAULT_MAX_ATTEMPTS = 5;
+const MAX_ERROR_LENGTH = 500;
+
+type PublishEventFn = (event: DomainEvent) => Promise<void>;
+
+type PublishBatchOptions = {
+  db?: PrismaClient;
+  publish?: PublishEventFn;
+  now?: Date;
+  batchSize?: number;
+  maxAttempts?: number;
+  useAdvisoryLock?: boolean;
+};
+
+type PublishBatchResult = {
+  locked: boolean;
+  unpublishedCount: number;
+  fetchedCount: number;
+  processedCount: number;
+  publishedCount: number;
+  failedCount: number;
+  skippedCount: number;
+};
+
+function parseNumberEnv(name: string, fallback: number, min = 1, max = Number.MAX_SAFE_INTEGER): number {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.min(Math.max(raw, min), max);
+}
+
+function backoffMs(attempts: number): number {
+  if (attempts <= 0) return 0;
+  const base = 1000;
+  const delay = base * Math.pow(2, Math.max(0, attempts - 1));
+  return Math.min(delay, 60_000);
+}
+
+function eligibleForRetry(event: Pick<DomainEvent, "attempts" | "lastAttemptAt">, now: Date): boolean {
+  if (!event.lastAttemptAt) return true;
+  const elapsed = now.getTime() - event.lastAttemptAt.getTime();
+  return elapsed >= backoffMs(event.attempts);
+}
+
+function formatError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.length <= MAX_ERROR_LENGTH) {
+    return message;
+  }
+  return message.slice(0, MAX_ERROR_LENGTH);
+}
+
+async function tryAcquireLock(db: PrismaClient): Promise<boolean> {
+  const rows = await db.$queryRaw<{ locked: boolean }[]>`
+    SELECT pg_try_advisory_lock(${LOCK_KEY}) AS locked
+  `;
+  return rows?.[0]?.locked === true;
+}
+
+async function releaseLock(db: PrismaClient): Promise<void> {
+  await db.$queryRaw`SELECT pg_advisory_unlock(${LOCK_KEY})`;
+}
+
+async function defaultPublish(event: DomainEvent): Promise<void> {
+  console.info(
+    JSON.stringify({
+      event: "domain_event.published",
+      id: event.id,
+      type: event.type,
+      aggregateType: event.aggregateType,
+      aggregateId: event.aggregateId,
+    }),
+  );
+}
+
+export async function publishBatch(options: PublishBatchOptions = {}): Promise<PublishBatchResult> {
+  const db = options.db ?? prisma;
+  const publish = options.publish ?? defaultPublish;
+  const now = options.now ?? new Date();
+  const batchSize = options.batchSize ?? parseNumberEnv("EVENTS_PUBLISHER_BATCH_SIZE", DEFAULT_BATCH_SIZE, 1, 500);
+  const maxAttempts = options.maxAttempts ?? parseNumberEnv("MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, 1, 20);
+
+  const result: PublishBatchResult = {
+    locked: true,
+    unpublishedCount: 0,
+    fetchedCount: 0,
+    processedCount: 0,
+    publishedCount: 0,
+    failedCount: 0,
+    skippedCount: 0,
+  };
+
+  if (options.useAdvisoryLock !== false) {
+    const locked = await tryAcquireLock(db);
+    if (!locked) {
+      result.locked = false;
+      console.info(JSON.stringify({ event: "domain_events.publisher.lock_skipped" }));
+      return result;
+    }
+  }
+
+  try {
+    result.unpublishedCount = await db.domainEvent.count({ where: { publishedAt: null } });
+    if (result.unpublishedCount === 0) {
+      return result;
+    }
+
+    const candidates = await db.domainEvent.findMany({
+      where: {
+        publishedAt: null,
+        attempts: { lt: maxAttempts },
+      },
+      orderBy: { createdAt: "asc" },
+      take: batchSize * 3,
+    });
+
+    const eligible = candidates.filter((event) => eligibleForRetry(event, now)).slice(0, batchSize);
+    result.fetchedCount = eligible.length;
+    if (eligible.length === 0) {
+      result.skippedCount = candidates.length;
+      return result;
+    }
+
+    const ids = eligible.map((event) => event.id);
+    await db.domainEvent.updateMany({
+      where: { id: { in: ids } },
+      data: {
+        attempts: { increment: 1 },
+        lastAttemptAt: now,
+      },
+    });
+
+    for (const event of eligible) {
+      try {
+        await publish(event);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { publishedAt: now, lastError: null },
+        });
+        result.publishedCount += 1;
+      } catch (error) {
+        const errorMessage = formatError(error);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { lastError: errorMessage },
+        });
+        result.failedCount += 1;
+        console.warn(
+          JSON.stringify({
+            event: "domain_events.publisher.failed",
+            id: event.id,
+            type: event.type,
+            aggregateType: event.aggregateType,
+            aggregateId: event.aggregateId,
+            attempts: event.attempts + 1,
+            error: errorMessage,
+          }),
+        );
+      }
+      result.processedCount += 1;
+    }
+
+    console.info(
+      JSON.stringify({
+        event: "domain_events.publisher.batch",
+        unpublishedCount: result.unpublishedCount,
+        fetchedCount: result.fetchedCount,
+        processedCount: result.processedCount,
+        publishedCount: result.publishedCount,
+        failedCount: result.failedCount,
+        skippedCount: result.skippedCount,
+      }),
+    );
+
+    return result;
+  } finally {
+    if (options.useAdvisoryLock !== false) {
+      await releaseLock(db);
+    }
+  }
+}
+
+export function startDomainEventPublisher(): void {
+  if (process.env.EVENTS_PUBLISHER_ENABLED !== "1") {
+    console.info(JSON.stringify({ event: "domain_events.publisher.disabled" }));
+    return;
+  }
+
+  const intervalMs = parseNumberEnv("EVENTS_PUBLISHER_INTERVAL_MS", DEFAULT_INTERVAL_MS, 1000, 300_000);
+  let inFlight = false;
+
+  const tick = async () => {
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      await publishBatch();
+    } catch (error) {
+      console.error("[domain-events] publisher tick failed", error);
+    } finally {
+      inFlight = false;
+    }
+  };
+
+  void tick();
+  setInterval(tick, intervalMs);
+}
