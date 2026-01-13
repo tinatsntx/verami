@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { AppError, asyncHandler } from "../middleware/errors";
+import { optionalAuthMiddleware } from "../middleware/auth";
 import { validateBody, validateQuery } from "../middleware/validate";
 import {
   verificationStartSchema,
@@ -14,6 +15,7 @@ import {
 } from "../schemas/verification";
 import { prisma } from "../db/prisma";
 import { verificationProvider, type StoredStatus } from "../verify";
+import { buildVerificationLevel } from "../services/verificationLevel";
 import {
   startPhoneVerification,
   checkPhoneVerification,
@@ -22,6 +24,8 @@ import {
 } from "../services/phoneVerificationService";
 
 export const router = Router();
+
+router.use(optionalAuthMiddleware());
 
 const shouldDebug = (req: { get?: (header: string) => string | undefined }): boolean =>
   req.get?.("x-debug-phone") === "1";
@@ -82,31 +86,66 @@ router.post("/document/start", validateBody(verificationStartSchema), asyncHandl
   res.json({ ok: true, result: providerStatus });
 }));
 
-router.get("/status", validateQuery(verificationStatusQuerySchema), asyncHandler(async (req, res) => {
-  const { email } = req.query as { email: string };
-  const normalizedEmail = email.toLowerCase();
+router.get("/status", asyncHandler(async (req, res) => {
+  const rawEmail = typeof req.query.email === "string" ? req.query.email : null;
 
-  const user = await ensureVerificationConsent(normalizedEmail);
+  if (rawEmail) {
+    const validation = verificationStatusQuerySchema.safeParse({ email: rawEmail });
+    if (!validation.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Invalid request", {
+        fields: { email: ["Enter a valid email address."] },
+      });
+    }
+
+    const normalizedEmail = validation.data.email.toLowerCase();
+    const user = await ensureVerificationConsent(normalizedEmail);
+    if (!user) {
+      return res.json({ ok: true, status: null });
+    }
+
+    if (!user.profile?.consentVerification) {
+      throw new AppError(403, "FORBIDDEN", "Verification consent required", {
+        reason: "verification_consent_required",
+      });
+    }
+
+    const providerStatus =
+      typeof verificationProvider.getStatus === "function"
+        ? await verificationProvider.getStatus(normalizedEmail)
+        : null;
+
+    if (providerStatus) {
+      await persistStatus(user.id, providerStatus);
+    }
+
+    return res.json({ ok: true, status: providerStatus ?? null });
+  }
+
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { phoneVerified: true, selfieStatus: true },
+  });
   if (!user) {
-    return res.json({ ok: true, status: null });
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
 
-  if (!user.profile?.consentVerification) {
-    throw new AppError(403, "FORBIDDEN", "Verification consent required", {
-      reason: "verification_consent_required",
-    });
-  }
+  const verificationStatus = await prisma.verificationStatus.findUnique({
+    where: { userId },
+    select: { status: true },
+  });
 
-  const providerStatus =
-    typeof verificationProvider.getStatus === "function"
-      ? await verificationProvider.getStatus(normalizedEmail)
-      : null;
+  const summary = buildVerificationLevel({
+    phoneVerified: user.phoneVerified,
+    selfieStatus: user.selfieStatus,
+    documentStatus: verificationStatus?.status ?? null,
+  });
 
-  if (providerStatus) {
-    await persistStatus(user.id, providerStatus);
-  }
-
-  res.json({ ok: true, status: providerStatus ?? null });
+  res.json({ ok: true, ...summary });
 }));
 
 router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHandler(async (req, res) => {

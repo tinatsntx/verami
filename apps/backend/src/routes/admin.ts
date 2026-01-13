@@ -16,6 +16,7 @@ import { getRegionLaunchConfig } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
+import { buildVerificationLevel } from "../services/verificationLevel";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -608,10 +609,28 @@ router.get("/users", async (req, res) => {
       selfieUploadedAt: true,
       planStatus: true,
       createdAt: true,
+      verificationStatus: {
+        select: {
+          status: true,
+        },
+      },
     },
   });
 
-  res.json({ items: users });
+  const items = users.map((user) => {
+    const { verificationStatus, ...rest } = user;
+    const summary = buildVerificationLevel({
+      phoneVerified: user.phoneVerified,
+      selfieStatus: user.selfieStatus,
+      documentStatus: verificationStatus?.status ?? null,
+    });
+    return {
+      ...rest,
+      verificationLevel: summary.verificationLevel,
+    };
+  });
+
+  res.json({ items });
 });
 
 router.post(

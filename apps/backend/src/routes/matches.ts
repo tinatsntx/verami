@@ -5,6 +5,7 @@ import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
+import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
@@ -190,6 +191,13 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
         })
       : [];
 
+    const candidateStatuses = candidateIds.length
+      ? await prisma.user.findMany({
+          where: { id: { in: candidateIds } },
+          select: { id: true, selfieStatus: true },
+        })
+      : [];
+
     const matchMap = new Map<string, typeof matches[number]>();
     for (const match of matches) {
       if (!match.a || !match.b) continue;
@@ -198,6 +206,11 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       } else if (match.b === seeker.id && match.a) {
         matchMap.set(match.a, match);
       }
+    }
+
+    const candidatePhotoVerified = new Map<string, boolean>();
+    for (const candidate of candidateStatuses) {
+      candidatePhotoVerified.set(candidate.id, candidate.selfieStatus === "approved");
     }
 
     const items = limitedSnapshots.map((snapshot) => {
@@ -228,6 +241,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
         safeProfileSummary: {
           displayName: snapshot.name,
           city: snapshot.city ?? undefined,
+          photoVerified: candidatePhotoVerified.get(snapshot.id) ?? false,
         },
         explanations: {},
         chat,
@@ -316,7 +330,7 @@ router.post("/intro/draft", async (req, res) => {
   }
 });
 
-router.post("/chat/consent", requireHighTrust(), validate(chatConsentSchema), async (req, res) => {
+router.post("/chat/consent", requireHighTrust(), requireBasicIdentity(), validate(chatConsentSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -432,7 +446,7 @@ router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (
   }
 });
 
-router.post("/chat/messages", requireHighTrust(), validate(chatMessageSendSchema), async (req, res) => {
+router.post("/chat/messages", requireHighTrust(), requireBasicIdentity(), validate(chatMessageSendSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 

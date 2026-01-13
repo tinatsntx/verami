@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { HttpError, getJSON } from "../../api/http";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
+import { getVerificationLevelStatus, type VerificationLevelStatus } from "../../api/verification";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { Toast } from "../../components/Toast";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
@@ -64,6 +65,7 @@ export function ResultsPage() {
   const [feedbackStatus, setFeedbackStatus] = useState<Record<string, FeedbackStatus>>({});
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
   const hasPersonaInsights = useMemo(
@@ -113,6 +115,24 @@ export function ResultsPage() {
     if (!email) return;
     fetchMatches();
   }, [email, fetchMatches]);
+
+  useEffect(() => {
+    if (!email) return;
+    let cancelled = false;
+    getVerificationLevelStatus()
+      .then((status) => {
+        if (!cancelled) {
+          setVerificationStatus(status);
+        }
+      })
+      .catch((err) => {
+        console.error("verification status fetch failed", err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [email]);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,15 +195,25 @@ export function ResultsPage() {
     );
   }
 
+  const accountActive = (verificationStatus?.verificationLevel ?? 0) >= 1;
+
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
-        <p className="text-sm text-slate-600">
-          {hasPersonaInsights
-            ? "Hybrid recommendations weaving in the Village Matchmaker's perspective."
-            : "Deterministic recommendations based on the preferences you shared."}
-        </p>
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+          <p className="text-sm text-slate-600">
+            {hasPersonaInsights
+              ? "Hybrid recommendations weaving in the Village Matchmaker's perspective."
+              : "Deterministic recommendations based on the preferences you shared."}
+          </p>
+        </div>
+        {accountActive ? (
+          <span className="inline-flex items-center gap-2 self-start rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+            Account Active
+          </span>
+        ) : null}
       </header>
 
       {showWelcomeToast ? (
@@ -220,7 +250,7 @@ export function ResultsPage() {
 
             return (
               <div key={item.id} className="space-y-3">
-                <MatchCard item={item} viewerEmail={email} />
+                <MatchCard item={item} viewerEmail={email} viewerVerificationLevel={verificationStatus?.verificationLevel} />
                 {hasPersonaDetails ? (
                   <div className="space-y-3">
                     <MatchExplainCard

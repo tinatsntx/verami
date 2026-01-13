@@ -13,6 +13,7 @@ import { submitSafetySignalFeedback } from "../api/safety";
 
 export type MatchCardProps = {
   viewerEmail: string;
+  viewerVerificationLevel?: number;
   item: {
     id: string;
     score: number;
@@ -21,6 +22,7 @@ export type MatchCardProps = {
     safeProfileSummary: {
       displayName?: string;
       city?: string;
+      photoVerified?: boolean;
     };
     explanations?: {
       personaNarrative?: string;
@@ -44,7 +46,7 @@ function formatTimestamp(value: string) {
   });
 }
 
-export function MatchCard({ item, viewerEmail }: MatchCardProps) {
+export function MatchCard({ item, viewerEmail, viewerVerificationLevel }: MatchCardProps) {
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<MatchChatState | null>(item.chat ?? null);
   const [chatBusy, setChatBusy] = useState(false);
@@ -230,6 +232,27 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
 
   const name = item.safeProfileSummary.displayName ?? "Potential match";
   const city = item.safeProfileSummary.city;
+  const viewerVerificationKnown = typeof viewerVerificationLevel === "number";
+  const viewerPhotoVerified = viewerVerificationKnown && viewerVerificationLevel >= 2;
+  const matchPhotoVerified = item.safeProfileSummary.photoVerified === true;
+  const requiresPhotoVerification = viewerVerificationKnown && viewerVerificationLevel < 2;
+  const trustBanner = requiresPhotoVerification
+    ? {
+        tone: "warning",
+        message: "Complete photo verification to unlock chat.",
+        actionLabel: "Verify now",
+        actionHref: "/intake/media",
+      }
+    : viewerPhotoVerified && matchPhotoVerified
+      ? {
+          tone: "success",
+          message: "Both users are photo-verified.",
+        }
+      : null;
+  const trustBannerClassName =
+    trustBanner?.tone === "warning"
+      ? "border-amber-200 bg-amber-50 text-amber-700"
+      : "border-emerald-200 bg-emerald-50 text-emerald-700";
   const lastOtherMessage = useMemo(
     () => [...messages].reverse().find((message) => !message.isYou) ?? null,
     [messages],
@@ -237,6 +260,8 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
 
   const canConfirm = !chat || !chat.youConfirmed;
   const canCancel = chat?.youConfirmed && !chat.canChat;
+  const chatActionsDisabled = chatBusy || requiresPhotoVerification;
+  const messageInputDisabled = sendBusy || requiresPhotoVerification;
 
   return (
     <article
@@ -245,7 +270,14 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
     >
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-semibold text-slate-900">{name}</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-semibold text-slate-900">{name}</h3>
+            {matchPhotoVerified ? (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                Photo Verified
+              </span>
+            ) : null}
+          </div>
           {city && <p className="text-sm text-slate-600">Based in {city}</p>}
         </div>
         <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">{Math.round(item.score)}</span>
@@ -282,7 +314,14 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h4 className="text-sm font-semibold text-slate-800">Chat readiness</h4>
+            <div className="flex flex-wrap items-center gap-2">
+              <h4 className="text-sm font-semibold text-slate-800">Chat readiness</h4>
+              {matchPhotoVerified ? (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  Photo Verified
+                </span>
+              ) : null}
+            </div>
             <p className="text-sm text-slate-600">{chatStatus}</p>
           </div>
           {chat?.lastMessage ? (
@@ -291,6 +330,22 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
             </span>
           ) : null}
         </div>
+
+        {trustBanner ? (
+          <div className={`rounded-md border px-3 py-2 text-xs font-medium ${trustBannerClassName}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>{trustBanner.message}</span>
+              {trustBanner.actionHref ? (
+                <a
+                  className="font-semibold underline underline-offset-2"
+                  href={trustBanner.actionHref}
+                >
+                  {trustBanner.actionLabel}
+                </a>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         {chatError ? (
           <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -304,7 +359,7 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
               type="button"
               className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
               onClick={() => updateConsent(true)}
-              disabled={chatBusy}
+              disabled={chatActionsDisabled}
             >
               {chatBusy ? "Saving..." : "Confirm chat"}
             </button>
@@ -315,7 +370,7 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
               type="button"
               className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
               onClick={() => updateConsent(false)}
-              disabled={chatBusy}
+              disabled={chatActionsDisabled}
             >
               {chatBusy ? "Updating..." : "Cancel request"}
             </button>
@@ -376,13 +431,13 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
                     void handleSend();
                   }
                 }}
-                disabled={sendBusy}
+                disabled={messageInputDisabled}
               />
               <button
                 type="button"
                 className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
                 onClick={() => void handleSend()}
-                disabled={sendBusy || !messageInput.trim()}
+                disabled={messageInputDisabled || !messageInput.trim()}
               >
                 {sendBusy ? "Sending..." : "Send"}
               </button>
@@ -460,7 +515,7 @@ export function MatchCard({ item, viewerEmail }: MatchCardProps) {
             type="button"
             className="w-full rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-60"
             onClick={() => updateConsent(true)}
-            disabled={chatBusy}
+            disabled={chatActionsDisabled}
           >
             {chatBusy ? "Saving..." : "Signal I am ready to chat"}
           </button>
