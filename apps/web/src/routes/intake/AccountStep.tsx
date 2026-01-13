@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Toast } from "../../components/Toast";
@@ -8,14 +8,14 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
-import { HttpError } from "../../api/http";
+import { HttpError, IS_LEGACY_INTAKE } from "../../api/http";
 import {
   logRequestId,
   normalizeFieldErrors,
   readErrorEnvelope,
   resolveRequestId,
 } from "../../api/errorEnvelope";
-import { checkPhoneVerification, startPhoneVerification } from "../../api/identity";
+import { checkPhoneVerification, fetchIdentityStatus, fetchPhoneVerificationStatus, startPhoneVerification } from "../../api/identity";
 import { intakeSteps } from "../../config/intakeSteps";
 
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
@@ -111,6 +111,7 @@ export function AccountStep() {
   const [phoneCode, setPhoneCode] = useState("");
   const [useDifferentEmail, setUseDifferentEmail] = useState(false);
   const [phoneVerifiedOverrideAt, setPhoneVerifiedOverrideAt] = useState<string | null>(null);
+  const phoneStatusKeyRef = useRef<string | null>(null);
 
   const currentIndex = intakeSteps.findIndex((step) => step.id === "account");
   const next = intakeSteps[currentIndex + 1];
@@ -236,6 +237,84 @@ export function AccountStep() {
       setPhoneCode("");
     }
   }, [phoneVerified]);
+
+  useEffect(() => {
+    if (phoneVerified || !emailVerified) {
+      return;
+    }
+    const normalizedEmail = emailValue.trim().toLowerCase();
+    if (!normalizedEmail) {
+      return;
+    }
+    const mode = sessionStatus === "authenticated" ? "identity" : IS_LEGACY_INTAKE ? "legacy" : "none";
+    if (mode === "none") {
+      return;
+    }
+    const userId = mode === "identity" ? session?.user?.id ?? null : null;
+    if (mode === "identity" && !userId) {
+      return;
+    }
+    const key = userId ? `${normalizedEmail}:${mode}:${userId}` : `${normalizedEmail}:${mode}`;
+    if (phoneStatusKeyRef.current === key) {
+      return;
+    }
+    phoneStatusKeyRef.current = key;
+
+    let active = true;
+    const loadStatus = async () => {
+      try {
+        if (mode === "identity" && userId) {
+          const status = await fetchIdentityStatus(userId);
+          if (!active) {
+            return;
+          }
+          if (status?.phoneVerified) {
+            setPhoneVerifiedOverrideAt(status.phoneVerifiedAt ?? new Date().toISOString());
+          }
+          return;
+        }
+
+        const status = await fetchPhoneVerificationStatus(normalizedEmail);
+        if (!active || !status) {
+          return;
+        }
+        const statusPhone = typeof status.phone === "string" ? status.phone.trim() : "";
+        const hasStatusPhone = statusPhone.length > 0;
+        const verifiedAt = status.verifiedAt ?? null;
+        const isVerified = status.status === "approved" || Boolean(verifiedAt);
+        if (!isVerified) {
+          return;
+        }
+
+        if (hasStatusPhone && !phoneValue) {
+          updateDraft("account", { phone: statusPhone });
+          const inferred = detectCountryFromPhone(statusPhone);
+          if (inferred) {
+            setPhoneCountry(inferred);
+          }
+        }
+
+        if (hasStatusPhone && (!phoneValue || phoneValue === statusPhone)) {
+          setPhoneVerifiedOverrideAt(verifiedAt ?? new Date().toISOString());
+        }
+      } catch (error) {
+      }
+    };
+
+    void loadStatus();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    emailValue,
+    emailVerified,
+    phoneVerified,
+    phoneValue,
+    session?.user?.id,
+    sessionStatus,
+    updateDraft,
+  ]);
 
   useEffect(() => {
     if (!emailCooldownExpiresAt) {

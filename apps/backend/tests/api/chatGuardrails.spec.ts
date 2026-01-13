@@ -55,6 +55,7 @@ describe("chat guardrails", () => {
     prismaMock.moderationSignal.create.mockResolvedValue({ id: "signal-1" } as any);
     prismaMock.domainEvent.create.mockReset();
     prismaMock.$transaction.mockClear();
+    prismaMock.moderationSignal.create.mockResolvedValue({ id: "signal-1" } as any);
   });
 
   it("returns needs_edit when early message contains book a call", async () => {

@@ -24,6 +24,7 @@ import { router as geo } from "./routes/geo";
 import { router as launch } from "./routes/launch";
 import { router as matches } from "./routes/matches";
 import { router as verification } from "./routes/verification";
+import { router as credentials, publicRouter as credentialsPublic } from "./routes/credentials";
 import { router as stakes } from "./routes/stakes";
 import { router as feedback } from "./routes/feedback";
 import { router as stripe } from "./routes/stripe";
@@ -114,6 +115,8 @@ export function createApp(): Express {
   app.use("/v1/reports", authGuard, trackActivity, launchGate, requireMembership(), reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, requireMembership(), safetySignals);
   app.use("/v1/verification", verification);
+  app.use("/v1/credentials", credentialsPublic);
+  app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1", feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);

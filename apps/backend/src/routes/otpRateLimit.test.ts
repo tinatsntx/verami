@@ -5,6 +5,7 @@ import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { describeDb } from "../testUtils/describeDb";
 import { resetOtpGuards } from "../services/otpService";
+import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 process.env.JWT_SECRET = "test-jwt-secret";
