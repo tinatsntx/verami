@@ -2,6 +2,7 @@ import { inferTraits } from '@duet/trait-engine';
 import { pickNextQuestion, defaultTopN, calibrationConfidence, type Traits } from '@duet/conversational-profiler';
 import { rerankWithFairness, defaultGroupKey, globalExposureStore, type FairnessMetrics } from '@duet/reciprocal-matcher';
 import { scoreRisk, type Risk } from '@duet/anti-abuse';
+import { createPipelineLogger, type PipelineContext } from './pipelineDiagnostics';
 
 type Candidate = {
   id: string;
@@ -176,15 +177,34 @@ export interface RunProfilerOptions {
     exposureCap?: number;
     penaltyPerExposure?: number;
   };
+  diagnostics?: PipelineContext;
 }
 
 export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions): TurnOutput {
+  const diagnostics = options?.diagnostics ? createPipelineLogger(options.diagnostics) : null;
+
   const useLLM = process.env.TRAIT_ENGINE_USE_LLM === '1';
   const sensitiveConsent = Boolean(input.meta?.sensitiveConsent);
-  const inference = inferTraits(
-    input.evidence,
-    { useLLM, sensitiveConsent } as Parameters<typeof inferTraits>[1]
-  ) as ReturnType<typeof inferTraits> & TraitInferenceMeta;
+  diagnostics?.emit({ svc: 'trait', stage: 'load', payload: input.evidence });
+  const inference = diagnostics
+    ? (diagnostics.measure(
+        { svc: 'trait', stage: 'derive', payload: input.evidence },
+        () =>
+          inferTraits(
+            input.evidence,
+            { useLLM, sensitiveConsent } as Parameters<typeof inferTraits>[1]
+          )
+      ) as ReturnType<typeof inferTraits> & TraitInferenceMeta)
+    : (inferTraits(
+        input.evidence,
+        { useLLM, sensitiveConsent } as Parameters<typeof inferTraits>[1]
+      ) as ReturnType<typeof inferTraits> & TraitInferenceMeta);
+  diagnostics?.emit({ svc: 'trait', stage: 'write', payload: inference.traits });
+  diagnostics?.emit({
+    svc: 'trait',
+    stage: 'publish',
+    payload: { traits: inference.traits, insights: inference.insights, summary: inference.summary ?? null }
+  });
   const userTraits = inference.traits as Traits;
 
   const riskEnabled = (process.env.RISK_ENABLE ?? '1') !== '0';
@@ -196,8 +216,19 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   if (riskActions.has('shadowban')) {
     candidatePool = [];
   }
+  diagnostics?.emit({
+    svc: 'matcher',
+    stage: 'fetch_candidates',
+    qDepth: candidatePool.length,
+    payload: candidatePool
+  });
   const asked = Array.isArray(input.askedQuestions) ? input.askedQuestions : [];
-  const ranked = topN(userTraits, candidatePool, input.K);
+  const ranked = diagnostics
+    ? (diagnostics.measure(
+        { svc: 'matcher', stage: 'score', qDepth: candidatePool.length, payload: userTraits },
+        () => topN(userTraits, candidatePool, input.K)
+      ) as RankedEntry[])
+    : topN(userTraits, candidatePool, input.K);
   const prelim = ranked.map((entry) => ({
     id: entry.id,
     relevance: Number(entry.score?.reciprocal ?? 0)
@@ -216,18 +247,42 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   };
 
   if (fairnessEnabled) {
-    fairnessResult = rerankWithFairness(
-      prelim,
-      candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
-      input.K,
-      globalExposureStore,
-      {
-        gamma: fairnessParams.gamma,
-        exposureCap: fairnessParams.exposureCap,
-        penaltyPerExposure: fairnessParams.penaltyPerExposure,
-        groupKey: defaultGroupKey
-      }
-    );
+    fairnessResult = diagnostics
+      ? (diagnostics.measure(
+          { svc: 'matcher', stage: 'filter', qDepth: candidatePool.length, payload: prelim },
+          () =>
+            rerankWithFairness(
+              prelim,
+              candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
+              input.K,
+              globalExposureStore,
+              {
+                gamma: fairnessParams.gamma,
+                exposureCap: fairnessParams.exposureCap,
+                penaltyPerExposure: fairnessParams.penaltyPerExposure,
+                groupKey: defaultGroupKey
+              }
+            )
+        ) as { ranked: typeof prelim; metrics: FairnessMetrics })
+      : rerankWithFairness(
+          prelim,
+          candidatePool as unknown as Array<{ id: string; metadata: Record<string, unknown> }>,
+          input.K,
+          globalExposureStore,
+          {
+            gamma: fairnessParams.gamma,
+            exposureCap: fairnessParams.exposureCap,
+            penaltyPerExposure: fairnessParams.penaltyPerExposure,
+            groupKey: defaultGroupKey
+          }
+        );
+  } else {
+    diagnostics?.emit({
+      svc: 'matcher',
+      stage: 'filter',
+      qDepth: candidatePool.length,
+      payload: prelim
+    });
   }
 
   const rankedById = new Map(ranked.map((entry) => [entry.id, entry]));
@@ -236,6 +291,12 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
     .filter((entry): entry is RankedEntry => Boolean(entry));
   const rankedFair = reordered.length ? reordered : ranked;
   const topScore = rankedFair[0]?.score?.reciprocal ?? 0;
+  diagnostics?.emit({
+    svc: 'matcher',
+    stage: 'topk',
+    qDepth: Math.min(input.K, rankedFair.length),
+    payload: rankedFair.slice(0, input.K)
+  });
 
   const stateForEig: Parameters<typeof pickNextQuestion>[0] = {
     askedQuestions: asked,
@@ -290,6 +351,12 @@ export function runProfilerTurn(input: TurnInput, options?: RunProfilerOptions):
   });
 
   const nextQuestionId = !flowClosed && !eig.stop ? eig.id : null;
+  diagnostics?.emit({
+    svc: 'matcher',
+    stage: 'notify_ready',
+    qDepth: slates.length,
+    payload: { slates, nextQuestionId, flowClosed }
+  });
 
   return {
     traits: userTraits,
