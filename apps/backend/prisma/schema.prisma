@@ -658,6 +658,24 @@ model AdminAudit {
   @@map("admin_audit")
 }
 
+model DomainEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  type          String
+  aggregateType String   @map("aggregate_type")
+  aggregateId   String   @map("aggregate_id")
+  payload       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+  publishedAt   DateTime? @map("published_at")
+  attempts      Int      @default(0)
+  lastError     String?  @map("last_error")
+  lastAttemptAt DateTime? @map("last_attempt_at")
+
+  @@index([publishedAt, createdAt], map: "domain_events_publish_created_idx")
+  @@index([type, createdAt], map: "domain_events_type_created_idx")
+  @@index([aggregateType, aggregateId], map: "domain_events_aggregate_idx")
+  @@map("domain_events")
+}
+
 model RegionLaunchConfig {
   regionKey           String          @id @map("region_key")
   name                String

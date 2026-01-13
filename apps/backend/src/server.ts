@@ -6,6 +6,7 @@ import { router as photos } from "./routes/photos";
 import { router as calendar } from "./routes/calendar";
 import { mountEmailRoutes } from "./server/authEmail";
 import { getRegionLaunchConfig } from "./services/launchConfig";
+import { startDomainEventPublisher } from "./services/domainEventPublisher";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
 
@@ -73,4 +74,8 @@ const scheduleReferralEvaluation = () => {
 };
 
 scheduleReferralEvaluation();
+
+if (process.env.NODE_ENV !== "test") {
+  startDomainEventPublisher();
+}
 
