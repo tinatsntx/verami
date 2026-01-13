@@ -4,14 +4,18 @@ import { z } from "zod";
 import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
+import { getMatchRankingExperimentKey } from "../config/flags";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
+import { getRankerForVariant, type RankerContext } from "../match/rankers";
+import type { MatchContext } from "../match/matchingEngine";
 import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
+import { recordExperimentExposure, recordExperimentOutcome, resolveExperimentContext } from "../services/experimentService";
 import {
   applySolicitationStrike,
   applyVisibilityThrottle,
@@ -50,6 +54,82 @@ const chatMessageSendSchema = z
 
 function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+type MatchContextSource = {
+  preferences?: {
+    ageMin?: number | null;
+    ageMax?: number | null;
+    maxDistanceKm?: number | null;
+    dealbreakers?: unknown;
+  } | null;
+  valuesMap?: { map?: unknown } | null;
+};
+
+function safeStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const filtered = value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  return filtered.length ? filtered : undefined;
+}
+
+function parseCoordinates(value: unknown): MatchContext["location"] | null {
+  if (!value) return null;
+  if (Array.isArray(value) && value.length >= 2) {
+    const latitude = Number(value[0]);
+    const longitude = Number(value[1]);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const latitude = Number(record.latitude);
+    const longitude = Number(record.longitude);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      return { latitude, longitude };
+    }
+  }
+  return null;
+}
+
+function safeLifestyle(value: unknown): MatchContext["lifestyle"] {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  return {
+    smoking: typeof record.smoking === "string" ? (record.smoking as any) : null,
+    drinking: typeof record.drinking === "string" ? (record.drinking as any) : null,
+    wantsKids:
+      typeof record.wantsKids === "string"
+        ? (record.wantsKids as any)
+        : typeof record.wants_kids === "string"
+        ? (record.wants_kids as any)
+        : null,
+  };
+}
+
+function buildMatchContext(source: MatchContextSource): MatchContext {
+  const map = (source.valuesMap?.map ?? {}) as Record<string, unknown>;
+  const ageMin = source.preferences?.ageMin;
+  const ageMax = source.preferences?.ageMax;
+  const ageRange =
+    typeof ageMin === "number" || typeof ageMax === "number"
+      ? { min: typeof ageMin === "number" ? ageMin : undefined, max: typeof ageMax === "number" ? ageMax : undefined }
+      : undefined;
+  const dealbreakers = safeStringArray(map.dealbreakers) ?? safeStringArray(source.preferences?.dealbreakers);
+
+  return {
+    ageRange,
+    maxDistanceKm: typeof source.preferences?.maxDistanceKm === "number" ? source.preferences.maxDistanceKm : undefined,
+    interests: safeStringArray(map.interests),
+    values: safeStringArray(map.values),
+    availability: safeStringArray(map.availability),
+    lifestyle: safeLifestyle(map.lifestyle),
+    dealbreakers,
+    location: parseCoordinates(map.coordinates ?? map.location) ?? undefined,
+  };
 }
 
 function scoreSnapshot(snapshot: any, cand: Candidate) {
@@ -166,8 +246,23 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     }
 
     const snapshots = await loadCandidateSnapshots(limit ?? 20);
-    const limitedSnapshots = snapshots.slice(0, limit ?? 20);
-    const candidateIds = limitedSnapshots.map((snapshot) => snapshot.id);
+    const matchContext = buildMatchContext(seeker);
+    const requestId = (req as any).requestId ?? null;
+    const experimentKey = getMatchRankingExperimentKey();
+    const experiment = await resolveExperimentContext({ userId: seeker.id, key: experimentKey, requestId });
+    const ranker = getRankerForVariant(experiment.variant);
+    const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
+    const ranked = await ranker.rank(snapshots, rankerContext, limit ?? 20);
+    const rankedItems = ranked.items;
+    const candidateIds = rankedItems.map((entry) => entry.candidate.id);
+
+    await recordExperimentExposure({
+      experimentId: experiment.experimentId,
+      userId: seeker.id,
+      variant: experiment.variant,
+      surface: "match_slate",
+      requestId,
+    });
 
     const matches = candidateIds.length
       ? await prisma.match.findMany({
@@ -213,7 +308,8 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       candidatePhotoVerified.set(candidate.id, candidate.selfieStatus === "approved");
     }
 
-    const items = limitedSnapshots.map((snapshot) => {
+    const items = rankedItems.map((entry) => {
+      const snapshot = entry.candidate;
       const match = matchMap.get(snapshot.id);
       let chat: Record<string, unknown> | null = null;
       if (match) {
@@ -233,11 +329,9 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
 
       return {
         id: snapshot.id,
-        score: 75,
-        reasons: [
-          `${snapshot.name} shows promising alignment on long-term partnership priorities.`,
-        ],
-        conflicts: ["No major conflicts identified from stored fields."],
+        score: entry.score,
+        reasons: entry.reasons,
+        conflicts: entry.conflicts,
         safeProfileSummary: {
           displayName: snapshot.name,
           city: snapshot.city ?? undefined,
@@ -356,6 +450,7 @@ router.post("/chat/consent", requireHighTrust(), requireBasicIdentity(), validat
     const viewerIsA = match.a === viewer.id;
     const now = new Date();
     const confirm = payload.confirm ?? true;
+    const openedNow = confirm && !match.chatOpenedAt && Boolean(viewerIsA ? match.bChatConfirmedAt : match.aChatConfirmedAt);
 
     const updateData: Record<string, unknown> = {
       status: "chat_pending",
@@ -382,6 +477,20 @@ router.post("/chat/consent", requireHighTrust(), requireBasicIdentity(), validat
       where: { id: match.id },
       data: updateData,
     });
+
+    if (openedNow) {
+      const requestId = (req as any).requestId ?? null;
+      const experimentKey = getMatchRankingExperimentKey();
+      const experiment = await resolveExperimentContext({ userId: viewer.id, key: experimentKey, requestId });
+      await recordExperimentOutcome({
+        experimentId: experiment.experimentId,
+        userId: viewer.id,
+        variant: experiment.variant,
+        type: "chat_open",
+        meta: { matchId: match.id },
+        requestId,
+      });
+    }
 
     const chat = buildChatState(match, viewer.id);
     res.json({ ok: true, chat });
