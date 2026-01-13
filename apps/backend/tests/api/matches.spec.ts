@@ -189,6 +189,11 @@ describe("matches API", () => {
   it("emits an outbox event when a new match is created", async () => {
     const token = jwt.sign({ sub: "user-1" }, JWT_SECRET);
 
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: "user-1",
+      planStatus: "active_paid",
+      membershipActiveUntil: null,
+    } as any);
     prismaMock.user.findUnique.mockResolvedValueOnce({ id: "user-1" } as any);
     prismaMock.user.findUnique.mockResolvedValueOnce({ id: "user-2" } as any);
     prismaMock.match.findFirst.mockResolvedValue(null as any);
