@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/errors";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
@@ -6,6 +7,13 @@ import { optionalAuthMiddleware } from "../middleware/auth";
 
 export const router = Router();
 router.use(optionalAuthMiddleware());
+
+const inviteAttemptLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 const tokenSchema = z
   .object({
@@ -22,6 +30,7 @@ const consumeSchema = z
 
 router.post(
   "/validate",
+  inviteAttemptLimiter,
   asyncHandler(async (req, res) => {
     const parsed = tokenSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -30,7 +39,7 @@ router.post(
 
     const result = await validateInviteToken(parsed.data.token);
     if (!result.valid) {
-      return res.json({ valid: false, reason: result.reason });
+      return res.json({ valid: false, reason: "invalid" });
     }
 
     res.json({
@@ -43,6 +52,7 @@ router.post(
 
 router.post(
   "/consume",
+  inviteAttemptLimiter,
   asyncHandler(async (req, res) => {
     const parsed = consumeSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -61,7 +71,7 @@ router.post(
       if (result.reason === "user_not_found") {
         return res.status(404).json({ ok: false, error: "user_not_found" });
       }
-      return res.status(403).json({ ok: false, error: result.reason ?? "invalid_invite" });
+      return res.status(403).json({ ok: false, error: "invalid_invite" });
     }
 
     console.info("[invites] consumed", {

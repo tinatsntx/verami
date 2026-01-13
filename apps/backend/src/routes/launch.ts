@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
@@ -8,7 +9,8 @@ import { validateBody, validateQuery } from "../middleware/validate";
 import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
-import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired } from "../services/launchConfig";
+import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
+import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
@@ -41,6 +43,28 @@ const statusQuerySchema = z
   })
   .strict();
 
+const statusPostSchema = z
+  .object({
+    lat: z.number().finite().nullable().optional(),
+    lng: z.number().finite().nullable().optional(),
+    accuracyMeters: z.number().finite().nullable().optional(),
+    zip: z.string().trim().nullable().optional(),
+    inviteCode: z.string().trim().min(6).nullable().optional(),
+  })
+  .strict();
+
+const inviteAttemptLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => {
+    const body = req.body as { inviteCode?: string | null } | undefined;
+    if (!body || typeof body.inviteCode !== "string") return true;
+    return body.inviteCode.trim().length === 0;
+  },
+});
+
 const normalizeEmail = (value: string | null | undefined): string | null => {
   if (!value) return null;
   const trimmed = value.trim().toLowerCase();
@@ -48,6 +72,12 @@ const normalizeEmail = (value: string | null | undefined): string | null => {
 };
 
 const normalizePhone = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+};
+
+const normalizeInviteCode = (value: string | null | undefined): string | null => {
   if (!value) return null;
   const trimmed = value.trim();
   return trimmed.length ? trimmed : null;
@@ -126,6 +156,162 @@ router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req,
     radiusMiles: region.radiusMiles,
   });
 }));
+
+router.post(
+  "/status",
+  inviteAttemptLimiter,
+  validateQuery(statusQuerySchema),
+  validateBody(statusPostSchema),
+  asyncHandler(async (req, res) => {
+    const parsed = req.body as z.infer<typeof statusPostSchema>;
+    const regionKey = (req.query as { region?: string }).region ?? null;
+    const region = await getRegionLaunchConfig(regionKey ?? undefined);
+    const ip = getRequestIp(req);
+    const ipGeo = lookupIpGeo(ip);
+
+    const decision = evaluateLaunchGate(
+      {
+        lat: parsed.lat ?? null,
+        lng: parsed.lng ?? null,
+        accuracyMeters: parsed.accuracyMeters ?? null,
+        zip: parsed.zip ?? null,
+        ipGeo,
+      },
+      buildLaunchGateConfigForRegion(region),
+    );
+
+    const inviteCode = normalizeInviteCode(parsed.inviteCode ?? null);
+    let inviteAccepted = false;
+    let inviteReason: string | null = null;
+    let inviteId: string | null = null;
+
+    let hasConsumedInvite = false;
+    if (req.user?.id) {
+      const userInvite = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { inviteConsumedAt: true, inviteId: true },
+      });
+      hasConsumedInvite = Boolean(userInvite?.inviteConsumedAt && userInvite?.inviteId);
+      if (hasConsumedInvite) {
+        inviteAccepted = true;
+        inviteId = userInvite?.inviteId ?? null;
+      }
+    }
+
+    if (inviteCode && !hasConsumedInvite) {
+      const validation = await validateInviteToken(inviteCode);
+      if (validation.valid) {
+        inviteId = validation.inviteId ?? null;
+        if (req.user?.id) {
+          const consumed = await consumeInviteToken(inviteCode, req.user.id);
+          if (consumed.valid) {
+            inviteAccepted = true;
+            inviteId = consumed.inviteId ?? inviteId;
+          } else {
+            inviteReason = consumed.reason ?? "invalid";
+          }
+        } else {
+          inviteAccepted = true;
+        }
+      } else {
+        inviteReason = validation.reason ?? "invalid";
+      }
+    }
+
+    const waitlistOnly = isWaitlistOnly(region.mode);
+    const inviteRequired = isInviteRequired(region.mode);
+    let allowed = false;
+    let needsWaitlist = false;
+    let reason = "UNKNOWN";
+
+    if (waitlistOnly) {
+      allowed = false;
+      needsWaitlist = true;
+      reason = "WAITLIST_ONLY";
+    } else if (decision.mode === "IN_PILOT") {
+      if (inviteRequired && !inviteAccepted) {
+        allowed = false;
+        needsWaitlist = false;
+        reason = "INVITE_REQUIRED";
+      } else {
+        allowed = true;
+        reason = "IN_PILOT";
+      }
+    } else if (decision.mode === "OUT_OF_PILOT") {
+      if (inviteAccepted) {
+        allowed = true;
+        reason = "INVITE_ACCEPTED";
+      } else {
+        allowed = false;
+        needsWaitlist = true;
+        reason = "OUT_OF_PILOT";
+      }
+    } else {
+      allowed = false;
+      needsWaitlist = false;
+      reason = "GEO_REQUIRED";
+    }
+
+    const recommendedNextStep = allowed ? "CONTINUE" : needsWaitlist ? "JOIN_WAITLIST" : "REQUEST_GEO";
+    const reasonCodes = Array.from(
+      new Set([
+        ...decision.reasonCodes,
+        ...(inviteCode ? [inviteAccepted ? "INVITE_ACCEPTED" : "INVITE_REJECTED"] : []),
+      ]),
+    );
+
+    const requestId = (req as any).requestId ?? null;
+
+    console.info("[launch] status", {
+      requestId,
+      userId: req.user?.id ?? null,
+      regionKey: region.regionKey,
+      mode: decision.mode,
+      allowed,
+      reason,
+      needsWaitlist,
+      inviteProvided: Boolean(inviteCode),
+      inviteAccepted,
+      inviteId,
+      inviteReason,
+      riskFlags: decision.riskFlags,
+    });
+
+    const hasGeoInput = Boolean(
+      (typeof parsed.lat === "number" && Number.isFinite(parsed.lat)) ||
+        (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) ||
+        (parsed.zip && parsed.zip.trim().length > 0),
+    );
+
+    if (req.user?.id && hasGeoInput) {
+      try {
+        await prisma.user.update({
+          where: { id: req.user.id },
+          data: {
+            launchMode: decision.mode,
+            launchCheckedAt: new Date(),
+            launchRiskFlags: decision.riskFlags,
+          },
+        });
+        await maybeHandleAcceptedUser(req.user.id);
+      } catch (error) {
+        console.warn("[launch] failed to persist user launch state", error);
+      }
+    }
+
+    res.json({
+      allowed,
+      mode: decision.mode,
+      reason,
+      needsWaitlist,
+      inviteAccepted,
+      riskFlags: decision.riskFlags,
+      reasonCodes,
+      recommendedNextStep,
+      pilotRegionName: region.name,
+    });
+  }),
+);
 
 router.post("/waitlist", validateBody(waitlistSchema), asyncHandler(async (req, res) => {
   const parsed = req.body as z.infer<typeof waitlistSchema>;

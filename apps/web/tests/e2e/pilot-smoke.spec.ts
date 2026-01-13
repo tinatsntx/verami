@@ -60,32 +60,35 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/v1/launch/status?*", (route) => {
+    await page.route("**/v1/launch/status**", (route) => {
+      const method = route.request().method();
+      if (method === "GET") {
+        route.fulfill({
+          status: 200,
+          headers: JSON_HEADERS,
+          body: JSON.stringify({
+            regionKey: "dfw",
+            name: "Dallas-Fort Worth",
+            mode: "PUBLIC",
+            inviteRequired: false,
+            radiusMiles: 40,
+          }),
+        });
+        return;
+      }
       route.fulfill({
         status: 200,
         headers: JSON_HEADERS,
         body: JSON.stringify({
-          regionKey: "dfw",
-          name: "Dallas-Fort Worth",
-          mode: "PUBLIC",
-          inviteRequired: false,
-          radiusMiles: 40,
-        }),
-      });
-    });
-
-    await page.route("**/v1/launch/geo-check", (route) => {
-      route.fulfill({
-        status: 200,
-        headers: JSON_HEADERS,
-        body: JSON.stringify({
-          ok: true,
           allowed: true,
           mode: "IN_PILOT",
-          pilotRegionName: "Dallas-Fort Worth",
-          reasonCodes: ["GPS_IN_PILOT"],
+          reason: "IN_PILOT",
+          needsWaitlist: false,
+          inviteAccepted: false,
           riskFlags: [],
+          reasonCodes: ["GPS_IN_PILOT"],
           recommendedNextStep: "CONTINUE",
+          pilotRegionName: "Dallas-Fort Worth",
         }),
       });
     });

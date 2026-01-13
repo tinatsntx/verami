@@ -9,6 +9,18 @@ export type LaunchGateResponse = {
   recommendedNextStep: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
 };
 
+export type LaunchStatusDecision = {
+  allowed: boolean;
+  mode: "IN_PILOT" | "OUT_OF_PILOT" | "UNKNOWN";
+  reason: string;
+  needsWaitlist: boolean;
+  inviteAccepted: boolean;
+  riskFlags: string[];
+  reasonCodes?: string[];
+  recommendedNextStep?: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
+  pilotRegionName?: string;
+};
+
 export type LaunchStatus = {
   regionKey: string;
   name: string;
@@ -22,6 +34,10 @@ export type LaunchGeoInput = {
   lng?: number | null;
   accuracyMeters?: number | null;
   zip?: string | null;
+};
+
+export type LaunchStatusInput = LaunchGeoInput & {
+  inviteCode?: string | null;
 };
 
 export type WaitlistInput = {
@@ -48,6 +64,10 @@ export type InviteValidationResponse = {
 
 export async function geoCheck(input: LaunchGeoInput): Promise<LaunchGateResponse> {
   return postJSON<LaunchGateResponse>("/v1/launch/geo-check", input);
+}
+
+export async function checkLaunchStatus(input: LaunchStatusInput): Promise<LaunchStatusDecision> {
+  return postJSON<LaunchStatusDecision>("/v1/launch/status", input);
 }
 
 export async function fetchLaunchStatus(regionKey = "dfw"): Promise<LaunchStatus> {

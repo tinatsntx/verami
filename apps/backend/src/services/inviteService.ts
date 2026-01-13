@@ -103,53 +103,60 @@ export async function consumeInviteToken(token: string, userId: string): Promise
   const now = new Date();
   const maxUses = resolveMaxUses(invite);
 
-  await prisma.$transaction(async (tx) => {
-    const where: Parameters<typeof tx.invite.updateMany>[0]["where"] = {
-      id: invite.id,
-      revokedAt: null,
-    };
-    if (invite.expiresAt) {
-      where.expiresAt = { gt: now };
-    }
-    if (typeof maxUses === "number") {
-      where.usesCount = { lt: maxUses };
-    }
+  try {
+    await prisma.$transaction(async (tx) => {
+      const where: Parameters<typeof tx.invite.updateMany>[0]["where"] = {
+        id: invite.id,
+        revokedAt: null,
+      };
+      if (invite.expiresAt) {
+        where.expiresAt = { gt: now };
+      }
+      if (typeof maxUses === "number") {
+        where.usesCount = { lt: maxUses };
+      }
 
-    const updated = await tx.invite.updateMany({
-      where,
-      data: { usesCount: { increment: 1 } },
-    });
-    if (updated.count === 0) {
-      throw new Error("invite_exhausted");
-    }
+      const updated = await tx.invite.updateMany({
+        where,
+        data: { usesCount: { increment: 1 } },
+      });
+      if (updated.count === 0) {
+        throw new Error("invite_exhausted");
+      }
 
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        inviteId: invite.id,
-        inviteConsumedAt: now,
-      },
-    });
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          inviteId: invite.id,
+          inviteConsumedAt: now,
+        },
+      });
 
-    if (invite.referrerUserId && invite.referrerUserId !== userId) {
-      try {
-        await tx.referral.create({
-          data: {
-            referrerUserId: invite.referrerUserId,
-            referredUserId: userId,
-            inviteId: invite.id,
-            status: "PENDING",
-          },
-        });
-      } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-          // Referral already exists; ignore.
-        } else {
-          throw error;
+      if (invite.referrerUserId && invite.referrerUserId !== userId) {
+        try {
+          await tx.referral.create({
+            data: {
+              referrerUserId: invite.referrerUserId,
+              referredUserId: userId,
+              inviteId: invite.id,
+              status: "PENDING",
+            },
+          });
+        } catch (error) {
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            // Referral already exists; ignore.
+          } else {
+            throw error;
+          }
         }
       }
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "invite_exhausted") {
+      return { valid: false, reason: "exhausted" };
     }
-  });
+    throw error;
+  }
 
   return evaluation;
 }

@@ -71,42 +71,56 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
       });
     }
 
-    if (user.launchMode !== "IN_PILOT") {
-      throw new AppError(403, "FORBIDDEN", "Outside pilot region", {
-        reason: "OUT_OF_PILOT",
-        pilotRegionName,
-        waitlistUrl: "/waitlist",
-      });
-    }
+    const inviteRequired = isInviteRequired(region.mode);
+    const inviteToken = readInviteToken(req);
+    const hasInvite = Boolean(user.inviteConsumedAt && user.inviteId);
 
-    if (isInviteRequired(region.mode)) {
-      if (user.inviteConsumedAt && user.inviteId) {
-        return next();
+    const attemptInvite = async (): Promise<"accepted" | "missing" | "invalid"> => {
+      if (hasInvite) {
+        return "accepted";
       }
-
-      const inviteToken = readInviteToken(req);
       if (!inviteToken) {
-        throw new AppError(403, "FORBIDDEN", "Invite required", { reason: "INVITE_REQUIRED" });
+        return "missing";
       }
-
       const validation = await validateInviteToken(inviteToken);
       if (!validation.valid) {
-        throw new AppError(403, "FORBIDDEN", "Invite invalid", {
-          reason: "INVITE_INVALID",
-          inviteReason: validation.reason,
-        });
+        console.info("[launch] invite rejected", { userId, reason: validation.reason });
+        return "invalid";
       }
-
       const consumed = await consumeInviteToken(inviteToken, userId);
       if (!consumed.valid) {
-        throw new AppError(403, "FORBIDDEN", "Invite invalid", {
-          reason: "INVITE_INVALID",
-          inviteReason: consumed.reason,
-        });
+        console.info("[launch] invite consume failed", { userId, reason: consumed.reason });
+        return "invalid";
       }
+      return "accepted";
+    };
+
+    if (user.launchMode === "IN_PILOT") {
+      if (inviteRequired) {
+        const inviteState = await attemptInvite();
+        if (inviteState === "missing") {
+          throw new AppError(403, "FORBIDDEN", "Invite required", { reason: "INVITE_REQUIRED" });
+        }
+        if (inviteState === "invalid") {
+          throw new AppError(403, "FORBIDDEN", "Invite invalid", { reason: "INVITE_INVALID" });
+        }
+      }
+      return next();
     }
 
-    next();
+    const inviteState = await attemptInvite();
+    if (inviteState === "accepted") {
+      return next();
+    }
+    if (inviteState === "invalid") {
+      throw new AppError(403, "FORBIDDEN", "Invite invalid", { reason: "INVITE_INVALID" });
+    }
+
+    throw new AppError(403, "FORBIDDEN", "Outside pilot region", {
+      reason: "OUT_OF_PILOT",
+      pilotRegionName,
+      waitlistUrl: "/waitlist",
+    });
   });
 };
 

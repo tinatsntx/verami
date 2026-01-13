@@ -73,6 +73,8 @@ router.get(
         phoneVerified: true,
         selfieStatus: true,
         launchMode: true,
+        inviteConsumedAt: true,
+        inviteId: true,
         membershipActiveUntil: true,
         membershipStatus: true,
       },

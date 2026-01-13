@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
+  checkLaunchStatus,
   fetchLaunchStatus,
-  geoCheck,
-  validateInviteToken,
-  type LaunchGateResponse,
+  type LaunchStatusDecision,
   type LaunchStatus,
 } from "../../api/launch";
 import { HttpError } from "../../api/http";
@@ -56,7 +55,7 @@ export function LaunchGatePage() {
   const [zip, setZip] = useState("");
   const [gateState, setGateState] = useState<GateState>("idle");
   const [geoPayload, setGeoPayload] = useState<GeoPayload | null>(null);
-  const [lastDecision, setLastDecision] = useState<LaunchGateResponse | null>(null);
+  const [lastDecision, setLastDecision] = useState<LaunchStatusDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [zipError, setZipError] = useState<string | null>(null);
   const [retryableError, setRetryableError] = useState(false);
@@ -77,8 +76,6 @@ export function LaunchGatePage() {
   const regionName = launchStatus?.name ?? "Dallas-Fort Worth";
   const inviteRequired = launchStatus?.inviteRequired ?? false;
   const isWaitlistOnly = launchStatus?.mode === "WAITLIST_ONLY";
-  const inviteValid = inviteState === "valid";
-  const needsInvite = inviteRequired && !inviteValid;
 
   const track = useCallback((event: string, payload?: Record<string, unknown>) => {
     const tracker = (
@@ -130,64 +127,11 @@ export function LaunchGatePage() {
     navigate(nextPath, { replace: true });
   }, [navigate, nextPath, src, track]);
 
-  const handleInviteValidation = useCallback(
-    async (token: string) => {
-      const trimmed = token.trim();
-      if (!trimmed) {
-        setInviteError("Enter an invite code to continue.");
-        setInviteState("invalid");
-        return;
-      }
-      if (isWaitlistOnly) {
-        setInviteError("We're in waitlist-only mode right now.");
-        setInviteState("invalid");
-        return;
-      }
-      setInviteState("checking");
-      setInviteError(null);
-      try {
-        const result = await validateInviteToken(trimmed);
-        if (!result.valid) {
-          setInviteState("invalid");
-          setInviteError("Invite code not recognized. Please double-check.");
-          return;
-        }
-        setInviteState("valid");
-        setInviteError(null);
-        writeInviteToken(trimmed);
-        track("launch_gate_invite_valid", { src });
-        if (lastDecision?.allowed && lastDecision.mode === "IN_PILOT") {
-          proceedToNextStep();
-        }
-      } catch (err) {
-        console.error("invite validation failed", err);
-        setInviteState("invalid");
-        setInviteError("We could not validate that invite right now. Try again.");
-      }
-    },
-    [isWaitlistOnly, lastDecision, proceedToNextStep, src, track],
-  );
-
-  useEffect(() => {
-    if (inviteParam) {
-      setInviteToken(inviteParam);
-      setInviteState("idle");
-      setInviteError(null);
-    }
-  }, [inviteParam]);
-
-  useEffect(() => {
-    if (!inviteRequired) return;
-    if (!inviteToken) return;
-    if (inviteState !== "idle") return;
-    void handleInviteValidation(inviteToken);
-  }, [handleInviteValidation, inviteRequired, inviteState, inviteToken]);
-
   const handleDecision = useCallback(
-    (response: LaunchGateResponse, payload: GeoPayload) => {
+    (response: LaunchStatusDecision, payload: GeoPayload) => {
       setGeoPayload(payload);
       setLastDecision(response);
-      const inviteTokenPresent = inviteValid || Boolean(readInviteToken());
+      const inviteTokenPresent = response.inviteAccepted || Boolean(readInviteToken());
       writeLaunchGateState({
         mode: response.mode,
         allowed: response.allowed,
@@ -211,18 +155,19 @@ export function LaunchGatePage() {
         return;
       }
 
-      if (response.allowed && response.mode === "IN_PILOT") {
-        if (needsInvite) {
-          setGateState("invite_required");
-          setInfo("This pilot is invite-only. Enter your invite code to continue.");
-          return;
-        }
+      if (response.allowed) {
         setGateState("in_pilot");
         proceedToNextStep();
         return;
       }
 
-      if (response.mode === "OUT_OF_PILOT") {
+      if (response.reason === "INVITE_REQUIRED") {
+        setGateState("invite_required");
+        setInfo("This pilot is invite-only. Enter your invite code to continue.");
+        return;
+      }
+
+      if (response.needsWaitlist) {
         setGateState("out_of_pilot");
         return;
       }
@@ -231,8 +176,66 @@ export function LaunchGatePage() {
       setShowZip(true);
       setInfo("No worries - enter your ZIP to check availability.");
     },
-    [inviteRequired, inviteValid, isWaitlistOnly, needsInvite, proceedToNextStep, session?.user?.id, src, track],
+    [inviteRequired, isWaitlistOnly, proceedToNextStep, session?.user?.id, src, track],
   );
+
+  const handleInviteValidation = useCallback(
+    async (token: string) => {
+      const trimmed = token.trim();
+      if (!trimmed) {
+        setInviteError("Enter an invite code to continue.");
+        setInviteState("invalid");
+        return;
+      }
+      if (isWaitlistOnly) {
+        setInviteError("We're in waitlist-only mode right now.");
+        setInviteState("invalid");
+        return;
+      }
+      setInviteState("checking");
+      setInviteError(null);
+      try {
+        const result = await checkLaunchStatus({ inviteCode: trimmed });
+        if (!result.inviteAccepted) {
+          setInviteState("invalid");
+          setInviteError("Invite code not recognized. Please double-check.");
+          return;
+        }
+        setInviteState("valid");
+        setInviteError(null);
+        writeInviteToken(trimmed);
+        track("launch_gate_invite_valid", { src });
+        if (lastGeoAttempt) {
+          const updated = await checkLaunchStatus({ ...lastGeoAttempt, inviteCode: trimmed });
+          handleDecision(updated, lastGeoAttempt);
+          return;
+        }
+        if (lastDecision?.allowed) {
+          proceedToNextStep();
+        }
+      } catch (err) {
+        console.error("invite validation failed", err);
+        setInviteState("invalid");
+        setInviteError("We could not validate that invite right now. Try again.");
+      }
+    },
+    [handleDecision, isWaitlistOnly, lastDecision, lastGeoAttempt, proceedToNextStep, src, track],
+  );
+
+  useEffect(() => {
+    if (inviteParam) {
+      setInviteToken(inviteParam);
+      setInviteState("idle");
+      setInviteError(null);
+    }
+  }, [inviteParam]);
+
+  useEffect(() => {
+    if (isWaitlistOnly) return;
+    if (!inviteToken) return;
+    if (inviteState !== "idle") return;
+    void handleInviteValidation(inviteToken);
+  }, [handleInviteValidation, inviteState, inviteToken, isWaitlistOnly]);
 
   const runGeoCheck = useCallback(
     async (payload: GeoPayload) => {
@@ -243,7 +246,11 @@ export function LaunchGatePage() {
       setLastGeoAttempt(payload);
       setInfo(null);
       try {
-        const response = await geoCheck(payload);
+        const normalizedInvite = inviteState === "valid" ? inviteToken.trim() : "";
+        const response = await checkLaunchStatus({
+          ...payload,
+          inviteCode: normalizedInvite ? normalizedInvite : null,
+        });
         handleDecision(response, payload);
       } catch (err) {
         console.error("launch gate check failed", err);
@@ -259,7 +266,7 @@ export function LaunchGatePage() {
         setGateState("error");
       }
     },
-    [handleDecision],
+    [handleDecision, inviteState, inviteToken],
   );
 
   const requestLocation = useCallback(() => {
@@ -306,7 +313,7 @@ export function LaunchGatePage() {
   const showWaitlist = gateState === "out_of_pilot";
   const showZipSection = showZip || gateState === "need_zip";
   const inviteBusy = inviteState === "checking";
-  const showInviteSection = inviteRequired || gateState === "invite_required";
+  const showInviteSection = !isWaitlistOnly;
 
   const resolvedZip = useMemo(() => {
     if (geoPayload?.zip) {
