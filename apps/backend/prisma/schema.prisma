@@ -69,6 +69,24 @@ enum WorkStyle {
   PREFER_NOT
 }
 
+enum CredentialClaimType {
+  education
+  employer
+  license
+}
+
+enum CredentialClaimStatus {
+  unverified
+  pending
+  verified
+  rejected
+}
+
+enum CredentialClaimMethod {
+  domain_email
+  self_attested
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -140,6 +158,7 @@ model User {
   abuseSignals            AbuseSignal[]
   moderationSignals       ModerationSignal[]
   moderationSignalFeedback ModerationSignalFeedback[]
+  credentialClaims        CredentialClaim[]
 
   @@map("users")
 }
@@ -524,6 +543,32 @@ model PhoneVerification {
   @@unique([userId])
   @@index([phone])
   @@map("phone_verifications")
+}
+
+model CredentialClaim {
+  id                         String   @id @default(uuid()) @db.Uuid
+  userId                     String   @db.Uuid @map("user_id")
+  type                       CredentialClaimType
+  label                      String
+  domain                     String?
+  licenseState               String?  @map("license_state")
+  licenseNumber              String?  @map("license_number")
+  status                     CredentialClaimStatus @default(unverified)
+  method                     CredentialClaimMethod
+  verificationEmail          String?  @map("verification_email")
+  verificationTokenHash      String?  @map("verification_token_hash")
+  verificationTokenExpiresAt DateTime? @map("verification_token_expires_at")
+  verificationEmailSentAt    DateTime? @map("verification_email_sent_at")
+  verifiedAt                 DateTime? @map("verified_at")
+  meta                       Json?
+  createdAt                  DateTime @default(now()) @map("created_at")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([verificationTokenHash])
+  @@map("credential_claims")
 }
 
 model ConciergeSnapshot {
