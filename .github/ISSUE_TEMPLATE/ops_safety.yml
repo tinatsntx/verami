@@ -1,0 +1,59 @@
+name: Ops / Safety
+description: Operational or safety work item with risk and rollback.
+title: "[Ops]: "
+labels: ["ops-runbook"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for operational changes, safety issues, and runbook updates.
+  - type: textarea
+    id: risk
+    attributes:
+      label: Risk description
+      description: What could go wrong? What is the impact?
+      placeholder: "Potential data exposure if ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - "Low"
+        - "Medium"
+        - "High"
+        - "Critical"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Systems, services, or users impacted.
+      placeholder: "Backend auth, admin console, DFW pilot"
+    validations:
+      required: true
+  - type: textarea
+    id: detection
+    attributes:
+      label: Detection and monitoring
+      description: How will we know if it fails?
+      placeholder: "Alert in Datadog, logs filter, metric name"
+    validations:
+      required: false
+  - type: textarea
+    id: rollback
+    attributes:
+      label: Rollback plan
+      description: Steps to revert or mitigate.
+      placeholder: "Disable flag X, restore config Y"
+    validations:
+      required: true
+  - type: input
+    id: runbook
+    attributes:
+      label: Runbook link
+      placeholder: "https://..."
+    validations:
+      required: false

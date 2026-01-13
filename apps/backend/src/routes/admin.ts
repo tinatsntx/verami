@@ -17,6 +17,8 @@ import { getRegionLaunchConfig } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
+import { setExperimentAssignmentOverride } from "../services/experimentService";
+import { buildVerificationLevel } from "../services/verificationLevel";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -68,6 +70,11 @@ const referralConfigSchema = z.object({
   annualReferralCap: z.number().int().min(0).optional(),
   minActiveDays: z.number().int().min(0).optional(),
   minMessages: z.number().int().min(0).optional(),
+});
+const experimentKeySchema = z.object({ key: z.string().min(1) });
+const experimentOverrideSchema = z.object({
+  userId: z.string().uuid().or(z.string().min(1)),
+  variant: z.string().min(1),
 });
 
 const toInt = (value: string | undefined, fallback: number): number => {
@@ -463,6 +470,45 @@ router.post("/ai-flags/:id/escalate", validateResource({ params: idParamSchema, 
   res.json({ ok: true, item: updated });
 }));
 
+// Experiments ------------------------------------------------------------------
+router.post(
+  "/experiments/:key/override",
+  validateResource({ params: experimentKeySchema, body: experimentOverrideSchema }),
+  asyncHandler(async (req, res) => {
+    const key = req.params.key;
+    const actor = (req as any).adminUser as string;
+    const { userId, variant } = req.body as z.infer<typeof experimentOverrideSchema>;
+
+    const experiment = await prisma.experiment.findUnique({ where: { key } });
+    if (!experiment) {
+      return res.status(404).json({ error: "experiment_not_found" });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) {
+      return res.status(404).json({ error: "user_not_found" });
+    }
+
+    await setExperimentAssignmentOverride({
+      experimentId: experiment.id,
+      userId,
+      variant: variant.trim(),
+      requestId: (req as any).requestId,
+    });
+
+    await writeAudit({
+      actor,
+      action: "experiment.override",
+      entityType: "experiment",
+      entityId: experiment.id,
+      requestId: (req as any).requestId,
+      payloadSummary: { key, userId, variant: variant.trim() },
+    });
+
+    res.json({ ok: true, experimentId: experiment.id, userId, variant: variant.trim() });
+  })
+);
+
 // Selfies ---------------------------------------------------------------------
 router.get("/selfies/pending", async (_req, res) => {
   const users = await prisma.user.findMany({
@@ -651,10 +697,28 @@ router.get("/users", async (req, res) => {
       selfieUploadedAt: true,
       planStatus: true,
       createdAt: true,
+      verificationStatus: {
+        select: {
+          status: true,
+        },
+      },
     },
   });
 
-  res.json({ items: users });
+  const items = users.map((user) => {
+    const { verificationStatus, ...rest } = user;
+    const summary = buildVerificationLevel({
+      phoneVerified: user.phoneVerified,
+      selfieStatus: user.selfieStatus,
+      documentStatus: verificationStatus?.status ?? null,
+    });
+    return {
+      ...rest,
+      verificationLevel: summary.verificationLevel,
+    };
+  });
+
+  res.json({ items });
 });
 
 router.post(

@@ -37,11 +37,10 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     );
   }
 
-  if (stored.mode === "OUT_OF_PILOT") {
-    return <Navigate to="/waitlist" replace />;
-  }
-
-  if (stored.mode !== "IN_PILOT") {
+  if (!stored.allowed) {
+    if (stored.mode === "OUT_OF_PILOT") {
+      return <Navigate to="/waitlist" replace />;
+    }
     return (
       <Navigate to={`/launch-gate?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
     );

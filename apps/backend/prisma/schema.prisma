@@ -154,6 +154,9 @@ model User {
   referralsMade           Referral[]  @relation("ReferralReferrer")
   referralsReceived       Referral[]  @relation("ReferralReferred")
   creditLedger            CreditLedger[]
+  experimentAssignments   ExperimentAssignment[]
+  experimentExposures     ExperimentExposure[]
+  experimentOutcomes      ExperimentOutcome[]
   activityDays            UserActivityDay[]
   abuseSignals            AbuseSignal[]
   moderationSignals       ModerationSignal[]
@@ -803,6 +806,72 @@ model Referral {
   @@unique([referredUserId], map: "referral_referred_unique")
   @@index([referrerUserId], map: "referral_referrer_idx")
   @@map("referrals")
+}
+
+model Experiment {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  description String?
+  active      Boolean  @default(false)
+  startAt     DateTime? @map("start_at")
+  endAt       DateTime? @map("end_at")
+  allocation  Json?    @map("allocation_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  assignments ExperimentAssignment[]
+  exposures   ExperimentExposure[]
+  outcomes    ExperimentOutcome[]
+
+  @@map("experiments")
+}
+
+model ExperimentAssignment {
+  id           String   @id @default(uuid()) @db.Uuid
+  experimentId String   @db.Uuid @map("experiment_id")
+  userId       String   @db.Uuid @map("user_id")
+  variant      String
+  reason       String   @default("auto")
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+
+  experiment Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([experimentId, userId], map: "experiment_assignment_unique")
+  @@index([userId], map: "experiment_assignment_user_idx")
+  @@map("experiment_assignments")
+}
+
+model ExperimentExposure {
+  id           String   @id @default(uuid()) @db.Uuid
+  experimentId String   @db.Uuid @map("experiment_id")
+  userId       String   @db.Uuid @map("user_id")
+  variant      String
+  surface      String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  experiment Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([experimentId], map: "experiment_exposure_experiment_idx")
+  @@index([userId], map: "experiment_exposure_user_idx")
+  @@map("experiment_exposures")
+}
+
+model ExperimentOutcome {
+  id           String   @id @default(uuid()) @db.Uuid
+  experimentId String   @db.Uuid @map("experiment_id")
+  userId       String   @db.Uuid @map("user_id")
+  variant      String
+  type         String
+  meta         Json?    @map("meta_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  experiment Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([experimentId], map: "experiment_outcome_experiment_idx")
+  @@index([userId], map: "experiment_outcome_user_idx")
+  @@map("experiment_outcomes")
 }
 
 model UserActivityDay {

@@ -1,0 +1,54 @@
+name: Feature Request
+description: Propose a feature or improvement.
+title: "[Feature]: "
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share the problem first, then the solution idea.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What user problem are we solving?
+      placeholder: "Users abandon onboarding because photo verification is unclear."
+    validations:
+      required: true
+  - type: textarea
+    id: user_story
+    attributes:
+      label: User story
+      placeholder: "As a new user, I want ... so that ..."
+    validations:
+      required: true
+  - type: textarea
+    id: success_metric
+    attributes:
+      label: Success metric
+      description: How will we know this worked?
+      placeholder: "Increase photo verification completion by 15%."
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Technical, policy, or timeline constraints.
+      placeholder: "Must ship without DB migrations."
+    validations:
+      required: false
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and non-goals
+      placeholder: "In scope: ... Out of scope: ..."
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      placeholder: "Option A, Option B, and why they were not chosen."
+    validations:
+      required: false

@@ -5,8 +5,12 @@ import { prisma } from "../db/prisma";
 import { normalizeRiskFlags } from "./launchRisk";
 import { ACTIVE_MEMBERSHIP_STATUSES, isMembershipActive, normalizeMembershipStatus } from "./membershipService";
 
-type AcceptedUser = Pick<User, "intakeComplete" | "phoneVerified" | "selfieStatus" | "launchMode">;
+type AcceptedUser = Pick<
+  User,
+  "intakeComplete" | "phoneVerified" | "selfieStatus" | "launchMode" | "inviteConsumedAt" | "inviteId"
+>;
 const isProduction = process.env.NODE_ENV === "production";
+const REFERRAL_CREDITS_ENABLED = process.env.REFERRAL_CREDITS_ENABLED === "1";
 
 const DEFAULT_REFERRAL_CONFIG: Omit<ReferralConfig, "updatedAt" | "updatedByAdminId"> = {
   regionKey: launchGateConfig.pilotRegionKey,
@@ -83,11 +87,12 @@ export async function getReferralConfig(regionKey?: string | null): Promise<Refe
 }
 
 export function isUserAccepted(user: AcceptedUser): boolean {
+  const hasInvite = Boolean(user.inviteConsumedAt && user.inviteId);
   return Boolean(
     user.intakeComplete &&
       user.phoneVerified &&
       user.selfieStatus === "approved" &&
-      user.launchMode === "IN_PILOT",
+      (user.launchMode === "IN_PILOT" || hasInvite),
   );
 }
 
@@ -152,7 +157,14 @@ export async function applyMembershipCredit(params: {
 }
 
 export async function maybeHandleAcceptedUser(userId: string, regionKey?: string | null): Promise<void> {
-  if (!hasDelegateMethod(prisma.creditLedger, "findFirst") || !hasDelegateMethod(prisma.referral, "updateMany")) {
+  if (!hasDelegateMethod(prisma.referral, "updateMany")) {
+    if (isProduction) {
+      throw new Error("Referral model is unavailable in Prisma client.");
+    }
+    return;
+  }
+
+  if (REFERRAL_CREDITS_ENABLED && !hasDelegateMethod(prisma.creditLedger, "findFirst")) {
     if (isProduction) {
       throw new Error("Referral models are unavailable in Prisma client.");
     }
@@ -167,6 +179,8 @@ export async function maybeHandleAcceptedUser(userId: string, regionKey?: string
       phoneVerified: true,
       selfieStatus: true,
       launchMode: true,
+      inviteConsumedAt: true,
+      inviteId: true,
       planStatus: true,
     },
   });
@@ -176,7 +190,7 @@ export async function maybeHandleAcceptedUser(userId: string, regionKey?: string
 
   const config = await getReferralConfig(regionKey);
 
-  if (config.foundingMonths > 0) {
+  if (REFERRAL_CREDITS_ENABLED && config.foundingMonths > 0) {
     const existing = await prisma.creditLedger.findFirst({
       where: { userId, type: "FOUNDING" },
       select: { id: true },
@@ -232,6 +246,14 @@ export async function finalizeReferralQualification(
   config: ReferralConfig,
 ): Promise<void> {
   if (referral.status !== "ACCEPTED") {
+    return;
+  }
+
+  if (!REFERRAL_CREDITS_ENABLED) {
+    await prisma.referral.updateMany({
+      where: { id: referral.id, status: "ACCEPTED" },
+      data: { status: "QUALIFIED", qualifiedAt: new Date() },
+    });
     return;
   }
 

@@ -58,6 +58,7 @@ type UserSummary = {
   phoneVerifiedAt: string | null;
   selfieStatus: string | null;
   selfieUploadedAt: string | null;
+  verificationLevel?: number | null;
   planStatus: string | null;
   createdAt: string;
 };
@@ -1036,6 +1037,7 @@ export const AdminConsole: React.FC = () => {
             <span>Status</span>
             <span>Phone</span>
             <span>Selfie</span>
+            <span>Trust</span>
             <span>Created</span>
             <span>Actions</span>
           </div>
@@ -1052,6 +1054,9 @@ export const AdminConsole: React.FC = () => {
                 {u.phoneNumber ? ` - ${u.phoneNumber}` : u.phone ? ` - ${u.phone}` : ""}
               </span>
               <span className={`badge badge-${u.selfieStatus ?? "none"}`}>{u.selfieStatus ?? "none"}</span>
+              <span>
+                {typeof u.verificationLevel === "number" ? `L${u.verificationLevel}` : "n/a"}
+              </span>
               <span>{new Date(u.createdAt).toLocaleString()}</span>
               <span className="admin-actions">
                 <button onClick={() => void resetUser(u.id, u.email)}>Reset</button>
@@ -1563,7 +1568,7 @@ export const AdminConsole: React.FC = () => {
     .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
     .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
-    .admin-table--users .admin-table__head, .admin-table--users .admin-table__row { grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr; }
+    .admin-table--users .admin-table__head, .admin-table--users .admin-table__row { grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; }
     .admin-table--kpi .admin-table__head, .admin-table--kpi .admin-table__row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     .admin-selfie-placeholder { width: 140px; height: 140px; border-radius: 8px; border: 1px dashed #cbd5f5; color: #6b7280; display: grid; place-items: center; font-size: 0.8rem; text-align: center; padding: 0.5rem; }

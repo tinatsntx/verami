@@ -1,0 +1,20 @@
+# Replace @tinatsntx with the correct team or user handles if ownership changes.
+
+# Auth
+/apps/backend/src/routes/auth* @tinatsntx
+/apps/backend/src/middleware/auth* @tinatsntx
+
+# Payments
+/apps/backend/src/routes/stripe* @tinatsntx
+/apps/backend/src/routes/paypal* @tinatsntx
+/apps/backend/src/services/paypal* @tinatsntx
+
+# Verification
+/apps/backend/src/routes/verification* @tinatsntx
+/apps/backend/src/routes/verify* @tinatsntx
+/apps/backend/src/routes/identity* @tinatsntx
+
+# Launch gate
+/apps/backend/src/routes/launch* @tinatsntx
+/apps/backend/src/middleware/requireLaunchGate* @tinatsntx
+/apps/backend/src/services/launch* @tinatsntx

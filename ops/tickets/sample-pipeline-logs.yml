@@ -1,0 +1,19 @@
+title: "Profiler pipeline log sampling"
+problem: >
+  Observability is uneven across services and we need a standard pipeline event schema.
+goal: "Add a lightweight log schema with sampling for pipeline stages."
+scope:
+  - Emit structured pipeline events at key stages
+  - Add a sample rate env flag
+out_of_scope:
+  - New storage systems or dashboards
+constraints:
+  - No new infra dependencies
+dependencies:
+  - Confirm existing logging format in profiler service
+acceptance_criteria:
+  - Logs include ts, svc, stage, corr_id
+  - Sample rate can be configured via env
+test_plan:
+  - Unit: sample rate 0 emits nothing
+  - Manual: enable sampling and inspect logs

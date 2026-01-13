@@ -65,6 +65,8 @@ describe("chat guardrails", () => {
       solicitationStrikes: 0,
       lastSolicitationAt: null,
       profile: { bio: null },
+      phoneVerified: true,
+      selfieStatus: "approved",
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);
@@ -100,6 +102,8 @@ describe("chat guardrails", () => {
       solicitationStrikes: 2,
       lastSolicitationAt: new Date(Date.now() - 60 * 1000),
       profile: { bio: null },
+      phoneVerified: true,
+      selfieStatus: "approved",
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);

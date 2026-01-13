@@ -5,7 +5,7 @@
  * - PROFILER_ENABLED: Set to "false" to disable profiler interactions.
  */
 import crypto from "crypto";
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 
 import {
@@ -33,6 +33,7 @@ import {
   type UserProfile as MatcherUserProfile
 } from "@duet/reciprocal-matcher";
 import { runProfilerTurn, type TurnInput } from "../lib/profilerRuntime";
+import { createPipelineLogger } from "../lib/pipelineDiagnostics";
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
@@ -82,6 +83,42 @@ type SessionMetrics = {
 };
 
 const sessionMetrics = new Map<string, SessionMetrics>();
+
+function readHeaderValue(req: Request, key: string): string | null {
+  const value = req.headers[key];
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length ? trimmed : null;
+  }
+  if (Array.isArray(value) && value.length) {
+    const trimmed = value[0].trim();
+    return trimmed.length ? trimmed : null;
+  }
+  return null;
+}
+
+function resolveCorrelationId(req: Request, fallback?: string | null): string {
+  return (
+    readHeaderValue(req, "x-corr-id") ??
+    readHeaderValue(req, "x-correlation-id") ??
+    fallback ??
+    `corr_${crypto.randomUUID()}`
+  );
+}
+
+function resolveUserId(req: Request, payload?: Record<string, unknown> | null): string | null {
+  const authUser = (req as any).user;
+  if (authUser && typeof authUser.id === "string" && authUser.id.trim().length) {
+    return authUser.id.trim();
+  }
+  const record = payload ?? {};
+  const candidate =
+    record.userId ?? record.user_id ?? record.accountId ?? record.email ?? record.sessionId;
+  if (typeof candidate === "string" && candidate.trim().length) {
+    return candidate.trim();
+  }
+  return null;
+}
 
 function ensureSessionMetrics(sessionId: string): SessionMetrics {
   const existing = sessionMetrics.get(sessionId);
@@ -160,6 +197,8 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     return;
   }
   try {
+    const requestId = (req as any).requestId ?? null;
+    const corrId = resolveCorrelationId(req, requestId);
     const body = req.body as Record<string, unknown> | undefined;
     if (
       body &&
@@ -181,6 +220,12 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       const sensitiveConsent = Boolean(
         (cast.meta as Record<string, unknown> | undefined)?.["sensitiveConsent"]
       );
+      const opId = typeof cast.sessionId === "string" ? cast.sessionId : requestId ?? corrId;
+      const userId = resolveUserId(req, (evidence as Record<string, unknown>)?.intake ?? null);
+      const diagnostics = createPipelineLogger({ corrId, userId, opId });
+
+      diagnostics.emit({ svc: "profiler", stage: "validate", payload: body });
+      diagnostics.emit({ svc: "profiler", stage: "collect_signals", payload: evidence });
 
       const fairnessEnabled = (process.env.MATCHER_FAIRNESS_ENABLED ?? "1") !== "0";
       const gamma = Number(process.env.FAIRNESS_GAMMA ?? "0.2");
@@ -200,8 +245,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
           fairnessParams: {
             gamma: Number.isFinite(gamma) ? gamma : undefined,
             exposureCap: Number.isFinite(exposureCapRaw) ? exposureCapRaw : undefined,
-            penaltyPerExposure: Number.isFinite(penaltyRaw) ? penaltyRaw : undefined
-          }
+            penaltyPerExposure: Number.isFinite(penaltyRaw) ? penaltyRaw : undefined,
+          },
+          diagnostics: { corrId, userId, opId },
         }
       );
 
@@ -226,22 +272,39 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         risk: output.meta.risk
       });
 
-      res.json({
+      const responsePayload = {
         meta: output.meta,
         insights: output.insights,
         slates: output.slates,
         nextQuestionId: output.nextQuestionId
-      });
+      };
+      diagnostics.emit({ svc: "profiler", stage: "persist", payload: output.meta });
+      diagnostics.emit({ svc: "profiler", stage: "publish", payload: responsePayload });
+      res.json(responsePayload);
       return;
     }
 
     const parsed = turnSchema.safeParse(req.body);
     if (!parsed.success) {
+      const diagnostics = createPipelineLogger({
+        corrId,
+        userId: resolveUserId(req, null),
+        opId: requestId ?? corrId,
+      });
+      diagnostics.emit({
+        svc: "profiler",
+        stage: "validate",
+        err: "invalid_request",
+        payload: parsed.error.flatten(),
+      });
       res.status(400).json({ error: "invalid_request", details: parsed.error.flatten() });
       return;
     }
 
     const { sessionId, formData, stateToken, answer, slatePick, skipQuestionId, meta: requestMeta } = parsed.data;
+    const userId = resolveUserId(req, formData ?? null);
+    const diagnostics = createPipelineLogger({ corrId, userId, opId: sessionId });
+    diagnostics.emit({ svc: "profiler", stage: "validate", payload: parsed.data });
     const sensitiveConsent = Boolean(
       requestMeta && typeof requestMeta === "object"
         ? (requestMeta as Record<string, unknown>)["sensitiveConsent"]
@@ -321,27 +384,58 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       console.info("[concierge-profiler] skipped question:", skipQuestionId);
     }
 
+    const collectStart = process.hrtime.bigint();
     const traitEvidence = buildTraitEvidence({
       sessionId,
       intake: formData ?? {},
       state,
       answer
     });
+    const collectLatMs = Number(process.hrtime.bigint() - collectStart) / 1_000_000;
+    diagnostics.emit({
+      svc: "profiler",
+      stage: "collect_signals",
+      latMs: collectLatMs,
+      payload: traitEvidence
+    });
     let traitSnapshot: TraitInference | null = null;
+    diagnostics.emit({ svc: "trait", stage: "load", payload: traitEvidence });
     try {
-      traitSnapshot = await inferTraits(
-        traitEvidence,
-        { sensitiveConsent } as Parameters<typeof inferTraits>[1]
+      traitSnapshot = await diagnostics.measure(
+        { svc: "trait", stage: "derive", payload: traitEvidence },
+        () =>
+          inferTraits(
+            traitEvidence,
+            { sensitiveConsent } as Parameters<typeof inferTraits>[1]
+          )
       );
     } catch (error) {
       console.warn("[concierge-profiler] trait inference failed:", error);
     }
     const userProfile = traitSnapshot ? buildUserProfile(sessionId, state, traitSnapshot) : null;
+    if (traitSnapshot) {
+      diagnostics.emit({ svc: "trait", stage: "write", payload: traitSnapshot.traits });
+      diagnostics.emit({
+        svc: "trait",
+        stage: "publish",
+        payload: { traits: traitSnapshot.traits, insights: traitSnapshot.insights, summary: traitSnapshot.summary ?? null }
+      });
+    }
 
-    const turn = await proposeNextTurn(state, index, {
-      candidateSampleSize: 60,
-      explorationRate: 0.1
-    });
+    const candidateIds = Array.from(candidateRegistry.keys());
+    const turn = await diagnostics.measure(
+      {
+        svc: "matcher",
+        stage: "fetch_candidates",
+        qDepth: candidateIds.length,
+        payload: candidateIds
+      },
+      () =>
+        proposeNextTurn(state, index, {
+          candidateSampleSize: 60,
+          explorationRate: 0.1
+        })
+    );
 
     const payloadQuestion = turn.question ? serializeQuestion(turn.question, state) : null;
     const initialSlate = turn.slate?.map((entry) =>
@@ -355,15 +449,38 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         extras: entry.extras
       })
     );
-    let payloadSlate = ensureSlateSize(initialSlate, state);
-    const fairnessResult = applyFairnessBlend({
-      slate: payloadSlate,
-      state,
-      user: userProfile,
-      traits: traitSnapshot
-    });
+    let payloadSlate = diagnostics.measure(
+      {
+        svc: "matcher",
+        stage: "filter",
+        qDepth: initialSlate?.length ?? 0,
+        payload: initialSlate
+      },
+      () => ensureSlateSize(initialSlate, state)
+    );
+    const fairnessResult = diagnostics.measure(
+      {
+        svc: "matcher",
+        stage: "score",
+        qDepth: payloadSlate?.length ?? 0,
+        payload: payloadSlate
+      },
+      () =>
+        applyFairnessBlend({
+          slate: payloadSlate,
+          state,
+          user: userProfile,
+          traits: traitSnapshot
+        })
+    );
     payloadSlate = fairnessResult.slate;
     const fairnessMetrics = fairnessResult.metrics;
+    diagnostics.emit({
+      svc: "matcher",
+      stage: "topk",
+      qDepth: payloadSlate?.length ?? 0,
+      payload: payloadSlate
+    });
 
     metrics.turns += 1;
     if (turn.question?.kind === "triad") {
@@ -376,7 +493,10 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     const confidence = turn.meta?.confidence ?? 0;
     const askedCount = state.askedQuestions.length;
     const issuedAtSeconds = Math.floor(Date.now() / 1000);
-    const stateTokenPayload = encodeState(state, issuedAtSeconds);
+    const stateTokenPayload = diagnostics.measure(
+      { svc: "profiler", stage: "persist", payload: state },
+      () => encodeState(state, issuedAtSeconds)
+    );
     const stateTokenExpiresAt = issuedAtSeconds + TOKEN_TTL_SECONDS;
     const baseMeta: Record<string, unknown> = {
       ...(turn.meta ?? {}),
@@ -490,7 +610,7 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       const acknowledgement = flowClosed
         ? `Got it - ${pickedLabel} feels closest to your vibe. I'll line up the intro and nudge you once there's a mutual opt-in.`
         : `Noted - ${pickedLabel} feels closest to your vibe right now. I'll use that to tune the next slate.`;
-      res.json({
+      const responsePayload = {
         message: flowClosed
           ? acknowledgement
           : turn.message
@@ -500,17 +620,33 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         slate: flowClosed ? null : payloadSlate ?? null,
         stateToken: stateTokenResponse,
         meta: baseMeta
+      };
+      diagnostics.emit({
+        svc: "matcher",
+        stage: "notify_ready",
+        qDepth: payloadSlate?.length ?? 0,
+        payload: { slate: responsePayload.slate, question: responsePayload.question }
       });
+      diagnostics.emit({ svc: "profiler", stage: "publish", payload: responsePayload });
+      res.json(responsePayload);
       return;
     }
 
-    res.json({
+    const responsePayload = {
       message: turn.message,
       question: flowClosed ? null : payloadQuestion,
       slate: flowClosed ? null : payloadSlate ?? null,
       stateToken: stateTokenResponse,
       meta: baseMeta
+    };
+    diagnostics.emit({
+      svc: "matcher",
+      stage: "notify_ready",
+      qDepth: payloadSlate?.length ?? 0,
+      payload: { slate: responsePayload.slate, question: responsePayload.question }
     });
+    diagnostics.emit({ svc: "profiler", stage: "publish", payload: responsePayload });
+    res.json(responsePayload);
   } catch (error) {
     console.error("[concierge-profiler] turn error", error);
     res.status(500).json({ error: "internal_error" });

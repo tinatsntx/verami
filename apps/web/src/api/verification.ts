@@ -1,4 +1,5 @@
 import { HttpError, getJSON, postJSON } from "./http";
+import type { IdentityStatusResponse } from "./identity";
 
 export type VerificationDocumentType = "drivers_license" | "passport" | "id_card";
 
@@ -68,6 +69,40 @@ export async function getVerificationStatus(email: string): Promise<Verification
   } catch (error) {
     if (error instanceof HttpError) {
       throw new Error(`verification_status_failed_${error.response.status}`);
+    }
+    throw error;
+  }
+}
+
+export type VerificationLevelStatus = {
+  phoneVerified: boolean;
+  selfieStatus: IdentityStatusResponse["selfieStatus"];
+  verificationLevel: number;
+  nextSteps: string[];
+};
+
+type VerificationLevelEnvelope = VerificationLevelStatus & {
+  ok: boolean;
+};
+
+export async function getVerificationLevelStatus(): Promise<VerificationLevelStatus | null> {
+  try {
+    const response = await getJSON<VerificationLevelEnvelope>("/v1/verification/status");
+    if (!response.ok) {
+      throw new Error("verification_level_failed");
+    }
+    return {
+      phoneVerified: response.phoneVerified,
+      selfieStatus: response.selfieStatus,
+      verificationLevel: response.verificationLevel,
+      nextSteps: Array.isArray(response.nextSteps) ? response.nextSteps : [],
+    };
+  } catch (error) {
+    if (error instanceof HttpError) {
+      if (error.response.status === 401 || error.response.status === 403) {
+        return null;
+      }
+      throw new Error(`verification_level_failed_${error.response.status}`);
     }
     throw error;
   }

@@ -54,3 +54,11 @@ export function getMaxExplanationTokens(): number {
   const value = getInt("MAX_EXPLANATION_TOKENS", 240);
   return value > 0 ? value : 240;
 }
+
+export function experimentsEnabled(): boolean {
+  return getBool("EXPERIMENTS_ENABLED", false);
+}
+
+export function getMatchRankingExperimentKey(): string {
+  return getStr("MATCH_RANKING_EXPERIMENT_KEY", "match_ranker_v1");
+}
