@@ -47,6 +47,7 @@ describe("chat guardrails", () => {
     prismaMock.matchMessage.findMany.mockReset();
     prismaMock.profile.updateMany.mockReset();
     prismaMock.moderationSignal.create.mockReset();
+    prismaMock.moderationSignal.create.mockResolvedValue({ id: "signal-1" } as any);
   });
 
   it("returns needs_edit when early message contains book a call", async () => {
@@ -56,6 +57,8 @@ describe("chat guardrails", () => {
       solicitationStrikes: 0,
       lastSolicitationAt: null,
       profile: { bio: null },
+      phoneVerified: true,
+      selfieStatus: "approved",
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);
@@ -91,6 +94,8 @@ describe("chat guardrails", () => {
       solicitationStrikes: 2,
       lastSolicitationAt: new Date(Date.now() - 60 * 1000),
       profile: { bio: null },
+      phoneVerified: true,
+      selfieStatus: "approved",
       planStatus: "active_paid",
       membershipActiveUntil: null
     } as any);

@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, afterAll, expect, it, vi } from "vitest";
 
 vi.mock("../services/paypalClient.js", () => ({
   createPaypalOrder: vi.fn(async () => ({
@@ -20,6 +20,7 @@ vi.mock("../services/paypalClient.js", () => ({
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
@@ -27,7 +28,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 
 const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
-describe("auth and gating", () => {
+describeDb("auth and gating", () => {
   const app = createApp();
   const inactiveId = "00000000-0000-0000-0000-000000000010";
   const unverifiedId = "00000000-0000-0000-0000-000000000011";

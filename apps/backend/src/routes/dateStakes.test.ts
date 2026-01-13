@@ -1,5 +1,5 @@
 import request from "supertest";
-import { vi, describe, it, beforeAll, afterAll, expect } from "vitest";
+import { vi, it, beforeAll, afterAll, expect } from "vitest";
 import jwt from "jsonwebtoken";
 
 vi.mock("../paypal/stakeClient.js", () => ({
@@ -14,9 +14,10 @@ vi.mock("../paypal/stakeClient.js", () => ({
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { createHold, authorizeOrder, voidAuthorization } from "../paypal/stakeClient.js";
+import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
-describe("date-stakes routes (basic)", () => {
+describeDb("date-stakes routes (basic)", () => {
   process.env.JWT_SECRET = "test-jwt-secret";
   const app = createApp();
   const matchId = "00000000-0000-0000-0000-000000000001";

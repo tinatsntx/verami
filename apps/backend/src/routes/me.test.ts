@@ -1,15 +1,16 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
+import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 
-describe("GET /me", () => {
+describeDb("GET /me", () => {
   const app = createApp();
   const userId = "20000000-0000-0000-0000-000000000001";
   const token = jwt.sign({ sub: userId }, JWT_SECRET);

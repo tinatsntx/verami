@@ -1,15 +1,16 @@
 import request from "supertest";
-import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import { expect, it, beforeAll, afterAll } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { resetOtpGuards } from "../services/otpService";
+import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 process.env.JWT_SECRET = "test-jwt-secret";
 process.env.OTP_TEST_MODE = "false";
 
-describe("OTP rate limiting and lockout", () => {
+describeDb("OTP rate limiting and lockout", () => {
   const app = createApp();
   const email = "otp@example.com";
 
