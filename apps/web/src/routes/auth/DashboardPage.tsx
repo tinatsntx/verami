@@ -152,6 +152,10 @@ export function DashboardPage() {
     navigate("/intake/account");
   };
 
+  const handleCredentials = () => {
+    navigate("/settings/credentials");
+  };
+
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
@@ -316,6 +320,13 @@ export function DashboardPage() {
             onClick={handleRestart}
           >
             Restart intake
+          </button>
+          <button
+            type="button"
+            className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300"
+            onClick={handleCredentials}
+          >
+            Trust & Credentials
           </button>
           <button
             type="button"
