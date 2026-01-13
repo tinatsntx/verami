@@ -7,6 +7,22 @@ export type IdentityStatusResponse = {
   selfieReviewReason?: string | null;
 };
 
+export type LegacyPhoneVerificationStatus = {
+  status: "pending" | "approved" | "canceled" | "denied";
+  phone?: string;
+  carrierType?: string | null;
+  carrierName?: string | null;
+  verifiedAt?: string | null;
+  lastSentAt?: string | null;
+  provider?: string | null;
+};
+
+type LegacyPhoneStatusEnvelope = {
+  ok: boolean;
+  status: LegacyPhoneVerificationStatus | null;
+  provider?: string | null;
+};
+
 type StartPhoneParams = {
   phoneNumber: string;
   email: string;
@@ -82,6 +98,20 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
 export async function fetchIdentityStatus(userId: string): Promise<IdentityStatusResponse> {
   const encoded = encodeURIComponent(userId);
   return getJSON<IdentityStatusResponse>(`/api/identity/status?userId=${encoded}`, { cache: "no-store" });
+}
+
+export async function fetchPhoneVerificationStatus(email: string): Promise<LegacyPhoneVerificationStatus | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  const response = await getJSON<LegacyPhoneStatusEnvelope>(
+    `/v1/verification/phone/status?email=${encodeURIComponent(normalized)}`,
+  );
+  if (!response.ok) {
+    return null;
+  }
+  return response.status ?? null;
 }
 
 export type SelfieSessionResponse = {

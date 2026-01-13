@@ -47,6 +47,7 @@ describe("chat guardrails", () => {
     prismaMock.matchMessage.findMany.mockReset();
     prismaMock.profile.updateMany.mockReset();
     prismaMock.moderationSignal.create.mockReset();
+    prismaMock.moderationSignal.create.mockResolvedValue({ id: "signal-1" } as any);
   });
 
   it("returns needs_edit when early message contains book a call", async () => {
