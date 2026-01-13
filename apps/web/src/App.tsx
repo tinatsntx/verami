@@ -34,6 +34,7 @@ import { RequireAuth } from "./components/RequireAuth";
 import { RequireLaunchGate } from "./components/RequireLaunchGate";
 import { LaunchGatePage } from "./routes/launch/LaunchGatePage";
 import { WaitlistPage } from "./routes/launch/WaitlistPage";
+import { CredentialsPage } from "./routes/settings/Credentials";
 
 export function App() {
   const useConversational =
@@ -69,6 +70,7 @@ export function App() {
                 </Route>
                 <Route path="/concierge" element={<ConciergeTurnPage />} />
                 <Route path="/results" element={<ResultsPage />} />
+                <Route path="/settings/credentials" element={<CredentialsPage />} />
               </Route>
             </Route>
             <Route path="/privacy" element={<PrivacyPage />} />
