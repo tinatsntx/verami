@@ -337,8 +337,8 @@
           setMessage(stepMessage, "No worries - enter your ZIP to check pilot availability.", true);
         },
         {
-          enableHighAccuracy: false,
-          timeout: 6000,
+          enableHighAccuracy: true,
+          timeout: 15000,
           maximumAge: 0
         }
       );

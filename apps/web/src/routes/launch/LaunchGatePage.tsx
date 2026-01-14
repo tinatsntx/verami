@@ -300,7 +300,7 @@ export function LaunchGatePage() {
         setShowZip(true);
         setInfo("No worries - enter your ZIP to check availability.");
       },
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   }, [runGeoCheck]);
 
