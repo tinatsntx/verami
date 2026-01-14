@@ -1,4 +1,5 @@
 import { backendRequest, BackendError } from "./backendClient";
+import { IS_LEGACY_INTAKE } from "./http";
 import { readLocalIntakeStatus, writeLocalIntakeStatus } from "./intakeStorage";
 import { intakeSteps } from "../config/intakeSteps";
 
@@ -32,6 +33,18 @@ export async function fetchIntakeStatus(params: {
   userId?: string | null;
   email?: string | null;
 }): Promise<IntakeStatus> {
+  if (IS_LEGACY_INTAKE) {
+    const fallback = readLocalIntakeStatus(params.userId, params.email);
+    if (fallback) {
+      return {
+        progressPercent: fallback.progressPercent,
+        nextStepPath: fallback.nextStepPath,
+        isComplete: fallback.isComplete,
+        statusLabel: computeStatusLabel(fallback.progressPercent, fallback.isComplete),
+      };
+    }
+    return defaultStatus();
+  }
   try {
     const data = await backendRequest<BackendStatusResponse>("/v1/intake/status");
     const progressPercent = Math.min(100, Math.max(0, data.progressPercent ?? 0));

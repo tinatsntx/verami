@@ -53,6 +53,7 @@ const resolvedPrimaryBase = (() => {
 
 export const API = resolvedPrimaryBase;
 export const IS_LEGACY_INTAKE = API === LEGACY_INTAKE_API;
+export const PRIMARY_API = IS_LEGACY_INTAKE ? DEFAULT_PROD_API : API;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
@@ -75,16 +76,23 @@ export class HttpError extends Error {
   }
 }
 
-const resolveRequestTarget = (path: string) => {
+const resolveRequestTarget = (path: string, baseOverride?: string | null) => {
   if (/^https?:/i.test(path)) {
+    const base =
+      baseOverride && path.startsWith(baseOverride)
+        ? baseOverride
+        : !baseOverride && path.startsWith(API)
+          ? API
+          : null;
     return {
       url: path,
-      base: null as string | null
+      base
     };
   }
+  const base = baseOverride ?? API;
   return {
-    url: `${API}${path}`,
-    base: API
+    url: `${base}${path}`,
+    base
   };
 };
 
@@ -164,10 +172,10 @@ const maybeAttachCsrf = async (
   return false;
 };
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, baseOverride?: string | null): Promise<T> {
   const hasBody = init.body !== undefined && init.body !== null;
   const method = (init.method ?? (hasBody ? "POST" : "GET")).toString().toUpperCase();
-  const target = resolveRequestTarget(path);
+  const target = resolveRequestTarget(path, baseOverride);
 
   const execute = async (forceRefresh: boolean): Promise<Response> => {
     const headers: Record<string, string> = {
@@ -277,4 +285,23 @@ export function postFormData<T>(path: string, formData: FormData): Promise<T> {
     method: "POST",
     body: formData,
   });
+}
+
+export function getPrimaryJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init, PRIMARY_API);
+}
+
+export function postPrimaryJSON<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const initWithDefaults: RequestInit = {
+    method: "POST",
+    ...(init ?? {}),
+  };
+  if (body !== undefined && initWithDefaults.body === undefined) {
+    initWithDefaults.body = JSON.stringify(body);
+  }
+  return request<T>(path, initWithDefaults, PRIMARY_API);
+}
+
+export function deletePrimaryJSON<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" }, PRIMARY_API);
 }
