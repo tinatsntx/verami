@@ -212,7 +212,7 @@ async function ensureMatch(userId: string, otherUserId: string) {
     await emitMatchCreated(tx, {
       matchId: match.id,
       userIds: [match.a, match.b].filter(Boolean) as string[],
-      status: match.status,
+      status: match.status ?? "chat_pending",
     });
 
     return match;
