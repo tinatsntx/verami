@@ -39,7 +39,7 @@ process.env.SENDGRID_API_KEY = "test-sendgrid";
 process.env.CREDENTIALS_VERIFY_REDIRECT_BASE_URL = "https://example.test";
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma);
+const prismaMock = vi.mocked(prisma, true);
 
 const userId = "00000000-0000-0000-0000-000000000001";
 const authToken = jwt.sign({ sub: userId }, JWT_SECRET);

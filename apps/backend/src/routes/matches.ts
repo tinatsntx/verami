@@ -15,6 +15,12 @@ import { getRankerForVariant, type RankerContext } from "../match/rankers";
 import type { MatchContext } from "../match/matchingEngine";
 import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
+import { emitMatchCreated, emitMessageReceived } from "../services/domainEvents";
+import {
+  recordExperimentExposure,
+  recordExperimentOutcome,
+  resolveExperimentContext
+} from "../services/experimentService";
 import {
   applySolicitationStrike,
   applyVisibilityThrottle,
@@ -571,7 +577,12 @@ router.post("/chat/messages", requireHighTrust(), requireBasicIdentity(), valida
   try {
     const viewer = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true },
+      select: {
+        id: true,
+        solicitationStrikes: true,
+        lastSolicitationAt: true,
+        profile: { select: { bio: true } }
+      },
     });
     if (!viewer) {
       res.status(404).json({ ok: false, error: "viewer_not_found" });

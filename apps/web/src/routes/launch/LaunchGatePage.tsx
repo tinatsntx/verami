@@ -35,7 +35,6 @@ type GateState =
   | "in_pilot"
   | "out_of_pilot"
   | "need_zip"
-  | "step_up"
   | "invite_required"
   | "error";
 
@@ -130,59 +129,6 @@ export function LaunchGatePage() {
     navigate(nextPath, { replace: true });
   }, [navigate, nextPath, src, track]);
 
-  const handleInviteValidation = useCallback(
-    async (token: string) => {
-      const trimmed = token.trim();
-      if (!trimmed) {
-        setInviteError("Enter an invite code to continue.");
-        setInviteState("invalid");
-        return;
-      }
-      if (isWaitlistOnly) {
-        setInviteError("We're in waitlist-only mode right now.");
-        setInviteState("invalid");
-        return;
-      }
-      setInviteState("checking");
-      setInviteError(null);
-      try {
-        const result = await validateInviteToken(trimmed);
-        if (!result.valid) {
-          setInviteState("invalid");
-          setInviteError("Invite code not recognized. Please double-check.");
-          return;
-        }
-        setInviteState("valid");
-        setInviteError(null);
-        writeInviteToken(trimmed);
-        track("launch_gate_invite_valid", { src });
-        if (lastDecision?.allowed && lastDecision.mode === "IN_PILOT") {
-          proceedToNextStep();
-        }
-      } catch (err) {
-        console.error("invite validation failed", err);
-        setInviteState("invalid");
-        setInviteError("We could not validate that invite right now. Try again.");
-      }
-    },
-    [isWaitlistOnly, lastDecision, proceedToNextStep, src, track],
-  );
-
-  useEffect(() => {
-    if (inviteParam) {
-      setInviteToken(inviteParam);
-      setInviteState("idle");
-      setInviteError(null);
-    }
-  }, [inviteParam]);
-
-  useEffect(() => {
-    if (!inviteRequired) return;
-    if (!inviteToken) return;
-    if (inviteState !== "idle") return;
-    void handleInviteValidation(inviteToken);
-  }, [handleInviteValidation, inviteRequired, inviteState, inviteToken]);
-
   const handleDecision = useCallback(
     (response: LaunchStatusDecision, payload: GeoPayload) => {
       setGeoPayload(payload);
@@ -195,9 +141,6 @@ export function LaunchGatePage() {
         userId: session?.user?.id ?? null,
         reasonCodes: response.reasonCodes,
         riskFlags: response.riskFlags,
-        vpnLikely: response.vpnLikely,
-        riskScore: response.riskScore,
-        recommendedAction: response.recommendedAction,
         inviteRequired,
         inviteTokenPresent,
       });
@@ -205,9 +148,6 @@ export function LaunchGatePage() {
         mode: response.mode,
         reasonCodes: response.reasonCodes,
         riskFlags: response.riskFlags,
-        vpnLikely: response.vpnLikely,
-        riskScore: response.riskScore,
-        recommendedAction: response.recommendedAction,
         src,
       });
 
@@ -298,11 +238,11 @@ export function LaunchGatePage() {
   }, [inviteParam]);
 
   useEffect(() => {
-    if (isWaitlistOnly) return;
+    if (!inviteRequired) return;
     if (!inviteToken) return;
     if (inviteState !== "idle") return;
     void handleInviteValidation(inviteToken);
-  }, [handleInviteValidation, inviteState, inviteToken, isWaitlistOnly]);
+  }, [handleInviteValidation, inviteRequired, inviteState, inviteToken]);
 
   const runGeoCheck = useCallback(
     async (payload: GeoPayload) => {
@@ -556,32 +496,6 @@ export function LaunchGatePage() {
                 {inviteError}
               </div>
             )}
-          </div>
-        )}
-
-        {showStepUp && (
-          <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-6">
-            <h2 className="text-lg font-semibold text-slate-900">Quick verification required</h2>
-            <p className="text-sm text-slate-700">{stepUpMessage}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-black"
-                onClick={() => navigate("/intake/media")}
-              >
-                Start verification
-              </button>
-              <button
-                type="button"
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-slate-300 hover:bg-slate-50"
-                onClick={proceedToNextStep}
-              >
-                Continue to intake
-              </button>
-            </div>
-            <p className="text-xs text-slate-600">
-              You can also disable your VPN and re-check your location at any time.
-            </p>
           </div>
         )}
 

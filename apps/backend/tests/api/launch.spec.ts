@@ -27,7 +27,7 @@ import { lookupIpGeo } from "../../src/services/ipGeo";
 import { createApp } from "../../src/app";
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma);
+const prismaMock = vi.mocked(prisma, true);
 const lookupIpGeoMock = vi.mocked(lookupIpGeo);
 
 describe("launch gate API", () => {

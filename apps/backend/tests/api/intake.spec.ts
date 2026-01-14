@@ -28,7 +28,7 @@ import { startDocumentCheck } from "../../src/verify";
 import { createApp } from "../../src/app";
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma);
+const prismaMock = vi.mocked(prisma, true);
 const startDocumentCheckMock = vi.mocked(startDocumentCheck);
 
 describe("intake submission", () => {

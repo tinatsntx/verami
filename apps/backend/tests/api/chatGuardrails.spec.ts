@@ -37,7 +37,7 @@ const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma);
+const prismaMock = vi.mocked(prisma, true);
 
 describe("chat guardrails", () => {
   beforeEach(() => {

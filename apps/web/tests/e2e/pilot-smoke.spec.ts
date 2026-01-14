@@ -87,7 +87,6 @@ test.describe("Pilot intake smoke", () => {
           inviteAccepted: false,
           riskFlags: [],
           reasonCodes: ["GPS_IN_PILOT"],
-          riskFlags: [],
           recommendedNextStep: "CONTINUE",
           pilotRegionName: "Dallas-Fort Worth",
         }),
