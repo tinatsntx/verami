@@ -1,4 +1,4 @@
-import { HttpError, getJSON, patchJSON, postJSON } from "./http";
+import { HttpError, getMemberJSON, patchJSON, postJSON } from "./http";
 
 export type UserState =
   | "UNVERIFIED"
@@ -74,7 +74,7 @@ export type SubmitIntakeResponse = {
 
 export async function fetchSession(): Promise<SessionResponse | null> {
   try {
-    return await getJSON<SessionResponse>("/me");
+    return await getMemberJSON<SessionResponse>("/me");
   } catch (error) {
     if (error instanceof HttpError && error.response.status === 401) {
       return null;

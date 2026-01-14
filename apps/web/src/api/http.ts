@@ -5,6 +5,8 @@ import { readInviteToken } from "../lib/inviteStorage";
 const DEFAULT_PROD_API = "https://api.verami.app";
 // Legacy backend that powers the intake flow.
 export const LEGACY_INTAKE_API = "https://duet-concierge.onrender.com";
+// Legacy member API that still serves account/referral endpoints.
+const DEFAULT_MEMBER_API = "https://duet-api.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
@@ -54,6 +56,18 @@ const resolvedPrimaryBase = (() => {
 export const API = resolvedPrimaryBase;
 export const IS_LEGACY_INTAKE = API === LEGACY_INTAKE_API;
 export const PRIMARY_API = IS_LEGACY_INTAKE ? DEFAULT_PROD_API : API;
+const resolvedMemberBase = (() => {
+  const explicitMember = normalizeBase(import.meta.env.VITE_MEMBER_API_BASE_URL);
+  if (explicitMember) {
+    return explicitMember;
+  }
+  if (IS_LEGACY_INTAKE) {
+    return DEFAULT_MEMBER_API;
+  }
+  return API;
+})();
+
+export const MEMBER_API = resolvedMemberBase;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
@@ -304,4 +318,23 @@ export function postPrimaryJSON<T>(path: string, body?: unknown, init?: RequestI
 
 export function deletePrimaryJSON<T>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" }, PRIMARY_API);
+}
+
+export function getMemberJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init, MEMBER_API);
+}
+
+export function postMemberJSON<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const initWithDefaults: RequestInit = {
+    method: "POST",
+    ...(init ?? {}),
+  };
+  if (body !== undefined && initWithDefaults.body === undefined) {
+    initWithDefaults.body = JSON.stringify(body);
+  }
+  return request<T>(path, initWithDefaults, MEMBER_API);
+}
+
+export function deleteMemberJSON<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" }, MEMBER_API);
 }

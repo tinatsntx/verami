@@ -1,4 +1,4 @@
-import { getPrimaryJSON, postPrimaryJSON } from "./http";
+import { getMemberJSON, postMemberJSON } from "./http";
 
 export type ReferralCounts = {
   pending: number;
@@ -34,9 +34,9 @@ export type ReferralInviteResponse = {
 };
 
 export const fetchReferralSummary = (): Promise<ReferralSummary> => {
-  return getPrimaryJSON<ReferralSummary>("/v1/referrals/me");
+  return getMemberJSON<ReferralSummary>("/v1/referrals/me");
 };
 
 export const createReferralInvite = (): Promise<ReferralInviteResponse> => {
-  return postPrimaryJSON<ReferralInviteResponse>("/v1/referrals/create-invite", {});
+  return postMemberJSON<ReferralInviteResponse>("/v1/referrals/create-invite", {});
 };

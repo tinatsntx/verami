@@ -98,6 +98,7 @@ export const evaluateLaunchGate = (
       : null;
   const hasAccurateGps = lat != null && lng != null && (accuracy == null || accuracy <= config.maxGpsAccuracyMeters);
   const hasGps = lat != null && lng != null;
+  const lowAccuracyGps = hasGps && !hasAccurateGps;
 
   let mode: LaunchMode | null = null;
 
@@ -145,7 +146,10 @@ export const evaluateLaunchGate = (
   }
 
   if (!mode) {
-    if (ipCountry && isIpUs === false) {
+    if (lowAccuracyGps) {
+      mode = "UNKNOWN";
+      reasonCodes.push("LOW_ACCURACY_GPS");
+    } else if (ipCountry && isIpUs === false) {
       mode = "OUT_OF_PILOT";
       reasonCodes.push("IP_OUTSIDE_US");
       riskFlags.push("IP_NON_US");

@@ -1,4 +1,4 @@
-import { deletePrimaryJSON, getPrimaryJSON, postPrimaryJSON } from "./http";
+import { deleteMemberJSON, getMemberJSON, postMemberJSON } from "./http";
 
 export type CredentialClaimType = "education" | "employer" | "license";
 export type CredentialClaimStatus = "unverified" | "pending" | "verified" | "rejected";
@@ -48,12 +48,12 @@ export type CreateCredentialClaimInput = {
 };
 
 export async function listCredentialClaims(): Promise<CredentialClaim[]> {
-  const data = await getPrimaryJSON<CredentialClaimsResponse>("/v1/credentials");
+  const data = await getMemberJSON<CredentialClaimsResponse>("/v1/credentials");
   return Array.isArray(data?.items) ? data.items : [];
 }
 
 export async function createCredentialClaim(payload: CreateCredentialClaimInput): Promise<CredentialClaim> {
-  const data = await postPrimaryJSON<CredentialClaimResponse>("/v1/credentials", payload);
+  const data = await postMemberJSON<CredentialClaimResponse>("/v1/credentials", payload);
   if (!data?.claim) {
     throw new Error("credential_claim_create_failed");
   }
@@ -61,12 +61,12 @@ export async function createCredentialClaim(payload: CreateCredentialClaimInput)
 }
 
 export async function deleteCredentialClaim(id: string): Promise<void> {
-  await deletePrimaryJSON<{ ok?: boolean }>(`/v1/credentials/${id}`);
+  await deleteMemberJSON<{ ok?: boolean }>(`/v1/credentials/${id}`);
 }
 
 export async function sendCredentialVerification(
   id: string,
   email: string,
 ): Promise<CredentialVerifyResponse> {
-  return postPrimaryJSON<CredentialVerifyResponse>(`/v1/credentials/${id}/send-verify`, { email });
+  return postMemberJSON<CredentialVerifyResponse>(`/v1/credentials/${id}/send-verify`, { email });
 }
