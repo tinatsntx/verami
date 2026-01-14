@@ -8,6 +8,7 @@ import {
   listCredentialClaims,
   sendCredentialVerification,
   type CredentialClaim,
+  type CreateCredentialClaimInput,
   type CredentialClaimMethod,
   type CredentialClaimStatus,
   type CredentialClaimType
@@ -234,14 +235,15 @@ export function CredentialsPage() {
         return;
       }
 
+      const method: CredentialClaimMethod = effectiveDomain ? "domain_email" : "self_attested";
       const payload = {
         type: claimType,
         label: trimmedLabel,
-        method: effectiveDomain ? "domain_email" : "self_attested",
+        method,
         domain: effectiveDomain || undefined,
         licenseState: isLicense ? licenseState.trim() || undefined : undefined,
         licenseNumber: isLicense ? licenseNumber.trim() || undefined : undefined
-      };
+      } satisfies CreateCredentialClaimInput;
 
       setCreating(true);
       try {
