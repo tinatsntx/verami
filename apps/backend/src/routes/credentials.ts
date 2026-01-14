@@ -34,7 +34,11 @@ const sendVerifyLimiter = rateLimit({
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req)
+  keyGenerator: (req) => {
+    const userId = (req as { user?: { id?: string } }).user?.id;
+    const ip = typeof req.ip === "string" && req.ip.length ? req.ip : "unknown";
+    return userId ?? ipKeyGenerator(ip);
+  }
 }) as unknown as RequestHandler;
 
 const claimCreateSchema = z
@@ -134,15 +138,13 @@ publicRouter.get(
       return res.redirect(buildCredentialRedirectUrl(redirectBase, false, "expired"));
     }
 
-    if (claim.status !== "verified") {
-      await prisma.credentialClaim.update({
-        where: { id: claim.id },
-        data: {
-          status: "verified",
-          verifiedAt: new Date()
-        }
-      });
-    }
+    await prisma.credentialClaim.update({
+      where: { id: claim.id },
+      data: {
+        status: "verified",
+        verifiedAt: new Date()
+      }
+    });
 
     return res.redirect(buildCredentialRedirectUrl(redirectBase, true));
   })

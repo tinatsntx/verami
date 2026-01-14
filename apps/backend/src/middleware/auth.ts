@@ -127,7 +127,7 @@ const verifyBearerToken = async (token: string, secrets: string[]): Promise<Auth
 
 export function authMiddleware() {
   const secrets = resolveSecrets();
-  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const authHeader = req.headers.authorization;
     const bearerToken = typeof authHeader === "string" && authHeader.startsWith("Bearer ")
       ? authHeader.slice("Bearer ".length).trim()

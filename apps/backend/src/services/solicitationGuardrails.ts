@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "../db/prisma";
 import {
   SOLICITATION_THROTTLE_THRESHOLD,
@@ -64,7 +66,7 @@ export async function recordModerationSignal(params: {
   kind: string;
   score: number;
   reasons: string[];
-  context: Record<string, unknown>;
+  context: Prisma.InputJsonValue;
 }): Promise<{ id: string }> {
   const record = await prisma.moderationSignal.create({
     data: {
@@ -129,7 +131,7 @@ export function buildSolicitationContext(params: {
   domains: string[];
   messageCount: number;
   containsLinks: boolean;
-}): Record<string, unknown> {
+}): Prisma.InputJsonValue {
   return {
     source: params.source,
     matchedDomains: params.score.matchedDomains,

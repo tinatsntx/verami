@@ -206,8 +206,8 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       "candidatePool" in body &&
       "evidence" in body
     ) {
-      const cast = body as Partial<TurnInput>;
-      const evidence = cast.evidence ?? {};
+      const cast = body as Partial<TurnInput> & { sessionId?: string };
+      const evidence = (cast.evidence ?? {}) as TurnInput["evidence"];
       const askedQuestions: string[] = Array.isArray(cast.askedQuestions)
         ? (cast.askedQuestions as string[])
         : [];
@@ -221,7 +221,8 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
         (cast.meta as Record<string, unknown> | undefined)?.["sensitiveConsent"]
       );
       const opId = typeof cast.sessionId === "string" ? cast.sessionId : requestId ?? corrId;
-      const userId = resolveUserId(req, (evidence as Record<string, unknown>)?.intake ?? null);
+      const intakePayload = evidence.intake ?? null;
+      const userId = resolveUserId(req, intakePayload);
       const diagnostics = createPipelineLogger({ corrId, userId, opId });
 
       diagnostics.emit({ svc: "profiler", stage: "validate", payload: body });

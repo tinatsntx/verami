@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import type { Prisma } from "@prisma/client";
 
 import { experimentsEnabled } from "../config/flags";
 import { prisma } from "../db/prisma";
@@ -199,7 +200,7 @@ export async function recordExperimentOutcome(params: {
   userId: string;
   variant: string;
   type: string;
-  meta?: Record<string, unknown> | null;
+  meta?: Prisma.InputJsonValue | null;
   requestId?: string | null;
 }): Promise<void> {
   const { experimentId, userId, variant, type, meta, requestId } = params;

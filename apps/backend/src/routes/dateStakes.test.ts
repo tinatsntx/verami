@@ -15,7 +15,6 @@ import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 import { describeDb } from "../testUtils/describeDb";
 import { createHold, authorizeOrder, voidAuthorization } from "../paypal/stakeClient.js";
-import { describeDb } from "../testUtils/describeDb";
 import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 describeDb("date-stakes routes (basic)", () => {

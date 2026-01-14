@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
@@ -9,7 +9,14 @@ import { validateBody, validateQuery } from "../middleware/validate";
 import { evaluateLaunchGate } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
-import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired } from "../services/launchConfig";
+import {
+  buildLaunchGateConfigForRegion,
+  getRegionLaunchConfig,
+  isInviteRequired,
+  isWaitlistOnly,
+} from "../services/launchConfig";
+import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { buildRiskFlagRecords, requiresStepUp } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
@@ -62,7 +69,7 @@ const inviteAttemptLimiter = rateLimit({
     if (!body || typeof body.inviteCode !== "string") return true;
     return body.inviteCode.trim().length === 0;
   },
-});
+}) as unknown as RequestHandler;
 
 const normalizeEmail = (value: string | null | undefined): string | null => {
   if (!value) return null;

@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/errors";
@@ -13,7 +13,7 @@ const inviteAttemptLimiter = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
-});
+}) as unknown as RequestHandler;
 
 const tokenSchema = z
   .object({

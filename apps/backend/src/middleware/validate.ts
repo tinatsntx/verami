@@ -35,7 +35,7 @@ const buildValidationDetails = (issues: ZodIssue[]): ErrorDetails => {
 };
 
 function validateTarget(schema: ZodSchema, target: ValidatorTarget) {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
     const data = req[target];
     const result = applyValidationMode(schema).safeParse(data);
     if (!result.success) {
