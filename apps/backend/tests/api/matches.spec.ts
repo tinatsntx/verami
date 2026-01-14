@@ -55,6 +55,8 @@ describe("matches API", () => {
     prismaMock.match.findMany.mockResolvedValue([]);
     prismaMock.match.findFirst.mockReset();
     prismaMock.match.create.mockReset();
+    prismaMock.user.findMany.mockReset();
+    prismaMock.user.findMany.mockResolvedValue([]);
     loadSnapshotsMock.mockReset();
     delete process.env.EXPERIMENTS_ENABLED;
     delete process.env.MATCH_RANKING_EXPERIMENT_KEY;
