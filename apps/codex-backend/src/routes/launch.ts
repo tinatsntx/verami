@@ -23,6 +23,16 @@ const geoCheckSchema = z
   })
   .strict();
 
+const statusSchema = z
+  .object({
+    lat: z.number().finite().nullable().optional(),
+    lng: z.number().finite().nullable().optional(),
+    accuracyMeters: z.number().finite().nullable().optional(),
+    zip: z.string().trim().nullable().optional(),
+    inviteCode: z.string().trim().min(6).nullable().optional()
+  })
+  .strict();
+
 const waitlistSchema = z
   .object({
     email: z.string().trim().email().nullable().optional(),
@@ -68,6 +78,76 @@ router.get('/status', async (_req, res) => {
     mode,
     inviteRequired: mode === 'INVITE_ONLY',
     radiusMiles: launchGateConfig.pilotRadiusMiles
+  });
+});
+
+router.post('/status', async (req, res) => {
+  const parsed = statusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ ok: false, error: 'invalid_payload' });
+    return;
+  }
+
+  const mode = parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT);
+  const ip = getRequestIp(req);
+  const ipGeo = lookupIpGeo(ip);
+
+  const decision = evaluateLaunchGate({
+    lat: parsed.data.lat ?? null,
+    lng: parsed.data.lng ?? null,
+    accuracyMeters: parsed.data.accuracyMeters ?? null,
+    zip: parsed.data.zip ?? null,
+    ipGeo
+  });
+
+  const inviteRequired = mode === 'INVITE_ONLY';
+  const inviteAccepted = false;
+  let allowed = false;
+  let needsWaitlist = false;
+  let reason = 'UNKNOWN';
+
+  if (mode === 'WAITLIST_ONLY') {
+    allowed = false;
+    needsWaitlist = true;
+    reason = 'WAITLIST_ONLY';
+  } else if (decision.mode === 'IN_PILOT') {
+    if (inviteRequired && !inviteAccepted) {
+      allowed = false;
+      needsWaitlist = false;
+      reason = 'INVITE_REQUIRED';
+    } else {
+      allowed = true;
+      needsWaitlist = false;
+      reason = 'IN_PILOT';
+    }
+  } else if (decision.mode === 'OUT_OF_PILOT') {
+    allowed = false;
+    needsWaitlist = true;
+    reason = 'OUT_OF_PILOT';
+  } else {
+    allowed = false;
+    needsWaitlist = false;
+    reason = 'GEO_REQUIRED';
+  }
+
+  const recommendedNextStep = allowed ? 'CONTINUE' : needsWaitlist ? 'JOIN_WAITLIST' : 'REQUEST_GEO';
+  const reasonCodes = Array.from(
+    new Set([
+      ...decision.reasonCodes,
+      ...(parsed.data.inviteCode ? [inviteAccepted ? 'INVITE_ACCEPTED' : 'INVITE_REJECTED'] : [])
+    ])
+  );
+
+  res.json({
+    allowed,
+    mode: decision.mode,
+    reason,
+    needsWaitlist,
+    inviteAccepted,
+    riskFlags: decision.riskFlags,
+    reasonCodes,
+    recommendedNextStep,
+    pilotRegionName: decision.pilotRegionName
   });
 });
 
