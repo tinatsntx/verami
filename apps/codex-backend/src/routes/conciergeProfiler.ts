@@ -77,6 +77,8 @@ type ProposalSlateEntry = Candidate & {
   extras?: Record<string, unknown>;
 };
 
+type TurnInputPayload = Partial<TurnInput> & { sessionId?: string };
+
 const questionMap = new Map<string, QuestionDefinition>(
   questionBank.map((question: QuestionDefinition) => [question.id, question] as const)
 );
@@ -227,8 +229,8 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
       'candidatePool' in body &&
       'evidence' in body
     ) {
-      const cast = body as Partial<TurnInput>;
-      const evidence = cast.evidence ?? {};
+      const cast = body as TurnInputPayload;
+      const evidence = (cast.evidence ?? {}) as TurnInput['evidence'];
       const askedQuestions: string[] = Array.isArray(cast.askedQuestions)
         ? (cast.askedQuestions as string[])
         : [];
@@ -242,7 +244,7 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
         (cast.meta as Record<string, unknown> | undefined)?.['sensitiveConsent']
       );
       const opId = typeof cast.sessionId === 'string' ? cast.sessionId : requestId ?? corrId;
-      const userId = resolveUserId(req, (evidence as Record<string, unknown>)?.intake ?? null);
+      const userId = resolveUserId(req, evidence.intake ?? null);
       const diagnostics = createPipelineLogger({ corrId, userId, opId });
 
       diagnostics.emit({ svc: 'profiler', stage: 'validate', payload: body });
