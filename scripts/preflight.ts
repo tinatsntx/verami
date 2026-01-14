@@ -258,6 +258,7 @@ function parseArgs(args: string[]): Options {
       case "-h":
         printHelp();
         process.exit(0);
+        break;
       default:
         break;
     }

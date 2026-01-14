@@ -183,7 +183,16 @@ export function LaunchGatePage() {
       setShowZip(true);
       setInfo("No worries - enter your ZIP to check availability.");
     },
-    [inviteRequired, isWaitlistOnly, proceedToNextStep, session?.user?.id, src, track],
+    [
+      inviteRequired,
+      inviteValid,
+      needsInvite,
+      isWaitlistOnly,
+      proceedToNextStep,
+      session?.user?.id,
+      src,
+      track,
+    ],
   );
 
   const handleInviteValidation = useCallback(

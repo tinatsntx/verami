@@ -80,7 +80,7 @@ function parseYamlSimple(text: string): TicketInput {
     }
 
     const key = normalizeKey(match[1]);
-    let valuePart = match[2]?.trim() ?? "";
+    const valuePart = match[2]?.trim() ?? "";
 
     if (valuePart === "|" || valuePart === ">") {
       const blockLines: string[] = [];

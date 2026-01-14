@@ -298,6 +298,7 @@ export function AccountStep() {
           setPhoneVerifiedOverrideAt(verifiedAt ?? new Date().toISOString());
         }
       } catch (error) {
+        console.warn("Failed to load phone verification status", error);
       }
     };
 
