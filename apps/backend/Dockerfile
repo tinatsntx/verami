@@ -7,8 +7,8 @@ ENV NODE_ENV=development
 COPY . .
 
 RUN npm ci
+RUN npx prisma generate --schema apps/backend/prisma/schema.prisma
 RUN npm run build --workspace apps/backend
-RUN npm prune --omit=dev
 
 WORKDIR /usr/src/app/apps/backend
 
