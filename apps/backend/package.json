@@ -20,7 +20,7 @@
         "build": "tsc -p tsconfig.build.json && node scripts/verify-dist.cjs",
         "start": "node dist/server.js",
         "selfie:verify": "tsx ../../scripts/selfieVerifier.ts",
-        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/conversational-profiler run build && npm run prisma:generate"
+        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/anti-abuse run build && npm --prefix ../../packages/reciprocal-matcher run build && npm --prefix ../../packages/trait-engine run build && npm --prefix ../../packages/conversational-profiler run build && npm run prisma:generate"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.943.0",
