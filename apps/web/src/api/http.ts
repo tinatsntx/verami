@@ -39,9 +39,6 @@ const detectProductionHostBase = (): string => {
 const resolvedPrimaryBase = (() => {
   const hostOverride = detectProductionHostBase();
   const explicitPrimary = normalizeBase(import.meta.env.VITE_API_BASE_URL);
-  if (hostOverride === LEGACY_INTAKE_API) {
-    return hostOverride;
-  }
   if (explicitPrimary) {
     return explicitPrimary;
   }
