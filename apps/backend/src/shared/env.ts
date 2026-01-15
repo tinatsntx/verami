@@ -62,12 +62,18 @@ function parseVerifyMode(input?: string): VerifyMode {
   return normalized === "stripe" ? "stripe" : "mock";
 }
 
-function parsePaymentsProvider(input?: string): "paypal" | "stripe" {
+function parsePaymentsProvider(input?: string): "paypal" | "stripe" | "none" {
   if (!input) {
     return "paypal";
   }
   const normalized = input.trim().toLowerCase();
-  return normalized === "stripe" ? "stripe" : "paypal";
+  if (normalized === "stripe") {
+    return "stripe";
+  }
+  if (normalized === "none" || normalized === "disabled") {
+    return "none";
+  }
+  return "paypal";
 }
 
 function parseBoolean(input: string | undefined, defaultValue: boolean) {
