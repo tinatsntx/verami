@@ -14,11 +14,20 @@ END $$;
 
 -- Migrate users.plan_status to enum
 ALTER TABLE "users"
+  ALTER COLUMN "plan_status" DROP DEFAULT;
+
+ALTER TABLE "users"
   ALTER COLUMN "plan_status" TYPE "PlanStatus" USING
     (CASE
       WHEN "plan_status" IN ('active_trial','active_paid','past_due','canceled') THEN "plan_status"::"PlanStatus"
       ELSE 'inactive'::"PlanStatus"
     END);
+
+ALTER TABLE "users"
+  ALTER COLUMN "plan_status" SET DEFAULT 'inactive';
+
+ALTER TABLE "users"
+  ALTER COLUMN "selfie_status" DROP DEFAULT;
 
 ALTER TABLE "users"
   ALTER COLUMN "selfie_status" TYPE "SelfieStatus" USING
@@ -27,13 +36,22 @@ ALTER TABLE "users"
       ELSE 'none'::"SelfieStatus"
     END);
 
+ALTER TABLE "users"
+  ALTER COLUMN "selfie_status" SET DEFAULT 'none';
+
 -- Stake intents status enum
+ALTER TABLE "stake_intents"
+  ALTER COLUMN "status" DROP DEFAULT;
+
 ALTER TABLE "stake_intents"
   ALTER COLUMN "status" TYPE "StakeIntentStatus" USING
     (CASE
       WHEN "status" IN ('authorized','captured','voided') THEN "status"::"StakeIntentStatus"
       ELSE 'pending_approval'::"StakeIntentStatus"
     END);
+
+ALTER TABLE "stake_intents"
+  ALTER COLUMN "status" SET DEFAULT 'pending_approval';
 
 -- Indexes for hot paths
 CREATE INDEX IF NOT EXISTS users_plan_status_idx ON "users"("plan_status");
