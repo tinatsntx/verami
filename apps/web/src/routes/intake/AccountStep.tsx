@@ -135,7 +135,7 @@ export function AccountStep() {
     (isAuthenticated && !useDifferentEmail) || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
   const phoneVerifiedAt = session?.user.phoneVerifiedAt ?? phoneVerifiedOverrideAt;
   const phoneVerified = Boolean(phoneVerifiedAt);
-  const phoneLocked = phoneVerified && Boolean(phoneValue);
+  const phoneLocked = phoneVerified && Boolean(session?.user.phone || phoneVerifiedOverrideAt);
   const emailLocked = emailVerified && !useDifferentEmail;
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;

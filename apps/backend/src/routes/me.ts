@@ -110,7 +110,7 @@ router.get(
       id: user.id,
       email: user.email,
       emailVerifiedAt: user.verifiedAt ? user.verifiedAt.toISOString() : null,
-      phone: user.phoneNumber ?? null,
+      phone: user.phoneNumber ?? user.phone ?? null,
       phoneVerifiedAt: user.phoneVerifiedAt ? user.phoneVerifiedAt.toISOString() : null,
       state: deriveState({
         phoneVerified: user.phoneVerified,
