@@ -135,6 +135,7 @@ export function AccountStep() {
     (isAuthenticated && !useDifferentEmail) || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
   const phoneVerifiedAt = session?.user.phoneVerifiedAt ?? phoneVerifiedOverrideAt;
   const phoneVerified = Boolean(phoneVerifiedAt);
+  const phoneLocked = phoneVerified && Boolean(phoneValue);
   const emailLocked = emailVerified && !useDifferentEmail;
   const verificationPending = Boolean(emailValue) && !emailVerified;
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
@@ -712,7 +713,7 @@ export function AccountStep() {
                     className="rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                     value={phoneCountry}
                     onChange={(event) => setPhoneCountry(event.target.value as PhoneCountryCode)}
-                    disabled={phoneVerified}
+                    disabled={phoneLocked}
                   >
                     {PHONE_COUNTRY_OPTIONS.map((option) => (
                       <option key={option.code} value={option.code}>
@@ -734,7 +735,7 @@ export function AccountStep() {
                       }`}
                       value={phoneValue.startsWith("+") ? phoneValue.slice(selectedDial.length) : phoneValue}
                       onChange={(event) => handlePhoneChange(event.target.value)}
-                      disabled={phoneVerified}
+                      disabled={phoneLocked}
                     />
                   </div>
                 </label>
@@ -742,6 +743,11 @@ export function AccountStep() {
               {fieldErrors["account.phone"] && (
                 <p className="mt-1 text-sm text-red-600" role="alert">
                   {fieldErrors["account.phone"]}
+                </p>
+              )}
+              {phoneVerified && !phoneValue && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Your phone is verified on your account. Enter the number to continue.
                 </p>
               )}
               {!phoneVerified && (
