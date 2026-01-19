@@ -133,6 +133,9 @@ export function LaunchGatePage() {
     (response: LaunchStatusDecision, payload: GeoPayload) => {
       setGeoPayload(payload);
       setLastDecision(response);
+      const inviteInfo = payload.zip
+        ? "ZIP confirmed — you're in the pilot area. This pilot is invite-only. Enter your invite code to continue."
+        : "Location confirmed — you're in the pilot area. This pilot is invite-only. Enter your invite code to continue.";
       const inviteTokenPresent = inviteValid || Boolean(readInviteToken());
       writeLaunchGateState({
         mode: response.mode,
@@ -160,7 +163,7 @@ export function LaunchGatePage() {
       if (response.allowed && response.mode === "IN_PILOT") {
         if (needsInvite) {
           setGateState("invite_required");
-          setInfo("This pilot is invite-only. Enter your invite code to continue.");
+          setInfo(inviteInfo);
           return;
         }
         setGateState("in_pilot");
@@ -170,7 +173,7 @@ export function LaunchGatePage() {
 
       if (response.reason === "INVITE_REQUIRED") {
         setGateState("invite_required");
-        setInfo("This pilot is invite-only. Enter your invite code to continue.");
+        setInfo(inviteInfo);
         return;
       }
 
