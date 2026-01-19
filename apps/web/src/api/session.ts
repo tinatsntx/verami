@@ -113,12 +113,48 @@ export async function logout(): Promise<void> {
   await postJSON<void>("/auth/logout");
 }
 
-export async function saveIntakeDraft(payload: unknown): Promise<void> {
-  await patchJSON<void>("/onboarding/intake", { payload });
+const resolveDraftEmail = (payload: unknown, explicitEmail?: string | null): string | null => {
+  if (explicitEmail && explicitEmail.trim()) {
+    return explicitEmail.trim().toLowerCase();
+  }
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+  const record = payload as { account?: { email?: string | null } };
+  const candidate = record.account?.email;
+  if (typeof candidate !== "string") {
+    return null;
+  }
+  const trimmed = candidate.trim();
+  return trimmed ? trimmed.toLowerCase() : null;
+};
+
+export async function saveIntakeDraft(payload: unknown, email?: string | null): Promise<void> {
+  try {
+    await patchJSON<void>("/onboarding/intake", { payload });
+    return;
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 404) {
+      const resolvedEmail = resolveDraftEmail(payload, email);
+      if (!resolvedEmail) {
+        throw error;
+      }
+      await postJSON<void>("/v1/intake/save-draft", { email: resolvedEmail, draft: payload });
+      return;
+    }
+    throw error;
+  }
 }
 
-export async function submitIntakeDraft(): Promise<SubmitIntakeResponse> {
-  return postJSON<SubmitIntakeResponse>("/onboarding/submit");
+export async function submitIntakeDraft(payload?: unknown): Promise<SubmitIntakeResponse> {
+  try {
+    return await postJSON<SubmitIntakeResponse>("/onboarding/submit");
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 404 && payload) {
+      return postJSON<SubmitIntakeResponse>("/v1/intake/submit", payload);
+    }
+    throw error;
+  }
 }
 
 export async function startSmsVerification(phone: string): Promise<StartSmsResponse> {

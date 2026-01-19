@@ -42,7 +42,7 @@ type SessionContextValue = {
   startSms: (phone: string) => Promise<StartSmsResponse>;
   verifySms: (phone: string, code: string) => Promise<void>;
   saveDraft: (payload: unknown) => Promise<void>;
-  submitDraft: () => Promise<SubmitIntakeResponse>;
+  submitDraft: (payload?: unknown) => Promise<SubmitIntakeResponse>;
   logout: () => Promise<void>;
   setSession: (next: SessionResponse | null) => void;
 };
@@ -202,7 +202,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (payload: unknown) => {
       const attempt = async () => {
         setError(null);
-        await saveIntakeDraft(payload);
+        await saveIntakeDraft(payload, session?.user.email ?? null);
       };
 
       const handleHttpError = (httpError: HttpError) => {
@@ -246,10 +246,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
-  const submitDraft = useCallback(async () => {
+  const submitDraft = useCallback(async (payload?: unknown) => {
     const attempt = async () => {
       setError(null);
-      const result = await submitIntakeDraft();
+      const result = await submitIntakeDraft(payload);
       await refresh();
       return result;
     };

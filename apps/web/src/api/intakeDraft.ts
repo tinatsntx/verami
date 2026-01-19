@@ -1,4 +1,4 @@
-import { backendRequest, BackendError } from "./backendClient";
+import { getJSON, postJSON, HttpError } from "./http";
 import { readLocalIntakeDraft, writeLocalIntakeDraft } from "./intakeStorage";
 import type { IntakeDraft, IntakeSubmitInput } from "../schemas/intake";
 
@@ -19,13 +19,13 @@ export async function fetchIntakeDraft(params: {
 
   try {
     const query = encodeURIComponent(params.email);
-    const data = await backendRequest<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
+    const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
     if (data?.draft) {
       writeLocalIntakeDraft(data.draft, params.userId, params.email);
     }
     return data?.draft ?? null;
   } catch (error) {
-    if (error instanceof BackendError && (error.status === 404 || error.status === 401)) {
+    if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
       const local = readLocalIntakeDraft(params.userId, params.email);
       return local?.draft ?? null;
     }
@@ -44,15 +44,12 @@ export async function saveIntakeDraft(params: {
     return;
   }
   try {
-    await backendRequest<{ ok?: boolean }>(`/v1/intake/save-draft`, {
-      method: "POST",
-      jsonBody: {
-        email: params.email,
-        draft: params.draft,
-      },
+    await postJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
+      email: params.email,
+      draft: params.draft,
     });
   } catch (error) {
-    if (error instanceof BackendError && (error.status === 404 || error.status === 401)) {
+    if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
       return;
     }
     return;

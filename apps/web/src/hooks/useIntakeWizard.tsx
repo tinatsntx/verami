@@ -280,11 +280,11 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       await saveDraft({ background: true });
       const payload = buildSubmitPayload(draft);
       if (sessionStatus === "authenticated") {
-        await submitDraftToServer();
+        await submitDraftToServer(payload);
       } else {
         await submitIntakeDraftLegacy(payload);
       }
-      await submitDraftToServer();
+      await submitDraftToServer(payload);
       const normalizedEmail = payload.account.email.trim();
       clearIssues(SECTION_KEYS);
       setSubmitResult({ submittedAt: new Date().toISOString(), submission: payload });
@@ -586,5 +586,4 @@ export function useIntakeWizard() {
   }
   return ctx;
 }
-
 
