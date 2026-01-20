@@ -63,8 +63,5 @@ type IntakeSubmitResponse = {
 };
 
 export async function submitIntakeDraftLegacy(payload: IntakeSubmitInput): Promise<IntakeSubmitResponse> {
-  return backendRequest<IntakeSubmitResponse>(`/v1/intake/submit`, {
-    method: "POST",
-    jsonBody: payload,
-  });
+  return postJSON<IntakeSubmitResponse>(`/v1/intake/submit`, payload);
 }

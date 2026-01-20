@@ -273,20 +273,22 @@ export function LocationAvailabilityStep() {
         }
         const nextCity = result.city ?? draft.location.city ?? "";
         const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
-        const nextTimezone = resolveTimezoneFromGeo(result);
         const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
+        const nextTimezone = resolveTimezoneFromGeo(result);
         const shouldSetTimezone = !currentTimezone && Boolean(nextTimezone);
-        updateDraft("location", {
-          city: nextCity || draft.location.city,
-          postalCode: nextPostal || draft.location.postalCode,
-          ...(shouldSetTimezone
+        const timezonePatch =
+          shouldSetTimezone && nextTimezone
             ? {
                 availability: {
                   ...(draft.location.availability ?? {}),
                   timezone: nextTimezone,
                 },
               }
-            : {}),
+            : {};
+        updateDraft("location", {
+          city: nextCity || draft.location.city,
+          postalCode: nextPostal || draft.location.postalCode,
+          ...timezonePatch,
         });
         setGeoMessage(`Pinned ${formatResultLabel(result)}`);
       } catch {
@@ -309,21 +311,23 @@ export function LocationAvailabilityStep() {
       const nextPoint = { latitude: result.latitude, longitude: result.longitude };
       const nextCity = result.city ?? draft.location.city ?? "";
       const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
-      const nextTimezone = resolveTimezoneFromGeo(result);
       const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
+      const nextTimezone = resolveTimezoneFromGeo(result);
       const shouldSetTimezone = !currentTimezone && Boolean(nextTimezone);
-      updateDraft("location", {
-        city: nextCity || draft.location.city,
-        postalCode: nextPostal || draft.location.postalCode,
-        coordinates: nextPoint,
-        ...(shouldSetTimezone
+      const timezonePatch =
+        shouldSetTimezone && nextTimezone
           ? {
               availability: {
                 ...(draft.location.availability ?? {}),
                 timezone: nextTimezone,
               },
             }
-          : {}),
+          : {};
+      updateDraft("location", {
+        city: nextCity || draft.location.city,
+        postalCode: nextPostal || draft.location.postalCode,
+        coordinates: nextPoint,
+        ...timezonePatch,
       });
       setActiveResultIndex(index);
       setMapPoint(nextPoint);
