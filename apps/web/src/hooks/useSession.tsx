@@ -57,6 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [, forceTick] = useState(0);
 
   const loading = loadingRef.current;
+  const sessionEmail = session?.user.email ?? null;
 
   const refresh = useCallback(async () => {
     loadingRef.current = true;
@@ -202,7 +203,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async (payload: unknown) => {
       const attempt = async () => {
         setError(null);
-        await saveIntakeDraft(payload, session?.user.email ?? null);
+        await saveIntakeDraft(payload, sessionEmail);
       };
 
       const handleHttpError = (httpError: HttpError) => {
@@ -243,7 +244,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     },
-    [refresh],
+    [refresh, sessionEmail],
   );
 
   const submitDraft = useCallback(async (payload?: unknown) => {
