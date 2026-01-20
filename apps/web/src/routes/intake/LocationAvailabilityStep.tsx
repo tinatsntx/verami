@@ -30,8 +30,113 @@ const MAX_TRAVEL_MILES = 310;
 const DEFAULT_CENTER = { latitude: 39.5, longitude: -98.35 };
 const DEFAULT_ZOOM = 4;
 const FOCUSED_ZOOM = 12;
+const ZIP_AUTOFILL_MIN = 5;
 
 type Coordinates = { latitude: number; longitude: number };
+type TimezoneLabel = (typeof TIMEZONES)[number];
+
+const TIMEZONE_BY_REGION: Record<string, TimezoneLabel> = {
+  al: "America/Chicago",
+  alaska: "America/Anchorage",
+  ak: "America/Anchorage",
+  ar: "America/Chicago",
+  arkansas: "America/Chicago",
+  az: "America/Phoenix",
+  arizona: "America/Phoenix",
+  ca: "America/Los_Angeles",
+  california: "America/Los_Angeles",
+  co: "America/Denver",
+  colorado: "America/Denver",
+  ct: "America/New_York",
+  connecticut: "America/New_York",
+  dc: "America/New_York",
+  de: "America/New_York",
+  delaware: "America/New_York",
+  fl: "America/New_York",
+  florida: "America/New_York",
+  ga: "America/New_York",
+  georgia: "America/New_York",
+  hi: "Pacific/Honolulu",
+  hawaii: "Pacific/Honolulu",
+  ia: "America/Chicago",
+  iowa: "America/Chicago",
+  id: "America/Denver",
+  idaho: "America/Denver",
+  il: "America/Chicago",
+  illinois: "America/Chicago",
+  in: "America/New_York",
+  indiana: "America/New_York",
+  ks: "America/Chicago",
+  kansas: "America/Chicago",
+  ky: "America/New_York",
+  kentucky: "America/New_York",
+  la: "America/Chicago",
+  louisiana: "America/Chicago",
+  ma: "America/New_York",
+  massachusetts: "America/New_York",
+  md: "America/New_York",
+  maryland: "America/New_York",
+  me: "America/New_York",
+  maine: "America/New_York",
+  mi: "America/New_York",
+  michigan: "America/New_York",
+  mn: "America/Chicago",
+  minnesota: "America/Chicago",
+  mo: "America/Chicago",
+  missouri: "America/Chicago",
+  ms: "America/Chicago",
+  mississippi: "America/Chicago",
+  mt: "America/Denver",
+  montana: "America/Denver",
+  nc: "America/New_York",
+  north carolina: "America/New_York",
+  nd: "America/Chicago",
+  north dakota: "America/Chicago",
+  ne: "America/Chicago",
+  nebraska: "America/Chicago",
+  nh: "America/New_York",
+  new hampshire: "America/New_York",
+  nj: "America/New_York",
+  new jersey: "America/New_York",
+  nm: "America/Denver",
+  new mexico: "America/Denver",
+  nv: "America/Los_Angeles",
+  nevada: "America/Los_Angeles",
+  ny: "America/New_York",
+  new york: "America/New_York",
+  oh: "America/New_York",
+  ohio: "America/New_York",
+  ok: "America/Chicago",
+  oklahoma: "America/Chicago",
+  or: "America/Los_Angeles",
+  oregon: "America/Los_Angeles",
+  pa: "America/New_York",
+  pennsylvania: "America/New_York",
+  ri: "America/New_York",
+  rhode island: "America/New_York",
+  sc: "America/New_York",
+  south carolina: "America/New_York",
+  sd: "America/Chicago",
+  south dakota: "America/Chicago",
+  tn: "America/Chicago",
+  tennessee: "America/Chicago",
+  tx: "America/Chicago",
+  texas: "America/Chicago",
+  ut: "America/Denver",
+  utah: "America/Denver",
+  va: "America/New_York",
+  virginia: "America/New_York",
+  vt: "America/New_York",
+  vermont: "America/New_York",
+  wa: "America/Los_Angeles",
+  washington: "America/Los_Angeles",
+  wi: "America/Chicago",
+  wisconsin: "America/Chicago",
+  wv: "America/New_York",
+  west virginia: "America/New_York",
+  wy: "America/Denver",
+  wyoming: "America/Denver",
+};
 
 const normalizeCoordinates = (value: unknown): Coordinates | null => {
   if (!value) return null;
@@ -59,6 +164,35 @@ const formatResultLabel = (result: GeoResult) => {
   return parts.length ? parts.join(", ") : "Pinned location";
 };
 
+const normalizeRegionKey = (value?: string | null) => (value ?? "").trim().toLowerCase();
+
+const resolveTimezoneFromGeo = (result: GeoResult): TimezoneLabel | null => {
+  const regionKey = normalizeRegionKey(result.region);
+  if (regionKey && TIMEZONE_BY_REGION[regionKey]) {
+    return TIMEZONE_BY_REGION[regionKey];
+  }
+
+  const countryKey = normalizeRegionKey(result.country);
+  const isUs =
+    countryKey === "united states" ||
+    countryKey === "united states of america" ||
+    countryKey === "usa" ||
+    countryKey === "us";
+  if (!isUs) {
+    return null;
+  }
+
+  const lng = result.longitude;
+  if (!Number.isFinite(lng)) {
+    return null;
+  }
+  if (lng <= -140) return "America/Anchorage";
+  if (lng <= -115) return "America/Los_Angeles";
+  if (lng <= -102) return "America/Denver";
+  if (lng <= -87) return "America/Chicago";
+  return "America/New_York";
+};
+
 export function LocationAvailabilityStep() {
   const navigate = useNavigate();
   const {
@@ -83,6 +217,8 @@ export function LocationAvailabilityStep() {
   const markerRef = useRef<L.Marker | null>(null);
   const reverseRequestRef = useRef(0);
   const invalidateTimerRef = useRef<number | null>(null);
+  const autoLookupRef = useRef<string | null>(null);
+  const autoLookupTimerRef = useRef<number | null>(null);
   const applyCoordinatesRef = useRef<
     (point: Coordinates, reason: string, withReverse?: boolean) => void
   >(() => undefined);
@@ -137,9 +273,20 @@ export function LocationAvailabilityStep() {
         }
         const nextCity = result.city ?? draft.location.city ?? "";
         const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
+        const nextTimezone = resolveTimezoneFromGeo(result);
+        const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
+        const shouldSetTimezone = !currentTimezone && Boolean(nextTimezone);
         updateDraft("location", {
           city: nextCity || draft.location.city,
           postalCode: nextPostal || draft.location.postalCode,
+          ...(shouldSetTimezone
+            ? {
+                availability: {
+                  ...(draft.location.availability ?? {}),
+                  timezone: nextTimezone,
+                },
+              }
+            : {}),
         });
         setGeoMessage(`Pinned ${formatResultLabel(result)}`);
       } catch {
@@ -148,7 +295,7 @@ export function LocationAvailabilityStep() {
         }
       }
     },
-    [draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
+    [draft.location.availability, draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
   );
 
   useEffect(() => {
@@ -162,17 +309,28 @@ export function LocationAvailabilityStep() {
       const nextPoint = { latitude: result.latitude, longitude: result.longitude };
       const nextCity = result.city ?? draft.location.city ?? "";
       const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
+      const nextTimezone = resolveTimezoneFromGeo(result);
+      const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
+      const shouldSetTimezone = !currentTimezone && Boolean(nextTimezone);
       updateDraft("location", {
         city: nextCity || draft.location.city,
         postalCode: nextPostal || draft.location.postalCode,
         coordinates: nextPoint,
+        ...(shouldSetTimezone
+          ? {
+              availability: {
+                ...(draft.location.availability ?? {}),
+                timezone: nextTimezone,
+              },
+            }
+          : {}),
       });
       setActiveResultIndex(index);
       setMapPoint(nextPoint);
       setGeoMessage(`Pinned ${formatResultLabel(result)}`);
       setGeoError(null);
     },
-    [draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
+    [draft.location.availability, draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
   );
 
   const handleFindOnMap = useCallback(async () => {
@@ -200,6 +358,46 @@ export function LocationAvailabilityStep() {
       setSearching(false);
     }
   }, [applySearchResult, cityValue, postalValue]);
+
+  useEffect(() => {
+    if (autoLookupTimerRef.current) {
+      window.clearTimeout(autoLookupTimerRef.current);
+      autoLookupTimerRef.current = null;
+    }
+    const normalizedPostal = postalValue.replace(/\s+/g, "");
+    const timezoneValue = (draft.location.availability?.timezone ?? "").trim();
+    const needsAutofill = (!cityValue || !timezoneValue) && normalizedPostal.length >= ZIP_AUTOFILL_MIN;
+    if (!needsAutofill) {
+      return;
+    }
+    if (autoLookupRef.current === normalizedPostal) {
+      return;
+    }
+
+    autoLookupTimerRef.current = window.setTimeout(async () => {
+      autoLookupRef.current = normalizedPostal;
+      try {
+        const isUsZip = /^\d{5}(-\d{4})?$/.test(normalizedPostal);
+        const results = await geocodeLocations(normalizedPostal, {
+          limit: 1,
+          ...(isUsZip ? { country: "US" } : {}),
+        });
+        if (!results.length) {
+          return;
+        }
+        applySearchResult(results[0], 0);
+      } catch {
+        autoLookupRef.current = null;
+      }
+    }, 450);
+
+    return () => {
+      if (autoLookupTimerRef.current) {
+        window.clearTimeout(autoLookupTimerRef.current);
+        autoLookupTimerRef.current = null;
+      }
+    };
+  }, [applySearchResult, cityValue, draft.location.availability?.timezone, postalValue]);
 
   const handleUseMyLocation = useCallback(() => {
     if (!navigator.geolocation) {
