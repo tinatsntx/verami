@@ -9,9 +9,6 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
-      buildCommand: npm ci --include=dev && npm run build
-      startCommand: npm run start
-      healthCheckPath: /health
       domains:
       - api.verami.app
       envVars:
@@ -139,9 +136,6 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
-      buildCommand: npm ci --include=dev && npm --prefix apps/web run build
-      startCommand: npm --prefix apps/web run start
-      healthCheckPath: /health
       domains:
       - intake.verami.app
       envVars:
@@ -253,10 +247,6 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: standard
-      dockerfilePath: apps/codex-backend/Dockerfile
-      dockerContext: apps/codex-backend/.
-      dockerCommand: node dist/server.js
-      healthCheckPath: /health
       envVars:
       - fromGroup: global
       - key: ADMIN_EMAILS
@@ -326,8 +316,6 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       rootDir: landing
-      buildCommand: npm ci --include=dev && npm run build
-      staticPublishPath: landing/build
       domains:
       - verami.app
       - www.verami.app
