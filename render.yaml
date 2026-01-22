@@ -44,7 +44,7 @@ projects:
       staticPublishPath: landing/build
     databases:
     - name: Verami Postgres
-      databaseName: duet-concierge-db
+      databaseName: duet_concierge_db
       plan: free
       region: oregon
       postgresMajorVersion: "16"
