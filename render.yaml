@@ -345,7 +345,3 @@ projects:
       ipAllowList:
       - source: 0.0.0.0/0
         description: everywhere
-      privateNetwork:
-        linked:
-        - Verami API
-        - Verami Backend (Codex)
