@@ -1,53 +1,294 @@
-services:
-  - type: web
-    name: duet-api
-    env: node
-    plan: starter
-    region: oregon
-    rootDir: .
-    buildCommand: npm install && npm run build --workspace apps/backend
-    startCommand: npm run start --workspace apps/backend
-    envVars:
-      - key: NODE_VERSION
-        value: "20"
-      - key: PORT
-        value: "4000"
-      - key: STRIPE_SECRET_KEY
-        value: sk_test_51ExampleBackendKey00000000000000000000
-      - key: STRIPE_SECRET
-        value: sk_test_51ExampleIdentityKey00000000000000000000
-      - key: STRIPE_IDENTITY_WEBHOOK_SECRET
-        value: whsec_test_identity_00000000000000
-      - key: STRIPE_WEBHOOK_SECRET
-        value: whsec_test_checkout_00000000000000
-      - key: STRIPE_PUBLISHABLE_KEY
-        value: pk_test_51ExamplePublishableKey00000000000000
-      - key: STRIPE_API_VERSION
-        value: "2023-10-16"
-      - key: VERIFY_MODE
-        value: mock
-      - key: ENABLE_IDENTITY
-        value: "false"
-      - key: STRIPE_VERAMI_MONTHLY_PRICE_ID
-        value: price_123
-      - key: STRIPE_PRICE_MONTHLY
-        value: price_123
-      - key: OPENAI_MODEL
-        value: gpt-4o-mini
+version: "1"
+projects:
+- name: Verami - Production
+  environments:
+  - name: Production
+    services:
+    - type: web
+      name: Verami API
+      runtime: node
+      region: oregon
+      repo: https://github.com/tinatsntx/duet-concierge
+      plan: starter
+      branch: main
+      buildCommand: npm ci --include=dev && npm run build
+      startCommand: npm run start
+      healthCheckPath: /health
+      envVars:
+      - key: REFERRAL_CREDITS_ENABLED
+        sync: false
+      - key: CONCIERGE_TURN_TTL_SECONDS
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASS
+        sync: false
+      - key: AUTO_VERIFY_SELFIES
+        sync: false
       - key: FRONTEND_ORIGIN
-        value: https://duet-web.onrender.com
-  - type: web
-    name: duet-web
-    env: node
-    plan: starter
-    region: oregon
-    rootDir: .
-    buildCommand: npm ci && npm --prefix apps/web run build && npm --prefix apps/web run build:server
-    startCommand: npm --prefix apps/web run start
-    envVars:
-      - key: NODE_VERSION
-        value: "20"
-      - key: VITE_API_BASE_URL
-        value: https://duet-api.onrender.com
-      - key: VITE_STRIPE_PUBLISHABLE_KEY
-        value: pk_test_51ExamplePublishableKey00000000000000
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: NEXTAUTH_SECRET
+        sync: false
+      - key: NEXTAUTH_URL
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: VERIFY_BASE_URL
+        sync: false
+      - key: SENDGRID_FROM
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: SELFIE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: SELFIE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: SELFIE_S3_REGION
+        sync: false
+      - key: SELFIE_S3_BUCKET
+        sync: false
+      - key: SELFIE_STORAGE_PROVIDER
+        sync: false
+      - key: SELFIE_CAPTURE_BASE_URL
+        sync: false
+      - key: SELFIE_STORAGE_ROOT
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_ENV
+        sync: false
+      - key: PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP
+        sync: false
+      - key: PAYPAL_MERCHANT_ACCOUNT_ID
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: NODE_ENV
+        sync: false
+      - key: MIN_STEALTH_QUESTIONS
+        sync: false
+      - key: MATCHER_FAIRNESS_ENABLED
+        sync: false
+      - key: MAIL_REPLY_TO
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: MAIL_FROM_NAME
+        sync: false
+      - key: PHONE_VERIFICATION_PROVIDER
+        sync: false
+      - key: PHONE_VERIFICATION_MOCK_CODE
+        sync: false
+      - key: PHONE_DEFAULT_COUNTRY
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: QUIET_HOURS_LOCAL
+        sync: false
+      - key: RISK_ENABLE
+        sync: false
+      - key: SCENARIO_WEIGHT_MULTIPLIER
+        sync: false
+      - key: SENSITIVE_PREFS_ENABLED
+        sync: false
+      - key: SENSITIVE_PREFS_DEV_ALLOW_IMPLICIT
+        sync: false
+      - key: SENSITIVE_PREFS_RANKING_MODE
+        sync: false
+      - key: SENSITIVE_PREFS_STRICT_OPTIN
+        sync: false
+      - key: SMS_MAX_PER_DAY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_VERAMI_MONTHLY_PRICE_ID
+        sync: false
+      - key: TARGET_CONFIDENCE
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_ID
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+    - type: web
+      name: Verami Intake Web
+      runtime: node
+      region: oregon
+      repo: https://github.com/tinatsntx/duet-concierge
+      plan: starter
+      branch: main
+      buildCommand: npm ci --include=dev && npm --prefix apps/web run build
+      startCommand: npm --prefix apps/web run start
+      healthCheckPath: /health
+      envVars:
+      - key: ADMIN_PASS
+        sync: false
+      - key: ADMIN_USER
+        sync: false
+      - key: AI_MATCHMAKER
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: BRAND
+        sync: false
+      - key: CHAIN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: MAIL_FROM_NAME
+        sync: false
+      - key: MAIL_REPLY_TO
+        sync: false
+      - key: MATCHER_FAIRNESS_ENABLED
+        sync: false
+      - key: PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: PHONE_DEFAULT_COUNTRY
+        sync: false
+      - key: PHONE_VERIFICATION_MOCK_CODE
+        sync: false
+      - key: SENDGRID_FROM
+        sync: false
+      - key: SENSITIVE_PREFS_DEV_ALLOWED
+        sync: false
+      - key: SENSITIVE_PREFS_ENABLED
+        sync: false
+      - key: SENSITIVE_PREFS_RANKING_MODE
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_VERAMI_MONTHLY_PRICE_ID
+        sync: false
+      - key: TARGET_CONFIDENCE
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_ID
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+      - key: VERIFY_BASE_URL
+        sync: false
+    - type: web
+      name: Verami Backend (Codex)
+      runtime: docker
+      region: oregon
+      repo: https://github.com/tinatsntx/duet-concierge
+      plan: standard
+      branch: main
+      dockerfilePath: apps/codex-backend/Dockerfile
+      dockerContext: apps/codex-backend/.
+      dockerCommand: node dist/server.js
+      healthCheckPath: /health
+      envVars:
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: ADMIN_PASS
+        sync: false
+      - key: ADMIN_USER
+        sync: false
+      - key: AI_MATCHMAKER
+        sync: false
+      - key: AUTO_VERIFY_SELFIES
+        sync: false
+      - key: CLIENT_DIR
+        sync: false
+      - key: CONCIERGE_DEBUG
+        sync: false
+      - key: CONCIERGE_PERSONA_ENHANCEMENT
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: NODE_ENV
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_ENV
+        sync: false
+      - key: PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: PHONE_DEFAULT_COUNTRY
+        sync: false
+      - key: SENDGRID_FROM
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: SENSITIVE_PREFS_ENABLED
+        sync: false
+      - key: SENSITIVE_PREFS_DEV_ALLOWED
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_ID
+        sync: false
+      - key: TWILIO_VERIFY_SERVICE_SID
+        sync: false
+    - type: static
+      name: Verami Landing
+      repo: https://github.com/tinatsntx/duet-concierge
+      plan: static
+      branch: main
+      rootDir: landing
+      buildCommand: npm ci --include=dev && npm run build
+      staticPublishPath: landing/build
+    - type: database
+      name: Verami Postgres
+      databaseName: duet-concierge-db
+      engine: postgresql
+      plan: free
+      region: oregon
+      postgresMajorVersion: "16"
+      diskSizeGB: 5

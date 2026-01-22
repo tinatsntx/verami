@@ -1,35 +1,22 @@
-# Render Blueprint
+# Render Blueprint Runbook
 
-Sprint 0 needs to prove Render can expose the same test credentials that local dev relies on. The `render.yaml` blueprint in this folder defines two services:
+This folder stores a documentation-first snapshot of the Render setup. It is intentionally scrubbed of secrets.
 
-- `duet-api`: builds `apps/backend`, binds to port `4000`, and injects the Stripe + feature flag env vars.
-- `duet-web`: builds `apps/web`, serves the Vite preview output, and consumes the publishable key that the backend also reads.
+## Regenerate the Blueprint
 
-## Environment variables
+1) Open the Render dashboard and select the Verami workspace.
+2) Open the project/environment you want to snapshot.
+3) Use the Render UI to export a Blueprint (Infrastructure as Code).
+4) Redact secrets and any sensitive values.
+5) Save the sanitized file as `infra/render/render.yaml` and update `docs/render.md`.
 
-| Service | Key | Sample value | Purpose |
-| --- | --- | --- | --- |
-| API | `STRIPE_SECRET_KEY` | `sk_test_51ExampleBackendKey00000000000000000000` | Standard test key used by `/v1/stakes` and `/health/stripe`. |
-| API | `STRIPE_SECRET` | `sk_test_51ExampleIdentityKey00000000000000000000` | Separate key for the Sprint 4 identity flow. |
-| API | `STRIPE_IDENTITY_WEBHOOK_SECRET` | `whsec_test_identity_00000000000000` | Validates Stripe Identity webhooks. |
-| API | `STRIPE_WEBHOOK_SECRET` | `whsec_test_checkout_00000000000000` | Validates `/api/stripe/webhook` events for billing state changes. |
-| API | `STRIPE_PUBLISHABLE_KEY` | `pk_test_51ExamplePublishableKey00000000000000` | Shared surface so other services can confirm the key Render exposes. |
-| API | `STRIPE_VERAMI_MONTHLY_PRICE_ID` | `price_123` | Price ID used by the membership Checkout Session. |
-| API | `VERIFY_MODE` | `mock` | Keeps the verification router in mock mode until Sprint 4. |
-| API | `ENABLE_IDENTITY` | `false` | Feature flag to gate the new verification endpoints. |
-| API | `FRONTEND_ORIGIN` | `https://duet-web.onrender.com` | Allows the hosted wizard to call `/api/stripe/*` + receive Stripe redirects. |
-| Web | `VITE_API_BASE_URL` | `https://duet-api.onrender.com` | Points the wizard to the Render API host. |
-| Web | `VITE_STRIPE_PUBLISHABLE_KEY` | `pk_test_51ExamplePublishableKey00000000000000` | Mirrors the backend’s publishable key to prove availability. |
+## Environment Group Scoping
 
-> The blueprint uses the official Stripe test prefixes (`sk_test`, `pk_test`, `whsec_test`) so TypeScript builds succeed without local overrides. Provide real secrets through the Render dashboard in later sprints.
+Environment groups are scoped inside the project environment now (Verami - Production -> Production). This means shared env vars live under that project/environment boundary instead of globally across all projects.
 
-## Usage
+## Operational Warnings
 
-```bash
-cd infra/render
-render blueprint apply render.yaml
-```
-
-After deployment, hit `/health/stripe` on the API service; it responds with `{ ok: true, apiVersion: "2023-10-16" }` when the SDK sees the injected key.
-
-> Stripe Dashboard: create a webhook endpoint pointing to `https://duet-api.onrender.com/api/stripe/webhook` and paste the generated secret into `STRIPE_WEBHOOK_SECRET` so trial/paid/cancel events update membership status automatically.
+- Editing environment groups can redeploy linked services.
+- Service-level env vars override env-group vars; deleting service-level vars can change runtime behavior.
+- Never commit secrets.
+- Never apply this blueprint directly to production without manually setting secrets in Render.
