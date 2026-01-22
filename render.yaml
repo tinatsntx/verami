@@ -9,6 +9,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
+      startCommand: npm run start
       domains:
       - api.verami.app
       envVars:
@@ -136,6 +137,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
+      startCommand: npm --prefix apps/web run start
       domains:
       - intake.verami.app
       envVars:
