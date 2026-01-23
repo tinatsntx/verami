@@ -332,8 +332,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       rootDir: landing
-      buildCommand: npm ci --include=dev && npm run build
-      staticPublishPath: landing/build
+      staticPublishPath: .
       domains:
       - verami.app
       - www.verami.app
