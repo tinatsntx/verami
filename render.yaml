@@ -10,9 +10,9 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
-      buildCommand: npm ci --include=dev && npm run build
-      startCommand: npm run start
-      healthCheckPath: /health
+      buildCommand: npm ci --include=dev && npm run build --workspace apps/backend
+      startCommand: npm run start --workspace apps/backend
+      healthCheckPath: /healthz
       domains:
       - api.verami.app
       envVars:
@@ -142,7 +142,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
-      buildCommand: npm ci --include=dev && npm --prefix apps/web run build
+      buildCommand: npm ci --include=dev && npm --prefix apps/web run build:server
       startCommand: npm --prefix apps/web run start
       healthCheckPath: /health
       domains:
@@ -257,6 +257,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: standard
+      rootDir: apps/codex-backend
       dockerfilePath: apps/codex-backend/Dockerfile
       dockerContext: apps/codex-backend/.
       dockerCommand: node dist/server.js
@@ -343,11 +344,4 @@ projects:
 
     databases:
     - name: Verami Postgres
-      region: oregon
-      # plan and diskSizeGB omitted to retain existing plan (Basic-256mb) and disk (5 GB)
       databaseName: duet_concierge_db
-      user: duet_concierge_db_user
-      postgresMajorVersion: "16"
-      ipAllowList:
-      - source: 0.0.0.0/0
-        description: everywhere
