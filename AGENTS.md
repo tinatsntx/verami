@@ -1,0 +1,52 @@
+# RCFA Trait Engine + Matching Integration (Repo Instructions)
+
+You are implementing an evidence-based Relationship Compatibility & Functioning Assessment (RCFA) integration into this dating app.
+
+## Non-negotiable product constraints (must enforce in code + UI)
+- This is a NON-diagnostic consumer assessment. Do not present as medical/psychiatric/clinical. No diagnosis language.
+- Do NOT ask for or store medical/mental health diagnoses, medications, trauma histories, or protected class targeting as scored traits.
+- Participant-facing UI MUST NOT display trait names per item during administration. Only show neutral instructions and item text.
+- Scoring keys MUST remain server-side. Client should receive only user-safe summaries + compatibility vector components (no item-to-trait mapping).
+- Matching must NOT be shown as a single deterministic "compatibility score." It must return a vector (6-10 dimensions) + neutral explanations.
+- "Deal-breaker mismatches" are allowed ONLY for explicit stated preferences (e.g., wants kids vs not), never inferred from traits.
+
+## Integration overview
+- After the existing main intake questions complete, run RCFA Quick form by default (44 items).
+- Offer RCFA Full form as optional later ("improve your matching accuracy") or as a retake when data quality is low.
+- Use one-item-at-a-time administration compatible with AI chat.
+- Randomize item order within modules; ensure semantic inconsistency pairs are widely separated.
+- Add validity / data-quality flags: attention checks (2), impression management (4-8), inconsistency pairs (4), speeding, straight-lining, acquiescence, extreme responding.
+- If validity flags trigger, the AI should offer ONE calm re-check without revealing tricks.
+
+## Required outputs
+1) Individual Profile:
+- Big Five constructs
+- Attachment Anxiety + Avoidance
+- Relationship process constructs: emotion regulation, conflict repair/collaboration, empathy/responsiveness, trust/forgiveness, commitment orientation (or the optional constructs configured)
+
+2) Pair Compatibility:
+- Foundational Fit (explicit preferences only): alignment + explicit deal-breaker mismatch flags
+- Process Fit: dyadic interaction fit across stress/conflict/closeness/empathy/trust
+- Compatibility vector (6-10 dimensions) with categorical statuses, not a single score
+
+3) Validity gating:
+- Compute data_quality_score (0-100) + interpretability: INTERPRETABLE / CAUTION / NOT_INTERPRETABLE
+- If NOT_INTERPRETABLE: do not use for match ranking; soft-message user and offer retake/recheck.
+
+## Artifacts & file paths
+Prefer to read assessment files from:
+- config/rcfa/rcfa_v1/participant_view.json
+- config/rcfa/rcfa_v1/scoring_key.json
+
+If not present, fail gracefully with a clear error instructing where to put them.
+
+## Engineering expectations
+- Follow existing repo conventions (framework, routing, db, types).
+- Add migrations if needed; keep PII minimal; secure storage.
+- Add tests: scoring, validity flags, session flow, and compatibility vector computation.
+- Add feature flags for gradual rollout:
+  - FEATURE_RCFA_ENABLED
+  - FEATURE_RCFA_MATCH_RANKING_ENABLED
+  - FEATURE_RCFA_EXPLANATIONS_ENABLED
+
+Why this works: Codex reads and follows AGENTS.md automatically during runs, so you get consistent behavior across tasks.
