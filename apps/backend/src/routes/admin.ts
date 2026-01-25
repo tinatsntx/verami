@@ -94,8 +94,22 @@ const parseOptionalDate = (value?: string | null) => {
 };
 
 const resolveAppUrl = (): string => {
-  const base = (process.env.APP_URL || process.env.FRONTEND_URL || "https://intake.verami.app").trim();
-  return base.replace(/\/+$/, "");
+  const fallback = "https://intake.verami.app";
+  const base = (
+    process.env.INTAKE_APP_URL ||
+    process.env.PUBLIC_BASE_URL ||
+    process.env.FRONTEND_URL ||
+    process.env.APP_URL ||
+    fallback
+  ).trim();
+  const normalized = base.replace(/\/+$/, "");
+  if (/^https?:\/\/api\./i.test(normalized)) {
+    return fallback;
+  }
+  if (/^https?:\/\/(www\.)?verami\.app/i.test(normalized) && !normalized.includes("intake")) {
+    return fallback;
+  }
+  return normalized;
 };
 
 const generateInviteToken = (): string => {
