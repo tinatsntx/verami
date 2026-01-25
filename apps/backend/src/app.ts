@@ -87,7 +87,17 @@ export function createApp(): Express {
       },
     });
 
-    app.use(csrfProtection as any);
+    const csrfExemptPaths = new Set<string>([
+      "/v1/launch/geo-check",
+      "/v1/launch/waitlist",
+      "/v1/invites/validate",
+    ]);
+    app.use((req, res, next) => {
+      if (csrfExemptPaths.has(req.path)) {
+        return next();
+      }
+      return (csrfProtection as any)(req, res, next);
+    });
   }
 
   app.get("/v1/csrf-token", (req: Request, res: Response) => {
