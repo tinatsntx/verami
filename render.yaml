@@ -1,3 +1,4 @@
+# noop: force Render planner refresh
 projects:
 - name: Verami - Production
   environments:
