@@ -142,7 +142,7 @@ projects:
       repo: https://github.com/tinatsntx/duet-concierge
       branch: main
       plan: starter
-      buildCommand: npm ci --include=dev && npm --prefix apps/web run build:server
+      buildCommand: npm ci --include=dev && npm --prefix apps/web run build && npm --prefix apps/web run build:server
       startCommand: npm --prefix apps/web run start
       healthCheckPath: /health
       domains:
@@ -258,8 +258,8 @@ projects:
       branch: main
       plan: standard
       rootDir: apps/codex-backend
-      dockerfilePath: apps/codex-backend/Dockerfile
-      dockerContext: apps/codex-backend/.
+      dockerfilePath: Dockerfile
+      dockerContext: .
       dockerCommand: node dist/server.js
       healthCheckPath: /health
       envVars:
