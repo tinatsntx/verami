@@ -93,8 +93,10 @@ export function createApp(): Express {
       "/v1/launch/waitlist",
       "/v1/invites/validate",
     ]);
+    const normalizePath = (value: string) => value.replace(/\/+$/, "");
     app.use((req, res, next) => {
-      if (csrfExemptPaths.has(req.path)) {
+      const normalizedPath = normalizePath(req.path);
+      if (csrfExemptPaths.has(normalizedPath)) {
         return next();
       }
       return (csrfProtection as any)(req, res, next);
