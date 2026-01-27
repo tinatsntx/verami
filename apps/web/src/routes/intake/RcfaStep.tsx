@@ -1,0 +1,218 @@
+﻿import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { startRcfa, submitRcfa, skipRcfa, type RcfaClientItem } from "../../api/rcfa";
+import { WizardNavigation } from "../../components/WizardNavigation";
+
+const RCFA_ENABLED =
+  typeof import.meta !== "undefined" &&
+  typeof (import.meta as any).env !== "undefined" &&
+  (import.meta as any).env.VITE_FEATURE_RCFA_ENABLED === "1";
+
+const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
+
+export function RcfaStep() {
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [currentItem, setCurrentItem] = useState<RcfaClientItem | null>(null);
+  const [startedAt, setStartedAt] = useState<number>(Date.now());
+  const [completed, setCompleted] = useState(false);
+  const [recheckSuggested, setRecheckSuggested] = useState(false);
+  const [selectedValue, setSelectedValue] = useState<string | number | null>(null);
+
+  useEffect(() => {
+    if (!RCFA_ENABLED) {
+      navigate("/concierge?autostart=1&override=1");
+      return;
+    }
+    const run = async () => {
+      try {
+        const { session } = await startRcfa("QUICK");
+        setSessionId(session.sessionId);
+        setCurrentItem(session.item);
+        setRecheckSuggested(session.recheckSuggested);
+        setCompleted(session.completed);
+        setStartedAt(Date.now());
+      } catch (err) {
+        setError("We could not start the RCFA step. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    void run();
+  }, [navigate]);
+
+  const options = useMemo(() => {
+    if (!currentItem) return [];
+    if (currentItem.options?.length) return currentItem.options;
+    if (currentItem.format === "likert5" || currentItem.format === "likert5_attention_check") {
+      return LIKERT_LABELS;
+    }
+    if (currentItem.format === "forced_choice_pair") {
+      const a = currentItem.optionA ?? "Option A";
+      const b = currentItem.optionB ?? "Option B";
+      return [a, b];
+    }
+    return [];
+  }, [currentItem]);
+
+  const handleSubmit = async () => {
+    if (!currentItem || !sessionId) return;
+    const responseTimeMs = Date.now() - startedAt;
+    const responsePayload: Record<string, unknown> = {};
+
+    if (selectedValue === "NA") {
+      responsePayload.notApplicable = true;
+    } else if (currentItem.format === "forced_choice_pair") {
+      responsePayload.choice = selectedValue === "A" ? "A" : "B";
+    } else if (currentItem.format === "allocation_10") {
+      responsePayload.aPoints = Number(selectedValue ?? 0);
+    } else {
+      responsePayload.value = selectedValue;
+    }
+
+    try {
+      setLoading(true);
+      const { session } = await submitRcfa(sessionId, currentItem.id, responsePayload, responseTimeMs);
+      setCurrentItem(session.item);
+      setCompleted(session.completed);
+      setRecheckSuggested(session.recheckSuggested);
+      setSelectedValue(null);
+      setStartedAt(Date.now());
+      if (session.completed) {
+        setLoading(false);
+      }
+    } catch (err) {
+      setError("We could not save that response. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSkip = async () => {
+    await skipRcfa();
+    navigate("/concierge?autostart=1&override=1");
+  };
+
+  if (!RCFA_ENABLED) return null;
+
+  if (loading && !currentItem && !completed) {
+    return <div className="rounded-lg border border-slate-200 bg-white p-6">Loading assessment...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">
+        {error}
+      </div>
+    );
+  }
+
+  if (completed) {
+    return (
+      <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-emerald-800">
+        <h2 className="text-lg font-semibold">Thanks - you&apos;re done.</h2>
+        <p>
+          Your answers help improve matching quality. We never treat this as a diagnosis.
+        </p>
+        {recheckSuggested && (
+          <p className="text-sm text-emerald-700">
+            A couple answers didn't match earlier responses. You can retake later to improve accuracy.
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => navigate("/concierge?autostart=1&override=1")}
+          className="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500"
+        >
+          Continue to concierge
+        </button>
+      </div>
+    );
+  }
+
+  if (!currentItem) {
+    return null;
+  }
+
+  const canSubmit = selectedValue !== null && selectedValue !== "";
+  const showNotApplicable = currentItem.allowNotApplicable;
+
+  return (
+    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
+      <header className="space-y-2">
+        <h2 className="text-lg font-semibold text-slate-900">Quick relationship check-in</h2>
+        <p className="text-sm text-slate-600">
+          This helps improve matching accuracy. It's not a diagnosis, and you can skip anytime.
+        </p>
+      </header>
+
+      <div className="space-y-4">
+        <p className="text-base font-medium text-slate-900">{currentItem.stem}</p>
+        {currentItem.format === "allocation_10" ? (
+          <div className="space-y-2">
+            <label className="text-sm text-slate-600">Allocate 0-10 points to option A</label>
+            <input
+              type="range"
+              min={0}
+              max={10}
+              value={typeof selectedValue === "number" ? selectedValue : 5}
+              onChange={(event) => setSelectedValue(Number(event.target.value))}
+              className="w-full"
+            />
+            <div className="text-sm text-slate-700">A points: {selectedValue ?? 5}</div>
+          </div>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {options.map((option, index) => {
+              const value =
+                currentItem.format === "forced_choice_pair"
+                  ? index === 0
+                    ? "A"
+                    : "B"
+                  : option;
+              return (
+                <button
+                  type="button"
+                  key={option}
+                  onClick={() => setSelectedValue(value)}
+                  className={`rounded-md border px-3 py-2 text-left text-sm shadow-sm ${
+                    selectedValue === value ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-200"
+                  }`}
+                >
+                  {option}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {showNotApplicable && (
+          <button
+            type="button"
+            onClick={() => setSelectedValue("NA")}
+            className={`text-sm font-medium ${
+              selectedValue === "NA" ? "text-brand-600" : "text-slate-500"
+            }`}
+          >
+            Not applicable
+          </button>
+        )}
+      </div>
+
+      <WizardNavigation
+        onBack={() => navigate("/intake/review")}
+        backLabel="Back to Review"
+        onNext={() => void handleSubmit()}
+        nextLabel="Next"
+        onSave={handleSkip}
+        saveLabel="Skip for now"
+        disableNext={!canSubmit || loading}
+      />
+    </section>
+  );
+}
+
+

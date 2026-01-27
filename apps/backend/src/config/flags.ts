@@ -62,3 +62,15 @@ export function experimentsEnabled(): boolean {
 export function getMatchRankingExperimentKey(): string {
   return getStr("MATCH_RANKING_EXPERIMENT_KEY", "match_ranker_v1");
 }
+
+export function rcfaEnabled(): boolean {
+  return getBool("FEATURE_RCFA_ENABLED", false);
+}
+
+export function rcfaMatchRankingEnabled(): boolean {
+  return getBool("FEATURE_RCFA_MATCH_RANKING_ENABLED", false);
+}
+
+export function rcfaExplanationsEnabled(): boolean {
+  return getBool("FEATURE_RCFA_EXPLANATIONS_ENABLED", true);
+}

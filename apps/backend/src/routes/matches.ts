@@ -4,7 +4,12 @@ import { z } from "zod";
 import { CANDIDATES, type Candidate } from "../data/candidates";
 import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/openai";
 import { DEFAULTS } from "../config/defaults";
-import { getMatchRankingExperimentKey } from "../config/flags";
+import {
+  getMatchRankingExperimentKey,
+  rcfaEnabled,
+  rcfaExplanationsEnabled,
+  rcfaMatchRankingEnabled
+} from "../config/flags";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
 import { validate } from "../middleware/validate";
@@ -30,6 +35,8 @@ import {
   shouldThrottle,
   shouldWarn
 } from "../services/solicitationGuardrails";
+import { buildCompatibilityVector } from "../services/rcfa/compatibility";
+import { loadScoringKey } from "../services/rcfa/config";
 
 export const router = Router();
 
@@ -323,6 +330,84 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       candidatePhotoVerified.set(candidate.id, candidate.selfieStatus === "approved");
     }
 
+    let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
+    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled())) {
+      const scoringKey = loadScoringKey();
+      const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
+        where: {
+          userId: { in: [seeker.id, ...candidateIds] },
+        },
+        orderBy: { completedAt: "desc" },
+      });
+
+      const latestByUser = new Map<string, typeof rcfaResults[number]>();
+      rcfaResults.forEach((result) => {
+        const existing = latestByUser.get(result.userId);
+        if (!existing || existing.completedAt < result.completedAt) {
+          latestByUser.set(result.userId, result);
+        }
+      });
+
+      const cacheVersion = "rcfa_v1";
+      const cacheRecords = await prisma.rcfaCompatibilityCache.findMany({
+        where: {
+          OR: candidateIds.map((candidateId) => {
+            const [userAId, userBId] = [seeker.id, candidateId].sort();
+            return { userAId, userBId, version: cacheVersion };
+          }),
+        },
+      });
+      const cacheMap = new Map<string, typeof cacheRecords[number]>();
+      cacheRecords.forEach((record) => {
+        cacheMap.set(`${record.userAId}:${record.userBId}`, record);
+      });
+
+      rcfaCompatibilityMap = new Map();
+      for (const candidateId of candidateIds) {
+        const resultA = latestByUser.get(seeker.id);
+        const resultB = latestByUser.get(candidateId);
+        if (!resultA || !resultB) continue;
+        const [userAId, userBId] = [seeker.id, candidateId].sort();
+        const cacheKey = `${userAId}:${userBId}`;
+        const cached = cacheMap.get(cacheKey);
+        if (cached) {
+          rcfaCompatibilityMap.set(candidateId, {
+            vector: cached.vector as any,
+            foundationalFit: cached.foundational as any,
+            rankValue: cached.rankValue ?? null,
+            eligibleForRanking: cached.rankValue != null,
+          });
+          continue;
+        }
+        const compatibility = buildCompatibilityVector(
+          scoringKey,
+          {
+            userId: seeker.id,
+            constructScores: resultA.constructScores as any,
+            preferenceProfile: (resultA.preferenceProfile ?? {}) as any,
+            validity: resultA.validityReport as any,
+          },
+          {
+            userId: candidateId,
+            constructScores: resultB.constructScores as any,
+            preferenceProfile: (resultB.preferenceProfile ?? {}) as any,
+            validity: resultB.validityReport as any,
+          },
+        );
+        rcfaCompatibilityMap.set(candidateId, compatibility);
+        await prisma.rcfaCompatibilityCache.create({
+          data: {
+            userAId,
+            userBId,
+            version: cacheVersion,
+            vector: compatibility.vector as any,
+            foundational: compatibility.foundationalFit as any,
+            rankValue: compatibility.rankValue ?? null,
+          },
+        });
+      }
+    }
+
     const items = rankedItems.map((entry) => {
       const snapshot = entry.candidate;
       const match = matchMap.get(snapshot.id);
@@ -342,6 +427,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
         };
       }
 
+      const rcfaCompatibility = rcfaCompatibilityMap?.get(snapshot.id) ?? null;
       return {
         id: snapshot.id,
         score: entry.score,
@@ -353,6 +439,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
           photoVerified: candidatePhotoVerified.get(snapshot.id) ?? false,
         },
         explanations: {},
+        compatibility: rcfaCompatibility,
         chat,
       };
     });

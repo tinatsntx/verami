@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { MembershipActions } from "../../components/MembershipActions";
@@ -12,6 +12,10 @@ const formatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat(undefine
 }) : null;
 
 const AUTO_LAUNCH_SECONDS = 3;
+const RCFA_ENABLED =
+  typeof import.meta !== "undefined" &&
+  typeof (import.meta as any).env !== "undefined" &&
+  (import.meta as any).env.VITE_FEATURE_RCFA_ENABLED === "1";
 
 export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   const readable = safeFormat(submittedAt);
@@ -22,7 +26,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   useEffect(() => {
     if (!autoLaunchEnabled) return;
     if (secondsRemaining <= 0) {
-      navigate("/concierge?autostart=1&override=1");
+      navigate(RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1");
       return;
     }
     const timer = window.setTimeout(() => {
@@ -50,10 +54,10 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
         <p className="text-xs text-emerald-700">Auto-launch paused. You can start chat anytime.</p>
       )}
       <Link
-        to="/concierge?autostart=1&override=1"
+        to={RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1"}
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
-        Launch concierge chat now
+        {RCFA_ENABLED ? "Continue to the RCFA check-in" : "Launch concierge chat now"}
       </Link>
       <button
         type="button"
@@ -75,3 +79,5 @@ function safeFormat(timestamp: string) {
     return null;
   }
 }
+
+

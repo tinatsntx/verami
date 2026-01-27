@@ -88,6 +88,36 @@ enum CredentialClaimMethod {
   self_attested
 }
 
+enum RcfaForm {
+  QUICK
+  FULL
+}
+
+enum RcfaSessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum RcfaProfileStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum RcfaInterpretability {
+  INTERPRETABLE
+  CAUTION
+  NOT_INTERPRETABLE
+}
+
+enum RcfaUseStatus {
+  ELIGIBLE
+  CAUTION
+  DO_NOT_USE_FOR_MATCHING
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -128,6 +158,8 @@ model User {
   lastActivityUserAgent   String?      @map("last_activity_user_agent")
   solicitationStrikes     Int         @default(0) @map("solicitation_strikes")
   lastSolicitationAt       DateTime?   @map("last_solicitation_at")
+  rcfaStatus              RcfaProfileStatus @default(NOT_STARTED) @map("rcfa_status")
+  rcfaUpdatedAt           DateTime?   @map("rcfa_updated_at")
 
   profile                 Profile?
   valuesMap               ValuesMap?
@@ -158,6 +190,8 @@ model User {
   experimentAssignments   ExperimentAssignment[]
   experimentExposures     ExperimentExposure[]
   experimentOutcomes      ExperimentOutcome[]
+  rcfaSessions            RcfaAssessmentSession[]
+  rcfaResults             RcfaAssessmentResult[]
   activityDays            UserActivityDay[]
   abuseSignals            AbuseSignal[]
   moderationSignals       ModerationSignal[]
@@ -927,4 +961,78 @@ model WaitlistEntry {
   zip       String?
 
   @@map("waitlist_entries")
+}
+
+model RcfaAssessmentSession {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @db.Uuid @map("user_id")
+  form                 RcfaForm
+  status               RcfaSessionStatus @default(IN_PROGRESS)
+  language             String   @default("en")
+  seed                 Int
+  totalItems           Int      @map("total_items")
+  responseCount        Int      @default(0) @map("response_count")
+  totalResponseTimeMs  Int      @default(0) @map("total_response_time_ms")
+  medianResponseTimeMs Int?     @map("median_response_time_ms")
+  startedAt            DateTime @default(now()) @map("started_at")
+  completedAt          DateTime? @map("completed_at")
+
+  user                 User     @relation(fields: [userId], references: [id])
+  responses            RcfaAssessmentResponse[]
+  result               RcfaAssessmentResult?
+
+  @@index([userId, status])
+  @@map("rcfa_assessment_sessions")
+}
+
+model RcfaAssessmentResponse {
+  id              String   @id @default(uuid()) @db.Uuid
+  sessionId       String   @db.Uuid @map("session_id")
+  itemId          String   @map("item_id")
+  responsePayload Json     @map("response_payload")
+  responseTimeMs  Int?     @map("response_time_ms")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  session         RcfaAssessmentSession @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId])
+  @@unique([sessionId, itemId])
+  @@map("rcfa_assessment_responses")
+}
+
+model RcfaAssessmentResult {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid @map("user_id")
+  sessionId        String   @db.Uuid @unique @map("session_id")
+  form             RcfaForm
+  interpretability RcfaInterpretability
+  useStatus        RcfaUseStatus @map("use_status")
+  dataQualityScore Int      @map("data_quality_score")
+  normStatus       String   @default("PRE_CALIBRATION") @map("norm_status")
+  constructScores  Json     @map("construct_scores")
+  preferenceProfile Json?   @map("preference_profile")
+  validityReport   Json     @map("validity_report")
+  profileSummary   Json?    @map("profile_summary")
+  completedAt      DateTime @default(now()) @map("completed_at")
+
+  user             User     @relation(fields: [userId], references: [id])
+  session          RcfaAssessmentSession @relation(fields: [sessionId], references: [id])
+
+  @@index([userId])
+  @@map("rcfa_assessment_results")
+}
+
+model RcfaCompatibilityCache {
+  id           String   @id @default(uuid()) @db.Uuid
+  userAId      String   @db.Uuid @map("user_a_id")
+  userBId      String   @db.Uuid @map("user_b_id")
+  version      String
+  vector       Json
+  foundational Json
+  rankValue    Float?   @map("rank_value")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@unique([userAId, userBId, version])
+  @@index([userAId, userBId])
+  @@map("rcfa_compatibility_cache")
 }
