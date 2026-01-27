@@ -98,10 +98,48 @@ router.get(
     if (!userId) {
       throw new AppError(401, "unauthorized");
     }
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { profile: true, valuesMap: true }
-    });
+    let user: any = null;
+    let profileRecord: any = null;
+    try {
+      const full = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { profile: true, valuesMap: true }
+      });
+      if (!full) {
+        throw new AppError(401, "unauthorized");
+      }
+      user = full;
+      profileRecord = full.profile ?? null;
+    } catch (err: any) {
+      if (err?.code === "P2022") {
+        const minimal = await prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            email: true,
+            verifiedAt: true,
+            phoneNumber: true,
+            phone: true,
+            phoneVerifiedAt: true,
+            phoneVerified: true,
+            selfieStatus: true,
+            planStatus: true,
+            createdAt: true,
+            verificationRefreshedAt: true,
+          }
+        });
+        if (!minimal) {
+          throw new AppError(401, "unauthorized");
+        }
+        user = {
+          ...minimal,
+          membershipActiveUntil: null,
+        } as typeof minimal & { membershipActiveUntil: null };
+        profileRecord = null;
+      } else {
+        throw err;
+      }
+    }
     if (!user) {
       throw new AppError(401, "unauthorized");
     }
@@ -123,25 +161,25 @@ router.get(
       updatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString()
     };
 
-    const profile = user.profile
+    const profile = profileRecord
       ? {
           userId: user.id,
-          displayName: user.profile.displayName,
-          birthdate: user.profile.birthdate ? user.profile.birthdate.toISOString() : null,
-          gender: user.profile.gender ?? null,
-          bio: user.profile.bio ?? null,
-          educationLevel: user.profile.educationLevel ?? null,
-          financialComfort: user.profile.financialComfort ?? null,
-          spendingStyle: user.profile.spendingStyle ?? null,
-          workIntensity: user.profile.workIntensity ?? null,
-          educationPreferenceStrictness: user.profile.educationPreferenceStrictness ?? null,
-          lifestylePreferences: user.profile.lifestylePreferences ?? null,
-          educationLevelPublic: user.profile.educationLevel ?? null,
-          industry: user.profile.industry ?? null,
-          workStyle: user.profile.workStyle ?? null,
-          photos: Array.isArray(user.profile.photos) ? (user.profile.photos as string[]) : [],
+          displayName: profileRecord.displayName,
+          birthdate: profileRecord.birthdate ? profileRecord.birthdate.toISOString() : null,
+          gender: profileRecord.gender ?? null,
+          bio: profileRecord.bio ?? null,
+          educationLevel: profileRecord.educationLevel ?? null,
+          financialComfort: profileRecord.financialComfort ?? null,
+          spendingStyle: profileRecord.spendingStyle ?? null,
+          workIntensity: profileRecord.workIntensity ?? null,
+          educationPreferenceStrictness: profileRecord.educationPreferenceStrictness ?? null,
+          lifestylePreferences: profileRecord.lifestylePreferences ?? null,
+          educationLevelPublic: profileRecord.educationLevel ?? null,
+          industry: profileRecord.industry ?? null,
+          workStyle: profileRecord.workStyle ?? null,
+          photos: Array.isArray(profileRecord.photos) ? (profileRecord.photos as string[]) : [],
           location: null,
-          visible: user.profile.visibility === "standard",
+          visible: profileRecord.visibility === "standard",
           reviewNotes: null,
           lastSubmittedAt: null,
           createdAt: user.createdAt.toISOString(),
