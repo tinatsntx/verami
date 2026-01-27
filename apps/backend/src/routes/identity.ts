@@ -176,13 +176,26 @@ router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(a
   }
   const token = randomBytes(6).toString("hex");
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-  await prisma.selfieVerificationSession.create({
-    data: {
-      userId,
-      token,
-      expiresAt,
-    },
-  });
+  try {
+    await prisma.selfieVerificationSession.create({
+      data: {
+        userId,
+        token,
+        expiresAt,
+      },
+    });
+  } catch (error: any) {
+    if (error?.code === "P2021" || error?.code === "P2022") {
+      console.error("[identity] selfie session unavailable (schema mismatch)", error?.message || error);
+      throw new AppError(
+        503,
+        "SELFIE_UNAVAILABLE",
+        "Selfie verification is temporarily unavailable. Please try again later.",
+        { reason: "selfie_session_unavailable", retryable: true }
+      );
+    }
+    throw error;
+  }
   const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
   const encodedToken = encodeURIComponent(token);
   const captureUrl = captureBase.endsWith("/verify/selfie")
@@ -287,16 +300,32 @@ router.get("/status", asyncHandler(async (req, res) => {
   if (!userId) {
     throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
   }
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  let user: any = null;
+  try {
+    user = await prisma.user.findUnique({ where: { id: userId } });
+  } catch (error: any) {
+    if (error?.code === "P2022") {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          phoneVerified: true,
+          phoneVerifiedAt: true,
+        },
+      });
+    } else {
+      throw error;
+    }
+  }
   if (!user) {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
   res.json({
     ok: true,
-    phoneVerified: user.phoneVerified,
-    phoneVerifiedAt: user.phoneVerifiedAt,
-    selfieStatus: user.selfieStatus,
-    selfieReviewReason: user.selfieReviewReason,
+    phoneVerified: user.phoneVerified ?? false,
+    phoneVerifiedAt: user.phoneVerifiedAt ?? null,
+    selfieStatus: user.selfieStatus ?? null,
+    selfieReviewReason: user.selfieReviewReason ?? null,
   });
 }));
 
