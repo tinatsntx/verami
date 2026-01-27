@@ -36,7 +36,6 @@ import {
   shouldWarn
 } from "../services/solicitationGuardrails";
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
-import { loadScoringKey } from "../services/rcfa/config";
 
 export const router = Router();
 
@@ -332,7 +331,6 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
 
     let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
     if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled())) {
-      const scoringKey = loadScoringKey();
       const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
         where: {
           userId: { in: [seeker.id, ...candidateIds] },
@@ -380,7 +378,6 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
           continue;
         }
         const compatibility = buildCompatibilityVector(
-          scoringKey,
           {
             userId: seeker.id,
             constructScores: resultA.constructScores as any,

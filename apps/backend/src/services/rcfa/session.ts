@@ -1,4 +1,4 @@
-import type { RcfaForm, RcfaAssessmentSession as RcfaSessionModel } from "@prisma/client";
+import type { RcfaForm } from "@prisma/client";
 import { prisma } from "../../db/prisma";
 import { loadParticipantView, loadScoringKey } from "./config";
 import type {
@@ -143,7 +143,6 @@ export async function startRcfaSession(
   language = "en",
 ): Promise<RcfaSessionResponse> {
   const participantView = loadParticipantView();
-  const scoringKey = loadScoringKey();
 
   let session = await prisma.rcfaAssessmentSession.findFirst({
     where: { userId, status: "IN_PROGRESS", form: form as RcfaForm },
@@ -235,8 +234,8 @@ export async function submitRcfaResponse(
     const times = responseTimes(updated.responses);
     const medianResponseTimeMs = calcMedian(times);
     const totalResponseTimeMs = updated.responses.reduce((sum, response) => sum + (response.responseTimeMs ?? 0), 0);
-    const scoring = scoreResponses(scoringKey, participantView, responseList);
-    const validity = evaluateValidity(scoringKey, participantView, responseList, medianResponseTimeMs, totalResponseTimeMs);
+    const scoring = scoreResponses(scoringKey, responseList);
+    const validity = evaluateValidity(scoringKey, responseList, medianResponseTimeMs);
     const profileSummary = buildProfileSummary(scoringKey, scoring.constructScores, validity);
     const useStatus =
       validity.interpretability === "NOT_INTERPRETABLE"
@@ -286,7 +285,7 @@ export async function submitRcfaResponse(
     await prisma.user.update({
       where: { id: updated.userId },
       data: {
-        rcfaStatus: validity.interpretability === "NOT_INTERPRETABLE" ? "NEEDS_RECHECK" : "COMPLETED",
+        rcfaStatus: "COMPLETED",
         rcfaUpdatedAt: new Date(),
       },
     });

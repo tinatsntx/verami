@@ -1,4 +1,4 @@
-import type { RcfaParticipantView, RcfaScoringKey, RcfaResponsePayload } from "./types";
+import type { RcfaScoringKey, RcfaResponsePayload } from "./types";
 
 type RawScore = {
   sum: number;
@@ -56,7 +56,6 @@ function applyScore(rawScores: Record<string, RawScore>, construct: string, valu
 
 export function scoreResponses(
   scoringKey: RcfaScoringKey,
-  participantView: RcfaParticipantView,
   responses: Array<{ itemId: string; payload: RcfaResponsePayload }>,
 ): ScoringResult {
   const responseMap = new Map<string, RcfaResponsePayload>();
@@ -168,3 +167,4 @@ export function scoreResponses(
 
   return { constructScores, preferenceProfile };
 }
+

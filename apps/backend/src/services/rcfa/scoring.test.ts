@@ -1,9 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { scoreResponses } from "./scoring";
-import type { RcfaParticipantView, RcfaScoringKey } from "./types";
+import type { RcfaScoringKey } from "./types";
 
 describe("rcfa scoring", () => {
-  const participantView: RcfaParticipantView = { modules: [] };
   const scoringKey: RcfaScoringKey = {
     constructs: [
       { id: "ES", name: "Emotional Stability" },
@@ -16,7 +15,7 @@ describe("rcfa scoring", () => {
   };
 
   it("scores likert and reverse keyed items", () => {
-    const result = scoreResponses(scoringKey, participantView, [
+    const result = scoreResponses(scoringKey, [
       { itemId: "Q001", payload: { value: 5 } },
       { itemId: "Q002", payload: { value: 5 } },
     ]);

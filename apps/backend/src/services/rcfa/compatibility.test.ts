@@ -1,28 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { buildCompatibilityVector } from "./compatibility";
-import type { RcfaScoringKey } from "./types";
-
 describe("rcfa compatibility", () => {
-  const scoringKey: RcfaScoringKey = {
-    constructs: [
-      { id: "ES", name: "Emotional Stability" },
-      { id: "ER", name: "Emotion Regulation" },
-      { id: "CR", name: "Conflict Repair" },
-      { id: "AG", name: "Agreeableness" },
-      { id: "CO", name: "Conscientiousness" },
-      { id: "AA", name: "Attachment Anxiety" },
-      { id: "AV", name: "Attachment Avoidance" },
-      { id: "ACP", name: "Commitment Orientation" },
-      { id: "EM", name: "Empathy" },
-      { id: "TF", name: "Trust" },
-    ],
-    item_map: {},
-    forms: { quick: { items: [] }, full: { items: [] } },
-  };
-
   it("returns a vector with multiple dimensions", () => {
     const result = buildCompatibilityVector(
-      scoringKey,
       {
         userId: "a",
         constructScores: {

@@ -1,4 +1,4 @@
-﻿import type { RcfaCompatibilityResult, RcfaScoringKey, RcfaValidityReport } from "./types";
+import type { RcfaCompatibilityResult, RcfaValidityReport } from "./types";
 
 type ProfileRecord = {
   userId: string;
@@ -60,7 +60,6 @@ function isCommitted(value: string): boolean {
 }
 
 export function buildCompatibilityVector(
-  scoringKey: RcfaScoringKey,
   profileA: ProfileRecord,
   profileB: ProfileRecord,
 ): RcfaCompatibilityResult {
@@ -176,5 +175,6 @@ export function buildCompatibilityVector(
     eligibleForRanking: eligible,
   };
 }
+
 
 

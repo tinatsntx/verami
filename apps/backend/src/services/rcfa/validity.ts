@@ -1,4 +1,4 @@
-import type { RcfaParticipantView, RcfaResponsePayload, RcfaScoringKey, RcfaValidityReport } from "./types";
+import type { RcfaResponsePayload, RcfaScoringKey, RcfaValidityReport } from "./types";
 
 type ResponseRecord = {
   itemId: string;
@@ -42,16 +42,6 @@ function reverseIfNeeded(value: number, reverse: boolean): number {
   return reverse ? 6 - value : value;
 }
 
-function median(values: number[]): number {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1] + sorted[mid]) / 2;
-  }
-  return sorted[mid];
-}
-
 function longestRun(values: number[]): number {
   if (!values.length) return 0;
   let longest = 1;
@@ -69,10 +59,8 @@ function longestRun(values: number[]): number {
 
 export function evaluateValidity(
   scoringKey: RcfaScoringKey,
-  participantView: RcfaParticipantView,
   responses: ResponseRecord[],
   medianResponseTimeMs: number,
-  totalResponseTimeMs: number,
 ): RcfaValidityReport {
   const responseMap = new Map<string, ResponseRecord>();
   responses.forEach((response) => responseMap.set(response.itemId, response));
@@ -220,3 +208,4 @@ export function evaluateValidity(
     flags,
   };
 }
+

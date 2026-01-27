@@ -6,7 +6,7 @@ import { rcfaCompatibilitySchema, rcfaStartSchema, rcfaSubmitSchema } from "../s
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
 import { getRcfaStatus, skipRcfa, startRcfaSession, submitRcfaResponse } from "../services/rcfa/session";
 import { prisma } from "../db/prisma";
-import { loadScoringKey } from "../services/rcfa/config";
+import type { RcfaResponsePayload } from "../services/rcfa/types";
 
 export const router = Router();
 
@@ -37,7 +37,7 @@ router.post(
     const { sessionId, itemId, response, responseTimeMs } = req.body as {
       sessionId: string;
       itemId: string;
-      response: object;
+      response: RcfaResponsePayload;
       responseTimeMs?: number;
     };
     const session = await submitRcfaResponse(sessionId, itemId, response, responseTimeMs);
@@ -109,8 +109,7 @@ router.get(
       res.json({ ok: true, compatibility: null });
       return;
     }
-    const scoringKey = loadScoringKey();
-    const compatibility = buildCompatibilityVector(scoringKey, {
+    const compatibility = buildCompatibilityVector({
       userId,
       constructScores: resultA.constructScores as Record<string, any>,
       preferenceProfile: (resultA.preferenceProfile ?? {}) as Record<string, string | null>,
