@@ -124,7 +124,7 @@ export function buildCompatibilityVector(
   const processDimensions = [
     { id: "stress_regulation", label: "Stress regulation synergy", uses: ["ES", "ER"] },
     { id: "conflict_repair", label: "Conflict & repair fit", uses: ["CR", "AG", "CO"] },
-    { id: "closeness_space", label: "Closeness"space fit", uses: ["AA", "AV", "ACP"] },
+    { id: "closeness_space", label: "Closeness-space fit", uses: ["AA", "AV", "ACP"] },
     { id: "empathy_responsiveness", label: "Empathy & responsiveness fit", uses: ["EM", "AG"] },
     { id: "trust_forgiveness", label: "Trust & forgiveness fit", uses: ["TF", "AG"] },
   ];
