@@ -15,6 +15,7 @@ import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 const router = Router();
+const publicRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const selfieUpload = upload.single("file");
 
@@ -225,7 +226,7 @@ const selfieSessionParamSchema = z
   })
   .strict();
 
-router.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), asyncHandler(async (req, res) => {
+publicRouter.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), asyncHandler(async (req, res) => {
   const token = (req.params as { token: string }).token;
   let session: any = null;
   try {
@@ -249,7 +250,7 @@ router.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), a
   res.json({ ok: true });
 }));
 
-router.post(
+publicRouter.post(
   "/selfie/upload",
   selfieUpload as any,
   asyncHandler(async (req, res) => {
@@ -477,3 +478,4 @@ router.post("/admin/selfies/:userId/reject", requireAdmin, asyncHandler(async (r
 }));
 
 export { router };
+export { publicRouter };

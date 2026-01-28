@@ -31,7 +31,7 @@ import { router as stripe } from "./routes/stripe";
 import { stripeWebhookHandler } from "./routes/stripeWebhook";
 import { router as paypal } from "./routes/paypal";
 import { paypalWebhookHandler } from "./routes/paypalWebhook";
-import { router as identity } from "./routes/identity";
+import { router as identity, publicRouter as identityPublic } from "./routes/identity";
 import { router as invites } from "./routes/invites";
 import { router as referrals } from "./routes/referrals";
 import { adminRouter } from "./routes/admin";
@@ -92,6 +92,7 @@ export function createApp(): Express {
       "/v1/launch/geo-check",
       "/v1/launch/waitlist",
       "/v1/invites/validate",
+      "/api/identity/selfie/upload",
     ]);
     const normalizePath = (value: string) => value.replace(/\/+$/, "");
     app.use((req, res, next) => {
@@ -138,6 +139,7 @@ export function createApp(): Express {
   app.use("/api/paypal", authGuard, trackActivity, launchGate, highTrust, paypal);
   app.use("/api/stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, stakes);
   app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
+  app.use("/api/identity", identityPublic);
   app.use("/api/identity", authGuard, trackActivity, identity);
   app.use("/api/admin", authGuard, trackActivity, adminRouter);
   app.use("/admin", authGuard, trackActivity, adminRouter);
