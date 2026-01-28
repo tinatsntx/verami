@@ -40,7 +40,7 @@ router.post(
       response: RcfaResponsePayload;
       responseTimeMs?: number;
     };
-    const session = await submitRcfaResponse(sessionId, itemId, response, responseTimeMs);
+    const session = await submitRcfaResponse(sessionId, itemId, response as RcfaResponsePayload, responseTimeMs);
     res.json({ ok: true, session });
   }),
 );

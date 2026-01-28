@@ -170,8 +170,22 @@ router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(a
   if (!userId) {
     throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
   }
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
+  let userExists = false;
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    userExists = Boolean(user);
+  } catch (error: any) {
+    if (error?.code === "P2022") {
+      const minimal = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      userExists = Boolean(minimal);
+    } else {
+      throw error;
+    }
+  }
+  if (!userExists) {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
   const token = randomBytes(6).toString("hex");
@@ -212,7 +226,21 @@ const selfieSessionParamSchema = z
 
 router.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), asyncHandler(async (req, res) => {
   const token = (req.params as { token: string }).token;
-  const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+  let session: any = null;
+  try {
+    session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+  } catch (error: any) {
+    if (error?.code === "P2021" || error?.code === "P2022") {
+      console.error("[identity] selfie session unavailable (schema mismatch)", error?.message || error);
+      throw new AppError(
+        503,
+        "SELFIE_UNAVAILABLE",
+        "Selfie verification is temporarily unavailable. Please try again later.",
+        { reason: "selfie_session_unavailable", retryable: true }
+      );
+    }
+    throw error;
+  }
   if (!session || session.status !== "active" || session.expiresAt < new Date()) {
     throw new AppError(404, "NOT_FOUND", "Session invalid", { reason: "session_invalid" });
   }
@@ -230,7 +258,21 @@ router.post(
         fields: { token: ["Provide a valid selfie session token."] },
       });
     }
-    const session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+    let session: any = null;
+    try {
+      session = await prisma.selfieVerificationSession.findUnique({ where: { token } });
+    } catch (error: any) {
+      if (error?.code === "P2021" || error?.code === "P2022") {
+        console.error("[identity] selfie session unavailable (schema mismatch)", error?.message || error);
+        throw new AppError(
+          503,
+          "SELFIE_UNAVAILABLE",
+          "Selfie verification is temporarily unavailable. Please try again later.",
+          { reason: "selfie_session_unavailable", retryable: true }
+        );
+      }
+      throw error;
+    }
     if (!session || session.status !== "active" || session.expiresAt < new Date()) {
       throw new AppError(400, "VALIDATION_ERROR", "Session invalid", {
         reason: "session_invalid",
