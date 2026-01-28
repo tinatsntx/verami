@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, expect, it } from "vitest";
 import { prisma } from "../../db/prisma";
 import { ensureDatabaseReady } from "../../testUtils/ensureDatabaseReady";
 import { describeDb } from "../../testUtils/describeDb";
