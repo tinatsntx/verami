@@ -28,7 +28,7 @@ export function shuffleWithSeed<T>(items: T[], seed: number): T[] {
 }
 
 export function ensureSpacing(order: string[], pairs: Array<{ a: string; b: string }>, minGap: number): string[] {
-  let working = [...order];
+  const working = [...order];
   pairs.forEach(({ a, b }) => {
     let idxA = working.indexOf(a);
     let idxB = working.indexOf(b);
