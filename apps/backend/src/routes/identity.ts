@@ -195,6 +195,7 @@ router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(a
       data: {
         userId,
         token,
+        status: "active",
         expiresAt,
       },
     });
@@ -241,7 +242,8 @@ router.get("/selfie/session/:token", validateParams(selfieSessionParamSchema), a
     }
     throw error;
   }
-  if (!session || session.status !== "active" || session.expiresAt < new Date()) {
+  const sessionStatus = session?.status ?? "active";
+  if (!session || sessionStatus !== "active" || session.expiresAt < new Date()) {
     throw new AppError(404, "NOT_FOUND", "Session invalid", { reason: "session_invalid" });
   }
   res.json({ ok: true });
@@ -273,7 +275,8 @@ router.post(
       }
       throw error;
     }
-    if (!session || session.status !== "active" || session.expiresAt < new Date()) {
+    const sessionStatus = session?.status ?? "active";
+    if (!session || sessionStatus !== "active" || session.expiresAt < new Date()) {
       throw new AppError(400, "VALIDATION_ERROR", "Session invalid", {
         reason: "session_invalid",
         fields: { token: ["This selfie link has expired."] },
