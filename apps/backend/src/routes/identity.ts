@@ -423,7 +423,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
   let selfieStatus = (user as any).selfieStatus ?? null;
-  let selfieReviewReason = (user as any).selfieReviewReason ?? null;
+  const selfieReviewReason = (user as any).selfieReviewReason ?? null;
   if (!selfieStatus) {
     try {
       const latestSession = await prisma.selfieVerificationSession.findFirst({
