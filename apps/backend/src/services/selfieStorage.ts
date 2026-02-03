@@ -96,6 +96,18 @@ function safeKey(userId: string, filename: string): string {
   return `selfies/${userId}/${filename}`;
 }
 
+async function uploadSelfieLocal(safeKeyValue: string, file: Express.Multer.File): Promise<string> {
+  await ensureDir();
+  const targetPath = path.resolve(uploadsDir, safeKeyValue.replace(/^selfies\//, ""));
+  if (!targetPath.startsWith(uploadsDir)) {
+    console.warn("[selfie] resolved path outside base", { safe: safeKeyValue, targetPath });
+    throw new Error("invalid_selfie_key");
+  }
+  await fs.mkdir(path.dirname(targetPath), { recursive: true });
+  await fs.writeFile(targetPath, file.buffer);
+  return safeKeyValue;
+}
+
 function assertSafeKey(key: string): string {
   if (!key.startsWith("selfies/")) {
     console.warn("[selfie] invalid key prefix", { key });
@@ -122,26 +134,22 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
     const client = getS3Client();
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: safe,
-        Body: file.buffer,
-        ContentType: file.mimetype || "image/jpeg",
-      }),
-    );
-    return safe;
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: safe,
+          Body: file.buffer,
+          ContentType: file.mimetype || "image/jpeg",
+        }),
+      );
+      return safe;
+    } catch (error: any) {
+      console.error("[selfie] s3 upload failed, falling back to local storage", error?.message || error);
+    }
   }
 
-  await ensureDir();
-  const targetPath = path.resolve(uploadsDir, safe.replace(/^selfies\//, ""));
-  if (!targetPath.startsWith(uploadsDir)) {
-    console.warn("[selfie] resolved path outside base", { safe, targetPath });
-    throw new Error("invalid_selfie_key");
-  }
-  await fs.mkdir(path.dirname(targetPath), { recursive: true });
-  await fs.writeFile(targetPath, file.buffer);
-  return safe;
+  return uploadSelfieLocal(safe, file);
 }
 
 export async function downloadSelfie(
@@ -160,8 +168,12 @@ export async function downloadSelfie(
       Bucket: bucket,
       Key: safe,
     });
-    const url = await getSignedUrl(client, command, { expiresIn: 300 });
-    return { url };
+    try {
+      const url = await getSignedUrl(client, command, { expiresIn: 300 });
+      return { url };
+    } catch (error: any) {
+      console.error("[selfie] s3 download failed, falling back to local storage", error?.message || error);
+    }
   }
 
   await ensureDir();
@@ -188,30 +200,34 @@ export async function downloadSelfieBytes(key: string): Promise<Buffer> {
       Bucket: bucket,
       Key: safe,
     });
-    const response = await client.send(command);
-    const body = response.Body;
-    if (!body) {
-      throw new Error("Missing S3 object body");
-    }
-
-    if (typeof (body as any).transformToByteArray === "function") {
-      const bytes = await (body as any).transformToByteArray();
-      return Buffer.from(bytes);
-    }
-
-    if (body instanceof Uint8Array) {
-      return Buffer.from(body);
-    }
-
-    if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
-      const chunks: Buffer[] = [];
-      for await (const chunk of body as any) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    try {
+      const response = await client.send(command);
+      const body = response.Body;
+      if (!body) {
+        throw new Error("Missing S3 object body");
       }
-      return Buffer.concat(chunks);
-    }
 
-    throw new Error("Unsupported S3 body type");
+      if (typeof (body as any).transformToByteArray === "function") {
+        const bytes = await (body as any).transformToByteArray();
+        return Buffer.from(bytes);
+      }
+
+      if (body instanceof Uint8Array) {
+        return Buffer.from(body);
+      }
+
+      if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of body as any) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        return Buffer.concat(chunks);
+      }
+
+      throw new Error("Unsupported S3 body type");
+    } catch (error: any) {
+      console.error("[selfie] s3 download bytes failed, falling back to local storage", error?.message || error);
+    }
   }
 
   await ensureDir();
