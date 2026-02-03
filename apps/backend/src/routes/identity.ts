@@ -330,29 +330,18 @@ publicRouter.post(
         retryable: true,
       });
     }
+    const now = new Date();
     try {
-      await prisma.$transaction([
-        prisma.selfieVerificationSession.update({
-          where: { token },
-          data: {
-            status: "completed",
-            selfieUrl: storagePath,
-            completedAt: new Date(),
-          },
-        }),
-        prisma.user.update({
-          where: { id: session.userId },
-          data: {
-            selfieStatus: "pending",
-            selfieUrl: storagePath,
-            selfieUploadedAt: new Date(),
-            selfieLastCheckedAt: null,
-            selfieReviewReason: null,
-          },
-        }),
-      ]);
+      await prisma.selfieVerificationSession.update({
+        where: { token },
+        data: {
+          status: "completed",
+          selfieUrl: storagePath,
+          completedAt: now,
+        },
+      });
     } catch (error: any) {
-      console.error("[identity] selfie db update error:", error?.message || error);
+      console.error("[identity] selfie session update error:", error?.message || error);
       const code = error?.code;
       if (code === "P2021" || code === "P2022") {
         throw new AppError(
@@ -369,6 +358,30 @@ publicRouter.post(
         });
       }
       throw error;
+    }
+
+    try {
+      await prisma.user.update({
+        where: { id: session.userId },
+        data: {
+          selfieStatus: "pending",
+          selfieUrl: storagePath,
+          selfieUploadedAt: now,
+          selfieLastCheckedAt: null,
+          selfieReviewReason: null,
+        },
+      });
+    } catch (error: any) {
+      const code = error?.code;
+      if (code === "P2021" || code === "P2022") {
+        console.warn("[identity] selfie user update skipped (schema mismatch)", {
+          userId: session.userId,
+          code,
+        });
+      } else {
+        console.error("[identity] selfie user update error:", error?.message || error);
+        throw error;
+      }
     }
     console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
 
