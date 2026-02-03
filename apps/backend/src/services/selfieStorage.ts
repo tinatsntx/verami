@@ -7,7 +7,8 @@ import { randomUUID } from "crypto";
 import { getOptionalEnv } from "../shared/env.js";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads", "selfies");
-const storageProvider = (getOptionalEnv("SELFIE_STORAGE_PROVIDER") ?? "local").toLowerCase() === "s3" ? "s3" : "local";
+const configuredStorageProvider =
+  (getOptionalEnv("SELFIE_STORAGE_PROVIDER") ?? "local").toLowerCase() === "s3" ? "s3" : "local";
 
 let s3Client: S3Client | null = null;
 
@@ -40,6 +41,18 @@ const resolveS3Bucket = (): string | null => {
     resolveS3BucketFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ??
     null
   );
+};
+
+const resolveStorageProvider = (): "s3" | "local" => {
+  if (configuredStorageProvider !== "s3") {
+    return "local";
+  }
+  const bucket = resolveS3Bucket();
+  if (!bucket) {
+    console.warn("[selfie] missing S3 bucket; falling back to local storage");
+    return "local";
+  }
+  return "s3";
 };
 
 const resolveS3Region = (): string => {
@@ -101,8 +114,9 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
   const filename = `${Date.now()}-${randomUUID()}${ext}`;
   const key = safeKey(userId, filename);
   const safe = assertSafeKey(key);
+  const provider = resolveStorageProvider();
 
-  if (storageProvider === "s3") {
+  if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
@@ -134,8 +148,9 @@ export async function downloadSelfie(
   key: string,
 ): Promise<{ data?: Buffer; contentType?: string; url?: string }> {
   const safe = assertSafeKey(key);
+  const provider = resolveStorageProvider();
 
-  if (storageProvider === "s3") {
+  if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
@@ -161,8 +176,9 @@ export async function downloadSelfie(
 
 export async function downloadSelfieBytes(key: string): Promise<Buffer> {
   const safe = assertSafeKey(key);
+  const provider = resolveStorageProvider();
 
-  if (storageProvider === "s3") {
+  if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
@@ -209,7 +225,8 @@ export async function downloadSelfieBytes(key: string): Promise<Buffer> {
 
 export function buildPublicSelfieUrl(key: string): string {
   const safe = assertSafeKey(key);
-  if (storageProvider === "s3") {
+  const provider = resolveStorageProvider();
+  if (provider === "s3") {
     const bucket = resolveS3Bucket();
     const region = resolveS3Region();
     if (!bucket) {
