@@ -47,7 +47,7 @@ export async function recordUserActivity(userId: string, req: Request): Promise<
       skipDuplicates: true,
     }),
     Object.keys(userUpdate).length
-      ? userDelegate.update({
+      ? userDelegate.updateMany({
           where: { id: userId },
           data: userUpdate,
         })
