@@ -30,6 +30,27 @@ export function SelfieCapturePage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const isReady = sessionState === "ready";
+  const returnUrl = useMemo(() => {
+    if (typeof window === "undefined") {
+      return "/intake/media";
+    }
+    try {
+      const url = new URL(window.location.href);
+      const param =
+        url.searchParams.get("return") ??
+        url.searchParams.get("continue") ??
+        url.searchParams.get("returnTo");
+      if (param && /^https?:/i.test(param)) {
+        return param;
+      }
+      if (param && param.startsWith("/")) {
+        return `${window.location.origin}${param}`;
+      }
+      return `${window.location.origin}/intake/media`;
+    } catch {
+      return "/intake/media";
+    }
+  }, []);
 
   const startCamera = useCallback(async () => {
     if (!isReady || capturedBlob) {
@@ -205,15 +226,41 @@ export function SelfieCapturePage() {
     body = <p className="text-sm text-slate-600">Checking your selfie link...</p>;
   } else if (sessionState === "invalid") {
     body = (
-      <p className="text-sm text-red-600">
-        This selfie link has expired. Return to your computer and create a new QR code.
-      </p>
+      <div className="space-y-4 text-center">
+        <p className="text-sm text-red-600">
+          This selfie link has expired. Return to your computer and create a new QR code.
+        </p>
+        <a
+          href={returnUrl}
+          className="inline-flex items-center justify-center rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-300"
+        >
+          Back to intake
+        </a>
+      </div>
     );
   } else if (sessionState === "submitted") {
     body = (
-      <div className="space-y-3 text-center">
+      <div className="space-y-4 text-center">
         <p className="text-lg font-semibold text-emerald-700">Selfie submitted!</p>
         <p className="text-sm text-slate-600">You can close this page. We'll review your selfie in the background.</p>
+        <div className="flex flex-col gap-3">
+          <a
+            href={returnUrl}
+            className="inline-flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            Continue to intake
+          </a>
+          <button
+            type="button"
+            onClick={() => window.close()}
+            className="inline-flex items-center justify-center rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-300"
+          >
+            Close this tab
+          </button>
+        </div>
+        <p className="text-xs text-slate-500">
+          If the button does not open, return to your computer to finish your intake.
+        </p>
       </div>
     );
   } else {
