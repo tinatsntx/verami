@@ -422,12 +422,34 @@ router.get("/status", asyncHandler(async (req, res) => {
   if (!user) {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
+  let selfieStatus = (user as any).selfieStatus ?? null;
+  let selfieReviewReason = (user as any).selfieReviewReason ?? null;
+  if (!selfieStatus) {
+    try {
+      const latestSession = await prisma.selfieVerificationSession.findFirst({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        select: { status: true, completedAt: true, expiresAt: true },
+      });
+      if (latestSession) {
+        if (latestSession.status === "completed") {
+          selfieStatus = "pending";
+        } else if (latestSession.status === "active" && latestSession.expiresAt > new Date()) {
+          selfieStatus = "uploading";
+        }
+      }
+    } catch (error: any) {
+      if (error?.code !== "P2021" && error?.code !== "P2022") {
+        console.warn("[identity] selfie session lookup failed", error?.message || error);
+      }
+    }
+  }
   res.json({
     ok: true,
     phoneVerified: user.phoneVerified ?? false,
     phoneVerifiedAt: user.phoneVerifiedAt ?? null,
-    selfieStatus: user.selfieStatus ?? null,
-    selfieReviewReason: user.selfieReviewReason ?? null,
+    selfieStatus,
+    selfieReviewReason,
   });
 }));
 
