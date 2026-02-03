@@ -116,16 +116,18 @@ export function SelfieCapturePage() {
       setError("Camera not ready. Please wait a moment and try again.");
       return;
     }
-    canvas.width = width;
-    canvas.height = height;
+    const maxDimension = 1280;
+    const scale = Math.min(1, maxDimension / Math.max(width, height));
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) {
       setError("Camera not ready. Please try again.");
       return;
     }
-    ctx.drawImage(video, 0, 0, width, height);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.92),
+      canvas.toBlob(resolve, "image/jpeg", 0.86),
     );
     if (!blob) {
       setError("We couldn't capture that selfie. Please try again.");

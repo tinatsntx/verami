@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
 import multer from "multer";
 import { randomBytes } from "crypto";
@@ -18,6 +18,29 @@ const router = Router();
 const publicRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const selfieUpload = upload.single("file");
+
+const handleSelfieUpload: RequestHandler = (req, res, next) => {
+  selfieUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if (err instanceof multer.MulterError) {
+      const isTooLarge = err.code === "LIMIT_FILE_SIZE";
+      return next(
+        new AppError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          isTooLarge ? "Selfie image is too large. Please retake the photo." : "Could not upload that selfie.",
+          {
+            reason: isTooLarge ? "file_too_large" : "upload_error",
+            retryable: isTooLarge,
+          },
+        ),
+      );
+    }
+    return next(err);
+  });
+};
 
 function parseOrigins(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -252,7 +275,7 @@ publicRouter.get("/selfie/session/:token", validateParams(selfieSessionParamSche
 
 publicRouter.post(
   "/selfie/upload",
-  selfieUpload as any,
+  handleSelfieUpload,
   asyncHandler(async (req, res) => {
     const token = req.body?.token;
     if (!token || typeof token !== "string") {
@@ -307,26 +330,46 @@ publicRouter.post(
         retryable: true,
       });
     }
-    await prisma.$transaction([
-      prisma.selfieVerificationSession.update({
-        where: { token },
-        data: {
-          status: "completed",
-          selfieUrl: storagePath,
-          completedAt: new Date(),
-        },
-      }),
-      prisma.user.update({
-        where: { id: session.userId },
-        data: {
-          selfieStatus: "pending",
-          selfieUrl: storagePath,
-          selfieUploadedAt: new Date(),
-          selfieLastCheckedAt: null,
-          selfieReviewReason: null,
-        },
-      }),
-    ]);
+    try {
+      await prisma.$transaction([
+        prisma.selfieVerificationSession.update({
+          where: { token },
+          data: {
+            status: "completed",
+            selfieUrl: storagePath,
+            completedAt: new Date(),
+          },
+        }),
+        prisma.user.update({
+          where: { id: session.userId },
+          data: {
+            selfieStatus: "pending",
+            selfieUrl: storagePath,
+            selfieUploadedAt: new Date(),
+            selfieLastCheckedAt: null,
+            selfieReviewReason: null,
+          },
+        }),
+      ]);
+    } catch (error: any) {
+      console.error("[identity] selfie db update error:", error?.message || error);
+      const code = error?.code;
+      if (code === "P2021" || code === "P2022") {
+        throw new AppError(
+          503,
+          "SELFIE_UNAVAILABLE",
+          "Selfie verification is temporarily unavailable. Please try again later.",
+          { reason: "selfie_schema_unavailable", retryable: true },
+        );
+      }
+      if (code === "P2025") {
+        throw new AppError(400, "VALIDATION_ERROR", "Session invalid", {
+          reason: "session_invalid",
+          fields: { token: ["This selfie link has expired."] },
+        });
+      }
+      throw error;
+    }
     console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
 
     if (process.env.AUTO_VERIFY_SELFIES === "1") {
