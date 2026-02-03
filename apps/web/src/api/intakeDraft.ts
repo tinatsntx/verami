@@ -8,28 +8,35 @@ type IntakeDraftResponse = {
   updatedAt?: string | null;
 };
 
+const normalizeEmail = (email?: string | null): string | null => {
+  if (typeof email !== "string") return null;
+  const trimmed = email.trim().toLowerCase();
+  return trimmed.length ? trimmed : null;
+};
+
 export async function fetchIntakeDraft(params: {
   userId?: string | null;
   email?: string | null;
 }): Promise<IntakeDraft | null> {
-  if (!params.email) {
-    const local = readLocalIntakeDraft(params.userId, params.email);
+  const normalizedEmail = normalizeEmail(params.email);
+  if (!normalizedEmail) {
+    const local = readLocalIntakeDraft(params.userId, params.email ?? null);
     return local?.draft ?? null;
   }
 
   try {
-    const query = encodeURIComponent(params.email);
+    const query = encodeURIComponent(normalizedEmail);
     const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
     if (data?.draft) {
-      writeLocalIntakeDraft(data.draft, params.userId, params.email);
+      writeLocalIntakeDraft(data.draft, params.userId, normalizedEmail);
     }
     return data?.draft ?? null;
   } catch (error) {
     if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
-      const local = readLocalIntakeDraft(params.userId, params.email);
+      const local = readLocalIntakeDraft(params.userId, normalizedEmail);
       return local?.draft ?? null;
     }
-    const local = readLocalIntakeDraft(params.userId, params.email);
+    const local = readLocalIntakeDraft(params.userId, normalizedEmail);
     return local?.draft ?? null;
   }
 }
@@ -39,13 +46,14 @@ export async function saveIntakeDraft(params: {
   email?: string | null;
   draft: IntakeDraft;
 }): Promise<void> {
-  writeLocalIntakeDraft(params.draft, params.userId, params.email);
-  if (!params.email) {
+  const normalizedEmail = normalizeEmail(params.email);
+  writeLocalIntakeDraft(params.draft, params.userId, normalizedEmail ?? params.email ?? null);
+  if (!normalizedEmail) {
     return;
   }
   try {
     await postJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
-      email: params.email,
+      email: normalizedEmail,
       draft: params.draft,
     });
   } catch (error) {

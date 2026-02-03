@@ -102,6 +102,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const accountEmail = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
   const authUserId = authSession?.user?.id ?? null;
   const authEmail = authSession?.user?.email ?? null;
+  const hasMeaningfulAnswers = useMemo(() => hasMeaningfulDraftData(draft), [draft]);
 
   useEffect(() => {
     setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
@@ -151,20 +152,31 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   }, [session, sessionStatus, draft.account.email]);
 
   useEffect(() => {
-    if (!authSession?.user) {
-      return;
-    }
     if (session?.intake?.payload) {
       return;
     }
-    const key = `${authUserId ?? "user"}:${authEmail ?? "email"}`;
+    const resolvedEmail = (authEmail ?? accountEmail).trim();
+    const normalizedEmail = resolvedEmail ? resolvedEmail.toLowerCase() : null;
+    const resolvedUserId = authUserId ?? null;
+    if (!resolvedUserId && !normalizedEmail) {
+      return;
+    }
+    const key = `${resolvedUserId ?? "user"}:${normalizedEmail ?? "email"}`;
     if (lastLocalPrefillRef.current === key) {
+      return;
+    }
+    if (hasMeaningfulAnswers) {
+      lastLocalPrefillRef.current = key;
       return;
     }
     let active = true;
     const loadDraft = async () => {
-      const saved = await fetchIntakeDraft({ userId: authUserId, email: authEmail });
-      if (!active || !saved) {
+      const saved = await fetchIntakeDraft({ userId: resolvedUserId, email: normalizedEmail });
+      if (!active) {
+        return;
+      }
+      if (!saved) {
+        lastLocalPrefillRef.current = key;
         return;
       }
       try {
@@ -173,13 +185,14 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         lastLocalPrefillRef.current = key;
       } catch (error) {
         console.warn("Failed to parse stored intake draft", error);
+        lastLocalPrefillRef.current = key;
       }
     };
     void loadDraft();
     return () => {
       active = false;
     };
-  }, [authEmail, authSession?.user, authUserId, session?.intake?.payload]);
+  }, [accountEmail, authEmail, authUserId, hasMeaningfulAnswers, session?.intake?.payload]);
 
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
     if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
@@ -508,7 +521,10 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return null;
     try {
       const value =
-        window.sessionStorage.getItem("email") ?? window.sessionStorage.getItem(SUBMISSION_EMAIL_KEY);
+        window.sessionStorage.getItem("email") ??
+        window.sessionStorage.getItem(SUBMISSION_EMAIL_KEY) ??
+        window.localStorage.getItem("email") ??
+        window.localStorage.getItem(SUBMISSION_EMAIL_KEY);
       if (!value) return null;
       const trimmed = value.trim();
       return trimmed.length ? trimmed : null;
@@ -524,9 +540,13 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       if (trimmed) {
         window.sessionStorage.setItem("email", trimmed);
         window.sessionStorage.setItem(SUBMISSION_EMAIL_KEY, trimmed);
+        window.localStorage.setItem("email", trimmed);
+        window.localStorage.setItem(SUBMISSION_EMAIL_KEY, trimmed);
       } else {
         window.sessionStorage.removeItem("email");
         window.sessionStorage.removeItem(SUBMISSION_EMAIL_KEY);
+        window.localStorage.removeItem("email");
+        window.localStorage.removeItem(SUBMISSION_EMAIL_KEY);
       }
     } catch (error) {
       // ignore storage errors in non-browser environments
@@ -579,6 +599,33 @@ function normalizeIssue(issue: ZodIssue): IssueLike {
   };
 }
 
+function hasMeaningfulDraftData(draft: IntakeDraft): boolean {
+  const { account: _account, ...rest } = draft;
+  return hasMeaningfulValue(rest);
+}
+
+function hasMeaningfulValue(value: unknown): boolean {
+  if (value === null || value === undefined) {
+    return false;
+  }
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.some((item) => hasMeaningfulValue(item));
+  }
+  if (typeof value === "object") {
+    return Object.values(value as Record<string, unknown>).some((entry) => hasMeaningfulValue(entry));
+  }
+  return false;
+}
+
 export function useIntakeWizard() {
   const ctx = useContext(IntakeWizardContext);
   if (!ctx) {
@@ -586,4 +633,3 @@ export function useIntakeWizard() {
   }
   return ctx;
 }
-

@@ -19,19 +19,72 @@ const DRAFT_VERSION = 1;
 const STATUS_KEY_PREFIX = "verami:intake-status";
 const DRAFT_KEY_PREFIX = "verami:intake-draft";
 
-const buildKey = (prefix: string, userId?: string | null, email?: string | null) => {
-  const suffix = userId || email || "unknown";
-  return `${prefix}:${suffix}`;
+const normalizeEmail = (email?: string | null): string | null => {
+  if (typeof email !== "string") return null;
+  const trimmed = email.trim().toLowerCase();
+  return trimmed.length ? trimmed : null;
+};
+
+const trimEmail = (email?: string | null): string | null => {
+  if (typeof email !== "string") return null;
+  const trimmed = email.trim();
+  return trimmed.length ? trimmed : null;
+};
+
+const buildKey = (prefix: string, suffix?: string | null) => {
+  const normalized = typeof suffix === "string" ? suffix.trim() : "";
+  return `${prefix}:${normalized || "unknown"}`;
+};
+
+const resolveReadKeys = (prefix: string, userId?: string | null, email?: string | null): string[] => {
+  const keys: string[] = [];
+  if (userId) {
+    keys.push(buildKey(prefix, userId));
+  }
+  const normalizedEmail = normalizeEmail(email);
+  if (normalizedEmail) {
+    keys.push(buildKey(prefix, normalizedEmail));
+  }
+  const rawEmail = trimEmail(email);
+  if (rawEmail && rawEmail !== normalizedEmail) {
+    keys.push(buildKey(prefix, rawEmail));
+  }
+  if (!keys.length) {
+    keys.push(buildKey(prefix, "unknown"));
+  }
+  return Array.from(new Set(keys));
+};
+
+const resolveWriteKeys = (prefix: string, userId?: string | null, email?: string | null): string[] => {
+  const normalizedEmail = normalizeEmail(email);
+  const rawEmail = trimEmail(email);
+  const primary = buildKey(prefix, userId ?? normalizedEmail ?? rawEmail ?? "unknown");
+  const keys = new Set([primary]);
+  if (userId && normalizedEmail) {
+    keys.add(buildKey(prefix, normalizedEmail));
+  }
+  return Array.from(keys);
 };
 
 export function readLocalIntakeStatus(userId?: string | null, email?: string | null): StoredIntakeStatus | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(buildKey(STATUS_KEY_PREFIX, userId, email));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredIntakeStatus;
-    if (!parsed || parsed.version !== STATUS_VERSION) return null;
-    return parsed;
+    const keys = resolveReadKeys(STATUS_KEY_PREFIX, userId, email);
+    for (const key of keys) {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as StoredIntakeStatus;
+      if (!parsed || parsed.version !== STATUS_VERSION) continue;
+      if (key !== keys[0]) {
+        try {
+          window.localStorage.setItem(keys[0], raw);
+        } catch {
+          // ignore migration failures
+        }
+      }
+      return parsed;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -49,7 +102,9 @@ export function writeLocalIntakeStatus(
     updatedAt: new Date().toISOString(),
   };
   try {
-    window.localStorage.setItem(buildKey(STATUS_KEY_PREFIX, userId, email), JSON.stringify(payload));
+    const keys = resolveWriteKeys(STATUS_KEY_PREFIX, userId, email);
+    const raw = JSON.stringify(payload);
+    keys.forEach((key) => window.localStorage.setItem(key, raw));
   } catch {
     // ignore storage failures
   }
@@ -58,7 +113,9 @@ export function writeLocalIntakeStatus(
 export function clearLocalIntakeStatus(userId?: string | null, email?: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(buildKey(STATUS_KEY_PREFIX, userId, email));
+    resolveReadKeys(STATUS_KEY_PREFIX, userId, email).forEach((key) => {
+      window.localStorage.removeItem(key);
+    });
   } catch {
     // ignore storage failures
   }
@@ -67,11 +124,22 @@ export function clearLocalIntakeStatus(userId?: string | null, email?: string | 
 export function readLocalIntakeDraft(userId?: string | null, email?: string | null): StoredIntakeDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(buildKey(DRAFT_KEY_PREFIX, userId, email));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredIntakeDraft;
-    if (!parsed || parsed.version !== DRAFT_VERSION) return null;
-    return parsed;
+    const keys = resolveReadKeys(DRAFT_KEY_PREFIX, userId, email);
+    for (const key of keys) {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as StoredIntakeDraft;
+      if (!parsed || parsed.version !== DRAFT_VERSION) continue;
+      if (key !== keys[0]) {
+        try {
+          window.localStorage.setItem(keys[0], raw);
+        } catch {
+          // ignore migration failures
+        }
+      }
+      return parsed;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -89,7 +157,9 @@ export function writeLocalIntakeDraft(
     draft,
   };
   try {
-    window.localStorage.setItem(buildKey(DRAFT_KEY_PREFIX, userId, email), JSON.stringify(payload));
+    const keys = resolveWriteKeys(DRAFT_KEY_PREFIX, userId, email);
+    const raw = JSON.stringify(payload);
+    keys.forEach((key) => window.localStorage.setItem(key, raw));
   } catch {
     // ignore storage failures
   }
@@ -98,7 +168,9 @@ export function writeLocalIntakeDraft(
 export function clearLocalIntakeDraft(userId?: string | null, email?: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(buildKey(DRAFT_KEY_PREFIX, userId, email));
+    resolveReadKeys(DRAFT_KEY_PREFIX, userId, email).forEach((key) => {
+      window.localStorage.removeItem(key);
+    });
   } catch {
     // ignore storage failures
   }

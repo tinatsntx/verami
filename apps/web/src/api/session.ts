@@ -1,4 +1,4 @@
-import { HttpError, getMemberJSON, patchJSON, postJSON } from "./http";
+import { HttpError, IS_LEGACY_INTAKE, getMemberJSON, patchJSON, postJSON } from "./http";
 
 export type UserState =
   | "UNVERIFIED"
@@ -133,7 +133,7 @@ let onboardingIntakeAvailable: boolean | null = null;
 let onboardingSubmitAvailable: boolean | null = null;
 
 export async function saveIntakeDraft(payload: unknown, email?: string | null): Promise<void> {
-  if (onboardingIntakeAvailable !== false) {
+  if (!IS_LEGACY_INTAKE && onboardingIntakeAvailable !== false) {
     try {
       await patchJSON<void>("/onboarding/intake", { payload });
       onboardingIntakeAvailable = true;
@@ -155,7 +155,7 @@ export async function saveIntakeDraft(payload: unknown, email?: string | null): 
 }
 
 export async function submitIntakeDraft(payload?: unknown): Promise<SubmitIntakeResponse> {
-  if (onboardingSubmitAvailable !== false) {
+  if (!IS_LEGACY_INTAKE && onboardingSubmitAvailable !== false) {
     try {
       const response = await postJSON<SubmitIntakeResponse>("/onboarding/submit");
       onboardingSubmitAvailable = true;
