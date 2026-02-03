@@ -1,4 +1,4 @@
-import { Router, type Request, type RequestHandler } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import multer from "multer";
 import { randomBytes } from "crypto";
@@ -19,7 +19,7 @@ const publicRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const selfieUpload = upload.single("file");
 
-const handleSelfieUpload: RequestHandler = (req, res, next) => {
+const handleSelfieUpload = (req: any, res: any, next: any) => {
   selfieUpload(req, res, (err: unknown) => {
     if (!err) {
       return next();
