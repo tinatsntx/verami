@@ -17,6 +17,19 @@ function parseOrigins(raw: string | undefined): string[] {
     .filter((o) => o.length > 0);
 }
 
+function normalizeOrigin(origin: string): string {
+  const trimmed = origin.trim().replace(/\/+$/, "");
+  try {
+    const url = new URL(trimmed);
+    const protocol = url.protocol.toLowerCase();
+    const hostname = url.hostname.toLowerCase();
+    const port = url.port && !["80", "443"].includes(url.port) ? `:${url.port}` : "";
+    return `${protocol}//${hostname}${port}`;
+  } catch {
+    return trimmed.toLowerCase();
+  }
+}
+
 export function buildCorsOptions(): CorsOptions {
   const nodeEnv = process.env.NODE_ENV ?? "development";
   const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
@@ -29,10 +42,10 @@ export function buildCorsOptions(): CorsOptions {
     "https://verami-intake-web-node.onrender.com"
   ];
 
-  const allowlist = new Set<string>([...allowedEnv, ...extraAllowed]);
+  const allowlist = new Set<string>([...allowedEnv, ...extraAllowed].map(normalizeOrigin));
 
   if (nodeEnv === "development" || nodeEnv === "test") {
-    DEV_DEFAULTS.forEach((o) => allowlist.add(o));
+    DEV_DEFAULTS.forEach((o) => allowlist.add(normalizeOrigin(o)));
   }
 
   const failClosed = nodeEnv === "production" && allowlist.size === 0;
@@ -43,10 +56,11 @@ export function buildCorsOptions(): CorsOptions {
         // same-origin or server-to-server
         return callback(null, true);
       }
+      const normalized = normalizeOrigin(origin);
       if (failClosed) {
         return callback(new Error("CORS_BLOCKED"));
       }
-      if (allowlist.has(origin)) {
+      if (allowlist.has(normalized)) {
         return callback(null, true);
       }
       callback(new Error("CORS"));
