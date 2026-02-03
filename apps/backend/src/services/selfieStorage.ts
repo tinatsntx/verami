@@ -11,17 +11,65 @@ const storageProvider = (getOptionalEnv("SELFIE_STORAGE_PROVIDER") ?? "local").t
 
 let s3Client: S3Client | null = null;
 
+type S3Credentials = { accessKeyId: string; secretAccessKey: string };
+
+const resolveS3BucketFromUrl = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const hostParts = host.split(".");
+    if (hostParts.length >= 3 && hostParts[1] === "s3") {
+      return hostParts[0] || null;
+    }
+    if (hostParts[0] === "s3") {
+      const pathParts = url.pathname.split("/").filter(Boolean);
+      if (pathParts.length > 0) {
+        return pathParts[0];
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const resolveS3Bucket = (): string | null => {
+  return (
+    getOptionalEnv("SELFIE_S3_BUCKET") ??
+    resolveS3BucketFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ??
+    null
+  );
+};
+
+const resolveS3Region = (): string => {
+  return (
+    getOptionalEnv("SELFIE_S3_REGION") ??
+    getOptionalEnv("SELFIE_BUCKET_REGION") ??
+    process.env.AWS_REGION ??
+    process.env.AWS_DEFAULT_REGION ??
+    "us-east-1"
+  );
+};
+
+const resolveS3Credentials = (): S3Credentials | null => {
+  const accessKeyId =
+    getOptionalEnv("SELFIE_S3_ACCESS_KEY_ID") ?? getOptionalEnv("SELFIE_BUCKET_ACCESS_KEY");
+  const secretAccessKey =
+    getOptionalEnv("SELFIE_S3_SECRET_ACCESS_KEY") ?? getOptionalEnv("SELFIE_BUCKET_SECRET_KEY");
+  if (!accessKeyId || !secretAccessKey) {
+    return null;
+  }
+  return { accessKeyId, secretAccessKey };
+};
+
 function getS3Client(): S3Client {
   if (!s3Client) {
-    const region = getOptionalEnv("SELFIE_S3_REGION");
-    const accessKeyId = getOptionalEnv("SELFIE_S3_ACCESS_KEY_ID");
-    const secretAccessKey = getOptionalEnv("SELFIE_S3_SECRET_ACCESS_KEY");
-    if (!region || !accessKeyId || !secretAccessKey) {
-      throw new Error("Missing S3 configuration for selfie storage");
-    }
+    const region = resolveS3Region();
+    const credentials = resolveS3Credentials();
     s3Client = new S3Client({
       region,
-      credentials: { accessKeyId, secretAccessKey },
+      credentials: credentials ?? undefined,
     });
   }
   return s3Client;
@@ -55,7 +103,7 @@ export async function uploadSelfie(userId: string, file: Express.Multer.File): P
   const safe = assertSafeKey(key);
 
   if (storageProvider === "s3") {
-    const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
+    const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
@@ -88,7 +136,7 @@ export async function downloadSelfie(
   const safe = assertSafeKey(key);
 
   if (storageProvider === "s3") {
-    const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
+    const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
@@ -115,7 +163,7 @@ export async function downloadSelfieBytes(key: string): Promise<Buffer> {
   const safe = assertSafeKey(key);
 
   if (storageProvider === "s3") {
-    const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
+    const bucket = resolveS3Bucket();
     if (!bucket) {
       throw new Error("Missing SELFIE_S3_BUCKET");
     }
@@ -162,8 +210,8 @@ export async function downloadSelfieBytes(key: string): Promise<Buffer> {
 export function buildPublicSelfieUrl(key: string): string {
   const safe = assertSafeKey(key);
   if (storageProvider === "s3") {
-    const bucket = getOptionalEnv("SELFIE_S3_BUCKET");
-    const region = getOptionalEnv("SELFIE_S3_REGION") ?? "us-east-1";
+    const bucket = resolveS3Bucket();
+    const region = resolveS3Region();
     if (!bucket) {
       return safe;
     }
