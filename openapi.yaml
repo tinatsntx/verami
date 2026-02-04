@@ -246,6 +246,33 @@ paths:
                     oneOf:
                       - type: 'null'
                       - $ref: '#/components/schemas/VerificationStore'
+
+  /v1/idv/analyze:
+    post:
+      summary: Analyze identity verification capture bundle (mock provider)
+      description: >-
+        Development endpoint. Validates a capture bundle and returns IDV scores/reasons.
+        Not a production provider integration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdvAnalyzeRequest'
+      responses:
+        '200':
+          description: IDV analysis result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdvResult'
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidRequestError'
+
   /v1/matches/suggestions:
     get:
       summary: Fetch curated match suggestions derived from stored profiles
@@ -578,3 +605,126 @@ components:
           type: object
         notes:
           type: string
+
+    IdvAnalyzeRequest:
+      type: object
+      additionalProperties: false
+      required: [document, selfie, challengeResponses]
+      properties:
+        document:
+          $ref: '#/components/schemas/DocumentCapture'
+        selfie:
+          $ref: '#/components/schemas/SelfieCapture'
+        challengeResponses:
+          type: array
+          items:
+            type: string
+
+    DocumentCapture:
+      type: object
+      additionalProperties: false
+      required:
+        - mrz
+        - frontQuality
+        - backQuality
+        - screenshotConfidence
+        - printScanConfidence
+        - docEmbedding
+      properties:
+        mrz:
+          type: string
+          description: Raw MRZ string (2+ lines). Validation occurs server-side.
+        frontQuality:
+          type: number
+          minimum: 0
+          maximum: 1
+        backQuality:
+          type: number
+          minimum: 0
+          maximum: 1
+        screenshotConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        printScanConfidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        docEmbedding:
+          type: array
+          items:
+            type: number
+        nfcVerified:
+          type: boolean
+
+    SelfieCapture:
+      type: object
+      additionalProperties: false
+      required: [embedding, passiveLiveness, activeLiveness]
+      properties:
+        embedding:
+          type: array
+          items:
+            type: number
+        passiveLiveness:
+          type: number
+          minimum: 0
+          maximum: 1
+        activeLiveness:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    IdvScores:
+      type: object
+      additionalProperties: false
+      required: [document, face, liveness, mrzChecksumValid, tamperScore, screenshotScore]
+      properties:
+        document:
+          type: number
+          minimum: 0
+          maximum: 1
+        face:
+          type: number
+          minimum: 0
+          maximum: 1
+        liveness:
+          type: number
+          minimum: 0
+          maximum: 1
+        mrzChecksumValid:
+          type: boolean
+        tamperScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        screenshotScore:
+          type: number
+          minimum: 0
+          maximum: 1
+
+    IdvResult:
+      type: object
+      additionalProperties: false
+      required: [scores, reasons, suspect]
+      properties:
+        scores:
+          $ref: '#/components/schemas/IdvScores'
+        reasons:
+          type: array
+          items:
+            type: string
+        suspect:
+          type: boolean
+
+    InvalidRequestError:
+      type: object
+      additionalProperties: false
+      required: [error, details]
+      properties:
+        error:
+          type: string
+          enum: [invalid_request]
+        details:
+          type: object
+          description: Flattened Zod validation errors.
