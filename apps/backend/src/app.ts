@@ -24,6 +24,7 @@ import { router as geo } from "./routes/geo";
 import { router as launch } from "./routes/launch";
 import { router as matches } from "./routes/matches";
 import { router as verification } from "./routes/verification";
+import { router as idv } from "./routes/idv";
 import { router as credentials, publicRouter as credentialsPublic } from "./routes/credentials";
 import { router as stakes } from "./routes/stakes";
 import { router as feedback } from "./routes/feedback";
@@ -93,6 +94,7 @@ export function createApp(): Express {
       "/v1/launch/waitlist",
       "/v1/invites/validate",
       "/api/identity/selfie/upload",
+      "/v1/idv/analyze",
     ]);
     const normalizePath = (value: string) => value.replace(/\/+$/, "");
     app.use((req, res, next) => {
@@ -129,6 +131,7 @@ export function createApp(): Express {
   app.use("/v1/reports", authGuard, trackActivity, launchGate, requireMembership(), reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, requireMembership(), safetySignals);
   app.use("/v1/verification", verification);
+  app.use("/v1/idv", authGuard, trackActivity, launchGate, requireMembership(), stepUp, idv);
   app.use("/v1/credentials", credentialsPublic);
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);

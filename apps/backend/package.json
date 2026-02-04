@@ -31,6 +31,7 @@
         "@duet/reciprocal-matcher": "file:../../packages/reciprocal-matcher",
         "@duet/shared": "file:../../packages/shared",
         "@duet/trait-engine": "file:../../packages/trait-engine",
+        "@verami/idv": "file:../../packages/idv",
         "@prisma/client": "^5.22.0",
         "@sendgrid/mail": "^8.1.6",
         "cookie-parser": "^1.4.7",
