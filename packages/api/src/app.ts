@@ -10,6 +10,7 @@ import profilesRouter from "./routes/profiles";
 import voiceCallsRouter from "./routes/voiceCalls";
 import reportsRouter from "./routes/reports";
 import verificationRouter from "./routes/verification";
+import idvRouter from "./routes/idv";
 import proxyRouter from "./routes/proxy";
 import moderationRouter from "./routes/moderation";
 import launchRouter from "./routes/launch";
@@ -72,6 +73,7 @@ export function createApp() {
   app.use("/", voiceCallsRouter as unknown as express.RequestHandler);
   app.use("/", reportsRouter as unknown as express.RequestHandler);
   app.use("/", verificationRouter as unknown as express.RequestHandler);
+  app.use("/v1", idvRouter as unknown as express.RequestHandler);
   app.use("/", proxyRouter as unknown as express.RequestHandler);
   app.use("/", moderationRouter as unknown as express.RequestHandler);
   app.use("/", privacyRouter as unknown as express.RequestHandler);
