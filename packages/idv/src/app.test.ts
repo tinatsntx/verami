@@ -10,10 +10,12 @@ describe("idv http app", () => {
     expect(res.body).toEqual({ status: "ok", service: "idv" });
   });
 
-  it("POST /idv/analyze rejects invalid payload", async () => {
+  it("POST /idv/analyze rejects invalid payload with details", async () => {
     const app = createIdvApp();
     const res = await request(app).post("/idv/analyze").send({ nope: true }).expect(400);
     expect(res.body.error).toBe("invalid_request");
+    expect(res.body).toHaveProperty("details");
+    expect(res.body.details).toHaveProperty("fieldErrors");
   });
 
   it("POST /idv/analyze returns a structured result", async () => {

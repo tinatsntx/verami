@@ -25,12 +25,15 @@ export function createIdvApp() {
     try {
       const parse = captureBundleSchema.safeParse(req.body);
       if (!parse.success) {
-        throw new HttpError(400, "invalid_request", "invalid_request");
+        return res.status(400).json({
+          error: "invalid_request",
+          details: parse.error.flatten()
+        });
       }
 
       const provider = new MockIdvProvider();
       const result = await provider.analyze(parse.data);
-      res.json(result);
+      return res.json(result);
     } catch (err) {
       next(err);
     }
