@@ -118,6 +118,11 @@ export function createApp(): Express {
     res.json({ ok: true, commitSha });
   });
 
+  // Unauthenticated meta endpoint for uptime/deploy verification.
+  app.get("/health/meta", (_req: Request, res: Response) => {
+    res.json({ ok: true, commitSha });
+  });
+
   app.get("/v1/csrf-token", (req: Request, res: Response) => {
     const csrfRequest = req as CsrfRequest;
     const maker = csrfRequest.csrfToken;
