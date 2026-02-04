@@ -106,6 +106,18 @@ export function createApp(): Express {
     });
   }
 
+  const commitSha = process.env.RENDER_GIT_COMMIT || process.env.GIT_SHA || process.env.COMMIT_SHA || null;
+  app.use((_req, res, next) => {
+    if (commitSha) {
+      res.setHeader("X-Commit-Sha", commitSha);
+    }
+    next();
+  });
+
+  app.get("/v1/meta", (_req: Request, res: Response) => {
+    res.json({ ok: true, commitSha });
+  });
+
   app.get("/v1/csrf-token", (req: Request, res: Response) => {
     const csrfRequest = req as CsrfRequest;
     const maker = csrfRequest.csrfToken;
