@@ -20,7 +20,7 @@
         "build": "tsc -p tsconfig.build.json && node scripts/verify-dist.cjs",
         "start": "node dist/server.js",
         "selfie:verify": "tsx ../../scripts/selfieVerifier.ts",
-        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/anti-abuse run build && npm --prefix ../../packages/reciprocal-matcher run build && npm --prefix ../../packages/trait-engine run build && npm --prefix ../../packages/conversational-profiler run build && npm run prisma:generate"
+        "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/anti-abuse run build && npm --prefix ../../packages/reciprocal-matcher run build && npm --prefix ../../packages/trait-engine run build && npm --prefix ../../packages/conversational-profiler run build && npm --prefix ../../packages/idv run build && npm run prisma:generate"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.943.0",
@@ -31,9 +31,9 @@
         "@duet/reciprocal-matcher": "file:../../packages/reciprocal-matcher",
         "@duet/shared": "file:../../packages/shared",
         "@duet/trait-engine": "file:../../packages/trait-engine",
-        "@verami/idv": "file:../../packages/idv",
         "@prisma/client": "^5.22.0",
         "@sendgrid/mail": "^8.1.6",
+        "@verami/idv": "file:../../packages/idv",
         "cookie-parser": "^1.4.7",
         "cors": "^2.8.5",
         "csurf": "^1.11.0",
