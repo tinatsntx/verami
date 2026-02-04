@@ -10,9 +10,9 @@ describe("idv http app", () => {
     expect(res.body).toEqual({ status: "ok", service: "idv" });
   });
 
-  it("POST /idv/analyze rejects invalid payload with details", async () => {
+  it("POST /v1/idv/analyze rejects invalid payload with details", async () => {
     const app = createIdvApp();
-    const res = await request(app).post("/idv/analyze").send({ nope: true }).expect(400);
+    const res = await request(app).post("/v1/idv/analyze").send({ nope: true }).expect(400);
     expect(res.body.error).toBe("invalid_request");
     expect(res.body).toHaveProperty("details");
     expect(res.body.details).toHaveProperty("fieldErrors");
@@ -44,7 +44,7 @@ describe("idv http app", () => {
       challengeResponses: []
     };
 
-    const res = await request(app).post("/idv/analyze").send(payload).expect(200);
+    const res = await request(app).post("/v1/idv/analyze").send(payload).expect(200);
     expect(res.body).toHaveProperty("scores");
     expect(res.body).toHaveProperty("reasons");
     expect(res.body).toHaveProperty("suspect");

@@ -21,7 +21,8 @@ export function createIdvApp() {
   });
 
   // Temporary / dev endpoint: performs IDV scoring using the mock provider.
-  app.post("/idv/analyze", async (req, res, next) => {
+  // NOTE: The authoritative external contract is documented as /v1/idv/analyze in openapi.yaml.
+  async function handleAnalyze(req: express.Request, res: express.Response, next: express.NextFunction) {
     try {
       const parse = captureBundleSchema.safeParse(req.body);
       if (!parse.success) {
@@ -37,7 +38,12 @@ export function createIdvApp() {
     } catch (err) {
       next(err);
     }
-  });
+  }
+
+  // Preferred versioned path
+  app.post("/v1/idv/analyze", handleAnalyze);
+  // Back-compat (older callers)
+  app.post("/idv/analyze", handleAnalyze);
 
   // Central error handler
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
