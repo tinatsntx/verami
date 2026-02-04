@@ -55,7 +55,6 @@ export function createIdvApp() {
       return res.status(400).json({ error: "invalid_request", details: err.flatten() });
     }
 
-    // eslint-disable-next-line no-console
     console.error("Unhandled IDV error", err);
     return res.status(500).json({ error: "internal_error" });
   });
