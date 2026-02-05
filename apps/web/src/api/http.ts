@@ -318,6 +318,21 @@ export function deletePrimaryJSON<T>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" }, PRIMARY_API);
 }
 
+export function getLegacyJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init, LEGACY_INTAKE_API);
+}
+
+export function postLegacyJSON<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
+  const initWithDefaults: RequestInit = {
+    method: "POST",
+    ...(init ?? {}),
+  };
+  if (body !== undefined && initWithDefaults.body === undefined) {
+    initWithDefaults.body = JSON.stringify(body);
+  }
+  return request<T>(path, initWithDefaults, LEGACY_INTAKE_API);
+}
+
 export function getMemberJSON<T>(path: string, init?: RequestInit): Promise<T> {
   return request<T>(path, init, MEMBER_API);
 }

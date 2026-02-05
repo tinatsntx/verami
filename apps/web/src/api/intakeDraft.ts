@@ -1,4 +1,4 @@
-import { getJSON, postJSON, HttpError } from "./http";
+import { getJSON, getLegacyJSON, postJSON, postLegacyJSON, HttpError } from "./http";
 import { readLocalIntakeDraft, writeLocalIntakeDraft } from "./intakeStorage";
 import type { IntakeDraft, IntakeSubmitInput } from "../schemas/intake";
 
@@ -29,12 +29,26 @@ export async function fetchIntakeDraft(params: {
     const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
     if (data?.draft) {
       writeLocalIntakeDraft(data.draft, params.userId, normalizedEmail);
+      return data.draft;
     }
-    return data?.draft ?? null;
+    const legacyData = await getLegacyJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
+    if (legacyData?.draft) {
+      writeLocalIntakeDraft(legacyData.draft, params.userId, normalizedEmail);
+      return legacyData.draft;
+    }
+    return null;
   } catch (error) {
     if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
-      const local = readLocalIntakeDraft(params.userId, normalizedEmail);
-      return local?.draft ?? null;
+      try {
+        const query = encodeURIComponent(normalizedEmail);
+        const legacyData = await getLegacyJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
+        if (legacyData?.draft) {
+          writeLocalIntakeDraft(legacyData.draft, params.userId, normalizedEmail);
+          return legacyData.draft;
+        }
+      } catch {
+        // swallow and use local fallback
+      }
     }
     const local = readLocalIntakeDraft(params.userId, normalizedEmail);
     return local?.draft ?? null;
@@ -56,9 +70,26 @@ export async function saveIntakeDraft(params: {
       email: normalizedEmail,
       draft: params.draft,
     });
+    return;
   } catch (error) {
     if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
+      try {
+        await postLegacyJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
+          email: normalizedEmail,
+          draft: params.draft,
+        });
+      } catch {
+        // local draft already persisted
+      }
       return;
+    }
+    try {
+      await postLegacyJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
+        email: normalizedEmail,
+        draft: params.draft,
+      });
+    } catch {
+      // local draft already persisted
     }
     return;
   }
