@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { API, HttpError, getJSON, postJSON } from "../../api/http";
+import {
+  API,
+  HttpError,
+  IS_LEGACY_INTAKE,
+  PRIMARY_API,
+  getJSON,
+  getPrimaryJSON,
+  postJSON,
+  postPrimaryJSON,
+} from "../../api/http";
 import { clearLocalIntakeDraft, clearLocalIntakeStatus } from "../../api/intakeStorage";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken } from "../../lib/authClient";
@@ -133,6 +142,9 @@ type DeleteState = "idle" | "working" | "done" | "error";
 type AdminBase = "/api/admin" | "/admin";
 
 const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
+const ADMIN_API_HOST = IS_LEGACY_INTAKE ? PRIMARY_API : API;
+const adminGet = IS_LEGACY_INTAKE ? getPrimaryJSON : getJSON;
+const adminPost = IS_LEGACY_INTAKE ? postPrimaryJSON : postJSON;
 
 async function requestAdmin<T>(
   path: string,
@@ -145,10 +157,10 @@ async function requestAdmin<T>(
   for (const base of bases) {
     try {
       if (options.method === "POST") {
-        const data = await postJSON<T>(`${base}${path}`, options.body ?? {});
+        const data = await adminPost<T>(`${base}${path}`, options.body ?? {});
         return { data, base };
       }
-      const data = await getJSON<T>(`${base}${path}`);
+      const data = await adminGet<T>(`${base}${path}`);
       return { data, base };
     } catch (error) {
       if (error instanceof HttpError) {
@@ -650,7 +662,7 @@ export const AdminConsole: React.FC = () => {
       await Promise.all(
         missing.map(async (item) => {
           try {
-            const response = await fetch(`${API}${adminBase}/selfies/${item.id}`, {
+            const response = await fetch(`${ADMIN_API_HOST}${adminBase}/selfies/${item.id}`, {
               method: "GET",
               headers: {
                 Authorization: `Bearer ${token}`,
