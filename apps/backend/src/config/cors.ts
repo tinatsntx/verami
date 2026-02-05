@@ -30,6 +30,27 @@ function normalizeOrigin(origin: string): string {
   }
 }
 
+function extractHostname(origin: string): string | null {
+  try {
+    const url = new URL(origin);
+    return url.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function isAllowedHost(host: string, allowlistHosts: Set<string>, suffixes: Set<string>): boolean {
+  if (allowlistHosts.has(host)) {
+    return true;
+  }
+  for (const suffix of suffixes) {
+    if (host === suffix || host.endsWith(`.${suffix}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function buildCorsOptions(): CorsOptions {
   const nodeEnv = process.env.NODE_ENV ?? "development";
   const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
@@ -43,6 +64,12 @@ export function buildCorsOptions(): CorsOptions {
   ];
 
   const allowlist = new Set<string>([...allowedEnv, ...extraAllowed].map(normalizeOrigin));
+  const allowlistHosts = new Set<string>(
+    [...allowlist]
+      .map((origin) => extractHostname(origin))
+      .filter((host): host is string => Boolean(host)),
+  );
+  const allowedHostSuffixes = new Set(["verami.app"]);
 
   if (nodeEnv === "development" || nodeEnv === "test") {
     DEV_DEFAULTS.forEach((o) => allowlist.add(normalizeOrigin(o)));
@@ -63,6 +90,11 @@ export function buildCorsOptions(): CorsOptions {
       if (allowlist.has(normalized)) {
         return callback(null, true);
       }
+      const host = extractHostname(normalized);
+      if (host && isAllowedHost(host, allowlistHosts, allowedHostSuffixes)) {
+        return callback(null, true);
+      }
+      console.warn("[cors] blocked origin", { origin, normalized });
       callback(new Error("CORS"));
     },
     credentials: true,
