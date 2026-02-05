@@ -126,6 +126,18 @@ const hasDelegateMethod = (delegate: unknown, method: string): boolean => {
   return Boolean(delegate && typeof (delegate as Record<string, unknown>)[method] === "function");
 };
 
+const isMissingTableError = (error: unknown, tableName: string): boolean => {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+    return false;
+  }
+  if (error.code !== "P2021") {
+    return false;
+  }
+  const table = String(error.meta?.table ?? "").toLowerCase();
+  const expected = tableName.toLowerCase();
+  return table === expected || table.endsWith(`.${expected}`) || table.endsWith(expected);
+};
+
 async function writeAudit(params: {
   actor: string;
   action: string;
@@ -272,7 +284,7 @@ router.use(requireAdmin);
 router.use(express.json());
 
 // Verifications ----------------------------------------------------------------
-router.get("/verifications", async (req, res) => {
+router.get("/verifications", asyncHandler(async (req, res) => {
   const limit = toInt(req.query.limit as string | undefined, 50);
   const status = (req.query.status as string | undefined)?.trim();
 
@@ -281,15 +293,23 @@ router.get("/verifications", async (req, res) => {
     where.status = status as AdminVerifyStatus;
   }
 
-  const records = await prisma.adminVerification.findMany({
-    where,
-    orderBy: { submittedAt: "desc" },
-    take: limit,
-    include: { user: true },
-  });
+  let records: Array<unknown> = [];
+  try {
+    records = await prisma.adminVerification.findMany({
+      where,
+      orderBy: { submittedAt: "desc" },
+      take: limit,
+      include: { user: true },
+    });
+  } catch (error) {
+    if (!isMissingTableError(error, "admin_verifications")) {
+      throw error;
+    }
+    console.warn("[admin] admin_verifications table missing; returning empty verifications list");
+  }
 
   res.json({ items: records });
-});
+}));
 
 router.post("/verifications/:id/approve", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;
@@ -352,7 +372,7 @@ router.post("/verifications/:id/deny", validateResource({ params: idParamSchema,
 }));
 
 // Disputes ---------------------------------------------------------------------
-router.get("/disputes", async (req, res) => {
+router.get("/disputes", asyncHandler(async (req, res) => {
   const limit = toInt(req.query.limit as string | undefined, 50);
   const state = (req.query.state as string | undefined)?.trim();
 
@@ -361,14 +381,22 @@ router.get("/disputes", async (req, res) => {
     where.state = state as AdminDisputeState;
   }
 
-  const items = await prisma.adminDispute.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
+  let items: Array<unknown> = [];
+  try {
+    items = await prisma.adminDispute.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+  } catch (error) {
+    if (!isMissingTableError(error, "admin_disputes")) {
+      throw error;
+    }
+    console.warn("[admin] admin_disputes table missing; returning empty disputes list");
+  }
 
   res.json({ items });
-});
+}));
 
 router.post("/disputes/:id/update", validateResource({ params: idParamSchema, body: disputeUpdateSchema }), asyncHandler(async (req, res) => {
   const id = req.params.id;
@@ -406,7 +434,7 @@ router.post("/disputes/:id/update", validateResource({ params: idParamSchema, bo
 }));
 
 // AI Flags ---------------------------------------------------------------------
-router.get("/ai-flags", async (req, res) => {
+router.get("/ai-flags", asyncHandler(async (req, res) => {
   const limit = toInt(req.query.limit as string | undefined, 50);
   const status = (req.query.status as string | undefined)?.trim();
 
@@ -415,14 +443,22 @@ router.get("/ai-flags", async (req, res) => {
     where.status = status;
   }
 
-  const items = await prisma.adminAiFlag.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
+  let items: Array<unknown> = [];
+  try {
+    items = await prisma.adminAiFlag.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+  } catch (error) {
+    if (!isMissingTableError(error, "admin_ai_flags")) {
+      throw error;
+    }
+    console.warn("[admin] admin_ai_flags table missing; returning empty ai flags list");
+  }
 
   res.json({ items });
-});
+}));
 
 router.post("/ai-flags/:id/dismiss", validateResource({ params: idParamSchema, body: notesSchema.optional() }), asyncHandler(async (req, res) => {
   const id = req.params.id;

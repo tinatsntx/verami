@@ -11,8 +11,12 @@ const DEV_DEFAULTS = [
 
 function parseOrigins(raw: string | undefined): string[] {
   if (!raw) return [];
+  const urlMatches = raw.match(/https?:\/\/[^,\s]+?(?=https?:\/\/|,|\s|$)/gi);
+  if (urlMatches?.length) {
+    return urlMatches.map((value) => value.trim()).filter((value) => value.length > 0);
+  }
   return raw
-    .split(",")
+    .split(/[,\s]+/)
     .map((o) => o.trim())
     .filter((o) => o.length > 0);
 }
