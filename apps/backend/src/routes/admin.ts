@@ -126,17 +126,87 @@ const hasDelegateMethod = (delegate: unknown, method: string): boolean => {
   return Boolean(delegate && typeof (delegate as Record<string, unknown>)[method] === "function");
 };
 
-const isMissingTableError = (error: unknown, tableName: string): boolean => {
+const isMissingTableError = (error: unknown, tableName?: string): boolean => {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
     return false;
   }
   if (error.code !== "P2021") {
     return false;
   }
+  if (!tableName) {
+    return true;
+  }
   const table = String(error.meta?.table ?? "").toLowerCase();
   const expected = tableName.toLowerCase();
   return table === expected || table.endsWith(`.${expected}`) || table.endsWith(expected);
 };
+
+const isForeignKeyConstraintError = (error: unknown): boolean => {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
+};
+
+async function safeDeleteMany(label: string, op: () => Promise<unknown>): Promise<void> {
+  try {
+    await op();
+  } catch (error) {
+    if (!isMissingTableError(error)) {
+      throw error;
+    }
+    const table = error instanceof Prisma.PrismaClientKnownRequestError ? String(error.meta?.table ?? "") : "";
+    console.warn(`[admin] ${label} cleanup skipped due to missing table`, { table });
+  }
+}
+
+async function deleteUserAssociations(client: any, userId: string, normalizedEmail: string | null) {
+  await safeDeleteMany("matchMessage", () => client.matchMessage.deleteMany({ where: { senderId: userId } }));
+  await safeDeleteMany("report", () =>
+    client.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } }),
+  );
+  await safeDeleteMany("feedback", () => client.feedback.deleteMany({ where: { fromUser: userId } }));
+  await safeDeleteMany("dateStake", () =>
+    client.dateStake.deleteMany({ where: { OR: [{ initiatorId: userId }, { counterpartId: userId }] } }),
+  );
+  await safeDeleteMany("stake", () => client.stake.deleteMany({ where: { userId } }));
+  await safeDeleteMany("stakeIntent", () => client.stakeIntent.deleteMany({ where: { userId } }));
+  await safeDeleteMany("match", () => client.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } }));
+  await safeDeleteMany("paypalSubscription", () => client.paypalSubscription.deleteMany({ where: { userId } }));
+  await safeDeleteMany("selfieVerificationSession", () =>
+    client.selfieVerificationSession.deleteMany({ where: { userId } }),
+  );
+  await safeDeleteMany("verificationStatus", () => client.verificationStatus.deleteMany({ where: { userId } }));
+  await safeDeleteMany("phoneVerification", () => client.phoneVerification.deleteMany({ where: { userId } }));
+  await safeDeleteMany("profileEmbedding", () => client.profileEmbedding.deleteMany({ where: { userId } }));
+  await safeDeleteMany("preferences", () => client.preferences.deleteMany({ where: { userId } }));
+  await safeDeleteMany("valuesMap", () => client.valuesMap.deleteMany({ where: { userId } }));
+  await safeDeleteMany("profile", () => client.profile.deleteMany({ where: { userId } }));
+  await safeDeleteMany("adminVerification", () => client.adminVerification.deleteMany({ where: { userId } }));
+  await safeDeleteMany("adminDispute", () =>
+    client.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } }),
+  );
+  await safeDeleteMany("creditLedger", () => client.creditLedger.deleteMany({ where: { userId } }));
+  await safeDeleteMany("referral", () =>
+    client.referral.deleteMany({ where: { OR: [{ referrerUserId: userId }, { referredUserId: userId }] } }),
+  );
+  await safeDeleteMany("userActivityDay", () => client.userActivityDay.deleteMany({ where: { userId } }));
+  await safeDeleteMany("invite", () => client.invite.deleteMany({ where: { referrerUserId: userId } }));
+  await safeDeleteMany("credentialClaim", () => client.credentialClaim.deleteMany({ where: { userId } }));
+  await safeDeleteMany("rcfaCompatibilityCache", () =>
+    client.rcfaCompatibilityCache.deleteMany({ where: { OR: [{ userAId: userId }, { userBId: userId }] } }),
+  );
+  await safeDeleteMany("rcfaAssessmentResponse", () =>
+    client.rcfaAssessmentResponse.deleteMany({ where: { session: { userId } } }),
+  );
+  await safeDeleteMany("rcfaAssessmentResult", () => client.rcfaAssessmentResult.deleteMany({ where: { userId } }));
+  await safeDeleteMany("rcfaAssessmentSession", () => client.rcfaAssessmentSession.deleteMany({ where: { userId } }));
+
+  if (normalizedEmail) {
+    await safeDeleteMany("matchFeedback", () => client.matchFeedback.deleteMany({ where: { email: normalizedEmail } }));
+    await safeDeleteMany("otpToken", () => client.otpToken.deleteMany({ where: { email: normalizedEmail } }));
+    await safeDeleteMany("conciergeSnapshot", () =>
+      client.conciergeSnapshot.deleteMany({ where: { email: normalizedEmail } }),
+    );
+  }
+}
 
 async function writeAudit(params: {
   actor: string;
@@ -171,34 +241,8 @@ async function purgeUserAssociations(params: { userId: string; email?: string | 
   const { userId } = params;
   const normalizedEmail = normalizeEmail(params.email);
 
-  await prisma.matchMessage.deleteMany({ where: { senderId: userId } });
-  await prisma.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } });
-  await prisma.feedback.deleteMany({ where: { fromUser: userId } });
-  await prisma.dateStake.deleteMany({ where: { OR: [{ initiatorId: userId }, { counterpartId: userId }] } });
-  await prisma.stake.deleteMany({ where: { userId } });
-  await prisma.stakeIntent.deleteMany({ where: { userId } });
-  await prisma.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } });
-  await prisma.paypalSubscription.deleteMany({ where: { userId } });
-  await prisma.selfieVerificationSession.deleteMany({ where: { userId } });
-  await prisma.verificationStatus.deleteMany({ where: { userId } });
-  await prisma.phoneVerification.deleteMany({ where: { userId } });
-  await prisma.profileEmbedding.deleteMany({ where: { userId } });
-  await prisma.preferences.deleteMany({ where: { userId } });
-  await prisma.valuesMap.deleteMany({ where: { userId } });
-  await prisma.profile.deleteMany({ where: { userId } });
-  await prisma.adminVerification.deleteMany({ where: { userId } });
-  await prisma.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
-  await prisma.creditLedger.deleteMany({ where: { userId } });
-  await prisma.referral.deleteMany({ where: { OR: [{ referrerUserId: userId }, { referredUserId: userId }] } });
-  await prisma.userActivityDay.deleteMany({ where: { userId } });
-  await prisma.invite.deleteMany({ where: { referrerUserId: userId } });
-
-  if (normalizedEmail) {
-    await prisma.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
-    await prisma.otpToken.deleteMany({ where: { email: normalizedEmail } });
-    await prisma.conciergeSnapshot.deleteMany({ where: { email: normalizedEmail } });
-    intakeDraftStore.clear(normalizedEmail);
-  }
+  await deleteUserAssociations(prisma, userId, normalizedEmail);
+  if (normalizedEmail) intakeDraftStore.clear(normalizedEmail);
 }
 
 async function resetUserData(params: { userId: string; email?: string | null }) {
@@ -206,32 +250,7 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
   const normalizedEmail = normalizeEmail(params.email);
 
   await prisma.$transaction(async (tx) => {
-    await tx.matchMessage.deleteMany({ where: { senderId: userId } });
-    await tx.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } });
-    await tx.feedback.deleteMany({ where: { fromUser: userId } });
-    await tx.dateStake.deleteMany({ where: { OR: [{ initiatorId: userId }, { counterpartId: userId }] } });
-    await tx.stake.deleteMany({ where: { userId } });
-    await tx.stakeIntent.deleteMany({ where: { userId } });
-    await tx.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } });
-    await tx.paypalSubscription.deleteMany({ where: { userId } });
-    await tx.selfieVerificationSession.deleteMany({ where: { userId } });
-    await tx.verificationStatus.deleteMany({ where: { userId } });
-    await tx.phoneVerification.deleteMany({ where: { userId } });
-    await tx.profileEmbedding.deleteMany({ where: { userId } });
-    await tx.preferences.deleteMany({ where: { userId } });
-    await tx.valuesMap.deleteMany({ where: { userId } });
-    await tx.profile.deleteMany({ where: { userId } });
-    await tx.adminVerification.deleteMany({ where: { userId } });
-    await tx.adminDispute.deleteMany({ where: { OR: [{ userId }, { counterpartyId: userId }] } });
-    await tx.creditLedger.deleteMany({ where: { userId } });
-    await tx.referral.deleteMany({ where: { OR: [{ referrerUserId: userId }, { referredUserId: userId }] } });
-    await tx.userActivityDay.deleteMany({ where: { userId } });
-    await tx.invite.deleteMany({ where: { referrerUserId: userId } });
-    if (normalizedEmail) {
-      await tx.matchFeedback.deleteMany({ where: { email: normalizedEmail } });
-      await tx.otpToken.deleteMany({ where: { email: normalizedEmail } });
-      await tx.conciergeSnapshot.deleteMany({ where: { email: normalizedEmail } });
-    }
+    await deleteUserAssociations(tx, userId, normalizedEmail);
 
     await tx.user.update({
       where: { id: userId },
@@ -848,7 +867,14 @@ router.post(
     }
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
-    await prisma.user.delete({ where: { id: user.id } });
+    try {
+      await prisma.user.delete({ where: { id: user.id } });
+    } catch (error) {
+      if (!isForeignKeyConstraintError(error)) {
+        throw error;
+      }
+      return res.status(409).json({ error: "cannot_delete_user_due_to_related_records" });
+    }
 
     await writeAudit({
       actor,
@@ -881,7 +907,14 @@ router.post(
     }
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
-    await prisma.user.delete({ where: { id: user.id } });
+    try {
+      await prisma.user.delete({ where: { id: user.id } });
+    } catch (error) {
+      if (!isForeignKeyConstraintError(error)) {
+        throw error;
+      }
+      return res.status(409).json({ error: "cannot_delete_user_due_to_related_records" });
+    }
 
     await writeAudit({
       actor,
