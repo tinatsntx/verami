@@ -24,8 +24,9 @@ const detectProductionHostBase = (): string => {
     return "";
   }
   const host = window.location.hostname;
+  const preferLegacyIntake = String(import.meta.env.VITE_USE_LEGACY_INTAKE_API ?? "").toLowerCase() === "true";
   if (host === "intake.verami.app") {
-    return LEGACY_INTAKE_API;
+    return preferLegacyIntake ? LEGACY_INTAKE_API : DEFAULT_PROD_API;
   }
   if (host === "verami.app" || host === "www.verami.app") {
     return DEFAULT_PROD_API;
