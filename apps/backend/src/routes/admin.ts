@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
-import { downloadSelfie } from "../services/selfieStorage.js";
+import { downloadSelfieBytes } from "../services/selfieStorage.js";
 import { listActiveStakes, updateStakeStatusById } from "../services/stakeService.js";
 import { voidPaypalAuthorization } from "../services/paypalClient.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
@@ -179,6 +179,14 @@ const ADMIN_MUTATION_USER_SELECT = {
   planStatus: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
+
+const contentTypeFromSelfieKey = (value: string): string => {
+  const lower = value.toLowerCase();
+  if (lower.endsWith(".png")) {
+    return "image/png";
+  }
+  return "image/jpeg";
+};
 
 async function safeDeleteMany(label: string, op: () => Promise<unknown>): Promise<void> {
   try {
@@ -747,13 +755,9 @@ router.get("/selfies/:userId", async (req, res) => {
     return res.status(404).json({ error: "not_found" });
   }
   try {
-    const selfie = await downloadSelfie(selfieUrl);
-    if (selfie.url) {
-      res.json({ url: selfie.url });
-      return;
-    }
-    res.setHeader("Content-Type", selfie.contentType || "image/jpeg");
-    res.send(selfie.data);
+    const selfieBytes = await downloadSelfieBytes(selfieUrl);
+    res.setHeader("Content-Type", contentTypeFromSelfieKey(selfieUrl));
+    res.send(selfieBytes);
   } catch (error: any) {
     console.error("[admin] selfie download error:", error?.message || error);
     res.status(500).json({ error: "download_failed" });

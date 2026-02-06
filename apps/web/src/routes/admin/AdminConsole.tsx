@@ -146,6 +146,15 @@ const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
 type AdminHost = "primary" | "legacy";
 const ADMIN_HOSTS: AdminHost[] = IS_LEGACY_INTAKE ? ["legacy", "primary"] : ["primary", "legacy"];
 
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+    reader.onerror = () => reject(new Error("preview_decode_failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function requestAdmin<T>(
   path: string,
   options: { method?: "GET" | "POST"; body?: unknown } = {},
@@ -697,7 +706,16 @@ export const AdminConsole: React.FC = () => {
             if (contentType.includes("application/json")) {
               const data = (await response.json()) as { url?: string };
               if (typeof data?.url === "string" && data.url.length) {
-                url = data.url;
+                // Backward compatibility path while legacy APIs still return URL payloads.
+                const remote = await fetch(data.url, { method: "GET", signal: controller.signal });
+                if (!remote.ok) {
+                  throw new Error("Selfie preview unavailable.");
+                }
+                const blob = await remote.blob();
+                if (cancelled) {
+                  return;
+                }
+                url = await blobToDataUrl(blob);
               } else {
                 throw new Error("Selfie preview unavailable.");
               }
@@ -706,7 +724,7 @@ export const AdminConsole: React.FC = () => {
               if (cancelled) {
                 return;
               }
-              url = URL.createObjectURL(blob);
+              url = await blobToDataUrl(blob);
             }
 
             if (cancelled || !url) {
@@ -1177,6 +1195,18 @@ export const AdminConsole: React.FC = () => {
                     alt="User selfie"
                     className="admin-selfie-img"
                     loading="lazy"
+                    onError={() => {
+                      setSelfiePreviews((prev) => {
+                        if (!prev[u.id]) {
+                          return prev;
+                        }
+                        const next = { ...prev };
+                        delete next[u.id];
+                        selfiePreviewRef.current = next;
+                        return next;
+                      });
+                      setSelfiePreviewErrors((prev) => ({ ...prev, [u.id]: "Preview unavailable" }));
+                    }}
                   />
                 ) : (
                   <div className="admin-selfie-placeholder">
