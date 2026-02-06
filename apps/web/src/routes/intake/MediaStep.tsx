@@ -99,6 +99,22 @@ export function MediaStep() {
     if (!identityStatus?.selfieReviewReason) {
       return null;
     }
+    const reason = identityStatus.selfieReviewReason.trim().toLowerCase();
+    if (reason === "resolution_too_low") {
+      return "Image resolution was too low. Please retake in good lighting and keep your face close to the camera.";
+    }
+    if (reason === "too_dark") {
+      return "Image was too dark. Please retake in brighter lighting.";
+    }
+    if (reason === "too_bright") {
+      return "Image was too bright. Please retake in softer lighting.";
+    }
+    if (reason === "low_contrast") {
+      return "Image contrast was too low. Please retake with your face clearly lit.";
+    }
+    if (reason === "blurry") {
+      return "Image was blurry. Hold still and retake.";
+    }
     return identityStatus.selfieReviewReason.replace(/_/g, " ");
   }, [identityStatus?.selfieReviewReason]);
 

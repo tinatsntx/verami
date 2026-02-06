@@ -44,7 +44,7 @@ async function halfAndHalfImage(width: number, height: number) {
 
 describe("verifySelfie", () => {
   it("rejects small resolution", async () => {
-    const image = await solidImage(500, 500, { r: 120, g: 120, b: 120 });
+    const image = await solidImage(420, 420, { r: 120, g: 120, b: 120 });
     const result = await verifySelfie({ image });
     expect(result.decision).toBe("reject");
     expect(result.reason).toBe("resolution_too_low");
@@ -64,4 +64,3 @@ describe("verifySelfie", () => {
     expect(result.reason).toBe("auto_approved");
   });
 });
-

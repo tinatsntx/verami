@@ -1,4 +1,4 @@
-import { HttpError, getJSON, postFormData, postJSON } from "./http";
+import { HttpError, getJSON, getLegacyJSON, getPrimaryJSON, postFormData, postJSON } from "./http";
 
 export type IdentityStatusResponse = {
   phoneVerified: boolean;
@@ -97,7 +97,27 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
 
 export async function fetchIdentityStatus(userId: string): Promise<IdentityStatusResponse> {
   const encoded = encodeURIComponent(userId);
-  return getJSON<IdentityStatusResponse>(`/api/identity/status?userId=${encoded}`, { cache: "no-store" });
+  const path = `/api/identity/status?userId=${encoded}`;
+  const settled = await Promise.allSettled([
+    getPrimaryJSON<IdentityStatusResponse>(path, { cache: "no-store" }),
+    getLegacyJSON<IdentityStatusResponse>(path, { cache: "no-store" }),
+  ]);
+
+  const successes = settled
+    .filter((result): result is PromiseFulfilledResult<IdentityStatusResponse> => result.status === "fulfilled")
+    .map((result) => normalizeIdentityStatus(result.value));
+
+  if (successes.length > 0) {
+    return mergeIdentityStatuses(successes);
+  }
+
+  const lastRejected = [...settled]
+    .reverse()
+    .find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (lastRejected) {
+    throw lastRejected.reason;
+  }
+  return getJSON<IdentityStatusResponse>(path, { cache: "no-store" });
 }
 
 export async function fetchPhoneVerificationStatus(email: string): Promise<LegacyPhoneVerificationStatus | null> {
@@ -133,4 +153,63 @@ export async function uploadSelfie(payload: { token: string; file: File }): Prom
   formData.append("token", payload.token);
   formData.append("file", payload.file);
   return postFormData<{ ok: boolean; status: string }>("/api/identity/selfie/upload", formData);
+}
+
+function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusResponse {
+  return {
+    phoneVerified: Boolean(input.phoneVerified),
+    phoneVerifiedAt: input.phoneVerifiedAt ?? null,
+    selfieStatus: normalizeSelfieStatus(input.selfieStatus),
+    selfieReviewReason: input.selfieReviewReason ?? null,
+  };
+}
+
+function normalizeSelfieStatus(value: string | null | undefined): IdentityStatusResponse["selfieStatus"] {
+  const normalized = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  switch (normalized) {
+    case "approved":
+      return "approved";
+    case "rejected":
+      return "rejected";
+    case "needs_manual_review":
+      return "needs_manual_review";
+    case "pending":
+      return "pending";
+    case "uploading":
+      return "uploading";
+    default:
+      return "none";
+  }
+}
+
+function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusResponse {
+  const sorted = [...items].sort((a, b) => statusRank(b.selfieStatus) - statusRank(a.selfieStatus));
+  const top = sorted[0];
+  const bestReason = sorted.find((item) => item.selfieReviewReason)?.selfieReviewReason ?? null;
+
+  return {
+    phoneVerified: items.some((item) => item.phoneVerified),
+    phoneVerifiedAt: items.find((item) => item.phoneVerifiedAt)?.phoneVerifiedAt ?? null,
+    selfieStatus: top?.selfieStatus ?? "none",
+    selfieReviewReason: top?.selfieReviewReason ?? bestReason,
+  };
+}
+
+function statusRank(status: IdentityStatusResponse["selfieStatus"]): number {
+  switch (status) {
+    case "approved":
+      return 5;
+    case "rejected":
+      return 4;
+    case "needs_manual_review":
+      return 3;
+    case "pending":
+      return 2;
+    case "uploading":
+      return 1;
+    default:
+      return 0;
+  }
 }

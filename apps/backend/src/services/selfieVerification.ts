@@ -18,7 +18,8 @@ export type VerifySelfieInput = {
   image: Buffer;
 };
 
-const MIN_RESOLUTION = 600;
+const MIN_DIMENSION = 480;
+const MIN_TOTAL_PIXELS = 250_000;
 const MIN_BRIGHTNESS = 40;
 const MAX_BRIGHTNESS = 220;
 const MIN_CONTRAST = 20;
@@ -39,7 +40,7 @@ export async function verifySelfie(input: VerifySelfieInput): Promise<SelfieVeri
     return { decision: "reject", reason: "invalid_image", metrics };
   }
 
-  if (width < MIN_RESOLUTION || height < MIN_RESOLUTION) {
+  if (Math.min(width, height) < MIN_DIMENSION || width * height < MIN_TOTAL_PIXELS) {
     return { decision: "reject", reason: "resolution_too_low", metrics };
   }
 
@@ -102,4 +103,3 @@ async function computeLaplacianStdev(image: sharp.Sharp): Promise<number | null>
     return null;
   }
 }
-
