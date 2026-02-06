@@ -23,6 +23,18 @@ type LegacyPhoneStatusEnvelope = {
   provider?: string | null;
 };
 
+const APPROVAL_REASONS = new Set(["auto_approved", "manual_approved"]);
+const REJECTION_REASONS = new Set([
+  "manual_rejected",
+  "resolution_too_low",
+  "too_dark",
+  "too_bright",
+  "low_contrast",
+  "invalid_image",
+  "file_too_large",
+]);
+const MANUAL_REVIEW_REASONS = new Set(["blurry"]);
+
 type StartPhoneParams = {
   phoneNumber: string;
   email: string;
@@ -156,11 +168,16 @@ export async function uploadSelfie(payload: { token: string; file: File }): Prom
 }
 
 function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusResponse {
+  const reviewReason = typeof input.selfieReviewReason === "string" ? input.selfieReviewReason.trim() : "";
+  const normalizedReason = reviewReason.toLowerCase();
+  let selfieStatus = normalizeSelfieStatus(input.selfieStatus);
+  selfieStatus = coerceSelfieStatus(selfieStatus, normalizedReason);
+
   return {
     phoneVerified: Boolean(input.phoneVerified),
     phoneVerifiedAt: input.phoneVerifiedAt ?? null,
-    selfieStatus: normalizeSelfieStatus(input.selfieStatus),
-    selfieReviewReason: input.selfieReviewReason ?? null,
+    selfieStatus,
+    selfieReviewReason: reviewReason || null,
   };
 }
 
@@ -182,6 +199,28 @@ function normalizeSelfieStatus(value: string | null | undefined): IdentityStatus
     default:
       return "none";
   }
+}
+
+function coerceSelfieStatus(
+  status: IdentityStatusResponse["selfieStatus"],
+  reason: string,
+): IdentityStatusResponse["selfieStatus"] {
+  if (!reason) {
+    return status;
+  }
+  if (status === "approved" || status === "rejected") {
+    return status;
+  }
+  if (APPROVAL_REASONS.has(reason)) {
+    return "approved";
+  }
+  if (REJECTION_REASONS.has(reason)) {
+    return "rejected";
+  }
+  if (MANUAL_REVIEW_REASONS.has(reason)) {
+    return "needs_manual_review";
+  }
+  return status;
 }
 
 function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusResponse {
