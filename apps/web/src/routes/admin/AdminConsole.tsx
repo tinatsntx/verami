@@ -4,10 +4,11 @@ import {
   API,
   HttpError,
   IS_LEGACY_INTAKE,
+  LEGACY_INTAKE_API,
   PRIMARY_API,
-  getJSON,
+  getLegacyJSON,
   getPrimaryJSON,
-  postJSON,
+  postLegacyJSON,
   postPrimaryJSON,
 } from "../../api/http";
 import { clearLocalIntakeDraft, clearLocalIntakeStatus } from "../../api/intakeStorage";
@@ -142,9 +143,8 @@ type DeleteState = "idle" | "working" | "done" | "error";
 type AdminBase = "/api/admin" | "/admin";
 
 const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
-const ADMIN_API_HOST = IS_LEGACY_INTAKE ? PRIMARY_API : API;
-const adminGet = IS_LEGACY_INTAKE ? getPrimaryJSON : getJSON;
-const adminPost = IS_LEGACY_INTAKE ? postPrimaryJSON : postJSON;
+type AdminHost = "primary" | "legacy";
+const ADMIN_HOSTS: AdminHost[] = IS_LEGACY_INTAKE ? ["legacy", "primary"] : ["primary", "legacy"];
 
 async function requestAdmin<T>(
   path: string,
@@ -153,33 +153,41 @@ async function requestAdmin<T>(
 ): Promise<{ data: T; base: AdminBase }> {
   const bases = preferredBase ? [preferredBase] : ADMIN_BASES;
   let lastError: unknown;
+  let authError: unknown;
 
-  for (const base of bases) {
-    try {
-      if (options.method === "POST") {
-        const data = await adminPost<T>(`${base}${path}`, options.body ?? {});
+  for (const host of ADMIN_HOSTS) {
+    for (const base of bases) {
+      try {
+        if (options.method === "POST") {
+          const data =
+            host === "legacy"
+              ? await postLegacyJSON<T>(`${base}${path}`, options.body ?? {})
+              : await postPrimaryJSON<T>(`${base}${path}`, options.body ?? {});
+          return { data, base };
+        }
+        const data = host === "legacy" ? await getLegacyJSON<T>(`${base}${path}`) : await getPrimaryJSON<T>(`${base}${path}`);
         return { data, base };
-      }
-      const data = await adminGet<T>(`${base}${path}`);
-      return { data, base };
-    } catch (error) {
-      if (error instanceof HttpError) {
-        if (error.response.status === 404 && !preferredBase) {
-          lastError = error;
-          continue;
+      } catch (error) {
+        if (error instanceof HttpError) {
+          if (error.response.status === 404 && !preferredBase) {
+            lastError = error;
+            continue;
+          }
+          if ((error.response.status === 401 || error.response.status === 403) && !preferredBase) {
+            authError = authError ?? Object.assign(error, { adminBase: base });
+            lastError = error;
+            continue;
+          }
         }
-        if ((error.response.status === 401 || error.response.status === 403) && !preferredBase) {
-          throw Object.assign(error, { adminBase: base });
+        lastError = error;
+        if (preferredBase) {
+          break;
         }
-      }
-      lastError = error;
-      if (preferredBase) {
-        break;
       }
     }
   }
 
-  throw lastError ?? new Error("Admin API not available");
+  throw authError ?? lastError ?? new Error("Admin API not available");
 }
 
 const Card: React.FC<{ title: string; children: React.ReactNode; description?: string }> = ({
@@ -662,17 +670,26 @@ export const AdminConsole: React.FC = () => {
       await Promise.all(
         missing.map(async (item) => {
           try {
-            const response = await fetch(`${ADMIN_API_HOST}${adminBase}/selfies/${item.id}`, {
-              method: "GET",
-              headers: {
-                Authorization: `Bearer ${token}`,
-              },
-              credentials: "include",
-              signal: controller.signal,
-            });
-
-            if (!response.ok) {
-              throw new Error(`Selfie preview unavailable (${response.status}).`);
+            const previewHosts = Array.from(
+              new Set<string>([PRIMARY_API, LEGACY_INTAKE_API, API].filter(Boolean)),
+            );
+            let response: Response | null = null;
+            for (const host of previewHosts) {
+              const candidate = await fetch(`${host}${adminBase}/selfies/${item.id}`, {
+                method: "GET",
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+                credentials: "include",
+                signal: controller.signal,
+              });
+              if (candidate.ok) {
+                response = candidate;
+                break;
+              }
+            }
+            if (!response?.ok) {
+              throw new Error("Selfie preview unavailable.");
             }
 
             const contentType = response.headers.get("Content-Type") ?? "";
