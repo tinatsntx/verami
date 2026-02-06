@@ -361,7 +361,7 @@ publicRouter.post(
     }
 
     try {
-      await prisma.user.update({
+      await prisma.user.updateMany({
         where: { id: session.userId },
         data: {
           selfieStatus: "pending",
@@ -424,7 +424,7 @@ router.get("/status", asyncHandler(async (req, res) => {
   }
   let selfieStatus = (user as any).selfieStatus ?? null;
   const selfieReviewReason = (user as any).selfieReviewReason ?? null;
-  if (!selfieStatus) {
+  if (!selfieStatus || selfieStatus === "none" || selfieStatus === "NONE") {
     try {
       const latestSession = await prisma.selfieVerificationSession.findFirst({
         where: { userId },
@@ -455,7 +455,7 @@ router.get("/status", asyncHandler(async (req, res) => {
 
 router.get("/admin/selfies/pending", requireAdmin, asyncHandler(async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
+    where: { selfieStatus: { in: ["pending", "needs_manual_review", "PENDING", "NEEDS_MANUAL_REVIEW"] } },
     select: {
       id: true,
       email: true,

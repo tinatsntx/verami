@@ -828,14 +828,23 @@ export const AdminConsole: React.FC = () => {
       if (!confirmed) {
         return;
       }
-      const response = await requestAdmin(`/users/${userId}/delete`, { method: "POST" }, adminBase);
-      if (!adminBase) {
-        setAdminBase(response.base);
-      }
-      clearLocalIntakeCaches(email, userId);
-      await load();
-      if (tab === "users") {
-        await loadUsers();
+      setUserError(null);
+      try {
+        const response = await requestAdmin(`/users/${userId}/delete`, { method: "POST" }, adminBase);
+        if (!adminBase) {
+          setAdminBase(response.base);
+        }
+        clearLocalIntakeCaches(email, userId);
+        await load();
+        if (tab === "users") {
+          await loadUsers();
+        }
+      } catch (err) {
+        if (err instanceof HttpError) {
+          setUserError(`Delete failed (${err.response.status}).`);
+        } else {
+          setUserError((err as Error).message);
+        }
       }
     },
     [adminBase, clearLocalIntakeCaches, load, loadUsers, tab],
@@ -850,14 +859,23 @@ export const AdminConsole: React.FC = () => {
       if (!confirmed) {
         return;
       }
-      const response = await requestAdmin(`/users/${userId}/reset`, { method: "POST" }, adminBase);
-      if (!adminBase) {
-        setAdminBase(response.base);
-      }
-      clearLocalIntakeCaches(email, userId);
-      await load();
-      if (tab === "users") {
-        await loadUsers();
+      setUserError(null);
+      try {
+        const response = await requestAdmin(`/users/${userId}/reset`, { method: "POST" }, adminBase);
+        if (!adminBase) {
+          setAdminBase(response.base);
+        }
+        clearLocalIntakeCaches(email, userId);
+        await load();
+        if (tab === "users") {
+          await loadUsers();
+        }
+      } catch (err) {
+        if (err instanceof HttpError) {
+          setUserError(`Reset failed (${err.response.status}).`);
+        } else {
+          setUserError((err as Error).message);
+        }
       }
     },
     [adminBase, clearLocalIntakeCaches, load, loadUsers, tab],

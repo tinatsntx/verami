@@ -141,9 +141,44 @@ const isMissingTableError = (error: unknown, tableName?: string): boolean => {
   return table === expected || table.endsWith(`.${expected}`) || table.endsWith(expected);
 };
 
+const isMissingColumnError = (error: unknown, columnName?: string): boolean => {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+    return false;
+  }
+  if (error.code !== "P2022") {
+    return false;
+  }
+  if (!columnName) {
+    return true;
+  }
+  const column = String(error.meta?.column ?? "").toLowerCase();
+  const expected = columnName.toLowerCase();
+  return column === expected || column.endsWith(`.${expected}`) || column.endsWith(expected);
+};
+
 const isForeignKeyConstraintError = (error: unknown): boolean => {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
 };
+
+const SELFIE_PENDING_STATUSES = ["pending", "needs_manual_review", "PENDING", "NEEDS_MANUAL_REVIEW"] as const;
+const SELFIE_REVIEWED_STATUSES = ["approved", "rejected", "APPROVED", "REJECTED"] as const;
+
+const ADMIN_MUTATION_USER_SELECT = {
+  id: true,
+  email: true,
+  verified: true,
+  verifiedAt: true,
+  phone: true,
+  phoneNumber: true,
+  phoneVerified: true,
+  phoneVerifiedAt: true,
+  selfieStatus: true,
+  selfieUploadedAt: true,
+  selfieReviewReason: true,
+  selfieLastCheckedAt: true,
+  planStatus: true,
+  createdAt: true,
+} satisfies Prisma.UserSelect;
 
 async function safeDeleteMany(label: string, op: () => Promise<unknown>): Promise<void> {
   try {
@@ -224,17 +259,29 @@ async function writeAudit(params: {
   const combinedNotes = [notes, summary, requestId ? `requestId=${requestId}` : null]
     .filter(Boolean)
     .join(" | ");
-  await prisma.adminAudit.create({
-    data: {
-      actor,
-      action,
-      entityType,
-      entityId,
-      before: before ? (before as Prisma.InputJsonValue) : undefined,
-      after: after ? (after as Prisma.InputJsonValue) : undefined,
-      notes: combinedNotes || undefined,
-    },
-  });
+  try {
+    await prisma.adminAudit.create({
+      data: {
+        actor,
+        action,
+        entityType,
+        entityId,
+        before: before ? (before as Prisma.InputJsonValue) : undefined,
+        after: after ? (after as Prisma.InputJsonValue) : undefined,
+        notes: combinedNotes || undefined,
+      },
+    });
+  } catch (error) {
+    if (isMissingTableError(error, "admin_audit") || isMissingColumnError(error)) {
+      const table =
+        error instanceof Prisma.PrismaClientKnownRequestError ? String(error.meta?.table ?? "") : "";
+      const column =
+        error instanceof Prisma.PrismaClientKnownRequestError ? String(error.meta?.column ?? "") : "";
+      console.warn("[admin] audit write skipped due to schema mismatch", { table, column, action, entityType });
+      return;
+    }
+    throw error;
+  }
 }
 
 async function purgeUserAssociations(params: { userId: string; email?: string | null }) {
@@ -581,7 +628,7 @@ router.post(
 // Selfies ---------------------------------------------------------------------
 router.get("/selfies/pending", async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { selfieStatus: { in: ["pending", "needs_manual_review"] } },
+    where: { selfieStatus: { in: [...SELFIE_PENDING_STATUSES] } },
     select: {
       id: true,
       email: true,
@@ -592,6 +639,85 @@ router.get("/selfies/pending", async (_req, res) => {
     },
     orderBy: { selfieUploadedAt: "desc" },
   });
+  const merged = new Map(
+    users.map((item) => [item.id, item] as const),
+  );
+
+  // If user row updates were skipped (for example due to schema drift), infer pending rows
+  // from completed selfie sessions so admins can still review uploads.
+  try {
+    const sessions = await prisma.selfieVerificationSession.findMany({
+      where: {
+        status: { in: ["completed", "COMPLETED"] },
+        selfieUrl: { not: null },
+      },
+      select: {
+        userId: true,
+        completedAt: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            selfieStatus: true,
+            selfieUploadedAt: true,
+            selfieReviewReason: true,
+            selfieLastCheckedAt: true,
+          },
+        },
+      },
+      orderBy: { completedAt: "desc" },
+      take: 200,
+    });
+
+    for (const session of sessions) {
+      const user = session.user;
+      if (!user) continue;
+      const status = (user.selfieStatus ?? "").toLowerCase();
+      if (status === "approved" || status === "rejected") {
+        continue;
+      }
+      if (merged.has(user.id)) {
+        continue;
+      }
+      merged.set(user.id, {
+        id: user.id,
+        email: user.email,
+        selfieUploadedAt: user.selfieUploadedAt ?? session.completedAt ?? null,
+        selfieStatus: "pending",
+        selfieReviewReason: user.selfieReviewReason ?? "session_completed",
+        selfieLastCheckedAt: user.selfieLastCheckedAt ?? null,
+      });
+    }
+  } catch (error) {
+    if (!isMissingTableError(error, "selfie_verification_sessions") && !isMissingColumnError(error)) {
+      throw error;
+    }
+    console.warn("[admin] selfie session fallback skipped due to schema mismatch");
+  }
+
+  const items = Array.from(merged.values()).sort((a, b) => {
+    const left = a.selfieUploadedAt ? new Date(a.selfieUploadedAt).getTime() : 0;
+    const right = b.selfieUploadedAt ? new Date(b.selfieUploadedAt).getTime() : 0;
+    return right - left;
+  });
+  res.json({ items });
+});
+
+router.get("/selfies/recent", async (req, res) => {
+  const limit = Math.min(toInt(req.query.limit as string | undefined, 50), 200);
+  const users = await prisma.user.findMany({
+    where: { selfieStatus: { in: [...SELFIE_REVIEWED_STATUSES] } },
+    select: {
+      id: true,
+      email: true,
+      selfieUploadedAt: true,
+      selfieStatus: true,
+      selfieReviewReason: true,
+      selfieLastCheckedAt: true,
+    },
+    orderBy: [{ selfieLastCheckedAt: "desc" }, { selfieUploadedAt: "desc" }],
+    take: limit,
+  });
   res.json({ items: users });
 });
 
@@ -601,11 +727,27 @@ router.get("/selfies/:userId", async (req, res) => {
     where: { id: userId },
     select: { selfieUrl: true },
   });
-  if (!user || !user.selfieUrl) {
+  let selfieUrl = user?.selfieUrl ?? null;
+  if (!selfieUrl) {
+    try {
+      const latestSession = await prisma.selfieVerificationSession.findFirst({
+        where: { userId, status: { in: ["completed", "COMPLETED"] }, selfieUrl: { not: null } },
+        select: { selfieUrl: true },
+        orderBy: { completedAt: "desc" },
+      });
+      selfieUrl = latestSession?.selfieUrl ?? null;
+    } catch (error) {
+      if (!isMissingTableError(error, "selfie_verification_sessions") && !isMissingColumnError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  if (!selfieUrl) {
     return res.status(404).json({ error: "not_found" });
   }
   try {
-    const selfie = await downloadSelfie(user.selfieUrl);
+    const selfie = await downloadSelfie(selfieUrl);
     if (selfie.url) {
       res.json({ url: selfie.url });
       return;
@@ -797,13 +939,13 @@ router.post(
     const userId = req.params.id;
     const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_MUTATION_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
     await resetUserData({ userId, email: user.email });
-    const after = await prisma.user.findUnique({ where: { id: userId } });
+    const after = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_MUTATION_USER_SELECT });
 
     await writeAudit({
       actor,
@@ -831,13 +973,13 @@ router.post(
     }
     const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: ADMIN_MUTATION_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
     await resetUserData({ userId: user.id, email: user.email });
-    const after = await prisma.user.findUnique({ where: { id: user.id } });
+    const after = await prisma.user.findUnique({ where: { id: user.id }, select: ADMIN_MUTATION_USER_SELECT });
 
     await writeAudit({
       actor,
@@ -861,14 +1003,14 @@ router.post(
     const userId = req.params.id;
     const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_MUTATION_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
     try {
-      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.user.delete({ where: { id: user.id }, select: { id: true } });
     } catch (error) {
       if (!isForeignKeyConstraintError(error)) {
         throw error;
@@ -901,14 +1043,14 @@ router.post(
     }
     const actor = (req as any).adminUser as string;
 
-    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: ADMIN_MUTATION_USER_SELECT });
     if (!user) {
       return res.status(404).json({ error: "not_found" });
     }
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
     try {
-      await prisma.user.delete({ where: { id: user.id } });
+      await prisma.user.delete({ where: { id: user.id }, select: { id: true } });
     } catch (error) {
       if (!isForeignKeyConstraintError(error)) {
         throw error;
