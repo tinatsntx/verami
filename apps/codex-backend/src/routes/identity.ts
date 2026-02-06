@@ -28,6 +28,30 @@ const normalizePhoneNumber = (value: string): string | null => {
   return trimmed.startsWith('+') ? trimmed : `+${trimmed}`;
 };
 
+const parseBooleanEnv = (value: string | undefined): boolean | null => {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(normalized)) {
+    return true;
+  }
+  if (['0', 'false', 'no', 'off'].includes(normalized)) {
+    return false;
+  }
+  return null;
+};
+
+const isSelfieAutoReviewEnabled = (): boolean => {
+  const explicit = parseBooleanEnv(process.env.AUTO_VERIFY_SELFIES);
+  if (explicit !== null) {
+    return explicit;
+  }
+  return env.NODE_ENV === 'production';
+};
+
+const SELFIE_AUTO_REVIEW_ENABLED = isSelfieAutoReviewEnabled();
+
 const pickPrimaryFrontendUrl = (): string => {
   const candidates = env.FRONTEND_URL.split(',')
     .map((part) => part.trim())
@@ -262,7 +286,7 @@ router.post('/selfie/upload', (req, res) => {
         })
       ]);
 
-      if (process.env.AUTO_VERIFY_SELFIES === '1') {
+      if (SELFIE_AUTO_REVIEW_ENABLED) {
         enqueueSelfieAutoReview({
           userId: session.userId,
           token

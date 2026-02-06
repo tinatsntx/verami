@@ -50,6 +50,31 @@ function parseOrigins(raw: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+function parseBooleanEnv(value: string | undefined): boolean | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) {
+    return true;
+  }
+  if (["0", "false", "no", "off"].includes(normalized)) {
+    return false;
+  }
+  return null;
+}
+
+function isSelfieAutoReviewEnabled(): boolean {
+  const explicit = parseBooleanEnv(process.env.AUTO_VERIFY_SELFIES);
+  if (explicit !== null) {
+    return explicit;
+  }
+  // Keep local/dev deterministic unless explicitly enabled, but default to on in production.
+  return process.env.NODE_ENV === "production";
+}
+
+const SELFIE_AUTO_REVIEW_ENABLED = isSelfieAutoReviewEnabled();
+
 function pickSelfieCaptureBase(req: Request): string {
   const origin = req.get("origin")?.trim();
   const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
@@ -385,7 +410,7 @@ publicRouter.post(
     }
     console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
 
-    if (process.env.AUTO_VERIFY_SELFIES === "1") {
+    if (SELFIE_AUTO_REVIEW_ENABLED) {
       enqueueSelfieAutoReview({
         userId: session.userId,
         selfieKey: storagePath,
