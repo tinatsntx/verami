@@ -23,11 +23,24 @@ function getPayloadValue(payload: RcfaResponsePayload, key: string): unknown {
   return (payload as Record<string, unknown>)[key];
 }
 
+function normalizeLikertLabel(value: string): number | null {
+  const label = value.trim().toLowerCase().replace(/\s+/g, " ");
+  if (label === "strongly disagree") return 1;
+  if (label === "disagree") return 2;
+  if (label === "neutral" || label === "neither agree nor disagree") return 3;
+  if (label === "agree") return 4;
+  if (label === "strongly agree") return 5;
+  return null;
+}
+
 function normalizeLikertResponse(payload: RcfaResponsePayload): number | null {
   const direct = getPayloadValue(payload, "value");
   const numeric = typeof direct === "number" ? direct : Number(direct);
   if (Number.isFinite(numeric)) {
     return toLikertScore(numeric);
+  }
+  if (typeof direct === "string") {
+    return normalizeLikertLabel(direct);
   }
   return null;
 }

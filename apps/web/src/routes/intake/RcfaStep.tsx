@@ -6,11 +6,27 @@ import { WizardNavigation } from "../../components/WizardNavigation";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 
 const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
+const CHOICE_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+function getOptionValue(item: RcfaClientItem, option: string, index: number): string | number {
+  if (item.format === "forced_choice_pair") {
+    return index === 0 ? "A" : "B";
+  }
+  if (item.format === "scenario_sjt") {
+    return CHOICE_LABELS[index] ?? option;
+  }
+  if (item.format === "likert5" || item.format === "likert5_attention_check") {
+    return index + 1;
+  }
+  return option;
+}
 
 export function RcfaStep() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [currentItem, setCurrentItem] = useState<RcfaClientItem | null>(null);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
@@ -35,8 +51,9 @@ export function RcfaStep() {
         setAnswered(session.answered ?? 0);
         setTotalItems(session.totalItems ?? 44);
         setStartedAt(Date.now());
+        setStartupError(null);
       } catch {
-        setError("We could not start the RCFA step. Please try again.");
+        setStartupError("We could not start the RCFA step. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -58,23 +75,25 @@ export function RcfaStep() {
     return [];
   }, [currentItem]);
 
-  const handleSubmit = async () => {
-    if (!currentItem || !sessionId) return;
+  const handleSubmit = async (answer: string | number | null = selectedValue) => {
+    if (!currentItem || !sessionId || answer == null || answer === "" || submitting) return;
+
     const responseTimeMs = Date.now() - startedAt;
     const responsePayload: Record<string, unknown> = {};
 
-    if (selectedValue === "NA") {
+    if (answer === "NA") {
       responsePayload.notApplicable = true;
-    } else if (currentItem.format === "forced_choice_pair") {
-      responsePayload.choice = selectedValue === "A" ? "A" : "B";
+    } else if (currentItem.format === "forced_choice_pair" || currentItem.format === "scenario_sjt") {
+      responsePayload.choice = String(answer).toUpperCase();
     } else if (currentItem.format === "allocation_10") {
-      responsePayload.aPoints = Number(selectedValue ?? 0);
+      responsePayload.aPoints = Number(answer ?? 0);
     } else {
-      responsePayload.value = selectedValue;
+      responsePayload.value = answer;
     }
 
     try {
-      setLoading(true);
+      setSubmitting(true);
+      setSubmitError(null);
       const { session } = await submitRcfa(sessionId, currentItem.id, responsePayload, responseTimeMs);
       setCurrentItem(session.item);
       setCompleted(session.completed);
@@ -83,13 +102,10 @@ export function RcfaStep() {
       setTotalItems(session.totalItems ?? totalItems);
       setSelectedValue(null);
       setStartedAt(Date.now());
-      if (session.completed) {
-        setLoading(false);
-      }
     } catch {
-      setError("We could not save that response. Please try again.");
+      setSubmitError("We could not save that response. Please try again.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -104,8 +120,8 @@ export function RcfaStep() {
     return <div className="rounded-lg border border-slate-200 bg-white p-6">Loading assessment...</div>;
   }
 
-  if (error) {
-    return <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">{error}</div>;
+  if (startupError) {
+    return <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">{startupError}</div>;
   }
 
   if (completed) {
@@ -133,8 +149,8 @@ export function RcfaStep() {
     return null;
   }
 
-  const canSubmit = selectedValue !== null && selectedValue !== "";
-  const showNotApplicable = currentItem.allowNotApplicable;
+  const allocationValue = typeof selectedValue === "number" ? selectedValue : 5;
+  const showNotApplicable = currentItem.allowNotApplicable && currentItem.format !== "allocation_10";
 
   return (
     <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
@@ -150,6 +166,7 @@ export function RcfaStep() {
       </header>
 
       <div className="space-y-4">
+        {submitError && <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{submitError}</div>}
         <p className="text-base font-medium text-slate-900">{currentItem.stem}</p>
         {currentItem.format === "allocation_10" ? (
           <div className="space-y-2">
@@ -158,24 +175,33 @@ export function RcfaStep() {
               type="range"
               min={0}
               max={10}
-              value={typeof selectedValue === "number" ? selectedValue : 5}
+              value={allocationValue}
               onChange={(event) => setSelectedValue(Number(event.target.value))}
+              onMouseUp={() => void handleSubmit(allocationValue)}
+              onTouchEnd={() => void handleSubmit(allocationValue)}
+              onKeyUp={() => void handleSubmit(allocationValue)}
+              disabled={submitting}
               className="w-full"
             />
-            <div className="text-sm text-slate-700">A points: {selectedValue ?? 5}</div>
+            <div className="text-sm text-slate-700">A points: {allocationValue}</div>
+            <p className="text-xs text-slate-500">Release the slider to submit and continue.</p>
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, index) => {
-              const value = currentItem.format === "forced_choice_pair" ? (index === 0 ? "A" : "B") : option;
+              const value = getOptionValue(currentItem, option, index);
               return (
                 <button
                   type="button"
-                  key={option}
-                  onClick={() => setSelectedValue(value)}
+                  key={`${index}:${option}`}
+                  onClick={() => {
+                    setSelectedValue(value);
+                    void handleSubmit(value);
+                  }}
+                  disabled={submitting}
                   className={`rounded-md border px-3 py-2 text-left text-sm shadow-sm ${
                     selectedValue === value ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-200"
-                  }`}
+                  } ${submitting ? "cursor-not-allowed opacity-60" : ""}`}
                 >
                   {option}
                 </button>
@@ -187,7 +213,11 @@ export function RcfaStep() {
         {showNotApplicable && (
           <button
             type="button"
-            onClick={() => setSelectedValue("NA")}
+            onClick={() => {
+              setSelectedValue("NA");
+              void handleSubmit("NA");
+            }}
+            disabled={submitting}
             className={`text-sm font-medium ${selectedValue === "NA" ? "text-brand-600" : "text-slate-500"}`}
           >
             Not applicable
@@ -198,11 +228,9 @@ export function RcfaStep() {
       <WizardNavigation
         onBack={() => navigate("/intake/review")}
         backLabel="Back to Review"
-        onNext={() => void handleSubmit()}
-        nextLabel="Next"
         onSave={handleSkip}
         saveLabel="Skip for now"
-        disableNext={!canSubmit || loading}
+        disableBack={submitting}
       />
     </section>
   );

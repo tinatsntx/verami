@@ -23,4 +23,14 @@ describe("rcfa scoring", () => {
     expect(score).toBeGreaterThan(2.9);
     expect(score).toBeLessThan(3.1);
   });
+
+  it("accepts common likert labels from legacy clients", () => {
+    const result = scoreResponses(scoringKey, [
+      { itemId: "Q001", payload: { value: "Strongly agree" } },
+      { itemId: "Q002", payload: { value: "Neither agree nor disagree" } },
+    ]);
+    const score = result.constructScores.ES.score;
+    expect(score).toBeGreaterThan(3.9);
+    expect(score).toBeLessThan(4.1);
+  });
 });
