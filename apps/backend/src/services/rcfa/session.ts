@@ -205,7 +205,7 @@ function makeMemorySessionId(userId: string, form: RcfaFormName): string {
     .slice(2, 8)}`;
 }
 
-function useStatusFromInterpretability(
+function mapUseStatusFromInterpretability(
   interpretability: RcfaValidityReport["interpretability"],
 ): MemoryResult["useStatus"] {
   if (interpretability === "NOT_INTERPRETABLE") return "DO_NOT_USE_FOR_MATCHING";
@@ -333,7 +333,7 @@ async function submitRcfaResponseInMemory(
     const scoring = scoreResponses(scoringKey, responseList);
     const validity = evaluateValidity(scoringKey, responseList, medianResponseTimeMs);
     const profileSummary = buildProfileSummary(scoringKey, scoring.constructScores, validity);
-    const useStatus = useStatusFromInterpretability(validity.interpretability);
+    const useStatus = mapUseStatusFromInterpretability(validity.interpretability);
 
     session.status = "COMPLETED";
     session.completedAt = new Date();
