@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -15,7 +15,7 @@ import {
   readErrorEnvelope,
   resolveRequestId,
 } from "../../api/errorEnvelope";
-import { writeLaunchGateState } from "../../lib/launchGateStorage";
+import { isLaunchGateFresh, readLaunchGateState, writeLaunchGateState } from "../../lib/launchGateStorage";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
 import { WaitlistForm } from "./WaitlistForm";
@@ -67,12 +67,42 @@ export function LaunchGatePage() {
   const [inviteToken, setInviteToken] = useState(() => inviteParam ?? readInviteToken() ?? "");
   const [inviteState, setInviteState] = useState<InviteState>("idle");
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const bootstrapGeoAttemptedRef = useRef(false);
+  const resumeAfterLoginHandledRef = useRef(false);
   const variant = useMemo(() => getLaunchGateVariant(src), [src]);
   const gateHintMessage = useMemo(() => getGateHintMessage(gateHint), [gateHint]);
   const nextPath = useMemo(
     () => buildLaunchGateNextPath({ src, callbackUrl }),
     [src, callbackUrl],
   );
+  const bootstrapGeoPayload = useMemo<GeoPayload | null>(() => {
+    const rawZip = params.get("zip")?.trim() ?? "";
+    if (/^[0-9]{5}$/.test(rawZip)) {
+      return { zip: rawZip };
+    }
+
+    const rawLat = params.get("lat");
+    const rawLng = params.get("lng");
+    if (!rawLat || !rawLng) {
+      return null;
+    }
+    const lat = Number.parseFloat(rawLat);
+    const lng = Number.parseFloat(rawLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return null;
+    }
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return null;
+    }
+    const rawAccuracy = params.get("accuracyMeters");
+    const accuracyMeters = rawAccuracy ? Number.parseFloat(rawAccuracy) : null;
+    return {
+      lat,
+      lng,
+      accuracyMeters: Number.isFinite(accuracyMeters) ? accuracyMeters : null,
+      zip: null,
+    };
+  }, [params]);
   const regionName = launchStatus?.name ?? "Dallas-Fort Worth";
   const inviteRequired = launchStatus?.inviteRequired ?? false;
   const isWaitlistOnly = launchStatus?.mode === "WAITLIST_ONLY";
@@ -287,6 +317,51 @@ export function LaunchGatePage() {
     },
     [handleDecision, inviteState, inviteToken],
   );
+
+  useEffect(() => {
+    if (!bootstrapGeoPayload) {
+      return;
+    }
+    if (bootstrapGeoAttemptedRef.current) {
+      return;
+    }
+    if (gateState !== "idle") {
+      return;
+    }
+    bootstrapGeoAttemptedRef.current = true;
+    setInfo("Using your previous location confirmation...");
+    void runGeoCheck(bootstrapGeoPayload);
+  }, [bootstrapGeoPayload, gateState, runGeoCheck]);
+
+  useEffect(() => {
+    const userId = session?.user?.id ?? null;
+    if (!userId) {
+      return;
+    }
+    if (resumeAfterLoginHandledRef.current) {
+      return;
+    }
+    const stored = readLaunchGateState();
+    if (!stored || !isLaunchGateFresh(stored) || !stored.allowed) {
+      return;
+    }
+    if (stored.userId && stored.userId !== userId) {
+      return;
+    }
+    if (stored.inviteRequired && !readInviteToken()) {
+      return;
+    }
+
+    resumeAfterLoginHandledRef.current = true;
+    if (!stored.userId) {
+      writeLaunchGateState({
+        ...stored,
+        userId,
+        checkedAt: Date.now(),
+      });
+    }
+    proceedToNextStep();
+  }, [proceedToNextStep, session?.user?.id]);
 
   const requestLocation = useCallback(() => {
     setError(null);

@@ -164,6 +164,33 @@
     setMessage(waitlistMessage, reason || "", false);
   }
 
+  function buildLaunchGateUrl(gateParam) {
+    const params = new URLSearchParams({
+      src: "landing",
+      gate: gateParam
+    });
+
+    if (inviteValid && inviteToken) {
+      params.set("invite", inviteToken);
+    }
+
+    if (typeof lastGeo.zip === "string" && /^[0-9]{5}$/.test(lastGeo.zip)) {
+      params.set("zip", lastGeo.zip);
+    } else {
+      if (typeof lastGeo.lat === "number" && Number.isFinite(lastGeo.lat)) {
+        params.set("lat", String(Number(lastGeo.lat.toFixed(6))));
+      }
+      if (typeof lastGeo.lng === "number" && Number.isFinite(lastGeo.lng)) {
+        params.set("lng", String(Number(lastGeo.lng.toFixed(6))));
+      }
+      if (typeof lastGeo.accuracyMeters === "number" && Number.isFinite(lastGeo.accuracyMeters)) {
+        params.set("accuracyMeters", String(Math.round(lastGeo.accuracyMeters)));
+      }
+    }
+
+    return `${INTAKE_APP_URL}/launch-gate?${params.toString()}`;
+  }
+
   async function runGeoCheck(payload, sourceLabel) {
     lastGeo = {
       lat: null,
@@ -211,8 +238,7 @@
         return;
       }
       const gateParam = sourceLabel === "zip" ? "zip_in_pilot" : "in_pilot";
-      const inviteParam = inviteValid && inviteToken ? `&invite=${encodeURIComponent(inviteToken)}` : "";
-      window.location.assign(`${INTAKE_APP_URL}/launch-gate?src=landing&gate=${gateParam}${inviteParam}`);
+      window.location.assign(buildLaunchGateUrl(gateParam));
       return;
     }
 
@@ -267,8 +293,10 @@
     inviteToken = trimmed;
     setInviteMessage("Invite verified. You can continue.", false);
     if (lastDecision && lastDecision.allowed && lastDecision.mode === "IN_PILOT") {
-      const inviteParam = `&invite=${encodeURIComponent(inviteToken)}`;
-      window.location.assign(`${INTAKE_APP_URL}/launch-gate?src=landing&gate=in_pilot${inviteParam}`);
+      const gateParam = typeof lastGeo.zip === "string" && /^[0-9]{5}$/.test(lastGeo.zip)
+        ? "zip_in_pilot"
+        : "in_pilot";
+      window.location.assign(buildLaunchGateUrl(gateParam));
     }
   }
 
