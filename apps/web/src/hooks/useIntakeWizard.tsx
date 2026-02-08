@@ -17,6 +17,7 @@ import {
 } from "../schemas/intake";
 import { fetchIntakeDraft, saveIntakeDraft as saveIntakeDraftRecord, submitIntakeDraftLegacy } from "../api/intakeDraft";
 import { setLocalIntakeProgress } from "../api/intakeStatus";
+import { writeLocalIntakeDraft } from "../api/intakeStorage";
 import { HttpError } from "../api/http";
 import {
   isRetryableError,
@@ -144,7 +145,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
 
     try {
       const parsed = intakeDraftSchema.parse(intake.payload);
-      setDraft(mergeWithDefaults(parsed));
+      setDraft((prev) => mergeDraftForHydration(mergeWithDefaults(parsed), prev));
       lastSyncedIntakeRef.current = syncKey;
     } catch (error) {
       console.warn("Failed to parse intake payload from session", error);
@@ -181,7 +182,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }
       try {
         const parsed = intakeDraftSchema.parse(saved);
-        setDraft(mergeWithDefaults(parsed));
+        setDraft((prev) => mergeDraftForHydration(mergeWithDefaults(parsed), prev));
         lastLocalPrefillRef.current = key;
       } catch (error) {
         console.warn("Failed to parse stored intake draft", error);
@@ -201,13 +202,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
 
     }
 
-    setDraft((prev) => ({
-      ...prev,
-      [section]: {
-        ...prev[section],
-        ...updates,
-      },
-    }));
+    setDraft((prev) => {
+      const next = {
+        ...prev,
+        [section]: {
+          ...prev[section],
+          ...updates,
+        },
+      };
+      writeLocalIntakeDraft(next, authUserId, authEmail ?? next.account.email ?? accountEmail ?? null);
+      return next;
+    });
 
     clearIssues([section]);
   };
@@ -273,7 +278,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       if (saved) {
         try {
           const parsed = intakeDraftSchema.parse(saved);
-          setDraft(mergeWithDefaults(parsed));
+          setDraft((prev) => mergeDraftForHydration(mergeWithDefaults(parsed), prev));
         } catch (error) {
           console.warn("Failed to parse intake draft", error);
         }
@@ -590,6 +595,54 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     });
     return base;
   }
+}
+
+export function mergeDraftForHydration(incoming: IntakeDraft, existing: IntakeDraft): IntakeDraft {
+  return mergeHydrationValue(incoming, existing) as IntakeDraft;
+}
+
+function mergeHydrationValue(incoming: unknown, existing: unknown): unknown {
+  if (Array.isArray(incoming)) {
+    if (incoming.length > 0) {
+      return incoming;
+    }
+    return Array.isArray(existing) ? existing : incoming;
+  }
+
+  if (incoming && typeof incoming === "object") {
+    const incomingRecord = incoming as Record<string, unknown>;
+    const existingRecord =
+      existing && typeof existing === "object" && !Array.isArray(existing)
+        ? (existing as Record<string, unknown>)
+        : {};
+    const merged: Record<string, unknown> = {};
+    const keys = new Set([...Object.keys(existingRecord), ...Object.keys(incomingRecord)]);
+    keys.forEach((key) => {
+      merged[key] = mergeHydrationValue(incomingRecord[key], existingRecord[key]);
+    });
+    return merged;
+  }
+
+  if (typeof incoming === "string") {
+    return incoming.trim().length > 0 ? incoming : typeof existing === "string" ? existing : incoming;
+  }
+
+  if (typeof incoming === "number") {
+    if (Number.isFinite(incoming)) {
+      return incoming;
+    }
+    return typeof existing === "number" && Number.isFinite(existing) ? existing : incoming;
+  }
+
+  if (typeof incoming === "boolean") {
+    return incoming;
+  }
+
+  if (incoming === null || incoming === undefined) {
+    return existing ?? incoming;
+  }
+
+  return incoming;
 }
 
 function normalizeIssue(issue: ZodIssue): IssueLike {
