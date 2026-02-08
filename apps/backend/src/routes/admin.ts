@@ -758,10 +758,17 @@ router.get("/selfies/recent", async (req, res) => {
 
 router.get("/selfies/:userId", async (req, res) => {
   const userId = req.params.userId;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { selfieUrl: true },
-  });
+  let user: { selfieUrl: string | null } | null = null;
+  try {
+    user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { selfieUrl: true },
+    });
+  } catch (error) {
+    if (!isMissingColumnError(error, "selfie_url") && !isMissingColumnError(error, "selfieUrl")) {
+      throw error;
+    }
+  }
   const selfieKeys: string[] = [];
   if (user?.selfieUrl) {
     selfieKeys.push(user.selfieUrl);

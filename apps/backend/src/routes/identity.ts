@@ -427,28 +427,62 @@ router.get("/status", asyncHandler(async (req, res) => {
   if (!userId) {
     throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
   }
-  let user: any = null;
+  let user: {
+    phoneVerified: boolean | null;
+    phoneVerifiedAt: Date | null;
+    selfieStatus?: string | null;
+    selfieReviewReason?: string | null;
+  } | null = null;
   try {
-    user = await prisma.user.findUnique({ where: { id: userId } });
-  } catch (error: any) {
-    if (error?.code === "P2022") {
-      user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          phoneVerified: true,
-          phoneVerifiedAt: true,
-        },
-      });
+    user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        phoneVerified: true,
+        phoneVerifiedAt: true,
+        selfieStatus: true,
+        selfieReviewReason: true,
+      },
+    });
+  } catch (error: unknown) {
+    if ((error as { code?: string })?.code === "P2022") {
+      try {
+        user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            phoneVerified: true,
+            phoneVerifiedAt: true,
+            selfieStatus: true,
+          },
+        });
+      } catch (fallbackError: unknown) {
+        if ((fallbackError as { code?: string })?.code !== "P2022") {
+          throw fallbackError;
+        }
+      }
     } else {
       throw error;
     }
   }
   if (!user) {
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          phoneVerified: true,
+          phoneVerifiedAt: true,
+        },
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code !== "P2022") {
+        throw error;
+      }
+    }
+  }
+  if (!user) {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
-  let selfieStatus = (user as any).selfieStatus ?? null;
-  const selfieReviewReason = (user as any).selfieReviewReason ?? null;
+  let selfieStatus = user.selfieStatus ?? null;
+  const selfieReviewReason = user.selfieReviewReason ?? null;
   if (!selfieStatus || selfieStatus === "none" || selfieStatus === "NONE") {
     try {
       const latestSession = await prisma.selfieVerificationSession.findFirst({

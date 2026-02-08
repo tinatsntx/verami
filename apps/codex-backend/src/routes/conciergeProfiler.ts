@@ -630,6 +630,30 @@ conciergeProfilerRouter.post('/turn', async (req, res) => {
     res.json(responsePayload);
   } catch (error) {
     console.error('[concierge-profiler] turn error', error);
+    if (res.headersSent) {
+      return;
+    }
+    const sessionId =
+      typeof (req.body as { sessionId?: unknown } | undefined)?.sessionId === 'string'
+        ? ((req.body as { sessionId: string }).sessionId || '').trim()
+        : '';
+    if (sessionId.length) {
+      res.json({
+        message:
+          'Concierge calibration is temporarily unavailable. You can continue and submit your intake now.',
+        question: null,
+        slate: null,
+        stateToken: null,
+        meta: {
+          confidence: 0,
+          askedQuestions: 0,
+          flowClosed: true,
+          stopReason: 'fallback_unavailable',
+          degraded: true
+        }
+      });
+      return;
+    }
     res.status(500).json({ error: 'turn_failed' });
   }
 });

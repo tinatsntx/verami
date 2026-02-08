@@ -163,25 +163,82 @@ router.post('/phone/check', authenticate, requireAuth, async (req, res) => {
 
 router.get('/status', authenticate, requireAuth, async (req, res) => {
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: req.user!.id },
-      select: {
-        phoneVerifiedAt: true,
-        selfieStatus: true,
-        selfieReviewReason: true
+    const userId = req.user!.id;
+    let user: {
+      phoneVerifiedAt: Date | null;
+      selfieStatus?: string | null;
+      selfieReviewReason?: string | null;
+    } | null = null;
+
+    try {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          phoneVerifiedAt: true,
+          selfieStatus: true,
+          selfieReviewReason: true
+        }
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: string })?.code === 'P2022') {
+        try {
+          user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              phoneVerifiedAt: true,
+              selfieStatus: true
+            }
+          });
+        } catch (fallbackError: unknown) {
+          if ((fallbackError as { code?: string })?.code !== 'P2022') {
+            throw fallbackError;
+          }
+        }
+      } else {
+        throw error;
       }
-    });
+    }
+
+    if (!user) {
+      user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { phoneVerifiedAt: true }
+      });
+    }
 
     if (!user) {
       res.status(404).json({ ok: false, error: 'user_not_found' });
       return;
     }
 
+    let selfieStatus = typeof user.selfieStatus === 'string' ? user.selfieStatus : 'NONE';
+    if (!selfieStatus || selfieStatus.toUpperCase() === 'NONE') {
+      try {
+        const latestSession = await prisma.selfieVerificationSession.findFirst({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+          select: { status: true, completedAt: true, expiresAt: true },
+        });
+        if (latestSession) {
+          if (latestSession.status === 'COMPLETED') {
+            selfieStatus = 'PENDING';
+          } else if (latestSession.status === 'ACTIVE' && latestSession.expiresAt > new Date()) {
+            selfieStatus = 'UPLOADING';
+          }
+        }
+      } catch (sessionError: unknown) {
+        const code = (sessionError as { code?: string })?.code;
+        if (code !== 'P2021' && code !== 'P2022') {
+          logger.warn('Identity selfie session lookup failed', { error: sessionError });
+        }
+      }
+    }
+
     res.json({
       phoneVerified: Boolean(user.phoneVerifiedAt),
       phoneVerifiedAt: user.phoneVerifiedAt,
-      selfieStatus: user.selfieStatus.toLowerCase(),
-      selfieReviewReason: user.selfieReviewReason
+      selfieStatus: String(selfieStatus ?? 'NONE').toLowerCase(),
+      selfieReviewReason: user.selfieReviewReason ?? null
     });
   } catch (error) {
     logger.error('Identity status lookup failed', { error });
