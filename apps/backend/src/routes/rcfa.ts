@@ -1,6 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { Router } from "express";
 
-import { asyncHandler } from "../middleware/errors";
+import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateQuery } from "../middleware/validate";
 import { rcfaCompatibilitySchema, rcfaStartSchema, rcfaSubmitSchema } from "../schemas/rcfa";
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
@@ -9,6 +10,28 @@ import { prisma } from "../db/prisma";
 import type { RcfaResponsePayload } from "../services/rcfa/types";
 
 export const router = Router();
+
+function isRcfaStorageError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2021") {
+      const table = String(error.meta?.table ?? "").toLowerCase();
+      return !table || table.includes("rcfa");
+    }
+    if (error.code === "P2022") {
+      const column = String(error.meta?.column ?? "").toLowerCase();
+      return !column || column.includes("rcfa");
+    }
+  }
+  return false;
+}
+
+function isRcfaConfigError(error: unknown): boolean {
+  const message =
+    typeof (error as { message?: unknown })?.message === "string"
+      ? ((error as { message?: string }).message as string)
+      : "";
+  return message.includes("[rcfa]");
+}
 
 router.post(
   "/start",
@@ -20,8 +43,18 @@ router.post(
       return;
     }
     const { form, language } = req.body as { form?: "QUICK" | "FULL"; language?: string };
-    const session = await startRcfaSession(userId, form ?? "QUICK", language ?? "en");
-    res.json({ ok: true, session });
+    try {
+      const session = await startRcfaSession(userId, form ?? "QUICK", language ?? "en");
+      res.json({ ok: true, session });
+    } catch (error) {
+      if (isRcfaConfigError(error)) {
+        throw new AppError(503, "RCFA_UNAVAILABLE", "RCFA is temporarily unavailable. Please try again shortly.", {
+          reason: "rcfa_config_missing",
+          retryable: true,
+        });
+      }
+      throw error;
+    }
   }),
 );
 
@@ -83,11 +116,19 @@ router.get(
       res.status(401).json({ ok: false, error: "unauthorized" });
       return;
     }
-    const latest = await prisma.rcfaAssessmentResult.findFirst({
-      where: { userId },
-      orderBy: { completedAt: "desc" },
-    });
-    res.json({ ok: true, profile: latest?.profileSummary ?? null, validity: latest?.validityReport ?? null });
+    try {
+      const latest = await prisma.rcfaAssessmentResult.findFirst({
+        where: { userId },
+        orderBy: { completedAt: "desc" },
+      });
+      res.json({ ok: true, profile: latest?.profileSummary ?? null, validity: latest?.validityReport ?? null });
+    } catch (error) {
+      if (isRcfaStorageError(error)) {
+        res.json({ ok: true, profile: null, validity: null });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -101,25 +142,36 @@ router.get(
       return;
     }
     const { otherUserId } = req.query as { otherUserId: string };
-    const [resultA, resultB] = await Promise.all([
-      prisma.rcfaAssessmentResult.findFirst({ where: { userId }, orderBy: { completedAt: "desc" } }),
-      prisma.rcfaAssessmentResult.findFirst({ where: { userId: otherUserId }, orderBy: { completedAt: "desc" } }),
-    ]);
-    if (!resultA || !resultB) {
-      res.json({ ok: true, compatibility: null });
-      return;
+    try {
+      const [resultA, resultB] = await Promise.all([
+        prisma.rcfaAssessmentResult.findFirst({ where: { userId }, orderBy: { completedAt: "desc" } }),
+        prisma.rcfaAssessmentResult.findFirst({ where: { userId: otherUserId }, orderBy: { completedAt: "desc" } }),
+      ]);
+      if (!resultA || !resultB) {
+        res.json({ ok: true, compatibility: null });
+        return;
+      }
+      const compatibility = buildCompatibilityVector(
+        {
+          userId,
+          constructScores: resultA.constructScores as Record<string, any>,
+          preferenceProfile: (resultA.preferenceProfile ?? {}) as Record<string, string | null>,
+          validity: resultA.validityReport as any,
+        },
+        {
+          userId: otherUserId,
+          constructScores: resultB.constructScores as Record<string, any>,
+          preferenceProfile: (resultB.preferenceProfile ?? {}) as Record<string, string | null>,
+          validity: resultB.validityReport as any,
+        },
+      );
+      res.json({ ok: true, compatibility });
+    } catch (error) {
+      if (isRcfaStorageError(error)) {
+        res.json({ ok: true, compatibility: null });
+        return;
+      }
+      throw error;
     }
-    const compatibility = buildCompatibilityVector({
-      userId,
-      constructScores: resultA.constructScores as Record<string, any>,
-      preferenceProfile: (resultA.preferenceProfile ?? {}) as Record<string, string | null>,
-      validity: resultA.validityReport as any,
-    }, {
-      userId: otherUserId,
-      constructScores: resultB.constructScores as Record<string, any>,
-      preferenceProfile: (resultB.preferenceProfile ?? {}) as Record<string, string | null>,
-      validity: resultB.validityReport as any,
-    });
-    res.json({ ok: true, compatibility });
   }),
 );

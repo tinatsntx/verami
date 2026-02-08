@@ -1,4 +1,4 @@
-import type { RcfaForm } from "@prisma/client";
+import { Prisma, type RcfaForm } from "@prisma/client";
 import { prisma } from "../../db/prisma";
 import { loadParticipantView, loadScoringKey } from "./config";
 import type {
@@ -13,6 +13,7 @@ import { scoreResponses } from "./scoring";
 import { evaluateValidity } from "./validity";
 
 const MIN_INCONSISTENCY_GAP = 10;
+const MEMORY_SESSION_PREFIX = "mem_rcfa_";
 
 type RcfaClientItem = {
   id: string;
@@ -38,6 +39,44 @@ type RcfaSessionResponse = {
   profileSummary?: RcfaProfileSummary;
   validity?: RcfaValidityReport;
 };
+
+type MemoryResponse = {
+  itemId: string;
+  payload: RcfaResponsePayload;
+  responseTimeMs: number | null;
+};
+
+type MemorySession = {
+  id: string;
+  userId: string;
+  form: RcfaFormName;
+  status: "IN_PROGRESS" | "COMPLETED";
+  language: string;
+  seed: number;
+  totalItems: number;
+  responses: MemoryResponse[];
+  startedAt: Date;
+  completedAt: Date | null;
+};
+
+type MemoryResult = {
+  userId: string;
+  sessionId: string;
+  form: RcfaFormName;
+  completedAt: Date;
+  interpretability: RcfaValidityReport["interpretability"];
+  useStatus: "ELIGIBLE" | "CAUTION" | "DO_NOT_USE_FOR_MATCHING";
+  dataQualityScore: number;
+  constructScores: Record<string, { score: number; count: number; uncertainty: number }>;
+  preferenceProfile: Record<string, string | null>;
+  validityReport: RcfaValidityReport;
+  profileSummary: RcfaProfileSummary;
+};
+
+const memorySessionsById = new Map<string, MemorySession>();
+const memoryInProgressByUserForm = new Map<string, string>();
+const memoryResultsByUser = new Map<string, MemoryResult>();
+const memoryResultsBySession = new Map<string, MemoryResult>();
 
 function toClientItem(item: RcfaParticipantItem, optionSets: Record<string, unknown>): RcfaClientItem {
   const options = Array.isArray(item.options)
@@ -137,32 +176,87 @@ function calcMedian(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
-export async function startRcfaSession(
+function isRcfaStorageError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2021") {
+      const table = String(error.meta?.table ?? "").toLowerCase();
+      return !table || table.includes("rcfa");
+    }
+    if (error.code === "P2022") {
+      const column = String(error.meta?.column ?? "").toLowerCase();
+      return !column || column.includes("rcfa");
+    }
+    return false;
+  }
+  if (error instanceof Prisma.PrismaClientUnknownRequestError) {
+    const message = String(error.message ?? "").toLowerCase();
+    return message.includes("rcfa") || message.includes("relation") || message.includes("column");
+  }
+  return false;
+}
+
+function inProgressKey(userId: string, form: RcfaFormName): string {
+  return `${userId}:${form}`;
+}
+
+function makeMemorySessionId(userId: string, form: RcfaFormName): string {
+  return `${MEMORY_SESSION_PREFIX}${form.toLowerCase()}_${userId}_${Date.now()}_${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+}
+
+function useStatusFromInterpretability(
+  interpretability: RcfaValidityReport["interpretability"],
+): MemoryResult["useStatus"] {
+  if (interpretability === "NOT_INTERPRETABLE") return "DO_NOT_USE_FOR_MATCHING";
+  if (interpretability === "CAUTION") return "CAUTION";
+  return "ELIGIBLE";
+}
+
+async function tryUpdateUserRcfaStatus(userId: string, status: "COMPLETED" | "SKIPPED") {
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        rcfaStatus: status,
+        rcfaUpdatedAt: new Date(),
+      },
+    });
+  } catch (error) {
+    if (!isRcfaStorageError(error)) {
+      throw error;
+    }
+  }
+}
+
+function startRcfaSessionInMemory(
   userId: string,
   form: RcfaFormName,
   language = "en",
-): Promise<RcfaSessionResponse> {
+): RcfaSessionResponse {
   const participantView = loadParticipantView();
+  const key = inProgressKey(userId, form);
+  let session = memoryInProgressByUserForm.get(key)
+    ? memorySessionsById.get(memoryInProgressByUserForm.get(key) as string) ?? null
+    : null;
 
-  let session = await prisma.rcfaAssessmentSession.findFirst({
-    where: { userId, status: "IN_PROGRESS", form: form as RcfaForm },
-    include: { responses: true },
-  });
-
-  if (!session) {
+  if (!session || session.status !== "IN_PROGRESS") {
     const seed = hashSeed(`${userId}:${form}:${Date.now()}`);
     const order = buildItemOrder(form, seed);
-    session = await prisma.rcfaAssessmentSession.create({
-      data: {
-        userId,
-        form: form as RcfaForm,
-        status: "IN_PROGRESS",
-        language,
-        seed,
-        totalItems: order.length,
-      },
-      include: { responses: true },
-    });
+    session = {
+      id: makeMemorySessionId(userId, form),
+      userId,
+      form,
+      status: "IN_PROGRESS",
+      language,
+      seed,
+      totalItems: order.length,
+      responses: [],
+      startedAt: new Date(),
+      completedAt: null,
+    };
+    memorySessionsById.set(session.id, session);
+    memoryInProgressByUserForm.set(key, session.id);
   }
 
   const order = buildItemOrder(form, session.seed);
@@ -182,7 +276,7 @@ export async function startRcfaSession(
   };
 }
 
-export async function submitRcfaResponse(
+async function submitRcfaResponseInMemory(
   sessionId: string,
   itemId: string,
   payload: RcfaResponsePayload,
@@ -190,117 +284,85 @@ export async function submitRcfaResponse(
 ): Promise<RcfaSessionResponse> {
   const participantView = loadParticipantView();
   const scoringKey = loadScoringKey();
-  const session = await prisma.rcfaAssessmentSession.findUnique({
-    where: { id: sessionId },
-    include: { responses: true, result: true },
-  });
+  const session = memorySessionsById.get(sessionId);
   if (!session) {
     throw new Error("RCFA session not found");
   }
+  if (session.status === "COMPLETED") {
+    const result = memoryResultsBySession.get(sessionId) ?? null;
+    return {
+      sessionId: session.id,
+      form: session.form,
+      status: "COMPLETED",
+      item: null,
+      totalItems: session.totalItems,
+      answered: session.responses.length,
+      recheckSuggested: Boolean(
+        result?.validityReport.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
+      ),
+      completed: true,
+      profileSummary: result?.profileSummary,
+      validity: result?.validityReport,
+    };
+  }
 
-  const order = buildItemOrder(session.form as RcfaFormName, session.seed);
+  const order = buildItemOrder(session.form, session.seed);
   if (!order.includes(itemId)) {
     throw new Error("Item is not part of this session");
   }
 
   if (!session.responses.find((response) => response.itemId === itemId)) {
-    await prisma.rcfaAssessmentResponse.create({
-      data: {
-        sessionId: session.id,
-        itemId,
-        responsePayload: payload as object,
-        responseTimeMs: responseTimeMs ?? null,
-      },
+    session.responses.push({
+      itemId,
+      payload,
+      responseTimeMs: responseTimeMs ?? null,
     });
   }
 
-  const updated = await prisma.rcfaAssessmentSession.findUnique({
-    where: { id: sessionId },
-    include: { responses: true, result: true },
-  });
-  if (!updated) {
-    throw new Error("RCFA session not found after update");
-  }
-
-  const answeredIds = new Set(updated.responses.map((response) => response.itemId));
+  const answeredIds = new Set(session.responses.map((response) => response.itemId));
   const nextId = order.find((id) => !answeredIds.has(id)) ?? null;
 
   if (!nextId) {
-    const responseList = updated.responses.map((response) => ({
+    const responseList = session.responses.map((response) => ({
       itemId: response.itemId,
-      payload: response.responsePayload as RcfaResponsePayload,
+      payload: response.payload,
       responseTimeMs: response.responseTimeMs,
     }));
-    const times = responseTimes(updated.responses);
+    const times = responseTimes(session.responses);
     const medianResponseTimeMs = calcMedian(times);
-    const totalResponseTimeMs = updated.responses.reduce((sum, response) => sum + (response.responseTimeMs ?? 0), 0);
     const scoring = scoreResponses(scoringKey, responseList);
     const validity = evaluateValidity(scoringKey, responseList, medianResponseTimeMs);
     const profileSummary = buildProfileSummary(scoringKey, scoring.constructScores, validity);
-    const useStatus =
-      validity.interpretability === "NOT_INTERPRETABLE"
-        ? "DO_NOT_USE_FOR_MATCHING"
-        : validity.interpretability === "CAUTION"
-          ? "CAUTION"
-          : "ELIGIBLE";
+    const useStatus = useStatusFromInterpretability(validity.interpretability);
 
-    await prisma.rcfaAssessmentSession.update({
-      where: { id: sessionId },
-      data: {
-        status: "COMPLETED",
-        completedAt: new Date(),
-        responseCount: updated.responses.length,
-        totalResponseTimeMs,
-        medianResponseTimeMs,
-      },
-    });
+    session.status = "COMPLETED";
+    session.completedAt = new Date();
+    memoryInProgressByUserForm.delete(inProgressKey(session.userId, session.form));
 
-    await prisma.rcfaAssessmentResult.upsert({
-      where: { sessionId },
-      update: {
-        interpretability: validity.interpretability,
-        useStatus,
-        dataQualityScore: validity.dataQualityScore,
-        normStatus: "PRE_CALIBRATION",
-        constructScores: scoring.constructScores as object,
-        preferenceProfile: scoring.preferenceProfile as object,
-        validityReport: validity as object,
-        profileSummary: profileSummary as object,
-      },
-      create: {
-        userId: updated.userId,
-        sessionId,
-        form: updated.form,
-        interpretability: validity.interpretability,
-        useStatus,
-        dataQualityScore: validity.dataQualityScore,
-        normStatus: "PRE_CALIBRATION",
-        constructScores: scoring.constructScores as object,
-        preferenceProfile: scoring.preferenceProfile as object,
-        validityReport: validity as object,
-        profileSummary: profileSummary as object,
-      },
-    });
-
-    await prisma.user.update({
-      where: { id: updated.userId },
-      data: {
-        rcfaStatus: "COMPLETED",
-        rcfaUpdatedAt: new Date(),
-      },
-    });
-
-    await prisma.rcfaCompatibilityCache.deleteMany({
-      where: { OR: [{ userAId: updated.userId }, { userBId: updated.userId }] },
-    });
+    const result: MemoryResult = {
+      userId: session.userId,
+      sessionId: session.id,
+      form: session.form,
+      completedAt: session.completedAt,
+      interpretability: validity.interpretability,
+      useStatus,
+      dataQualityScore: validity.dataQualityScore,
+      constructScores: scoring.constructScores,
+      preferenceProfile: scoring.preferenceProfile,
+      validityReport: validity,
+      profileSummary,
+    };
+    memoryResultsBySession.set(session.id, result);
+    memoryResultsByUser.set(session.userId, result);
+    await tryUpdateUserRcfaStatus(session.userId, "COMPLETED");
 
     return {
-      sessionId: updated.id,
-      form: updated.form as RcfaFormName,
+      sessionId: session.id,
+      form: session.form,
       status: "COMPLETED",
       item: null,
-      totalItems: updated.totalItems,
-      answered: updated.responses.length,
+      totalItems: session.totalItems,
+      answered: session.responses.length,
       recheckSuggested: validity.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
       completed: true,
       profileSummary,
@@ -310,35 +372,264 @@ export async function submitRcfaResponse(
 
   const nextItem = findItem(nextId);
   return {
-    sessionId: updated.id,
-    form: updated.form as RcfaFormName,
-    status: updated.status,
+    sessionId: session.id,
+    form: session.form,
+    status: session.status,
     item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
-    totalItems: updated.totalItems,
-    answered: updated.responses.length,
+    totalItems: session.totalItems,
+    answered: session.responses.length,
     recheckSuggested: false,
     completed: false,
   };
 }
 
-export async function getRcfaStatus(userId: string) {
-  const latest = await prisma.rcfaAssessmentResult.findFirst({
-    where: { userId },
-    orderBy: { completedAt: "desc" },
-  });
-  const session = await prisma.rcfaAssessmentSession.findFirst({
-    where: { userId, status: "IN_PROGRESS" },
-    orderBy: { startedAt: "desc" },
-  });
+function getRcfaStatusFromMemory(userId: string) {
+  const latest = memoryResultsByUser.get(userId) ?? null;
+  const inProgress =
+    memoryInProgressByUserForm.get(inProgressKey(userId, "QUICK")) ??
+    memoryInProgressByUserForm.get(inProgressKey(userId, "FULL")) ??
+    null;
+  const session = inProgress ? memorySessionsById.get(inProgress) ?? null : null;
   return {
     latest,
     session,
   };
 }
 
+export async function startRcfaSession(
+  userId: string,
+  form: RcfaFormName,
+  language = "en",
+): Promise<RcfaSessionResponse> {
+  const participantView = loadParticipantView();
+
+  try {
+    let session = await prisma.rcfaAssessmentSession.findFirst({
+      where: { userId, status: "IN_PROGRESS", form: form as RcfaForm },
+      include: { responses: true },
+    });
+
+    if (!session) {
+      const seed = hashSeed(`${userId}:${form}:${Date.now()}`);
+      const order = buildItemOrder(form, seed);
+      session = await prisma.rcfaAssessmentSession.create({
+        data: {
+          userId,
+          form: form as RcfaForm,
+          status: "IN_PROGRESS",
+          language,
+          seed,
+          totalItems: order.length,
+        },
+        include: { responses: true },
+      });
+    }
+
+    const order = buildItemOrder(form, session.seed);
+    const answeredIds = new Set(session.responses.map((response) => response.itemId));
+    const nextId = order.find((itemId) => !answeredIds.has(itemId)) ?? null;
+    const item = nextId ? findItem(nextId) : null;
+
+    return {
+      sessionId: session.id,
+      form,
+      status: session.status,
+      item: item ? toClientItem(item, participantView.option_sets ?? {}) : null,
+      totalItems: session.totalItems,
+      answered: session.responses.length,
+      recheckSuggested: false,
+      completed: !item,
+    };
+  } catch (error) {
+    if (!isRcfaStorageError(error)) {
+      throw error;
+    }
+    console.warn("[rcfa] persistent session storage unavailable; using in-memory fallback");
+    return startRcfaSessionInMemory(userId, form, language);
+  }
+}
+
+export async function submitRcfaResponse(
+  sessionId: string,
+  itemId: string,
+  payload: RcfaResponsePayload,
+  responseTimeMs?: number,
+): Promise<RcfaSessionResponse> {
+  if (sessionId.startsWith(MEMORY_SESSION_PREFIX)) {
+    return submitRcfaResponseInMemory(sessionId, itemId, payload, responseTimeMs);
+  }
+
+  const participantView = loadParticipantView();
+  const scoringKey = loadScoringKey();
+
+  try {
+    const session = await prisma.rcfaAssessmentSession.findUnique({
+      where: { id: sessionId },
+      include: { responses: true, result: true },
+    });
+    if (!session) {
+      throw new Error("RCFA session not found");
+    }
+
+    const order = buildItemOrder(session.form as RcfaFormName, session.seed);
+    if (!order.includes(itemId)) {
+      throw new Error("Item is not part of this session");
+    }
+
+    if (!session.responses.find((response) => response.itemId === itemId)) {
+      await prisma.rcfaAssessmentResponse.create({
+        data: {
+          sessionId: session.id,
+          itemId,
+          responsePayload: payload as object,
+          responseTimeMs: responseTimeMs ?? null,
+        },
+      });
+    }
+
+    const updated = await prisma.rcfaAssessmentSession.findUnique({
+      where: { id: sessionId },
+      include: { responses: true, result: true },
+    });
+    if (!updated) {
+      throw new Error("RCFA session not found after update");
+    }
+
+    const answeredIds = new Set(updated.responses.map((response) => response.itemId));
+    const nextId = order.find((id) => !answeredIds.has(id)) ?? null;
+
+    if (!nextId) {
+      const responseList = updated.responses.map((response) => ({
+        itemId: response.itemId,
+        payload: response.responsePayload as RcfaResponsePayload,
+        responseTimeMs: response.responseTimeMs,
+      }));
+      const times = responseTimes(updated.responses);
+      const medianResponseTimeMs = calcMedian(times);
+      const totalResponseTimeMs = updated.responses.reduce((sum, response) => sum + (response.responseTimeMs ?? 0), 0);
+      const scoring = scoreResponses(scoringKey, responseList);
+      const validity = evaluateValidity(scoringKey, responseList, medianResponseTimeMs);
+      const profileSummary = buildProfileSummary(scoringKey, scoring.constructScores, validity);
+      const useStatus =
+        validity.interpretability === "NOT_INTERPRETABLE"
+          ? "DO_NOT_USE_FOR_MATCHING"
+          : validity.interpretability === "CAUTION"
+            ? "CAUTION"
+            : "ELIGIBLE";
+
+      await prisma.rcfaAssessmentSession.update({
+        where: { id: sessionId },
+        data: {
+          status: "COMPLETED",
+          completedAt: new Date(),
+          responseCount: updated.responses.length,
+          totalResponseTimeMs,
+          medianResponseTimeMs,
+        },
+      });
+
+      await prisma.rcfaAssessmentResult.upsert({
+        where: { sessionId },
+        update: {
+          interpretability: validity.interpretability,
+          useStatus,
+          dataQualityScore: validity.dataQualityScore,
+          normStatus: "PRE_CALIBRATION",
+          constructScores: scoring.constructScores as object,
+          preferenceProfile: scoring.preferenceProfile as object,
+          validityReport: validity as object,
+          profileSummary: profileSummary as object,
+        },
+        create: {
+          userId: updated.userId,
+          sessionId,
+          form: updated.form,
+          interpretability: validity.interpretability,
+          useStatus,
+          dataQualityScore: validity.dataQualityScore,
+          normStatus: "PRE_CALIBRATION",
+          constructScores: scoring.constructScores as object,
+          preferenceProfile: scoring.preferenceProfile as object,
+          validityReport: validity as object,
+          profileSummary: profileSummary as object,
+        },
+      });
+
+      await tryUpdateUserRcfaStatus(updated.userId, "COMPLETED");
+
+      await prisma.rcfaCompatibilityCache.deleteMany({
+        where: { OR: [{ userAId: updated.userId }, { userBId: updated.userId }] },
+      });
+
+      return {
+        sessionId: updated.id,
+        form: updated.form as RcfaFormName,
+        status: "COMPLETED",
+        item: null,
+        totalItems: updated.totalItems,
+        answered: updated.responses.length,
+        recheckSuggested: validity.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
+        completed: true,
+        profileSummary,
+        validity,
+      };
+    }
+
+    const nextItem = findItem(nextId);
+    return {
+      sessionId: updated.id,
+      form: updated.form as RcfaFormName,
+      status: updated.status,
+      item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
+      totalItems: updated.totalItems,
+      answered: updated.responses.length,
+      recheckSuggested: false,
+      completed: false,
+    };
+  } catch (error) {
+    if (!isRcfaStorageError(error)) {
+      throw error;
+    }
+    console.warn("[rcfa] persistent response storage unavailable; using in-memory fallback");
+    return submitRcfaResponseInMemory(sessionId, itemId, payload, responseTimeMs);
+  }
+}
+
+export async function getRcfaStatus(userId: string) {
+  try {
+    const latest = await prisma.rcfaAssessmentResult.findFirst({
+      where: { userId },
+      orderBy: { completedAt: "desc" },
+    });
+    const session = await prisma.rcfaAssessmentSession.findFirst({
+      where: { userId, status: "IN_PROGRESS" },
+      orderBy: { startedAt: "desc" },
+    });
+    return {
+      latest,
+      session,
+    };
+  } catch (error) {
+    if (!isRcfaStorageError(error)) {
+      throw error;
+    }
+    return getRcfaStatusFromMemory(userId);
+  }
+}
+
 export async function skipRcfa(userId: string) {
-  await prisma.user.update({
-    where: { id: userId },
-    data: { rcfaStatus: "SKIPPED", rcfaUpdatedAt: new Date() },
-  });
+  try {
+    await tryUpdateUserRcfaStatus(userId, "SKIPPED");
+    const toDrop = Array.from(memorySessionsById.values()).filter(
+      (session) => session.userId === userId && session.status === "IN_PROGRESS",
+    );
+    toDrop.forEach((session) => {
+      memorySessionsById.delete(session.id);
+      memoryInProgressByUserForm.delete(inProgressKey(session.userId, session.form));
+    });
+  } catch (error) {
+    if (!isRcfaStorageError(error)) {
+      throw error;
+    }
+  }
 }

@@ -1,0 +1,2031 @@
+{
+ "constructs": [
+  {
+   "id": "ES",
+   "name": "Emotional Stability",
+   "definition": "Tendency to stay steady under stress and recover from negative feelings.",
+   "interpret_high": "Often calm, resilient, and able to reset after stress.",
+   "interpret_low": "More emotionally reactive or sensitive to stress; may need more recovery time. Not a flaw—often comes with depth of feeling."
+  },
+  {
+   "id": "AG",
+   "name": "Agreeableness",
+   "definition": "Tendency to be cooperative, considerate, and respectful with others.",
+   "interpret_high": "Usually patient, warm, and motivated to find fair outcomes.",
+   "interpret_low": "More blunt, skeptical, or competitive; may value honesty and boundaries over harmony."
+  },
+  {
+   "id": "CO",
+   "name": "Conscientiousness",
+   "definition": "Tendency to be organized, reliable, and follow through on commitments.",
+   "interpret_high": "Dependable, plans ahead, and follows through consistently.",
+   "interpret_low": "More spontaneous or flexible; may dislike rigid plans and may need systems to support follow‑through."
+  },
+  {
+   "id": "EX",
+   "name": "Extraversion",
+   "definition": "Tendency toward social energy, assertiveness, and positive engagement with others.",
+   "interpret_high": "Outgoing, energized by people, and comfortable taking initiative socially.",
+   "interpret_low": "More reserved or selective socially; may prefer quieter settings or one‑on‑one connection."
+  },
+  {
+   "id": "OP",
+   "name": "Openness/Intellect",
+   "definition": "Curiosity, openness to new ideas, and enjoyment of novelty or complexity.",
+   "interpret_high": "Enjoys new experiences and big‑picture or “why/how” conversations.",
+   "interpret_low": "Prefers familiar routines and concrete topics; may value stability and practicality."
+  },
+  {
+   "id": "AA",
+   "name": "Attachment Anxiety",
+   "definition": "How much you worry about rejection or need reassurance in close relationships.",
+   "interpret_high": "May seek clarity and reassurance; can be highly attentive to relationship signals.",
+   "interpret_low": "More comfortable with uncertainty; less likely to interpret delays as rejection."
+  },
+  {
+   "id": "AV",
+   "name": "Attachment Avoidance",
+   "definition": "How much you prefer emotional distance and self‑reliance in close relationships.",
+   "interpret_high": "Values independence and space; may share feelings more slowly or prefer self‑solving.",
+   "interpret_low": "Comfortable with closeness and mutual support; more willing to lean on a partner."
+  },
+  {
+   "id": "ER",
+   "name": "Emotion Regulation & Recovery",
+   "definition": "Ability to pause, cool down, and recover after relationship stress.",
+   "interpret_high": "Can slow reactions, reframe situations, and return to baseline more quickly.",
+   "interpret_low": "More likely to react fast or stay activated longer; may benefit from structured cool‑down and repair habits."
+  },
+  {
+   "id": "CR",
+   "name": "Conflict Collaboration & Repair",
+   "definition": "Tendency to address issues respectfully, collaborate, and make repair attempts after tension.",
+   "interpret_high": "Leans toward problem‑solving, clarity, and repairing ruptures.",
+   "interpret_low": "May avoid conflict, shut down, or escalate; may need clearer scripts for repair and boundaries."
+  },
+  {
+   "id": "EM",
+   "name": "Empathic Responsiveness",
+   "definition": "Noticing another person’s feelings and responding in a supportive, attuned way.",
+   "interpret_high": "Often picks up emotional cues and offers comfort or validation.",
+   "interpret_low": "May focus more on solutions or facts than feelings; can still care deeply but show it differently."
+  },
+  {
+   "id": "TF",
+   "name": "Trust & Forgiveness",
+   "definition": "Tendency to assume good intent, accept repair, and rebuild trust over time (with boundaries).",
+   "interpret_high": "More willing to forgive after accountability and change; less likely to hold grudges.",
+   "interpret_low": "More cautious or vigilant; may need more evidence and time to rebuild trust."
+  },
+  {
+   "id": "CM",
+   "name": "Commitment Orientation",
+   "definition": "Preference for consistency, investment, and working through normal relationship challenges.",
+   "interpret_high": "Values stability and intentional growth; likely to invest and follow through.",
+   "interpret_low": "Values flexibility and keeping options open; may prefer lower‑pressure commitment pacing."
+  },
+  {
+   "id": "ACP",
+   "name": "Together–Apart Preference",
+   "definition": "Preferred balance of shared time vs personal recharge time (a neutral preference, not a diagnosis).",
+   "interpret_high": "Prefers more personal time/space to feel balanced.",
+   "interpret_low": "Prefers more shared time/togetherness to feel connected."
+  },
+  {
+   "id": "IM",
+   "name": "Impression Management",
+   "definition": "Tendency to present as unusually flawless or deny common human mistakes (data-quality indicator).",
+   "interpret_high": "May indicate overly idealized responding or strong impression management.",
+   "interpret_low": "More candid responding."
+  },
+  {
+   "id": "ATTN",
+   "name": "Attention Check",
+   "definition": "Items that confirm careful reading (data-quality indicator).",
+   "interpret_high": "Indicates attentive responding.",
+   "interpret_low": "May indicate rushing or inattention."
+  }
+ ],
+ "scoring_templates": {
+  "likert5": {
+   "labels": [
+    "Strongly disagree",
+    "Disagree",
+    "Neither agree nor disagree",
+    "Agree",
+    "Strongly agree"
+   ],
+   "coding": "1–5 in label order",
+   "reverse_rule": "If reverse=true, score = 6 - raw_score"
+  },
+  "forced_choice_pair": {
+   "response": "A or B",
+   "note": "Use Thurstonian IRT/MUPP for normative estimates; raw counts are partially ipsative."
+  },
+  "scenario_sjt": {
+   "response": "A/B/C/D",
+   "note": "Option scoring is a vector of construct points (can be negative). Calibrate with IRT if possible."
+  },
+  "allocation_10": {
+   "response": "Choose a split of 10 points between A and B",
+   "parse": "A_points from option index (0–10), B_points=10-A_points"
+  }
+ },
+ "item_map": {
+  "Q001": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q002": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q003": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q004": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q005": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q006": {
+   "format": "likert5",
+   "construct": "ES",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q007": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q008": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q009": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q010": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q011": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q012": {
+   "format": "likert5",
+   "construct": "AG",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q013": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q014": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q015": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q016": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q017": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q018": {
+   "format": "likert5",
+   "construct": "CO",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q019": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q020": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q021": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q022": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q023": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q024": {
+   "format": "likert5",
+   "construct": "EX",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q025": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q026": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q027": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q028": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q029": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q030": {
+   "format": "likert5",
+   "construct": "OP",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q031": {
+   "format": "likert5",
+   "construct": "AA",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q032": {
+   "format": "likert5",
+   "construct": "AA",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q033": {
+   "format": "likert5",
+   "construct": "AA",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q034": {
+   "format": "likert5",
+   "construct": "AA",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q035": {
+   "format": "likert5",
+   "construct": "AV",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q036": {
+   "format": "likert5",
+   "construct": "AV",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q037": {
+   "format": "likert5",
+   "construct": "AV",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q038": {
+   "format": "likert5",
+   "construct": "AV",
+   "reverse": true,
+   "weight": 1
+  },
+  "Q039": {
+   "format": "likert5",
+   "construct": "ER",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q040": {
+   "format": "likert5",
+   "construct": "ER",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q041": {
+   "format": "likert5",
+   "construct": "CR",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q042": {
+   "format": "likert5",
+   "construct": "CR",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q043": {
+   "format": "likert5",
+   "construct": "EM",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q044": {
+   "format": "likert5",
+   "construct": "TF",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q045": {
+   "format": "likert5_attention_check",
+   "construct": "ATTN",
+   "correct_response": "Agree"
+  },
+  "Q046": {
+   "format": "likert5_attention_check",
+   "construct": "ATTN",
+   "correct_response": "Strongly disagree"
+  },
+  "Q047": {
+   "format": "likert5",
+   "construct": "IM",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q048": {
+   "format": "likert5",
+   "construct": "IM",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q049": {
+   "format": "likert5",
+   "construct": "IM",
+   "reverse": false,
+   "weight": 1
+  },
+  "Q050": {
+   "format": "likert5",
+   "construct": "IM",
+   "reverse": false,
+   "weight": 1
+  },
+  "FC001": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "ER",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CR",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC002": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC003": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC004": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CR",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "ER",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC005": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "EM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC006": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "EM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC007": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC008": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AG",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC009": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AV",
+    "direction": -1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC010": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "ES",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC011": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AG",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC012": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC013": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AA",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AA",
+    "direction": -1,
+    "weight": 1
+   }
+  },
+  "FC014": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EM",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC015": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CR",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC016": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AA",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AV",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC017": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "TF",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC018": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "ES",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC019": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC020": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AV",
+    "direction": -1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AV",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC021": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC022": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EM",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC023": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CR",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "ER",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC024": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC025": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC026": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AG",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC027": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AA",
+    "direction": -1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AA",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC028": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC029": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "TF",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC030": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "EX",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC031": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AV",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "AA",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC032": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "CR",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "ER",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC033": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "ES",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC034": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "OP",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CO",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "FC035": {
+   "format": "forced_choice_pair",
+   "A": {
+    "construct": "AG",
+    "direction": 1,
+    "weight": 1
+   },
+   "B": {
+    "construct": "CM",
+    "direction": 1,
+    "weight": 1
+   }
+  },
+  "S001": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "CO": 1,
+     "ES": 1
+    },
+    "B": {
+     "AG": 1,
+     "TF": 1
+    },
+    "C": {
+     "AV": 1
+    },
+    "D": {
+     "ES": -1,
+     "AG": -2,
+     "CR": -1
+    }
+   }
+  },
+  "S002": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "EM": 2,
+     "CR": 1
+    },
+    "B": {
+     "AV": 1,
+     "ER": 1
+    },
+    "C": {
+     "EX": 1,
+     "ES": 1
+    },
+    "D": {
+     "AA": 2,
+     "ER": -1
+    }
+   }
+  },
+  "S003": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "CO": 1
+    },
+    "B": {
+     "CR": 1,
+     "AG": 1
+    },
+    "C": {
+     "ER": 2
+    },
+    "D": {
+     "AV": 1,
+     "CR": -1
+    }
+   }
+  },
+  "S004": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "EM": 2,
+     "TF": 1,
+     "AG": 1
+    },
+    "B": {
+     "EM": 1,
+     "EX": 1
+    },
+    "C": {
+     "AV": 1,
+     "EM": -1
+    },
+    "D": {
+     "OP": 1
+    }
+   }
+  },
+  "S005": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "ER": 2,
+     "CR": 1
+    },
+    "B": {
+     "ES": 2,
+     "TF": 1
+    },
+    "C": {
+     "AA": 1,
+     "TF": -1
+    },
+    "D": {
+     "AG": -2,
+     "ES": -1,
+     "CR": -1
+    }
+   }
+  },
+  "S006": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "AG": 1
+    },
+    "B": {
+     "TF": 2
+    },
+    "C": {
+     "AV": 1,
+     "TF": -1
+    },
+    "D": {
+     "AA": 1,
+     "CR": 1,
+     "ER": -1
+    }
+   }
+  },
+  "S007": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "CO": 1
+    },
+    "B": {
+     "AG": 1
+    },
+    "C": {
+     "AV": 2,
+     "CR": -1
+    },
+    "D": {
+     "AG": -2,
+     "CR": -1
+    }
+   }
+  },
+  "S008": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CO": 1,
+     "CR": 1,
+     "CM": 1
+    },
+    "B": {
+     "AG": 1,
+     "CR": -1
+    },
+    "C": {
+     "AV": 2
+    },
+    "D": {
+     "AV": 1,
+     "CR": -1
+    }
+   }
+  },
+  "S009": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "OP": 1
+    },
+    "B": {
+     "EM": 1,
+     "AG": 1
+    },
+    "C": {
+     "AG": -2,
+     "CR": -1
+    },
+    "D": {
+     "AV": 2,
+     "CR": -2
+    }
+   }
+  },
+  "S010": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "ER": 2,
+     "EM": 1
+    },
+    "B": {
+     "AG": 1,
+     "EM": 1,
+     "ER": -1
+    },
+    "C": {
+     "AV": 1
+    },
+    "D": {
+     "AV": 2,
+     "EM": -1
+    }
+   }
+  },
+  "S011": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "AG": 1
+    },
+    "B": {
+     "AV": 1,
+     "CR": -1
+    },
+    "C": {
+     "CO": 1,
+     "AG": -1,
+     "CR": -1
+    },
+    "D": {
+     "EX": 1,
+     "ES": 1
+    }
+   }
+  },
+  "S012": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "TF": 2,
+     "CO": 1
+    },
+    "B": {
+     "TF": 2
+    },
+    "C": {
+     "AA": 2,
+     "ER": -1
+    },
+    "D": {
+     "AV": 2,
+     "TF": -1
+    }
+   }
+  },
+  "S013": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "CO": 1
+    },
+    "B": {
+     "AG": 1
+    },
+    "C": {
+     "AG": -2,
+     "CR": -1
+    },
+    "D": {
+     "CO": -2,
+     "CR": -1
+    }
+   }
+  },
+  "S014": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "EM": 2,
+     "AG": 1,
+     "CR": 1
+    },
+    "B": {
+     "AV": 2,
+     "ES": -1
+    },
+    "C": {
+     "CO": 1,
+     "CR": -1
+    },
+    "D": {
+     "AG": -2,
+     "EM": -1
+    }
+   }
+  },
+  "S015": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CO": 2,
+     "AG": 1
+    },
+    "B": {
+     "AG": 1
+    },
+    "C": {
+     "CO": -2
+    },
+    "D": {
+     "AG": -1,
+     "ES": -1
+    }
+   }
+  },
+  "S016": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "OP": 1,
+     "EM": 1
+    },
+    "B": {
+     "AV": 1,
+     "AG": 1
+    },
+    "C": {
+     "AG": 1,
+     "ER": -1
+    },
+    "D": {
+     "AV": 1,
+     "OP": -1
+    }
+   }
+  },
+  "S017": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "TF": 2,
+     "CR": 1
+    },
+    "B": {
+     "CO": 1,
+     "TF": 1
+    },
+    "C": {
+     "AA": 1,
+     "AV": 1,
+     "TF": -1
+    },
+    "D": {
+     "AA": 1,
+     "ER": -1,
+     "CR": -1
+    }
+   }
+  },
+  "S018": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 1,
+     "ER": 1
+    },
+    "B": {
+     "ES": 1,
+     "TF": 1
+    },
+    "C": {
+     "AV": 1,
+     "CR": -1
+    },
+    "D": {
+     "AA": 2,
+     "ER": -1
+    }
+   }
+  },
+  "S019": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CO": 1,
+     "CR": 1
+    },
+    "B": {
+     "AG": 1
+    },
+    "C": {
+     "AV": 2,
+     "CR": -1
+    },
+    "D": {
+     "AG": -2
+    }
+   }
+  },
+  "S020": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 1,
+     "AG": 1,
+     "ES": 1
+    },
+    "B": {
+     "AG": 1,
+     "CR": -1
+    },
+    "C": {
+     "ES": -1,
+     "AG": -1,
+     "CR": -1
+    },
+    "D": {
+     "AV": 2,
+     "CR": -2
+    }
+   }
+  },
+  "S021": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 1,
+     "CM": 1
+    },
+    "B": {
+     "ES": 1
+    },
+    "C": {
+     "AV": 1,
+     "CR": -1
+    },
+    "D": {
+     "CM": -1,
+     "AA": 1,
+     "ES": -1
+    }
+   }
+  },
+  "S022": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "EM": 2,
+     "CR": 1
+    },
+    "B": {
+     "CR": 1,
+     "CO": 1,
+     "EM": 1
+    },
+    "C": {
+     "AV": 1,
+     "EM": -1
+    },
+    "D": {
+     "AG": -2,
+     "EM": -1
+    }
+   }
+  },
+  "S023": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 2,
+     "AG": 1,
+     "TF": 1
+    },
+    "B": {
+     "TF": 1
+    },
+    "C": {
+     "AG": -1,
+     "CR": -1
+    },
+    "D": {
+     "ER": -1,
+     "AG": -1,
+     "CR": -1
+    }
+   }
+  },
+  "S024": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "ES": 1,
+     "ER": 1
+    },
+    "B": {
+     "AA": 2,
+     "ER": -1
+    },
+    "C": {
+     "AA": 1
+    },
+    "D": {
+     "AA": 1,
+     "TF": -1,
+     "ES": -1
+    }
+   }
+  },
+  "S025": {
+   "format": "scenario_sjt",
+   "option_scoring": {
+    "A": {
+     "CR": 1,
+     "AG": 1,
+     "AV": 1
+    },
+    "B": {
+     "AG": 1,
+     "CR": -1
+    },
+    "C": {
+     "AV": 2,
+     "CR": -1
+    },
+    "D": {
+     "AG": -2,
+     "EM": -1
+    }
+   }
+  },
+  "M001": {
+   "format": "allocation_10",
+   "A_label": "Time together",
+   "B_label": "Time alone/recharge",
+   "mapping": {
+    "A": {
+     "ACP": -1
+    },
+    "B": {
+     "ACP": 1
+    },
+    "derived": "ACP = B_points - A_points"
+   }
+  },
+  "M002": {
+   "format": "allocation_10",
+   "A_label": "Planning ahead",
+   "B_label": "Spontaneity",
+   "mapping": {
+    "A": {
+     "CO": 1
+    },
+    "B": {
+     "OP": 1
+    },
+    "derived": "CO_evidence = A_points; OP_evidence = B_points"
+   }
+  },
+  "M003": {
+   "format": "allocation_10",
+   "A_label": "Talk it out quickly",
+   "B_label": "Cool down first",
+   "mapping": {
+    "A": {
+     "CR": 1
+    },
+    "B": {
+     "ER": 1
+    },
+    "derived": "CR_evidence = A_points; ER_evidence = B_points"
+   }
+  },
+  "M004": {
+   "format": "allocation_10",
+   "A_label": "New experiences",
+   "B_label": "Steady routines",
+   "mapping": {
+    "A": {
+     "OP": 1
+    },
+    "B": {
+     "CO": 1
+    },
+    "derived": "OP_evidence = A_points; CO_evidence = B_points"
+   }
+  },
+  "M005": {
+   "format": "allocation_10",
+   "A_label": "Words/affection",
+   "B_label": "Actions/practical help",
+   "mapping": {
+    "A": {
+     "EM": 1
+    },
+    "B": {
+     "CO": 1
+    },
+    "derived": "EM_evidence = A_points; CO_evidence = B_points"
+   }
+  },
+  "M006": {
+   "format": "allocation_10",
+   "A_label": "Keeping harmony",
+   "B_label": "Having growth conversations",
+   "mapping": {
+    "A": {
+     "AG": 1
+    },
+    "B": {
+     "CM": 1
+    },
+    "derived": "AG_evidence = A_points; CM_evidence = B_points"
+   }
+  },
+  "M007": {
+   "format": "allocation_10",
+   "A_label": "Group social plans",
+   "B_label": "One‑on‑one time",
+   "mapping": {
+    "A": {
+     "EX": 1
+    },
+    "B": {
+     "CM": 1
+    },
+    "derived": "EX_evidence = A_points; CM_evidence = B_points"
+   }
+  },
+  "M008": {
+   "format": "allocation_10",
+   "A_label": "Emotional sharing",
+   "B_label": "Teamwork on goals",
+   "mapping": {
+    "A": {
+     "EM": 1
+    },
+    "B": {
+     "CM": 1
+    },
+    "derived": "EM_evidence = A_points; CM_evidence = B_points"
+   }
+  },
+  "P001": {
+   "format": "preference",
+   "variable": "relationship_goal",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P002": {
+   "format": "preference",
+   "variable": "exclusivity_timeline",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P003": {
+   "format": "preference",
+   "variable": "relationship_structure",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P004": {
+   "format": "preference",
+   "variable": "kids_preference",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P005": {
+   "format": "preference",
+   "variable": "cohabitation_preference",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P006": {
+   "format": "preference",
+   "variable": "daily_structure_preference",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P007": {
+   "format": "preference",
+   "variable": "social_rhythm_preference",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P008": {
+   "format": "preference",
+   "variable": "communication_frequency_preference",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P009": {
+   "format": "preference",
+   "variable": "long_distance_openness",
+   "use": "filtering_and_foundational_fit_only"
+  },
+  "P010": {
+   "format": "preference",
+   "variable": "future_talk_timing",
+   "use": "filtering_and_foundational_fit_only"
+  }
+ },
+ "validity_scales": {
+  "attention_checks": {
+   "items": [
+    "Q045",
+    "Q046"
+   ],
+   "rules": [
+    {
+     "id": "Q045",
+     "correct_response": "Agree"
+    },
+    {
+     "id": "Q046",
+     "correct_response": "Strongly disagree"
+    }
+   ],
+   "flag_thresholds": {
+    "fail_any": "Flag if 1+ failed attention checks (in the administered form).",
+    "fail_both": "Strong flag if both failed (when both administered)."
+   },
+   "recommended_action": "If flagged, prompt one calm re-check of the failed item(s). If still failed, mark results as low interpretability."
+  },
+  "impression_management": {
+   "items": [
+    "Q047",
+    "Q048",
+    "Q049",
+    "Q050"
+   ],
+   "scoring": "Compute mean of items (1–5). Also track extreme endorsements on Q047–Q048.",
+   "flag_thresholds": {
+    "moderate": "IM_mean >= 4.0 OR (Q047>=5 OR Q048>=5)",
+    "high": "IM_mean >= 4.25 OR (Q047>=5 AND Q048>=5)"
+   },
+   "recommended_action": "Do not punish users. Treat as a data-quality caution; present results with wider uncertainty and avoid strong match claims."
+  },
+  "inconsistency_index": {
+   "pairs": [
+    {
+     "a": "Q003",
+     "b": "Q005",
+     "expected_relation": "similar"
+    },
+    {
+     "a": "Q013",
+     "b": "Q017",
+     "expected_relation": "similar"
+    },
+    {
+     "a": "Q031",
+     "b": "Q034",
+     "expected_relation": "similar"
+    },
+    {
+     "a": "Q041",
+     "b": "Q042",
+     "expected_relation": "similar"
+    }
+   ],
+   "scoring": "For each pair, compute absolute difference on the 1–5 scale after any reverse coding (if applicable).",
+   "flag_thresholds": {
+    "moderate": "2+ pairs with diff >= 2",
+    "high": "2+ pairs with diff >= 3 OR 3+ pairs with diff >= 2"
+   },
+   "recommended_action": "If flagged, prompt one re-check of the two most discrepant items."
+  },
+  "response_pattern_flags": {
+   "straight_lining": "Flag if ≥80% of Likert items use the same response option OR longest run ≥12 (in long forms).",
+   "extreme_responding": "Flag if ≥85% of Likert responses are at the endpoints (Strongly disagree/Strongly agree).",
+   "acquiescence": "Flag if mean on non-reversed Likert items is ≥4.5 AND mean on reversed items is also ≥4.5 (suggests ‘yea-saying’).",
+   "recommended_action": "If flagged, present results with caution; consider offering a shorter retake with reminders to use the full scale."
+  },
+  "speeding": {
+   "rule": "Flag if median time per item is extremely low (e.g., <1.2s) OR total completion time is <1/3 of the median time observed in calibration data for that form.",
+   "recommended_action": "If flagged, suggest retaking when they have a quieter moment. Do not accuse the user."
+  }
+ },
+ "data_quality_score": {
+  "range": "0–100",
+  "computation": "Start at 100 and subtract penalties. Cap at 0 and 100.",
+  "penalties": [
+   {
+    "name": "Attention check fail",
+    "rule": "-25 per failed attention check (max -50)."
+   },
+   {
+    "name": "Impression management",
+    "rule": "-10 if moderate, -20 if high."
+   },
+   {
+    "name": "Inconsistency",
+    "rule": "-5 per pair with diff >=2; -10 per pair with diff >=3 (max -25)."
+   },
+   {
+    "name": "Straight-lining",
+    "rule": "-10 if flagged."
+   },
+   {
+    "name": "Extreme responding",
+    "rule": "-8 if flagged."
+   },
+   {
+    "name": "Speeding",
+    "rule": "-15 if flagged."
+   }
+  ],
+  "interpretation_bands": [
+   {
+    "band": "80–100",
+    "label": "Interpretable",
+    "guidance": "Show full results and compatibility dimensions."
+   },
+   {
+    "band": "65–79",
+    "label": "Use with caution",
+    "guidance": "Show results with wider uncertainty and fewer strong match claims."
+   },
+   {
+    "band": "0–64",
+    "label": "Not interpretable",
+    "guidance": "Offer a retake; do not generate match recommendations from these results."
+   }
+  ]
+ },
+ "recommended_standardization": {
+  "early_stage": "Before calibration, compute construct scores as weighted averages of keyed items (after reverse-coding) and then z‑score within the current app sample.",
+  "post_calibration": "After collecting pilot data, fit multidimensional IRT models: GRM for Likert, Thurstonian IRT/MUPP for forced‑choice, and nominal/graded models for scenarios. Report latent trait estimates (theta) with uncertainty.",
+  "score_reporting": "Convert thetas to T‑scores (mean 50, SD 10) within the app norm sample for user-friendly reporting. Always show uncertainty bands (e.g., low/typical/high) rather than precise decimals."
+ },
+ "forms": {
+  "quick": {
+   "name": "QUICK",
+   "estimated_time_minutes": "6–8",
+   "items": [
+    "Q001",
+    "Q002",
+    "Q007",
+    "Q008",
+    "Q013",
+    "Q014",
+    "Q019",
+    "Q020",
+    "Q025",
+    "Q026",
+    "Q031",
+    "Q035",
+    "Q039",
+    "Q041",
+    "Q043",
+    "Q044",
+    "Q045",
+    "Q047",
+    "FC002",
+    "FC003",
+    "FC004",
+    "FC005",
+    "FC006",
+    "FC007",
+    "FC010",
+    "FC013",
+    "FC015",
+    "FC017",
+    "FC018",
+    "FC022",
+    "FC031",
+    "FC033",
+    "S001",
+    "S002",
+    "S003",
+    "S004",
+    "S005",
+    "S006",
+    "S007",
+    "S012",
+    "S013",
+    "S024",
+    "M001",
+    "M003"
+   ]
+  },
+  "full": {
+   "name": "FULL",
+   "estimated_time_minutes": "12–18",
+   "items": [
+    "Q001",
+    "Q002",
+    "Q003",
+    "Q004",
+    "Q005",
+    "Q006",
+    "Q007",
+    "Q008",
+    "Q009",
+    "Q010",
+    "Q011",
+    "Q012",
+    "Q013",
+    "Q014",
+    "Q015",
+    "Q016",
+    "Q017",
+    "Q018",
+    "Q019",
+    "Q020",
+    "Q021",
+    "Q022",
+    "Q023",
+    "Q024",
+    "Q025",
+    "Q026",
+    "Q027",
+    "Q028",
+    "Q029",
+    "Q030",
+    "Q031",
+    "Q032",
+    "Q033",
+    "Q034",
+    "Q035",
+    "Q036",
+    "Q037",
+    "Q038",
+    "Q039",
+    "Q040",
+    "Q041",
+    "Q042",
+    "Q043",
+    "Q044",
+    "Q045",
+    "Q046",
+    "Q047",
+    "Q048",
+    "Q049",
+    "Q050",
+    "FC001",
+    "FC002",
+    "FC003",
+    "FC004",
+    "FC005",
+    "FC006",
+    "FC007",
+    "FC008",
+    "FC009",
+    "FC010",
+    "FC011",
+    "FC012",
+    "FC013",
+    "FC014",
+    "FC015",
+    "FC016",
+    "FC017",
+    "FC018",
+    "FC019",
+    "FC020",
+    "S001",
+    "S002",
+    "S003",
+    "S004",
+    "S005",
+    "S006",
+    "S007",
+    "S009",
+    "S010",
+    "S012",
+    "S014",
+    "S023",
+    "M001",
+    "M004"
+   ]
+  },
+  "preferences_optional": {
+   "name": "PREFERENCES_OPTIONAL",
+   "items": [
+    "P001",
+    "P002",
+    "P003",
+    "P004",
+    "P005",
+    "P006",
+    "P007",
+    "P008",
+    "P009",
+    "P010"
+   ]
+  },
+  "adaptive_delivery_notes": [
+   "Use a short routing set (e.g., 2–3 items per construct) then adaptively select additional items where uncertainty is highest.",
+   "Always intermix formats (Likert, forced‑choice, scenario, microtask) and scatter validity items.",
+   "Keep inconsistency pair members at least ~15 items apart and ideally in different formats/modules."
+  ]
+ },
+ "matching_model": {
+  "principle": "Generate a multi-dimensional compatibility vector. Do not reduce people to a single score and do not claim to ‘prove’ compatibility.",
+  "foundational_fit": {
+   "what_it_is": "Alignment on explicit preferences and relationship structure choices. Used for filtering and for explaining obvious mismatches.",
+   "inputs": [
+    "P001",
+    "P002",
+    "P003",
+    "P004",
+    "P005",
+    "P006",
+    "P007",
+    "P008",
+    "P009",
+    "P010"
+   ],
+   "deal_breaker_mismatch_flags": [
+    {
+     "flag": "Kids preference mismatch",
+     "trigger_example": "One person selects “I want kids” and the other selects “I don’t want kids”.",
+     "action": "Label as a clear preference mismatch; do not infer pathology."
+    },
+    {
+     "flag": "Relationship structure mismatch",
+     "trigger_example": "One person selects “Prefer monogamy” while the other selects “Prefer consensual non‑monogamy”.",
+     "action": "Label as a clear preference mismatch; do not infer morality or health."
+    },
+    {
+     "flag": "Relationship goal mismatch",
+     "trigger_example": "One person selects “Casual dating” while the other selects “A committed long‑term relationship” (and neither selects an ‘open to either’ option).",
+     "action": "Label as a clear mismatch in current goals."
+    }
+   ],
+   "dimensions": [
+    {
+     "dimension": "Direction & pacing",
+     "inputs": [
+      "P001",
+      "P002",
+      "P010"
+     ],
+     "how_to_compare": "Exact match or adjacent-category match = higher alignment."
+    },
+    {
+     "dimension": "Structure & exclusivity",
+     "inputs": [
+      "P003",
+      "P002"
+     ],
+     "how_to_compare": "Exact match preferred; ‘not sure/exploring’ pairs well with flexible partners."
+    },
+    {
+     "dimension": "Family plans",
+     "inputs": [
+      "P004"
+     ],
+     "how_to_compare": "Flag only explicit want vs don’t want mismatch; otherwise treat as flexible/unknown."
+    },
+    {
+     "dimension": "Lifestyle & communication rhythm",
+     "inputs": [
+      "P005",
+      "P006",
+      "P007",
+      "P008",
+      "P009"
+     ],
+     "how_to_compare": "Compute similarity on categorical choices; highlight where differences are big but not ‘bad’."
+    }
+   ]
+  },
+  "process_fit": {
+   "what_it_is": "How two people are likely to function together during stress, conflict, closeness, and repair.",
+   "inputs": [
+    "ES",
+    "ER",
+    "CR",
+    "EM",
+    "TF",
+    "AA",
+    "AV",
+    "AG",
+    "CO",
+    "EX",
+    "OP",
+    "CM",
+    "ACP"
+   ],
+   "dimensions": [
+    {
+     "dimension": "Stress regulation synergy",
+     "uses": [
+      "ES",
+      "ER"
+     ],
+     "interpretation": "Higher synergy when both people can cool down and recover. If one person is slower to recover, match best with someone patient and steady."
+    },
+    {
+     "dimension": "Conflict & repair fit",
+     "uses": [
+      "CR",
+      "AG",
+      "CO"
+     ],
+     "interpretation": "Higher fit when both prefer respectful directness, shared problem‑solving, and follow‑through on solutions."
+    },
+    {
+     "dimension": "Closeness–space fit",
+     "uses": [
+      "AA",
+      "AV",
+      "ACP"
+     ],
+     "interpretation": "Higher fit when together/space needs align. Watch for a ‘pursue–withdraw’ pattern when one is high AA and the other high AV."
+    },
+    {
+     "dimension": "Empathy & responsiveness fit",
+     "uses": [
+      "EM",
+      "AG"
+     ],
+     "interpretation": "Higher fit when both people notice and respond to emotions in ways the other finds supportive."
+    },
+    {
+     "dimension": "Trust & forgiveness fit",
+     "uses": [
+      "TF",
+      "AG"
+     ],
+     "interpretation": "Higher fit when both rebuild trust similarly (quick repair vs slow rebuild) and use respectful boundaries."
+    }
+   ],
+   "similarity_vs_complementarity_guidance": {
+    "similarity_usually_helps": [
+     "AA",
+     "AV",
+     "ACP",
+     "CR",
+     "TF",
+     "Lifestyle & communication preferences"
+    ],
+    "complementarity_can_help_if_both_are_flexible": [
+     {
+      "traits": [
+       "EX"
+      ],
+      "note": "Different social energy can work if both respect each other’s recharge needs."
+     },
+     {
+      "traits": [
+       "OP",
+       "CO"
+      ],
+      "note": "Novelty‑seeking and structure can balance each other when both negotiate plans clearly."
+     }
+    ],
+    "large_mismatch_caution": "If partners differ by ~1.5 SD or more on CR, AA/AV, or ES, highlight it as an area that may require extra communication and tools—not as a red flag."
+   }
+  },
+  "output_vector": "Return a set of 8–10 labeled match dimensions with short, neutral explanations and suggested conversation starters (e.g., ‘How do you like to repair after tension?’). Avoid an overall compatibility number."
+ }
+}

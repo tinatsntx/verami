@@ -1,0 +1,1547 @@
+{
+ "instructions": {
+  "intro": "This questionnaire is for dating-app matching. It’s not a medical or clinical test. There are no perfect answers—choose what’s most like you most of the time.",
+  "how_to_answer": [
+   "Answer with your first honest instinct.",
+   "If something depends on the situation, pick the option that happens more often for you.",
+   "You can skip optional sections.",
+   "Your responses help create multiple match dimensions (not one overall score)."
+  ],
+  "privacy_note": "Only share what you’re comfortable sharing. You can review or retake later."
+ },
+ "option_sets": {
+  "likert5": [
+   "Strongly disagree",
+   "Disagree",
+   "Neither agree nor disagree",
+   "Agree",
+   "Strongly agree"
+  ],
+  "allocation_10_points": {
+   "description": "Choose one split of 10 points between A and B.",
+   "A_points_range": [
+    0,
+    10
+   ],
+   "B_points_rule": "B_points = 10 - A_points"
+  }
+ },
+ "modules": [
+  {
+   "name": "Everyday Patterns",
+   "purpose": "Questions about your usual style—how you think, feel, and act day to day.",
+   "items": [
+    {
+     "id": "Q001",
+     "format": "likert5",
+     "stem": "When plans change suddenly, I stay fairly steady.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q002",
+     "format": "likert5",
+     "stem": "Small problems can feel like big disasters to me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q003",
+     "format": "likert5",
+     "stem": "I can calm myself quickly after I get upset.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q004",
+     "format": "likert5",
+     "stem": "I often replay mistakes in my mind for a long time.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q005",
+     "format": "likert5",
+     "stem": "In stressful moments, I usually think clearly.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q006",
+     "format": "likert5",
+     "stem": "I get irritated or overwhelmed more easily than most people.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q007",
+     "format": "likert5",
+     "stem": "I try to be fair, even when I’m annoyed.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q008",
+     "format": "likert5",
+     "stem": "If someone is rude, I feel justified being rude back.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q009",
+     "format": "likert5",
+     "stem": "I look for what’s true in other people’s views, even if I disagree.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q010",
+     "format": "likert5",
+     "stem": "I enjoy arguing just to win.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q011",
+     "format": "likert5",
+     "stem": "I’m patient with people who move at a different pace than me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q012",
+     "format": "likert5",
+     "stem": "When I’m upset, I can be cutting with my words.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q013",
+     "format": "likert5",
+     "stem": "I do what I say I will do, even with small things.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q014",
+     "format": "likert5",
+     "stem": "I often start tasks and leave them half-done.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q015",
+     "format": "likert5",
+     "stem": "I like to have a plan for the week, even if it changes.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q016",
+     "format": "likert5",
+     "stem": "I miss details because I rush.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q017",
+     "format": "likert5",
+     "stem": "People can count on me to be on time.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q018",
+     "format": "likert5",
+     "stem": "I tend to put off uncomfortable conversations or chores.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q019",
+     "format": "likert5",
+     "stem": "I feel energized after spending time with a group.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q020",
+     "format": "likert5",
+     "stem": "In most groups, I stay in the background.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q021",
+     "format": "likert5",
+     "stem": "I’m comfortable starting a conversation with someone new.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q022",
+     "format": "likert5",
+     "stem": "After a busy day with people, I need a lot of quiet time to recover.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q023",
+     "format": "likert5",
+     "stem": "I often bring enthusiasm to a room.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q024",
+     "format": "likert5",
+     "stem": "I prefer one-on-one time over big social plans.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q025",
+     "format": "likert5",
+     "stem": "I enjoy learning about ideas that challenge my views.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q026",
+     "format": "likert5",
+     "stem": "I prefer familiar routines over trying new things.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q027",
+     "format": "likert5",
+     "stem": "I like conversations that explore “why” and “how,” not just “what.”",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q028",
+     "format": "likert5",
+     "stem": "Abstract topics usually bore me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q029",
+     "format": "likert5",
+     "stem": "I’m drawn to new experiences, even if they’re a bit uncertain.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q030",
+     "format": "likert5",
+     "stem": "I stick to what I know because it feels safer.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q045",
+     "format": "likert5",
+     "stem": "To help us keep your results accurate, please select Agree for this statement.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q047",
+     "format": "likert5",
+     "stem": "I have never said anything I regret.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Closeness & Space",
+   "purpose": "Questions about what helps you feel connected and comfortable in close relationships.",
+   "items": [
+    {
+     "id": "Q031",
+     "format": "likert5",
+     "stem": "If someone I like takes longer to reply, I start to worry.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q032",
+     "format": "likert5",
+     "stem": "I often need reassurance that someone still cares about me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q033",
+     "format": "likert5",
+     "stem": "I can enjoy closeness without wondering if it will end.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q034",
+     "format": "likert5",
+     "stem": "I notice myself scanning for signs someone is pulling away.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q035",
+     "format": "likert5",
+     "stem": "I’m comfortable depending on a partner and having them depend on me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q036",
+     "format": "likert5",
+     "stem": "When someone wants a lot of emotional closeness, I feel crowded.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q037",
+     "format": "likert5",
+     "stem": "I prefer to handle my problems on my own rather than lean on someone.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q038",
+     "format": "likert5",
+     "stem": "Sharing my deeper feelings with a partner comes easily to me.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q049",
+     "format": "likert5",
+     "stem": "I stay calm and polite all the time, even when I’m frustrated.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Handling Tension",
+   "purpose": "Questions about how you handle stress, disagreements, and repair.",
+   "items": [
+    {
+     "id": "Q039",
+     "format": "likert5",
+     "stem": "During disagreements, I can pause before I react.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q040",
+     "format": "likert5",
+     "stem": "When I feel hurt, I can cool down before I respond.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q041",
+     "format": "likert5",
+     "stem": "After tension, I usually look for a way to repair things.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q042",
+     "format": "likert5",
+     "stem": "If I realize I was unfair, I can own it and try to make it right.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q043",
+     "format": "likert5",
+     "stem": "I can tell when a partner needs comfort, even if they don’t say it directly.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q044",
+     "format": "likert5",
+     "stem": "If someone apologizes and changes their behavior, I can let go over time.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q046",
+     "format": "likert5",
+     "stem": "For quality, please choose Strongly disagree here.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q048",
+     "format": "likert5",
+     "stem": "I always keep every promise I make, no matter what.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    },
+    {
+     "id": "Q050",
+     "format": "likert5",
+     "stem": "I rarely have misunderstandings with people.",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "ref": "likert5"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Quick Tradeoffs",
+   "purpose": "Short choices where both options can be good. Pick what fits you better.",
+   "items": [
+    {
+     "id": "FC001",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "When emotions run high, I try to slow down before responding.",
+      "When something feels off, I prefer to address it directly instead of waiting."
+     ]
+    },
+    {
+     "id": "FC002",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I like to plan ahead so I can relax later.",
+      "I like to keep plans flexible so I can adapt to surprises."
+     ]
+    },
+    {
+     "id": "FC003",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I enjoy meeting new people and expanding my circle.",
+      "I enjoy building a deep connection with a small number of people."
+     ]
+    },
+    {
+     "id": "FC004",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "If there’s tension, I prefer to talk it through soon.",
+      "If there’s tension, I prefer to cool down first and talk after."
+     ]
+    },
+    {
+     "id": "FC005",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I show care by being reliable and following through.",
+      "I show care by offering emotional support and listening."
+     ]
+    },
+    {
+     "id": "FC006",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I’m comfortable being the one to start a difficult conversation.",
+      "I’m comfortable being the one to listen first and understand."
+     ]
+    },
+    {
+     "id": "FC007",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Shared routines make me feel grounded in a relationship.",
+      "New experiences together make me feel alive in a relationship."
+     ]
+    },
+    {
+     "id": "FC008",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "When someone disappoints me, I try to understand their intent.",
+      "When someone disappoints me, I focus on clear boundaries for next time."
+     ]
+    },
+    {
+     "id": "FC009",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I feel close when we share feelings openly.",
+      "I feel close when we support each other’s goals and plans."
+     ]
+    },
+    {
+     "id": "FC010",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "In stressful moments, I stay calm and steady.",
+      "In stressful moments, I bring energy and optimism."
+     ]
+    },
+    {
+     "id": "FC011",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I value honesty, even when it’s awkward.",
+      "I value kindness, even when it takes extra effort."
+     ]
+    },
+    {
+     "id": "FC012",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I like to set plans early so everyone knows what to expect.",
+      "I like last‑minute plans when something interesting comes up."
+     ]
+    },
+    {
+     "id": "FC013",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "If I need reassurance, I’m comfortable asking for it.",
+      "If I feel unsure, I’m comfortable waiting it out without checking."
+     ]
+    },
+    {
+     "id": "FC014",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I naturally notice other people’s moods.",
+      "I naturally notice what needs to be done."
+     ]
+    },
+    {
+     "id": "FC015",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "In a disagreement, I look for a solution that works for both of us.",
+      "In a disagreement, I look for the deeper pattern so we can learn."
+     ]
+    },
+    {
+     "id": "FC016",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Regular check‑ins help me feel connected.",
+      "Focused time together plus time apart helps me feel balanced."
+     ]
+    },
+    {
+     "id": "FC017",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Once something is addressed, I can forgive and move forward fairly quickly.",
+      "Once something is addressed, I rebuild trust step by step."
+     ]
+    },
+    {
+     "id": "FC018",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I prefer a calm, low‑drama pace in relationships.",
+      "I prefer a lively, high‑energy pace in relationships."
+     ]
+    },
+    {
+     "id": "FC019",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I like exploring my feelings in words.",
+      "I like turning feelings into concrete next steps."
+     ]
+    },
+    {
+     "id": "FC020",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I’m comfortable sharing personal details early when I feel a spark.",
+      "I’m comfortable letting trust build slowly over time."
+     ]
+    },
+    {
+     "id": "FC021",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I’m naturally warm and expressive with affection.",
+      "I’m naturally steady and consistent with affection."
+     ]
+    },
+    {
+     "id": "FC022",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I give encouragement and emotional comfort.",
+      "I give practical help and problem‑solving."
+     ]
+    },
+    {
+     "id": "FC023",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "If I realize I’m wrong, I can say so right away.",
+      "If I realize I’m wrong, I like to reflect before I respond."
+     ]
+    },
+    {
+     "id": "FC024",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I keep commitments even when my schedule is busy.",
+      "I try not to over‑promise, so my commitments stay realistic."
+     ]
+    },
+    {
+     "id": "FC025",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I like trying new food, music, or hobbies.",
+      "I like sticking with favorites and getting really good at them."
+     ]
+    },
+    {
+     "id": "FC026",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "When something bothers me, I say it clearly.",
+      "When something bothers me, I bring it up gently to keep things calm."
+     ]
+    },
+    {
+     "id": "FC027",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I feel secure even if I don’t hear from someone for a while.",
+      "I feel secure when I know where I stand with someone."
+     ]
+    },
+    {
+     "id": "FC028",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I like clear labels and expectations in dating.",
+      "I like letting things develop naturally without rushing labels."
+     ]
+    },
+    {
+     "id": "FC029",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I tend to assume good intent until I learn otherwise.",
+      "I tend to check details before I assume."
+     ]
+    },
+    {
+     "id": "FC030",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I enjoy organizing group plans with friends.",
+      "I enjoy creating a cozy plan for two."
+     ]
+    },
+    {
+     "id": "FC031",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I value independence within a relationship.",
+      "I value frequent together‑time within a relationship."
+     ]
+    },
+    {
+     "id": "FC032",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "When I’m stressed, talking it out helps me.",
+      "When I’m stressed, thinking it through privately helps me."
+     ]
+    },
+    {
+     "id": "FC033",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "After a disagreement, I bounce back emotionally fairly fast.",
+      "After a disagreement, I like to make a plan to prevent repeats."
+     ]
+    },
+    {
+     "id": "FC034",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I’m drawn to big‑picture conversations.",
+      "I’m drawn to practical, get‑things‑done conversations."
+     ]
+    },
+    {
+     "id": "FC035",
+     "format": "forced_choice_pair",
+     "stem": "Which statement is more like you most of the time?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "I focus on harmony and keeping things respectful.",
+      "I focus on growth, even if it means hard conversations."
+     ]
+    },
+    {
+     "id": "M001",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two needs in a relationship. Choose the split that feels most like you.\n\nA: Time together\nB: Time alone/recharge",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Time together",
+      "B_label": "Time alone/recharge",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M002",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two styles. Choose the split that feels most like you.\n\nA: Planning ahead\nB: Spontaneity",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Planning ahead",
+      "B_label": "Spontaneity",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M003",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two conflict habits. Choose the split that feels most like you.\n\nA: Talk it out quickly\nB: Cool down first",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Talk it out quickly",
+      "B_label": "Cool down first",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M004",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two relationship vibes. Choose the split that feels most like you.\n\nA: New experiences\nB: Steady routines",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "New experiences",
+      "B_label": "Steady routines",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M005",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two ways of showing care. Choose the split that feels most like you.\n\nA: Words/affection\nB: Actions/practical help",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Words/affection",
+      "B_label": "Actions/practical help",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M006",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two priorities. Choose the split that feels most like you.\n\nA: Keeping harmony\nB: Having growth conversations",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Keeping harmony",
+      "B_label": "Having growth conversations",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M007",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these social rhythms. Choose the split that feels most like you.\n\nA: Group social plans\nB: One‑on‑one time",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Group social plans",
+      "B_label": "One‑on‑one time",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    },
+    {
+     "id": "M008",
+     "format": "microtask_allocation_10",
+     "stem": "Split 10 points between these two ways of feeling close. Choose the split that feels most like you.\n\nA: Emotional sharing\nB: Teamwork on goals",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": {
+      "type": "allocation_10_points",
+      "A_label": "Emotional sharing",
+      "B_label": "Teamwork on goals",
+      "A_points_range": [
+       0,
+       10
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "Everyday Situations",
+   "purpose": "Imagine common relationship moments and choose what you’d be most likely to do.",
+   "items": [
+    {
+     "id": "S001",
+     "format": "scenario_sjt",
+     "stem": "You and a date planned a call tonight. They message an hour before: “Work ran late—can we reschedule?” What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Say you’re disappointed, suggest two new times, and ask what works for them.",
+      "Reply warmly that it’s okay and wait for them to propose a new time.",
+      "Keep it short (“No worries”) and pull back for a bit to see if they follow up.",
+      "Reply with frustration and ask why this keeps happening."
+     ]
+    },
+    {
+     "id": "S002",
+     "format": "scenario_sjt",
+     "stem": "Someone you’re seeing seems quieter than usual. You notice it, but they haven’t said anything. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Ask gently what’s going on and listen without trying to fix it right away.",
+      "Give them space and check in later so they don’t feel pressured.",
+      "Try to lighten the mood with a joke or a fun plan to shift the energy.",
+      "Start asking lots of questions to figure out what you did wrong."
+     ]
+    },
+    {
+     "id": "S003",
+     "format": "scenario_sjt",
+     "stem": "You and your partner have a small disagreement by text. It’s not resolved. What do you do next?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Suggest continuing the conversation in person or on a call.",
+      "Send one clear message about your view and ask how they see it.",
+      "Pause the conversation and return when you both have more time.",
+      "Stop replying and wait for them to make the next move."
+     ]
+    },
+    {
+     "id": "S004",
+     "format": "scenario_sjt",
+     "stem": "A partner shares something vulnerable and says, “I’m not proud of this.” How do you respond?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Thank them for trusting you and ask what support would feel helpful.",
+      "Share a similar experience so they feel less alone.",
+      "Reassure them quickly that it’s not a big deal and move on.",
+      "Ask a lot of detailed questions to fully understand what happened."
+     ]
+    },
+    {
+     "id": "S005",
+     "format": "scenario_sjt",
+     "stem": "You see your partner laughing closely with someone they used to date. You feel a surge of jealousy. What’s most likely?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Notice the feeling, breathe, and later ask for reassurance in a calm way.",
+      "Remind yourself you don’t have the full story and let it go for now.",
+      "Watch closely and look for more clues before saying anything.",
+      "Make a sarcastic comment or act cold so they know you’re upset."
+     ]
+    },
+    {
+     "id": "S006",
+     "format": "scenario_sjt",
+     "stem": "Your partner forgets something that mattered to you (like an event or a preference you shared). What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Tell them it mattered to you, explain why, and talk about how to handle it next time.",
+      "Assume it was unintentional and let it go unless it becomes a pattern.",
+      "Feel hurt and pull back a bit to protect yourself.",
+      "Bring it up right away with strong emotion so they understand the impact."
+     ]
+    },
+    {
+     "id": "S007",
+     "format": "scenario_sjt",
+     "stem": "You want more alone time than your partner does. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Explain your need for recharge time and propose a rhythm that works for both of you.",
+      "Try to meet their preference even if you feel drained, to avoid conflict.",
+      "Take space without much explanation and hope they adjust.",
+      "Ask them to change because your way is the reasonable one."
+     ]
+    },
+    {
+     "id": "S008",
+     "format": "scenario_sjt",
+     "stem": "A partner says they want to define the relationship. You’re not sure yet. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Share what you do know, name what you need to decide, and set a time to revisit.",
+      "Agree to a label to keep things smooth, even if you still feel unsure.",
+      "Avoid the conversation and hope it becomes less urgent.",
+      "Say you need space and reduce contact until you feel certain."
+     ]
+    },
+    {
+     "id": "S009",
+     "format": "scenario_sjt",
+     "stem": "During a disagreement, your partner says, “You always do this.” What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Point out the “always” and ask for one specific example so you can understand.",
+      "Focus on your part and ask what would help them feel better right now.",
+      "Get defensive and list times they did something similar.",
+      "Shut down and stop engaging because it feels unfair."
+     ]
+    },
+    {
+     "id": "S010",
+     "format": "scenario_sjt",
+     "stem": "You had a rough day. Your partner wants to talk about their day in detail. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Tell them you want to listen but need a short reset first, then come back.",
+      "Listen anyway and hope your mood improves as they talk.",
+      "Change the subject to something lighter to avoid feeling overwhelmed.",
+      "Say you can’t handle it and end the conversation quickly."
+     ]
+    },
+    {
+     "id": "S011",
+     "format": "scenario_sjt",
+     "stem": "You said something that came out harsher than you meant. You can tell it landed badly. What next?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Acknowledge it, apologize, and say what you meant instead.",
+      "Wait a bit and see if it blows over before bringing it up.",
+      "Explain your point again so they understand why you said it.",
+      "Make a joke to reduce tension and move forward."
+     ]
+    },
+    {
+     "id": "S012",
+     "format": "scenario_sjt",
+     "stem": "Your partner apologizes for something and says they’ll do better. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Accept the apology and notice whether their actions change over time.",
+      "Accept the apology and move on quickly so it doesn’t hang over you.",
+      "Thank them, but keep bringing it up until you feel fully reassured.",
+      "Doubt it and keep emotional distance to protect yourself."
+     ]
+    },
+    {
+     "id": "S013",
+     "format": "scenario_sjt",
+     "stem": "You and your partner disagree about how to spend a weekend. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Suggest a split plan or a trade that feels fair to both of you.",
+      "Pick what they want this time and hope they return the favor later.",
+      "Insist on your choice because it’s what you need to feel okay.",
+      "Avoid deciding and let the weekend happen without a plan."
+     ]
+    },
+    {
+     "id": "S014",
+     "format": "scenario_sjt",
+     "stem": "A partner gives you feedback that stings (“That joke hurt my feelings”). What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Ask what part hurt, apologize if needed, and adjust for next time.",
+      "Feel embarrassed and pull away from them for a while.",
+      "Explain you didn’t mean it and hope they drop it.",
+      "Get annoyed and tell them they’re being too sensitive."
+     ]
+    },
+    {
+     "id": "S015",
+     "format": "scenario_sjt",
+     "stem": "You’re running late to meet your partner. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Send a quick message with an updated time and a brief reason.",
+      "Arrive late and apologize in person, without texting.",
+      "Say nothing because you don’t want to make a big deal of it.",
+      "Blame the situation (“Traffic is ridiculous”) so it’s not on you."
+     ]
+    },
+    {
+     "id": "S016",
+     "format": "scenario_sjt",
+     "stem": "Your partner is excited about a new hobby that doesn’t interest you. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Show curiosity and ask them to share what they enjoy about it.",
+      "Encourage them to enjoy it with friends who share the interest.",
+      "Pretend you’re interested so they don’t feel rejected.",
+      "Change the subject because you don’t see the point."
+     ]
+    },
+    {
+     "id": "S017",
+     "format": "scenario_sjt",
+     "stem": "A friend tells you something negative about your partner. You’re not sure it’s true. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Talk to your partner directly and calmly about what you heard.",
+      "Ask your friend for details and check for patterns before reacting.",
+      "Assume it’s true and start pulling away from your partner.",
+      "Tell your partner immediately with strong emotion."
+     ]
+    },
+    {
+     "id": "S018",
+     "format": "scenario_sjt",
+     "stem": "After a disagreement, you notice your partner is acting normal again. You still feel unsettled. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Tell them you’re not fully okay yet and ask for a quick check‑in.",
+      "Try to move on with them and trust the feeling will fade.",
+      "Act normal but stay distant until you feel better.",
+      "Bring it up repeatedly until you feel completely certain it’s resolved."
+     ]
+    },
+    {
+     "id": "S019",
+     "format": "scenario_sjt",
+     "stem": "Your partner wants to spend most evenings together. You prefer a mix. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Suggest a schedule that includes together time and personal time.",
+      "Go along with it at first and figure it out later.",
+      "Avoid the topic and take space when you need it.",
+      "Tell them they’re asking for too much and they should lower expectations."
+     ]
+    },
+    {
+     "id": "S020",
+     "format": "scenario_sjt",
+     "stem": "A partner is stressed and snaps at you. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Name what happened, set a respectful boundary, and offer support when they’re ready.",
+      "Let it slide because you know they’re stressed.",
+      "Snap back so they understand it’s not okay.",
+      "Withdraw and stop talking for the rest of the day."
+     ]
+    },
+    {
+     "id": "S021",
+     "format": "scenario_sjt",
+     "stem": "You notice you’re feeling distant lately. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Bring it up as a shared problem and explore what might help you reconnect.",
+      "Assume it’s a phase and wait for it to pass.",
+      "Keep it to yourself so you don’t create worry.",
+      "Decide the relationship is failing and start planning an exit."
+     ]
+    },
+    {
+     "id": "S022",
+     "format": "scenario_sjt",
+     "stem": "Your partner asks for reassurance (“Do you still like me?”). What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Offer reassurance and ask what made them feel unsure.",
+      "Offer reassurance and also suggest a small plan to feel more connected.",
+      "Feel pressured and give a short answer to end the topic.",
+      "Get annoyed and say they shouldn’t need reassurance."
+     ]
+    },
+    {
+     "id": "S023",
+     "format": "scenario_sjt",
+     "stem": "At a party, your partner is very friendly and touchy with others. You’re uncomfortable. What’s most like you?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Later, describe what you saw, how it felt, and ask for a boundary you both agree on.",
+      "Assume it’s their normal style and choose not to make it an issue.",
+      "Act cold during the party so they notice you’re upset.",
+      "Confront them in the moment in front of others."
+     ]
+    },
+    {
+     "id": "S024",
+     "format": "scenario_sjt",
+     "stem": "You send a message to someone you really like and they don’t respond for hours. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Keep busy and check in later if needed without reading into it too much.",
+      "Start worrying and re‑read your message to see if you said something wrong.",
+      "Send another message to make sure they saw it.",
+      "Decide they’re not interested and stop reaching out."
+     ]
+    },
+    {
+     "id": "S025",
+     "format": "scenario_sjt",
+     "stem": "Someone you’re dating wants to talk about feelings every day. You prefer less frequent deep talks. What do you do?",
+     "required": true,
+     "allow_not_applicable": false,
+     "options": [
+      "Share your preference and suggest a rhythm that includes both connection and space.",
+      "Go along with it because it seems important to them.",
+      "Avoid the conversations and change the topic when they start.",
+      "Tell them it’s too much and they need to toughen up."
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Optional Practical Preferences",
+   "purpose": "Optional preferences used for matching and filtering (not “good” or “bad”).",
+   "items": [
+    {
+     "id": "P001",
+     "format": "preference_single_select",
+     "stem": "Which best describes what you’re looking for right now?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Exploring and seeing what develops",
+      "Casual dating",
+      "A committed long‑term relationship",
+      "Open to casual or long‑term, depending on the connection",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P002",
+     "format": "preference_single_select",
+     "stem": "What timeline feels best for becoming exclusive (if things go well)?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Quickly (within a few weeks)",
+      "After getting to know each other (about 1–3 months)",
+      "Later (3+ months)",
+      "No set timeline—when it feels right",
+      "Not seeking exclusivity",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P003",
+     "format": "preference_single_select",
+     "stem": "Which relationship structure best fits you right now?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Prefer monogamy",
+      "Open to consensual non‑monogamy",
+      "Prefer consensual non‑monogamy",
+      "Not sure / exploring",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P004",
+     "format": "preference_single_select",
+     "stem": "How do you feel about having (or raising) kids in your future?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "I want kids",
+      "I don’t want kids",
+      "I’m open either way",
+      "I already have kids",
+      "I already have kids and want more",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P005",
+     "format": "preference_single_select",
+     "stem": "What living arrangement do you prefer in the long run (if things get serious)?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Living together",
+      "Living separately",
+      "Flexible / depends",
+      "Not sure yet",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P006",
+     "format": "preference_single_select",
+     "stem": "How much day‑to‑day structure do you prefer?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "I like a steady routine",
+      "I like a mix of routine and spontaneity",
+      "I like a very flexible, spontaneous routine",
+      "It depends on my season of life",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P007",
+     "format": "preference_single_select",
+     "stem": "What social rhythm fits you best most weeks?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Many social plans",
+      "A mix of social plans and quiet time",
+      "Mostly quiet / low‑key time",
+      "It varies a lot week to week",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P008",
+     "format": "preference_single_select",
+     "stem": "How often do you prefer to communicate when you’re dating someone you like?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "A little daily contact feels good",
+      "A few check‑ins per week feels good",
+      "Longer conversations less often feels good",
+      "Flexible—it depends on the person and context",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P009",
+     "format": "preference_single_select",
+     "stem": "How do you feel about long‑distance dating?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Open to long‑distance",
+      "Prefer local / same area",
+      "Depends on the connection and logistics",
+      "Not sure yet",
+      "Prefer not to say"
+     ]
+    },
+    {
+     "id": "P010",
+     "format": "preference_single_select",
+     "stem": "How soon do you prefer to talk about future plans (if things are going well)?",
+     "required": false,
+     "allow_not_applicable": true,
+     "options": [
+      "Pretty early (first few dates)",
+      "After a few weeks",
+      "After a few months",
+      "I prefer to keep it present-focused for a while",
+      "Prefer not to say"
+     ]
+    }
+   ]
+  }
+ ]
+}
