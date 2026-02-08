@@ -31,12 +31,6 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     );
   }
 
-  if (userId && !stored.userId) {
-    return (
-      <Navigate to={`/launch-gate?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
-    );
-  }
-
   if (!stored.allowed) {
     if (stored.mode === "OUT_OF_PILOT") {
       return <Navigate to="/waitlist" replace />;

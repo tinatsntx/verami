@@ -2,11 +2,11 @@ import { FormEvent, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
+import { intakeSteps } from "../../config/intakeSteps";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
-import { UnifiedProfilerPanel } from "../concierge/components/UnifiedProfilerPanel";
 import { SubmitErrorState } from "./SubmitErrorState";
 import { SubmitSuccessState } from "./SubmitSuccessState";
-import { intakeSteps } from "../../config/intakeSteps";
 
 export function ReviewConsentStep() {
   const navigate = useNavigate();
@@ -41,10 +41,21 @@ export function ReviewConsentStep() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-      <UnifiedProfilerPanel intakeDraft={draft} snapshot={null} />
-      {submitStatus === "success" && submitResult ? (
-        <SubmitSuccessState submittedAt={submitResult.submittedAt} />
-      ) : null}
+      <section className="space-y-3 rounded-lg border border-brand-200 bg-brand-50 p-4">
+        <h2 className="text-lg font-semibold text-brand-900">After you submit</h2>
+        {FEATURE_RCFA_ENABLED ? (
+          <p className="text-sm text-brand-800">
+            You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
+            is non-diagnostic and can be skipped for now.
+          </p>
+        ) : (
+          <p className="text-sm text-brand-800">
+            You'll continue to concierge chat after submitting to personalize your first introductions.
+          </p>
+        )}
+      </section>
+
+      {submitStatus === "success" && submitResult ? <SubmitSuccessState submittedAt={submitResult.submittedAt} /> : null}
       {submitStatus === "error" && submitError && (
         <SubmitErrorState
           message={submitError}
@@ -92,7 +103,9 @@ export function ReviewConsentStep() {
           <input
             type="checkbox"
             aria-invalid={fieldErrors["review.matchmakingConsent"] ? "true" : undefined}
-            className={`mt-1 h-5 w-5 rounded border ${fieldErrors["review.matchmakingConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+            className={`mt-1 h-5 w-5 rounded border ${
+              fieldErrors["review.matchmakingConsent"] ? "border-red-500" : "border-slate-300"
+            } text-brand-600 focus:ring-brand-500`}
             checked={Boolean(draft.review.matchmakingConsent)}
             onChange={(event) => updateDraft("review", { matchmakingConsent: event.target.checked })}
           />
@@ -107,7 +120,9 @@ export function ReviewConsentStep() {
           <input
             type="checkbox"
             aria-invalid={fieldErrors["review.verificationConsent"] ? "true" : undefined}
-            className={`mt-1 h-5 w-5 rounded border ${fieldErrors["review.verificationConsent"] ? "border-red-500" : "border-slate-300"} text-brand-600 focus:ring-brand-500`}
+            className={`mt-1 h-5 w-5 rounded border ${
+              fieldErrors["review.verificationConsent"] ? "border-red-500" : "border-slate-300"
+            } text-brand-600 focus:ring-brand-500`}
             checked={Boolean(draft.review.verificationConsent)}
             onChange={(event) => updateDraft("review", { verificationConsent: event.target.checked })}
           />
@@ -136,7 +151,9 @@ export function ReviewConsentStep() {
             name="notes"
             rows={4}
             aria-invalid={fieldErrors["review.notesForMatchmaker"] ? "true" : undefined}
-            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["review.notesForMatchmaker"] ? "border-red-500" : "border-slate-300"}`}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+              fieldErrors["review.notesForMatchmaker"] ? "border-red-500" : "border-slate-300"
+            }`}
             value={draft.review.notesForMatchmaker ?? ""}
             onChange={(event) => updateDraft("review", { notesForMatchmaker: event.target.value })}
           />
@@ -155,7 +172,14 @@ export function ReviewConsentStep() {
       )}
 
       <WizardNavigation
-        onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
+        onBack={
+          previous
+            ? () => {
+                setCurrentStep(previous.id);
+                navigate(previous.path);
+              }
+            : undefined
+        }
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
         nextLabel={submitStatus === "submitting" ? "Submitting" : "Submit intake"}

@@ -1,21 +1,21 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { MembershipActions } from "../../components/MembershipActions";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 
-const formatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat(undefined, {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-}) : null;
+const formatter =
+  typeof Intl !== "undefined"
+    ? new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : null;
 
 const AUTO_LAUNCH_SECONDS = 3;
-const RCFA_ENABLED =
-  typeof import.meta !== "undefined" &&
-  typeof (import.meta as any).env !== "undefined" &&
-  (import.meta as any).env.VITE_FEATURE_RCFA_ENABLED === "1";
 
 export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   const readable = safeFormat(submittedAt);
@@ -26,7 +26,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   useEffect(() => {
     if (!autoLaunchEnabled) return;
     if (secondsRemaining <= 0) {
-      navigate(RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1");
+      navigate(FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1");
       return;
     }
     const timer = window.setTimeout(() => {
@@ -41,23 +41,28 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
     >
       <p>
-        <strong className="font-semibold">Intake submitted.</strong> We received your answers{readable ? ` on ${readable}` : "."}
+        <strong className="font-semibold">Intake submitted.</strong> We received your answers
+        {readable ? ` on ${readable}` : "."}
       </p>
       <p className="text-emerald-900">
-        Our concierge now takes over. The unified profiler above keeps capturing any high-signal gaps, or jump straight into concierge chat when you are ready.
+        {FEATURE_RCFA_ENABLED
+          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. This is non-diagnostic."
+          : "Next up is concierge chat to personalize your first introductions."}
       </p>
       {autoLaunchEnabled ? (
         <p className="text-xs text-emerald-700">
-          Launching concierge chat in {secondsRemaining} second{secondsRemaining === 1 ? "" : "s"}...
+          {FEATURE_RCFA_ENABLED
+            ? `Starting RCFA in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`
+            : `Launching concierge chat in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`}
         </p>
       ) : (
-        <p className="text-xs text-emerald-700">Auto-launch paused. You can start chat anytime.</p>
+        <p className="text-xs text-emerald-700">Auto-launch paused. You can continue whenever you're ready.</p>
       )}
       <Link
-        to={RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1"}
+        to={FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1"}
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
-        {RCFA_ENABLED ? "Continue to the RCFA check-in" : "Launch concierge chat now"}
+        {FEATURE_RCFA_ENABLED ? "Start RCFA Quick check-in" : "Launch concierge chat now"}
       </Link>
       <button
         type="button"
@@ -75,9 +80,7 @@ function safeFormat(timestamp: string) {
   if (!formatter) return null;
   try {
     return formatter.format(new Date(timestamp));
-  } catch (error) {
+  } catch {
     return null;
   }
 }
-
-

@@ -188,6 +188,49 @@ const contentTypeFromSelfieKey = (value: string): string => {
   return "image/jpeg";
 };
 
+const deriveSelfieKeyCandidates = (value: string | null | undefined): string[] => {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) {
+    return [];
+  }
+
+  const keySet = new Set<string>();
+  const pushCandidate = (input: string | null | undefined) => {
+    const candidate = typeof input === "string" ? input.trim() : "";
+    if (!candidate) {
+      return;
+    }
+    const decoded = (() => {
+      try {
+        return decodeURIComponent(candidate);
+      } catch {
+        return candidate;
+      }
+    })();
+    const normalized = decoded.replace(/^\/+/, "");
+    const idx = normalized.toLowerCase().indexOf("selfies/");
+    if (idx >= 0) {
+      keySet.add(normalized.slice(idx));
+    }
+  };
+
+  pushCandidate(raw);
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      pushCandidate(url.pathname);
+      pushCandidate(url.searchParams.get("key"));
+      pushCandidate(url.searchParams.get("selfie"));
+      pushCandidate(url.searchParams.get("selfieKey"));
+    } catch {
+      // ignore parse failures and rely on direct candidate parsing
+    }
+  }
+
+  return Array.from(keySet);
+};
+
 const isSelfieBlobMissingError = (error: unknown): boolean => {
   if (!error || typeof error !== "object") {
     return false;
@@ -769,19 +812,16 @@ router.get("/selfies/:userId", async (req, res) => {
       throw error;
     }
   }
-  const selfieKeys: string[] = [];
-  if (user?.selfieUrl) {
-    selfieKeys.push(user.selfieUrl);
-  }
+  const selfieKeys = new Set<string>(deriveSelfieKeyCandidates(user?.selfieUrl));
   try {
     const latestSession = await prisma.selfieVerificationSession.findFirst({
       where: { userId, status: { in: ["completed", "COMPLETED"] }, selfieUrl: { not: null } },
       select: { selfieUrl: true },
       orderBy: { completedAt: "desc" },
     });
-    const fallbackKey = latestSession?.selfieUrl ?? null;
-    if (fallbackKey && !selfieKeys.includes(fallbackKey)) {
-      selfieKeys.push(fallbackKey);
+    const fallbackKeys = deriveSelfieKeyCandidates(latestSession?.selfieUrl ?? null);
+    for (const key of fallbackKeys) {
+      selfieKeys.add(key);
     }
   } catch (error) {
     if (!isMissingTableError(error, "selfie_verification_sessions") && !isMissingColumnError(error)) {
@@ -789,12 +829,14 @@ router.get("/selfies/:userId", async (req, res) => {
     }
   }
 
-  if (!selfieKeys.length) {
+  const keyCandidates = Array.from(selfieKeys);
+  if (!keyCandidates.length) {
     return res.status(404).json({ error: "not_found" });
   }
 
   let lastMissingError: unknown = null;
-  for (const selfieKey of selfieKeys) {
+  let lastHardError: unknown = null;
+  for (const selfieKey of keyCandidates) {
     try {
       const selfieBytes = await downloadSelfieBytes(selfieKey);
       res.setHeader("Content-Type", contentTypeFromSelfieKey(selfieKey));
@@ -805,9 +847,14 @@ router.get("/selfies/:userId", async (req, res) => {
         lastMissingError = error;
         continue;
       }
-      console.error("[admin] selfie download error:", error?.message || error);
-      return res.status(500).json({ error: "download_failed" });
+      lastHardError = error;
+      continue;
     }
+  }
+
+  if (lastHardError && !lastMissingError) {
+    console.error("[admin] selfie download error:", (lastHardError as any)?.message || lastHardError);
+    return res.status(500).json({ error: "download_failed" });
   }
 
   if (lastMissingError) {
@@ -815,7 +862,7 @@ router.get("/selfies/:userId", async (req, res) => {
       typeof (lastMissingError as { message?: unknown }).message === "string"
         ? (lastMissingError as { message?: string }).message
         : String(lastMissingError);
-    console.warn("[admin] selfie preview missing", { userId, selfieKeys, error: message });
+    console.warn("[admin] selfie preview missing", { userId, selfieKeys: keyCandidates, error: message });
   }
   return res.status(404).json({ error: "not_found" });
 });

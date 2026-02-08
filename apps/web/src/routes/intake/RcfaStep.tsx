@@ -1,13 +1,9 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { startRcfa, submitRcfa, skipRcfa, type RcfaClientItem } from "../../api/rcfa";
 import { WizardNavigation } from "../../components/WizardNavigation";
-
-const RCFA_ENABLED =
-  typeof import.meta !== "undefined" &&
-  typeof (import.meta as any).env !== "undefined" &&
-  (import.meta as any).env.VITE_FEATURE_RCFA_ENABLED === "1";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 
 const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
 
@@ -21,9 +17,11 @@ export function RcfaStep() {
   const [completed, setCompleted] = useState(false);
   const [recheckSuggested, setRecheckSuggested] = useState(false);
   const [selectedValue, setSelectedValue] = useState<string | number | null>(null);
+  const [answered, setAnswered] = useState(0);
+  const [totalItems, setTotalItems] = useState(44);
 
   useEffect(() => {
-    if (!RCFA_ENABLED) {
+    if (!FEATURE_RCFA_ENABLED) {
       navigate("/concierge?autostart=1&override=1");
       return;
     }
@@ -34,8 +32,10 @@ export function RcfaStep() {
         setCurrentItem(session.item);
         setRecheckSuggested(session.recheckSuggested);
         setCompleted(session.completed);
+        setAnswered(session.answered ?? 0);
+        setTotalItems(session.totalItems ?? 44);
         setStartedAt(Date.now());
-      } catch (err) {
+      } catch {
         setError("We could not start the RCFA step. Please try again.");
       } finally {
         setLoading(false);
@@ -79,12 +79,14 @@ export function RcfaStep() {
       setCurrentItem(session.item);
       setCompleted(session.completed);
       setRecheckSuggested(session.recheckSuggested);
+      setAnswered(session.answered ?? answered);
+      setTotalItems(session.totalItems ?? totalItems);
       setSelectedValue(null);
       setStartedAt(Date.now());
       if (session.completed) {
         setLoading(false);
       }
-    } catch (err) {
+    } catch {
       setError("We could not save that response. Please try again.");
     } finally {
       setLoading(false);
@@ -96,27 +98,21 @@ export function RcfaStep() {
     navigate("/concierge?autostart=1&override=1");
   };
 
-  if (!RCFA_ENABLED) return null;
+  if (!FEATURE_RCFA_ENABLED) return null;
 
   if (loading && !currentItem && !completed) {
     return <div className="rounded-lg border border-slate-200 bg-white p-6">Loading assessment...</div>;
   }
 
   if (error) {
-    return (
-      <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">
-        {error}
-      </div>
-    );
+    return <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">{error}</div>;
   }
 
   if (completed) {
     return (
       <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-emerald-800">
-        <h2 className="text-lg font-semibold">Thanks - you&apos;re done.</h2>
-        <p>
-          Your answers help improve matching quality. We never treat this as a diagnosis.
-        </p>
+        <h2 className="text-lg font-semibold">Thanks - you're done.</h2>
+        <p>Your answers help improve matching quality. We never treat this as a diagnosis.</p>
         {recheckSuggested && (
           <p className="text-sm text-emerald-700">
             A couple answers didn't match earlier responses. You can retake later to improve accuracy.
@@ -143,9 +139,13 @@ export function RcfaStep() {
   return (
     <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
       <header className="space-y-2">
-        <h2 className="text-lg font-semibold text-slate-900">Quick relationship check-in</h2>
+        <h2 className="text-lg font-semibold text-slate-900">RCFA Quick check-in</h2>
         <p className="text-sm text-slate-600">
-          This helps improve matching accuracy. It's not a diagnosis, and you can skip anytime.
+          You're answering {totalItems} one-at-a-time items to improve match accuracy. This is non-diagnostic, and
+          you can skip anytime.
+        </p>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          Question {Math.min(answered + 1, totalItems)} of {totalItems}
         </p>
       </header>
 
@@ -167,12 +167,7 @@ export function RcfaStep() {
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, index) => {
-              const value =
-                currentItem.format === "forced_choice_pair"
-                  ? index === 0
-                    ? "A"
-                    : "B"
-                  : option;
+              const value = currentItem.format === "forced_choice_pair" ? (index === 0 ? "A" : "B") : option;
               return (
                 <button
                   type="button"
@@ -193,9 +188,7 @@ export function RcfaStep() {
           <button
             type="button"
             onClick={() => setSelectedValue("NA")}
-            className={`text-sm font-medium ${
-              selectedValue === "NA" ? "text-brand-600" : "text-slate-500"
-            }`}
+            className={`text-sm font-medium ${selectedValue === "NA" ? "text-brand-600" : "text-slate-500"}`}
           >
             Not applicable
           </button>
@@ -214,5 +207,3 @@ export function RcfaStep() {
     </section>
   );
 }
-
-
