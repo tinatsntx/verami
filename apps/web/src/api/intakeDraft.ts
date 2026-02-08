@@ -14,28 +14,112 @@ const normalizeEmail = (email?: string | null): string | null => {
   return trimmed.length ? trimmed : null;
 };
 
+type DraftCandidate = {
+  draft: IntakeDraft;
+  updatedAt?: string | null;
+  source: "local" | "primary" | "legacy";
+};
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function parseIsoTimestamp(value: string | null | undefined): number | null {
+  if (!isNonEmptyString(value)) {
+    return null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function hasMeaningfulValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.some((item) => hasMeaningfulValue(item));
+  if (typeof value === "object") return Object.values(value as Record<string, unknown>).some((entry) => hasMeaningfulValue(entry));
+  return false;
+}
+
+function hasMeaningfulDraftData(draft: IntakeDraft): boolean {
+  const { account: _account, ...rest } = draft;
+  return hasMeaningfulValue(rest);
+}
+
+function pickPreferredDraft(
+  local: DraftCandidate | null,
+  remote: DraftCandidate | null,
+): DraftCandidate | null {
+  if (!local && !remote) return null;
+  if (!local) return remote;
+  if (!remote) return local;
+
+  const localTs = parseIsoTimestamp(local.updatedAt);
+  const remoteTs = parseIsoTimestamp(remote.updatedAt);
+
+  if (localTs !== null && remoteTs !== null) {
+    return localTs >= remoteTs ? local : remote;
+  }
+
+  const localHasData = hasMeaningfulDraftData(local.draft);
+  const remoteHasData = hasMeaningfulDraftData(remote.draft);
+  if (localHasData !== remoteHasData) {
+    return localHasData ? local : remote;
+  }
+
+  return remote;
+}
+
 export async function fetchIntakeDraft(params: {
   userId?: string | null;
   email?: string | null;
 }): Promise<IntakeDraft | null> {
   const normalizedEmail = normalizeEmail(params.email);
+  const local = readLocalIntakeDraft(params.userId, normalizedEmail ?? params.email ?? null);
+  const localCandidate: DraftCandidate | null = local?.draft
+    ? {
+        draft: local.draft,
+        updatedAt: local.updatedAt,
+        source: "local",
+      }
+    : null;
+
   if (!normalizedEmail) {
-    const local = readLocalIntakeDraft(params.userId, params.email ?? null);
-    return local?.draft ?? null;
+    return localCandidate?.draft ?? null;
   }
 
   try {
     const query = encodeURIComponent(normalizedEmail);
+    let primaryCandidate: DraftCandidate | null = null;
     const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
     if (data?.draft) {
-      writeLocalIntakeDraft(data.draft, params.userId, normalizedEmail);
-      return data.draft;
+      primaryCandidate = {
+        draft: data.draft,
+        updatedAt: data.updatedAt ?? null,
+        source: "primary",
+      };
     }
+
+    let legacyCandidate: DraftCandidate | null = null;
     const legacyData = await getLegacyJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
     if (legacyData?.draft) {
-      writeLocalIntakeDraft(legacyData.draft, params.userId, normalizedEmail);
-      return legacyData.draft;
+      legacyCandidate = {
+        draft: legacyData.draft,
+        updatedAt: legacyData.updatedAt ?? null,
+        source: "legacy",
+      };
     }
+
+    const remoteCandidate = pickPreferredDraft(primaryCandidate, legacyCandidate);
+    const selected = pickPreferredDraft(localCandidate, remoteCandidate);
+    if (selected) {
+      if (selected.source !== "local") {
+        writeLocalIntakeDraft(selected.draft, params.userId, normalizedEmail);
+      }
+      return selected.draft;
+    }
+
     return null;
   } catch (error) {
     if (error instanceof HttpError && (error.response.status === 404 || error.response.status === 401)) {
@@ -43,15 +127,22 @@ export async function fetchIntakeDraft(params: {
         const query = encodeURIComponent(normalizedEmail);
         const legacyData = await getLegacyJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
         if (legacyData?.draft) {
-          writeLocalIntakeDraft(legacyData.draft, params.userId, normalizedEmail);
-          return legacyData.draft;
+          const legacyCandidate: DraftCandidate = {
+            draft: legacyData.draft,
+            updatedAt: legacyData.updatedAt ?? null,
+            source: "legacy",
+          };
+          const selected = pickPreferredDraft(localCandidate, legacyCandidate) ?? legacyCandidate;
+          if (selected.source !== "local") {
+            writeLocalIntakeDraft(selected.draft, params.userId, normalizedEmail);
+          }
+          return selected.draft;
         }
       } catch {
         // swallow and use local fallback
       }
     }
-    const local = readLocalIntakeDraft(params.userId, normalizedEmail);
-    return local?.draft ?? null;
+    return localCandidate?.draft ?? null;
   }
 }
 

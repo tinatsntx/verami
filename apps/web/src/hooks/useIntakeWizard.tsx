@@ -104,6 +104,18 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const authUserId = authSession?.user?.id ?? null;
   const authEmail = authSession?.user?.email ?? null;
   const hasMeaningfulAnswers = useMemo(() => hasMeaningfulDraftData(draft), [draft]);
+  const sessionHasMeaningfulDraft = useMemo(() => {
+    const payload = session?.intake?.payload;
+    if (!payload || typeof payload !== "object") {
+      return false;
+    }
+    try {
+      const parsed = intakeDraftSchema.parse(payload);
+      return hasMeaningfulDraftData(parsed);
+    } catch {
+      return false;
+    }
+  }, [session?.intake?.payload]);
 
   useEffect(() => {
     setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
@@ -145,15 +157,18 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
 
     try {
       const parsed = intakeDraftSchema.parse(intake.payload);
-      setDraft((prev) => mergeDraftForHydration(mergeWithDefaults(parsed), prev));
-      lastSyncedIntakeRef.current = syncKey;
+      const merged = mergeWithDefaults(parsed);
+      if (hasMeaningfulDraftData(merged)) {
+        setDraft((prev) => mergeDraftForHydration(merged, prev));
+        lastSyncedIntakeRef.current = syncKey;
+      }
     } catch (error) {
       console.warn("Failed to parse intake payload from session", error);
     }
   }, [session, sessionStatus, draft.account.email]);
 
   useEffect(() => {
-    if (session?.intake?.payload) {
+    if (sessionHasMeaningfulDraft) {
       return;
     }
     const resolvedEmail = (authEmail ?? accountEmail).trim();
@@ -193,7 +208,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [accountEmail, authEmail, authUserId, hasMeaningfulAnswers, session?.intake?.payload]);
+  }, [accountEmail, authEmail, authUserId, hasMeaningfulAnswers, sessionHasMeaningfulDraft]);
 
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
     if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
