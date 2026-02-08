@@ -2,6 +2,10 @@
   "name": "duet-monorepo",
   "private": true,
   "version": "0.1.0",
+  "engines": {
+    "node": "20.x",
+    "npm": "10.x"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
