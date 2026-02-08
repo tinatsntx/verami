@@ -188,6 +188,33 @@ const contentTypeFromSelfieKey = (value: string): string => {
   return "image/jpeg";
 };
 
+const isSelfieBlobMissingError = (error: unknown): boolean => {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const record = error as {
+    code?: unknown;
+    message?: unknown;
+    $metadata?: { httpStatusCode?: unknown };
+  };
+  const code = typeof record.code === "string" ? record.code.trim().toUpperCase() : "";
+  if (code === "ENOENT" || code === "NOSUCHKEY" || code === "NOTFOUND" || code === "NO_SUCH_KEY") {
+    return true;
+  }
+  const httpStatusCode =
+    typeof record.$metadata?.httpStatusCode === "number" ? record.$metadata.httpStatusCode : null;
+  if (httpStatusCode === 404) {
+    return true;
+  }
+  const message = typeof record.message === "string" ? record.message.trim().toLowerCase() : "";
+  return (
+    message.includes("enoent") ||
+    message.includes("no such key") ||
+    message.includes("not found") ||
+    message.includes("invalid_selfie_key")
+  );
+};
+
 async function safeDeleteMany(label: string, op: () => Promise<unknown>): Promise<void> {
   try {
     await op();
@@ -735,33 +762,55 @@ router.get("/selfies/:userId", async (req, res) => {
     where: { id: userId },
     select: { selfieUrl: true },
   });
-  let selfieUrl = user?.selfieUrl ?? null;
-  if (!selfieUrl) {
-    try {
-      const latestSession = await prisma.selfieVerificationSession.findFirst({
-        where: { userId, status: { in: ["completed", "COMPLETED"] }, selfieUrl: { not: null } },
-        select: { selfieUrl: true },
-        orderBy: { completedAt: "desc" },
-      });
-      selfieUrl = latestSession?.selfieUrl ?? null;
-    } catch (error) {
-      if (!isMissingTableError(error, "selfie_verification_sessions") && !isMissingColumnError(error)) {
-        throw error;
-      }
+  const selfieKeys: string[] = [];
+  if (user?.selfieUrl) {
+    selfieKeys.push(user.selfieUrl);
+  }
+  try {
+    const latestSession = await prisma.selfieVerificationSession.findFirst({
+      where: { userId, status: { in: ["completed", "COMPLETED"] }, selfieUrl: { not: null } },
+      select: { selfieUrl: true },
+      orderBy: { completedAt: "desc" },
+    });
+    const fallbackKey = latestSession?.selfieUrl ?? null;
+    if (fallbackKey && !selfieKeys.includes(fallbackKey)) {
+      selfieKeys.push(fallbackKey);
+    }
+  } catch (error) {
+    if (!isMissingTableError(error, "selfie_verification_sessions") && !isMissingColumnError(error)) {
+      throw error;
     }
   }
 
-  if (!selfieUrl) {
+  if (!selfieKeys.length) {
     return res.status(404).json({ error: "not_found" });
   }
-  try {
-    const selfieBytes = await downloadSelfieBytes(selfieUrl);
-    res.setHeader("Content-Type", contentTypeFromSelfieKey(selfieUrl));
-    res.send(selfieBytes);
-  } catch (error: any) {
-    console.error("[admin] selfie download error:", error?.message || error);
-    res.status(500).json({ error: "download_failed" });
+
+  let lastMissingError: unknown = null;
+  for (const selfieKey of selfieKeys) {
+    try {
+      const selfieBytes = await downloadSelfieBytes(selfieKey);
+      res.setHeader("Content-Type", contentTypeFromSelfieKey(selfieKey));
+      res.send(selfieBytes);
+      return;
+    } catch (error: any) {
+      if (isSelfieBlobMissingError(error)) {
+        lastMissingError = error;
+        continue;
+      }
+      console.error("[admin] selfie download error:", error?.message || error);
+      return res.status(500).json({ error: "download_failed" });
+    }
   }
+
+  if (lastMissingError) {
+    const message =
+      typeof (lastMissingError as { message?: unknown }).message === "string"
+        ? (lastMissingError as { message?: string }).message
+        : String(lastMissingError);
+    console.warn("[admin] selfie preview missing", { userId, selfieKeys, error: message });
+  }
+  return res.status(404).json({ error: "not_found" });
 });
 
 router.post("/selfies/:userId/approve", validateResource({ params: z.object({ userId: z.string().uuid() }), body: notesSchema.optional() }), asyncHandler(async (req, res) => {
