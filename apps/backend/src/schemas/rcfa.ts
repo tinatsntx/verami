@@ -11,7 +11,7 @@ export const rcfaStartSchema = z
 
 export const rcfaSubmitSchema = z
   .object({
-    sessionId: z.string().uuid(),
+    sessionId: z.union([z.string().uuid(), z.string().regex(/^mem_rcfa_[a-z0-9_]+$/i)]),
     itemId: z.string().trim().min(2),
     response: z.record(z.unknown()),
     responseTimeMs: z.number().int().min(0).optional(),
