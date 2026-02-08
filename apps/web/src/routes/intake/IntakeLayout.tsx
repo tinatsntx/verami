@@ -38,6 +38,17 @@ export function IntakeLayout() {
           stepId: step.id,
         });
       }
+    } else if (location.pathname.startsWith("/intake/rcfa")) {
+      // RCFA runs after Review submission; keep the final intake step highlighted.
+      setCurrentStep("review");
+      if (userId || userEmail) {
+        setLocalIntakeProgress({
+          userId,
+          email: userEmail,
+          stepId: "review",
+          isComplete: true,
+        });
+      }
     } else if (location.pathname.startsWith("/intake/conversational")) {
       setCurrentStep(intakeSteps[0]?.id ?? "account");
     } else {
