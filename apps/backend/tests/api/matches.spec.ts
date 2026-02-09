@@ -135,6 +135,8 @@ describe("matches API", () => {
     prismaMock.user.findUnique.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "active_paid",
+      launchRiskFlags: null,
+      selfieStatus: null,
     } as any);
 
     prismaMock.user.findUnique.mockResolvedValueOnce({
