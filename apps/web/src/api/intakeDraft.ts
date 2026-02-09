@@ -47,6 +47,17 @@ function hasMeaningfulDraftData(draft: IntakeDraft): boolean {
   return hasMeaningfulValue(rest);
 }
 
+function accountSignalScore(draft: IntakeDraft): number {
+  const email = typeof draft.account?.email === "string" ? draft.account.email.trim() : "";
+  const phone = typeof draft.account?.phone === "string" ? draft.account.phone.trim() : "";
+  const otpConsent = Boolean(draft.account?.otpConsent);
+  let score = 0;
+  if (email.length) score += 1;
+  if (phone.length) score += 1;
+  if (otpConsent) score += 1;
+  return score;
+}
+
 function pickPreferredDraft(
   local: DraftCandidate | null,
   remote: DraftCandidate | null,
@@ -55,17 +66,25 @@ function pickPreferredDraft(
   if (!local) return remote;
   if (!remote) return local;
 
+  const localHasData = hasMeaningfulDraftData(local.draft);
+  const remoteHasData = hasMeaningfulDraftData(remote.draft);
+  if (localHasData !== remoteHasData) {
+    return localHasData ? local : remote;
+  }
+
+  if (!localHasData && !remoteHasData) {
+    const localAccountScore = accountSignalScore(local.draft);
+    const remoteAccountScore = accountSignalScore(remote.draft);
+    if (localAccountScore !== remoteAccountScore) {
+      return localAccountScore > remoteAccountScore ? local : remote;
+    }
+  }
+
   const localTs = parseIsoTimestamp(local.updatedAt);
   const remoteTs = parseIsoTimestamp(remote.updatedAt);
 
   if (localTs !== null && remoteTs !== null) {
     return localTs >= remoteTs ? local : remote;
-  }
-
-  const localHasData = hasMeaningfulDraftData(local.draft);
-  const remoteHasData = hasMeaningfulDraftData(remote.draft);
-  if (localHasData !== remoteHasData) {
-    return localHasData ? local : remote;
   }
 
   return remote;

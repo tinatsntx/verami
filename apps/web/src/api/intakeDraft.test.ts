@@ -118,4 +118,36 @@ describe("fetchIntakeDraft", () => {
 
     expect(result?.basics.genderIdentities).toEqual(["Non-binary"]);
   });
+
+  it("keeps richer account data when newer remote draft is effectively empty", async () => {
+    const email = "tina@example.com";
+    const localDraft = makeDraft({
+      account: {
+        email,
+        phone: "+16465552222",
+        otpConsent: true,
+      },
+    });
+    const remoteDraft = makeDraft({
+      account: {
+        email,
+        phone: undefined,
+        otpConsent: false,
+      },
+    });
+
+    writeLocalDraft(email, localDraft, "2026-02-08T14:00:00.000Z");
+    httpMocks.getJSON.mockResolvedValue({
+      ok: true,
+      draft: remoteDraft,
+      updatedAt: "2026-02-08T15:00:00.000Z",
+    });
+    httpMocks.getLegacyJSON.mockResolvedValue({ ok: true, draft: null, updatedAt: null });
+
+    const result = await fetchIntakeDraft({ email });
+
+    expect(result?.account.email).toBe(email);
+    expect(result?.account.phone).toBe("+16465552222");
+    expect(result?.account.otpConsent).toBe(true);
+  });
 });
