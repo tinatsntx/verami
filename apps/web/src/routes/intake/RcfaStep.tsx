@@ -8,6 +8,10 @@ import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
 const CHOICE_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
+function isAllocationFormat(format: string): boolean {
+  return format === "allocation_10" || format === "microtask_allocation_10";
+}
+
 function getOptionValue(item: RcfaClientItem, option: string, index: number): string | number {
   if (item.format === "forced_choice_pair") {
     return index === 0 ? "A" : "B";
@@ -85,7 +89,7 @@ export function RcfaStep() {
       responsePayload.notApplicable = true;
     } else if (currentItem.format === "forced_choice_pair" || currentItem.format === "scenario_sjt") {
       responsePayload.choice = String(answer).toUpperCase();
-    } else if (currentItem.format === "allocation_10") {
+    } else if (isAllocationFormat(currentItem.format)) {
       responsePayload.aPoints = Number(answer ?? 0);
     } else {
       responsePayload.value = answer;
@@ -150,7 +154,9 @@ export function RcfaStep() {
   }
 
   const allocationValue = typeof selectedValue === "number" ? selectedValue : 5;
-  const showNotApplicable = currentItem.allowNotApplicable && currentItem.format !== "allocation_10";
+  const showNotApplicable = currentItem.allowNotApplicable && !isAllocationFormat(currentItem.format);
+  const allocationLabelA = (currentItem.labels?.A ?? currentItem.optionA ?? "option A").trim();
+  const allocationLabelB = (currentItem.labels?.B ?? currentItem.optionB ?? "option B").trim();
 
   return (
     <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
@@ -168,22 +174,36 @@ export function RcfaStep() {
       <div className="space-y-4">
         {submitError && <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{submitError}</div>}
         <p className="text-base font-medium text-slate-900">{currentItem.stem}</p>
-        {currentItem.format === "allocation_10" ? (
+        {isAllocationFormat(currentItem.format) ? (
           <div className="space-y-2">
-            <label className="text-sm text-slate-600">Allocate 0-10 points to option A</label>
+            <label className="text-sm text-slate-600">Allocate 0-10 points to {allocationLabelA}</label>
             <input
               type="range"
               min={0}
               max={10}
               value={allocationValue}
               onChange={(event) => setSelectedValue(Number(event.target.value))}
-              onMouseUp={() => void handleSubmit(allocationValue)}
-              onTouchEnd={() => void handleSubmit(allocationValue)}
-              onKeyUp={() => void handleSubmit(allocationValue)}
+              onMouseUp={(event) => {
+                const value = Number(event.currentTarget.value);
+                setSelectedValue(value);
+                void handleSubmit(value);
+              }}
+              onTouchEnd={(event) => {
+                const value = Number(event.currentTarget.value);
+                setSelectedValue(value);
+                void handleSubmit(value);
+              }}
+              onKeyUp={(event) => {
+                const value = Number(event.currentTarget.value);
+                setSelectedValue(value);
+                void handleSubmit(value);
+              }}
               disabled={submitting}
               className="w-full"
             />
-            <div className="text-sm text-slate-700">A points: {allocationValue}</div>
+            <div className="text-sm text-slate-700">
+              {allocationLabelA}: {allocationValue} points, {allocationLabelB}: {10 - allocationValue} points
+            </div>
             <p className="text-xs text-slate-500">Release the slider to submit and continue.</p>
           </div>
         ) : (

@@ -78,22 +78,39 @@ const memoryInProgressByUserForm = new Map<string, string>();
 const memoryResultsByUser = new Map<string, MemoryResult>();
 const memoryResultsBySession = new Map<string, MemoryResult>();
 
+function toClientFormat(format: string): string {
+  if (format === "microtask_allocation_10") {
+    return "allocation_10";
+  }
+  return format;
+}
+
 function toClientItem(item: RcfaParticipantItem, optionSets: Record<string, unknown>): RcfaClientItem {
   const options = Array.isArray(item.options)
     ? item.options
     : item.options && typeof item.options === "object" && "ref" in item.options
       ? (optionSets[(item.options as { ref?: string }).ref ?? ""] as string[]) ?? []
       : undefined;
+  const optionConfig =
+    item.options && typeof item.options === "object" && !Array.isArray(item.options) && !("ref" in item.options)
+      ? (item.options as Record<string, unknown>)
+      : null;
+  const optionALabel =
+    item.option_a ?? (typeof optionConfig?.A_label === "string" ? (optionConfig.A_label as string) : undefined);
+  const optionBLabel =
+    item.option_b ?? (typeof optionConfig?.B_label === "string" ? (optionConfig.B_label as string) : undefined);
+  const labelA = item.A_label ?? (typeof optionConfig?.A_label === "string" ? (optionConfig.A_label as string) : undefined);
+  const labelB = item.B_label ?? (typeof optionConfig?.B_label === "string" ? (optionConfig.B_label as string) : undefined);
   return {
     id: item.id,
-    format: item.format,
+    format: toClientFormat(item.format),
     stem: item.stem,
     required: Boolean(item.required ?? true),
     allowNotApplicable: Boolean(item.allow_not_applicable ?? false),
     options,
-    optionA: item.option_a,
-    optionB: item.option_b,
-    labels: { A: item.A_label, B: item.B_label },
+    optionA: optionALabel,
+    optionB: optionBLabel,
+    labels: { A: labelA, B: labelB },
   };
 }
 

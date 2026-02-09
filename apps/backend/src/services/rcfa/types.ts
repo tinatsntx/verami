@@ -6,6 +6,7 @@ export type RcfaItemFormat =
   | "forced_choice_pair"
   | "scenario_sjt"
   | "allocation_10"
+  | "microtask_allocation_10"
   | "preference"
   | "preference_single_select";
 
@@ -15,7 +16,7 @@ export type RcfaParticipantItem = {
   stem: string;
   required?: boolean;
   allow_not_applicable?: boolean;
-  options?: string[] | { ref?: string };
+  options?: string[] | { ref?: string } | Record<string, unknown>;
   option_a?: string;
   option_b?: string;
   A_label?: string;
