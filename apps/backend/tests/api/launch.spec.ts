@@ -1,44 +1,27 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/db/prisma", () => {
-  const user = {
-    update: vi.fn(),
-    findUnique: vi.fn(),
-  };
-  const waitlistEntry = {
-    create: vi.fn(),
-  };
-  const regionLaunchConfig = {
-    findUnique: vi.fn(),
-    create: vi.fn(),
-  };
-  return { prisma: { user, waitlistEntry, regionLaunchConfig } };
-});
-
-vi.mock("../../src/services/ipGeo", () => {
-  return {
-    lookupIpGeo: vi.fn(),
-  };
-});
-
-import { prisma } from "../../src/db/prisma";
-import { lookupIpGeo } from "../../src/services/ipGeo";
 import { createApp } from "../../src/app";
+import { prisma } from "../../src/db/prisma";
+import * as ipGeoService from "../../src/services/ipGeo";
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma, true);
-const lookupIpGeoMock = vi.mocked(lookupIpGeo);
+
+const userUpdateMock = vi.spyOn(prisma.user, "update");
+const waitlistCreateMock = vi.spyOn(prisma.waitlistEntry, "create");
+const regionFindUniqueMock = vi.spyOn(prisma.regionLaunchConfig, "findUnique");
+const regionCreateMock = vi.spyOn(prisma.regionLaunchConfig, "create");
+const lookupIpGeoMock = vi.spyOn(ipGeoService, "lookupIpGeo");
 
 describe("launch gate API", () => {
   beforeEach(() => {
     lookupIpGeoMock.mockReset();
-    prismaMock.user.update.mockReset();
-    prismaMock.waitlistEntry.create.mockReset();
-    prismaMock.regionLaunchConfig.findUnique.mockReset();
-    prismaMock.regionLaunchConfig.create.mockReset();
+    userUpdateMock.mockReset();
+    waitlistCreateMock.mockReset();
+    regionFindUniqueMock.mockReset();
+    regionCreateMock.mockReset();
 
-    prismaMock.regionLaunchConfig.findUnique.mockResolvedValue({
+    regionFindUniqueMock.mockResolvedValue({
       regionKey: "dfw",
       name: "Dallas-Fort Worth",
       centerLat: 32.7767,
@@ -73,10 +56,7 @@ describe("launch gate API", () => {
   });
 
   it("returns validation error details for invalid geo payloads", async () => {
-    const res = await request(app)
-      .post("/v1/launch/geo-check")
-      .send({ lat: "nope" })
-      .expect(400);
+    const res = await request(app).post("/v1/launch/geo-check").send({ lat: "nope" }).expect(400);
 
     expect(res.body.error.code).toBe("VALIDATION_ERROR");
     expect(res.body.error.details?.fields?.lat?.length).toBeGreaterThan(0);
@@ -104,7 +84,7 @@ describe("launch gate API", () => {
       .expect(200);
 
     expect(res.body.ok).toBe(true);
-    expect(prismaMock.waitlistEntry.create).toHaveBeenCalledWith({
+    expect(waitlistCreateMock).toHaveBeenCalledWith({
       data: expect.objectContaining({
         email: "waitlist@example.com",
         latTrunc: 32.777,

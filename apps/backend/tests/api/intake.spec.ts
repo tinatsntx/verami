@@ -1,39 +1,20 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/db/prisma", () => {
-  const user = {
-    upsert: vi.fn(),
-    findUnique: vi.fn(),
-  };
-  const verificationStatus = {
-    upsert: vi.fn(),
-    findFirst: vi.fn(),
-  };
-  return { prisma: { user, verificationStatus } };
-});
-
-vi.mock("../../src/verify", () => {
-  return {
-    startDocumentCheck: vi.fn(),
-    getDocumentStatus: vi.fn(),
-    verificationProvider: {
-      startCheck: vi.fn(),
-    },
-  };
-});
-
-import { prisma } from "../../src/db/prisma";
-import { startDocumentCheck } from "../../src/verify";
 import { createApp } from "../../src/app";
+import { prisma } from "../../src/db/prisma";
+import * as verifyModule from "../../src/verify";
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma, true);
-const startDocumentCheckMock = vi.mocked(startDocumentCheck);
+
+const userUpsertMock = vi.spyOn(prisma.user, "upsert");
+const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const startDocumentCheckMock = vi.spyOn(verifyModule, "startDocumentCheck");
 
 describe("intake submission", () => {
   beforeEach(() => {
-    prismaMock.user.upsert.mockResolvedValue({ id: "user-1" } as any);
+    userUpsertMock.mockReset();
+    userUpsertMock.mockResolvedValue({ id: "user-1" } as any);
   });
 
   it("strips optional intake fields and keeps them absent in the submission payload", async () => {
@@ -56,14 +37,12 @@ describe("intake submission", () => {
         willingToTravelKm: 30,
         availability: {
           timezone: "America/Chicago",
-          // omit typicalWeek on purpose to ensure it stays absent
         },
       },
       preferences: {
         ageMin: 28,
         ageMax: 38,
         values: ["Kindness"],
-        // omit interests entirely to ensure they are not injected later
       },
       dealbreakers: {
         mustNot: ["Smoking"],
@@ -95,12 +74,12 @@ describe("intake submission", () => {
 
 describe("verification document flow", () => {
   beforeEach(() => {
-    prismaMock.user.findUnique.mockReset();
-    startDocumentCheckMock.mockClear();
+    userFindUniqueMock.mockReset();
+    startDocumentCheckMock.mockReset();
   });
 
   it("rejects document verification when consent is missing", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({
+    userFindUniqueMock.mockResolvedValue({
       id: "user-403",
       profile: { consentVerification: false },
     } as any);

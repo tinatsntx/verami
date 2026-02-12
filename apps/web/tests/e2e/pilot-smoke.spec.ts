@@ -235,6 +235,8 @@ test.describe("Pilot intake smoke", () => {
     await page.getByLabel("I consent to optional identity checks (selfie/video) through Duet's verification partners.").check();
     await page.getByRole("button", { name: "Submit intake" }).click();
 
+    await expect(page.getByText("Intake submitted.")).toBeVisible();
+    await page.getByRole("link", { name: "Start RCFA Quick check-in" }).click();
     await expect(page.getByRole("heading", { name: "Thanks - you're done." })).toBeVisible();
     await page.getByRole("button", { name: "Continue to concierge" }).click();
 

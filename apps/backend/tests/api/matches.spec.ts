@@ -2,62 +2,39 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/db/prisma", () => {
-  const user = {
-    upsert: vi.fn(),
-    findUnique: vi.fn(),
-    findMany: vi.fn(),
-  };
-  const verificationStatus = {
-    upsert: vi.fn(),
-    findFirst: vi.fn(),
-  };
-  const match = {
-    findMany: vi.fn().mockResolvedValue([]),
-    findFirst: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-  };
-  return { prisma: { user, verificationStatus, match } };
-});
-
-vi.mock("../../src/verify", () => {
-  return {
-    startDocumentCheck: vi.fn(),
-    getDocumentStatus: vi.fn(),
-    verificationProvider: {
-      startCheck: vi.fn(),
-    },
-  };
-});
-
-vi.mock("../../src/match/candidateRepository", () => {
-  return {
-    loadCandidateSnapshots: vi.fn(),
-  };
-});
-
-import { prisma } from "../../src/db/prisma";
-import { loadCandidateSnapshots } from "../../src/match/candidateRepository";
 import { createApp } from "../../src/app";
+import { prisma } from "../../src/db/prisma";
+import * as candidateRepository from "../../src/match/candidateRepository";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma, true);
-const loadSnapshotsMock = vi.mocked(loadCandidateSnapshots);
+
+const userUpsertMock = vi.spyOn(prisma.user, "upsert");
+const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const userFindManyMock = vi.spyOn(prisma.user, "findMany");
+const matchFindManyMock = vi.spyOn(prisma.match, "findMany");
+const matchFindFirstMock = vi.spyOn(prisma.match, "findFirst");
+const matchCreateMock = vi.spyOn(prisma.match, "create");
+const matchUpdateMock = vi.spyOn(prisma.match, "update");
+const loadSnapshotsMock = vi.spyOn(candidateRepository, "loadCandidateSnapshots");
 
 describe("matches API", () => {
   beforeEach(() => {
-    prismaMock.user.upsert.mockResolvedValue({ id: "seeker-1" } as any);
-    prismaMock.match.findMany.mockReset();
-    prismaMock.match.findMany.mockResolvedValue([]);
-    prismaMock.match.findFirst.mockReset();
-    prismaMock.match.create.mockReset();
-    prismaMock.user.findMany.mockReset();
-    prismaMock.user.findMany.mockResolvedValue([]);
+    userUpsertMock.mockReset();
+    userFindUniqueMock.mockReset();
+    userFindManyMock.mockReset();
+    matchFindManyMock.mockReset();
+    matchFindFirstMock.mockReset();
+    matchCreateMock.mockReset();
+    matchUpdateMock.mockReset();
     loadSnapshotsMock.mockReset();
+
+    userUpsertMock.mockResolvedValue({ id: "seeker-1" } as any);
+    matchFindManyMock.mockResolvedValue([]);
+    userFindManyMock.mockResolvedValue([]);
+
     delete process.env.EXPERIMENTS_ENABLED;
     delete process.env.MATCH_RANKING_EXPERIMENT_KEY;
   });
@@ -83,14 +60,12 @@ describe("matches API", () => {
         willingToTravelKm: 25,
         availability: {
           timezone: "America/Chicago",
-          // intentionally omit typicalWeek so availability remains empty downstream
         },
       },
       preferences: {
         ageMin: 30,
         ageMax: 40,
         values: ["Curiosity"],
-        // omit interests entirely to prove they are not inferred
       },
       dealbreakers: {
         mustNot: [],
@@ -132,14 +107,14 @@ describe("matches API", () => {
       valuesMap.lifestyle = sanitized.dealbreakers.lifestyle;
     }
 
-    prismaMock.user.findUnique.mockResolvedValueOnce({
+    userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "active_paid",
       launchRiskFlags: null,
       selfieStatus: null,
     } as any);
 
-    prismaMock.user.findUnique.mockResolvedValueOnce({
+    userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       profile: { displayName: sanitized.basics.displayName },
       preferences: {

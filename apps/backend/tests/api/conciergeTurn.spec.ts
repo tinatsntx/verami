@@ -2,26 +2,18 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/db/prisma", () => {
-  const user = {
-    findUnique: vi.fn()
-  };
-  const conciergeSnapshot = {
-    findUnique: vi.fn()
-  };
-  return { prisma: { user, conciergeSnapshot } };
-});
-
-import { prisma } from "../../src/db/prisma";
-import { createApp } from "../../src/app";
-import { conciergeTurnTtlSeconds, encodeConciergeTurnState } from "../../src/services/conciergeTurnState";
 import { initFromForm } from "@duet/conversational-profiler";
+import { createApp } from "../../src/app";
+import { prisma } from "../../src/db/prisma";
+import { conciergeTurnTtlSeconds, encodeConciergeTurnState } from "../../src/services/conciergeTurnState";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 
 const app = createApp();
-const prismaMock = vi.mocked(prisma, true);
+
+const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const conciergeSnapshotFindUniqueMock = vi.spyOn(prisma.conciergeSnapshot, "findUnique");
 
 const baseUser = {
   id: "user-1",
@@ -29,7 +21,7 @@ const baseUser = {
   planStatus: "active_paid",
   membershipActiveUntil: null,
   valuesMap: { map: { distance_km: 20 } },
-  preferences: { ageMin: 25, ageMax: 35, maxDistanceKm: 30, dealbreakers: null }
+  preferences: { ageMin: 25, ageMax: 35, maxDistanceKm: 30, dealbreakers: null },
 };
 
 function buildAnswerValue(question: any) {
@@ -41,7 +33,7 @@ function buildAnswerValue(question: any) {
     return {
       kind: "bestworst",
       most: first ?? "Option A",
-      least: second ?? first ?? "Option B"
+      least: second ?? first ?? "Option B",
     };
   }
   if (question.kind === "triad") {
@@ -53,14 +45,17 @@ function buildAnswerValue(question: any) {
 
 describe("concierge turn API", () => {
   beforeEach(() => {
-    prismaMock.user.findUnique.mockImplementation(async (args: any) => {
+    userFindUniqueMock.mockReset();
+    conciergeSnapshotFindUniqueMock.mockReset();
+
+    userFindUniqueMock.mockImplementation(async (args: any) => {
       const id = args?.where?.id ?? baseUser.id;
       if (id === "user-2") {
         return { ...baseUser, id: "user-2", email: "user-2@example.com" } as any;
       }
       return { ...baseUser } as any;
     });
-    prismaMock.conciergeSnapshot.findUnique.mockResolvedValue(null as any);
+    conciergeSnapshotFindUniqueMock.mockResolvedValue(null as any);
   });
 
   it("advances on skip", async () => {
@@ -81,7 +76,7 @@ describe("concierge turn API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         stateToken: startRes.body.stateToken,
-        event: { type: "skip", questionId: firstQuestion.id }
+        event: { type: "skip", questionId: firstQuestion.id },
       })
       .expect(200);
 
@@ -112,7 +107,7 @@ describe("concierge turn API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         stateToken: startRes.body.stateToken,
-        event: { type: "answer", questionId: firstQuestion.id, value: answerValue }
+        event: { type: "answer", questionId: firstQuestion.id, value: answerValue },
       })
       .expect(200);
 
@@ -127,7 +122,7 @@ describe("concierge turn API", () => {
       userId: "user-1",
       sessionId: "session-expired",
       state: initFromForm({}),
-      issuedAtSeconds: expiredIat
+      issuedAtSeconds: expiredIat,
     });
 
     const res = await request(app)
@@ -135,7 +130,7 @@ describe("concierge turn API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         stateToken: expiredToken,
-        event: { type: "skip", questionId: "dealbreaker_orientation" }
+        event: { type: "skip", questionId: "dealbreaker_orientation" },
       })
       .expect(401);
 
@@ -147,7 +142,7 @@ describe("concierge turn API", () => {
     const mismatchedToken = encodeConciergeTurnState({
       userId: "user-1",
       sessionId: "session-mismatch",
-      state: initFromForm({})
+      state: initFromForm({}),
     });
 
     const res = await request(app)
@@ -155,7 +150,7 @@ describe("concierge turn API", () => {
       .set("Authorization", `Bearer ${token}`)
       .send({
         stateToken: mismatchedToken,
-        event: { type: "skip", questionId: "dealbreaker_orientation" }
+        event: { type: "skip", questionId: "dealbreaker_orientation" },
       })
       .expect(403);
 
