@@ -4,6 +4,8 @@ import { expect } from "vitest";
 import { webcrypto } from "crypto";
 import { TextDecoder, TextEncoder } from "util";
 
+process.env.NODE_ENV = "test";
+
 expect.extend(matchers);
 
 if (!globalThis.crypto) {

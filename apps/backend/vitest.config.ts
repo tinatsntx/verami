@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    clearMocks: true,
     setupFiles: ["./test/setup.ts"],
     reporters: "default",
     poolOptions: {

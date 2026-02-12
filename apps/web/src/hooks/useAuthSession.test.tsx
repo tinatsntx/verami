@@ -3,16 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 
 import { AuthSessionProvider, useAuthSession } from "./useAuthSession";
 
-const { mockGetSession, mockSignOut } = vi.hoisted(() => ({
-  mockGetSession: vi.fn(),
-  mockSignOut: vi.fn(),
-}));
-
-vi.mock("../lib/authClient", () => ({
-  getSession: mockGetSession,
-  signOut: mockSignOut,
-}));
-
 function SessionProbe() {
   const { loading, session } = useAuthSession();
 
@@ -25,18 +15,29 @@ function SessionProbe() {
 }
 
 describe("useAuthSession", () => {
+  const fetchMock = vi.fn();
+
   beforeEach(() => {
-    mockGetSession.mockReset();
-    mockSignOut.mockReset();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("clears loading in StrictMode after a successful session fetch", async () => {
-    mockGetSession.mockResolvedValue({
-      user: {
-        id: "user-1",
-        email: "strictmode@example.com",
-      },
-    });
+    fetchMock.mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          user: {
+            id: "user-1",
+            email: "strictmode@example.com",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
 
     render(
       <StrictMode>
@@ -51,10 +52,11 @@ describe("useAuthSession", () => {
     });
 
     expect(screen.getByTestId("email")).toHaveTextContent("strictmode@example.com");
+    expect(fetchMock).toHaveBeenCalled();
   });
 
   it("clears loading in StrictMode when session fetch fails", async () => {
-    mockGetSession.mockRejectedValue(new Error("network_failed"));
+    fetchMock.mockRejectedValue(new Error("network_failed"));
 
     render(
       <StrictMode>
@@ -69,5 +71,6 @@ describe("useAuthSession", () => {
     });
 
     expect(screen.getByTestId("email")).toHaveTextContent("none");
+    expect(fetchMock).toHaveBeenCalled();
   });
 });
