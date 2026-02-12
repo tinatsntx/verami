@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { startRcfa, submitRcfa, skipRcfa, type RcfaClientItem } from "../../api/rcfa";
@@ -40,6 +40,31 @@ export function RcfaStep() {
   const [answered, setAnswered] = useState(0);
   const [totalItems, setTotalItems] = useState(44);
 
+  const loadSession = useCallback(async () => {
+    if (!FEATURE_RCFA_ENABLED) {
+      navigate("/concierge?autostart=1&override=1");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { session } = await startRcfa("QUICK");
+      setSessionId(session.sessionId);
+      setCurrentItem(session.item);
+      setRecheckSuggested(session.recheckSuggested);
+      setCompleted(session.completed);
+      setAnswered(session.answered ?? 0);
+      setTotalItems(session.totalItems ?? 44);
+      setSelectedValue(null);
+      setStartedAt(Date.now());
+      setStartupError(null);
+      setSubmitError(null);
+    } catch {
+      setStartupError("We could not start the RCFA step. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
   useEffect(() => {
     if (!FEATURE_RCFA_ENABLED) {
       navigate("/concierge?autostart=1&override=1");
@@ -47,23 +72,13 @@ export function RcfaStep() {
     }
     const run = async () => {
       try {
-        const { session } = await startRcfa("QUICK");
-        setSessionId(session.sessionId);
-        setCurrentItem(session.item);
-        setRecheckSuggested(session.recheckSuggested);
-        setCompleted(session.completed);
-        setAnswered(session.answered ?? 0);
-        setTotalItems(session.totalItems ?? 44);
-        setStartedAt(Date.now());
-        setStartupError(null);
+        await loadSession();
       } catch {
-        setStartupError("We could not start the RCFA step. Please try again.");
-      } finally {
-        setLoading(false);
+        // no-op: loadSession already sets page-level errors
       }
     };
     void run();
-  }, [navigate]);
+  }, [loadSession, navigate]);
 
   const options = useMemo(() => {
     if (!currentItem) return [];
@@ -125,7 +140,18 @@ export function RcfaStep() {
   }
 
   if (startupError) {
-    return <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">{startupError}</div>;
+    return (
+      <div className="space-y-3 rounded-lg border border-rose-200 bg-rose-50 p-6 text-rose-700">
+        <p>{startupError}</p>
+        <button
+          type="button"
+          onClick={() => void loadSession()}
+          className="inline-flex items-center justify-center rounded-md border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-100"
+        >
+          Try again
+        </button>
+      </div>
+    );
   }
 
   if (completed) {
@@ -157,6 +183,7 @@ export function RcfaStep() {
   const showNotApplicable = currentItem.allowNotApplicable && !isAllocationFormat(currentItem.format);
   const allocationLabelA = (currentItem.labels?.A ?? currentItem.optionA ?? "option A").trim();
   const allocationLabelB = (currentItem.labels?.B ?? currentItem.optionB ?? "option B").trim();
+  const progressPercent = Math.min(100, Math.max(0, Math.round((answered / Math.max(totalItems, 1)) * 100)));
 
   return (
     <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-6">
@@ -169,10 +196,30 @@ export function RcfaStep() {
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
           Question {Math.min(answered + 1, totalItems)} of {totalItems}
         </p>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+          <div
+            className="h-full rounded-full bg-brand-500 transition-[width] duration-300 ease-out"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
       </header>
 
       <div className="space-y-4">
-        {submitError && <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{submitError}</div>}
+        {submitError && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            <span>{submitError}</span>
+            {selectedValue !== null && selectedValue !== "" && (
+              <button
+                type="button"
+                onClick={() => void handleSubmit(selectedValue)}
+                disabled={submitting}
+                className="rounded-md border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         <p className="text-base font-medium text-slate-900">{currentItem.stem}</p>
         {isAllocationFormat(currentItem.format) ? (
           <div className="space-y-2">
@@ -183,28 +230,20 @@ export function RcfaStep() {
               max={10}
               value={allocationValue}
               onChange={(event) => setSelectedValue(Number(event.target.value))}
-              onMouseUp={(event) => {
-                const value = Number(event.currentTarget.value);
-                setSelectedValue(value);
-                void handleSubmit(value);
-              }}
-              onTouchEnd={(event) => {
-                const value = Number(event.currentTarget.value);
-                setSelectedValue(value);
-                void handleSubmit(value);
-              }}
-              onKeyUp={(event) => {
-                const value = Number(event.currentTarget.value);
-                setSelectedValue(value);
-                void handleSubmit(value);
-              }}
               disabled={submitting}
               className="w-full"
             />
             <div className="text-sm text-slate-700">
               {allocationLabelA}: {allocationValue} points, {allocationLabelB}: {10 - allocationValue} points
             </div>
-            <p className="text-xs text-slate-500">Release the slider to submit and continue.</p>
+            <button
+              type="button"
+              onClick={() => void handleSubmit(allocationValue)}
+              disabled={submitting}
+              className="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {submitting ? "Saving..." : "Continue"}
+            </button>
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
