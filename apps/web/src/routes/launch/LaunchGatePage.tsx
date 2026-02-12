@@ -166,7 +166,8 @@ export function LaunchGatePage() {
       const inviteInfo = payload.zip
         ? "ZIP confirmed — you're in the pilot area. This pilot is invite-only. Enter your invite code to continue."
         : "Location confirmed — you're in the pilot area. This pilot is invite-only. Enter your invite code to continue.";
-      const inviteTokenPresent = inviteValid || Boolean(readInviteToken());
+      const inviteTokenPresent =
+        inviteValid || response.inviteAccepted || Boolean(readInviteToken()) || Boolean(inviteToken.trim());
       writeLaunchGateState({
         mode: response.mode,
         allowed: response.allowed,
@@ -219,6 +220,7 @@ export function LaunchGatePage() {
     [
       inviteRequired,
       inviteValid,
+      inviteToken,
       needsInvite,
       isWaitlistOnly,
       proceedToNextStep,
@@ -348,7 +350,7 @@ export function LaunchGatePage() {
     if (stored.userId && stored.userId !== userId) {
       return;
     }
-    if (stored.inviteRequired && !readInviteToken()) {
+    if (stored.inviteRequired && !stored.inviteTokenPresent && !readInviteToken()) {
       return;
     }
 
