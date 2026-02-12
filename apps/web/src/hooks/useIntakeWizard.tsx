@@ -317,7 +317,6 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       } else {
         await submitIntakeDraftLegacy(payload);
       }
-      await submitDraftToServer(payload);
       const normalizedEmail = payload.account.email.trim();
       clearIssues(SECTION_KEYS);
       setSubmitResult({ submittedAt: new Date().toISOString(), submission: payload });
