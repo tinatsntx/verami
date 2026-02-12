@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { mockAuthenticatedUser } from "./helpers/auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
 test.describe("Concierge turn flow", () => {
   test("starts via Turn API and advances on skip", async ({ page }) => {
     const calls: Array<{ event: { type: string } }> = [];
+    await mockAuthenticatedUser(page, { userId: "test-user", email: "test@example.com" });
 
     await page.route("**/v1/csrf-token", (route) => {
       route.fulfill({
@@ -134,13 +136,13 @@ test.describe("Concierge turn flow", () => {
     await page.goto("/concierge");
 
     await expect(page.getByRole("heading", { name: "AI Matchmaker" })).toBeVisible();
-    await expect(page.getByText("How far are you open to travel?")).toBeVisible();
+    await expect(page.locator("p", { hasText: "How far are you open to travel?" }).first()).toBeVisible();
     await expect(page.getByText("28%")).toBeVisible();
     await expect(page.getByText(/scroll up/i)).toHaveCount(0);
 
     await page.getByRole("button", { name: /Skip question/i }).click();
 
-    await expect(page.getByText("What's your relationship goal right now?")).toBeVisible();
+    await expect(page.locator("p", { hasText: "What's your relationship goal right now?" }).first()).toBeVisible();
 
     await page.getByRole("button", { name: "Long-term partner" }).click();
 

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { mockAuthenticatedUser } from "./helpers/auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
@@ -31,6 +32,10 @@ async function assertElementInTabOrder(locator: import("@playwright/test").Locat
 test.describe("Intake wizard", () => {
   test("submitting with optional interests omitted keeps UI accessible", async ({ page }) => {
     const email = `nophantom-${Date.now()}@example.com`;
+    await mockAuthenticatedUser(page, { email });
+    await page.addInitScript((storedEmail) => {
+      window.sessionStorage.setItem("duet:lastSubmittedEmail", storedEmail as string);
+    }, email);
     const sanitizedSubmission = {
       account: { email, phone: "", otpConsent: true },
       basics: {

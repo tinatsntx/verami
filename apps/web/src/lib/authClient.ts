@@ -38,6 +38,7 @@ export type SignInOptions = {
 };
 
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
+const SESSION_REQUEST_TIMEOUT_MS = 10_000;
 
 const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> => {
   const response = await fetch(input, {
@@ -83,7 +84,25 @@ export const getProviders = async (): Promise<AuthProviders> => {
 };
 
 export const getSession = async (): Promise<AuthSession | null> => {
-  const response = await fetch("/api/auth/session", { credentials: "include", cache: "no-store" });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), SESSION_REQUEST_TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/session", {
+      credentials: "include",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error(`Session request timed out (${SESSION_REQUEST_TIMEOUT_MS}ms).`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+
   if (!response.ok) {
     throw new Error(`Request failed (${response.status}).`);
   }

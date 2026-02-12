@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockAuthenticatedUser } from "./helpers/auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
@@ -28,6 +29,7 @@ async function assertElementInTabOrder(locator: import("@playwright/test").Locat
 test.describe("Results persona explain", () => {
   test("shows matchmaker narrative and feedback controls", async ({ page }) => {
     const email = `insights-${Date.now()}@example.com`;
+    await mockAuthenticatedUser(page);
 
     const matchesResponse = {
       ok: true,
