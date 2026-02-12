@@ -18,7 +18,7 @@
         "db:push": "prisma db push",
         "db:seed": "tsx prisma/seed.ts",
         "build": "tsc -p tsconfig.build.json && node scripts/verify-dist.cjs",
-        "start": "npm run db:migrate && node dist/server.js",
+        "start": "node scripts/start-server.cjs",
         "selfie:verify": "tsx ../../scripts/selfieVerifier.ts",
         "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/anti-abuse run build && npm --prefix ../../packages/reciprocal-matcher run build && npm --prefix ../../packages/trait-engine run build && npm --prefix ../../packages/conversational-profiler run build && npm --prefix ../../packages/idv run build && npm run prisma:generate"
     },
