@@ -40,4 +40,21 @@ describe("intakeStorage", () => {
     const migratedKey = `${DRAFT_PREFIX}:user-1`;
     expect(window.localStorage.getItem(migratedKey)).toBeTruthy();
   });
+
+  it("reads drafts from anonymous key and migrates once user identity exists", () => {
+    const draft = createEmptyDraft();
+    const unknownKey = `${DRAFT_PREFIX}:unknown`;
+    const payload = {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      draft,
+    };
+    window.localStorage.setItem(unknownKey, JSON.stringify(payload));
+
+    const result = readLocalIntakeDraft("user-2", "known@example.com");
+    expect(result?.draft).toEqual(draft);
+
+    const migratedKey = `${DRAFT_PREFIX}:user-2`;
+    expect(window.localStorage.getItem(migratedKey)).toBeTruthy();
+  });
 });

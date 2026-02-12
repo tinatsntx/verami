@@ -1,72 +1,43 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import { intakeWizardDraftSchema } from "@duet/shared";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/ai/openai", () => ({
-  conciergeChat: vi.fn().mockResolvedValue("hello"),
-  extractSnapshotFromTranscript: vi.fn().mockResolvedValue({}),
-}));
-
-vi.mock("../src/services/otpService", () => ({
-  requestOtpForEmail: vi.fn(),
-  verifyOtpForEmail: vi.fn(),
-  hashIdentifier: vi.fn((value: string) => `hash:${value}`),
-}));
-
-vi.mock("../src/db/prisma", () => {
-  const mock = {
-    otpToken: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    user: {
-      upsert: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    verificationStatus: {
-      findFirst: vi.fn(),
-      upsert: vi.fn(),
-    },
-  };
-  return { prisma: mock };
-});
-
-vi.mock("../src/verify", () => ({
-  verificationProvider: {
-    startCheck: vi.fn(),
-  },
-}));
-
-import { requestOtpForEmail, verifyOtpForEmail } from "../src/services/otpService";
-import { prisma } from "../src/db/prisma";
-import { verificationProvider } from "../src/verify";
 import { createApp } from "../src/app";
+import { prisma } from "../src/db/prisma";
+import * as otpService from "../src/services/otpService";
+import { verificationProvider } from "../src/verify";
 
 const app = createApp();
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
+const requestOtpForEmailMock = vi.spyOn(otpService, "requestOtpForEmail");
+const verifyOtpForEmailMock = vi.spyOn(otpService, "verifyOtpForEmail");
+const hashIdentifierMock = vi.spyOn(otpService, "hashIdentifier").mockImplementation((value: string) => `hash:${value}`);
+
+const userUpsertMock = vi.spyOn(prisma.user, "upsert");
+const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const verificationFindFirstMock = vi.spyOn(prisma.verificationStatus, "findFirst");
+const verificationUpsertMock = vi.spyOn(prisma.verificationStatus, "upsert");
+const startCheckMock = vi.spyOn(verificationProvider, "startCheck");
+
 describe("auth routes", () => {
   beforeEach(() => {
-    vi.mocked(requestOtpForEmail).mockReset();
-    vi.mocked(verifyOtpForEmail).mockReset();
-    prisma.user.upsert.mockReset();
-    prisma.user.findUnique?.mockReset();
+    requestOtpForEmailMock.mockReset();
+    verifyOtpForEmailMock.mockReset();
+    hashIdentifierMock.mockClear();
+    userUpsertMock.mockReset();
+    userFindUniqueMock.mockReset();
   });
 
   it("returns debug OTP code only when OTP_TEST_MODE is true", async () => {
     process.env.OTP_TEST_MODE = "true";
     const expiresAt = new Date("2025-01-01T00:00:00Z");
-    vi.mocked(requestOtpForEmail).mockResolvedValue({ code: "123456", expiresAt });
+    requestOtpForEmailMock.mockResolvedValue({ code: "123456", expiresAt });
 
-    const res = await request(app)
-      .post("/v1/auth/request-otp")
-      .send({ email: "user@example.com" })
-      .expect(200);
+    const res = await request(app).post("/v1/auth/request-otp").send({ email: "user@example.com" }).expect(200);
 
     expect(res.body).toMatchObject({ ok: true, debugCode: "123456" });
     expect(new Date(res.body.expiresAt).toISOString()).toBe(expiresAt.toISOString());
@@ -74,7 +45,7 @@ describe("auth routes", () => {
   });
 
   it("verifies OTP and returns user id", async () => {
-    vi.mocked(verifyOtpForEmail).mockResolvedValue({ id: "user-123" } as any);
+    verifyOtpForEmailMock.mockResolvedValue({ id: "user-123" } as any);
 
     const res = await request(app)
       .post("/v1/auth/verify-otp")
@@ -85,7 +56,7 @@ describe("auth routes", () => {
   });
 
   it("captures consent for matchmaking and verification", async () => {
-    prisma.user.upsert.mockResolvedValue({
+    userUpsertMock.mockResolvedValue({
       id: "user-1",
       profile: {
         consentMatchmaking: true,
@@ -102,7 +73,7 @@ describe("auth routes", () => {
       })
       .expect(200);
 
-    expect(prisma.user.upsert).toHaveBeenCalledWith(
+    expect(userUpsertMock).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { email: "user@example.com" },
       }),
@@ -114,14 +85,14 @@ describe("auth routes", () => {
 
 describe("verification routes", () => {
   beforeEach(() => {
-    prisma.user.findUnique?.mockReset();
-    prisma.verificationStatus.upsert.mockReset();
-    prisma.verificationStatus.findFirst.mockReset();
-    vi.mocked(verificationProvider.startCheck).mockReset();
+    userFindUniqueMock.mockReset();
+    verificationUpsertMock.mockReset();
+    verificationFindFirstMock.mockReset();
+    startCheckMock.mockReset();
   });
 
   it("rejects verification start when consent missing", async () => {
-    prisma.user.findUnique?.mockResolvedValue({
+    userFindUniqueMock.mockResolvedValue({
       id: "user-1",
       profile: { consentVerification: false },
     } as any);
@@ -136,12 +107,12 @@ describe("verification routes", () => {
   });
 
   it("stores verification result when consented", async () => {
-    prisma.user.findUnique?.mockResolvedValue({
+    userFindUniqueMock.mockResolvedValue({
       id: "user-1",
       profile: { consentVerification: true },
     } as any);
 
-    vi.mocked(verificationProvider.startCheck).mockResolvedValue({
+    startCheckMock.mockResolvedValue({
       status: "approved",
       reference: "mock-ref",
       redactedUrl: "https://example.com/redacted",
@@ -152,30 +123,31 @@ describe("verification routes", () => {
       .send({ email: "user@example.com", documentType: "passport" })
       .expect(200);
 
-    expect(verificationProvider.startCheck).toHaveBeenCalledWith(
+    expect(startCheckMock).toHaveBeenCalledWith(
       expect.objectContaining({ email: "user@example.com", documentType: "passport" }),
     );
-    expect(prisma.verificationStatus.upsert).toHaveBeenCalled();
+    expect(verificationUpsertMock).toHaveBeenCalled();
     expect(res.body.result.status).toBe("approved");
   });
 
   it("returns null status when no record exists", async () => {
-    prisma.verificationStatus.findFirst.mockResolvedValue(null);
+    verificationFindFirstMock.mockResolvedValue(null);
 
-    const res = await request(app)
-      .get("/v1/verification/status")
-      .query({ email: "user@example.com" })
-      .expect(200);
+    const res = await request(app).get("/v1/verification/status").query({ email: "user@example.com" }).expect(200);
 
     expect(res.body).toEqual({ ok: true, status: null });
   });
 });
 
 describe("concierge intake drafts", () => {
+  beforeEach(() => {
+    userFindUniqueMock.mockReset();
+  });
+
   it("saves and retrieves draft payload", async () => {
     const email = `draft-${Date.now()}@example.com`;
     const userId = "draft-user";
-    prisma.user.findUnique?.mockResolvedValue({
+    userFindUniqueMock.mockResolvedValue({
       id: userId,
       planStatus: "active_paid",
       launchMode: "IN_PILOT",

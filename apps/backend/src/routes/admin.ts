@@ -231,6 +231,18 @@ const deriveSelfieKeyCandidates = (value: string | null | undefined): string[] =
   return Array.from(keySet);
 };
 
+const deriveDirectSelfieUrl = (value: string | null | undefined): string | null => {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return null;
+  if (!/^https?:\/\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+};
+
 const isSelfieBlobMissingError = (error: unknown): boolean => {
   if (!error || typeof error !== "object") {
     return false;
@@ -802,6 +814,7 @@ router.get("/selfies/recent", async (req, res) => {
 router.get("/selfies/:userId", async (req, res) => {
   const userId = req.params.userId;
   let user: { selfieUrl: string | null } | null = null;
+  let latestSessionSelfieUrl: string | null = null;
   try {
     user = await prisma.user.findUnique({
       where: { id: userId },
@@ -819,6 +832,7 @@ router.get("/selfies/:userId", async (req, res) => {
       select: { selfieUrl: true },
       orderBy: { completedAt: "desc" },
     });
+    latestSessionSelfieUrl = latestSession?.selfieUrl ?? null;
     const fallbackKeys = deriveSelfieKeyCandidates(latestSession?.selfieUrl ?? null);
     for (const key of fallbackKeys) {
       selfieKeys.add(key);
@@ -830,7 +844,11 @@ router.get("/selfies/:userId", async (req, res) => {
   }
 
   const keyCandidates = Array.from(selfieKeys);
+  const directPreviewUrl = deriveDirectSelfieUrl(user?.selfieUrl) ?? deriveDirectSelfieUrl(latestSessionSelfieUrl);
   if (!keyCandidates.length) {
+    if (directPreviewUrl) {
+      return res.redirect(directPreviewUrl);
+    }
     return res.status(404).json({ error: "not_found" });
   }
 
@@ -853,6 +871,13 @@ router.get("/selfies/:userId", async (req, res) => {
   }
 
   if (lastHardError && !lastMissingError) {
+    if (directPreviewUrl) {
+      console.warn("[admin] selfie download failed; using direct URL fallback", {
+        userId,
+        selfieKeys: keyCandidates,
+      });
+      return res.redirect(directPreviewUrl);
+    }
     console.error("[admin] selfie download error:", (lastHardError as any)?.message || lastHardError);
     return res.status(500).json({ error: "download_failed" });
   }

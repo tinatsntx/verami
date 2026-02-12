@@ -1,29 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEmptyDraft, type IntakeDraft } from "../schemas/intake";
-
-const httpMocks = vi.hoisted(() => ({
-  getJSON: vi.fn(),
-  getLegacyJSON: vi.fn(),
-  postJSON: vi.fn(),
-  postLegacyJSON: vi.fn(),
-}));
-
-vi.mock("./http", () => ({
-  getJSON: httpMocks.getJSON,
-  getLegacyJSON: httpMocks.getLegacyJSON,
-  postJSON: httpMocks.postJSON,
-  postLegacyJSON: httpMocks.postLegacyJSON,
-  HttpError: class HttpError extends Error {
-    readonly response: Response;
-
-    constructor(response: Response) {
-      super(`HTTP ${response.status}`);
-      this.response = response;
-    }
-  },
-}));
-
 import { fetchIntakeDraft } from "./intakeDraft";
 
 const DRAFT_STORAGE_PREFIX = "verami:intake-draft";
@@ -55,13 +32,22 @@ function writeLocalDraft(email: string, draft: IntakeDraft, updatedAt: string) {
   );
 }
 
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json",
+    },
+  });
+}
+
 describe("fetchIntakeDraft", () => {
+  const fetchMock = vi.fn();
+
   beforeEach(() => {
-    httpMocks.getJSON.mockReset();
-    httpMocks.getLegacyJSON.mockReset();
-    httpMocks.postJSON.mockReset();
-    httpMocks.postLegacyJSON.mockReset();
     window.localStorage.clear();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
   });
 
   it("prefers newer local draft when remote is older and empty", async () => {
@@ -78,12 +64,17 @@ describe("fetchIntakeDraft", () => {
 
     writeLocalDraft(email, localDraft, "2026-02-08T15:00:00.000Z");
 
-    httpMocks.getJSON.mockResolvedValue({
-      ok: true,
-      draft: makeDraft(),
-      updatedAt: "2026-02-08T14:00:00.000Z",
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("duet-concierge.onrender.com")) {
+        return jsonResponse({ ok: true, draft: null, updatedAt: null });
+      }
+      return jsonResponse({
+        ok: true,
+        draft: makeDraft(),
+        updatedAt: "2026-02-08T14:00:00.000Z",
+      });
     });
-    httpMocks.getLegacyJSON.mockResolvedValue({ ok: true, draft: null, updatedAt: null });
 
     const result = await fetchIntakeDraft({ email });
 
@@ -107,12 +98,17 @@ describe("fetchIntakeDraft", () => {
     });
 
     writeLocalDraft(email, localDraft, "2026-02-08T14:00:00.000Z");
-    httpMocks.getJSON.mockResolvedValue({
-      ok: true,
-      draft: remoteDraft,
-      updatedAt: "2026-02-08T15:00:00.000Z",
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("duet-concierge.onrender.com")) {
+        return jsonResponse({ ok: true, draft: null, updatedAt: null });
+      }
+      return jsonResponse({
+        ok: true,
+        draft: remoteDraft,
+        updatedAt: "2026-02-08T15:00:00.000Z",
+      });
     });
-    httpMocks.getLegacyJSON.mockResolvedValue({ ok: true, draft: null, updatedAt: null });
 
     const result = await fetchIntakeDraft({ email });
 
@@ -137,12 +133,17 @@ describe("fetchIntakeDraft", () => {
     });
 
     writeLocalDraft(email, localDraft, "2026-02-08T14:00:00.000Z");
-    httpMocks.getJSON.mockResolvedValue({
-      ok: true,
-      draft: remoteDraft,
-      updatedAt: "2026-02-08T15:00:00.000Z",
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("duet-concierge.onrender.com")) {
+        return jsonResponse({ ok: true, draft: null, updatedAt: null });
+      }
+      return jsonResponse({
+        ok: true,
+        draft: remoteDraft,
+        updatedAt: "2026-02-08T15:00:00.000Z",
+      });
     });
-    httpMocks.getLegacyJSON.mockResolvedValue({ ok: true, draft: null, updatedAt: null });
 
     const result = await fetchIntakeDraft({ email });
 

@@ -8,6 +8,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { session, loading: sessionLoading, refreshSession } = useAuthSession();
+  const [forceShowLogin, setForceShowLogin] = useState(false);
+  const [sessionLoadingStalled, setSessionLoadingStalled] = useState(false);
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
@@ -32,13 +34,23 @@ export function LoginPage() {
   const redirectTarget = isEmailFlow ? "/dashboard" : callbackUrl;
 
   useEffect(() => {
-    if (sessionLoading) {
-      return;
-    }
     if (session?.user) {
       navigate(redirectTarget, { replace: true });
     }
-  }, [navigate, redirectTarget, session, sessionLoading]);
+  }, [navigate, redirectTarget, session]);
+
+  useEffect(() => {
+    if (!sessionLoading) {
+      setSessionLoadingStalled(false);
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setSessionLoadingStalled(true);
+    }, 10000);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [sessionLoading]);
 
   useEffect(() => {
     let active = true;
@@ -138,10 +150,42 @@ export function LoginPage() {
   const buttonBase =
     "flex w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
-  if (sessionLoading) {
+  if (sessionLoading && !forceShowLogin) {
+    if (sessionLoadingStalled) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
+          <div className="w-full max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
+            <h2 className="text-base font-semibold text-slate-900">Still checking your session</h2>
+            <p className="text-sm text-slate-600">
+              This is taking longer than expected. You can retry, or continue to sign in.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void refreshSession()}
+                className="inline-flex items-center justify-center rounded-md bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-500"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={() => setForceShowLogin(true)}
+                className="inline-flex items-center justify-center rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Continue anyway
+              </button>
+            </div>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-        <div className="rounded-2xl bg-white px-6 py-4 shadow-md">
+        <div className="flex items-center gap-3 rounded-2xl bg-white px-6 py-4 shadow-md">
+          <span
+            className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600"
+            aria-hidden="true"
+          />
           <p className="text-sm text-slate-600">Checking your session...</p>
         </div>
       </main>
@@ -164,6 +208,11 @@ export function LoginPage() {
             </div>
 
             <div className="space-y-4">
+              {sessionLoading && forceShowLogin && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  We&apos;re still checking your last session in the background. You can keep signing in now.
+                </div>
+              )}
               <button
                 type="button"
                 className={`${buttonBase} border-brand-200 bg-white text-slate-900 hover:border-brand-300 hover:bg-brand-50/40`}

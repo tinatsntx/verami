@@ -49,9 +49,9 @@ const resolveReadKeys = (prefix: string, userId?: string | null, email?: string 
   if (rawEmail && rawEmail !== normalizedEmail) {
     keys.push(buildKey(prefix, rawEmail));
   }
-  if (!keys.length) {
-    keys.push(buildKey(prefix, "unknown"));
-  }
+  // Keep the anonymous fallback key in the read path so drafts started before
+  // authentication can be migrated once we know user/email identifiers.
+  keys.push(buildKey(prefix, "unknown"));
   return Array.from(new Set(keys));
 };
 

@@ -20,6 +20,7 @@ import { buildRiskFlagRecords, requiresStepUp } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
+const RECENT_LAUNCH_STATE_TTL_MS = 24 * 60 * 60 * 1000;
 
 router.use(optionalAuthMiddleware());
 
@@ -193,6 +194,36 @@ router.post(
     const region = await getRegionLaunchConfig(regionKey ?? undefined);
     const ip = getRequestIp(req);
     const ipGeo = lookupIpGeo(ip);
+    const hasGeoInput = Boolean(
+      (typeof parsed.lat === "number" && Number.isFinite(parsed.lat)) ||
+        (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) ||
+        (parsed.zip && parsed.zip.trim().length > 0),
+    );
+
+    let hasRecentVerifiedPilot = false;
+    if (req.user?.id && !hasGeoInput) {
+      try {
+        const priorState = await prisma.user.findUnique({
+          where: { id: req.user.id },
+          select: {
+            launchMode: true,
+            launchCheckedAt: true,
+          },
+        });
+        if (
+          priorState?.launchMode === "IN_PILOT" &&
+          priorState.launchCheckedAt &&
+          Date.now() - priorState.launchCheckedAt.getTime() <= RECENT_LAUNCH_STATE_TTL_MS
+        ) {
+          hasRecentVerifiedPilot = true;
+        }
+      } catch (error) {
+        console.warn("[launch] failed to load prior launch status", {
+          userId: req.user.id,
+          error: (error as Error)?.message ?? String(error),
+        });
+      }
+    }
 
     const decision = evaluateLaunchGate(
       {
@@ -204,6 +235,7 @@ router.post(
       },
       buildLaunchGateConfigForRegion(region),
     );
+    const decisionMode = hasRecentVerifiedPilot ? "IN_PILOT" : decision.mode;
 
     const inviteCode = normalizeInviteCode(parsed.inviteCode ?? null);
     let inviteAccepted = false;
@@ -253,16 +285,16 @@ router.post(
       allowed = false;
       needsWaitlist = true;
       reason = "WAITLIST_ONLY";
-    } else if (decision.mode === "IN_PILOT") {
+    } else if (decisionMode === "IN_PILOT") {
       if (inviteRequired && !inviteAccepted) {
         allowed = false;
         needsWaitlist = false;
         reason = "INVITE_REQUIRED";
       } else {
         allowed = true;
-        reason = "IN_PILOT";
+        reason = hasRecentVerifiedPilot ? "RECENT_VERIFIED_PILOT" : "IN_PILOT";
       }
-    } else if (decision.mode === "OUT_OF_PILOT") {
+    } else if (decisionMode === "OUT_OF_PILOT") {
       if (inviteAccepted) {
         allowed = true;
         reason = "INVITE_ACCEPTED";
@@ -281,6 +313,7 @@ router.post(
     const reasonCodes = Array.from(
       new Set([
         ...decision.reasonCodes,
+        ...(hasRecentVerifiedPilot ? ["RECENT_VERIFIED_PILOT"] : []),
         ...(inviteCode ? [inviteAccepted ? "INVITE_ACCEPTED" : "INVITE_REJECTED"] : []),
       ]),
     );
@@ -291,7 +324,7 @@ router.post(
       requestId,
       userId: req.user?.id ?? null,
       regionKey: region.regionKey,
-      mode: decision.mode,
+      mode: decisionMode,
       allowed,
       reason,
       needsWaitlist,
@@ -301,12 +334,6 @@ router.post(
       inviteReason,
       riskFlags: decision.riskFlags,
     });
-
-    const hasGeoInput = Boolean(
-      (typeof parsed.lat === "number" && Number.isFinite(parsed.lat)) ||
-        (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) ||
-        (parsed.zip && parsed.zip.trim().length > 0),
-    );
 
     if (req.user?.id && hasGeoInput) {
       try {
@@ -326,7 +353,7 @@ router.post(
 
     res.json({
       allowed,
-      mode: decision.mode,
+      mode: decisionMode,
       reason,
       needsWaitlist,
       inviteAccepted,

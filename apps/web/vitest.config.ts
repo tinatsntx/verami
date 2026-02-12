@@ -11,6 +11,9 @@ const reactRouterPath = repoRequire.resolve("react-router");
 const reactRouterDomPath = repoRequire.resolve("react-router-dom");
 
 export default defineConfig({
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("test")
+  },
   plugins: [react()],
   resolve: {
     alias: [

@@ -17,6 +17,28 @@ const normalizeUserAgent = (req: Request): string | null => {
   return trimmed.length ? trimmed : null;
 };
 
+function isActivityStorageUnavailableError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientInitializationError) {
+    return true;
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2021") {
+      const table = String(error.meta?.table ?? "").toLowerCase();
+      return !table || table.includes("useractivityday");
+    }
+    if (error.code === "P2022") {
+      const column = String(error.meta?.column ?? "").toLowerCase();
+      return !column || column.includes("lastactivity");
+    }
+  }
+  if (error instanceof Prisma.PrismaClientUnknownRequestError) {
+    const message = String(error.message ?? "").toLowerCase();
+    return message.includes("database_url") || message.includes("useractivityday");
+  }
+  const message = String((error as { message?: string } | null)?.message ?? "").toLowerCase();
+  return message.includes("database_url");
+}
+
 export async function recordUserActivity(userId: string, req: Request): Promise<void> {
   if (!userId) return;
 
@@ -41,16 +63,23 @@ export async function recordUserActivity(userId: string, req: Request): Promise<
     userUpdate.lastActivityUserAgent = userAgent;
   }
 
-  await Promise.all([
-    activityDelegate.createMany({
-      data: [{ userId, day }],
-      skipDuplicates: true,
-    }),
-    Object.keys(userUpdate).length
-      ? userDelegate.updateMany({
-          where: { id: userId },
-          data: userUpdate,
-        })
-      : Promise.resolve(),
-  ]);
+  try {
+    await Promise.all([
+      activityDelegate.createMany({
+        data: [{ userId, day }],
+        skipDuplicates: true,
+      }),
+      Object.keys(userUpdate).length
+        ? userDelegate.updateMany({
+            where: { id: userId },
+            data: userUpdate,
+          })
+        : Promise.resolve(),
+    ]);
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production" && isActivityStorageUnavailableError(error)) {
+      return;
+    }
+    throw error;
+  }
 }

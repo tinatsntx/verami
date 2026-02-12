@@ -40,7 +40,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     );
   }
 
-  if (stored.inviteRequired && !inviteToken) {
+  if (stored.inviteRequired && !inviteToken && !stored.inviteTokenPresent) {
     return (
       <Navigate to={`/launch-gate?callbackUrl=${encodeURIComponent(callbackUrl)}`} replace />
     );

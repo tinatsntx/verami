@@ -230,6 +230,14 @@ function mapUseStatusFromInterpretability(
   return "ELIGIBLE";
 }
 
+function shouldSuggestRecheck(validity: RcfaValidityReport): boolean {
+  const flagIds = new Set(validity.flags.map((flag) => flag.id));
+  if (flagIds.has("attention_checks") || flagIds.has("inconsistency")) {
+    return true;
+  }
+  return flagIds.has("speeding") && flagIds.has("straight_lining");
+}
+
 async function tryUpdateUserRcfaStatus(userId: string, status: "COMPLETED" | "SKIPPED") {
   try {
     await prisma.user.update({
@@ -328,13 +336,29 @@ async function submitRcfaResponseInMemory(
     throw new Error("Item is not part of this session");
   }
 
-  if (!session.responses.find((response) => response.itemId === itemId)) {
+  const existing = session.responses.find((response) => response.itemId === itemId);
+  if (existing) {
+    existing.payload = payload;
+    existing.responseTimeMs = responseTimeMs ?? existing.responseTimeMs;
+  } else {
     session.responses.push({
       itemId,
       payload,
       responseTimeMs: responseTimeMs ?? null,
     });
   }
+
+  const partialTimes = responseTimes(session.responses);
+  const partialMedianResponseTimeMs = calcMedian(partialTimes);
+  const partialValidity = evaluateValidity(
+    scoringKey,
+    session.responses.map((response) => ({
+      itemId: response.itemId,
+      payload: response.payload,
+      responseTimeMs: response.responseTimeMs,
+    })),
+    partialMedianResponseTimeMs,
+  );
 
   const answeredIds = new Set(session.responses.map((response) => response.itemId));
   const nextId = order.find((id) => !answeredIds.has(id)) ?? null;
@@ -380,7 +404,7 @@ async function submitRcfaResponseInMemory(
       item: null,
       totalItems: session.totalItems,
       answered: session.responses.length,
-      recheckSuggested: validity.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
+      recheckSuggested: shouldSuggestRecheck(validity),
       completed: true,
       profileSummary,
       validity,
@@ -395,7 +419,7 @@ async function submitRcfaResponseInMemory(
     item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
     totalItems: session.totalItems,
     answered: session.responses.length,
-    recheckSuggested: false,
+    recheckSuggested: shouldSuggestRecheck(partialValidity),
     completed: false,
   };
 }
@@ -493,7 +517,16 @@ export async function submitRcfaResponse(
       throw new Error("Item is not part of this session");
     }
 
-    if (!session.responses.find((response) => response.itemId === itemId)) {
+    const existingResponse = session.responses.find((response) => response.itemId === itemId);
+    if (existingResponse) {
+      await prisma.rcfaAssessmentResponse.update({
+        where: { id: existingResponse.id },
+        data: {
+          responsePayload: payload as object,
+          responseTimeMs: responseTimeMs ?? existingResponse.responseTimeMs,
+        },
+      });
+    } else {
       await prisma.rcfaAssessmentResponse.create({
         data: {
           sessionId: session.id,
@@ -511,6 +544,15 @@ export async function submitRcfaResponse(
     if (!updated) {
       throw new Error("RCFA session not found after update");
     }
+
+    const partialResponseList = updated.responses.map((response) => ({
+      itemId: response.itemId,
+      payload: response.responsePayload as RcfaResponsePayload,
+      responseTimeMs: response.responseTimeMs,
+    }));
+    const partialTimes = responseTimes(updated.responses);
+    const partialMedianResponseTimeMs = calcMedian(partialTimes);
+    const partialValidity = evaluateValidity(scoringKey, partialResponseList, partialMedianResponseTimeMs);
 
     const answeredIds = new Set(updated.responses.map((response) => response.itemId));
     const nextId = order.find((id) => !answeredIds.has(id)) ?? null;
@@ -585,7 +627,7 @@ export async function submitRcfaResponse(
         item: null,
         totalItems: updated.totalItems,
         answered: updated.responses.length,
-        recheckSuggested: validity.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
+        recheckSuggested: shouldSuggestRecheck(validity),
         completed: true,
         profileSummary,
         validity,
@@ -600,7 +642,7 @@ export async function submitRcfaResponse(
       item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
       totalItems: updated.totalItems,
       answered: updated.responses.length,
-      recheckSuggested: false,
+      recheckSuggested: shouldSuggestRecheck(partialValidity),
       completed: false,
     };
   } catch (error) {
