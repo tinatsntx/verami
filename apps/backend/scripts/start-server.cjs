@@ -30,6 +30,12 @@ function isKnownMigrateBlockingError(result) {
 
 function dbPushEnabled() {
   const raw = process.env.PRISMA_DB_PUSH_ON_P3009;
+  if (!raw) return false;
+  return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
+}
+
+function rcfaBootstrapEnabled() {
+  const raw = process.env.PRISMA_RCFA_BOOTSTRAP_ON_P3009;
   if (!raw) return true;
   return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
 }
@@ -52,8 +58,25 @@ if (migrateResult.status !== 0) {
     console.warn(
       "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
     );
+    if (rcfaBootstrapEnabled()) {
+      console.warn("[startup] attempting additive RCFA schema bootstrap via prisma db execute.");
+      const bootstrapResult = run(npxCommand, [
+        "prisma",
+        "db",
+        "execute",
+        "--schema",
+        "prisma/schema.prisma",
+        "--file",
+        "prisma/bootstrap_rcfa.sql",
+      ]);
+      if (bootstrapResult.status === 0) {
+        console.warn("[startup] RCFA schema bootstrap succeeded.");
+      } else {
+        console.warn("[startup] RCFA schema bootstrap failed; continuing startup with current schema.");
+      }
+    }
     if (dbPushEnabled()) {
-      console.warn("[startup] attempting 'prisma db push --skip-generate' to keep schema in sync.");
+      console.warn("[startup] attempting full 'prisma db push --skip-generate' (opt-in).");
       const pushResult = run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
       if (pushResult.status !== 0) {
         console.warn("[startup] prisma db push failed; continuing startup with current schema.");
