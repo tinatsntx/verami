@@ -28,6 +28,12 @@ function isKnownMigrateBlockingError(result) {
   return combined.includes("error: p3009") || combined.includes("failed migrations in the target database");
 }
 
+function dbPushEnabled() {
+  const raw = process.env.PRISMA_DB_PUSH_ON_P3009;
+  if (!raw) return true;
+  return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
+}
+
 function startServer() {
   const nodeProcess = spawnSync(process.execPath, ["dist/server.js"], {
     cwd: projectRoot,
@@ -46,6 +52,13 @@ if (migrateResult.status !== 0) {
     console.warn(
       "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
     );
+    if (dbPushEnabled()) {
+      console.warn("[startup] attempting 'prisma db push --skip-generate' to keep schema in sync.");
+      const pushResult = run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
+      if (pushResult.status !== 0) {
+        console.warn("[startup] prisma db push failed; continuing startup with current schema.");
+      }
+    }
   } else {
     process.exit(migrateResult.status ?? 1);
   }
