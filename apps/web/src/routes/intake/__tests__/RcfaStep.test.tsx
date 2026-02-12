@@ -5,20 +5,11 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RcfaStep } from "../RcfaStep";
-import { startRcfa, submitRcfa } from "../../../api/rcfa";
+import * as rcfaApi from "../../../api/rcfa";
 
-vi.mock("../../../config/featureFlags", () => ({
-  FEATURE_RCFA_ENABLED: true,
-}));
-
-vi.mock("../../../api/rcfa", () => ({
-  startRcfa: vi.fn(),
-  submitRcfa: vi.fn(),
-  skipRcfa: vi.fn().mockResolvedValue({ ok: true }),
-}));
-
-const startRcfaMock = vi.mocked(startRcfa);
-const submitRcfaMock = vi.mocked(submitRcfa);
+const startRcfaMock = vi.spyOn(rcfaApi, "startRcfa");
+const submitRcfaMock = vi.spyOn(rcfaApi, "submitRcfa");
+const skipRcfaMock = vi.spyOn(rcfaApi, "skipRcfa");
 
 function makeLikertItem(id: string, stem: string) {
   return {
@@ -34,6 +25,7 @@ describe("RcfaStep", () => {
   beforeEach(() => {
     startRcfaMock.mockReset();
     submitRcfaMock.mockReset();
+    skipRcfaMock.mockReset().mockResolvedValue({ ok: true });
   });
 
   it("offers a one-time recheck and revisits recent answers", async () => {
