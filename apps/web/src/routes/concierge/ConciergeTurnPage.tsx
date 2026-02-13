@@ -127,13 +127,6 @@ function SnapshotSummary({ snapshot }: { snapshot: Record<string, unknown> }) {
   );
 }
 
-type ConciergeTurnError = {
-  message: string;
-  requestId?: string | null;
-  actionLabel?: string;
-  actionPath?: string;
-};
-
 export function ConciergeTurnPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -144,7 +137,12 @@ export function ConciergeTurnPage() {
   const [missingSignals, setMissingSignals] = useState<string[]>([]);
   const [followUps, setFollowUps] = useState<ConciergeTurnFollowUp[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; requestId?: string | null } | null>(null);
+  const [error, setError] = useState<{
+    message: string;
+    requestId?: string | null;
+    actionLabel?: string;
+    actionPath?: string;
+  } | null>(null);
 
   const lastEventRef = useRef<ConciergeTurnEvent | null>(null);
   const startRequestedRef = useRef(false);
@@ -155,6 +153,7 @@ export function ConciergeTurnPage() {
     const safeValue = flowClosed ? bounded : Math.min(bounded, 0.99);
     return Math.round(safeValue * 100);
   }, [confidence, flowClosed]);
+  const confidenceLabel = flowClosed && confidencePct === 0 ? "Ready" : `${confidencePct}%`;
 
   const executeTurn = useCallback(
     async (event: ConciergeTurnEvent, overrideToken?: string | null) => {
@@ -297,11 +296,11 @@ export function ConciergeTurnPage() {
         </div>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Confidence</p>
-              <p className="mt-1 text-3xl font-semibold text-slate-900">{confidencePct}%</p>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Confidence</p>
+            <p className="mt-1 text-3xl font-semibold text-slate-900">{confidenceLabel}</p>
+          </div>
             <div className="max-w-md text-sm text-slate-600">
               {missingSignals.length ? (
                 <p>
@@ -389,6 +388,13 @@ export function ConciergeTurnPage() {
                     </ul>
                   </div>
                 ) : null}
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500"
+                  onClick={() => navigate("/results")}
+                >
+                  See matches
+                </button>
               </div>
             </div>
           ) : null}

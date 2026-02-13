@@ -52,6 +52,13 @@ const statusQuerySchema = z
   })
   .strict();
 
+const parseRegionKeyFromQuery = (query: unknown): string | null => {
+  if (!query || typeof query !== "object") return null;
+  const record = query as Record<string, unknown>;
+  const value = typeof record.region === "string" ? record.region.trim() : "";
+  return value.length ? value : null;
+};
+
 const statusPostSchema = z
   .object({
     lat: z.number().finite().nullable().optional(),
@@ -170,12 +177,12 @@ const readStoredLaunchLocation = async (userId: string | null | undefined): Prom
     }
 
     const zip =
-      normalizeZipFromValuesMap((valuesMap.postal_code as string | undefined) as string | undefined) ||
-      normalizeZipFromValuesMap(valuesMap.postalCode as string | undefined) ||
-      normalizeZipFromValuesMap(valuesMap.zip as string | undefined) ||
-      normalizeZipFromValuesMap(typeof (valuesMap.zip_code as string | undefined) === "string" ? valuesMap.zip_code : undefined) ||
-      normalizeZipFromValuesMap(typeof (valuesMap.zipCode as string | undefined) === "string" ? valuesMap.zipCode : undefined) ||
-      normalizeZipFromValuesMap(typeof (valuesMap.postalCode as string | undefined) === "string" ? valuesMap.postalCode : undefined);
+      normalizeZipFromValuesMap(typeof valuesMap.postal_code === "string" ? valuesMap.postal_code : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.postalCode === "string" ? valuesMap.postalCode : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.zip === "string" ? valuesMap.zip : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.zip_code === "string" ? valuesMap.zip_code : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.zipCode === "string" ? valuesMap.zipCode : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.postalCode === "string" ? valuesMap.postalCode : undefined);
     const city = parseLocationCity(
       valuesMap.city ??
         valuesMap.cityName ??
@@ -318,7 +325,7 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
 }));
 
 router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req, res) => {
-  const regionKey = (req.query as { region?: string }).region ?? null;
+  const regionKey = parseRegionKeyFromQuery(req.query);
   const region = await getRegionLaunchConfig(regionKey ?? undefined);
   res.json({
     regionKey: region.regionKey,
@@ -337,7 +344,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const parsed = req.body as z.infer<typeof statusPostSchema>;
     const storedLocation = await readStoredLaunchLocation(req.user?.id);
-    const regionKey = (req.query as { region?: string }).region ?? null;
+    const regionKey = parseRegionKeyFromQuery(req.query);
     const region = await getRegionLaunchConfig(regionKey ?? undefined);
     const ip = getRequestIp(req);
     const ipGeo = lookupIpGeo(ip);

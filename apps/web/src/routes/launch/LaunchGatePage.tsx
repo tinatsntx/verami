@@ -89,7 +89,6 @@ export function LaunchGatePage() {
   const { session } = useAuthSession();
   const { session: apiSession } = useSession();
   const [view, setView] = useState<GateView>("loading");
-  const [lastReasonCodes, setLastReasonCodes] = useState<string[]>([]);
   const [zipInput, setZipInput] = useState("");
   const [zipError, setZipError] = useState<string | null>(null);
   const [isZipChecking, setIsZipChecking] = useState(false);
@@ -129,7 +128,6 @@ export function LaunchGatePage() {
       }
 
     const decision = await geoCheck(geoInput);
-      setLastReasonCodes(decision.reasonCodes ?? []);
       writeLaunchGateState({
         mode: decision.mode,
         allowed: decision.allowed && decision.mode === "IN_PILOT",
@@ -145,7 +143,6 @@ export function LaunchGatePage() {
       }
       setView("ineligible");
     } catch {
-      setLastReasonCodes([]);
       setView("error");
     }
   }, [session?.user?.id, apiSession?.intake?.payload]);

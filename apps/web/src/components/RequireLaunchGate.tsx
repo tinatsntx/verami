@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuthSession } from "../hooks/useAuthSession";
+import { useSession } from "../hooks/useSession";
 import { isLaunchGateFresh, readLaunchGateState, writeLaunchGateState } from "../lib/launchGateStorage";
 import { readInviteToken } from "../lib/inviteStorage";
 import { geoCheck } from "../api/launch";
@@ -15,6 +16,7 @@ type RequireLaunchGateProps = {
 export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
   const location = useLocation();
   const { session } = useAuthSession();
+  const { session: apiSession } = useSession();
 
   const callbackUrl = `${location.pathname}${location.search}`;
   const userId = session?.user?.id ?? null;
@@ -32,6 +34,51 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
       Boolean(stored?.userId && stored.userId !== userId) ||
       (stored?.userId == null && userId));
 
+  const intakeLocation = useMemo(() => {
+    const payload = apiSession?.intake?.payload;
+    if (!payload || typeof payload !== "object") {
+      return {};
+    }
+    const record = payload as Record<string, unknown>;
+    const location = (record.location as Record<string, unknown> | null) ?? null;
+    const zip =
+      typeof location?.postalCode === "string"
+        ? location.postalCode
+        : typeof record.postalCode === "string"
+        ? record.postalCode
+        : typeof record.postal_code === "string"
+        ? record.postal_code
+        : typeof location?.postal_code === "string"
+        ? location.postal_code
+        : undefined;
+    const city =
+      typeof location?.city === "string"
+        ? location.city
+        : typeof record.city === "string"
+        ? record.city
+        : typeof record.cityName === "string"
+        ? record.cityName
+        : typeof record.city_name === "string"
+        ? record.city_name
+        : undefined;
+    const state =
+      typeof location?.state === "string"
+        ? location.state
+        : typeof record.state === "string"
+        ? record.state
+        : undefined;
+
+    const trimmedZip = typeof zip === "string" ? zip.trim() : "";
+    const trimmedCity = typeof city === "string" ? city.trim() : "";
+    const trimmedState = typeof state === "string" ? state.trim() : "";
+
+    return {
+      zip: trimmedZip || null,
+      city: trimmedCity || null,
+      state: trimmedState || null,
+    };
+  }, [apiSession?.intake?.payload]);
+
   const recheckSignature = useMemo(
     () =>
       JSON.stringify({
@@ -39,8 +86,9 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
         storedMode: stored?.mode ?? null,
         allowed: stored?.allowed ?? null,
         userIdStored: stored?.userId ?? null,
+        intakeLocation,
       }),
-    [stored?.allowed, stored?.mode, stored?.userId, userId],
+    [stored?.allowed, stored?.mode, stored?.userId, userId, intakeLocation],
   );
 
   useEffect(() => {
@@ -56,7 +104,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     setIsRechecking(true);
     void (async () => {
       try {
-        const decision = await geoCheck({});
+        const decision = await geoCheck(intakeLocation);
         const refreshed = {
           mode: decision.mode,
           allowed: decision.allowed && decision.mode === "IN_PILOT",
@@ -86,7 +134,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     return () => {
       cancelled = true;
     };
-  }, [attemptedRecheck, recheckSignature, shouldRecheck, userId]);
+  }, [attemptedRecheck, recheckSignature, shouldRecheck, userId, intakeLocation]);
 
   if (isRechecking) {
     return (

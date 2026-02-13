@@ -91,7 +91,9 @@ const isZipInPilot = (zip: string | null, config: LaunchGateConfig): boolean => 
 const isCityInPilot = (city: string, config: LaunchGateConfig): boolean => {
   const normalizedCity = normalizeCity(city);
   if (!normalizedCity) return false;
-  const normalizedPilotCities = config.pilotCities.map((candidate) => normalizeCity(candidate));
+  const normalizedPilotCities = config.pilotCities
+    .map((candidate) => normalizeCity(candidate))
+    .filter((candidate): candidate is string => candidate !== null);
   return normalizedPilotCities.some(
     (candidate) => normalizedCity.includes(candidate) || candidate.includes(normalizedCity),
   );
@@ -165,15 +167,15 @@ export const evaluateLaunchGate = (
     const zipInPilot = zip ? isZipInPilot(zip, config) : false;
     const cityInPilot = city ? isCityInPilot(city, config) : false;
     if (zipInPilot) {
-      const zipInPilot = isZipInPilot(zip, config);
       reasonCodes.push(zipInPilot ? "ZIP_IN_PILOT_COARSE" : "ZIP_OUT_OF_PILOT_COARSE");
       if (zipInPilot) {
         mode = "IN_PILOT";
       }
-    } else if (city) {
-      const cityInPilot = isCityInPilot(city, config);
+    } else if (cityInPilot) {
       mode = cityInPilot ? "IN_PILOT" : "OUT_OF_PILOT";
       reasonCodes.push(cityInPilot ? "CITY_IN_PILOT" : "CITY_OUT_OF_PILOT");
+    } else if (city) {
+      reasonCodes.push("CITY_OUT_OF_PILOT");
     } else if (!hasGps) {
       reasonCodes.push("NO_GEO_PERMISSION");
     }

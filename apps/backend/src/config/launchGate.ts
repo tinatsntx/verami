@@ -88,9 +88,10 @@ const parseBoolean = (value: string | undefined): boolean => {
 
 const ignoreInviteRequirement =
   parseBoolean(process.env.LAUNCH_IGNORE_INVITES) || parseBoolean(process.env.LAUNCH_PUBLIC_BETA) || parseBoolean(process.env.PUBLIC_BETA_MODE);
-const defaultMode = nodeEnv === "test" ? "PUBLIC" : ignoreInviteRequirement
-  ? "PUBLIC"
-  : parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT, "INVITE_ONLY");
+const defaultMode =
+  nodeEnv === "test" || ignoreInviteRequirement
+    ? "PUBLIC"
+    : parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT, "PUBLIC");
 
 export const launchGateConfig: LaunchGateConfig = {
   allowedCountryCodes: parseList(process.env.ALLOWED_COUNTRY_CODES ?? "US"),

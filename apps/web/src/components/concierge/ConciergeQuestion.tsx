@@ -12,6 +12,7 @@ type Props = {
   busy?: boolean;
   insight?: string;
   infoGain?: number;
+  onSkip?: (question: ConciergeProfilerQuestion, reason?: "user" | "duplicate") => void;
   onSubmit(answer: ConciergeProfilerAnswer): void;
 };
 
@@ -30,7 +31,7 @@ function normalizeInfoGain(infoGain?: number) {
   return infoGain;
 }
 
-export function ConciergeQuestion({ question, onSubmit, busy = false, insight, infoGain }: Props) {
+export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, insight, infoGain }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [bestChoice, setBestChoice] = useState<string>("");
   const [worstChoice, setWorstChoice] = useState<string>("");
@@ -56,6 +57,7 @@ export function ConciergeQuestion({ question, onSubmit, busy = false, insight, i
       {footerText} We'll skip anything you already covered and stay focused on the essentials.
     </p>
   );
+  const canSkip = Boolean(onSkip && !isDealbreaker && !question.dealbreaker);
 
   const normalizedInfoGain = normalizeInfoGain(infoGain);
   const infoGainPercent =
@@ -164,6 +166,16 @@ export function ConciergeQuestion({ question, onSubmit, busy = false, insight, i
           ))}
         </div>
         {footer}
+        {canSkip ? (
+          <button
+            type="button"
+            className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={disableActions}
+            onClick={() => onSkip?.(question, "user")}
+          >
+            Skip this question
+          </button>
+        ) : null}
       </section>
     );
   }
@@ -232,6 +244,16 @@ export function ConciergeQuestion({ question, onSubmit, busy = false, insight, i
           })}
         </div>
         {footer}
+        {canSkip ? (
+          <button
+            type="button"
+            className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={disableActions}
+            onClick={() => onSkip?.(question, "user")}
+          >
+            Skip this question
+          </button>
+        ) : null}
       </section>
     );
   }
@@ -302,6 +324,16 @@ export function ConciergeQuestion({ question, onSubmit, busy = false, insight, i
         })}
       </div>
       {footer}
+      {canSkip ? (
+        <button
+          type="button"
+          className="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={disableActions}
+          onClick={() => onSkip?.(question, "user")}
+        >
+          Skip this question
+        </button>
+      ) : null}
     </section>
   );
 }

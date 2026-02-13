@@ -33,10 +33,6 @@ const readInviteToken = (req: Request): string | null => {
   return null;
 };
 
-type RcfaUser = {
-  rcfaStatus?: string | null;
-};
-
 const isDbSchemaMissingError = (error: unknown): boolean => {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -349,9 +345,10 @@ export const requireRcfaComplete = () => {
       rcfaStatus = normalizeRcfaStatus(user?.rcfaStatus);
     } catch (error) {
       if (isDbSchemaMissingError(error)) {
+        const safeError = error instanceof Error ? error : new Error(String(error));
         console.warn("[rcfa] rcfaStatus column missing, skipping RCFA requirement", {
           userId,
-          error: error?.message,
+          error: safeError.message,
         });
         next();
         return;
