@@ -1,12 +1,41 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { geoCheck } from "../../api/launch";
+import { geoCheck, type LaunchGeoInput } from "../../api/launch";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 
 type GateView = "loading" | "eligible" | "ineligible" | "error";
+type RunCheckOptions = { requestPreciseLocation?: boolean };
+
+const GEOLOCATION_TIMEOUT_MS = 12000;
+const GEOLOCATION_MAX_AGE_MS = 30000;
+
+const requestPreciseLocation = (): Promise<LaunchGeoInput | null> => {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (!("geolocation" in navigator)) return Promise.resolve(null);
+
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        resolve({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracyMeters: Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : null,
+        });
+      },
+      () => {
+        resolve(null);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: GEOLOCATION_TIMEOUT_MS,
+        maximumAge: GEOLOCATION_MAX_AGE_MS,
+      },
+    );
+  });
+};
 
 export function LaunchGatePage() {
   const navigate = useNavigate();
@@ -23,10 +52,18 @@ export function LaunchGatePage() {
     return "/intake/account";
   }, [location.search]);
 
-  const runCheck = useCallback(async () => {
+  const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
     try {
-      const decision = await geoCheck({});
+      let geoInput: LaunchGeoInput = {};
+      if (options.requestPreciseLocation !== false) {
+        const preciseLocation = await requestPreciseLocation();
+        if (preciseLocation?.lat != null && preciseLocation.lng != null) {
+          geoInput = preciseLocation;
+        }
+      }
+
+      const decision = await geoCheck(geoInput);
       writeLaunchGateState({
         mode: decision.mode,
         allowed: decision.allowed && decision.mode === "IN_PILOT",
@@ -46,7 +83,7 @@ export function LaunchGatePage() {
   }, [session?.user?.id]);
 
   useEffect(() => {
-    void runCheck();
+    void runCheck({ requestPreciseLocation: true });
   }, [runCheck]);
 
   const handleContinue = useCallback(() => {
@@ -106,7 +143,7 @@ export function LaunchGatePage() {
             <button
               type="button"
               className="w-fit text-sm font-semibold text-slate-600 underline"
-              onClick={() => void runCheck()}
+              onClick={() => void runCheck({ requestPreciseLocation: true })}
             >
               {launchCopy.launchGate.ineligible.secondaryCta}
             </button>
@@ -121,7 +158,7 @@ export function LaunchGatePage() {
             <button
               type="button"
               className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
-              onClick={() => void runCheck()}
+              onClick={() => void runCheck({ requestPreciseLocation: true })}
             >
               {launchCopy.launchGate.error.primaryCta}
             </button>
