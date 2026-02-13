@@ -22,12 +22,19 @@ npm run test:backend
 npm run test:web
 npm run test:e2e
 npm run release:smoke:live
+npm run release:smoke:live-ui
 ```
 
 `release:smoke:live` checks:
 
 - API: `/health`, `/v1/meta`, `/`
 - Web: `/health`, `/api/auth/providers`, `/api/auth/session`, `/launch-gate`
+
+`release:smoke:live-ui` checks (real browser):
+
+- `/launch-gate` renders
+- ZIP gate path (`Use ZIP instead` + pilot ZIP) routes to `/login`
+- login heading renders and provider CTA(s) are visible
 
 Override endpoints when needed:
 
