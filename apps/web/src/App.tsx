@@ -34,6 +34,7 @@ import { StakesPage } from "./routes/static/StakesPage";
 import { RequireAuth } from "./components/RequireAuth";
 import { RequireLaunchGate } from "./components/RequireLaunchGate";
 import { LaunchGatePage } from "./routes/launch/LaunchGatePage";
+import { LaunchGuardPage } from "./routes/launch/LaunchGuardPage";
 import { WaitlistPage } from "./routes/launch/WaitlistPage";
 import { CredentialsPage } from "./routes/settings/Credentials";
 
@@ -50,6 +51,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/launch-gate" replace />} />
             <Route path="/launch-gate" element={<LaunchGatePage />} />
+            <Route path="/not-live-here-yet" element={<LaunchGuardPage />} />
             <Route path="/waitlist" element={<WaitlistPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify" element={<VerifyPage />} />

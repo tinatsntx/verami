@@ -1,17 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { joinWaitlist } from "../../api/launch";
-import {
-  isRetryableError,
-  logRequestId,
-  normalizeFieldErrors,
-  readErrorEnvelope,
-  resolveRequestId,
-} from "../../api/errorEnvelope";
+import { normalizeFieldErrors, readErrorEnvelope } from "../../api/errorEnvelope";
+import { HttpError } from "../../api/http";
+import { launchCopy } from "../../content/launchCopy";
 
 type WaitlistFormProps = {
   initialEmail?: string;
-  initialPhone?: string;
   zip?: string | null;
   lat?: number | null;
   lng?: number | null;
@@ -20,9 +16,16 @@ type WaitlistFormProps = {
   onSuccess?: () => void;
 };
 
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function isValidZip(value: string): boolean {
+  return /^[0-9]{5}$/.test(value);
+}
+
 export function WaitlistForm({
   initialEmail = "",
-  initialPhone = "",
   zip = null,
   lat = null,
   lng = null,
@@ -30,31 +33,57 @@ export function WaitlistForm({
   onSubmit,
   onSuccess,
 }: WaitlistFormProps) {
+  const navigate = useNavigate();
   const [email, setEmail] = useState(initialEmail);
-  const [phone, setPhone] = useState(initialPhone);
+  const [zipCode, setZipCode] = useState(zip ?? "");
+  const [intent, setIntent] = useState<string>("");
+  const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [retryable, setRetryable] = useState(false);
+  const [copyToast, setCopyToast] = useState<string | null>(null);
+
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") {
+      return "/waitlist";
+    }
+    return `${window.location.origin}/waitlist`;
+  }, []);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
     setFieldErrors({});
-    setRetryable(false);
+    setCopyToast(null);
+
     const trimmedEmail = email.trim();
-    const trimmedPhone = phone.trim();
-    if (!trimmedEmail && !trimmedPhone) {
-      setError("Add an email or phone number to join the waitlist.");
+    const trimmedZip = zipCode.trim();
+    const nextFieldErrors: Record<string, string> = {};
+
+    if (!isValidEmail(trimmedEmail)) {
+      nextFieldErrors.email = launchCopy.waitlist.fields.email.error;
+    }
+    if (!isValidZip(trimmedZip)) {
+      nextFieldErrors.zip = launchCopy.waitlist.fields.zip.error;
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setStatus("error");
       return;
     }
+
+    if (!consent) {
+      setStatus("error");
+      return;
+    }
+
     onSubmit?.();
     setStatus("submitting");
     try {
       await joinWaitlist({
-        email: trimmedEmail || null,
-        phone: trimmedPhone || null,
-        zip,
+        email: trimmedEmail,
+        zip: trimmedZip,
         lat,
         lng,
         source,
@@ -62,90 +91,166 @@ export function WaitlistForm({
       setStatus("success");
       onSuccess?.();
     } catch (err) {
-      console.error("waitlist submit failed", err);
       const envelope = await readErrorEnvelope(err);
-      const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
-      const requestId = resolveRequestId(err, envelope);
-      logRequestId("waitlist", requestId);
-      const retry = isRetryableError(envelope, err);
-      setRetryable(retry);
-      setFieldErrors(fields);
+      const normalizedCode = envelope?.code?.toUpperCase() ?? "";
+      const normalizedMessage = envelope?.message?.toLowerCase() ?? "";
+      const normalizedFields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
+
+      setFieldErrors(normalizedFields);
       setStatus("error");
-      setError(envelope?.message ?? "We could not add you yet. Please try again.");
+
+      if (err instanceof HttpError && err.response.status === 429) {
+        setError(launchCopy.waitlist.errors.rateLimited);
+        return;
+      }
+      if (
+        (err instanceof HttpError && err.response.status === 409) ||
+        normalizedCode.includes("DUPLICATE") ||
+        normalizedCode.includes("ALREADY") ||
+        normalizedMessage.includes("already")
+      ) {
+        setError(launchCopy.waitlist.errors.duplicate);
+        return;
+      }
+      setError(launchCopy.waitlist.errors.network);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyToast(launchCopy.waitlist.success.copyToast);
+    } catch {
+      setCopyToast(null);
     }
   };
 
   if (status === "success") {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-700">
-        You&apos;re on the list. We&apos;ll email you as soon as Verami opens in your area.
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-emerald-700">
+          <h2 className="text-base font-semibold">{launchCopy.waitlist.success.title}</h2>
+          <p className="mt-1 text-sm">{launchCopy.waitlist.success.body}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+          <h3 className="text-sm font-semibold text-slate-900">{launchCopy.waitlist.success.shareTitle}</h3>
+          <p className="mt-1 text-sm text-slate-600">{launchCopy.waitlist.success.shareBody}</p>
+          <button
+            type="button"
+            className="mt-3 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:border-brand-300 hover:bg-brand-50"
+            onClick={() => void handleCopyLink()}
+          >
+            {launchCopy.waitlist.success.copyButton}
+          </button>
+          {copyToast && <p className="mt-2 text-xs text-emerald-700">{copyToast}</p>}
+        </div>
+        <button
+          type="button"
+          className="w-fit text-sm font-semibold text-slate-600 underline"
+          onClick={() => navigate("/launch-gate")}
+        >
+          {launchCopy.waitlist.success.secondaryCta}
+        </button>
       </div>
     );
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-sm text-slate-600">
-          <span className="font-semibold text-slate-700">Email</span>
-          <input
-            type="email"
-            placeholder="you@verami.app"
-            className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.email ? "border-rose-400" : "border-slate-200"}`}
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => {
-                  const next = { ...prev };
-                  delete next.email;
-                  return next;
-                });
-              }
-            }}
-          />
-          {fieldErrors.email && (
-            <span className="text-xs text-rose-600" role="alert">
-              {fieldErrors.email}
-            </span>
-          )}
-        </label>
-        <label className="space-y-1 text-sm text-slate-600">
-          <span className="font-semibold text-slate-700">Phone</span>
-          <input
-            type="tel"
-            placeholder="+1 555 555 5555"
-            className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.phone ? "border-rose-400" : "border-slate-200"}`}
-            value={phone}
-            onChange={(event) => {
-              setPhone(event.target.value);
-              if (fieldErrors.phone) {
-                setFieldErrors((prev) => {
-                  const next = { ...prev };
-                  delete next.phone;
-                  return next;
-                });
-              }
-            }}
-          />
-          {fieldErrors.phone && (
-            <span className="text-xs text-rose-600" role="alert">
-              {fieldErrors.phone}
-            </span>
-          )}
-        </label>
-      </div>
+    <form className="space-y-4" onSubmit={handleSubmit}>
+      <label className="block space-y-1 text-sm text-slate-600">
+        <span className="font-semibold text-slate-700">{launchCopy.waitlist.fields.email.label}</span>
+        <input
+          type="email"
+          placeholder={launchCopy.waitlist.fields.email.placeholder}
+          className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.email ? "border-rose-400" : "border-slate-200"}`}
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.email;
+                return next;
+              });
+            }
+          }}
+        />
+        {fieldErrors.email && (
+          <span className="text-xs text-rose-600" role="alert">
+            {launchCopy.waitlist.fields.email.error}
+          </span>
+        )}
+      </label>
+
+      <label className="block space-y-1 text-sm text-slate-600">
+        <span className="font-semibold text-slate-700">{launchCopy.waitlist.fields.zip.label}</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder={launchCopy.waitlist.fields.zip.placeholder}
+          className={`w-full rounded-xl border px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors.zip ? "border-rose-400" : "border-slate-200"}`}
+          value={zipCode}
+          onChange={(event) => {
+            setZipCode(event.target.value);
+            if (fieldErrors.zip) {
+              setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.zip;
+                return next;
+              });
+            }
+          }}
+        />
+        <span className="text-xs text-slate-500">{launchCopy.waitlist.fields.zip.helper}</span>
+        {fieldErrors.zip && (
+          <span className="text-xs text-rose-600" role="alert">
+            {launchCopy.waitlist.fields.zip.error}
+          </span>
+        )}
+      </label>
+
+      <label className="block space-y-1 text-sm text-slate-600">
+        <span className="font-semibold text-slate-700">{launchCopy.waitlist.fields.intent.label}</span>
+        <select
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          value={intent}
+          onChange={(event) => setIntent(event.target.value)}
+        >
+          <option value=""></option>
+          {launchCopy.waitlist.fields.intent.options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        <span className="text-xs text-slate-500">{launchCopy.waitlist.fields.intent.helper}</span>
+      </label>
+
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-400"
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+          required
+        />
+        <span>{launchCopy.waitlist.fields.consent.label}</span>
+      </label>
+      <p className="text-xs text-slate-500">{launchCopy.waitlist.fields.consent.helper}</p>
+
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">
-          {error}
-        </div>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</div>
       )}
+
       <button
         type="submit"
         className="w-full rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-70"
         disabled={status === "submitting"}
       >
-        {status === "submitting" ? "Joining..." : retryable && status === "error" ? "Try again" : "Join the waitlist"}
+        {status === "submitting" ? launchCopy.waitlist.submit.loading : launchCopy.waitlist.submit.idle}
       </button>
     </form>
   );

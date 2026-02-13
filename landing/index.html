@@ -1,812 +1,311 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Verami – Dating for people who are serious about partnership</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verami</title>
   <meta
     name="description"
-    content="Verami is a human-first, AI-assisted dating concierge for people who are serious about partnership. Start with a 7-minute guided intake that goes deeper than any dating app."
+    content="Serious dating, with a concierge. Public beta is live in Dallas–Fort Worth. Everywhere else: join the waitlist."
   />
+  <script>
+    // Update this for production deployments (for example: https://intake.verami.app).
+    const APP_ORIGIN = "https://intake.verami.app";
+  </script>
   <style>
     :root {
-      --bg: #0a0f1f;
-      --bg-alt: #101733;
-      --fg: #f6f7fb;
-      --muted: #c4c8de;
-      --accent: #4f46e5;
-      --accent-2: #7c72ff;
-      --accent-soft: rgba(79, 70, 229, 0.16);
-      --border-subtle: #1c2236;
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-pill: 999px;
-      --max-width: 1120px;
-      --shadow-soft: 0 28px 70px rgba(9, 10, 26, 0.6);
-      --font-sans: "Inter", "Poppins", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --bg: #f5f3ed;
+      --surface: #fffdf8;
+      --text: #14213d;
+      --muted: #495057;
+      --accent: #c4492d;
+      --accent-dark: #9f3a23;
+      --border: #e7dfd0;
+      --pill: #f7ebcf;
+      --radius: 14px;
+      --max-width: 1040px;
+      --font: "Avenir Next", "Nunito Sans", "Segoe UI", sans-serif;
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      font-family: var(--font-sans);
+      font-family: var(--font);
+      color: var(--text);
       background:
-        radial-gradient(circle at 14% 18%, rgba(79, 70, 229, 0.12), transparent 45%),
-        radial-gradient(circle at 82% 12%, rgba(255, 111, 145, 0.08), transparent 40%),
-        radial-gradient(circle at 60% 78%, rgba(15, 22, 60, 0.9), transparent 55%),
+        radial-gradient(circle at 8% 8%, rgba(196, 73, 45, 0.08), transparent 35%),
+        radial-gradient(circle at 92% 10%, rgba(245, 188, 66, 0.14), transparent 38%),
         var(--bg);
-      color: var(--fg);
-      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
     }
 
     a { color: inherit; text-decoration: none; }
 
-    .page { min-height: 100vh; display: flex; flex-direction: column; }
-
-    .container { width: 100%; max-width: var(--max-width); margin: 0 auto; padding: 0 1.25rem; }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      backdrop-filter: blur(16px);
-      background: radial-gradient(circle at top, rgba(9, 12, 35, 0.95), rgba(5, 6, 20, 0.95));
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    .announcement {
+      text-align: center;
+      background: #1f2d4d;
+      color: #fdf6e8;
+      padding: 0.65rem 1rem;
+      font-size: 0.92rem;
+      letter-spacing: 0.01em;
     }
 
-    .nav { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 0; gap: 1rem; }
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
 
-    .logo-svg { height: 44px; width: auto; display: block; filter: drop-shadow(0 4px 10px rgba(79, 70, 229, 0.35)); }
+    .hero {
+      padding: 3.5rem 0 2.75rem;
+    }
 
-    .nav-links { display: flex; align-items: center; gap: 1.35rem; font-size: 0.9rem; color: var(--muted); }
+    .hero-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 2rem;
+      box-shadow: 0 22px 55px rgba(35, 34, 31, 0.08);
+    }
 
-    .nav-links a { position: relative; padding: 0.25rem 0; }
+    h1 {
+      font-size: clamp(2rem, 4.2vw, 3.2rem);
+      margin: 0 0 0.75rem;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
 
-    .nav-links a::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      width: 0;
-      height: 2px;
+    .hero-subhead {
+      margin: 0 0 1.2rem;
+      max-width: 56rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .hero-bullets {
+      margin: 0 0 1.35rem;
+      padding-left: 1.15rem;
+      color: var(--muted);
+      display: grid;
+      gap: 0.4rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      transition: width 0.2s ease-out;
+      padding: 0.8rem 1.25rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      transition: 0.2s ease;
+      border: 1px solid transparent;
     }
 
-    .nav-links a:hover::after { width: 100%; }
-
-    .nav-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.45rem 0.95rem;
-      border-radius: var(--radius-pill);
-      border: 1px solid rgba(79, 70, 229, 0.4);
-      background: radial-gradient(circle at top left, var(--accent-soft), transparent 60%);
-      font-size: 0.82rem;
-      color: #e6e8ff;
-      cursor: pointer;
-      white-space: nowrap;
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
     }
 
-    .nav-cta span { font-size: 1.05em; }
+    .btn-primary:hover { background: var(--accent-dark); }
 
-    main { flex: 1; }
-
-    .hero { padding: 3.5rem 0 3rem; }
-    .hero-grid { display: grid; gap: 2.5rem; }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.15rem 0.7rem;
-      border-radius: var(--radius-pill);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      background: rgba(7, 9, 27, 0.9);
-      color: var(--muted);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      margin-bottom: 1.1rem;
+    .btn-secondary {
+      border-color: var(--border);
+      background: #fff;
+      color: var(--text);
     }
 
-    .eyebrow-dot { width: 7px; height: 7px; border-radius: 999px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 10px rgba(79, 70, 229, 0.7); }
-
-    .hero h1 { font-size: 2.1rem; line-height: 1.1; letter-spacing: -0.04em; margin: 0 0 0.9rem; }
-    .hero p.hero-subtitle { margin: 0 0 1.6rem; color: var(--muted); font-size: 0.99rem; max-width: 32rem; }
-
-    .hero-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; margin-bottom: 0.85rem; }
-
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.85rem 1.4rem; border-radius: var(--radius-pill); font-size: 0.93rem; border: none; cursor: pointer; text-decoration: none; }
-
-    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #0c0c22; font-weight: 600; box-shadow: 0 18px 35px rgba(0, 0, 0, 0.55); }
-    .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border-subtle); }
-    .btn-icon { font-size: 1.15rem; }
-
-    .hero-note { font-size: 0.8rem; color: var(--muted); }
-    .hero-support { margin: 0 0 1rem; }
-    .hero-meta { margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted); }
-    .hero-bullets { margin: 0.75rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.85rem; display: grid; gap: 0.35rem; }
-    .hero-note strong { color: #e0e3ff; font-weight: 600; }
-
-    .hero-right {
-      padding: 1.2rem;
-      border-radius: var(--radius-lg);
-      background: radial-gradient(circle at top left, #181b37, #070818);
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      box-shadow: var(--shadow-soft);
+    .btn-secondary:hover {
+      border-color: #d8c8ac;
+      background: #fffaf0;
     }
 
-    .hero-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-    .hero-card-title { font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
-    .hero-chip { padding: 0.2rem 0.7rem; border-radius: var(--radius-pill); background: rgba(79, 70, 229, 0.14); color: #cfd2ff; font-size: 0.75rem; border: 1px solid rgba(79, 70, 229, 0.35); }
-
-    .hero-card-desc { font-size: 0.83rem; color: var(--muted); margin: 0 0 0.75rem; }
-    .hero-card-body { display: grid; gap: 0.8rem; }
-    .hero-question { font-size: 0.83rem; color: #dcdff4; }
-    .hero-answer { font-size: 0.8rem; color: var(--muted); }
-
-    .hero-progress { margin-top: 1.1rem; font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-    .progress-bar { flex: 1; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
-    .progress-fill { width: 40%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-
-    section { padding: 2.75rem 0; }
-    section + section { border-top: 1px solid rgba(255, 255, 255, 0.04); }
-
-    .section-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); margin-bottom: 0.6rem; }
-    .section-title { font-size: 1.5rem; margin: 0 0 0.7rem; letter-spacing: -0.03em; }
-    .section-intro { margin: 0 0 1.7rem; font-size: 0.96rem; color: var(--muted); max-width: 40rem; }
-    .section-intro + .section-intro { margin-top: -0.6rem; }
-
-    .pill-grid { display: grid; gap: 1.05rem; }
-    .pill-card { padding: 1.1rem 1.1rem 1.0rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: linear-gradient(135deg, rgba(13, 17, 47, 0.96), rgba(10, 12, 33, 0.96)); }
-    .pill-title { font-size: 0.98rem; margin-bottom: 0.2rem; }
-    .pill-body { font-size: 0.87rem; color: var(--muted); }
-
-    .steps-grid { display: grid; gap: 1.2rem; }
-    .step { padding: 1.15rem 1.1rem; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: radial-gradient(circle at top left, rgba(79, 70, 229, 0.08), rgba(7, 9, 27, 0.98)); }
-    .step-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted); margin-bottom: 0.4rem; }
-    .step-title { font-size: 1rem; margin-bottom: 0.25rem; }
-    .step-body { font-size: 0.87rem; color: var(--muted); }
-
-    .two-column { display: grid; gap: 1.7rem; }
-    .bullet-list { font-size: 0.9rem; color: var(--muted); padding-left: 1.1rem; }
-    .bullet-list li + li { margin-top: 0.4rem; }
-
-    .faq-item + .faq-item { margin-top: 1rem; }
-    .faq-q { font-weight: 500; margin-bottom: 0.25rem; font-size: 0.96rem; }
-    .faq-a { font-size: 0.9rem; color: var(--muted); }
-    .section-cta { margin-top: 1.6rem; }
-
-    .bottom-cta { text-align: center; padding-bottom: 3rem; }
-    .bottom-cta p { margin: 0.5rem auto 1.7rem; max-width: 32rem; color: var(--muted); font-size: 0.94rem; }
-    .bottom-cta .hero-meta { margin: 0.6rem auto 0; font-size: 0.82rem; color: var(--muted); }
-
-    footer { border-top: 1px solid rgba(255, 255, 255, 0.04); padding: 1.3rem 0 1.6rem; font-size: 0.8rem; color: var(--muted); }
-    footer .container { display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-
-    @media (min-width: 768px) {
-      .hero-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: center; }
-      .pill-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .steps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: flex-start; }
-      .hero h1 { font-size: 2.6rem; }
-    }
-
-    .no-scroll { overflow: hidden; }
-
-    .gate-modal {
-      position: fixed;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 1.5rem;
-      background: rgba(5, 7, 18, 0.82);
-      z-index: 80;
-    }
-
-    .gate-modal.is-open { display: flex; }
-
-    .gate-backdrop {
-      position: absolute;
-      inset: 0;
-    }
-
-    .gate-panel {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      max-width: 560px;
-      border-radius: var(--radius-lg);
-      background: #0f152b;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 1.75rem;
-      box-shadow: var(--shadow-soft);
-    }
-
-    .gate-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.2rem 0.7rem;
-      border-radius: var(--radius-pill);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      background: rgba(79, 70, 229, 0.12);
-      color: #cfd2ff;
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      margin-bottom: 1rem;
-    }
-
-    .gate-title { font-size: 1.45rem; margin: 0 0 0.55rem; }
-    .gate-copy { margin: 0 0 1.2rem; color: var(--muted); font-size: 0.93rem; }
-
-    .gate-close {
-      position: absolute;
-      top: 1rem;
-      right: 1rem;
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-    }
-
-    .gate-actions { display: grid; gap: 0.85rem; }
-
-    .gate-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.45rem;
-      padding: 0.8rem 1rem;
-      border-radius: var(--radius-pill);
-      font-size: 0.9rem;
-      border: none;
-      cursor: pointer;
-    }
-
-    .gate-btn.primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #0c0c22;
-      font-weight: 600;
-    }
-
-    .gate-btn.secondary {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .gate-btn:disabled { opacity: 0.7; cursor: not-allowed; }
-
-    .gate-zip {
-      display: grid;
-      gap: 0.6rem;
-      grid-template-columns: 1fr;
-    }
-
-    .gate-input {
-      width: 100%;
-      border-radius: var(--radius-md);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(9, 12, 32, 0.9);
-      padding: 0.7rem 0.75rem;
-      color: var(--fg);
-      font-size: 0.9rem;
-    }
-
-    .gate-note {
-      margin-top: 0.9rem;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    .gate-message {
-      margin-top: 0.85rem;
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-
-    .gate-message.error { color: #fca5a5; }
-
-    .gate-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
+    .microcopy {
+      margin: 0.85rem 0 0;
       font-size: 0.86rem;
-      color: #cfd2ff;
-      text-decoration: underline;
+      color: var(--muted);
     }
 
-    .gate-form {
+    section {
+      padding: 2.4rem 0;
+    }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: clamp(1.4rem, 2.8vw, 2rem);
+      letter-spacing: -0.01em;
+    }
+
+    .steps {
       display: grid;
-      gap: 0.8rem;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
       margin-top: 1rem;
     }
 
-    .gate-form label { font-size: 0.82rem; color: var(--muted); }
-    .gate-invite { display: grid; gap: 0.4rem; }
-    .gate-label { font-size: 0.82rem; color: var(--muted); }
-
-    .gate-success {
+    .step {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
       padding: 1rem;
-      border-radius: var(--radius-md);
-      border: 1px solid rgba(90, 196, 126, 0.4);
-      background: rgba(22, 72, 52, 0.5);
-      color: #d2f5df;
-      font-size: 0.9rem;
     }
 
-    @media (min-width: 640px) {
-      .gate-zip { grid-template-columns: 1fr auto; align-items: center; }
+    .step-title {
+      margin: 0 0 0.25rem;
+      font-size: 1rem;
+    }
+
+    .step-body {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .why-body {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .faq-list {
+      display: grid;
+      gap: 0.95rem;
+      margin-top: 1rem;
+    }
+
+    .faq-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      padding: 1rem;
+    }
+
+    .faq-q {
+      margin: 0 0 0.2rem;
+      font-weight: 700;
+    }
+
+    .faq-a {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    footer {
+      padding: 2rem 0 2.5rem;
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
     }
   </style>
 </head>
 <body>
-  <div class="page">
-    <header>
-      <div class="container nav">
-        <div class="logo" aria-label="Verami">
-          <svg class="logo-svg" viewBox="0 0 640 160" role="img" aria-label="Verami">
-            <style>
-              .logo-text { font-family: "Poppins", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight:600; font-size:56px; fill:#f6f7fb; }
-            </style>
-            <g transform="translate(24,24) scale(4.5)">
-              <defs>
-                <mask id="notch">
-                  <rect x="0" y="0" width="24" height="24" fill="white"/>
-                  <polygon points="17.760,9.121 20.280,7.657 18.840,11.561" fill="black"/>
-                </mask>
-              </defs>
-              <polyline points="4.000,2.000 20.000,2.000 16.500,14.000 12.000,22.000 7.500,14.000 4.000,2.000" fill="none" stroke="#4F46E5" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
-              <g mask="url(#notch)">
-                <polygon points="12.000,16.940 12.000,16.942 12.000,16.945 12.000,16.952 12.001,16.961 12.001,16.972 12.002,16.986 12.004,17.002 12.005,17.021 12.008,17.042 12.010,17.066 12.014,17.092 12.018,17.120 12.023,17.151 12.028,17.184 12.035,17.219 12.042,17.256 12.050,17.296 12.060,17.337 12.070,17.381 12.081,17.426 12.094,17.474 12.108,17.523 12.123,17.574 12.139,17.627 12.157,17.681 12.176,17.737 12.196,17.795 12.218,17.853 12.242,17.914 12.267,17.975 12.293,18.038 12.322,18.102 12.351,18.167 12.383,18.232 12.416,18.299 12.451,18.366 12.488,18.435 12.526,18.503 12.566,18.572 12.608,18.642 12.652,18.712 12.698,18.782 12.745,18.853 12.795,18.923 12.846,18.993 12.899,19.064 12.954,19.134 13.011,19.203 13.070,19.273 13.130,19.341 13.193,19.410 13.257,19.477 13.323,19.544 13.391,19.610 13.460,19.675 13.532,19.739 13.605,19.802 13.680,19.864 13.757,19.924 13.836,19.983 13.916,20.041 13.998,20.097 14.081,20.152 14.166,20.205 14.253,20.256 14.341,20.306 14.430,20.353 14.521,20.399 14.614,20.443 14.707,20.484 14.802,20.524 14.899,20.561 14.996,20.597 15.095,20.630 15.195,20.660 15.295,20.689 15.397,20.715 15.500,20.738 15.603,20.759 15.708,20.778 15.813,20.794 15.919,20.807 16.025,20.818 16.132,20.826 16.240,20.831 16.347,20.834 16.456,20.835 16.564,20.832 16.673,20.827 16.782,20.819 16.891,20.808 17.000,20.795 17.109,20.779 17.218,20.760 17.326,20.738 17.435,20.714 17.543,20.687 17.650,20.658 17.757,20.626 17.863,20.591 17.969,20.553 18.074,20.513 18.178,20.470 18.282,20.425 18.384,20.377 18.486,20.327 18.586,20.274 18.685,20.219 18.783,20.162 18.879,20.102 18.975,20.039 19.068,19.975 19.161,19.908 19.251,19.839 19.340,19.768 19.427,19.695 19.513,19.620 19.597,19.543 19.678,19.464 19.758,19.383 19.836,19.300 19.911,19.216 19.985,19.129 20.056,19.041 20.125,18.952 20.192,18.861 20.256,18.768 20.318,18.674 20.378,18.578 20.435,18.481 20.490,18.383 20.541,18.284 20.591,18.183 20.637,18.082 20.681,17.979 20.723,17.875 20.761,17.771 20.797,17.665 20.830,17.559 20.860,17.452 20.887,17.344 20.911,17.236 20.933,17.127 20.951,17.017 20.967,16.907 20.979,16.796 20.989,16.685 20.996,16.574 20.999,16.462 21.000,16.350 20.998,16.238 20.993,16.125 20.984,16.012 20.973,15.900 20.959,15.787 20.942,15.674 20.922,15.561 20.899,15.448 20.874,15.336 20.845,15.223 20.814,15.110 20.779,14.998 20.742,14.886 20.702,14.774 20.660,14.662 20.614,14.551 20.566,14.440 20.516,14.329 20.463,14.218 20.407,14.108 20.349,13.998 20.288,13.889 20.225,13.780 20.159,13.671 20.091,13.563 20.021,13.455 19.948,13.347 19.874,13.240 19.797,13.134 19.718,13.028 19.638,12.922 19.555,12.817 19.470,12.712 19.384,12.608 19.296,12.504 19.206,12.401 19.115,12.298 19.022,12.196 18.927,12.094 18.831,11.992 18.734,11.891 18.636,11.791 18.536,11.691 18.435,11.591 18.333,11.492 18.230,11.393 18.126,11.294 18.022,11.196 17.916,11.099 17.810,11.002 17.704,10.905 17.596,10.809 17.489,10.713 17.380,10.617 17.272,10.522 17.163,10.427 17.054,10.333 16.945,10.238 16.836,10.145 16.727,10.051 16.619,9.958 16.510,9.865 16.402,9.773 16.293,9.681 16.186,9.589 16.079,9.498 15.972,9.407 15.866,9.316 15.760,9.226 15.655,9.136 15.551,9.046 15.448,8.957 15.346,8.868 15.245,8.779 15.145,8.691 15.045,8.603 14.947,8.516 14.850,8.429 14.755,8.342 14.660,8.255 14.567,8.170 14.476,8.084 14.385,7.999 14.296,7.915 14.209,7.830 14.123,7.747 14.039,7.664 13.956,7.581 13.875,7.499 13.796,7.418 13.719,7.337 13.643,7.257 13.568,7.177 13.496,7.098 13.425,7.020 13.357,6.942 13.290,6.865 13.224,6.789 13.161,6.714 13.100,6.639 13.040,6.565 12.982,6.492 12.926,6.420 12.872,6.349 12.820,6.279 12.770,6.210 12.721,6.142 12.675,6.075 12.630,6.009 12.587,5.944 12.546,5.880 12.507,5.818 12.469,5.756 12.433,5.696 12.399,5.637 12.367,5.579 12.336,5.523 12.307,5.468 12.280,5.414 12.254,5.362 12.230,5.311 12.207,5.262 12.186,5.214 12.166,5.167 12.148,5.123 12.131,5.079 12.115,5.038 12.101,4.998 12.087,4.959 12.075,4.923 12.065,4.887 12.055,4.854 12.046,4.823 12.038,4.793 12.031,4.765 12.025,4.738 12.020,4.714 12.016,4.691 12.012,4.670 12.009,4.651 12.006,4.634 12.004,4.619 12.003,4.606 12.002,4.594 12.001,4.585 12.000,4.577 12.000,4.571 12.000,4.567 12.000,4.565 12.000,4.565 12.000,4.567 12.000,4.571 12.000,4.577 11.999,4.585 11.998,4.594 11.997,4.606 11.996,4.619 11.994,4.634 11.991,4.651 11.988,4.670 11.984,4.691 11.980,4.714 11.975,4.738 11.969,4.765 11.962,4.793 11.954,4.823 11.945,4.854 11.935,4.887 11.925,4.923 11.913,4.959 11.899,4.998 11.885,5.038 11.869,5.079 11.852,5.123 11.834,5.167 11.814,5.214 11.793,5.262 11.770,5.311 11.746,5.362 11.720,5.414 11.693,5.468 11.664,5.523 11.633,5.579 11.601,5.637 11.567,5.696 11.531,5.756 11.493,5.818 11.454,5.880 11.413,5.944 11.370,6.009 11.325,6.075 11.279,6.142 11.230,6.210 11.180,6.279 11.128,6.349 11.074,6.420 11.018,6.492 10.960,6.565 10.900,6.639 10.839,6.714 10.776,6.789 10.710,6.865 10.643,6.942 10.575,7.020 10.504,7.098 10.432,7.177 10.357,7.257 10.281,7.337 10.204,7.418 10.125,7.499 10.044,7.581 9.961,7.664 9.877,7.747 9.791,7.830 9.704,7.915 9.615,7.999 9.524,8.084 9.433,8.170 9.340,8.255 9.245,8.342 9.150,8.429 9.053,8.516 8.955,8.603 8.855,8.691 8.755,8.779 8.654,8.868 8.552,8.957 8.449,9.046 8.345,9.136 8.240,9.226 8.134,9.316 8.028,9.407 7.921,9.498 7.814,9.589 7.707,9.681 7.598,9.773 7.490,9.865 7.381,9.958 7.273,10.051 7.164,10.145 7.055,10.238 6.946,10.333 6.837,10.427 6.728,10.522 6.620,10.617 6.511,10.713 6.404,10.809 6.296,10.905 6.190,11.002 6.084,11.099 5.978,11.196 5.874,11.294 5.770,11.393 5.667,11.492 5.565,11.591 5.464,11.691 5.364,11.791 5.266,11.891 5.169,11.992 5.073,12.094 4.978,12.196 4.885,12.298 4.794,12.401 4.704,12.504 4.616,12.608 4.530,12.712 4.445,12.817 4.362,12.922 4.282,13.028 4.203,13.134 4.126,13.240 4.052,13.347 3.979,13.455 3.909,13.563 3.841,13.671 3.775,13.780 3.712,13.889 3.651,13.998 3.593,14.108 3.537,14.218 3.484,14.329 3.434,14.440 3.386,14.551 3.340,14.662 3.298,14.774 3.258,14.886 3.221,14.998 3.186,15.110 3.155,15.223 3.126,15.336 3.101,15.448 3.078,15.561 3.058,15.674 3.041,15.787 3.027,15.900 3.016,16.012 3.007,16.125 3.002,16.238 3.000,16.350 3.001,16.462 3.004,16.574 3.011,16.685 3.021,16.796 3.033,16.907 3.049,17.017 3.067,17.127 3.089,17.236 3.113,17.344 3.140,17.452 3.170,17.559 3.203,17.665 3.239,17.771 3.277,17.875 3.319,17.979 3.363,18.082 3.409,18.183 3.459,18.284 3.510,18.383 3.565,18.481 3.622,18.578 3.682,18.674 3.744,18.768 3.808,18.861 3.875,18.952 3.944,19.041 4.015,19.129 4.089,19.216 4.164,19.300 4.242,19.383 4.322,19.464 4.403,19.543 4.487,19.620 4.573,19.695 4.660,19.768 4.749,19.839 4.839,19.908 4.932,19.975 5.025,20.039 5.121,20.102 5.217,20.162 5.315,20.219 5.414,20.274 5.514,20.327 5.616,20.377 5.718,20.425 5.822,20.470 5.926,20.513 6.031,20.553 6.137,20.591 6.243,20.626 6.350,20.658 6.457,20.687 6.565,20.714 6.674,20.738 6.782,20.760 6.891,20.779 7.000,20.795 7.109,20.808 7.218,20.819 7.327,20.827 7.436,20.832 7.544,20.835 7.653,20.834 7.760,20.831 7.868,20.826 7.975,20.818 8.081,20.807 8.187,20.794 8.292,20.778 8.397,20.759 8.500,20.738 8.603,20.715 8.705,20.689 8.805,20.660 8.905,20.630 9.004,20.597 9.101,20.561 9.198,20.524 9.293,20.484 9.386,20.443 9.479,20.399 9.570,20.353 9.659,20.306 9.747,20.256 9.834,20.205 9.919,20.152 10.002,20.097 10.084,20.041 10.164,19.983 10.243,19.924 10.320,19.864 10.395,19.802 10.468,19.739 10.540,19.675 10.609,19.610 10.677,19.544 10.743,19.477 10.807,19.410 10.870,19.341 10.930,19.273 10.989,19.203 11.046,19.134 11.101,19.064 11.154,18.993 11.205,18.923 11.255,18.853 11.302,18.782 11.348,18.712 11.392,18.642 11.434,18.572 11.474,18.503 11.512,18.435 11.549,18.366 11.584,18.299 11.617,18.232 11.649,18.167 11.678,18.102 11.707,18.038 11.733,17.975 11.758,17.914 11.782,17.853 11.804,17.795 11.824,17.737 11.843,17.681 11.861,17.627 11.877,17.574 11.892,17.523 11.906,17.474 11.919,17.426 11.930,17.381 11.940,17.337 11.950,17.296 11.958,17.256 11.965,17.219 11.972,17.184 11.977,17.151 11.982,17.120 11.986,17.092 11.990,17.066 11.992,17.042 11.995,17.021 11.996,17.002 11.998,16.986 11.999,16.972 11.999,16.961 12.000,16.952 12.000,16.945 12.000,16.942 12.000,16.940" fill="#4F46E5"/>
-              </g>
-            </g>
-            <text class="logo-text" x="200" y="96">Verami</text>
-          </svg>
-        </div>
-        <nav class="nav-links">
-          <a href="#how-it-works">How it works</a>
-          <a href="#who-for">Who it's for</a>
-          <a href="#faq">FAQ</a>
-          <a class="nav-cta" href="#intake">
-            <span>Start intake</span>
-            <span aria-hidden="true">↗</span>
-          </a>
-        </nav>
-      </div>
-    </header>
+  <div class="announcement">Public Beta: Live in Dallas–Fort Worth. Waitlist open nationwide.</div>
 
-    <main>
-      <!-- Hero -->
-      <section class="hero">
-        <div class="container hero-grid">
-          <div>
-            <div class="eyebrow">
-              <span class="eyebrow-dot"></span>
-              <span>Dating concierge &middot; Human-first, AI-assisted</span>
-            </div>
-            <h1>Dating for people who are serious about partnership.</h1>
-            <p class="hero-subtitle">
-              Verami is a human-first dating concierge that helps you move past endless swiping
-              into real, aligned partnership &mdash; starting with a 7-minute guided intake that
-              asks better questions than any app.
-            </p>
-            <p class="hero-note hero-support">
-              <strong>No games.</strong> No forced small talk. Just clarity on what you actually want
-              in partnership and how ready you are for it.
-            </p>
-            <div class="hero-ctas">
-              <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">
-                <span>Start my 7-minute intake</span>
-                <span class="btn-icon" aria-hidden="true">♥</span>
-              </a>
-              <a class="btn btn-secondary" href="#how-it-works">
-                How Verami works
-              </a>
-            </div>
-            <p class="hero-meta">
-              Free, private, ~7 minutes. We personally review every intake.
-            </p>
-            <ul class="hero-bullets">
-              <li>Get clear on your patterns, values, and non-negotiables.</li>
-              <li>Use AI as a quiet coach — never as your stand-in.</li>
-              <li>See exactly what working with Verami would look like for you.</li>
-            </ul>
-          </div>
-
-          <aside class="hero-right" aria-label="Preview of Verami intake">
-            <div class="hero-card-header">
-              <div class="hero-card-title">Your 7-minute Readiness &amp; Alignment Check</div>
-              <div class="hero-chip">~7 minutes</div>
-            </div>
-            <p class="hero-card-desc">
-              Instead of tossing you straight into a feed of faces, we start with a short, guided
-              intake that surfaces what actually matters in your love life.
-            </p>
-            <div class="hero-card-body">
-              <div>
-                <div class="hero-question">“What does partnership look like for you?”</div>
-                <div class="hero-answer">
-                  Think about your day-to-day life with a partner. How do you solve
-                  problems? How do you rest, celebrate, and grow together?
-                </div>
-              </div>
-              <div>
-                <div class="hero-question">"What are you absolutely done tolerating?"</div>
-                <div class="hero-answer">
-                  Patterns, behaviors, or dating dynamics you're no longer willing to make
-                  excuses for.
-                </div>
-              </div>
-              <div>
-                <div class="hero-question">"What are you working on in yourself before your next relationship?"</div>
-                <div class="hero-answer">
-                  The inner work you want to do so your next partnership feels different &mdash;
-                  and better.
-                </div>
-              </div>
-            </div>
-            <div class="hero-progress">
-              <span>Guided intake</span>
-              <div class="progress-bar">
-                <div class="progress-fill"></div>
-              </div>
-              <span>Step 1 of 3</span>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- Not another dating app -->
-      <section id="difference">
-        <div class="container">
-          <div class="section-label">Why Verami</div>
-          <h2 class="section-title">Not another dating app. A partner in your love life.</h2>
-          <p class="section-intro">
-            Apps are great at giving you more options. They're not great at helping you choose
-            the right ones &mdash; or at slowing you down long enough to ask what partnership
-            actually looks like for you. Verami flips that script.
-          </p>
-          <p class="section-intro">
-            We believe anything that helps you date should support your inner work and introduce
-            you to real, ready humans &mdash; using AI only to strengthen your agency, never to
-            impersonate your partner or trap you in endless swipes.
-          </p>
-
-          <div class="pill-grid">
-            <div class="pill-card">
-              <div class="pill-title">Depth over profiles</div>
-              <div class="pill-body">
-                We start by understanding your values, history, non-negotiables, and the life you
-                actually want to build &mdash; not just your hobbies and photos.
-              </div>
-            </div>
-            <div class="pill-card">
-              <div class="pill-title">Human + AI together</div>
-              <div class="pill-body">
-                We pair thoughtful questions and human review with quiet AI tools that spot
-                patterns and reflect them back to you. You're always in control; AI never
-                pretends to be you or your matches.
-              </div>
-            </div>
-            <div class="pill-card">
-              <div class="pill-title">Fewer, better dates</div>
-              <div class="pill-body">
-                We help you get radically clear on who belongs in your dating life and who
-                doesn't, so you can say no faster and invest more in the people who fit &mdash;
-                whether you meet them on apps, through friends, or anywhere else.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- How it works -->
-      <section id="how-it-works">
-        <div class="container">
-          <div class="section-label">How it works</div>
-          <h2 class="section-title">From intake to intentional dating.</h2>
-          <p class="section-intro">
-            Your first step is a guided intake designed to surface what actually matters in your
-            love life. From there, we review your answers and, if it's a fit, invite you into a more
-            intentional way of dating &mdash; on or off apps.
-          </p>
-
-          <div class="steps-grid">
-            <div class="step">
-              <div class="step-label">Step 1</div>
-              <div class="step-title">Step 1 &mdash; Tell us what partnership looks like for you</div>
-              <div class="step-body">
-                Start with a 7-minute guided intake. You'll answer thoughtful questions about
-                your relationship history, what's worked, what hasn't, and what a grounded,
-                fulfilling partnership looks like for you.
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-label">Step 2</div>
-              <div class="step-title">Step 2 &mdash; We map your patterns, values, and readiness</div>
-              <div class="step-body">
-                We review your answers with both human eyes and AI tools, looking for alignment
-                between your patterns, your values, and the kind of partner you're likely to thrive
-                with &mdash; not just who looks good on paper.
-              </div>
-            </div>
-            <div class="step">
-              <div class="step-label">Step 3</div>
-              <div class="step-title">Step 3 &mdash; If it's a fit, we invite you to work with us</div>
-              <div class="step-body">
-                If Verami feels right for what you're seeking, we'll share what working together
-                looks like: how we can support you with clearer strategy, reflection, and
-                accountability as you date with more intention.
-              </div>
-            </div>
-          </div>
-
-          <div class="section-cta">
-            <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">Start my 7-minute intake</a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Date Stakes -->
-      <section id="date-stakes">
-        <div class="container">
-          <div class="section-label">Date Stakes</div>
-          <h2 class="section-title">Dates that respect your time.</h2>
-          <p class="section-intro">
-            A tiny promise that we'll both be there. Show-up energy, built in.
-          </p>
-          <div class="pill-grid">
-            <div class="pill-card">
-              <div class="pill-title">Set a small, refundable hold.</div>
-              <div class="pill-body">
-                Meet as planned and get it back automatically.
-              </div>
-            </div>
-            <div class="pill-card">
-              <div class="pill-title">Zero awkwardness.</div>
-              <div class="pill-body">
-                It all happens quietly in the background.
-              </div>
-            </div>
-            <div class="pill-card">
-              <div class="pill-title">Not a fee — just a shared promise.</div>
-              <div class="pill-body">
-                A lightweight trust layer so both people commit to showing up.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Who it's for -->
-      <section id="who-for">
-        <div class="container">
-          <div class="section-label">Who it's for</div>
-          <h2 class="section-title">Verami is for people who want partnership, not just dates.</h2>
-          <div class="two-column">
-            <div>
-              <h3>Verami is for you if…</h3>
-              <ul class="bullet-list">
-                <li>You're genuinely ready for a committed, emotionally healthy relationship.</li>
-                <li>You'd rather have fewer, better dates than an endless scroll of faces.</li>
-                <li>You're willing to look at your own patterns, not just blame the apps.</li>
-                <li>You want support and structure — and you're comfortable with AI as long as it's transparent and human-first.</li>
-              </ul>
-            </div>
-            <div>
-              <h3>Verami probably isn’t for you if…</h3>
-              <ul class="bullet-list">
-                <li>You're only interested in something casual or undefined.</li>
-                <li>You're not ready to invest time or attention into your love life.</li>
-                <li>You want instant results without any reflection or change.</li>
-                <li>You're looking for an AI to flirt for you or automate your dating life.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ -->
-      <section id="faq">
-        <div class="container">
-          <div class="section-label">FAQ</div>
-          <h2 class="section-title">Questions you might be asking.</h2>
-          <div class="section-intro">
-            <p>
-              A few quick answers before you dive into the intake. If you’re still unsure, the best
-              way to find out if Verami is for you is to start and see how it feels.
-            </p>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">Is Verami just another dating app?</div>
-            <div class="faq-a">
-              No. Think of Verami as a dating concierge and strategy partner. We care less about
-              swiping and more about the person you're becoming and the partnership you're
-              building.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">How does Verami use AI?</div>
-            <div class="faq-a">
-              We use AI behind the scenes as a reflection and insight tool &mdash; to help spot
-              patterns in your answers and suggest gentle prompts for you to consider. AI never
-              pretends to be you or your matches, never messages people on your behalf, and is
-              always optional.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">Where is Verami available?</div>
-            <div class="faq-a">
-              We're starting small and growing intentionally. You'll see our current availability and
-              options inside the intake.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">How long does the intake take?</div>
-            <div class="faq-a">
-              About 7 minutes. You can pause and come back if you need to.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">What happens after I complete the intake?</div>
-            <div class="faq-a">
-              We review your responses and let you know if Verami is a good fit for what you're
-              seeking. If it is, we'll share what working together looks like and how to move
-              forward.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">Will my answers be private?</div>
-            <div class="faq-a">
-              Yes. Your responses are used only to understand you and support your experience
-              with Verami &mdash; they're not shared publicly or used to generate fake profiles.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">Do I have to delete my dating apps?</div>
-            <div class="faq-a">
-              That's up to you. Many people use Verami alongside apps, but with more clarity and
-              boundaries around how they date.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">Is this a fee?</div>
-            <div class="faq-a">
-              No — it's a temporary, refundable hold. If you both show or cancel with notice, it's released automatically.
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <div class="faq-q">What if plans change?</div>
-            <div class="faq-a">
-              Use "Cancel With Grace." If it's within the grace window, both holds are released.
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Bottom CTA -->
-      <section id="intake" class="bottom-cta">
-        <div class="container">
-          <div class="section-label">Start here</div>
-          <h2 class="section-title">Ready to date like you actually mean it?</h2>
-          <p>
-            If you're done with half-effort dating and algorithm roulette &mdash; and you're ready
-            to move toward real partnership with more clarity and support &mdash; start with the
-            7-minute intake. It's your first step toward a more intentional love life.
-          </p>
-          <a class="btn btn-primary" href="https://intake.verami.app/launch-gate?src=landing" data-launch-cta="true">
-            Start my 7-minute intake
-          </a>
-          <p class="hero-meta">
-            Free, private, ~7 minutes. We personally review every response.
-          </p>
-        </div>
-      </section>
-    </main>
-
-    <div class="gate-modal" id="launch-gate-modal" aria-hidden="true" role="dialog" aria-modal="true">
-      <div class="gate-backdrop" data-gate-close></div>
-      <div class="gate-panel" role="document">
-        <button class="gate-close" type="button" data-gate-close aria-label="Close">x</button>
-
-        <div class="gate-step" data-step="check">
-          <div class="gate-eyebrow">Pilot launch</div>
-          <h3 class="gate-title">We're live in Dallas-Fort Worth</h3>
-          <p class="gate-copy">
-            We're starting local to keep match quality high. If you're in DFW, we'll get you started now.
-            If not, join the waitlist for your area.
-          </p>
-          <div class="gate-actions">
-            <button class="gate-btn primary" id="gate-use-location" type="button">Use my location</button>
-            <div class="gate-zip">
-              <input class="gate-input" id="gate-zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="ZIP code (5 digits)" />
-              <button class="gate-btn secondary" id="gate-zip-submit" type="button">Check ZIP</button>
-            </div>
-            <div class="gate-invite" id="gate-invite-section" hidden>
-              <label class="gate-label" for="gate-invite">Invite code</label>
-              <div class="gate-zip">
-                <input class="gate-input" id="gate-invite" placeholder="Enter invite code" />
-                <button class="gate-btn secondary" id="gate-invite-submit" type="button">Validate code</button>
-              </div>
-              <div class="gate-message" id="gate-invite-message" aria-live="polite"></div>
-            </div>
-            <a class="gate-link" id="gate-waitlist-link" href="https://intake.verami.app/waitlist?src=landing">Join waitlist instead</a>
-          </div>
-          <div class="gate-message" id="gate-message" aria-live="polite"></div>
-          <div class="gate-note">Location is only used to confirm you're in the pilot area.</div>
-        </div>
-
-        <div class="gate-step" data-step="waitlist" hidden>
-          <div class="gate-eyebrow">Waitlist</div>
-          <h3 class="gate-title">Join the waitlist</h3>
-          <p class="gate-copy">
-            We're launching new cities next. Leave your email or phone and we'll let you know when Verami is live nearby.
-          </p>
-          <form class="gate-form" id="gate-waitlist-form">
-            <label for="gate-waitlist-email">Email (optional)</label>
-            <input class="gate-input" id="gate-waitlist-email" type="email" placeholder="you@example.com" autocomplete="email" />
-            <label for="gate-waitlist-phone">Phone (optional)</label>
-            <input class="gate-input" id="gate-waitlist-phone" type="tel" placeholder="(555) 555-5555" autocomplete="tel" />
-            <button class="gate-btn primary" type="submit">Join waitlist</button>
-            <button class="gate-btn secondary" id="gate-back" type="button">Check another location</button>
-          </form>
-          <div class="gate-message" id="gate-waitlist-message" aria-live="polite"></div>
-          <div class="gate-note">Please add at least one way to reach you.</div>
-        </div>
-
-        <div class="gate-step" data-step="success" hidden>
-          <div class="gate-eyebrow">You're on the list</div>
-          <h3 class="gate-title">We'll be in touch</h3>
-          <div class="gate-success">
-            You're on the list. We'll notify you when Verami launches near you.
-          </div>
-          <div class="gate-actions">
-            <a class="gate-link" href="#how-it-works" data-gate-close>Continue to explore how it works</a>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <footer>
+  <main>
+    <section class="hero">
       <div class="container">
-        <div>© <span id="year"></span> Verami. All rights reserved.</div>
-        <div>
-          <a href="#difference">About</a> ·
-          <a href="#faq">FAQ</a>
+        <div class="hero-panel">
+          <h1>Serious dating, with a concierge.</h1>
+          <p class="hero-subhead">Verami is in public beta in Dallas–Fort Worth. If you’re outside DFW, join the waitlist and we’ll email you when we open your area.</p>
+          <ul class="hero-bullets">
+            <li>Guided intake that cuts through low-signal dating</li>
+            <li>Safety-first: phone + selfie verification</li>
+            <li>Concierge-style support to help you move from match → date</li>
+          </ul>
+          <div class="cta-row">
+            <a class="btn btn-primary" id="cta-launch-gate" href="#">Check if I’m in the beta</a>
+            <a class="btn btn-secondary" id="cta-waitlist" href="#">Join the waitlist</a>
+          </div>
+          <p class="microcopy">No invite codes. Just a city rollout.</p>
         </div>
       </div>
-    </footer>
-  </div>
+    </section>
 
-  <!--
-    Launch gate modal config is in landing.js:
-    - INTAKE_APP_URL, WAITLIST_URL, API_BASE_URL
-    Location is requested only after the CTA click.
-    Test: open the landing page and click "Start my 7-minute intake".
-  -->
-  <script src="landing.js" defer></script>
+    <section id="how-it-works">
+      <div class="container">
+        <div class="section-card">
+          <h2>How Verami works</h2>
+          <div class="steps">
+            <article class="step">
+              <h3 class="step-title">Tell us what you’re looking for</h3>
+              <p class="step-body">Guided intake helps us learn what actually matters to you.</p>
+            </article>
+            <article class="step">
+              <h3 class="step-title">Complete a quick safety check</h3>
+              <p class="step-body">Verify your phone and upload a selfie to help keep the community real.</p>
+            </article>
+            <article class="step">
+              <h3 class="step-title">Get matches you can act on</h3>
+              <p class="step-body">See curated matches and start conversations with intention.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="why-dfw">
+      <div class="container">
+        <div class="section-card">
+          <h2>Why Dallas–Fort Worth first?</h2>
+          <p class="why-body">Verami is a city-by-city rollout. Starting local helps us keep match quality high, respond quickly to feedback, and build a safer community. If you’re outside DFW, join the waitlist—we’ll reach out when your area opens.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="container">
+        <div class="section-card">
+          <h2>FAQ</h2>
+          <div class="faq-list">
+            <article class="faq-item">
+              <p class="faq-q">Q: Is this invite-only?</p>
+              <p class="faq-a">A: No. Verami is public—but we’re activating cities in phases. Dallas–Fort Worth is live now, and everyone else can join the waitlist.</p>
+            </article>
+            <article class="faq-item">
+              <p class="faq-q">Q: I’m not in DFW. Can I still sign up?</p>
+              <p class="faq-a">A: Yes. Join the waitlist and we’ll email you as soon as we open your city.</p>
+            </article>
+            <article class="faq-item">
+              <p class="faq-q">Q: When will you open more cities?</p>
+              <p class="faq-a">A: As soon as we can maintain great match quality and a safe experience. Waitlist members hear first.</p>
+            </article>
+            <article class="faq-item">
+              <p class="faq-q">Q: Why verification?</p>
+              <p class="faq-a">A: Verification helps reduce fake accounts and improves trust. We use phone + selfie verification as part of our safety approach.</p>
+            </article>
+            <article class="faq-item">
+              <p class="faq-q">Q: Is Verami free?</p>
+              <p class="faq-a">A: During the beta, we’re focused on building the best experience. You’ll always know what’s free and what’s optional before you’re asked to pay.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      By joining the waitlist, you agree to receive emails about Verami’s launch in your area. Unsubscribe anytime.
+    </div>
+  </footer>
+
   <script>
-    document.getElementById("year").textContent = new Date().getFullYear();
+    document.getElementById("cta-launch-gate").setAttribute("href", APP_ORIGIN + "/launch-gate");
+    document.getElementById("cta-waitlist").setAttribute("href", APP_ORIGIN + "/waitlist");
   </script>
 </body>
 </html>

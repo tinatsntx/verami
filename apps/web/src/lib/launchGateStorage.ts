@@ -15,7 +15,7 @@ export type LaunchGateState = {
 };
 
 const STORAGE_KEY = "verami:launch-gate";
-const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_TTL_MS = 12 * 60 * 60 * 1000;
 
 export const readLaunchGateState = (): LaunchGateState | null => {
   if (typeof window === "undefined") return null;
