@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { geoCheck, type LaunchGeoInput } from "../../api/launch";
@@ -7,7 +7,7 @@ import { useAuthSession } from "../../hooks/useAuthSession";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 
 type GateView = "loading" | "eligible" | "ineligible" | "error";
-type RunCheckOptions = { requestPreciseLocation?: boolean };
+type RunCheckOptions = { requestPreciseLocation?: boolean; zip?: string | null };
 
 const GEOLOCATION_TIMEOUT_MS = 12000;
 const GEOLOCATION_MAX_AGE_MS = 30000;
@@ -42,6 +42,10 @@ export function LaunchGatePage() {
   const location = useLocation();
   const { session } = useAuthSession();
   const [view, setView] = useState<GateView>("loading");
+  const [lastReasonCodes, setLastReasonCodes] = useState<string[]>([]);
+  const [zipInput, setZipInput] = useState("");
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [isZipChecking, setIsZipChecking] = useState(false);
 
   const callbackUrl = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -55,15 +59,17 @@ export function LaunchGatePage() {
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
     try {
-      let geoInput: LaunchGeoInput = {};
+      const normalizedZip = options.zip?.trim() ?? "";
+      let geoInput: LaunchGeoInput = normalizedZip ? { zip: normalizedZip } : {};
       if (options.requestPreciseLocation !== false) {
         const preciseLocation = await requestPreciseLocation();
         if (preciseLocation?.lat != null && preciseLocation.lng != null) {
-          geoInput = preciseLocation;
+          geoInput = { ...geoInput, ...preciseLocation };
         }
       }
 
       const decision = await geoCheck(geoInput);
+      setLastReasonCodes(decision.reasonCodes ?? []);
       writeLaunchGateState({
         mode: decision.mode,
         allowed: decision.allowed && decision.mode === "IN_PILOT",
@@ -73,11 +79,13 @@ export function LaunchGatePage() {
         riskFlags: decision.riskFlags,
       });
       if (decision.allowed && decision.mode === "IN_PILOT") {
+        setZipError(null);
         setView("eligible");
         return;
       }
       setView("ineligible");
     } catch {
+      setLastReasonCodes([]);
       setView("error");
     }
   }, [session?.user?.id]);
@@ -93,6 +101,31 @@ export function LaunchGatePage() {
     }
     navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`, { replace: true });
   }, [callbackUrl, navigate, session?.user?.id]);
+
+  const handleZipCheck = useCallback(async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = zipInput.trim();
+    if (!/^\d{5}$/.test(trimmed)) {
+      setZipError("Enter a valid 5-digit ZIP code.");
+      return;
+    }
+    setZipError(null);
+    setIsZipChecking(true);
+    try {
+      await runCheck({ requestPreciseLocation: false, zip: trimmed });
+    } finally {
+      setIsZipChecking(false);
+    }
+  }, [runCheck, zipInput]);
+
+  const showZipFallback = useMemo(() => (
+    view === "ineligible" && (
+      lastReasonCodes.includes("NO_GEO_PERMISSION")
+      || lastReasonCodes.includes("IP_OUT_OF_PILOT_COARSE")
+      || lastReasonCodes.includes("IP_INSUFFICIENT")
+      || lastReasonCodes.includes("ZIP_OUT_OF_PILOT_COARSE")
+    )
+  ), [lastReasonCodes, view]);
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -133,6 +166,33 @@ export function LaunchGatePage() {
           <>
             <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.launchGate.ineligible.title}</h1>
             <p className="text-sm text-slate-600 sm:text-base">{launchCopy.launchGate.ineligible.body}</p>
+            {showZipFallback && (
+              <form className="grid gap-2 rounded-xl border border-slate-200 p-4" onSubmit={handleZipCheck}>
+                <label className="text-sm font-medium text-slate-700" htmlFor="launch-gate-zip">
+                  Use ZIP instead
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    id="launch-gate-zip"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                    maxLength={5}
+                    value={zipInput}
+                    onChange={(event) => setZipInput(event.target.value.replace(/\D/g, "").slice(0, 5))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none ring-brand-300 focus:ring"
+                    placeholder="75201"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={isZipChecking}
+                  >
+                    {isZipChecking ? "Checking..." : "Check ZIP"}
+                  </button>
+                </div>
+                {zipError && <p className="text-xs text-rose-600">{zipError}</p>}
+              </form>
+            )}
             <button
               type="button"
               className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
