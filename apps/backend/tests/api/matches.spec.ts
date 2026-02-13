@@ -159,4 +159,50 @@ describe("matches API", () => {
     expect(JSON.stringify(firstMatch)).not.toContain("Shared interests");
     expect(JSON.stringify(firstMatch)).not.toContain("Similar availability");
   });
+
+  it("does not return the requester as a match candidate", async () => {
+    const email = `self-filter-${Date.now()}@example.com`;
+    const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      profile: { displayName: "Casey" },
+      preferences: {
+        ageMin: 30,
+        ageMax: 40,
+        maxDistanceKm: 25,
+        dealbreakers: [],
+      },
+      valuesMap: {
+        map: {
+          values: ["Curiosity"],
+          lifestyle: { smoking: "no", drinking: "sometimes", wantsKids: "open" },
+        },
+      },
+    } as any);
+
+    loadSnapshotsMock.mockResolvedValueOnce([
+      {
+        id: "seeker-1",
+        name: "Casey",
+        displayName: "Casey",
+        city: "Dallas",
+        interests: ["coffee"],
+        availability: ["Weekends"],
+        values: ["Curiosity"],
+        lifestyle: { smoking: "no", drinking: "sometimes", wantsKids: "open" },
+      },
+    ]);
+
+    const matchesRes = await request(app)
+      .get("/v1/matches")
+      .set("Authorization", `Bearer ${token}`)
+      .query({ email })
+      .expect(200);
+
+    expect(matchesRes.body.ok).toBe(true);
+    const ids = matchesRes.body.items.map((entry: { id: string }) => entry.id);
+    expect(ids).toHaveLength(0);
+    expect(ids).not.toContain("seeker-1");
+  });
 });

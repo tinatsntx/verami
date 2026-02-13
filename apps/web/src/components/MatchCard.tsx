@@ -14,6 +14,7 @@ import { submitSafetySignalFeedback } from "../api/safety";
 export type MatchCardProps = {
   viewerEmail: string;
   viewerVerificationLevel?: number;
+  viewerVerificationNextSteps?: string[];
   item: {
     id: string;
     score: number;
@@ -46,7 +47,12 @@ function formatTimestamp(value: string) {
   });
 }
 
-export function MatchCard({ item, viewerEmail, viewerVerificationLevel }: MatchCardProps) {
+export function MatchCard({
+  item,
+  viewerEmail,
+  viewerVerificationLevel,
+  viewerVerificationNextSteps,
+}: MatchCardProps) {
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState<MatchChatState | null>(item.chat ?? null);
   const [chatBusy, setChatBusy] = useState(false);
@@ -235,14 +241,33 @@ export function MatchCard({ item, viewerEmail, viewerVerificationLevel }: MatchC
   const viewerVerificationKnown = typeof viewerVerificationLevel === "number";
   const viewerPhotoVerified = viewerVerificationKnown && viewerVerificationLevel >= 2;
   const matchPhotoVerified = item.safeProfileSummary.photoVerified === true;
-  const requiresPhotoVerification = viewerVerificationKnown && viewerVerificationLevel < 2;
-  const trustBanner = requiresPhotoVerification
-    ? {
-        tone: "warning",
-        message: "Complete photo verification to unlock chat.",
-        actionLabel: "Verify now",
-        actionHref: "/intake/media",
-      }
+  const nextSteps = new Set(viewerVerificationNextSteps ?? []);
+  const requiresPhoneVerification = nextSteps.has("verify_phone");
+  const requiresPhotoVerification = nextSteps.has("verify_selfie");
+  const requiresIdentityVerification =
+    requiresPhoneVerification || requiresPhotoVerification || (viewerVerificationKnown && viewerVerificationLevel < 2);
+
+  const trustBanner = requiresIdentityVerification
+    ? requiresPhoneVerification && requiresPhotoVerification
+      ? {
+          tone: "warning",
+          message: "Complete phone + photo verification to unlock chat.",
+          actionLabel: "Verify now",
+          actionHref: "/intake/account",
+        }
+      : requiresPhoneVerification
+        ? {
+            tone: "warning",
+            message: "Complete phone verification to unlock chat.",
+            actionLabel: "Verify now",
+            actionHref: "/intake/account",
+          }
+        : {
+            tone: "warning",
+            message: "Complete photo verification to unlock chat.",
+            actionLabel: "Verify now",
+            actionHref: "/intake/media",
+          }
     : viewerPhotoVerified && matchPhotoVerified
       ? {
           tone: "success",
@@ -260,8 +285,8 @@ export function MatchCard({ item, viewerEmail, viewerVerificationLevel }: MatchC
 
   const canConfirm = !chat || !chat.youConfirmed;
   const canCancel = chat?.youConfirmed && !chat.canChat;
-  const chatActionsDisabled = chatBusy || requiresPhotoVerification;
-  const messageInputDisabled = sendBusy || requiresPhotoVerification;
+  const chatActionsDisabled = chatBusy || requiresIdentityVerification;
+  const messageInputDisabled = sendBusy || requiresIdentityVerification;
 
   return (
     <article

@@ -250,7 +250,12 @@ export function ResultsPage() {
 
             return (
               <div key={item.id} className="space-y-3">
-                <MatchCard item={item} viewerEmail={email} viewerVerificationLevel={verificationStatus?.verificationLevel} />
+                <MatchCard
+                  item={item}
+                  viewerEmail={email}
+                  viewerVerificationLevel={verificationStatus?.verificationLevel}
+                  viewerVerificationNextSteps={verificationStatus?.nextSteps}
+                />
                 {hasPersonaDetails ? (
                   <div className="space-y-3">
                     <MatchExplainCard

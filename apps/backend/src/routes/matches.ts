@@ -275,7 +275,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     const ranker = getRankerForVariant(experiment.variant);
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
     const ranked = await ranker.rank(snapshots, rankerContext, limit ?? 20);
-    const rankedItems = ranked.items;
+    const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
     const candidateIds = rankedItems.map((entry) => entry.candidate.id);
 
     await recordExperimentExposure({
