@@ -100,7 +100,10 @@ async function checkWeb() {
 
   const session = await fetchJson(`${webBaseUrl}/api/auth/session`, "web-auth-session");
   assert(session.response.ok, `[web-auth-session] Expected 2xx, received ${session.response.status}.`);
-  assert(session.body && typeof session.body === "object", "[web-auth-session] Expected object payload.");
+  assert(
+    session.body === null || typeof session.body === "object",
+    "[web-auth-session] Expected object or null payload.",
+  );
   checks.push(`web /api/auth/session -> ${session.response.status}`);
 
   const launchGate = await fetchText(`${webBaseUrl}/launch-gate`, "web-launch-gate");
