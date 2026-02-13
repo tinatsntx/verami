@@ -330,77 +330,85 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     }
 
     let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
-    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled())) {
-      const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
-        where: {
-          userId: { in: [seeker.id, ...candidateIds] },
-        },
-        orderBy: { completedAt: "desc" },
-      });
+    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled()) && candidateIds.length) {
+      try {
+        const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
+          where: {
+            userId: { in: [seeker.id, ...candidateIds] },
+          },
+          orderBy: { completedAt: "desc" },
+        });
 
-      const latestByUser = new Map<string, typeof rcfaResults[number]>();
-      rcfaResults.forEach((result) => {
-        const existing = latestByUser.get(result.userId);
-        if (!existing || existing.completedAt < result.completedAt) {
-          latestByUser.set(result.userId, result);
-        }
-      });
+        const latestByUser = new Map<string, typeof rcfaResults[number]>();
+        rcfaResults.forEach((result) => {
+          const existing = latestByUser.get(result.userId);
+          if (!existing || existing.completedAt < result.completedAt) {
+            latestByUser.set(result.userId, result);
+          }
+        });
 
-      const cacheVersion = "rcfa_v1";
-      const cacheRecords = await prisma.rcfaCompatibilityCache.findMany({
-        where: {
-          OR: candidateIds.map((candidateId) => {
-            const [userAId, userBId] = [seeker.id, candidateId].sort();
-            return { userAId, userBId, version: cacheVersion };
-          }),
-        },
-      });
-      const cacheMap = new Map<string, typeof cacheRecords[number]>();
-      cacheRecords.forEach((record) => {
-        cacheMap.set(`${record.userAId}:${record.userBId}`, record);
-      });
+        const cacheVersion = "rcfa_v1";
+        const cacheRecords = await prisma.rcfaCompatibilityCache.findMany({
+          where: {
+            OR: candidateIds.map((candidateId) => {
+              const [userAId, userBId] = [seeker.id, candidateId].sort();
+              return { userAId, userBId, version: cacheVersion };
+            }),
+          },
+        });
+        const cacheMap = new Map<string, typeof cacheRecords[number]>();
+        cacheRecords.forEach((record) => {
+          cacheMap.set(`${record.userAId}:${record.userBId}`, record);
+        });
 
-      rcfaCompatibilityMap = new Map();
-      for (const candidateId of candidateIds) {
-        const resultA = latestByUser.get(seeker.id);
-        const resultB = latestByUser.get(candidateId);
-        if (!resultA || !resultB) continue;
-        const [userAId, userBId] = [seeker.id, candidateId].sort();
-        const cacheKey = `${userAId}:${userBId}`;
-        const cached = cacheMap.get(cacheKey);
-        if (cached) {
-          rcfaCompatibilityMap.set(candidateId, {
-            vector: cached.vector as any,
-            foundationalFit: cached.foundational as any,
-            rankValue: cached.rankValue ?? null,
-            eligibleForRanking: cached.rankValue != null,
+        rcfaCompatibilityMap = new Map();
+        for (const candidateId of candidateIds) {
+          const resultA = latestByUser.get(seeker.id);
+          const resultB = latestByUser.get(candidateId);
+          if (!resultA || !resultB) continue;
+          const [userAId, userBId] = [seeker.id, candidateId].sort();
+          const cacheKey = `${userAId}:${userBId}`;
+          const cached = cacheMap.get(cacheKey);
+          if (cached) {
+            rcfaCompatibilityMap.set(candidateId, {
+              vector: cached.vector as any,
+              foundationalFit: cached.foundational as any,
+              rankValue: cached.rankValue ?? null,
+              eligibleForRanking: cached.rankValue != null,
+            });
+            continue;
+          }
+          const compatibility = buildCompatibilityVector(
+            {
+              userId: seeker.id,
+              constructScores: resultA.constructScores as any,
+              preferenceProfile: (resultA.preferenceProfile ?? {}) as any,
+              validity: resultA.validityReport as any,
+            },
+            {
+              userId: candidateId,
+              constructScores: resultB.constructScores as any,
+              preferenceProfile: (resultB.preferenceProfile ?? {}) as any,
+              validity: resultB.validityReport as any,
+            },
+          );
+          rcfaCompatibilityMap.set(candidateId, compatibility);
+          await prisma.rcfaCompatibilityCache.create({
+            data: {
+              userAId,
+              userBId,
+              version: cacheVersion,
+              vector: compatibility.vector as any,
+              foundational: compatibility.foundationalFit as any,
+              rankValue: compatibility.rankValue ?? null,
+            },
           });
-          continue;
         }
-        const compatibility = buildCompatibilityVector(
-          {
-            userId: seeker.id,
-            constructScores: resultA.constructScores as any,
-            preferenceProfile: (resultA.preferenceProfile ?? {}) as any,
-            validity: resultA.validityReport as any,
-          },
-          {
-            userId: candidateId,
-            constructScores: resultB.constructScores as any,
-            preferenceProfile: (resultB.preferenceProfile ?? {}) as any,
-            validity: resultB.validityReport as any,
-          },
-        );
-        rcfaCompatibilityMap.set(candidateId, compatibility);
-        await prisma.rcfaCompatibilityCache.create({
-          data: {
-            userAId,
-            userBId,
-            version: cacheVersion,
-            vector: compatibility.vector as any,
-            foundational: compatibility.foundationalFit as any,
-            rankValue: compatibility.rankValue ?? null,
-          },
+      } catch (error) {
+        console.warn("[matches] rcfa compatibility unavailable; continuing without rcfa vector", {
+          error: error instanceof Error ? error.message : String(error),
+          seekerId: seeker.id,
+          candidateCount: candidateIds.length,
         });
       }
     }

@@ -112,6 +112,11 @@ const eventSchema = z.discriminatedUnion("type", [
     value: z.any().optional()
   }),
   z.object({
+    type: z.literal("skip"),
+    questionId: z.string().min(1),
+    value: z.any().optional()
+  }),
+  z.object({
     type: z.literal("answer"),
     questionId: z.string().min(1),
     value: answerValueSchema
@@ -675,7 +680,19 @@ router.post("/", async (req, res) => {
     state = initFromForm(seedPayload);
   }
 
-  if (event.type === "answer") {
+  if (event.type === "skip") {
+    const question = QUESTION_MAP.get(event.questionId);
+    if (!question) {
+      res.status(400).json({ error: "unknown_question", questionId: event.questionId, requestId });
+      return;
+    }
+    if (!state.askedQuestions.includes(question.id)) {
+      state = {
+        ...state,
+        askedQuestions: [...state.askedQuestions, question.id],
+      };
+    }
+  } else if (event.type === "answer") {
     const question = QUESTION_MAP.get(event.questionId);
     if (!question) {
       res.status(400).json({ error: "unknown_question", questionId: event.questionId, requestId });
