@@ -1,7 +1,33 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { mockAuthenticatedUser } from "./helpers/auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
+const DEFAULT_ORIGIN = "http://127.0.0.1:5173";
+const API_HOST = "https://api.verami.app";
+const CORS_HEADERS = {
+  ...JSON_HEADERS,
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
+  Vary: "Origin",
+} as const;
+
+function fulfillPreflight(route: Route): boolean {
+  if (route.request().method() !== "OPTIONS") {
+    return false;
+  }
+  route.fulfill({
+    status: 204,
+    headers: CORS_HEADERS,
+    body: "",
+  });
+  return true;
+}
+
+function apiPath(pathPattern: string): RegExp {
+  return new RegExp(`^${API_HOST}${pathPattern}$`);
+}
 
 test.describe("Pilot intake smoke", () => {
   test("launch gate to concierge", async ({ page }) => {
@@ -15,20 +41,23 @@ test.describe("Pilot intake smoke", () => {
       backendToken: "backend-token-123",
       seedLaunchGate: false,
     });
+    const context = page.context();
 
-    await page.route("**/v1/csrf-token", (route) => {
+    await context.route(apiPath("/v1/csrf-token(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true, csrfEnabled: false, csrfToken: "stub-token" }),
       });
     });
 
-    await page.route("**/me", (route) => {
+    await context.route(apiPath("/me(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       const phoneVerifiedAt = phoneVerified ? now : null;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           user: {
             id: userId,
@@ -56,31 +85,35 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/v1/intake/draft?*", (route) => {
+    await context.route(apiPath("/v1/intake/draft(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true, draft: null, updatedAt: null }),
       });
     });
 
-    await page.route("**/v1/intake/save-draft", (route) => {
+    await context.route(apiPath("/v1/intake/save-draft(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true, draft: {}, updatedAt: now }),
       });
     });
 
-    await page.route("**/onboarding/intake", (route) => {
-      route.fulfill({ status: 204, headers: JSON_HEADERS, body: "" });
+    await context.route(apiPath("/onboarding/intake(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({ status: 204, headers: CORS_HEADERS, body: "" });
     });
 
-    await page.route("**/onboarding/submit", (route) => {
+    await context.route(apiPath("/onboarding/submit(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       intakeSubmitted = true;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           intake: { id: "intake-1", status: "SUBMITTED" },
           user: {
@@ -99,27 +132,30 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/api/identity/phone/start", (route) => {
+    await context.route(apiPath("/api/identity/phone/start(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true }),
       });
     });
 
-    await page.route("**/api/identity/phone/check", (route) => {
+    await context.route(apiPath("/api/identity/phone/check(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       phoneVerified = true;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true, phoneVerified: true }),
       });
     });
 
-    await page.route("**/api/identity/status?*", (route) => {
+    await context.route(apiPath("/api/identity/status(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           phoneVerified,
           phoneVerifiedAt: phoneVerified ? now : null,
@@ -129,10 +165,11 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/api/identity/selfie/session", (route) => {
+    await context.route(apiPath("/api/identity/selfie/session(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           ok: true,
           token: "selfie-token",
@@ -141,10 +178,11 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/v1/concierge/turn", (route) => {
+    await context.route(apiPath("/v1/concierge/turn(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           stateToken: null,
           confidence: { overall: 0.62 },
@@ -161,10 +199,11 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/v1/rcfa/start**", (route) => {
+    await context.route(apiPath("/v1/rcfa/start(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           ok: true,
           session: {
@@ -181,11 +220,49 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await page.route("**/v1/rcfa/skip**", (route) => {
+    await context.route(apiPath("/v1/rcfa/skip(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await context.route(apiPath("/v1/verification/phone/start(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ ok: true, result: { status: "pending" } }),
+      });
+    });
+
+    await context.route(apiPath("/v1/verification/phone/check(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      phoneVerified = true;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({ ok: true, result: { status: "approved" } }),
+      });
+    });
+
+    await context.route(apiPath("/v1/verification/phone/status(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          status: phoneVerified
+            ? {
+                status: "approved",
+                phone: "+12125551010",
+                verifiedAt: now,
+              }
+            : null,
+        }),
       });
     });
 
@@ -204,6 +281,7 @@ test.describe("Pilot intake smoke", () => {
 
     await page.getByLabel("Enter the 6-digit code").fill("123456");
     await page.getByRole("button", { name: "Confirm code" }).click();
+    await expect(page.getByRole("button", { name: "Verifying..." })).toHaveCount(0);
 
     const continueBasics = page.getByRole("button", { name: "Continue to Basics" });
     await expect(continueBasics).toBeEnabled();

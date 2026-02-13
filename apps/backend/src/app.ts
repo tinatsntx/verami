@@ -123,6 +123,16 @@ export function createApp(): Express {
     res.json({ ok: true, commitSha });
   });
 
+  // Keep "/" publicly readable so platform probes don't get 401 noise.
+  app.get("/", (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      service: "duet-backend",
+      readiness: true,
+      commitSha,
+    });
+  });
+
   app.get("/v1/csrf-token", (req: Request, res: Response) => {
     const csrfRequest = req as CsrfRequest;
     const maker = csrfRequest.csrfToken;

@@ -10,6 +10,7 @@ type MockAuthOptions = {
 };
 
 export async function mockAuthenticatedUser(page: Page, options: MockAuthOptions = {}) {
+  const context = page.context();
   const userId = options.userId ?? "e2e-user";
   const email = options.email ?? "e2e@example.com";
   const backendToken = options.backendToken ?? "e2e-backend-token";
@@ -30,7 +31,7 @@ export async function mockAuthenticatedUser(page: Page, options: MockAuthOptions
     }, { storedUserId: userId });
   }
 
-  await page.route("**/api/auth/session**", (route) => {
+  await context.route("**/api/auth/session**", (route) => {
     route.fulfill({
       status: 200,
       headers: JSON_HEADERS,
@@ -41,7 +42,7 @@ export async function mockAuthenticatedUser(page: Page, options: MockAuthOptions
     });
   });
 
-  await page.route("**/v1/launch/status**", (route) => {
+  await context.route("**/v1/launch/status**", (route) => {
     if (route.request().method() === "GET") {
       route.fulfill({
         status: 200,

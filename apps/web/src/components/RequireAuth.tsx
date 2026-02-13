@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
+import { SESSION_STALL_TIMEOUT_MS } from "../constants/sessionUi";
 import { useAuthSession } from "../hooks/useAuthSession";
 
 type RequireAuthProps = {
@@ -21,7 +22,7 @@ export function RequireAuth({ children }: RequireAuthProps) {
     }
     const timeoutId = window.setTimeout(() => {
       setLoadingStalled(true);
-    }, 12000);
+    }, SESSION_STALL_TIMEOUT_MS);
     return () => {
       window.clearTimeout(timeoutId);
     };
@@ -30,11 +31,11 @@ export function RequireAuth({ children }: RequireAuthProps) {
   if (loading) {
     if (loadingStalled) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-          <div className="w-full max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
+        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-brand-50/30 to-slate-200 px-4">
+          <div className="w-full max-w-md space-y-3 rounded-2xl border border-amber-200 bg-white px-6 py-5 shadow-md">
             <h2 className="text-base font-semibold text-slate-900">Still checking your session</h2>
             <p className="text-sm text-slate-600">
-              This is taking longer than expected. You can retry, or go to login.
+              This is taking longer than expected. You can retry now or continue to login.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -56,9 +57,18 @@ export function RequireAuth({ children }: RequireAuthProps) {
       );
     }
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-        <div className="rounded-2xl bg-white px-6 py-4 shadow-md">
-          <p className="text-sm text-slate-600">Checking your session...</p>
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-brand-50/30 to-slate-200 px-4">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">
+          <div className="flex items-center gap-3">
+            <span
+              className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-brand-600"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Checking your session...</p>
+              <p className="text-xs text-slate-500">Usually takes just a few seconds.</p>
+            </div>
+          </div>
         </div>
       </div>
     );

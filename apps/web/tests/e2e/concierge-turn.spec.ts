@@ -1,25 +1,54 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { mockAuthenticatedUser } from "./helpers/auth";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
+const DEFAULT_ORIGIN = "http://127.0.0.1:5173";
+const API_HOST = "https://api.verami.app";
+const CORS_HEADERS = {
+  ...JSON_HEADERS,
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
+  Vary: "Origin",
+} as const;
+
+function fulfillPreflight(route: Route): boolean {
+  if (route.request().method() !== "OPTIONS") {
+    return false;
+  }
+  route.fulfill({
+    status: 204,
+    headers: CORS_HEADERS,
+    body: "",
+  });
+  return true;
+}
+
+function apiPath(pathPattern: string): RegExp {
+  return new RegExp(`^${API_HOST}${pathPattern}$`);
+}
 
 test.describe("Concierge turn flow", () => {
   test("starts via Turn API and advances on skip", async ({ page }) => {
     const calls: Array<{ event: { type: string } }> = [];
     await mockAuthenticatedUser(page, { userId: "test-user", email: "test@example.com" });
+    const context = page.context();
 
-    await page.route("**/v1/csrf-token", (route) => {
+    await context.route(apiPath("/v1/csrf-token(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({ ok: true, csrfEnabled: false, csrfToken: "stub-token" }),
       });
     });
 
-    await page.route("**/me", (route) => {
+    await context.route(apiPath("/me(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           user: {
             id: "test-user",
@@ -45,14 +74,16 @@ test.describe("Concierge turn flow", () => {
       });
     });
 
-    await page.route("**/v1/concierge/turn", async (route) => {
+    await context.route(apiPath("/v1/concierge/turn(?:\\?.*)?"), async (route) => {
+      if (fulfillPreflight(route)) return;
+
       const body = JSON.parse(route.request().postData() ?? "{}");
       calls.push(body);
 
       if (body.event?.type === "start") {
         route.fulfill({
           status: 200,
-          headers: JSON_HEADERS,
+          headers: CORS_HEADERS,
           body: JSON.stringify({
             stateToken: "token-1",
             confidence: { overall: 0.28 },
@@ -79,7 +110,7 @@ test.describe("Concierge turn flow", () => {
       if (body.event?.type === "skip") {
         route.fulfill({
           status: 200,
-          headers: JSON_HEADERS,
+          headers: CORS_HEADERS,
           body: JSON.stringify({
             stateToken: "token-2",
             confidence: { overall: 0.35 },
@@ -104,7 +135,7 @@ test.describe("Concierge turn flow", () => {
 
       route.fulfill({
         status: 200,
-        headers: JSON_HEADERS,
+        headers: CORS_HEADERS,
         body: JSON.stringify({
           stateToken: null,
           confidence: { overall: 0.64 },

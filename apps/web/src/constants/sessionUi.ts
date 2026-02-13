@@ -1,0 +1,1 @@
+export const SESSION_STALL_TIMEOUT_MS = 7000;
