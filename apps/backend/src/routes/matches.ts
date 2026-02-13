@@ -12,6 +12,7 @@ import {
 } from "../config/flags";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
+import { requireMembership } from "../middleware/requireMembership";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
@@ -531,7 +532,13 @@ router.post("/intro/draft", async (req, res) => {
   }
 });
 
-router.post("/chat/consent", requireHighTrust(), requireBasicIdentity(), validate(chatConsentSchema), async (req, res) => {
+router.post(
+  "/chat/consent",
+  requireMembership(),
+  requireHighTrust(),
+  requireBasicIdentity(),
+  validate(chatConsentSchema),
+  async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -605,9 +612,10 @@ router.post("/chat/consent", requireHighTrust(), requireBasicIdentity(), validat
     console.error("chat consent error", error);
     res.status(500).json({ ok: false, error: "chat_consent_failed" });
   }
-});
+  },
+);
 
-router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (req, res) => {
+router.get("/chat/messages", requireMembership(), validate(chatMessagesQuerySchema, "query"), async (req, res) => {
   const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -662,7 +670,13 @@ router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (
   }
 });
 
-router.post("/chat/messages", requireHighTrust(), requireBasicIdentity(), validate(chatMessageSendSchema), async (req, res) => {
+router.post(
+  "/chat/messages",
+  requireMembership(),
+  requireHighTrust(),
+  requireBasicIdentity(),
+  validate(chatMessageSendSchema),
+  async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -867,4 +881,5 @@ router.post("/chat/messages", requireHighTrust(), requireBasicIdentity(), valida
     console.error("chat message send error", error);
     res.status(500).json({ ok: false, error: "chat_message_failed" });
   }
-});
+  },
+);

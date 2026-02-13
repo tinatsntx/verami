@@ -238,6 +238,62 @@ function shouldSuggestRecheck(validity: RcfaValidityReport): boolean {
   return flagIds.has("speeding") && flagIds.has("straight_lining");
 }
 
+function expectedItemCount(form: RcfaFormName): number {
+  const scoringKey = loadScoringKey();
+  return scoringKey.forms[form.toLowerCase() as "quick" | "full"].items.length;
+}
+
+function parseValidityReport(value: unknown): RcfaValidityReport | null {
+  if (!value || typeof value !== "object") return null;
+  const parsed = value as Partial<RcfaValidityReport>;
+  if (typeof parsed.dataQualityScore !== "number") return null;
+  if (
+    parsed.interpretability !== "INTERPRETABLE" &&
+    parsed.interpretability !== "CAUTION" &&
+    parsed.interpretability !== "NOT_INTERPRETABLE"
+  ) {
+    return null;
+  }
+  if (!Array.isArray(parsed.flags)) return null;
+  return parsed as RcfaValidityReport;
+}
+
+function parseProfileSummary(value: unknown): RcfaProfileSummary | null {
+  if (!value || typeof value !== "object") return null;
+  const parsed = value as Partial<RcfaProfileSummary>;
+  if (!Array.isArray(parsed.constructs)) return null;
+  return parsed as RcfaProfileSummary;
+}
+
+function buildCompletedSessionResponse(params: {
+  sessionId: string;
+  form: RcfaFormName;
+  totalItems: number;
+  answered: number;
+  validity: RcfaValidityReport | null;
+  profileSummary: RcfaProfileSummary | null;
+}): RcfaSessionResponse {
+  const response: RcfaSessionResponse = {
+    sessionId: params.sessionId,
+    form: params.form,
+    status: "COMPLETED",
+    item: null,
+    totalItems: params.totalItems,
+    answered: params.answered,
+    recheckSuggested: params.validity ? shouldSuggestRecheck(params.validity) : false,
+    completed: true,
+  };
+
+  if (params.validity) {
+    response.validity = params.validity;
+  }
+  if (params.profileSummary) {
+    response.profileSummary = params.profileSummary;
+  }
+
+  return response;
+}
+
 async function tryUpdateUserRcfaStatus(userId: string, status: "COMPLETED" | "SKIPPED" | "IN_PROGRESS") {
   try {
     await prisma.user.update({
@@ -266,6 +322,19 @@ function startRcfaSessionInMemory(
     : null;
 
   if (!session || session.status !== "IN_PROGRESS") {
+    const existingResult = memoryResultsByUser.get(userId);
+    if (existingResult && existingResult.form === form) {
+      const completedSession = memorySessionsById.get(existingResult.sessionId) ?? null;
+      return buildCompletedSessionResponse({
+        sessionId: existingResult.sessionId,
+        form,
+        totalItems: completedSession?.totalItems ?? expectedItemCount(form),
+        answered: completedSession?.responses.length ?? completedSession?.totalItems ?? expectedItemCount(form),
+        validity: existingResult.validityReport,
+        profileSummary: existingResult.profileSummary,
+      });
+    }
+
     const seed = hashSeed(`${userId}:${form}:${Date.now()}`);
     const order = buildItemOrder(form, seed);
     session = {
@@ -451,6 +520,33 @@ export async function startRcfaSession(
     });
 
     if (!session) {
+      const latestResult = await prisma.rcfaAssessmentResult.findFirst({
+        where: { userId, form: form as RcfaForm },
+        orderBy: { completedAt: "desc" },
+        include: {
+          session: {
+            include: { responses: true },
+          },
+        },
+      });
+      if (latestResult) {
+        const completedSession = latestResult.session;
+        const validity = parseValidityReport(latestResult.validityReport);
+        const profileSummary = parseProfileSummary(latestResult.profileSummary);
+        return buildCompletedSessionResponse({
+          sessionId: latestResult.sessionId,
+          form,
+          totalItems: completedSession?.totalItems ?? expectedItemCount(form),
+          answered:
+            completedSession?.responseCount ??
+            completedSession?.responses.length ??
+            completedSession?.totalItems ??
+            expectedItemCount(form),
+          validity,
+          profileSummary,
+        });
+      }
+
       const seed = hashSeed(`${userId}:${form}:${Date.now()}`);
       const order = buildItemOrder(form, seed);
       session = await prisma.rcfaAssessmentSession.create({

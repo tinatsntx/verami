@@ -189,7 +189,6 @@ export function createApp(): Express {
     authGuard,
     trackActivity,
     launchGate,
-    requireMembership(),
     requireRcfaComplete(),
     stepUp,
     matches,
