@@ -9,7 +9,6 @@ import * as rcfaApi from "../../../api/rcfa";
 
 const startRcfaMock = vi.spyOn(rcfaApi, "startRcfa");
 const submitRcfaMock = vi.spyOn(rcfaApi, "submitRcfa");
-const skipRcfaMock = vi.spyOn(rcfaApi, "skipRcfa");
 
 function makeLikertItem(id: string, stem: string) {
   return {
@@ -25,7 +24,6 @@ describe("RcfaStep", () => {
   beforeEach(() => {
     startRcfaMock.mockReset();
     submitRcfaMock.mockReset();
-    skipRcfaMock.mockReset().mockResolvedValue({ ok: true });
   });
 
   it("offers a one-time recheck and revisits recent answers", async () => {

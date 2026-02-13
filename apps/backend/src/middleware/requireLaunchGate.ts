@@ -1,10 +1,15 @@
 import type { NextFunction, Request, Response } from "express";
+import { Prisma } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";
-import { getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
+import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
+import { rcfaEnabled } from "../config/flags";
+import { buildRiskFlagRecords, normalizeRiskFlags } from "../services/launchRisk";
+import { evaluateLaunchGate, type LaunchMode } from "../services/launchGate";
+import { getRequestIp } from "../services/requestIp";
+import { lookupIpGeo } from "../services/ipGeo";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
-import { normalizeRiskFlags } from "../services/launchRisk";
 import { AppError, asyncHandler } from "./errors";
 
 type LaunchUser = {
@@ -12,6 +17,7 @@ type LaunchUser = {
   launchRiskFlags: unknown;
   inviteConsumedAt: Date | null;
   inviteId: string | null;
+  valuesMap?: { map: unknown } | null;
 };
 
 const readInviteToken = (req: Request): string | null => {
@@ -24,6 +30,155 @@ const readInviteToken = (req: Request): string | null => {
     const trimmed = header[0].trim();
     return trimmed.length ? trimmed : null;
   }
+  return null;
+};
+
+type RcfaUser = {
+  rcfaStatus?: string | null;
+};
+
+const isDbSchemaMissingError = (error: unknown): boolean => {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+};
+
+const normalizeRcfaStatus = (value: unknown): string => {
+  if (typeof value !== "string") return "NOT_STARTED";
+  return value.trim().toUpperCase();
+};
+
+const buildRcfaRequiredReason = (status: string): string => {
+  if (status === "IN_PROGRESS") {
+    return "RCFA_IN_PROGRESS";
+  }
+  if (status === "SKIPPED") {
+    return "RCFA_SKIPPED";
+  }
+  return "RCFA_REQUIRED";
+};
+
+const normalizeZipFromValuesMap = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const match = trimmed.match(/^\d{5}/);
+  return match ? match[0] : null;
+};
+
+const parseLocationCity = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const byComma = trimmed.split(",");
+  const city = byComma[0]?.trim();
+  if (city && city.length) {
+    return city;
+  }
+  return trimmed;
+};
+
+const parseLocationState = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const parts = trimmed.split(",");
+  const state = (parts.length >= 2 ? parts[parts.length - 1] : parts[0]).trim();
+  return state.length ? state : null;
+};
+
+const normalizeNumericFromValuesMap = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const parsed = typeof value === "string" ? Number.parseFloat(value) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+type StoredLaunchLocation = {
+  zip: string | null;
+  lat: number | null;
+  lng: number | null;
+  city: string | null;
+  state: string | null;
+};
+
+const readStoredLaunchLocation = async (userId: string): Promise<StoredLaunchLocation> => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { valuesMap: { select: { map: true } } },
+    });
+
+    const valuesMap = (user?.valuesMap?.map ?? null) as Record<string, unknown> | null;
+    if (!valuesMap) return { zip: null, lat: null, lng: null, city: null, state: null };
+
+    const zip =
+      normalizeZipFromValuesMap(typeof valuesMap.postal_code === "string" ? valuesMap.postal_code : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.postalCode === "string" ? valuesMap.postalCode : undefined) ||
+      normalizeZipFromValuesMap(typeof valuesMap.zip === "string" ? valuesMap.zip : undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.zip_code as string | undefined) === "string" ? (valuesMap.zip_code as string) : undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.zipCode as string | undefined) === "string" ? (valuesMap.zipCode as string) : undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.postalCode as string | undefined) === "string" ? (valuesMap.postalCode as string) : undefined);
+
+    const city = parseLocationCity(
+      valuesMap.city ??
+        valuesMap.cityName ??
+        valuesMap.city_name ??
+        valuesMap.locationCity ??
+        valuesMap.town ??
+        valuesMap.location_city,
+    );
+    const state =
+      parseLocationState(valuesMap.state) ||
+      parseLocationState(valuesMap.stateCode) ||
+      parseLocationState(valuesMap.state_name) ||
+      parseLocationState(valuesMap.stateCodeRaw) ||
+      parseLocationState(valuesMap.state_code);
+
+    const coordinatesRaw = valuesMap.coordinates;
+    if (Array.isArray(coordinatesRaw) && coordinatesRaw.length >= 2) {
+      const storedLat = normalizeNumericFromValuesMap(coordinatesRaw[0]);
+      const storedLng = normalizeNumericFromValuesMap(coordinatesRaw[1]);
+      if (storedLat !== null && storedLng !== null) {
+        return {
+          zip,
+          lat: storedLat,
+          lng: storedLng,
+          city,
+          state,
+        };
+      }
+    }
+
+    const locationRaw = valuesMap.location as Record<string, unknown> | undefined | null;
+    const locationObj = locationRaw && typeof locationRaw === "object" ? locationRaw : null;
+    const storedLat = locationObj ? normalizeNumericFromValuesMap(locationObj.lat) : null;
+    const storedLng = locationObj ? normalizeNumericFromValuesMap(locationObj.lng) : null;
+    const locationCity = locationObj ? parseLocationCity(locationObj.city) : null;
+    const locationState = locationObj ? parseLocationState(locationObj.state) : null;
+
+    if (storedLat !== null && storedLng !== null) {
+      return {
+        zip,
+        lat: storedLat,
+        lng: storedLng,
+        city: city ?? locationCity,
+        state: state ?? locationState,
+      };
+    }
+
+    return { zip, lat: null, lng: null, city, state };
+  } catch (error) {
+    console.warn("[launch] failed to read stored launch location", {
+      userId,
+      error: (error as Error)?.message ?? String(error),
+    });
+    return { zip: null, lat: null, lng: null, city: null, state: null };
+  }
+};
+
+const normalizeMode = (value: string | null | undefined): LaunchMode | null => {
+  if (value === "IN_PILOT" || value === "OUT_OF_PILOT" || value === "UNKNOWN") return value;
   return null;
 };
 
@@ -54,10 +209,58 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { launchMode: true, launchRiskFlags: true, inviteConsumedAt: true, inviteId: true },
+      select: { launchMode: true, launchRiskFlags: true, inviteConsumedAt: true, inviteId: true, valuesMap: { select: { map: true } } },
     }) as LaunchUser | null;
+    if (!user) {
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
 
-    if (!user?.launchMode || user.launchMode === "UNKNOWN") {
+    const launchMode = normalizeMode(user?.launchMode);
+    let resolvedMode: LaunchMode | null = launchMode;
+    let resolvedRiskFlags: string[] | undefined;
+
+    if (!launchMode || launchMode === "UNKNOWN" || launchMode === "OUT_OF_PILOT") {
+      const storedLocation = await readStoredLaunchLocation(userId);
+      const ip = getRequestIp(req);
+      const ipGeo = lookupIpGeo(ip);
+      const decision = evaluateLaunchGate(
+        {
+          lat: storedLocation.lat,
+          lng: storedLocation.lng,
+          zip: storedLocation.zip,
+          city: storedLocation.city,
+          state: storedLocation.state,
+          ipGeo,
+        },
+        buildLaunchGateConfigForRegion(region),
+      );
+      resolvedMode = decision.mode;
+      resolvedRiskFlags = decision.riskFlags;
+    }
+
+    if (!resolvedMode) {
+      throw new AppError(428, "PRECONDITION_REQUIRED", "Launch check required", {
+        reason: "GEO_REQUIRED",
+        pilotRegionName,
+      });
+    }
+
+    if (resolvedMode !== launchMode && resolvedMode === "IN_PILOT") {
+      try {
+        await prisma.user.update({
+          where: { id: userId },
+          data: {
+            launchMode: resolvedMode,
+            launchCheckedAt: new Date(),
+            launchRiskFlags: buildRiskFlagRecords(resolvedRiskFlags ?? [], new Date()),
+          },
+        });
+      } catch (error) {
+        console.warn("[launch] failed to persist fallback launch state", error);
+      }
+    }
+
+    if (resolvedMode === "UNKNOWN") {
       throw new AppError(428, "PRECONDITION_REQUIRED", "Launch check required", {
         reason: "GEO_REQUIRED",
         pilotRegionName,
@@ -88,7 +291,7 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
       return "accepted";
     };
 
-    if (user.launchMode === "IN_PILOT") {
+    if (resolvedMode === "IN_PILOT") {
       if (inviteRequired) {
         const inviteState = await attemptInvite();
         if (inviteState === "missing") {
@@ -99,6 +302,14 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
         }
       }
       return next();
+    }
+
+    if (!inviteRequired) {
+      throw new AppError(403, "FORBIDDEN", "Outside pilot region", {
+        reason: "OUT_OF_PILOT",
+        pilotRegionName,
+        waitlistUrl: "/waitlist",
+      });
     }
 
     const inviteState = await attemptInvite();
@@ -118,6 +329,47 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
 };
 
 export const requireLaunchGate = () => requireLaunchAccess();
+
+export const requireRcfaComplete = () => {
+  if (!rcfaEnabled()) {
+    return (_req: Request, _res: Response, next: NextFunction) => {
+      next();
+    };
+  }
+
+  return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+
+    let rcfaStatus = "NOT_STARTED";
+    try {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { rcfaStatus: true } });
+      rcfaStatus = normalizeRcfaStatus(user?.rcfaStatus);
+    } catch (error) {
+      if (isDbSchemaMissingError(error)) {
+        console.warn("[rcfa] rcfaStatus column missing, skipping RCFA requirement", {
+          userId,
+          error: error?.message,
+        });
+        next();
+        return;
+      }
+      throw error;
+    }
+
+    if (rcfaStatus === "COMPLETED") {
+      next();
+      return;
+    }
+
+    throw new AppError(428, "RCFA_REQUIRED", "RCFA completion is required", {
+      reason: buildRcfaRequiredReason(rcfaStatus),
+      rcfaStatus,
+    });
+  });
+};
 
 export const requireHighTrust = () => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {

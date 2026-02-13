@@ -5,7 +5,7 @@ import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateQuery } from "../middleware/validate";
 import { rcfaCompatibilitySchema, rcfaStartSchema, rcfaSubmitSchema } from "../schemas/rcfa";
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
-import { getRcfaStatus, skipRcfa, startRcfaSession, submitRcfaResponse } from "../services/rcfa/session";
+import { getRcfaStatus, startRcfaSession, submitRcfaResponse } from "../services/rcfa/session";
 import { prisma } from "../db/prisma";
 import type { RcfaResponsePayload } from "../services/rcfa/types";
 
@@ -92,19 +92,6 @@ router.get(
       latest: status.latest,
       session: status.session,
     });
-  }),
-);
-
-router.post(
-  "/skip",
-  asyncHandler(async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-      res.status(401).json({ ok: false, error: "unauthorized" });
-      return;
-    }
-    await skipRcfa(userId);
-    res.json({ ok: true });
   }),
 );
 

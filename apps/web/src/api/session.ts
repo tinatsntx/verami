@@ -1,4 +1,4 @@
-import { HttpError, IS_LEGACY_INTAKE, getMemberJSON, patchJSON, postJSON } from "./http";
+import { HttpError, getMemberJSON, postJSON } from "./http";
 
 export type UserState =
   | "UNVERIFIED"
@@ -129,46 +129,18 @@ const resolveDraftEmail = (payload: unknown, explicitEmail?: string | null): str
   return trimmed ? trimmed.toLowerCase() : null;
 };
 
-let onboardingIntakeAvailable: boolean | null = null;
-let onboardingSubmitAvailable: boolean | null = null;
-
 export async function saveIntakeDraft(payload: unknown, email?: string | null): Promise<void> {
-  if (!IS_LEGACY_INTAKE && onboardingIntakeAvailable !== false) {
-    try {
-      await patchJSON<void>("/onboarding/intake", { payload });
-      onboardingIntakeAvailable = true;
-      return;
-    } catch (error) {
-      if (error instanceof HttpError && error.response.status === 404) {
-        onboardingIntakeAvailable = false;
-      } else {
-        throw error;
-      }
-    }
-  }
-
   const resolvedEmail = resolveDraftEmail(payload, email);
   if (!resolvedEmail) {
     throw new Error("Missing intake email for draft save.");
   }
-  await postJSON<void>("/v1/intake/save-draft", { email: resolvedEmail, draft: payload });
+  await postJSON<void>("/v1/intake/save-draft", {
+    email: resolvedEmail,
+    draft: payload,
+  });
 }
 
 export async function submitIntakeDraft(payload?: unknown): Promise<SubmitIntakeResponse> {
-  if (!IS_LEGACY_INTAKE && onboardingSubmitAvailable !== false) {
-    try {
-      const response = await postJSON<SubmitIntakeResponse>("/onboarding/submit");
-      onboardingSubmitAvailable = true;
-      return response;
-    } catch (error) {
-      if (error instanceof HttpError && error.response.status === 404) {
-        onboardingSubmitAvailable = false;
-      } else {
-        throw error;
-      }
-    }
-  }
-
   if (!payload) {
     throw new Error("Missing intake payload for legacy submit.");
   }

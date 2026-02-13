@@ -10,13 +10,14 @@ import { buildCorsOptions } from "./config/cors.js";
 import { registerCoreMiddleware } from "./middleware/registerCoreMiddleware";
 import { requireMembership } from "./middleware/requireMembership";
 import { authMiddleware } from "./middleware/auth";
-import { requireHighTrust, requireLaunchGate } from "./middleware/requireLaunchGate";
+import { requireHighTrust, requireLaunchGate, requireRcfaComplete } from "./middleware/requireLaunchGate";
 import { requireStepUpVerification } from "./middleware/requireStepUpVerification";
 import { trackUserActivity } from "./middleware/trackUserActivity";
 import { errorHandler } from "./middleware/errors";
 import { router as health } from "./routes/health";
 import { router as auth } from "./routes/auth";
 import { router as concierge } from "./routes/concierge";
+import { router as onboarding } from "./routes/onboarding";
 import { conciergeTurnRouter } from "./routes/conciergeTurn";
 import { conciergeProfilerRouter } from "./routes/conciergeProfiler";
 import { router as intake } from "./routes/intake";
@@ -76,8 +77,26 @@ export function createApp(): Express {
   const trackActivity = trackUserActivity();
 
   app.use(cookieParser() as any);
-  app.use("/v1/concierge/turn", authGuard, trackActivity, launchGate, requireMembership(), stepUp, conciergeTurnRouter);
-  app.use("/v1/concierge/profiler", authGuard, trackActivity, launchGate, requireMembership(), stepUp, conciergeProfilerRouter);
+  app.use(
+    "/v1/concierge/turn",
+    authGuard,
+    trackActivity,
+    launchGate,
+    requireMembership(),
+    requireRcfaComplete(),
+    stepUp,
+    conciergeTurnRouter,
+  );
+  app.use(
+    "/v1/concierge/profiler",
+    authGuard,
+    trackActivity,
+    launchGate,
+    requireMembership(),
+    requireRcfaComplete(),
+    stepUp,
+    conciergeProfilerRouter,
+  );
 
   if (enableCsrf) {
     const csrfProtection = csurf({
@@ -149,12 +168,32 @@ export function createApp(): Express {
   app.use("/healthz", health);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
+  app.use("/onboarding", onboarding);
+  app.use("/v1/onboarding", onboarding);
   app.use("/v1/invites", invites);
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", intake);
   app.use("/v1/geo", geo);
-  app.use("/v1/concierge", authGuard, trackActivity, launchGate, requireMembership(), stepUp, concierge);
-  app.use("/v1/matches", authGuard, trackActivity, launchGate, requireMembership(), stepUp, matches);
+  app.use(
+    "/v1/concierge",
+    authGuard,
+    trackActivity,
+    launchGate,
+    requireMembership(),
+    requireRcfaComplete(),
+    stepUp,
+    concierge,
+  );
+  app.use(
+    "/v1/matches",
+    authGuard,
+    trackActivity,
+    launchGate,
+    requireMembership(),
+    requireRcfaComplete(),
+    stepUp,
+    matches,
+  );
   app.use("/v1/reports", authGuard, trackActivity, launchGate, requireMembership(), reportsRouter);
   app.use("/v1/safety", authGuard, trackActivity, launchGate, requireMembership(), safetySignals);
   app.use("/v1/verification", verification);

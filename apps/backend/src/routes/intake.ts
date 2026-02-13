@@ -16,6 +16,11 @@ import { intakeDraftStore } from "../services/intakeDraftStore";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 
 export const router = Router();
+export type IntakeSubmitResult = {
+  ok: true;
+  submittedAt: string;
+  submission: IntakeSubmitInput;
+};
 
 router.get("/draft", validateQuery(intakeDraftQuerySchema), asyncHandler(async (req, res) => {
   const { email } = req.query as { email: string };
@@ -36,8 +41,8 @@ router.post("/save-draft", validateBody(intakeSaveDraftSchema), asyncHandler(asy
   res.json({ ok: true, draft: sanitizedDraft, updatedAt: record.updatedAt });
 }));
 
-router.post("/submit", validateBody(intakeSubmitSchema), asyncHandler(async (req, res) => {
-  const submission = sanitize(req.body as IntakeSubmitInput);
+export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<IntakeSubmitResult> {
+  const submission = sanitize(input);
   const email = submission.account.email.toLowerCase();
 
   const record = intakeDraftStore.saveSubmission(email, submission);
@@ -56,6 +61,7 @@ router.post("/submit", validateBody(intakeSubmitSchema), asyncHandler(async (req
     ageMin: submission.preferences.ageMin ?? null,
     ageMax: submission.preferences.ageMax ?? null,
     maxDistanceKm: submission.location.willingToTravelKm ?? null,
+    dealbreakers: submission.dealbreakers,
   };
 
   const updatedUser = await prisma.user.upsert({
@@ -119,7 +125,12 @@ router.post("/submit", validateBody(intakeSubmitSchema), asyncHandler(async (req
 
   await maybeHandleAcceptedUser(updatedUser.id);
 
-  res.json({ ok: true, submittedAt: record.submittedAt, submission });
+  return { ok: true, submittedAt: record.submittedAt, submission };
+}
+
+router.post("/submit", validateBody(intakeSubmitSchema), asyncHandler(async (req, res) => {
+  const result = await submitIntakeSubmission(req.body as IntakeSubmitInput);
+  res.json(result);
 }));
 
 router.post("/profile-story", validateBody(intakeSubmitSchema), asyncHandler(async (req, res) => {
@@ -154,15 +165,85 @@ function normalizeCoordinates(value: unknown): Coordinates | null {
   return null;
 }
 
-function buildLocationValues(submission: IntakeSubmitInput): Record<string, unknown> {
-  const coordinates = normalizeCoordinates(submission.location.coordinates);
+function splitCityState(value: unknown): { city: string | null; state: string | null } {
+  if (typeof value !== "string") {
+    return { city: null, state: null };
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) return { city: null, state: null };
+
+  const [cityPart, ...rest] = trimmed.split(",");
+  const city = cityPart?.trim() ?? "";
+  const stateCandidate = rest.join(",").trim();
   return {
-    city: submission.location.city ?? null,
+    city: city || null,
+    state: stateCandidate || null,
+  };
+}
+
+function normalizeStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter((entry) => entry.length > 0)));
+}
+
+function buildDealbreakersPayload(submission: IntakeSubmitInput): Record<string, unknown> {
+  const rawLifestyle = submission.dealbreakers?.lifestyle ?? {};
+  const lifestyle = rawLifestyle && typeof rawLifestyle === "object" ? (rawLifestyle as Record<string, unknown>) : {};
+  const wantsKids = submission.dealbreakers?.lifestyle?.wantsKids;
+
+  const dealbreakers: Record<string, unknown> = {
+    must_not: normalizeStringArray(submission.dealbreakers?.mustNot),
+    safety: normalizeStringArray(submission.dealbreakers?.safety),
+  };
+  const family: Record<string, unknown> = {};
+  if (wantsKids) {
+    family.wants_kids = wantsKids;
+  }
+
+  if (Object.keys(lifestyle).length) {
+    const lifestylePayload: Record<string, string> = {};
+    if (typeof lifestyle.smoking === "string" && lifestyle.smoking.trim().length > 0) {
+      lifestylePayload.smoking = lifestyle.smoking.trim();
+    }
+    if (typeof lifestyle.drinking === "string" && lifestyle.drinking.trim().length > 0) {
+      lifestylePayload.drinking = lifestyle.drinking.trim();
+    }
+    if (Object.keys(lifestylePayload).length) {
+      dealbreakers.lifestyle = lifestylePayload;
+    }
+  }
+  if (Object.keys(family).length) {
+    dealbreakers.family = family;
+  }
+
+  return dealbreakers;
+}
+
+function buildLocationValues(submission: IntakeSubmitInput): Record<string, unknown> {
+  const normalizedCityState = splitCityState(submission.location.city);
+  const availability = submission.location.availability;
+  const coordinates = normalizeCoordinates(submission.location.coordinates);
+  const dealbreakers = buildDealbreakersPayload(submission);
+
+  return {
+    city: normalizedCityState.city ?? null,
+    state: normalizedCityState.state ?? null,
     postal_code: submission.location.postalCode ?? null,
     coordinates: coordinates ?? null,
     distance_km: submission.location.willingToTravelKm ?? null,
-    availability: submission.location.availability?.typicalWeek ?? [],
-    timezone: submission.location.availability?.timezone ?? null,
-    budget: submission.location.availability?.budget ?? null,
+    availability: availability?.typicalWeek ?? [],
+    availability_raw: availability ?? null,
+    timezone: availability?.timezone ?? null,
+    budget: availability?.budget ?? null,
+    pronouns: submission.basics.pronouns ?? null,
+    gender_identities: normalizeStringArray(submission.basics.genderIdentities),
+    orientation: normalizeStringArray(submission.basics.sexualOrientations),
+    relationship_styles: normalizeStringArray(submission.basics.relationshipStyles),
+    relationship_intent: submission.basics.relationshipIntent ?? null,
+    values: normalizeStringArray(submission.preferences.values),
+    interests: normalizeStringArray(submission.preferences.interests),
+    dealbreakers,
+    age_min: submission.preferences.ageMin ?? null,
+    age_max: submission.preferences.ageMax ?? null,
   };
 }

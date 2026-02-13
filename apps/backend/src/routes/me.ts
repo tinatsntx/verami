@@ -25,6 +25,69 @@ type SessionUser = {
   updatedAt: string;
 };
 
+type SessionIntake = {
+  id: string;
+  status: "DRAFT" | "SUBMITTED";
+  updatedAt: string;
+  payload: {
+    location?: {
+      city?: string | null;
+      state?: string | null;
+      postalCode?: string | null;
+    };
+  };
+};
+
+const extractIntakeFromValuesMap = (
+  valuesMap: unknown,
+  userId: string,
+  intakeComplete?: boolean,
+): SessionIntake | null => {
+  if (!valuesMap || typeof valuesMap !== "object") {
+    return null;
+  }
+  const record = valuesMap as Record<string, unknown>;
+  const locationRaw = record.location as Record<string, unknown> | null | undefined;
+  const location = locationRaw && typeof locationRaw === "object" ? (locationRaw as Record<string, unknown>) : {};
+  const postalCodeCandidates = [
+    record.postal_code,
+    record.postalCode,
+    record.zip,
+    location.postal_code,
+    location.postalCode,
+    location.zip,
+  ];
+  const stateCandidates = [record.state, location.state];
+  const cityCandidates = [record.city, location.city];
+
+  const normalize = (value: unknown): string | null => {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    return trimmed.length ? trimmed : null;
+  };
+
+  const matchedPostalCode = postalCodeCandidates.map(normalize).find((entry) => typeof entry === "string");
+  const matchedCity = cityCandidates.map(normalize).find((entry) => typeof entry === "string");
+  const matchedState = stateCandidates.map(normalize).find((entry) => typeof entry === "string");
+
+  if (!matchedPostalCode && !matchedCity && !matchedState) {
+    return null;
+  }
+
+  return {
+    id: `${userId}:values-map`,
+    status: intakeComplete ? "SUBMITTED" : "DRAFT",
+    updatedAt: new Date().toISOString(),
+    payload: {
+      location: {
+        ...(matchedCity ? { city: matchedCity } : {}),
+        ...(matchedState ? { state: matchedState } : {}),
+        ...(matchedPostalCode ? { postalCode: matchedPostalCode } : {}),
+      },
+    },
+  };
+};
+
 const router = Router();
 
 const educationLevelSchema = z.enum([
@@ -161,6 +224,7 @@ router.get(
       updatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString()
     };
 
+    const intake = extractIntakeFromValuesMap(user.valuesMap?.map ?? null, user.id, user.intakeComplete);
     const profile = profileRecord
       ? {
           userId: user.id,
@@ -190,7 +254,7 @@ router.get(
     res.json({
       user: sessionUser,
       profile,
-      intake: null,
+      intake,
       features: {
         canAccessIntake: true,
         canUseMessaging: true,

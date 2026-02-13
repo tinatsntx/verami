@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { startRcfa, submitRcfa, skipRcfa, type RcfaClientItem } from "../../api/rcfa";
+import { startRcfa, submitRcfa, type RcfaClientItem } from "../../api/rcfa";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 
@@ -46,7 +46,7 @@ export function RcfaStep() {
 
   const loadSession = useCallback(async () => {
     if (!FEATURE_RCFA_ENABLED) {
-      navigate("/concierge?autostart=1&override=1");
+      navigate("/results");
       return;
     }
     setLoading(true);
@@ -75,7 +75,7 @@ export function RcfaStep() {
 
   useEffect(() => {
     if (!FEATURE_RCFA_ENABLED) {
-      navigate("/concierge?autostart=1&override=1");
+      navigate("/concierge");
       return;
     }
     const run = async () => {
@@ -146,12 +146,7 @@ export function RcfaStep() {
     }
   };
 
-  const handleSkip = async () => {
-    await skipRcfa();
-    navigate("/concierge?autostart=1&override=1");
-  };
-
-  if (!FEATURE_RCFA_ENABLED) return null;
+    if (!FEATURE_RCFA_ENABLED) return null;
 
   if (loading && !currentItem && !completed) {
     return <div className="rounded-lg border border-slate-200 bg-white p-6">Loading assessment...</div>;
@@ -184,10 +179,10 @@ export function RcfaStep() {
         )}
         <button
           type="button"
-          onClick={() => navigate("/concierge?autostart=1&override=1")}
+          onClick={() => navigate("/results")}
           className="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500"
         >
-          Continue to concierge
+          Continue to matches
         </button>
       </div>
     );
@@ -212,8 +207,7 @@ export function RcfaStep() {
       <header className="space-y-2">
         <h2 className="text-lg font-semibold text-slate-900">RCFA Quick check-in</h2>
         <p className="text-sm text-slate-600">
-          You're answering {totalItems} one-at-a-time items to improve match accuracy. This is non-diagnostic, and
-          you can skip anytime.
+          You're answering {totalItems} one-at-a-time items to improve match accuracy. This is non-diagnostic, and completes your match readiness requirements.
         </p>
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
           {isReviewMode
@@ -349,8 +343,6 @@ export function RcfaStep() {
       <WizardNavigation
         onBack={() => navigate("/intake/review")}
         backLabel="Back to Review"
-        onSave={handleSkip}
-        saveLabel={isReviewMode ? "Finish review later" : "Skip for now"}
         disableBack={submitting}
       />
     </section>

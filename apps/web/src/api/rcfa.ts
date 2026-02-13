@@ -109,10 +109,6 @@ export async function submitRcfa(
   });
 }
 
-export async function skipRcfa() {
-  return rcfaPost<{ ok: true }>("/v1/rcfa/skip", {});
-}
-
 export async function getRcfaStatus() {
   return rcfaGet<{ ok: true; latest: unknown | null; session: unknown | null }>("/v1/rcfa/status");
 }

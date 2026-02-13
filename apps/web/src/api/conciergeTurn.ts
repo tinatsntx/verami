@@ -8,7 +8,6 @@ export type ConciergeTurnAnswerValue =
 
 export type ConciergeTurnEvent =
   | { type: "start" }
-  | { type: "skip"; questionId: string }
   | { type: "answer"; questionId: string; value: ConciergeTurnAnswerValue };
 
 export type ConciergeTurnFollowUp = {

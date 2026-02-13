@@ -37,6 +37,8 @@ export type LaunchGeoInput = {
   lng?: number | null;
   accuracyMeters?: number | null;
   zip?: string | null;
+  city?: string | null;
+  state?: string | null;
 };
 
 export type LaunchStatusInput = LaunchGeoInput & {

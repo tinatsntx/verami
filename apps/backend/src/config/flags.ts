@@ -64,7 +64,7 @@ export function getMatchRankingExperimentKey(): string {
 }
 
 export function rcfaEnabled(): boolean {
-  return getBool("FEATURE_RCFA_ENABLED", false);
+  return getBool("FEATURE_RCFA_ENABLED", true);
 }
 
 export function rcfaMatchRankingEnabled(): boolean {

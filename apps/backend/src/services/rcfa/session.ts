@@ -238,7 +238,7 @@ function shouldSuggestRecheck(validity: RcfaValidityReport): boolean {
   return flagIds.has("speeding") && flagIds.has("straight_lining");
 }
 
-async function tryUpdateUserRcfaStatus(userId: string, status: "COMPLETED" | "SKIPPED") {
+async function tryUpdateUserRcfaStatus(userId: string, status: "COMPLETED" | "SKIPPED" | "IN_PROGRESS") {
   try {
     await prisma.user.update({
       where: { id: userId },
@@ -470,6 +470,7 @@ export async function startRcfaSession(
     const answeredIds = new Set(session.responses.map((response) => response.itemId));
     const nextId = order.find((itemId) => !answeredIds.has(itemId)) ?? null;
     const item = nextId ? findItem(nextId) : null;
+    await tryUpdateUserRcfaStatus(userId, "IN_PROGRESS");
 
     return {
       sessionId: session.id,

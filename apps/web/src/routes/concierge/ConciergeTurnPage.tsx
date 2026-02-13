@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import type { ConciergeProfilerAnswer } from "../../api/conciergeProfiler";
 import {
@@ -126,7 +127,16 @@ function SnapshotSummary({ snapshot }: { snapshot: Record<string, unknown> }) {
   );
 }
 
+type ConciergeTurnError = {
+  message: string;
+  requestId?: string | null;
+  actionLabel?: string;
+  actionPath?: string;
+};
+
 export function ConciergeTurnPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { status } = useSession();
   const [turn, setTurn] = useState<ConciergeTurn | null>(null);
   const [stateToken, setStateToken] = useState<string | null>(() => readStoredStateToken());
@@ -164,20 +174,80 @@ export function ConciergeTurnPage() {
       } catch (err) {
         let message = "Concierge is unavailable. Please retry.";
         let requestId: string | null = null;
+        let actionLabel: string | undefined;
+        let actionPath: string | undefined;
+
+        const callbackUrl = encodeURIComponent(`${location.pathname}${location.search}`);
+
         if (err instanceof HttpError) {
-          if (err.response.status === 401 || err.response.status === 403) {
-            message = "Please sign in again to continue with the concierge.";
-          }
+          const status = err.response.status;
           const envelope = await readErrorEnvelope(err);
+          const reason =
+            envelope?.details && typeof envelope.details.reason === "string" ? envelope.details.reason : null;
+          const normalizedReason = reason?.toLowerCase().trim() ?? null;
+          const code = envelope?.code ? envelope.code.toUpperCase() : null;
+          const requestMessage = envelope?.message;
+
           requestId = resolveRequestId(err, envelope);
           logRequestId("concierge-turn", requestId);
+
+          if (status === 401) {
+            message = "Please sign in to continue with the AI matchmaker.";
+            actionLabel = "Sign in";
+            actionPath = `/login?callbackUrl=${callbackUrl}`;
+          } else if (status === 403) {
+            switch (normalizedReason) {
+              case "out_of_pilot":
+              case "waitlist_only":
+              case "geo_required": {
+                message =
+                  "We are currently rolling out in Dallas–Fort Worth. Join the waitlist or re-check eligibility.";
+                actionLabel = "Go to launch gate";
+                actionPath = `/launch-gate?callbackUrl=${callbackUrl}`;
+                break;
+              }
+              case "membership_required": {
+                message = "Membership is required before using the AI matchmaker.";
+                actionLabel = "View membership options";
+                actionPath = "/membership";
+                break;
+              }
+              case "step_up_verification_required":
+              case "additional_verification_required": {
+                message = "Additional verification is required before using the AI matchmaker.";
+                actionLabel = "Complete verification";
+                actionPath = "/verify/selfie";
+                break;
+              }
+              default: {
+                message = requestMessage ?? "Access is restricted right now. Please open launch gate.";
+                actionLabel = "Go to launch gate";
+                actionPath = `/launch-gate?callbackUrl=${callbackUrl}`;
+                break;
+              }
+            }
+          } else if (status === 428) {
+            if (code === "RCFA_REQUIRED" || (reason && reason.startsWith("RCFA"))) {
+              message = "RCFA is required before the AI matchmaker can continue.";
+              actionLabel = "Complete RCFA";
+              actionPath = "/intake/rcfa";
+            } else if (code === "MEMBERSHIP_REQUIRED") {
+              message = "Membership is required before the AI matchmaker can continue.";
+              actionLabel = "View membership options";
+              actionPath = "/membership";
+            } else {
+              message = requestMessage ?? "Your account profile needs review before matching.";
+            }
+          }
+        } else {
+          message = (await readErrorEnvelope(err))?.message ?? message;
         }
-        setError({ message, requestId });
+        setError({ message, requestId, actionLabel, actionPath });
       } finally {
         setBusy(false);
       }
     },
-    [stateToken],
+    [location.pathname, location.search, stateToken],
   );
 
   useEffect(() => {
@@ -195,13 +265,6 @@ export function ConciergeTurnPage() {
   const currentSlate = turn?.type === "slate" ? turn.slate : turn?.type === "done" ? turn.slate ?? null : null;
   const snapshot = turn?.type === "done" ? turn.snapshot : null;
   const explanations = turn?.type === "done" && turn.explanations ? turn.explanations : [];
-
-  const handleSkip = useCallback(() => {
-    if (!currentQuestion || busy) return;
-    const event: ConciergeTurnEvent = { type: "skip", questionId: currentQuestion.id };
-    lastEventRef.current = event;
-    void executeTurn(event);
-  }, [currentQuestion, busy, executeTurn]);
 
   const handleAnswer = useCallback(
     (answer: ConciergeProfilerAnswer) => {
@@ -271,14 +334,25 @@ export function ConciergeTurnPage() {
             {error.requestId ? (
               <p className="mt-2 text-xs text-rose-600">Request ID: {error.requestId}</p>
             ) : null}
-            <button
-              type="button"
-              className="mt-4 inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
-              onClick={handleRetry}
-              disabled={busy}
-            >
-              Retry
-            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {error.actionLabel && error.actionPath ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => navigate(error.actionPath || "/launch-gate")}
+                >
+                  {error.actionLabel}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={handleRetry}
+                disabled={busy}
+              >
+                Retry
+              </button>
+            </div>
           </section>
         ) : null}
 
@@ -288,19 +362,8 @@ export function ConciergeTurnPage() {
               <ConciergeQuestion
                 question={currentQuestion}
                 onSubmit={handleAnswer}
-                onSkip={() => handleSkip()}
                 busy={busy}
               />
-              <div className="flex items-center justify-end">
-                <button
-                  type="button"
-                  className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                  onClick={handleSkip}
-                  disabled={busy}
-                >
-                  Skip question
-                </button>
-              </div>
             </>
           ) : null}
 

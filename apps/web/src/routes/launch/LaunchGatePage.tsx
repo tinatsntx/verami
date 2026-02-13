@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { geoCheck, type LaunchGeoInput } from "../../api/launch";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
+import { useSession } from "../../hooks/useSession";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 
 type GateView = "loading" | "eligible" | "ineligible" | "error";
@@ -11,6 +12,51 @@ type RunCheckOptions = { requestPreciseLocation?: boolean; zip?: string | null }
 
 const GEOLOCATION_TIMEOUT_MS = 12000;
 const GEOLOCATION_MAX_AGE_MS = 30000;
+const CITY_STATE_SEPARATOR = /,/;
+
+const getStringValue = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+};
+
+const splitCityAndState = (value: string): { city: string | null; state: string | null } => {
+  const city = getStringValue(value?.split(CITY_STATE_SEPARATOR)[0]);
+  const state = getStringValue(value?.split(CITY_STATE_SEPARATOR).slice(1).join(",")?.trim());
+  return { city, state };
+};
+
+const pickIntakeLocation = (
+  payload: unknown,
+): { zip: string | null; city: string | null; state: string | null } => {
+  if (!payload || typeof payload !== "object") {
+    return { zip: null, city: null, state: null };
+  }
+  const record = payload as Record<string, unknown>;
+  const location = (record.location as Record<string, unknown> | null) ?? null;
+  const zip =
+    getStringValue((location as Record<string, unknown> | null)?.postalCode) ??
+    getStringValue((record as Record<string, unknown>).postalCode) ??
+    getStringValue((record as Record<string, unknown>).postal_code) ??
+    getStringValue((location as Record<string, unknown> | null)?.postal_code);
+  const rawCity = getStringValue((location as Record<string, unknown> | null)?.city);
+  const citySplit = rawCity ? splitCityAndState(rawCity) : { city: null, state: null };
+  const rawTopLevelCity =
+    getStringValue((record as Record<string, unknown>).city) ??
+    getStringValue((record as Record<string, unknown>).cityName) ??
+    getStringValue((record as Record<string, unknown>).city_name);
+  const topCitySplit = rawTopLevelCity ? splitCityAndState(rawTopLevelCity) : { city: null, state: null };
+  const state =
+    getStringValue((location as Record<string, unknown> | null)?.state) ??
+    getStringValue((record as Record<string, unknown>).state) ??
+    topCitySplit.state ??
+    citySplit.state;
+  return {
+    zip: zip,
+    city: rawCity ?? topCitySplit.city ?? citySplit.city,
+    state,
+  };
+};
 
 const requestPreciseLocation = (): Promise<LaunchGeoInput | null> => {
   if (typeof window === "undefined") return Promise.resolve(null);
@@ -41,6 +87,7 @@ export function LaunchGatePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { session } = useAuthSession();
+  const { session: apiSession } = useSession();
   const [view, setView] = useState<GateView>("loading");
   const [lastReasonCodes, setLastReasonCodes] = useState<string[]>([]);
   const [zipInput, setZipInput] = useState("");
@@ -59,16 +106,29 @@ export function LaunchGatePage() {
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
     try {
+      const intakeLocation = pickIntakeLocation(apiSession?.intake?.payload);
+      const hasIntakeLocation = Boolean(intakeLocation.zip || intakeLocation.city || intakeLocation.state);
       const normalizedZip = options.zip?.trim() ?? "";
-      let geoInput: LaunchGeoInput = normalizedZip ? { zip: normalizedZip } : {};
-      if (options.requestPreciseLocation !== false) {
+      const shouldRequestPreciseLocation = options.requestPreciseLocation !== false && !hasIntakeLocation;
+      let geoInput: LaunchGeoInput = normalizedZip ? { zip: normalizedZip } : intakeLocation;
+
+      if (shouldRequestPreciseLocation) {
         const preciseLocation = await requestPreciseLocation();
         if (preciseLocation?.lat != null && preciseLocation.lng != null) {
           geoInput = { ...geoInput, ...preciseLocation };
         }
       }
+      if (!geoInput.zip) {
+        geoInput.zip = intakeLocation.zip;
+      }
+      if (!geoInput.city) {
+        geoInput.city = intakeLocation.city;
+      }
+      if (!geoInput.state) {
+        geoInput.state = intakeLocation.state;
+      }
 
-      const decision = await geoCheck(geoInput);
+    const decision = await geoCheck(geoInput);
       setLastReasonCodes(decision.reasonCodes ?? []);
       writeLaunchGateState({
         mode: decision.mode,
@@ -88,7 +148,7 @@ export function LaunchGatePage() {
       setLastReasonCodes([]);
       setView("error");
     }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, apiSession?.intake?.payload]);
 
   useEffect(() => {
     void runCheck({ requestPreciseLocation: true });
@@ -119,13 +179,8 @@ export function LaunchGatePage() {
   }, [runCheck, zipInput]);
 
   const showZipFallback = useMemo(() => (
-    view === "ineligible" && (
-      lastReasonCodes.includes("NO_GEO_PERMISSION")
-      || lastReasonCodes.includes("IP_OUT_OF_PILOT_COARSE")
-      || lastReasonCodes.includes("IP_INSUFFICIENT")
-      || lastReasonCodes.includes("ZIP_OUT_OF_PILOT_COARSE")
-    )
-  ), [lastReasonCodes, view]);
+    view === "ineligible"
+  ), [view]);
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">

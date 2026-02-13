@@ -75,6 +75,9 @@ export async function getRegionLaunchConfig(regionKey?: string | null): Promise<
 }
 
 export function isInviteRequired(mode: LaunchAccessMode): boolean {
+  if (launchGateConfig.ignoreInviteRequirement) {
+    return false;
+  }
   return mode === "INVITE_ONLY";
 }
 

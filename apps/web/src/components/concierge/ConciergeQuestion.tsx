@@ -13,7 +13,6 @@ type Props = {
   insight?: string;
   infoGain?: number;
   onSubmit(answer: ConciergeProfilerAnswer): void;
-  onSkip?(question: ConciergeProfilerQuestion): void;
 };
 
 const BEST_WORST_AUTOSUBMIT_MS = 300;
@@ -31,7 +30,7 @@ function normalizeInfoGain(infoGain?: number) {
   return infoGain;
 }
 
-export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, insight, infoGain }: Props) {
+export function ConciergeQuestion({ question, onSubmit, busy = false, insight, infoGain }: Props) {
   const [singleChoice, setSingleChoice] = useState<string>("");
   const [bestChoice, setBestChoice] = useState<string>("");
   const [worstChoice, setWorstChoice] = useState<string>("");
@@ -77,13 +76,6 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
       setIsSubmitting(false);
     }
   }, [busy]);
-
-  const handleSkip = () => {
-    if (disableActions || !isOptional) {
-      return;
-    }
-    onSkip?.(question);
-  };
 
   const submitBestWorst = (nextBest: string, nextWorst: string) => {
     if (!nextBest || !nextWorst || nextBest === nextWorst) {
@@ -131,16 +123,6 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
           ) : null}
         </div>
       </div>
-      {isOptional && onSkip ? (
-        <button
-          type="button"
-          className="inline-flex items-center justify-center rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-60"
-          onClick={handleSkip}
-          disabled={disableActions}
-        >
-          Skip optional
-        </button>
-      ) : null}
     </header>
   );
 

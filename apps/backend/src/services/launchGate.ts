@@ -9,6 +9,8 @@ export type LaunchGateInput = {
   lng?: number | null;
   accuracyMeters?: number | null;
   zip?: string | null;
+  city?: string | null;
+  state?: string | null;
   ipGeo?: IpGeo | null;
 };
 
@@ -46,9 +48,53 @@ const normalizeZip = (zip?: string | null): string | null => {
   return match ? match[0] : null;
 };
 
+const inRange = (value: number, min: number, max: number): boolean =>
+  Number.isFinite(value) && value >= min && value <= max;
+
+const normalizeCoordinate = (value: unknown): number | null => {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  return value;
+};
+
+const normalizeCoordinatePair = (latRaw: unknown, lngRaw: unknown): { lat: number; lng: number } | null => {
+  const latCandidate = normalizeCoordinate(latRaw);
+  const lngCandidate = normalizeCoordinate(lngRaw);
+  if (latCandidate == null || lngCandidate == null) {
+    return null;
+  }
+  if (inRange(latCandidate, -90, 90) && inRange(lngCandidate, -180, 180)) {
+    return { lat: latCandidate, lng: lngCandidate };
+  }
+  if (inRange(latCandidate, -180, 180) && inRange(lngCandidate, -90, 90)) {
+    return { lat: lngCandidate, lng: latCandidate };
+  }
+  return null;
+};
+
+const normalizeCity = (city?: string | null): string | null => {
+  if (!city) return null;
+  const trimmed = city.trim().toLowerCase();
+  if (!trimmed.length) return null;
+  return trimmed
+    .replace(/[\W_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+
 const isZipInPilot = (zip: string | null, config: LaunchGateConfig): boolean => {
   if (!zip) return false;
   return config.zipPrefixesInPilot.some((prefix) => zip.startsWith(prefix));
+};
+
+const isCityInPilot = (city: string, config: LaunchGateConfig): boolean => {
+  const normalizedCity = normalizeCity(city);
+  if (!normalizedCity) return false;
+  const normalizedPilotCities = config.pilotCities.map((candidate) => normalizeCity(candidate));
+  return normalizedPilotCities.some(
+    (candidate) => normalizedCity.includes(candidate) || candidate.includes(normalizedCity),
+  );
 };
 
 const isInPilotRadius = (lat: number, lng: number, config: LaunchGateConfig): boolean => {
@@ -69,8 +115,9 @@ export const evaluateLaunchGate = (
   const riskFlags: string[] = [];
   const pilotRegionName = config.pilotRegionName;
 
-  const lat = typeof input.lat === "number" && Number.isFinite(input.lat) ? input.lat : null;
-  const lng = typeof input.lng === "number" && Number.isFinite(input.lng) ? input.lng : null;
+  const normalizedCoords = normalizeCoordinatePair(input.lat, input.lng);
+  const lat = normalizedCoords?.lat ?? null;
+  const lng = normalizedCoords?.lng ?? null;
   const accuracy =
     typeof input.accuracyMeters === "number" && Number.isFinite(input.accuracyMeters)
       ? input.accuracyMeters
@@ -114,12 +161,33 @@ export const evaluateLaunchGate = (
 
   if (!mode) {
     const zip = normalizeZip(input.zip);
-    if (zip) {
+    const city = normalizeCity(input.city);
+    const zipInPilot = zip ? isZipInPilot(zip, config) : false;
+    const cityInPilot = city ? isCityInPilot(city, config) : false;
+    if (zipInPilot) {
       const zipInPilot = isZipInPilot(zip, config);
-      mode = zipInPilot ? "IN_PILOT" : "OUT_OF_PILOT";
       reasonCodes.push(zipInPilot ? "ZIP_IN_PILOT_COARSE" : "ZIP_OUT_OF_PILOT_COARSE");
+      if (zipInPilot) {
+        mode = "IN_PILOT";
+      }
+    } else if (city) {
+      const cityInPilot = isCityInPilot(city, config);
+      mode = cityInPilot ? "IN_PILOT" : "OUT_OF_PILOT";
+      reasonCodes.push(cityInPilot ? "CITY_IN_PILOT" : "CITY_OUT_OF_PILOT");
     } else if (!hasGps) {
       reasonCodes.push("NO_GEO_PERMISSION");
+    }
+  }
+
+  if (mode === "OUT_OF_PILOT" && hasAccurateGps) {
+    const zip = normalizeZip(input.zip);
+    const city = normalizeCity(input.city);
+    const zipInPilot = Boolean(zip ? isZipInPilot(zip, config) : false);
+    const cityInPilot = Boolean(city ? isCityInPilot(city, config) : false);
+    if (zipInPilot || cityInPilot) {
+      mode = "IN_PILOT";
+      reasonCodes.push("ZIP_CITY_OVERRIDE_GPS_OUT_OF_PILOT");
+      riskFlags.push("GPS_IP_MISMATCH");
     }
   }
 

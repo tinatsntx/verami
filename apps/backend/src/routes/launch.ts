@@ -30,6 +30,8 @@ const geoCheckSchema = z
     lng: z.number().finite().nullable().optional(),
     accuracyMeters: z.number().finite().nullable().optional(),
     zip: z.string().trim().nullable().optional(),
+    city: z.string().trim().nullable().optional(),
+    state: z.string().trim().nullable().optional(),
   })
   .strict();
 
@@ -56,6 +58,8 @@ const statusPostSchema = z
     lng: z.number().finite().nullable().optional(),
     accuracyMeters: z.number().finite().nullable().optional(),
     zip: z.string().trim().nullable().optional(),
+    city: z.string().trim().nullable().optional(),
+    state: z.string().trim().nullable().optional(),
     inviteCode: z.string().trim().min(6).nullable().optional(),
   })
   .strict();
@@ -70,6 +74,13 @@ const inviteAttemptLimiter = rateLimit({
     if (!body || typeof body.inviteCode !== "string") return true;
     return body.inviteCode.trim().length === 0;
   },
+}) as unknown as RequestHandler;
+
+const waitlistLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
 }) as unknown as RequestHandler;
 
 const normalizeEmail = (value: string | null | undefined): string | null => {
@@ -95,19 +106,154 @@ const truncateCoord = (value: number | null | undefined): number | null => {
   return Number.parseFloat(value.toFixed(3));
 };
 
+const normalizeZipFromValuesMap = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const match = trimmed.match(/^\d{5}/);
+  return match ? match[0] : null;
+};
+
+const parseLocationCity = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const byComma = trimmed.split(",");
+  const city = byComma[0]?.trim();
+  if (city && city.length) {
+    return city;
+  }
+  return trimmed;
+};
+
+const parseLocationState = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const parts = trimmed.split(",");
+  const state = (parts.length >= 2 ? parts[parts.length - 1] : parts[0]).trim();
+  return state.length ? state : null;
+};
+
+const normalizeTextInput = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+};
+
+const normalizeNumericFromValuesMap = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const parsed = typeof value === "string" ? Number.parseFloat(value) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const readStoredLaunchLocation = async (userId: string | null | undefined): Promise<{
+  zip: string | null;
+  lat: number | null;
+  lng: number | null;
+  city: string | null;
+  state: string | null;
+}> => {
+  if (!userId) {
+    return { zip: null, lat: null, lng: null, city: null, state: null };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { valuesMap: { select: { map: true } } },
+    });
+
+    const valuesMap = (user?.valuesMap?.map ?? null) as Record<string, unknown> | null;
+    if (!valuesMap) {
+      return { zip: null, lat: null, lng: null, city: null, state: null };
+    }
+
+    const zip =
+      normalizeZipFromValuesMap((valuesMap.postal_code as string | undefined) as string | undefined) ||
+      normalizeZipFromValuesMap(valuesMap.postalCode as string | undefined) ||
+      normalizeZipFromValuesMap(valuesMap.zip as string | undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.zip_code as string | undefined) === "string" ? valuesMap.zip_code : undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.zipCode as string | undefined) === "string" ? valuesMap.zipCode : undefined) ||
+      normalizeZipFromValuesMap(typeof (valuesMap.postalCode as string | undefined) === "string" ? valuesMap.postalCode : undefined);
+    const city = parseLocationCity(
+      valuesMap.city ??
+        valuesMap.cityName ??
+        valuesMap.city_name ??
+        valuesMap.locationCity ??
+        valuesMap.town ??
+        valuesMap.location_city,
+    );
+    const state =
+      parseLocationState(valuesMap.state) ||
+      parseLocationState(valuesMap.stateCode) ||
+      parseLocationState(valuesMap.state_name) ||
+      parseLocationState(valuesMap.stateCodeRaw) ||
+      parseLocationState(valuesMap.state_code);
+
+    const coordinatesRaw = valuesMap.coordinates;
+    if (Array.isArray(coordinatesRaw) && coordinatesRaw.length >= 2) {
+      const storedLat = normalizeNumericFromValuesMap(coordinatesRaw[0]);
+      const storedLng = normalizeNumericFromValuesMap(coordinatesRaw[1]);
+      if (storedLat !== null && storedLng !== null) {
+        return {
+          zip,
+          lat: storedLat,
+          lng: storedLng,
+          city,
+          state,
+        };
+      }
+    }
+
+    const locationRaw = valuesMap.location as Record<string, unknown> | undefined | null;
+    const locationObj = locationRaw && typeof locationRaw === "object" ? locationRaw : null;
+    const storedLat = locationObj ? normalizeNumericFromValuesMap(locationObj.lat) : null;
+    const storedLng = locationObj ? normalizeNumericFromValuesMap(locationObj.lng) : null;
+    const locationCity = locationObj ? parseLocationCity(locationObj.city) : null;
+    const locationState = locationObj ? parseLocationState(locationObj.state) : null;
+
+    if (storedLat !== null && storedLng !== null) {
+      return {
+        zip,
+        lat: storedLat,
+        lng: storedLng,
+        city: city ?? locationCity,
+        state: state ?? locationState,
+      };
+    }
+
+    return { zip, lat: null, lng: null, city, state };
+  } catch (error) {
+    console.warn("[launch] failed to read stored launch location", {
+      userId,
+      error: (error as Error)?.message ?? String(error),
+    });
+    return { zip: null, lat: null, lng: null, city: null, state: null };
+  }
+};
+
 router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req, res) => {
   const parsed = req.body as z.infer<typeof geoCheckSchema>;
+  const storedLocation = await readStoredLaunchLocation(req.user?.id);
 
   const region = await getRegionLaunchConfig();
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
+  const resolvedLat = parsed.lat ?? storedLocation.lat;
+  const resolvedLng = parsed.lng ?? storedLocation.lng;
+  const resolvedZip = parsed.zip ?? storedLocation.zip;
+  const resolvedCity = normalizeTextInput(parsed.city ?? storedLocation.city);
+  const resolvedState = normalizeTextInput(parsed.state ?? storedLocation.state);
 
   const decision = evaluateLaunchGate(
     {
-      lat: parsed.lat ?? null,
-      lng: parsed.lng ?? null,
+      lat: truncateCoord(resolvedLat),
+      lng: truncateCoord(resolvedLng),
       accuracyMeters: parsed.accuracyMeters ?? null,
-      zip: parsed.zip ?? null,
+      zip: resolvedZip,
+      city: resolvedCity,
+      state: resolvedState,
       ipGeo,
     },
     buildLaunchGateConfigForRegion(region),
@@ -190,6 +336,7 @@ router.post(
   validateBody(statusPostSchema),
   asyncHandler(async (req, res) => {
     const parsed = req.body as z.infer<typeof statusPostSchema>;
+    const storedLocation = await readStoredLaunchLocation(req.user?.id);
     const regionKey = (req.query as { region?: string }).region ?? null;
     const region = await getRegionLaunchConfig(regionKey ?? undefined);
     const ip = getRequestIp(req);
@@ -199,6 +346,9 @@ router.post(
         (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) ||
         (parsed.zip && parsed.zip.trim().length > 0),
     );
+    const hasStoredLocation =
+      !hasGeoInput &&
+      (storedLocation.lat !== null || storedLocation.lng !== null || storedLocation.zip !== null || storedLocation.city !== null);
 
     let hasRecentVerifiedPilot = false;
     if (req.user?.id && !hasGeoInput) {
@@ -227,12 +377,14 @@ router.post(
 
     const decision = evaluateLaunchGate(
       {
-        lat: parsed.lat ?? null,
-        lng: parsed.lng ?? null,
-        accuracyMeters: parsed.accuracyMeters ?? null,
-        zip: parsed.zip ?? null,
-        ipGeo,
-      },
+      lat: truncateCoord(hasGeoInput ? parsed.lat ?? null : storedLocation.lat ?? parsed.lat ?? null),
+      lng: truncateCoord(hasGeoInput ? parsed.lng ?? null : storedLocation.lng ?? parsed.lng ?? null),
+      accuracyMeters: parsed.accuracyMeters ?? null,
+      zip: hasGeoInput ? parsed.zip ?? null : storedLocation.zip ?? parsed.zip ?? null,
+      city: hasGeoInput ? parsed.city ?? null : storedLocation.city ?? parsed.city ?? null,
+      state: hasGeoInput ? parsed.state ?? null : storedLocation.state ?? parsed.state ?? null,
+      ipGeo,
+    },
       buildLaunchGateConfigForRegion(region),
     );
     const decisionMode = hasRecentVerifiedPilot ? "IN_PILOT" : decision.mode;
@@ -335,7 +487,7 @@ router.post(
       riskFlags: decision.riskFlags,
     });
 
-    if (req.user?.id && hasGeoInput) {
+    if (req.user?.id && (hasGeoInput || hasStoredLocation)) {
       try {
         await prisma.user.update({
           where: { id: req.user.id },
@@ -365,7 +517,7 @@ router.post(
   }),
 );
 
-router.post("/waitlist", validateBody(waitlistSchema), asyncHandler(async (req, res) => {
+router.post("/waitlist", waitlistLimiter, validateBody(waitlistSchema), asyncHandler(async (req, res) => {
   const parsed = req.body as z.infer<typeof waitlistSchema>;
 
   const email = normalizeEmail(parsed.email ?? null);

@@ -16,7 +16,14 @@ const normalizeBase = (value?: string | null): string => {
   if (!trimmed.length) {
     return "";
   }
-  return trimmed.replace(/\/+$/, "");
+  const normalized = trimmed.replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(normalized)) {
+    return normalized;
+  }
+  if (normalized.startsWith("//")) {
+    return `https:${normalized}`;
+  }
+  return `https://${normalized}`;
 };
 
 const detectProductionHostBase = (): string => {

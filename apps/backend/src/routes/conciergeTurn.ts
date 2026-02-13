@@ -112,10 +112,6 @@ const eventSchema = z.discriminatedUnion("type", [
     value: z.any().optional()
   }),
   z.object({
-    type: z.literal("skip"),
-    questionId: z.string().min(1)
-  }),
-  z.object({
     type: z.literal("answer"),
     questionId: z.string().min(1),
     value: answerValueSchema
@@ -698,13 +694,6 @@ router.post("/", async (req, res) => {
         : ({ question, choice: event.value.choice } as const);
 
     state = applyAnswer(state, libraryAnswer as any);
-  } else if (event.type === "skip") {
-    if (!state.askedQuestions.includes(event.questionId)) {
-      state = {
-        ...state,
-        askedQuestions: [...state.askedQuestions, event.questionId]
-      };
-    }
   }
 
   const turn = proposeNextTurn(state, index, { candidateSampleSize: 60, explorationRate: 0.08 });

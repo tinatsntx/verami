@@ -6,6 +6,7 @@ import type { IpGeo } from "../src/services/ipGeo";
 
 const config: LaunchGateConfig = {
   allowedCountryCodes: ["US"],
+  pilotRegionKey: "dfw",
   pilotRegionName: "Dallas-Fort Worth",
   pilotCenterLat: 32.7767,
   pilotCenterLng: -96.797,
@@ -13,6 +14,21 @@ const config: LaunchGateConfig = {
   geoMismatchThresholdMiles: 100,
   maxGpsAccuracyMeters: 5000,
   zipPrefixesInPilot: ["750", "751", "752"],
+  pilotCities: [
+    "dallas",
+    "dallas-fort worth",
+    "fort worth",
+    "arlington",
+    "garland",
+    "plano",
+    "irving",
+    "frisco",
+    "mesquite",
+  ],
+  defaultLaunchMode: "PUBLIC",
+  promoteVerifiedWauThreshold: 300,
+  promoteMaxReportsPer100Wau: 5,
+  promoteMinConsecutiveDays: 3,
 };
 
 describe("launch gate utilities", () => {

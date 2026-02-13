@@ -26,7 +26,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   useEffect(() => {
     if (!autoLaunchEnabled) return;
     if (secondsRemaining <= 0) {
-      navigate(FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1");
+      navigate(FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/results");
       return;
     }
     const timer = window.setTimeout(() => {
@@ -47,22 +47,22 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       <p className="text-emerald-900">
         {FEATURE_RCFA_ENABLED
           ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. This is non-diagnostic."
-          : "Next up is concierge chat to personalize your first introductions."}
+          : "Next up is your match results to start connecting."}
       </p>
       {autoLaunchEnabled ? (
         <p className="text-xs text-emerald-700">
-          {FEATURE_RCFA_ENABLED
-            ? `Starting RCFA in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`
-            : `Launching concierge chat in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`}
+        {FEATURE_RCFA_ENABLED
+          ? `Starting RCFA in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`
+          : `Loading your matches in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`}
         </p>
       ) : (
         <p className="text-xs text-emerald-700">Auto-launch paused. You can continue whenever you're ready.</p>
       )}
       <Link
-        to={FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/concierge?autostart=1&override=1"}
+        to={FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/results"}
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
-        {FEATURE_RCFA_ENABLED ? "Start RCFA Quick check-in" : "Launch concierge chat now"}
+        {FEATURE_RCFA_ENABLED ? "Start RCFA Quick check-in" : "See your matches"}
       </Link>
       <button
         type="button"
