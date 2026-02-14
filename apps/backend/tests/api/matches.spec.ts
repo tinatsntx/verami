@@ -166,6 +166,13 @@ describe("matches API", () => {
 
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
+      planStatus: "active_paid",
+      launchRiskFlags: null,
+      selfieStatus: null,
+    } as any);
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
       profile: { displayName: "Casey" },
       preferences: {
         ageMin: 30,

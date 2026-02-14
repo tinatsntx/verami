@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Verami</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon_32.png" />
+  <meta name="theme-color" content="#4f46e5" />
   <meta
     name="description"
     content="Serious dating, with a concierge. Public beta is live in Dallas–Fort Worth. Everywhere else: join the waitlist."
@@ -14,28 +16,30 @@
   </script>
   <style>
     :root {
-      --bg: #f5f3ed;
-      --surface: #fffdf8;
-      --text: #14213d;
-      --muted: #495057;
-      --accent: #c4492d;
-      --accent-dark: #9f3a23;
-      --border: #e7dfd0;
-      --pill: #f7ebcf;
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --text: #1f2937;
+      --muted: #475569;
+      --accent: #4f46e5;
+      --accent-dark: #4338ca;
+      --accent-spark: #ff6b57;
+      --border: #e5e7eb;
+      --pill: #eef2ff;
       --radius: 14px;
       --max-width: 1040px;
-      --font: "Avenir Next", "Nunito Sans", "Segoe UI", sans-serif;
+      --font-heading: "Poppins", "Inter", "Segoe UI", sans-serif;
+      --font-body: "Inter", "Segoe UI", sans-serif;
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      font-family: var(--font);
+      font-family: var(--font-body);
       color: var(--text);
       background:
-        radial-gradient(circle at 8% 8%, rgba(196, 73, 45, 0.08), transparent 35%),
-        radial-gradient(circle at 92% 10%, rgba(245, 188, 66, 0.14), transparent 38%),
+        radial-gradient(circle at 8% 8%, rgba(79, 70, 229, 0.1), transparent 35%),
+        radial-gradient(circle at 92% 10%, rgba(255, 107, 87, 0.12), transparent 38%),
         var(--bg);
       line-height: 1.5;
     }
@@ -44,11 +48,26 @@
 
     .announcement {
       text-align: center;
-      background: #1f2d4d;
-      color: #fdf6e8;
+      background: #312e81;
+      color: #eef2ff;
       padding: 0.65rem 1rem;
       font-size: 0.92rem;
       letter-spacing: 0.01em;
+    }
+
+    .brand-header {
+      padding: 1rem 0 0;
+    }
+
+    .brand-inner {
+      display: flex;
+      align-items: center;
+    }
+
+    .brand-logo {
+      width: min(240px, 55vw);
+      height: auto;
+      display: block;
     }
 
     .container {
@@ -70,6 +89,7 @@
     }
 
     h1 {
+      font-family: var(--font-heading);
       font-size: clamp(2rem, 4.2vw, 3.2rem);
       margin: 0 0 0.75rem;
       line-height: 1.1;
@@ -146,6 +166,7 @@
     }
 
     h2 {
+      font-family: var(--font-heading);
       margin: 0 0 0.75rem;
       font-size: clamp(1.4rem, 2.8vw, 2rem);
       letter-spacing: -0.01em;
@@ -214,6 +235,11 @@
 </head>
 <body>
   <div class="announcement">Public Beta: Live in Dallas–Fort Worth. Waitlist open nationwide.</div>
+  <header class="brand-header">
+    <div class="container brand-inner">
+      <img class="brand-logo" src="./verami_logo_horizontal.svg" alt="Verami" />
+    </div>
+  </header>
 
   <main>
     <section class="hero">

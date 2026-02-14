@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { HttpError, getJSON } from "../../api/http";
+import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
 import { getVerificationLevelStatus, type VerificationLevelStatus } from "../../api/verification";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
@@ -16,6 +18,7 @@ type MatchResponse = {
 };
 
 type FeedbackStatus = "idle" | "sending" | "sent" | "error";
+type AccessBarrier = "membership_required" | null;
 
 const FEEDBACK_OPTIONS: Array<{ action: FeedbackAction; label: string }> = [
   { action: "more_like_this", label: "More like this" },
@@ -54,6 +57,7 @@ function useOptionalIntakeWizard() {
 }
 
 export function ResultsPage() {
+  const navigate = useNavigate();
   const wizard = useOptionalIntakeWizard();
   const wizardEmail = wizard?.draft.account.email?.trim();
   const email = (useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined) ?? "").trim();
@@ -66,6 +70,7 @@ export function ResultsPage() {
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
+  const [accessBarrier, setAccessBarrier] = useState<AccessBarrier>(null);
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
   const hasPersonaInsights = useMemo(
@@ -84,6 +89,7 @@ export function ResultsPage() {
       if (!email) return;
       setStatus("loading");
       setError(null);
+      setAccessBarrier(null);
       try {
         const params = new URLSearchParams({ email });
         if (cursor) {
@@ -98,12 +104,28 @@ export function ResultsPage() {
         setNextCursor(payload.nextCursor ?? null);
         setStatus("ready");
       } catch (err) {
-        setStatus("error");
         if (err instanceof HttpError) {
-          setError(`matches_fetch_failed_${err.response.status}`);
+          const envelope = await readErrorEnvelope(err);
+          const reason =
+            envelope?.details && typeof envelope.details.reason === "string"
+              ? envelope.details.reason.toLowerCase().trim()
+              : "";
+
+          if (err.response.status === 403 && reason === "membership_required") {
+            setStatus("ready");
+            setItems([]);
+            setNextCursor(null);
+            setAccessBarrier("membership_required");
+            return;
+          }
+
+          setStatus("error");
+          setError(envelope?.message ?? `matches_fetch_failed_${err.response.status}`);
         } else if (err instanceof Error && typeof err.message === "string") {
+          setStatus("error");
           setError(err.message);
         } else {
+          setStatus("error");
           setError("Unable to load matches right now.");
         }
       }
@@ -205,7 +227,7 @@ export function ResultsPage() {
           <p className="text-sm text-slate-600">
             {hasPersonaInsights
               ? "Hybrid recommendations weaving in the Village Matchmaker's perspective."
-              : "Deterministic recommendations based on the preferences you shared."}
+              : "We are actively searching for aligned matches based on your preferences."}
           </p>
         </div>
         {accountActive ? (
@@ -235,6 +257,23 @@ export function ResultsPage() {
           {skeletonItems.map((key) => (
             <div key={key} className="h-32 animate-pulse rounded-xl bg-slate-200" aria-hidden />
           ))}
+        </div>
+      ) : accessBarrier === "membership_required" ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <p className="text-lg font-semibold text-amber-900">Membership required to unlock matches</p>
+          <p className="mt-2 text-sm text-amber-900">
+            We are searching for your match now and will notify you as soon as someone aligned is ready.
+          </p>
+          <p className="mt-2 text-sm text-amber-900">
+            Activate membership to view and chat with your match.
+          </p>
+          <button
+            type="button"
+            className="mt-4 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
+            onClick={() => navigate("/membership")}
+          >
+            View membership options
+          </button>
         </div>
       ) : (
         <div className="grid gap-6">
@@ -295,7 +334,12 @@ export function ResultsPage() {
             );
           })}
           {items.length === 0 && status === "ready" && (
-            <p className="text-sm text-slate-600">No matches yet. Update your intake details to surface more candidates.</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <p className="text-lg font-semibold text-slate-900">We are searching for your match.</p>
+              <p className="mt-2 text-sm text-slate-600">
+                We will notify you as soon as we find someone aligned.
+              </p>
+            </div>
           )}
         </div>
       )}

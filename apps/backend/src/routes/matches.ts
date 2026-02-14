@@ -12,7 +12,6 @@ import {
 } from "../config/flags";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
-import { requireMembership } from "../middleware/requireMembership";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
@@ -534,7 +533,6 @@ router.post("/intro/draft", async (req, res) => {
 
 router.post(
   "/chat/consent",
-  requireMembership(),
   requireHighTrust(),
   requireBasicIdentity(),
   validate(chatConsentSchema),
@@ -615,7 +613,7 @@ router.post(
   },
 );
 
-router.get("/chat/messages", requireMembership(), validate(chatMessagesQuerySchema, "query"), async (req, res) => {
+router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (req, res) => {
   const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -672,7 +670,6 @@ router.get("/chat/messages", requireMembership(), validate(chatMessagesQuerySche
 
 router.post(
   "/chat/messages",
-  requireMembership(),
   requireHighTrust(),
   requireBasicIdentity(),
   validate(chatMessageSendSchema),
