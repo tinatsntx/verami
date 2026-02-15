@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Verami</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon_32.png" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolyline points='4 2 20 2 16.5 14 12 22 7.5 14 4 2' fill='none' stroke='%234F46E5' stroke-width='1.75' stroke-linejoin='round' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%234F46E5'/%3E%3C/svg%3E"
+  />
   <meta name="theme-color" content="#4f46e5" />
   <meta
     name="description"
@@ -65,9 +69,24 @@
     }
 
     .brand-logo {
-      width: min(240px, 55vw);
-      height: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+    }
+
+    .brand-logo svg {
+      width: 30px;
+      height: 30px;
       display: block;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-heading);
+      font-weight: 600;
+      font-size: 2rem;
+      line-height: 1;
+      color: var(--text);
     }
 
     .container {
@@ -237,13 +256,13 @@
   <div class="announcement">Public Beta: Live in Dallas–Fort Worth. Waitlist open nationwide.</div>
   <header class="brand-header">
     <div class="container brand-inner">
-      <img
-        class="brand-logo"
-        src="verami_logo_horizontal.svg"
-        alt="Verami"
-        onerror="this.onerror=null;this.style.display='none';document.getElementById('brand-wordmark').hidden=false;"
-      />
-      <span id="brand-wordmark" style="display:inline-block;margin-left:0.55rem;font-family:'Poppins','Inter',sans-serif;font-weight:600;font-size:1.3rem;color:#1f2937;" hidden>Verami</span>
+      <a class="brand-logo" href="/" aria-label="Verami home">
+        <svg viewBox="0 0 24 24" role="img" aria-hidden="true">
+          <polyline points="4 2 20 2 16.5 14 12 22 7.5 14 4 2" fill="none" stroke="#4F46E5" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"></polyline>
+          <circle cx="12" cy="12" r="3" fill="#4F46E5"></circle>
+        </svg>
+        <span class="brand-wordmark">Verami</span>
+      </a>
     </div>
   </header>
 
