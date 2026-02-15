@@ -62,7 +62,7 @@ export function MembershipPage() {
         setMembership(result ?? null);
       } catch (err) {
         console.error("membership status error", err);
-        setError("We could not load your membership. Please refresh.");
+        setError(err instanceof Error ? err.message : "We could not load your membership. Please refresh.");
       } finally {
         setLoading(false);
       }

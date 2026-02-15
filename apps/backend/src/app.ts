@@ -206,7 +206,7 @@ export function createApp(): Express {
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);
   }
-  app.use("/api/paypal", authGuard, trackActivity, launchGate, highTrust, paypal);
+  app.use("/api/paypal", authGuard, trackActivity, paypal);
   app.use("/api/stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, stakes);
   app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
   app.use("/api/identity", identityPublic);
