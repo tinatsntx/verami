@@ -5,7 +5,9 @@ import { createPaypalSubscription, resolveAppUrl } from "../../services/paypalCl
 export const paypalMembershipProvider: MembershipProvider = {
   async createSubscriptionForUser(userId: string) {
     const planId =
-      process.env.PAYPAL_PLAN_ID_VERAMI_MONTHLY ?? process.env.PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP;
+      process.env.PAYPAL_PLAN_ID_VERAMI_MONTHLY ??
+      process.env.PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP ??
+      process.env.PAYPAL_PLAN_ID;
     if (!planId) {
       throw new Error("PayPal plan not configured");
     }

@@ -21,9 +21,29 @@ export async function readErrorEnvelope(error: unknown): Promise<ApiErrorPayload
   }
   try {
     const cloned = error.response.clone();
-    const data = (await cloned.json()) as { error?: ApiErrorPayload };
-    if (data && typeof data === "object" && data.error) {
-      return data.error;
+    const data = (await cloned.json()) as unknown;
+    if (!data || typeof data !== "object") {
+      return null;
+    }
+    const record = data as Record<string, unknown>;
+    const errorValue = record.error;
+    if (errorValue && typeof errorValue === "object") {
+      return errorValue as ApiErrorPayload;
+    }
+    if (typeof errorValue === "string") {
+      return {
+        code: errorValue.toUpperCase(),
+        message: typeof record.message === "string" ? record.message : undefined,
+        details: {
+          reason: errorValue,
+        },
+      };
+    }
+    if (typeof record.message === "string" || typeof record.code === "string") {
+      return {
+        code: typeof record.code === "string" ? record.code : undefined,
+        message: typeof record.message === "string" ? record.message : undefined,
+      };
     }
   } catch {
     return null;

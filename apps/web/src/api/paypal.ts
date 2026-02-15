@@ -35,13 +35,7 @@ export async function startPaypalSubscription(userId: string): Promise<{ approve
   } catch (error) {
     if (error instanceof HttpError) {
       const envelope = await readErrorEnvelope(error);
-      if (envelope?.details?.reason === "step_up_verification_required") {
-        throw new Error("Complete selfie verification to continue with PayPal.");
-      }
-      if (envelope?.details?.reason === "additional_verification_required") {
-        throw new Error("Additional verification is required before starting PayPal.");
-      }
-      throw new Error(envelope?.message ?? `HTTP ${error.response.status}`);
+      throw new Error(resolvePaypalApiMessage(error.response.status, envelope));
     }
     throw error;
   }
@@ -64,6 +58,28 @@ type MembershipStatusResponse = {
   error?: string;
 };
 
+const PAYPAL_REASON_MESSAGES: Record<string, string> = {
+  step_up_verification_required: "Complete selfie verification to continue with PayPal.",
+  additional_verification_required: "Additional verification is required before starting PayPal.",
+  plan_not_configured: "Membership checkout is being configured. Please try again shortly.",
+  create_subscription_failed: "PayPal is temporarily unavailable. Please try again.",
+  membership_status_failed: "We couldn't refresh your membership status right now. Please try again.",
+};
+
+const resolvePaypalApiMessage = (status: number, envelope: Awaited<ReturnType<typeof readErrorEnvelope>>): string => {
+  const reason =
+    (typeof envelope?.details?.reason === "string" && envelope.details.reason.trim().toLowerCase()) ||
+    (typeof envelope?.code === "string" && envelope.code.trim().toLowerCase()) ||
+    "";
+  if (reason && PAYPAL_REASON_MESSAGES[reason]) {
+    return PAYPAL_REASON_MESSAGES[reason];
+  }
+  if (typeof envelope?.message === "string" && envelope.message.trim().length > 0) {
+    return envelope.message;
+  }
+  return `HTTP ${status}`;
+};
+
 export async function fetchMembershipStatus(userId: string): Promise<MembershipStatusResponse["membership"]> {
   try {
     const response = await getJSON<MembershipStatusResponse>(`/api/paypal/subscriptions/user/${userId}`);
@@ -74,7 +90,7 @@ export async function fetchMembershipStatus(userId: string): Promise<MembershipS
   } catch (error) {
     if (error instanceof HttpError) {
       const envelope = await readErrorEnvelope(error);
-      throw new Error(envelope?.message ?? `HTTP ${error.response.status}`);
+      throw new Error(resolvePaypalApiMessage(error.response.status, envelope));
     }
     throw error;
   }
