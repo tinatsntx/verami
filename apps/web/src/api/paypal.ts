@@ -64,6 +64,7 @@ const PAYPAL_REASON_MESSAGES: Record<string, string> = {
   plan_not_configured: "Membership checkout is being configured. Please try again shortly.",
   create_subscription_failed: "PayPal is temporarily unavailable. Please try again.",
   membership_status_failed: "We couldn't refresh your membership status right now. Please try again.",
+  invalid_plan_id: "Membership plan is misconfigured. Please contact support.",
 };
 
 const resolvePaypalApiMessage = (status: number, envelope: Awaited<ReturnType<typeof readErrorEnvelope>>): string => {

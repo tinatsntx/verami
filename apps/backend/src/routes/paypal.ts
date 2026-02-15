@@ -66,6 +66,8 @@ const resolvePlanId = (): string | null => {
   return null;
 };
 
+const isPayPalPlanId = (value: string): boolean => /^P-[A-Z0-9]+$/i.test(value.trim());
+
 const isAutoCreatePlanEnabled = () => {
   const override = process.env.PAYPAL_AUTO_CREATE_PLAN?.trim().toLowerCase();
   if (override && TRUTHY_VALUES.has(override)) {
@@ -163,6 +165,14 @@ router.post("/subscriptions", async (req, res) => {
         error: "plan_not_configured",
         message: "Membership checkout is not configured yet. Please try again shortly.",
         hint: `Set one of: ${PAYPAL_PLAN_ENV_KEYS.join(", ")}`,
+      });
+    }
+    if (!isPayPalPlanId(planId)) {
+      return res.status(503).json({
+        ok: false,
+        error: "invalid_plan_id",
+        message: "Membership plan ID is invalid for PayPal subscriptions.",
+        hint: "Use a real PayPal Billing Plan ID (format starts with P-).",
       });
     }
 

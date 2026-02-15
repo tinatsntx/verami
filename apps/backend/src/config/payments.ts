@@ -3,6 +3,7 @@ import { STAKE_AMOUNT_CENTS, TRIAL_DAYS, VERAMI_PLAN_CODE, type PaymentsConfig }
 import { getOptionalEnv } from "../shared/env.js";
 
 type PaymentsProvider = "paypal" | "stripe" | "none";
+type PaypalEnvironment = "sandbox" | "live";
 
 const resolvePaymentsProvider = (): PaymentsProvider => {
   const provider = getOptionalEnv("PAYMENTS_PROVIDER");
@@ -16,13 +17,31 @@ export const paymentsProvider: PaymentsProvider = resolvePaymentsProvider();
 // Stripe is intentionally disabled; Date Stakes only uses PayPal holds.
 export const stripeEnabled = false;
 
+const resolvePaypalEnvironment = (): PaypalEnvironment => {
+  const raw = getOptionalEnv("PAYPAL_ENV");
+  if (typeof raw === "string" && raw.trim().toLowerCase() === "live") {
+    return "live";
+  }
+  return "sandbox";
+};
+
+const resolvePaypalBaseUrl = (): string => {
+  const explicit = getOptionalEnv("PAYPAL_BASE_URL");
+  if (explicit) {
+    return explicit;
+  }
+  return resolvePaypalEnvironment() === "live"
+    ? "https://api-m.paypal.com"
+    : "https://api-m.sandbox.paypal.com";
+};
+
 const resolvePaypalConfig = () => {
   if (paymentsProvider === "paypal") {
     return {
       clientId: requireEnv("PAYPAL_CLIENT_ID"),
       clientSecret: requireEnv("PAYPAL_CLIENT_SECRET"),
       webhookId: requireEnv("PAYPAL_WEBHOOK_ID"),
-      baseUrl: getOptionalEnv("PAYPAL_BASE_URL") ?? "https://api-m.sandbox.paypal.com",
+      baseUrl: resolvePaypalBaseUrl(),
     };
   }
 
@@ -30,7 +49,7 @@ const resolvePaypalConfig = () => {
     clientId: "disabled",
     clientSecret: "disabled",
     webhookId: "disabled",
-    baseUrl: getOptionalEnv("PAYPAL_BASE_URL") ?? "https://api-m.sandbox.paypal.com",
+    baseUrl: resolvePaypalBaseUrl(),
   };
 };
 
