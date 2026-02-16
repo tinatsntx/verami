@@ -1,4 +1,4 @@
-import type { Prisma, User } from "@prisma/client";
+import type { MembershipSource, Prisma, User } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
 
@@ -12,6 +12,7 @@ type MembershipUpdateExtras = {
   stripeSubscriptionId?: string | null;
   paypalSubscriptionId?: string | null;
   paypalPayerId?: string | null;
+  membershipSource?: MembershipSource | null;
 };
 
 export function normalizeMembershipStatus(input?: string | null): MembershipStatus {
@@ -48,7 +49,9 @@ export async function applyMembershipStatus(
     planStatus: status,
     membershipStatus: planActive || creditActive ? "ACTIVE" : "INACTIVE",
   };
-  if (planActive) {
+  if (Object.prototype.hasOwnProperty.call(extras, "membershipSource")) {
+    data.membershipSource = extras.membershipSource ?? null;
+  } else if (planActive) {
     data.membershipSource = "PAYPAL";
   }
   if (Object.prototype.hasOwnProperty.call(extras, "stripeCustomerId")) {

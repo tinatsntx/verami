@@ -156,10 +156,11 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 
 ### Membership checkout (PayPal)
 - Payments provider flag: set `PAYMENTS_PROVIDER=paypal` (default). Stripe is legacy and not mounted unless explicitly enabled.
-- Backend exposes `POST /api/paypal/subscriptions` (body `{ userId }`) and returns `{ approveUrl, subscriptionId }`; redirect the user to `approveUrl`.
+- Backend exposes `GET /api/paypal/plans` to return launch pricing (`Free Core`, `Founding Verified`, `Verified`) and current Founding seat availability.
+- Backend exposes `POST /api/paypal/subscriptions` (body `{ tier?: "FOUNDING_VERIFIED" | "VERIFIED" }`) and returns `{ approveUrl, subscriptionId, tier }`; redirect the user to `approveUrl`.
 - After PayPal approval, the app calls `GET /api/paypal/subscriptions/:id` (or `/subscribe/success` in web) to confirm, upsert `paypal_subscriptions`, and set `plan_status` (`active_trial` or `active_paid` based on PayPal billing info).
 - PayPal webhooks land on `POST /api/paypal/webhook` (raw body). Signature is verified with `PAYPAL_WEBHOOK_ID`; events are logged to `paypal_webhook_events` with hashes for idempotency. Key event handling: `BILLING.SUBSCRIPTION.ACTIVATED` (active_trial/active_paid), `BILLING.SUBSCRIPTION.CANCELLED` (canceled), `BILLING.SUBSCRIPTION.SUSPENDED` / `PAYMENT.SALE.DENIED` (past_due).
-- Protected API routes can opt into `requireMembership()`; `/v1/matches/*`, `/v1/concierge/*`, and `/v1/concierge/profiler` return `403 membership_required` unless the user’s `plan_status` is `active_trial` or `active_paid`.
+- Protected API routes can opt into `requireMembership()`; concierge + date-stakes routes stay paid-lane only, while `/v1/matches/*` remains available as Free Core.
 
 ### Date stakes
 - PayPal-only: `POST /api/stakes/hold` creates an `intent=AUTHORIZE` PayPal order for $5, inserts a `stake_intents` row (`provider='paypal'`, `status='pending_approval'`), and returns `{ approveUrl, orderId, stakeIntentId }`.
@@ -304,6 +305,6 @@ curl "http://127.0.0.1:4000/v1/verification/phone/status?email=test@example.com"
 - Token endpoint: GET /v1/csrf-token (always available; returns null when CSRF disabled).
 
 
-- PayPal alternative: `POST /api/paypal/subscriptions` kicks off a sandbox subscription using `PAYPAL_PLAN_ID_VERAMI_MONTHLY`. The endpoint returns `approveUrl`; redirect the browser there. PayPal sends the member back to `/subscribe/success?subscription_id=...`, where the frontend calls `GET /api/paypal/subscriptions/:id` to finalize, persist the `paypal_subscription_id`, and set `plan_status = active_trial`. Set `APP_URL` so the return/cancel URLs are correct, and configure PayPal sandbox creds (`PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`, `PAYPAL_PLAN_ID_VERAMI_MONTHLY`).
-- Plan bootstrap: run `tsx scripts/paypal/createPlan.ts` to create the sandbox product + plan (includes a 7-day trial + $19/month regular cycle). Copy the printed plan id into `PAYPAL_PLAN_ID_VERAMI_MONTHLY` before hitting the subscription endpoint.
+- PayPal alternative: `POST /api/paypal/subscriptions` starts checkout for `FOUNDING_VERIFIED` (seat-capped, if configured) or `VERIFIED` (default). PayPal sends the member back to `/subscribe/success?subscription_id=...`, where the frontend calls `GET /api/paypal/subscriptions/:id` to finalize and persist status.
+- Plan bootstrap: run `tsx scripts/paypal/createPlan.ts` to create both Founding (`$7`) and Verified (`$19`) plans. The script prints exact env var assignments (`PAYPAL_PLAN_ID_FOUNDING_VERIFIED`, `PAYPAL_PLAN_ID_VERAMI_MONTHLY`) you should copy into Render. Plan IDs must be real PayPal IDs (`P-...`), not labels.
 - Webhooks: point PayPal sandbox webhooks at `https://<api>/api/paypal/webhook`. Events are signature-verified (`PAYPAL_WEBHOOK_ID`) and update `plan_status` automatically (Activated → trial/paid, Cancelled → canceled, Suspended/Payment failures → past_due). All payloads are logged in `paypal_events` for debugging/idempotency.

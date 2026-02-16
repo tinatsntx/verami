@@ -27,8 +27,8 @@ const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: 
     tone: "warn",
   },
   inactive: {
-    title: "Not subscribed",
-    body: "Start your free trial to unlock concierge.",
+    title: "Free Core",
+    body: "Core matching is active. Upgrade to a Verified lane for priority and higher cadence.",
     tone: "warn",
   },
 };
@@ -40,12 +40,16 @@ export function MembershipPage() {
   const [error, setError] = useState<string | null>(null);
   const [membership, setMembership] = useState<{
     planStatus: MembershipStatus;
+    tier?: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED";
+    membershipSource?: "PAYPAL" | "FOUNDING" | "REFERRAL" | null;
     subscription: {
       id: string;
       status: string;
       planId: string | null;
       payerId: string | null;
       nextBillingTime: string | null;
+      tier?: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED";
+      membershipSource?: "PAYPAL" | "FOUNDING" | "REFERRAL" | null;
     } | null;
   } | null>(null);
 
@@ -78,6 +82,12 @@ export function MembershipPage() {
     const parsed = new Date(ts);
     return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleString();
   }, [membership]);
+  const tierLabel = useMemo(() => {
+    const tier = membership?.tier;
+    if (tier === "FOUNDING_VERIFIED") return "Founding Verified";
+    if (tier === "VERIFIED") return "Verified";
+    return "Free Core";
+  }, [membership?.tier]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
@@ -85,7 +95,8 @@ export function MembershipPage() {
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Membership</p>
         <h1 className="text-3xl font-bold text-slate-900">Duet Concierge plan</h1>
         <p className="mt-2 text-base text-slate-600">
-          Start your 7-day free trial. Billing runs through PayPal—cards never touch our servers. Need help?{" "}
+          Free Core is active by default. Upgrade to Founding Verified ($7 seat-capped) or Verified ($19 with trial).
+          Billing runs through PayPal—cards never touch our servers. Need help?{" "}
           <a
             href="mailto:support@verami.app"
             className="font-semibold text-brand-600 underline-offset-2 hover:underline"
@@ -101,15 +112,20 @@ export function MembershipPage() {
             <p className="text-sm font-semibold text-slate-900">Status</p>
             <p className="text-sm text-slate-600">{status.body}</p>
           </div>
-          <span
-            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-              status.tone === "ok"
-                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-            }`}
-          >
-            {status.title}
-          </span>
+          <div className="flex flex-col items-end gap-2">
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                status.tone === "ok"
+                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                  : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+              }`}
+            >
+              {status.title}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+              {tierLabel}
+            </span>
+          </div>
         </div>
         {nextBillingText ? (
           <p className="text-xs text-slate-500">Next billing: {nextBillingText}</p>

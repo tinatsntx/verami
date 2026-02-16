@@ -189,13 +189,12 @@ export function createApp(): Express {
     authGuard,
     trackActivity,
     launchGate,
-    requireMembership(),
     requireRcfaComplete(),
     stepUp,
     matches,
   );
-  app.use("/v1/reports", authGuard, trackActivity, launchGate, requireMembership(), reportsRouter);
-  app.use("/v1/safety", authGuard, trackActivity, launchGate, requireMembership(), safetySignals);
+  app.use("/v1/reports", authGuard, trackActivity, launchGate, reportsRouter);
+  app.use("/v1/safety", authGuard, trackActivity, launchGate, safetySignals);
   app.use("/v1/verification", verification);
   // IDV is part of verification flow; do not gate behind launch/membership/step-up.
   app.use("/v1/idv", authGuard, trackActivity, idv);

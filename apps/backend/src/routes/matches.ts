@@ -36,6 +36,8 @@ import {
   shouldWarn
 } from "../services/solicitationGuardrails";
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
+import { isMembershipActive } from "../services/membershipService";
+import { resolveMembershipTier } from "../services/membershipTier";
 
 export const router = Router();
 
@@ -62,6 +64,25 @@ const chatMessageSendSchema = z
     body: z.string().trim().min(1).max(1000),
   })
   .strict();
+
+const parsePositiveInt = (raw: string | undefined, fallback: number) => {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+};
+
+const parseFiniteNumber = (raw: string | undefined, fallback: number) => {
+  const parsed = Number.parseFloat(raw ?? "");
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
+  return parsed;
+};
+
+const FREE_CORE_MATCH_LIMIT = parsePositiveInt(process.env.FREE_CORE_MATCH_LIMIT, 5);
+const VERIFIED_LANE_SCORE_BOOST = parseFiniteNumber(process.env.VERIFIED_LANE_SCORE_BOOST, 8);
 
 function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -275,7 +296,60 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
     const ranked = await ranker.rank(snapshots, rankerContext, limit ?? 20);
     const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
-    const candidateIds = rankedItems.map((entry) => entry.candidate.id);
+    const rankedCandidateIds = rankedItems.map((entry) => entry.candidate.id);
+
+    const candidateStatuses = rankedCandidateIds.length
+      ? await prisma.user.findMany({
+          where: { id: { in: rankedCandidateIds } },
+          select: {
+            id: true,
+            selfieStatus: true,
+            planStatus: true,
+            membershipActiveUntil: true,
+            membershipSource: true,
+          },
+        })
+      : [];
+
+    const candidateStatusMap = new Map<string, (typeof candidateStatuses)[number]>();
+    candidateStatuses.forEach((candidate) => {
+      candidateStatusMap.set(candidate.id, candidate);
+    });
+
+    const seekerTier = resolveMembershipTier({
+      planStatus: seeker.planStatus,
+      membershipActiveUntil: seeker.membershipActiveUntil,
+      membershipSource: seeker.membershipSource,
+      paypalPlanId: seeker.paypalSubscriptionId ?? null,
+    });
+    const seekerIsPaidLane = seekerTier !== "FREE";
+
+    const boostedRankedItems = rankedItems
+      .map((entry) => {
+        const candidateStatus = candidateStatusMap.get(entry.candidate.id);
+        const candidateIsPaidLane = candidateStatus
+          ? isMembershipActive({
+              planStatus: candidateStatus.planStatus ?? "inactive",
+              membershipActiveUntil: candidateStatus.membershipActiveUntil ?? null,
+            })
+          : false;
+        const laneBoost = candidateIsPaidLane
+          ? seekerIsPaidLane
+            ? VERIFIED_LANE_SCORE_BOOST
+            : Math.max(1, VERIFIED_LANE_SCORE_BOOST / 2)
+          : 0;
+        return {
+          ...entry,
+          adjustedScore: entry.score + laneBoost,
+          candidateIsPaidLane,
+        };
+      })
+      .sort((left, right) => right.adjustedScore - left.adjustedScore);
+
+    const requestedLimit = limit ?? 20;
+    const responseLimit = seekerIsPaidLane ? requestedLimit : Math.min(requestedLimit, FREE_CORE_MATCH_LIMIT);
+    const selectedRankedItems = boostedRankedItems.slice(0, responseLimit);
+    const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
 
     await recordExperimentExposure({
       experimentId: experiment.experimentId,
@@ -307,13 +381,6 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
         })
       : [];
 
-    const candidateStatuses = candidateIds.length
-      ? await prisma.user.findMany({
-          where: { id: { in: candidateIds } },
-          select: { id: true, selfieStatus: true },
-        })
-      : [];
-
     const matchMap = new Map<string, typeof matches[number]>();
     for (const match of matches) {
       if (!match.a || !match.b) continue;
@@ -325,8 +392,16 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     }
 
     const candidatePhotoVerified = new Map<string, boolean>();
+    const candidatePaidLane = new Map<string, boolean>();
     for (const candidate of candidateStatuses) {
       candidatePhotoVerified.set(candidate.id, candidate.selfieStatus === "approved");
+      candidatePaidLane.set(
+        candidate.id,
+        isMembershipActive({
+          planStatus: candidate.planStatus ?? "inactive",
+          membershipActiveUntil: candidate.membershipActiveUntil ?? null,
+        }),
+      );
     }
 
     let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
@@ -413,7 +488,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       }
     }
 
-    const items = rankedItems.map((entry) => {
+    const items = selectedRankedItems.map((entry) => {
       const snapshot = entry.candidate;
       const match = matchMap.get(snapshot.id);
       let chat: Record<string, unknown> | null = null;
@@ -435,13 +510,14 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       const rcfaCompatibility = rcfaCompatibilityMap?.get(snapshot.id) ?? null;
       return {
         id: snapshot.id,
-        score: entry.score,
+        score: Math.max(0, Math.min(100, Math.round(entry.adjustedScore))),
         reasons: entry.reasons,
         conflicts: entry.conflicts,
         safeProfileSummary: {
           displayName: snapshot.name,
           city: snapshot.city ?? undefined,
           photoVerified: candidatePhotoVerified.get(snapshot.id) ?? false,
+          verifiedLane: candidatePaidLane.get(snapshot.id) ?? false,
         },
         explanations: {},
         compatibility: rcfaCompatibility,

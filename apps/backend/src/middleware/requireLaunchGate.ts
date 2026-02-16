@@ -181,7 +181,7 @@ const normalizeMode = (value: string | null | undefined): LaunchMode | null => {
 export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRegionKey) => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
-      process.env.NODE_ENV !== "production" || process.env.SKIP_LAUNCH_GATE === "1";
+      process.env.NODE_ENV !== "production";
     if (skipLaunchGate) {
       next();
       return;
@@ -335,7 +335,7 @@ export const requireRcfaComplete = () => {
 
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipRcfaGate =
-      process.env.NODE_ENV !== "production" || process.env.SKIP_LAUNCH_GATE === "1";
+      process.env.NODE_ENV !== "production";
     if (skipRcfaGate) {
       next();
       return;
@@ -378,7 +378,7 @@ export const requireRcfaComplete = () => {
 export const requireHighTrust = () => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
-      process.env.NODE_ENV !== "production" || process.env.SKIP_LAUNCH_GATE === "1";
+      process.env.NODE_ENV !== "production";
     if (skipLaunchGate) {
       next();
       return;

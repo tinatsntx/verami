@@ -106,9 +106,8 @@ export function LaunchGatePage() {
     setView("loading");
     try {
       const intakeLocation = pickIntakeLocation(apiSession?.intake?.payload);
-      const hasIntakeLocation = Boolean(intakeLocation.zip || intakeLocation.city || intakeLocation.state);
       const normalizedZip = options.zip?.trim() ?? "";
-      const shouldRequestPreciseLocation = options.requestPreciseLocation !== false && !hasIntakeLocation;
+      const shouldRequestPreciseLocation = options.requestPreciseLocation !== false;
       let geoInput: LaunchGeoInput = normalizedZip ? { zip: normalizedZip } : intakeLocation;
 
       if (shouldRequestPreciseLocation) {

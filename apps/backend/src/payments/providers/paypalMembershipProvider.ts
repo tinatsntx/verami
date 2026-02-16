@@ -1,15 +1,16 @@
 import type { MembershipProvider } from "@duet/shared";
 
 import { createPaypalSubscription, resolveAppUrl } from "../../services/paypalClient.js";
+import { isPayPalPlanId, resolveVerifiedPlanId } from "../../services/membershipTier";
 
 export const paypalMembershipProvider: MembershipProvider = {
   async createSubscriptionForUser(userId: string) {
-    const planId =
-      process.env.PAYPAL_PLAN_ID_VERAMI_MONTHLY ??
-      process.env.PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP ??
-      process.env.PAYPAL_PLAN_ID;
+    const planId = resolveVerifiedPlanId();
     if (!planId) {
       throw new Error("PayPal plan not configured");
+    }
+    if (!isPayPalPlanId(planId)) {
+      throw new Error("PayPal plan ID is invalid");
     }
     const response = await createPaypalSubscription({
       planId,

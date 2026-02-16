@@ -24,6 +24,7 @@ export type MatchCardProps = {
       displayName?: string;
       city?: string;
       photoVerified?: boolean;
+      verifiedLane?: boolean;
     };
     explanations?: {
       personaNarrative?: string;
@@ -238,6 +239,7 @@ export function MatchCard({
 
   const name = item.safeProfileSummary.displayName ?? "Potential match";
   const city = item.safeProfileSummary.city;
+  const inVerifiedLane = item.safeProfileSummary.verifiedLane === true;
   const viewerVerificationKnown = typeof viewerVerificationLevel === "number";
   const viewerPhotoVerified = viewerVerificationKnown && viewerVerificationLevel >= 2;
   const matchPhotoVerified = item.safeProfileSummary.photoVerified === true;
@@ -297,6 +299,11 @@ export function MatchCard({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-slate-900">{name}</h3>
+            {inVerifiedLane ? (
+              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                Verified lane
+              </span>
+            ) : null}
             {matchPhotoVerified ? (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                 Photo Verified

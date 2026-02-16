@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { prisma } from "../db/prisma";
 import { verifyPaypalWebhookSignature } from "../services/paypalClient.js";
 import { applyMembershipStatus } from "../services/membershipService";
+import { resolveMembershipSourceFromPlan } from "../services/membershipTier";
 import { deriveMembershipFromPaypalEvent } from "../services/paypalSubscriptionService.js";
 
 export async function paypalWebhookHandler(req: Request, res: Response) {
@@ -148,6 +149,7 @@ async function handlePaypalEvent(event: any): Promise<boolean> {
   await applyMembershipStatus(user.id, statusUpdate.planStatus, {
     paypalSubscriptionId: subscriptionId,
     paypalPayerId: resource?.subscriber?.payer_id ?? user.paypalPayerId ?? null,
+    membershipSource: resolveMembershipSourceFromPlan(planId, statusUpdate.planStatus),
   });
 
   console.info("[paypal:webhook] subscription update", {

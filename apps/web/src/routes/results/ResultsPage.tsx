@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { HttpError, getJSON } from "../../api/http";
@@ -18,7 +17,6 @@ type MatchResponse = {
 };
 
 type FeedbackStatus = "idle" | "sending" | "sent" | "error";
-type AccessBarrier = "membership_required" | null;
 
 const FEEDBACK_OPTIONS: Array<{ action: FeedbackAction; label: string }> = [
   { action: "more_like_this", label: "More like this" },
@@ -57,7 +55,6 @@ function useOptionalIntakeWizard() {
 }
 
 export function ResultsPage() {
-  const navigate = useNavigate();
   const wizard = useOptionalIntakeWizard();
   const wizardEmail = wizard?.draft.account.email?.trim();
   const email = (useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined) ?? "").trim();
@@ -70,7 +67,6 @@ export function ResultsPage() {
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
-  const [accessBarrier, setAccessBarrier] = useState<AccessBarrier>(null);
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
   const hasPersonaInsights = useMemo(
@@ -89,7 +85,6 @@ export function ResultsPage() {
       if (!email) return;
       setStatus("loading");
       setError(null);
-      setAccessBarrier(null);
       try {
         const params = new URLSearchParams({ email });
         if (cursor) {
@@ -115,7 +110,6 @@ export function ResultsPage() {
             setStatus("ready");
             setItems([]);
             setNextCursor(null);
-            setAccessBarrier("membership_required");
             return;
           }
 
@@ -257,23 +251,6 @@ export function ResultsPage() {
           {skeletonItems.map((key) => (
             <div key={key} className="h-32 animate-pulse rounded-xl bg-slate-200" aria-hidden />
           ))}
-        </div>
-      ) : accessBarrier === "membership_required" ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-          <p className="text-lg font-semibold text-amber-900">Membership required to unlock matches</p>
-          <p className="mt-2 text-sm text-amber-900">
-            We are searching for your match now and will notify you as soon as someone aligned is ready.
-          </p>
-          <p className="mt-2 text-sm text-amber-900">
-            Activate membership to view and chat with your match.
-          </p>
-          <button
-            type="button"
-            className="mt-4 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-            onClick={() => navigate("/membership")}
-          >
-            View membership options
-          </button>
         </div>
       ) : (
         <div className="grid gap-6">

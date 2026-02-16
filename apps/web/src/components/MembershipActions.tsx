@@ -1,17 +1,67 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { startPaypalSubscription } from "../api/paypal";
+import {
+  fetchMembershipPlans,
+  startPaypalSubscription,
+  type MembershipCheckoutTier,
+  type MembershipPlanAvailability,
+} from "../api/paypal";
 import { HttpError } from "../api/http";
 import { ensureBackendToken } from "../lib/authClient";
 import { useSession } from "../hooks/useSession";
 
 const TRIAL_DAYS = 7;
+const normalizeTrialDays = (value: number | undefined): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : TRIAL_DAYS;
 
 export function MembershipActions() {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
-  const [startBusy, setStartBusy] = useState(false);
+  const [startBusy, setStartBusy] = useState<MembershipCheckoutTier | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plans, setPlans] = useState<{
+    freeCore: MembershipPlanAvailability;
+    tiers: MembershipPlanAvailability[];
+    defaultTier: MembershipCheckoutTier;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!userId) {
+      setPlans(null);
+      setPlansError(null);
+      setPlansLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+    setPlansLoading(true);
+    setPlansError(null);
+    void fetchMembershipPlans()
+      .then((next) => {
+        if (cancelled) return;
+        setPlans({
+          freeCore: next.freeCore,
+          tiers: next.tiers,
+          defaultTier: next.defaultTier,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("membership plans error", err);
+        setPlansError(err instanceof Error ? err.message : "Unable to load membership options.");
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPlansLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   const redirectTo = useCallback((url: string) => {
     try {
@@ -21,45 +71,91 @@ export function MembershipActions() {
     }
   }, []);
 
-  const handleStart = useCallback(async () => {
-    if (!userId) return;
-    setError(null);
-    setStartBusy(true);
-    try {
-      await ensureBackendToken();
-      const { approveUrl } = await startPaypalSubscription(userId);
-      redirectTo(approveUrl);
-    } catch (err) {
-      console.error("paypal subscription error", err);
-      setError(parsePaypalError(err) ?? "Unable to start membership right now.");
-    } finally {
-      setStartBusy(false);
-    }
-  }, [redirectTo, userId]);
+  const handleStart = useCallback(
+    async (tier: MembershipCheckoutTier) => {
+      if (!userId) return;
+      setError(null);
+      setStartBusy(tier);
+      try {
+        await ensureBackendToken();
+        const { approveUrl } = await startPaypalSubscription(userId, tier);
+        redirectTo(approveUrl);
+      } catch (err) {
+        console.error("paypal subscription error", err);
+        setError(parsePaypalError(err) ?? "Unable to start membership right now.");
+      } finally {
+        setStartBusy(null);
+      }
+    },
+    [redirectTo, userId],
+  );
+
+  const founding = useMemo(
+    () => plans?.tiers.find((tier) => tier.tier === "FOUNDING_VERIFIED") ?? null,
+    [plans?.tiers],
+  );
+  const verified = useMemo(
+    () => plans?.tiers.find((tier) => tier.tier === "VERIFIED") ?? null,
+    [plans?.tiers],
+  );
 
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
       <div>
-        <p className="text-sm font-semibold text-slate-900">Membership</p>
+        <p className="text-sm font-semibold text-slate-900">Membership options</p>
         <p className="text-sm text-slate-600">
-          $19/month after a {TRIAL_DAYS}-day free trial. Checkout happens on PayPal; cards never touch our servers.
+          Free Core stays open. Verified plans unlock priority surfacing, higher match cadence, and concierge priority.
         </p>
+        <p className="text-xs text-slate-500">Date Stakes remains an optional trust feature, not a required fee.</p>
       </div>
-      {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
+
+      <article className="rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-slate-900">Free Core</p>
+          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">$0</span>
         </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Complete onboarding, receive matches, and message after mutual match.
+        </p>
+      </article>
+
+      {plansLoading ? <p className="text-sm text-slate-500">Loading paid plan options…</p> : null}
+      {plansError ? (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{plansError}</div>
       ) : null}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          className="inline-flex flex-1 items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
-          onClick={() => void handleStart()}
-          disabled={!userId || startBusy}
-        >
-          {startBusy ? "Redirecting..." : "Continue with PayPal"}
-        </button>
-      </div>
+
+      {founding ? (
+        <PaidTierCard
+          title="Founding Verified"
+          subtitle="$7/month seat-capped pilot offer"
+          tier="FOUNDING_VERIFIED"
+          trialDays={normalizeTrialDays(founding.trialDays)}
+          available={Boolean(founding.available)}
+          busy={startBusy === "FOUNDING_VERIFIED"}
+          isDefault={plans?.defaultTier === "FOUNDING_VERIFIED"}
+          seatCap={founding.seatCap}
+          seatsRemaining={founding.seatsRemaining}
+          onCheckout={handleStart}
+        />
+      ) : null}
+
+      {verified ? (
+        <PaidTierCard
+          title="Verified"
+          subtitle="$19/month with a short free trial"
+          tier="VERIFIED"
+          trialDays={normalizeTrialDays(verified.trialDays)}
+          available={Boolean(verified.available)}
+          busy={startBusy === "VERIFIED"}
+          isDefault={plans?.defaultTier === "VERIFIED"}
+          onCheckout={handleStart}
+        />
+      ) : null}
+
+      {error ? (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
+      ) : null}
+
       {!userId ? (
         <p className="text-sm text-slate-500">Sign in to continue to PayPal.</p>
       ) : (
@@ -68,6 +164,68 @@ export function MembershipActions() {
         </p>
       )}
     </div>
+  );
+}
+
+function PaidTierCard(props: {
+  title: string;
+  subtitle: string;
+  tier: MembershipCheckoutTier;
+  trialDays: number;
+  available: boolean;
+  busy: boolean;
+  isDefault?: boolean;
+  seatCap?: number | null;
+  seatsRemaining?: number | null;
+  onCheckout: (tier: MembershipCheckoutTier) => void;
+}) {
+  const {
+    title,
+    subtitle,
+    tier,
+    trialDays,
+    available,
+    busy,
+    isDefault,
+    seatCap,
+    seatsRemaining,
+    onCheckout,
+  } = props;
+
+  const seatText =
+    typeof seatCap === "number" && typeof seatsRemaining === "number"
+      ? `${seatsRemaining} of ${seatCap} seats left`
+      : null;
+
+  return (
+    <article className="rounded-md border border-slate-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <div className="flex items-center gap-2">
+          {isDefault ? (
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">Recommended</span>
+          ) : null}
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              available ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"
+            }`}
+          >
+            {available ? "Available" : "Unavailable"}
+          </span>
+        </div>
+      </div>
+      <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+      <p className="mt-1 text-xs text-slate-500">{trialDays}-day free trial via PayPal.</p>
+      {seatText ? <p className="mt-1 text-xs text-slate-500">{seatText}</p> : null}
+      <button
+        type="button"
+        className="mt-3 inline-flex w-full items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={!available || busy}
+        onClick={() => onCheckout(tier)}
+      >
+        {busy ? "Redirecting..." : available ? "Continue with PayPal" : "Not available"}
+      </button>
+    </article>
   );
 }
 
