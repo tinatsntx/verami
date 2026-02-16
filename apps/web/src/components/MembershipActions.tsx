@@ -111,12 +111,21 @@ export function MembershipActions() {
 
       <article className="rounded-md border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-slate-900">Free Core</p>
-          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">$0</span>
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-slate-900">Free Core</p>
+            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+              Free
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">$0</span>
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Basic</span>
+          </div>
         </div>
         <p className="mt-1 text-sm text-slate-600">
           Complete onboarding, receive matches, and message after mutual match.
         </p>
+        <p className="mt-1 text-xs text-slate-500">Standard visibility and match cadence.</p>
       </article>
 
       {plansLoading ? <p className="text-sm text-slate-500">Loading paid plan options…</p> : null}
@@ -128,6 +137,8 @@ export function MembershipActions() {
         <PaidTierCard
           title="Founding Verified"
           subtitle="$7/month seat-capped pilot offer"
+          badgeLabel="Founding"
+          badgeClassName="bg-violet-50 text-violet-700"
           tier="FOUNDING_VERIFIED"
           trialDays={normalizeTrialDays(founding.trialDays)}
           available={Boolean(founding.available)}
@@ -143,6 +154,8 @@ export function MembershipActions() {
         <PaidTierCard
           title="Verified"
           subtitle="$19/month with a short free trial"
+          badgeLabel="Verified"
+          badgeClassName="bg-emerald-50 text-emerald-700"
           tier="VERIFIED"
           trialDays={normalizeTrialDays(verified.trialDays)}
           available={Boolean(verified.available)}
@@ -170,6 +183,8 @@ export function MembershipActions() {
 function PaidTierCard(props: {
   title: string;
   subtitle: string;
+  badgeLabel: string;
+  badgeClassName: string;
   tier: MembershipCheckoutTier;
   trialDays: number;
   available: boolean;
@@ -182,6 +197,8 @@ function PaidTierCard(props: {
   const {
     title,
     subtitle,
+    badgeLabel,
+    badgeClassName,
     tier,
     trialDays,
     available,
@@ -198,9 +215,14 @@ function PaidTierCard(props: {
       : null;
 
   return (
-    <article className="rounded-md border border-slate-200 bg-white p-3">
+    <article className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-semibold text-slate-900">{title}</p>
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${badgeClassName}`}>
+            {badgeLabel}
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           {isDefault ? (
             <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">Recommended</span>

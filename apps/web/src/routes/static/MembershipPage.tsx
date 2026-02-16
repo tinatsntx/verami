@@ -103,6 +103,16 @@ export function MembershipPage() {
     if (tier === "VERIFIED") return "Verified";
     return "Free Core";
   }, [membership?.tier]);
+  const tierBadgeClassName = useMemo(() => {
+    const tier = membership?.tier;
+    if (tier === "FOUNDING_VERIFIED") {
+      return "bg-violet-50 text-violet-700";
+    }
+    if (tier === "VERIFIED") {
+      return "bg-emerald-50 text-emerald-700";
+    }
+    return "bg-slate-100 text-slate-700";
+  }, [membership?.tier]);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
@@ -137,7 +147,7 @@ export function MembershipPage() {
             >
               {status.title}
             </span>
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
+            <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${tierBadgeClassName}`}>
               {tierLabel}
             </span>
           </div>
