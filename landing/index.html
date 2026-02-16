@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Verami</title>
-  <link rel="icon" type="image/svg+xml" href="verami_logo_mark.svg" />
+  <link rel="icon" type="image/png" href="verami_mark_primary_500.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon_32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="favicon_48.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="verami_app_icon_1024.png" />
@@ -70,13 +70,23 @@
     .brand-link {
       display: inline-flex;
       align-items: center;
+      gap: 0.5rem;
       text-decoration: none;
     }
 
     .brand-logo {
-      width: 180px;
+      width: 42px;
       height: auto;
       display: block;
+    }
+
+    .brand-name {
+      font-family: var(--font-heading);
+      font-size: 2rem;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      font-weight: 700;
     }
 
     .container {
@@ -247,7 +257,8 @@
   <header class="brand-header">
     <div class="container brand-inner">
       <a class="brand-link" href="/" aria-label="Verami home">
-        <img class="brand-logo" src="verami_logo_horizontal.svg" alt="Verami" />
+        <img class="brand-logo" src="verami_mark_primary_500.png" alt="Verami logo mark" />
+        <span class="brand-name">Verami</span>
       </a>
     </div>
   </header>
