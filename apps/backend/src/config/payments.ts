@@ -25,12 +25,29 @@ const resolvePaypalEnvironment = (): PaypalEnvironment => {
   return "sandbox";
 };
 
+const assertPaypalBaseUrlMatchesEnvironment = (baseUrl: string, environment: PaypalEnvironment) => {
+  const normalized = baseUrl.trim().toLowerCase();
+  if (!normalized) {
+    return;
+  }
+  const looksSandbox = normalized.includes("sandbox");
+  const looksLive = normalized.includes("api-m.paypal.com") && !looksSandbox;
+  if (environment === "live" && looksSandbox) {
+    throw new Error("PAYPAL_BASE_URL points to sandbox while PAYPAL_ENV=live.");
+  }
+  if (environment === "sandbox" && looksLive) {
+    throw new Error("PAYPAL_BASE_URL points to live while PAYPAL_ENV=sandbox.");
+  }
+};
+
 const resolvePaypalBaseUrl = (): string => {
+  const environment = resolvePaypalEnvironment();
   const explicit = getOptionalEnv("PAYPAL_BASE_URL");
   if (explicit) {
+    assertPaypalBaseUrlMatchesEnvironment(explicit, environment);
     return explicit;
   }
-  return resolvePaypalEnvironment() === "live"
+  return environment === "live"
     ? "https://api-m.paypal.com"
     : "https://api-m.sandbox.paypal.com";
 };

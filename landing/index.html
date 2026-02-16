@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Verami</title>
+  <link rel="icon" type="image/svg+xml" href="verami_logo_mark.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="favicon_32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="favicon_48.png" />
-  <link rel="apple-touch-icon" href="verami_app_icon_1024.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="verami_app_icon_1024.png" />
   <meta name="theme-color" content="#4f46e5" />
   <meta
     name="description"
@@ -66,20 +67,16 @@
       align-items: center;
     }
 
-    .brand-logo {
-      width: 40px;
-      height: 40px;
-      display: block;
-      object-fit: contain;
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
     }
 
-    .brand-wordmark {
-      margin-left: 0.55rem;
-      font-family: var(--font-heading);
-      font-weight: 600;
-      font-size: 2rem;
-      color: #1f2937;
-      line-height: 1;
+    .brand-logo {
+      width: 180px;
+      height: auto;
+      display: block;
     }
 
     .container {
@@ -249,8 +246,9 @@
   <div class="announcement">Public Beta: Live in Dallas–Fort Worth. Waitlist open nationwide.</div>
   <header class="brand-header">
     <div class="container brand-inner">
-      <img class="brand-logo" src="verami_mark_primary_500.png" alt="Verami logo" />
-      <span class="brand-wordmark">Verami</span>
+      <a class="brand-link" href="/" aria-label="Verami home">
+        <img class="brand-logo" src="verami_logo_horizontal.svg" alt="Verami" />
+      </a>
     </div>
   </header>
 
