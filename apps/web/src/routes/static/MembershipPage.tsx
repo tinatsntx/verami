@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { fetchMembershipStatus, type MembershipStatus } from "../../api/paypal";
 import { MembershipActions } from "../../components/MembershipActions";
 import { useSession } from "../../hooks/useSession";
+import { clearMembershipGateRequired } from "../../lib/postIntakeFlow";
 
 const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: "ok" | "warn" }> = {
   active_trial: {
@@ -34,6 +35,7 @@ const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: 
 };
 
 export function MembershipPage() {
+  const location = useLocation();
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
   const [loading, setLoading] = useState(false);
@@ -52,6 +54,10 @@ export function MembershipPage() {
       membershipSource?: "PAYPAL" | "FOUNDING" | "REFERRAL" | null;
     } | null;
   } | null>(null);
+
+  useEffect(() => {
+    clearMembershipGateRequired();
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -73,6 +79,15 @@ export function MembershipPage() {
     };
     void load();
   }, [userId]);
+
+  const nextPath = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const candidate = params.get("next");
+    if (candidate && candidate.startsWith("/") && !candidate.startsWith("//")) {
+      return candidate;
+    }
+    return "/concierge";
+  }, [location.search]);
 
   const planStatus: MembershipStatus = membership?.planStatus ?? "inactive";
   const status = useMemo(() => statusCopy[planStatus], [planStatus]);
@@ -153,14 +168,12 @@ export function MembershipPage() {
       </div>
       <MembershipActions />
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-        <p className="mb-2">
-          Ready to dive back into the product? The concierge is a tap away.
-        </p>
+        <p className="mb-2">Ready to continue?</p>
         <Link
-          to="/concierge"
+          to={nextPath}
           className="inline-flex rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
         >
-          Return to concierge
+          {nextPath === "/results" ? "Continue to matches" : "Return to concierge"}
         </Link>
       </div>
     </div>

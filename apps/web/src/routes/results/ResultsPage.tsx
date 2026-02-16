@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { sendFeedback, type FeedbackAction } from "../../api/feedback";
 import { HttpError, getJSON } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
+import { getRcfaStatus } from "../../api/rcfa";
 import { MatchCard, type MatchCardProps } from "../../components/MatchCard";
 import { getVerificationLevelStatus, type VerificationLevelStatus } from "../../api/verification";
 import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { Toast } from "../../components/Toast";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { isMembershipGateRequired } from "../../lib/postIntakeFlow";
 import { useStoredEmail } from "../concierge/hooks/useStoredEmail";
 
 type MatchResponse = {
@@ -54,7 +58,18 @@ function useOptionalIntakeWizard() {
   }
 }
 
+function hasCompletedRcfa(latest: unknown): boolean {
+  if (!latest || typeof latest !== "object") return false;
+  const record = latest as Record<string, unknown>;
+  return (
+    typeof record.completedAt === "string" ||
+    typeof record.useStatus === "string" ||
+    typeof record.interpretability === "string"
+  );
+}
+
 export function ResultsPage() {
+  const navigate = useNavigate();
   const wizard = useOptionalIntakeWizard();
   const wizardEmail = wizard?.draft.account.email?.trim();
   const email = (useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined) ?? "").trim();
@@ -67,6 +82,9 @@ export function ResultsPage() {
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
+  const [flowGateStatus, setFlowGateStatus] = useState<"checking" | "ready">(
+    FEATURE_RCFA_ENABLED ? "checking" : "ready",
+  );
 
   const skeletonItems = useMemo(() => Array.from({ length: 3 }, (_, index) => index), []);
   const hasPersonaInsights = useMemo(
@@ -79,6 +97,47 @@ export function ResultsPage() {
       }),
     [items],
   );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (isMembershipGateRequired()) {
+      navigate("/membership?next=%2Fresults", { replace: true });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (!FEATURE_RCFA_ENABLED) {
+      setFlowGateStatus("ready");
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const ensureRcfaComplete = async () => {
+      try {
+        const status = await getRcfaStatus();
+        if (!hasCompletedRcfa(status.latest)) {
+          if (!cancelled) {
+            navigate("/intake/rcfa", { replace: true });
+          }
+          return;
+        }
+      } catch (err) {
+        console.error("rcfa status fetch failed", err);
+      } finally {
+        if (!cancelled) {
+          setFlowGateStatus("ready");
+        }
+      }
+    };
+
+    void ensureRcfaComplete();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
 
   const fetchMatches = useCallback(
     async (cursor?: string, append = false) => {
@@ -128,12 +187,12 @@ export function ResultsPage() {
   );
 
   useEffect(() => {
-    if (!email) return;
+    if (!email || flowGateStatus !== "ready") return;
     fetchMatches();
-  }, [email, fetchMatches]);
+  }, [email, fetchMatches, flowGateStatus]);
 
   useEffect(() => {
-    if (!email) return;
+    if (!email || flowGateStatus !== "ready") return;
     let cancelled = false;
     getVerificationLevelStatus()
       .then((status) => {
@@ -148,7 +207,7 @@ export function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [email]);
+  }, [email, flowGateStatus]);
 
   useEffect(() => {
     let cancelled = false;
@@ -201,6 +260,15 @@ export function ResultsPage() {
     },
     [email],
   );
+
+  if (flowGateStatus === "checking") {
+    return (
+      <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <p className="text-sm text-slate-600">Preparing your next step…</p>
+      </section>
+    );
+  }
 
   if (!email) {
     return (

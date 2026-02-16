@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { startRcfa, submitRcfa, type RcfaClientItem } from "../../api/rcfa";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
+import { markMembershipGateRequired } from "../../lib/postIntakeFlow";
 
 const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
 const CHOICE_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -46,7 +47,7 @@ export function RcfaStep() {
 
   const loadSession = useCallback(async () => {
     if (!FEATURE_RCFA_ENABLED) {
-      navigate("/results");
+      navigate("/membership?next=%2Fresults");
       return;
     }
     setLoading(true);
@@ -75,7 +76,7 @@ export function RcfaStep() {
 
   useEffect(() => {
     if (!FEATURE_RCFA_ENABLED) {
-      navigate("/concierge");
+      navigate("/membership?next=%2Fresults");
       return;
     }
     const run = async () => {
@@ -179,10 +180,13 @@ export function RcfaStep() {
         )}
         <button
           type="button"
-          onClick={() => navigate("/results")}
+          onClick={() => {
+            markMembershipGateRequired();
+            navigate("/membership?next=%2Fresults");
+          }}
           className="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500"
         >
-          Continue to matches
+          Continue to membership
         </button>
       </div>
     );

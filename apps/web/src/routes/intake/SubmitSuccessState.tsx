@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { MembershipActions } from "../../components/MembershipActions";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 
 const formatter =
@@ -22,18 +21,23 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
   const navigate = useNavigate();
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(true);
   const [secondsRemaining, setSecondsRemaining] = useState(AUTO_LAUNCH_SECONDS);
+  const continuePath = FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/membership?next=%2Fresults";
+  const countdownLabel = FEATURE_RCFA_ENABLED
+    ? `Starting RCFA in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`
+    : `Opening membership options in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`;
+  const continueLabel = FEATURE_RCFA_ENABLED ? "Start RCFA Quick check-in" : "Continue to membership options";
 
   useEffect(() => {
     if (!autoLaunchEnabled) return;
     if (secondsRemaining <= 0) {
-      navigate(FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/results");
+      navigate(continuePath);
       return;
     }
     const timer = window.setTimeout(() => {
       setSecondsRemaining((prev) => prev - 1);
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [autoLaunchEnabled, secondsRemaining, navigate]);
+  }, [autoLaunchEnabled, continuePath, secondsRemaining, navigate]);
 
   return (
     <div
@@ -46,23 +50,19 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       </p>
       <p className="text-emerald-900">
         {FEATURE_RCFA_ENABLED
-          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. This is non-diagnostic."
-          : "Next up is your match results to start connecting."}
+          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. This is non-diagnostic. After that, you'll review membership options before matches."
+          : "Next up is membership options, then your match results."}
       </p>
       {autoLaunchEnabled ? (
-        <p className="text-xs text-emerald-700">
-        {FEATURE_RCFA_ENABLED
-          ? `Starting RCFA in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`
-          : `Loading your matches in ${secondsRemaining} second${secondsRemaining === 1 ? "" : "s"}...`}
-        </p>
+        <p className="text-xs text-emerald-700">{countdownLabel}</p>
       ) : (
         <p className="text-xs text-emerald-700">Auto-launch paused. You can continue whenever you're ready.</p>
       )}
       <Link
-        to={FEATURE_RCFA_ENABLED ? "/intake/rcfa" : "/results"}
+        to={continuePath}
         className="inline-flex w-full justify-center rounded-md bg-emerald-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-emerald-50"
       >
-        {FEATURE_RCFA_ENABLED ? "Start RCFA Quick check-in" : "See your matches"}
+        {continueLabel}
       </Link>
       <button
         type="button"
@@ -71,7 +71,6 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       >
         Stay on this page
       </button>
-      <MembershipActions />
     </div>
   );
 }
