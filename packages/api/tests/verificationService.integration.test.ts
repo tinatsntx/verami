@@ -2,31 +2,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createVerificationSession, completeVerificationSession, pruneExpiredVerificationCaptures } from "../src/services/verificationService";
 import { computeMrzChecksum } from "@verami/idv";
 import { featureFlags } from "../src/featureFlags/sdk";
-
-vi.mock("@prisma/client", () => ({
-  VerificationStatus: {
-    pending: "pending",
-    approved: "approved",
-    rejected: "rejected"
-  },
-  Prisma: {
-    DbNull: "DbNull"
-  }
-}));
-
-vi.mock("../src/lib/prisma", () => {
-  const consent = { findFirst: vi.fn(), create: vi.fn() };
-  const verificationSession = {
-    count: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    findUnique: vi.fn(),
-    updateMany: vi.fn(),
-  };
-  const user = { update: vi.fn() };
-  return { prisma: { consent, verificationSession, user } };
-});
-
 import { prisma } from "../src/lib/prisma";
 
 const DOC_NUMBER = "A12345678";

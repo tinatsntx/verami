@@ -43,117 +43,6 @@ const conversations = new Map<string, Conversation>();
 const openingMoves = new Map<string, { id: string; userId: string; promptText: string; idx: number }>();
 const auditLog: { action: string; metadata: any }[] = [];
 
-vi.mock("../src/lib/prisma", () => {
-  const prisma = {
-    match: {
-      create: async ({ data }: any) => {
-        const id = `match_${matches.size + 1}`;
-        const conversationId = `convo_${conversations.size + 1}`;
-        const record: StoredMatch = {
-          id,
-          userAId: data.userAId,
-          userBId: data.userBId,
-          policy: data.policy as MatchPolicy,
-          status: (data.status ?? "pending") as MatchStatus,
-          createdAt: data.createdAt ?? new Date(),
-          expiresAt: data.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000),
-          extendedById: null,
-          startedViaPromptId: null,
-          conversationId
-        };
-        matches.set(id, record);
-        const conversation: Conversation = {
-          id: conversationId,
-          matchId: id,
-          createdAt: new Date(),
-          firstMessageAt: null,
-          state: "awaiting_first_message" as ConversationState
-        };
-        conversations.set(conversationId, conversation);
-        return {
-          ...sanitizeMatch(record),
-          conversation,
-          startedViaPrompt: null
-        };
-      },
-      findUnique: async ({ where }: any) => {
-        const found = matches.get(where.id);
-        if (!found) return null;
-        return hydrateMatch(found);
-      },
-      update: async ({ where, data, include }: any) => {
-        const found = matches.get(where.id);
-        if (!found) throw new Error("match not found");
-        const updated: StoredMatch = {
-          ...found,
-          ...("expiresAt" in data ? { expiresAt: data.expiresAt } : {}),
-          ...("extendedById" in data ? { extendedById: data.extendedById ?? null } : {}),
-          ...("status" in data ? { status: data.status } : {}),
-          ...("startedViaPromptId" in data ? { startedViaPromptId: data.startedViaPromptId ?? null } : {})
-        };
-        matches.set(where.id, updated);
-        if (data.conversation?.update) {
-          const convo = conversations.get(found.conversationId)!;
-          conversations.set(found.conversationId, {
-            ...convo,
-            ...data.conversation.update
-          });
-        }
-        const result = hydrateMatch(updated);
-        if (include?.conversation) {
-          (result as any).conversation = conversations.get(updated.conversationId)!;
-        }
-        if (include?.startedViaPrompt) {
-          (result as any).startedViaPrompt = updated.startedViaPromptId
-            ? openingMoves.get(updated.startedViaPromptId) ?? null
-            : null;
-        }
-        return result;
-      },
-      findMany: async ({ where }: any) => {
-        const arr = Array.from(matches.values()).filter((match) => {
-          const statusOk =
-            !where.status || (Array.isArray(where.status.in) ? where.status.in.includes(match.status) : true);
-          const expiresOk =
-            !where.expiresAt || (where.expiresAt?.lte ? match.expiresAt <= where.expiresAt.lte : true);
-          return statusOk && expiresOk;
-        });
-        return arr.map((match) => ({
-          ...hydrateMatch(match),
-          conversation: conversations.get(match.conversationId)!
-        }));
-      }
-    },
-    conversation: {
-      findUnique: async ({ where }: any) => {
-        const convo = conversations.get(where.id);
-        if (!convo) return null;
-        return {
-          ...convo,
-          match: hydrateMatch(matches.get(convo.matchId)!)
-        };
-      }
-    },
-    openingMove: {
-      findUnique: async ({ where }: any) => {
-        return openingMoves.get(where.id) ?? null;
-      }
-    },
-    auditLog: {
-      findFirst: async ({ where }: any) => {
-        return auditLog.find(
-          (entry) => entry.action === where.action && entry.metadata?.matchId === where.metadata.equals
-        ) ?? null;
-      },
-      create: async ({ data }: any) => {
-        auditLog.push({ action: data.action, metadata: data.metadata });
-        return data;
-      }
-    }
-  };
-  return { prisma };
-});
-
 function hydrateMatch(match: StoredMatch) {
   return {
     ...sanitizeMatch(match),
@@ -172,11 +61,110 @@ function sanitizeMatch(match: StoredMatch) {
 import { createMatch, extendMatch, startConversationViaPrompt } from "../src/services/matchService";
 import { expireDueMatches } from "../src/services/matchService";
 import * as proxyService from "../src/services/proxyService";
+import { prisma } from "../src/lib/prisma";
 
 describe("match flow e2e", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(proxyService, "closeProxySessionsForMatch").mockResolvedValue();
+    vi.spyOn(prisma.match, "create").mockImplementation(async ({ data }: any) => {
+      const id = `match_${matches.size + 1}`;
+      const conversationId = `convo_${conversations.size + 1}`;
+      const record: StoredMatch = {
+        id,
+        userAId: data.userAId,
+        userBId: data.userBId,
+        policy: data.policy as MatchPolicy,
+        status: (data.status ?? "pending") as MatchStatus,
+        createdAt: data.createdAt ?? new Date(),
+        expiresAt: data.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000),
+        extendedById: null,
+        startedViaPromptId: null,
+        conversationId
+      };
+      matches.set(id, record);
+      const conversation: Conversation = {
+        id: conversationId,
+        matchId: id,
+        createdAt: new Date(),
+        firstMessageAt: null,
+        state: "awaiting_first_message" as ConversationState
+      };
+      conversations.set(conversationId, conversation);
+      return {
+        ...sanitizeMatch(record),
+        conversation,
+        startedViaPrompt: null
+      } as any;
+    });
+    vi.spyOn(prisma.match, "findUnique").mockImplementation(async ({ where }: any) => {
+      const found = matches.get(where.id);
+      if (!found) return null;
+      return hydrateMatch(found) as any;
+    });
+    vi.spyOn(prisma.match, "update").mockImplementation(async ({ where, data, include }: any) => {
+      const found = matches.get(where.id);
+      if (!found) throw new Error("match not found");
+      const updated: StoredMatch = {
+        ...found,
+        ...("expiresAt" in data ? { expiresAt: data.expiresAt } : {}),
+        ...("extendedById" in data ? { extendedById: data.extendedById ?? null } : {}),
+        ...("status" in data ? { status: data.status } : {}),
+        ...("startedViaPromptId" in data ? { startedViaPromptId: data.startedViaPromptId ?? null } : {})
+      };
+      matches.set(where.id, updated);
+      if (data.conversation?.update) {
+        const convo = conversations.get(found.conversationId)!;
+        conversations.set(found.conversationId, {
+          ...convo,
+          ...data.conversation.update
+        });
+      }
+      const result = hydrateMatch(updated);
+      if (include?.conversation) {
+        (result as any).conversation = conversations.get(updated.conversationId)!;
+      }
+      if (include?.startedViaPrompt) {
+        (result as any).startedViaPrompt = updated.startedViaPromptId
+          ? openingMoves.get(updated.startedViaPromptId) ?? null
+          : null;
+      }
+      return result as any;
+    });
+    vi.spyOn(prisma.match, "findMany").mockImplementation(async ({ where }: any) => {
+      const arr = Array.from(matches.values()).filter((match) => {
+        const statusOk = !where.status || (Array.isArray(where.status.in) ? where.status.in.includes(match.status) : true);
+        const expiresOk = !where.expiresAt || (where.expiresAt?.lte ? match.expiresAt <= where.expiresAt.lte : true);
+        return statusOk && expiresOk;
+      });
+      return arr.map((match) => ({
+        ...hydrateMatch(match),
+        conversation: conversations.get(match.conversationId)!
+      })) as any;
+    });
+    vi.spyOn(prisma.conversation, "findUnique").mockImplementation(async ({ where }: any) => {
+      const convo = conversations.get(where.id);
+      if (!convo) return null;
+      return {
+        ...convo,
+        match: hydrateMatch(matches.get(convo.matchId)!)
+      } as any;
+    });
+    vi.spyOn(prisma.openingMove, "findUnique").mockImplementation(async ({ where }: any) => {
+      return (openingMoves.get(where.id) ?? null) as any;
+    });
+    vi.spyOn(prisma.auditLog, "findFirst").mockImplementation(async ({ where }: any) => {
+      return (
+        auditLog.find((entry) => entry.action === where.action && entry.metadata?.matchId === where.metadata.equals) ??
+        null
+      ) as any;
+    });
+    vi.spyOn(prisma.auditLog, "create").mockImplementation(async ({ data }: any) => {
+      auditLog.push({ action: data.action, metadata: data.metadata });
+      return data as any;
+    });
+    vi.spyOn(prisma.riskScore, "findUnique").mockResolvedValue({ score: 0 } as any);
+
     matches.clear();
     conversations.clear();
     openingMoves.clear();

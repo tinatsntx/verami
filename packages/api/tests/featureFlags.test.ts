@@ -1,25 +1,17 @@
-import { describe, expect, test, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { FeatureFlagSDK } from "../src/featureFlags/sdk";
-
-const prismaMock = vi.hoisted(() => ({
-  findMany: vi.fn().mockResolvedValue([{ name: "opening_moves_v1", enabled: true }])
-}));
-
-vi.mock("../src/lib/prisma", () => ({
-  prisma: {
-    featureFlag: {
-      findMany: prismaMock.findMany
-    }
-  }
-}));
+import { prisma } from "../src/lib/prisma";
 
 describe("FeatureFlagSDK", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
+    vi.spyOn(prisma.featureFlag, "findMany").mockResolvedValue([
+      { name: "opening_moves_v1", enabled: true } as any
+    ]);
   });
 
   test("returns default flags when DB empty", async () => {
-    prismaMock.findMany.mockResolvedValueOnce([]);
+    vi.spyOn(prisma.featureFlag, "findMany").mockResolvedValueOnce([]);
     const sdk = new FeatureFlagSDK(0);
     const flags = await sdk.getAll();
     expect(flags.opening_moves_v1).toBe(false);

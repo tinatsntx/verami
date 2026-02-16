@@ -11,79 +11,8 @@ import { featureFlags } from "../src/featureFlags/sdk";
 import * as eventBus from "../src/events/eventBus";
 import { env } from "../src/config/env";
 
-vi.mock("@prisma/client", () => ({
-  CallStatus: {
-    pending: "pending",
-    ringing: "ringing",
-    active: "active",
-    completed: "completed",
-    cancelled: "cancelled",
-    failed: "failed"
-  },
-  CallSignalType: {
-    offer: "offer",
-    answer: "answer",
-    candidate: "candidate"
-  },
-  Prisma: {
-    InputJsonValue: Object
-  }
-}));
-
 const matches = new Map<string, { id: string; userAId: string; userBId: string; status: string }>();
 const calls = new Map<string, any>();
-
-vi.mock("../src/lib/prisma", () => {
-  const prisma = {
-    match: {
-      findUnique: async ({ where }: any) => matches.get(where.id) ?? null
-    },
-    callSession: {
-      findFirst: async ({ where }: any) => {
-        for (const call of calls.values()) {
-          if (call.matchId === where.matchId && where.status.in.includes(call.status)) {
-            return call;
-          }
-        }
-        return null;
-      },
-      create: async ({ data }: any) => {
-        const record = {
-          id: `call_${calls.size + 1}`,
-          ...data,
-          status: CallStatus.ringing,
-          startedAt: null,
-          createdAt: new Date()
-        };
-        calls.set(record.id, record);
-        return record;
-      },
-      findUnique: async ({ where }: any) => calls.get(where.id) ?? null,
-      update: async ({ where, data }: any) => {
-        const current = calls.get(where.id);
-        if (!current) throw new Error("Call not found");
-        const updated = { ...current, ...data };
-        calls.set(where.id, updated);
-        return updated;
-      }
-    },
-    callSignal: {
-      create: async ({ data }: any) => data
-    },
-    callFeedback: {
-      upsert: async ({ where, create, update }: any) => {
-        return { id: "feedback_1", where, create, update };
-      }
-    },
-    $transaction: async (cb: any) => {
-      return cb({
-        callSignal: prisma.callSignal,
-        callSession: prisma.callSession
-      });
-    }
-  };
-  return { prisma };
-});
 
 import { prisma } from "../src/lib/prisma";
 
@@ -102,6 +31,52 @@ describe("call service integration", () => {
     matches.clear();
     calls.clear();
     matches.set("match_1", matchRecord as any);
+
+    vi.spyOn(prisma.match, "findUnique").mockImplementation(async ({ where }: any) => {
+      return matches.get(where.id) ?? null;
+    });
+    vi.spyOn(prisma.callSession, "findFirst").mockImplementation(async ({ where }: any) => {
+      for (const call of calls.values()) {
+        if (call.matchId === where.matchId && where.status.in.includes(call.status)) {
+          return call;
+        }
+      }
+      return null;
+    });
+    vi.spyOn(prisma.callSession, "create").mockImplementation(async ({ data }: any) => {
+      const record = {
+        id: `call_${calls.size + 1}`,
+        ...data,
+        status: CallStatus.ringing,
+        startedAt: null,
+        createdAt: new Date()
+      };
+      calls.set(record.id, record);
+      return record as any;
+    });
+    vi.spyOn(prisma.callSession, "findUnique").mockImplementation(async ({ where }: any) => {
+      return calls.get(where.id) ?? null;
+    });
+    vi.spyOn(prisma.callSession, "update").mockImplementation(async ({ where, data }: any) => {
+      const current = calls.get(where.id);
+      if (!current) throw new Error("Call not found");
+      const updated = { ...current, ...data };
+      calls.set(where.id, updated);
+      return updated as any;
+    });
+    vi.spyOn(prisma.callSignal, "create").mockImplementation(async ({ data }: any) => data);
+    vi.spyOn(prisma.callFeedback, "upsert").mockImplementation(async ({ where, create, update }: any) => {
+      return { id: "feedback_1", where, create, update } as any;
+    });
+    vi.spyOn(prisma, "$transaction").mockImplementation(async (input: any) => {
+      if (typeof input === "function") {
+        return input({ callSignal: prisma.callSignal, callSession: prisma.callSession });
+      }
+      if (Array.isArray(input)) {
+        return Promise.all(input);
+      }
+      return input;
+    });
   });
 
   test("creates call session with TURN credentials", async () => {

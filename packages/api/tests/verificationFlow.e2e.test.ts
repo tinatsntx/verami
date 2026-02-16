@@ -3,26 +3,6 @@ import { computeMrzChecksum } from "@verami/idv";
 import { featureFlags } from "../src/featureFlags/sdk";
 import { createVerificationSession, completeVerificationSession } from "../src/services/verificationService";
 
-vi.mock("@prisma/client", () => ({
-  VerificationStatus: {
-    pending: "pending",
-    approved: "approved",
-    rejected: "rejected"
-  }
-}));
-
-vi.mock("../src/lib/prisma", () => {
-  const consent = { findFirst: vi.fn(), create: vi.fn() };
-  const verificationSession = {
-    count: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    findUnique: vi.fn(),
-  };
-  const user = { update: vi.fn() };
-  return { prisma: { consent, verificationSession, user } };
-});
-
 import { prisma } from "../src/lib/prisma";
 
 const DOC_NUMBER = "B98765432";

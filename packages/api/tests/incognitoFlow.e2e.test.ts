@@ -19,12 +19,6 @@ const likes: StoredLike[] = [];
 
 const redisDelMock = vi.fn().mockResolvedValue(1);
 
-vi.mock("../src/lib/redis", () => ({
-  getRedis: () => ({
-    del: redisDelMock
-  })
-}));
-
 function hydrateUser(user: StoredUser) {
   return {
     ...user,
@@ -37,74 +31,6 @@ function hydrateUser(user: StoredUser) {
   };
 }
 
-vi.mock("../src/lib/prisma", () => {
-  const prisma = {
-    user: {
-      findUnique: async ({ where, select }: any) => {
-        const record = users.get(where.id);
-        if (!record) return null;
-        if (select) {
-          const response: Record<string, unknown> = {};
-          if (select.incognito) {
-            response.incognito = record.incognito;
-          }
-          return response;
-        }
-        return hydrateUser(record);
-      },
-      update: async ({ where, data, select }: any) => {
-        const record = users.get(where.id);
-        if (!record) throw new Error("user not found");
-        if (typeof data.incognito === "boolean") {
-          record.incognito = data.incognito;
-        }
-        const hydrated = hydrateUser(record);
-        if (select) {
-          const response: Record<string, unknown> = {};
-          if (select.incognito) {
-            response.incognito = record.incognito;
-          }
-          return response;
-        }
-        return hydrated;
-      },
-      findMany: async ({ take }: any = {}) => {
-        const all = Array.from(users.values()).map(hydrateUser);
-        return typeof take === "number" ? all.slice(0, take) : all;
-      }
-    },
-    userLike: {
-      upsert: async ({ where, update, create }: any) => {
-        const key = where.fromUserId_toUserId;
-        const existing = likes.find(
-          (edge) => edge.fromUserId === key.fromUserId && edge.toUserId === key.toUserId
-        );
-        if (existing) {
-          if (typeof update.curated === "boolean") {
-            existing.curated = update.curated;
-          }
-          return existing;
-        }
-        const record: StoredLike = {
-          fromUserId: create.fromUserId,
-          toUserId: create.toUserId,
-          curated: Boolean(create.curated),
-          createdAt: new Date()
-        };
-        likes.push(record);
-        return record;
-      }
-    },
-    userBlock: {
-      findFirst: async () => null
-    },
-    riskScore: {
-      findUnique: async () => ({ score: 0 })
-    }
-  };
-  return { prisma };
-});
-
 import { featureFlags } from "../src/featureFlags/sdk";
 import {
   getIncognitoStatus,
@@ -112,16 +38,72 @@ import {
   sendLike,
   setIncognito
 } from "../src/services/profileService";
-
-const flagSpy = vi.spyOn(featureFlags, "isEnabled");
+import { prisma } from "../src/lib/prisma";
+import * as redisLib from "../src/lib/redis";
 
 describe("incognito flow e2e", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     users.clear();
     likes.length = 0;
     redisDelMock.mockClear();
-    flagSpy.mockClear();
-    flagSpy.mockResolvedValue(true);
+    vi.spyOn(featureFlags, "isEnabled").mockResolvedValue(true);
+    vi.spyOn(redisLib, "getRedis").mockReturnValue({
+      del: redisDelMock
+    } as any);
+
+    vi.spyOn(prisma.user, "findUnique").mockImplementation(async ({ where, select }: any) => {
+      const record = users.get(where.id);
+      if (!record) return null;
+      if (select) {
+        const response: Record<string, unknown> = {};
+        if (select.incognito) {
+          response.incognito = record.incognito;
+        }
+        return response as any;
+      }
+      return hydrateUser(record) as any;
+    });
+    vi.spyOn(prisma.user, "update").mockImplementation(async ({ where, data, select }: any) => {
+      const record = users.get(where.id);
+      if (!record) throw new Error("user not found");
+      if (typeof data.incognito === "boolean") {
+        record.incognito = data.incognito;
+      }
+      const hydrated = hydrateUser(record);
+      if (select) {
+        const response: Record<string, unknown> = {};
+        if (select.incognito) {
+          response.incognito = record.incognito;
+        }
+        return response as any;
+      }
+      return hydrated as any;
+    });
+    vi.spyOn(prisma.user, "findMany").mockImplementation(async ({ take }: any = {}) => {
+      const all = Array.from(users.values()).map(hydrateUser);
+      return (typeof take === "number" ? all.slice(0, take) : all) as any;
+    });
+    vi.spyOn(prisma.userLike, "upsert").mockImplementation(async ({ where, update, create }: any) => {
+      const key = where.fromUserId_toUserId;
+      const existing = likes.find((edge) => edge.fromUserId === key.fromUserId && edge.toUserId === key.toUserId);
+      if (existing) {
+        if (typeof update.curated === "boolean") {
+          existing.curated = update.curated;
+        }
+        return existing as any;
+      }
+      const record: StoredLike = {
+        fromUserId: create.fromUserId,
+        toUserId: create.toUserId,
+        curated: Boolean(create.curated),
+        createdAt: new Date()
+      };
+      likes.push(record);
+      return record as any;
+    });
+    vi.spyOn(prisma.userBlock, "findFirst").mockResolvedValue(null);
+    vi.spyOn(prisma.riskScore, "findUnique").mockResolvedValue({ score: 0 } as any);
 
     users.set("incognito_user", {
       id: "incognito_user",

@@ -5,36 +5,71 @@ const makeModel = () => ({
   findUnique: vi.fn(),
   findMany: vi.fn(),
   create: vi.fn(),
+  createMany: vi.fn(),
   update: vi.fn(),
+  updateMany: vi.fn(),
   upsert: vi.fn(),
   delete: vi.fn(),
+  deleteMany: vi.fn(),
+  count: vi.fn(),
+  aggregate: vi.fn(),
+  groupBy: vi.fn(),
 });
 
-const mockPrisma = {
-  moderationEvent: makeModel(),
-  proxySession: makeModel(),
-  riskScore: makeModel(),
-  experiment: makeModel(),
-  experimentAssignment: makeModel(),
-  experimentExposure: makeModel(),
-  conversation: makeModel(),
-  call: makeModel(),
-  match: makeModel(),
-  callSession: makeModel(),
-  auditLog: makeModel(),
-  user: makeModel()
+const prismaBase: Record<string, any> = {
+  $connect: vi.fn(),
+  $disconnect: vi.fn(),
+  $queryRaw: vi.fn(),
+  $queryRawUnsafe: vi.fn(),
+  $executeRaw: vi.fn(),
+  $executeRawUnsafe: vi.fn(),
+  $on: vi.fn(),
+  $use: vi.fn(),
 };
 
-vi.mock("@prisma/client", () => {
-  const MatchStatus = { pending: "pending", active: "active", expired: "expired", unmatched: "unmatched" } as const;
-  const CallStatus = { completed: "completed", canceled: "canceled", missed: "missed" } as const;
-  const ExperimentStatus = { draft: "draft", running: "running", paused: "paused", completed: "completed" } as const;
-  const ConversationState = { pending: "pending", active: "active", expired: "expired" } as const;
-  const CallSignalType = { offer: "offer", answer: "answer", candidate: "candidate" } as const;
-  const ProxyStatus = { open: "open", closed: "closed" } as const;
-  const ModerationEventType = { text: "text", report: "report" } as const;
+const modelCache = new Map<string, ReturnType<typeof makeModel>>();
+
+const mockPrisma = new Proxy(prismaBase, {
+  get(target, prop, receiver) {
+    if (prop in target) {
+      return Reflect.get(target, prop, receiver);
+    }
+    if (typeof prop !== "string") {
+      return undefined;
+    }
+    if (!modelCache.has(prop)) {
+      modelCache.set(prop, makeModel());
+    }
+    return modelCache.get(prop);
+  }
+}) as Record<string, any>;
+
+mockPrisma.$transaction = vi.fn(async (input: any) => {
+  if (typeof input === "function") {
+    return input(mockPrisma);
+  }
+  if (Array.isArray(input)) {
+    return Promise.all(input);
+  }
+  return input;
+});
+
+vi.mock("@prisma/client", async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  const MatchStatus = actual?.MatchStatus ?? { pending: "pending", active: "active", expired: "expired", unmatched: "unmatched" } as const;
+  const CallStatus = actual?.CallStatus ?? { completed: "completed", canceled: "canceled", missed: "missed" } as const;
+  const ExperimentStatus = actual?.ExperimentStatus ?? { draft: "draft", running: "running", paused: "paused", completed: "completed" } as const;
+  const ConversationState = actual?.ConversationState ?? { pending: "pending", active: "active", expired: "expired" } as const;
+  const CallSignalType = actual?.CallSignalType ?? { offer: "offer", answer: "answer", candidate: "candidate" } as const;
+  const ProxyStatus = actual?.ProxyStatus ?? { open: "open", closed: "closed" } as const;
+  const ModerationEventType = actual?.ModerationEventType ?? { text: "text", report: "report" } as const;
   return {
-    Prisma: {},
+    ...(actual ?? {}),
+    Prisma: {
+      ...(actual?.Prisma ?? {}),
+      InputJsonValue: Object,
+      DbNull: "DbNull"
+    },
     MatchStatus,
     CallStatus,
     ExperimentStatus,

@@ -3,31 +3,27 @@ import { authMiddleware } from "../src/middleware/auth";
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../src/config/env";
-
-const ensureSessionActiveMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
-vi.mock("../src/services/sessionRegistry", () => ({
-  ensureSessionActive: ensureSessionActiveMock
-}));
+import * as sessionRegistry from "../src/services/sessionRegistry";
 
 const next = () => undefined;
 
 describe("authMiddleware", () => {
   beforeEach(() => {
-    ensureSessionActiveMock.mockReset();
-    ensureSessionActiveMock.mockResolvedValue(undefined);
+    vi.restoreAllMocks();
+    vi.spyOn(sessionRegistry, "ensureSessionActive").mockResolvedValue(undefined);
   });
 
   test("rejects missing header", () => {
-    const req = { headers: {} } as unknown as Request;
+    const req = { headers: {}, ip: "127.0.0.1" } as unknown as Request;
     const res = mockResponse();
     authMiddleware(req, res, next);
     expect(res.statusCode).toBe(401);
   });
 
   test("accepts valid token", async () => {
-    ensureSessionActiveMock.mockResolvedValueOnce(undefined);
+    vi.spyOn(sessionRegistry, "ensureSessionActive").mockResolvedValueOnce(undefined);
     const token = jwt.sign({ sub: "user-1" }, env.JWT_SECRETS[0] ?? "changeme");
-    const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
+    const req = { headers: { authorization: `Bearer ${token}` }, ip: "127.0.0.2" } as unknown as Request;
     const res = mockResponse();
     const nextSpy = { called: false };
     await new Promise<void>((resolve) => {
@@ -40,9 +36,9 @@ describe("authMiddleware", () => {
   });
 
   test("rejects revoked session", async () => {
-    ensureSessionActiveMock.mockRejectedValueOnce(new Error("SESSION_REVOKED"));
+    vi.spyOn(sessionRegistry, "ensureSessionActive").mockRejectedValueOnce(new Error("SESSION_REVOKED"));
     const token = jwt.sign({ sub: "user-2" }, env.JWT_SECRETS[0] ?? "changeme");
-    const req = { headers: { authorization: `Bearer ${token}` } } as unknown as Request;
+    const req = { headers: { authorization: `Bearer ${token}` }, ip: "127.0.0.3" } as unknown as Request;
     const res = mockResponse();
     authMiddleware(req, res, () => undefined);
     await new Promise((resolve) => setTimeout(resolve, 0));
