@@ -6,6 +6,14 @@ export default defineConfig({
     globals: true,
     environment: "node",
     fileParallelism: false,
+    maxWorkers: 1,
+    minWorkers: 1,
+    pool: "forks",
+    poolOptions: {
+      forks: {
+        singleFork: true
+      }
+    },
     setupFiles: [path.resolve(__dirname, "tests/setup.ts")],
     coverage: {
       reporter: ["text", "lcov"]
