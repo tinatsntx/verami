@@ -332,6 +332,16 @@ router.post("/subscriptions", async (req, res) => {
       return res.status(400).json({ ok: false, error: "invalid_request_body" });
     }
 
+    const requestedUserId =
+      typeof parseBody.data.userId === "string" ? parseBody.data.userId.trim() : "";
+    if (requestedUserId.length > 0 && requestedUserId !== userId) {
+      return res.status(403).json({
+        ok: false,
+        error: "user_id_mismatch",
+        message: "Authenticated user does not match requested userId.",
+      });
+    }
+
     const requestedTier = parseBody.data.tier;
     const selection = await resolveCheckoutPlan(requestedTier);
 
@@ -484,6 +494,17 @@ router.get("/subscriptions/user/:userId", async (req, res) => {
   const authUserId = req.user?.id;
   if (!authUserId) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  const requestedUserId = typeof req.params.userId === "string" ? req.params.userId.trim() : "";
+  if (!requestedUserId) {
+    return res.status(400).json({ ok: false, error: "missing_user_id" });
+  }
+  if (requestedUserId !== authUserId) {
+    return res.status(403).json({
+      ok: false,
+      error: "user_id_mismatch",
+      message: "Authenticated user does not match requested userId.",
+    });
   }
   try {
     const user = await prisma.user.findUnique({ where: { id: authUserId } });
