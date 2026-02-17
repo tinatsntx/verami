@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CallSignalType, CallStatus } from "@prisma/client";
+import { CallSignalType } from "@prisma/client";
 import {
   __setCallServicePrismaClientForTests,
   createCallSession,
@@ -86,7 +86,7 @@ describe("call flow e2e", () => {
       const record = {
         id: `call_${calls.size + 1}`,
         ...data,
-        status: CallStatus.ringing,
+        status: "ringing",
         participants: [],
         turnUsername: data.turnUsername ?? "user",
         turnPassword: data.turnPassword ?? "pass"
@@ -157,7 +157,7 @@ describe("call flow e2e", () => {
     });
 
     const ended = await endCallSession({ callId: session.callId, userId: "user_a", reason: "completed" });
-    expect(ended.status).toBe(CallStatus.completed);
+    expect(ended.status).toBe("completed");
 
     await recordFeedback({ callId: session.callId, userId: "user_a", rating: 5, notes: "Great" });
     expect(feedback).toHaveLength(1);

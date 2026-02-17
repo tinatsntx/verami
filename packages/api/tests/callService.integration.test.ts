@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CallSignalType, CallStatus } from "@prisma/client";
+import { CallSignalType } from "@prisma/client";
 import {
   __setCallServicePrismaClientForTests,
   createCallSession,
@@ -73,7 +73,7 @@ describe("call service integration", () => {
       const record = {
         id: `call_${calls.size + 1}`,
         ...data,
-        status: CallStatus.ringing,
+        status: "ringing",
         startedAt: null,
         createdAt: new Date()
       };
@@ -131,7 +131,7 @@ describe("call service integration", () => {
       payload: { sdp: "test", type: "answer" }
     });
     const call = calls.get(session.callId);
-    expect(call?.status).toBe(CallStatus.active);
+    expect(call?.status).toBe("active");
   });
 
   test("ends calls and captures feedback", async () => {
@@ -139,10 +139,10 @@ describe("call service integration", () => {
     // simulate active call
     await prismaMock.callSession.update({
       where: { id: session.callId },
-      data: { status: CallStatus.active, startedAt: new Date(Date.now() - 5000), createdAt: new Date(Date.now() - 6000) }
+      data: { status: "active", startedAt: new Date(Date.now() - 5000), createdAt: new Date(Date.now() - 6000) }
     });
     const result = await endCallSession({ callId: session.callId, userId: "user_a", reason: "completed" });
-    expect(result.status).toBe(CallStatus.completed);
+    expect(result.status).toBe("completed");
 
     await recordFeedback({ callId: session.callId, userId: "user_a", rating: 5, notes: "Great call" });
     // no throw implies success

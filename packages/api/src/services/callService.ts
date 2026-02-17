@@ -27,11 +27,26 @@ export type IceServer = {
 };
 
 const TURN_TTL = env.TURN_CREDENTIAL_TTL;
-const TERMINAL_STATUSES: CallStatus[] = [CallStatus.completed, CallStatus.cancelled, CallStatus.failed];
 type CallServicePrismaClient = Pick<typeof prisma, "match" | "callSession" | "callSignal" | "callFeedback" | "$transaction">;
 
 const defaultPrismaClient: CallServicePrismaClient = prisma;
 let prismaClient: CallServicePrismaClient = defaultPrismaClient;
+
+function resolveCallStatus(statusKey: string, fallback: string): CallStatus {
+  const value = (CallStatus as unknown as Record<string, string | undefined>)[statusKey];
+  return (value ?? fallback) as CallStatus;
+}
+
+const CALL_STATUS = {
+  pending: resolveCallStatus("pending", "pending"),
+  ringing: resolveCallStatus("ringing", "ringing"),
+  active: resolveCallStatus("active", "active"),
+  completed: resolveCallStatus("completed", "completed"),
+  cancelled: resolveCallStatus("cancelled", "cancelled"),
+  failed: resolveCallStatus("failed", "failed")
+} as const;
+
+const TERMINAL_STATUSES: CallStatus[] = [CALL_STATUS.completed, CALL_STATUS.cancelled, CALL_STATUS.failed];
 
 export function __setCallServicePrismaClientForTests(client?: CallServicePrismaClient): void {
   prismaClient = client ?? defaultPrismaClient;
@@ -117,7 +132,7 @@ export async function createCallSession(args: {
   const existing = await prismaClient.callSession.findFirst({
     where: {
       matchId: args.matchId,
-      status: { in: [CallStatus.pending, CallStatus.ringing, CallStatus.active] }
+      status: { in: [CALL_STATUS.pending, CALL_STATUS.ringing, CALL_STATUS.active] }
     },
     select: { id: true }
   });
@@ -133,7 +148,7 @@ export async function createCallSession(args: {
       matchId: args.matchId,
       initiatorId: args.userId,
       receiverId: peerId,
-      status: CallStatus.ringing,
+      status: CALL_STATUS.ringing,
       signalingKey,
       turnUsername: turnCredentials.username,
       turnPassword: turnCredentials.password,
@@ -185,7 +200,11 @@ export async function issueCallToken(
   if (!call) {
     throw new Error("Call not found");
   }
-  if (call.status === CallStatus.failed || call.status === CallStatus.completed || call.status === CallStatus.cancelled) {
+  if (
+    call.status === CALL_STATUS.failed ||
+    call.status === CALL_STATUS.completed ||
+    call.status === CALL_STATUS.cancelled
+  ) {
     throw new Error("Call no longer active");
   }
   let role: Role;
@@ -196,7 +215,7 @@ export async function issueCallToken(
   } else {
     throw new Error("Forbidden");
   }
-  if (role === "receiver" && call.status === CallStatus.ringing) {
+  if (role === "receiver" && call.status === CALL_STATUS.ringing) {
     callStartCounter.add(1, { role: "receiver" });
   }
 
@@ -239,7 +258,7 @@ export async function recordSignal(args: {
     if (args.type === CallSignalType.answer) {
       await tx.callSession.update({
         where: { id: args.callId },
-        data: { status: CallStatus.active, startedAt: new Date() }
+        data: { status: CALL_STATUS.active, startedAt: new Date() }
       });
     }
 
@@ -286,7 +305,7 @@ export async function endCallSession(args: {
     durationSeconds = env.MAX_CALL_DURATION_SECONDS;
   }
   const finalStatus =
-    args.reason && args.reason.toLowerCase() === "completed" ? CallStatus.completed : CallStatus.cancelled;
+    args.reason && args.reason.toLowerCase() === "completed" ? CALL_STATUS.completed : CALL_STATUS.cancelled;
 
   await prismaClient.callSession.update({
     where: { id: args.callId },
