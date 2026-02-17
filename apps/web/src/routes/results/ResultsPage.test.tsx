@@ -30,15 +30,11 @@ vi.mock("../concierge/hooks/useStoredEmail", () => ({
   useStoredEmail: () => "viewer@example.com",
 }));
 
-vi.mock("../../api/verification", () => ({
-  getVerificationLevelStatus: vi.fn().mockResolvedValue(null),
-}));
-
 describe("ResultsPage RCFA gate", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     navigateMock.mockReset();
-    vi.mocked(verificationApi.getVerificationLevelStatus).mockResolvedValue(null);
+    vi.spyOn(verificationApi, "getVerificationLevelStatus").mockResolvedValue(null);
     sessionStorage.clear();
   });
 
