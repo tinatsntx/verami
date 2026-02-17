@@ -106,27 +106,9 @@ export function MembershipActions() {
         <p className="text-sm text-slate-600">
           Free Core stays open. Verified plans unlock priority surfacing, higher match cadence, and concierge priority.
         </p>
+        <p className="text-xs text-slate-500">Most members upgrade for faster introductions and priority handling.</p>
         <p className="text-xs text-slate-500">Date Stakes remains an optional trust feature, not a required fee.</p>
       </div>
-
-      <article className="rounded-md border border-slate-200 bg-slate-50 p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold text-slate-900">Free Core</p>
-            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-              Free
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">$0</span>
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700">Basic</span>
-          </div>
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Complete onboarding, receive matches, and message after mutual match.
-        </p>
-        <p className="mt-1 text-xs text-slate-500">Standard visibility and match cadence.</p>
-      </article>
 
       {plansLoading ? <p className="text-sm text-slate-500">Loading paid plan options…</p> : null}
       {plansError ? (
@@ -164,6 +146,25 @@ export function MembershipActions() {
           onCheckout={handleStart}
         />
       ) : null}
+
+      <article className="rounded-md border border-dashed border-slate-300 bg-slate-100/80 p-3 opacity-90">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-slate-700">Free Core</p>
+            <span className="rounded-full bg-slate-300 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+              Free
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-slate-300 px-2 py-0.5 text-xs font-semibold text-slate-700">$0</span>
+            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Starter</span>
+          </div>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Complete onboarding, receive matches, and message after mutual match.
+        </p>
+        <p className="mt-1 text-xs text-slate-500">Lower priority lane with standard match cadence.</p>
+      </article>
 
       {error ? (
         <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>
@@ -215,7 +216,11 @@ function PaidTierCard(props: {
       : null;
 
   return (
-    <article className="rounded-md border border-slate-200 bg-white p-3 shadow-sm">
+    <article
+      className={`rounded-md border bg-white p-3 shadow-sm ${
+        isDefault ? "border-brand-300 ring-2 ring-brand-100" : "border-slate-200"
+      }`}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <p className="text-sm font-semibold text-slate-900">{title}</p>

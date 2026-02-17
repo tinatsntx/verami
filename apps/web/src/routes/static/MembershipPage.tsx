@@ -111,7 +111,7 @@ export function MembershipPage() {
     if (tier === "VERIFIED") {
       return "bg-emerald-50 text-emerald-700";
     }
-    return "bg-slate-100 text-slate-700";
+    return "bg-slate-200 text-slate-700 ring-1 ring-slate-300";
   }, [membership?.tier]);
 
   return (
