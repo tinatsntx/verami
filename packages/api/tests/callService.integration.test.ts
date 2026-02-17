@@ -81,36 +81,39 @@ describe("call service integration", () => {
 
   test("creates call session with TURN credentials", async () => {
     const result = await createCallSession({ userId: "user_a", matchId: matchRecord.id });
-    expect(result.callId).toBe("call_1");
+    expect(result.callId).toBeDefined();
     expect(result.peerUserId).toBe("user_b");
     expect(result.signalingUrl).toBe(env.RTC_SIGNALING_URL);
     expect(result.iceServers.length).toBeGreaterThan(0);
   });
 
   test("issues participant tokens and records answer signal", async () => {
-    await createCallSession({ userId: "user_a", matchId: matchRecord.id });
+    const session = await createCallSession({ userId: "user_a", matchId: matchRecord.id });
 
-    const token = await issueCallToken("call_1", "user_b");
+    const token = await issueCallToken(session.callId, "user_b");
     expect(token.token).toMatch(/\./);
 
     await recordSignal({
-      callId: "call_1",
+      callId: session.callId,
       senderId: "user_b",
       type: CallSignalType.answer,
       payload: { sdp: "test", type: "answer" }
     });
-    const call = await prisma.callSession.findUnique({ where: { id: "call_1" } });
+    const call = await prisma.callSession.findUnique({ where: { id: session.callId } });
     expect(call?.status).toBe(CallStatus.active);
   });
 
   test("ends calls and captures feedback", async () => {
     const session = await createCallSession({ userId: "user_a", matchId: matchRecord.id });
     // simulate active call
-    await prisma.callSession.update({ where: { id: session.callId }, data: { status: CallStatus.active, startedAt: new Date(Date.now() - 5000), createdAt: new Date(Date.now() - 6000) } });
-    const result = await endCallSession({ callId: "call_1", userId: "user_a", reason: "completed" });
+    await prisma.callSession.update({
+      where: { id: session.callId },
+      data: { status: CallStatus.active, startedAt: new Date(Date.now() - 5000), createdAt: new Date(Date.now() - 6000) }
+    });
+    const result = await endCallSession({ callId: session.callId, userId: "user_a", reason: "completed" });
     expect(result.status).toBe(CallStatus.completed);
 
-    await recordFeedback({ callId: "call_1", userId: "user_a", rating: 5, notes: "Great call" });
+    await recordFeedback({ callId: session.callId, userId: "user_a", rating: 5, notes: "Great call" });
     // no throw implies success
   });
 });

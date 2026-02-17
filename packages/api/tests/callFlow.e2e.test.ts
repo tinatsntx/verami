@@ -21,6 +21,7 @@ vi.mock("../src/services/moderationService", () => ({
 import { createCallSession, recordSignal, endCallSession, recordFeedback } from "../src/services/callService";
 import { createReport } from "../src/services/reportService";
 import { featureFlags } from "../src/featureFlags/sdk";
+import * as eventBus from "../src/events/eventBus";
 import { prisma } from "../src/lib/prisma";
 
 describe("call flow e2e", () => {
@@ -33,6 +34,7 @@ describe("call flow e2e", () => {
     reports.length = 0;
     matches.set("match_1", { id: "match_1", userAId: "user_a", userBId: "user_b" });
     vi.spyOn(featureFlags, "isEnabled").mockResolvedValue(true);
+    vi.spyOn(eventBus, "publishEvent").mockImplementation(() => {});
 
     vi.spyOn(prisma.match, "findUnique").mockImplementation(async ({ where }: any) => {
       return matches.get(where.id) ?? null;
