@@ -1,11 +1,43 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CallSignalType, CallStatus } from "@prisma/client";
+import {
+  __setCallServicePrismaClientForTests,
+  createCallSession,
+  endCallSession,
+  recordFeedback,
+  recordSignal
+} from "../src/services/callService";
+import { __setReportServicePrismaClientForTests, createReport } from "../src/services/reportService";
+import { featureFlags } from "../src/featureFlags/sdk";
+import * as eventBus from "../src/events/eventBus";
 
 const matches = new Map<string, { id: string; userAId: string; userBId: string }>();
 const calls = new Map<string, any>();
 const signals: any[] = [];
 const feedback: any[] = [];
 const reports: any[] = [];
+
+const prismaMock = {
+  match: {
+    findUnique: vi.fn()
+  },
+  callSession: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    findUnique: vi.fn(),
+    update: vi.fn()
+  },
+  callSignal: {
+    create: vi.fn()
+  },
+  callFeedback: {
+    upsert: vi.fn()
+  },
+  report: {
+    create: vi.fn()
+  },
+  $transaction: vi.fn()
+};
 
 vi.mock("../src/services/moderationService", () => ({
   processModerationEvent: vi.fn().mockResolvedValue({
@@ -18,15 +50,18 @@ vi.mock("../src/services/moderationService", () => ({
   })
 }));
 
-import { createCallSession, recordSignal, endCallSession, recordFeedback } from "../src/services/callService";
-import { createReport } from "../src/services/reportService";
-import { featureFlags } from "../src/featureFlags/sdk";
-import * as eventBus from "../src/events/eventBus";
-import { prisma } from "../src/lib/prisma";
-
 describe("call flow e2e", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    prismaMock.match.findUnique.mockReset();
+    prismaMock.callSession.findFirst.mockReset();
+    prismaMock.callSession.create.mockReset();
+    prismaMock.callSession.findUnique.mockReset();
+    prismaMock.callSession.update.mockReset();
+    prismaMock.callSignal.create.mockReset();
+    prismaMock.callFeedback.upsert.mockReset();
+    prismaMock.report.create.mockReset();
+    prismaMock.$transaction.mockReset();
     matches.clear();
     calls.clear();
     signals.length = 0;
@@ -36,10 +71,10 @@ describe("call flow e2e", () => {
     vi.spyOn(featureFlags, "isEnabled").mockResolvedValue(true);
     vi.spyOn(eventBus, "publishEvent").mockImplementation(() => {});
 
-    vi.spyOn(prisma.match, "findUnique").mockImplementation(async ({ where }: any) => {
+    prismaMock.match.findUnique.mockImplementation(async ({ where }: any) => {
       return matches.get(where.id) ?? null;
     });
-    vi.spyOn(prisma.callSession, "findFirst").mockImplementation(async ({ where }: any) => {
+    prismaMock.callSession.findFirst.mockImplementation(async ({ where }: any) => {
       for (const call of calls.values()) {
         if (call.matchId === where.matchId && where.status.in.includes(call.status)) {
           return call;
@@ -47,7 +82,7 @@ describe("call flow e2e", () => {
       }
       return null;
     });
-    vi.spyOn(prisma.callSession, "create").mockImplementation(async ({ data }: any) => {
+    prismaMock.callSession.create.mockImplementation(async ({ data }: any) => {
       const record = {
         id: `call_${calls.size + 1}`,
         ...data,
@@ -59,21 +94,21 @@ describe("call flow e2e", () => {
       calls.set(record.id, record);
       return record as any;
     });
-    vi.spyOn(prisma.callSession, "findUnique").mockImplementation(async ({ where }: any) => {
+    prismaMock.callSession.findUnique.mockImplementation(async ({ where }: any) => {
       return calls.get(where.id) ?? null;
     });
-    vi.spyOn(prisma.callSession, "update").mockImplementation(async ({ where, data }: any) => {
+    prismaMock.callSession.update.mockImplementation(async ({ where, data }: any) => {
       const current = calls.get(where.id);
       if (!current) throw new Error("Call not found");
       const updated = { ...current, ...data };
       calls.set(where.id, updated);
       return updated as any;
     });
-    vi.spyOn(prisma.callSignal, "create").mockImplementation(async ({ data }: any) => {
+    prismaMock.callSignal.create.mockImplementation(async ({ data }: any) => {
       signals.push(data);
       return data;
     });
-    vi.spyOn(prisma.callFeedback, "upsert").mockImplementation(async ({ where, create, update }: any) => {
+    prismaMock.callFeedback.upsert.mockImplementation(async ({ where, create, update }: any) => {
       const existing = feedback.find((entry) => entry.callId === where.callId && entry.userId === where.userId);
       if (existing) {
         Object.assign(existing, update);
@@ -82,19 +117,26 @@ describe("call flow e2e", () => {
       feedback.push(create);
       return create as any;
     });
-    vi.spyOn(prisma.report, "create").mockImplementation(async ({ data }: any) => {
+    prismaMock.report.create.mockImplementation(async ({ data }: any) => {
       reports.push({ id: `report_${reports.length + 1}`, ...data });
       return reports[reports.length - 1] as any;
     });
-    vi.spyOn(prisma, "$transaction").mockImplementation(async (input: any) => {
+    prismaMock.$transaction.mockImplementation(async (input: any) => {
       if (typeof input === "function") {
-        return input({ callSignal: prisma.callSignal, callSession: prisma.callSession });
+        return input({ callSignal: prismaMock.callSignal, callSession: prismaMock.callSession });
       }
       if (Array.isArray(input)) {
         return Promise.all(input);
       }
       return input;
     });
+    __setCallServicePrismaClientForTests(prismaMock as any);
+    __setReportServicePrismaClientForTests(prismaMock as any);
+  });
+
+  afterEach(() => {
+    __setCallServicePrismaClientForTests();
+    __setReportServicePrismaClientForTests();
   });
 
   test("start -> signal -> end -> feedback -> report", async () => {

@@ -3,6 +3,15 @@ import { publishEvent } from "../events/eventBus";
 import { recordSafetyKpi } from "../analytics/dashboards";
 import { processModerationEvent } from "./moderationService";
 
+type ReportServicePrismaClient = Pick<typeof prisma, "callSession" | "report">;
+
+const defaultPrismaClient: ReportServicePrismaClient = prisma;
+let prismaClient: ReportServicePrismaClient = defaultPrismaClient;
+
+export function __setReportServicePrismaClientForTests(client?: ReportServicePrismaClient): void {
+  prismaClient = client ?? defaultPrismaClient;
+}
+
 export async function createReport(args: {
   reporterId: string;
   subjectUserId?: string;
@@ -16,7 +25,7 @@ export async function createReport(args: {
 
   if (args.callId) {
     // Ensure reporter participated in the call
-    const call = await prisma.callSession.findUnique({
+    const call = await prismaClient.callSession.findUnique({
       where: { id: args.callId },
       select: {
         id: true,
@@ -30,7 +39,7 @@ export async function createReport(args: {
     }
   }
 
-  const record = await prisma.report.create({
+  const record = await prismaClient.report.create({
     data: {
       reporterId: args.reporterId,
       subjectUserId: args.subjectUserId,

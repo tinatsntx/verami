@@ -28,6 +28,14 @@ export type IceServer = {
 
 const TURN_TTL = env.TURN_CREDENTIAL_TTL;
 const TERMINAL_STATUSES: CallStatus[] = [CallStatus.completed, CallStatus.cancelled, CallStatus.failed];
+type CallServicePrismaClient = Pick<typeof prisma, "match" | "callSession" | "callSignal" | "callFeedback" | "$transaction">;
+
+const defaultPrismaClient: CallServicePrismaClient = prisma;
+let prismaClient: CallServicePrismaClient = defaultPrismaClient;
+
+export function __setCallServicePrismaClientForTests(client?: CallServicePrismaClient): void {
+  prismaClient = client ?? defaultPrismaClient;
+}
 
 function ensureFlagEnabled(enabled: boolean) {
   if (!enabled) {
@@ -76,7 +84,7 @@ function signRtcToken(callId: string, userId: string, role: Role, ttlSeconds = T
 }
 
 async function assertMatchParticipant(matchId: string, userId: string) {
-  const match = await prisma.match.findUnique({
+  const match = await prismaClient.match.findUnique({
     where: { id: matchId },
     select: {
       id: true,
@@ -106,7 +114,7 @@ export async function createCallSession(args: {
   const match = await assertMatchParticipant(args.matchId, args.userId);
   const peerId = resolvePeer(match, args.userId);
 
-  const existing = await prisma.callSession.findFirst({
+  const existing = await prismaClient.callSession.findFirst({
     where: {
       matchId: args.matchId,
       status: { in: [CallStatus.pending, CallStatus.ringing, CallStatus.active] }
@@ -120,7 +128,7 @@ export async function createCallSession(args: {
   const signalingKey = crypto.randomUUID();
   const turnCredentials = generateTurnCredentials(args.userId);
 
-  const call = await prisma.callSession.create({
+  const call = await prismaClient.callSession.create({
     data: {
       matchId: args.matchId,
       initiatorId: args.userId,
@@ -163,7 +171,7 @@ export async function issueCallToken(
   userId: string
 ): Promise<{ token: string; iceServers: IceServer[]; signalingUrl: string }> {
   ensureFlagEnabled(await featureFlags.isEnabled("webrtc_calls_v1"));
-  const call = await prisma.callSession.findUnique({
+  const call = await prismaClient.callSession.findUnique({
     where: { id: callId },
     select: {
       id: true,
@@ -206,7 +214,7 @@ export async function recordSignal(args: {
   payload: unknown;
 }): Promise<void> {
   ensureFlagEnabled(await featureFlags.isEnabled("webrtc_calls_v1"));
-  const call = await prisma.callSession.findUnique({
+  const call = await prismaClient.callSession.findUnique({
     where: { id: args.callId },
     select: {
       id: true,
@@ -218,7 +226,7 @@ export async function recordSignal(args: {
     throw new Error("Call is already closed");
   }
 
-  await prisma.$transaction(async (tx) => {
+  await prismaClient.$transaction(async (tx) => {
     await tx.callSignal.create({
       data: {
         callId: args.callId,
@@ -252,7 +260,7 @@ export async function endCallSession(args: {
   reason?: string;
 }): Promise<{ status: CallStatus; durationSeconds?: number }> {
   ensureFlagEnabled(await featureFlags.isEnabled("webrtc_calls_v1"));
-  const call = await prisma.callSession.findUnique({
+  const call = await prismaClient.callSession.findUnique({
     where: { id: args.callId },
     select: {
       id: true,
@@ -280,7 +288,7 @@ export async function endCallSession(args: {
   const finalStatus =
     args.reason && args.reason.toLowerCase() === "completed" ? CallStatus.completed : CallStatus.cancelled;
 
-  await prisma.callSession.update({
+  await prismaClient.callSession.update({
     where: { id: args.callId },
     data: {
       status: finalStatus,
@@ -313,7 +321,7 @@ export async function recordFeedback(args: {
   if (args.rating < 1 || args.rating > 5) {
     throw new Error("Rating must be between 1 and 5");
   }
-  const call = await prisma.callSession.findUnique({
+  const call = await prismaClient.callSession.findUnique({
     where: { id: args.callId },
     select: {
       id: true,
@@ -325,7 +333,7 @@ export async function recordFeedback(args: {
   if (call.initiatorId !== args.userId && call.receiverId !== args.userId) {
     throw new Error("Forbidden");
   }
-  await prisma.callFeedback.upsert({
+  await prismaClient.callFeedback.upsert({
     where: {
       callId_userId: {
         callId: args.callId,
