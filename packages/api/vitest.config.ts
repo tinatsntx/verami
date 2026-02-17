@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    fileParallelism: false,
     setupFiles: [path.resolve(__dirname, "tests/setup.ts")],
     coverage: {
       reporter: ["text", "lcov"]
