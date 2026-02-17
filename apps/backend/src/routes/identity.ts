@@ -13,6 +13,12 @@ import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
+import {
+  evaluateSelfieAgeGate,
+  getSelfieAgeGateState,
+  recordSelfieAgeGateResult,
+  selfieAgeGateEnabled,
+} from "../services/selfieAgeGate";
 
 const router = Router();
 const publicRouter = Router();
@@ -410,6 +416,12 @@ publicRouter.post(
     }
     console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
 
+    let ageGate = await getSelfieAgeGateState(session.userId);
+    if (selfieAgeGateEnabled()) {
+      const ageGateResult = await evaluateSelfieAgeGate({ image: file.buffer });
+      ageGate = await recordSelfieAgeGateResult(session.userId, ageGateResult);
+    }
+
     if (SELFIE_AUTO_REVIEW_ENABLED) {
       enqueueSelfieAutoReview({
         userId: session.userId,
@@ -418,7 +430,7 @@ publicRouter.post(
       });
     }
 
-    res.json({ ok: true, status: "pending" });
+    res.json({ ok: true, status: "pending", ageGate });
   }),
 );
 
@@ -503,12 +515,14 @@ router.get("/status", asyncHandler(async (req, res) => {
       }
     }
   }
+  const ageGate = await getSelfieAgeGateState(userId);
   res.json({
     ok: true,
     phoneVerified: user.phoneVerified ?? false,
     phoneVerifiedAt: user.phoneVerifiedAt ?? null,
     selfieStatus,
     selfieReviewReason,
+    ageGate,
   });
 }));
 

@@ -29,6 +29,7 @@ export type IntakeQuestionId =
   | "account.otpConsent"
   | "basics.displayName"
   | "basics.birthdate"
+  | "basics.heightCm"
   | "basics.pronouns"
   | "basics.relationshipIntent"
   | "basics.genderIdentities"
@@ -45,6 +46,10 @@ export type IntakeQuestionId =
   | "preferences.ageMax"
   | "preferences.values"
   | "preferences.interests"
+  | "preferences.politicsConsent"
+  | "preferences.politicalLeaning"
+  | "preferences.politicalImportance"
+  | "preferences.politicalOpenness"
   | "dealbreakers.mustNot"
   | "dealbreakers.lifestyle.smoking"
   | "dealbreakers.lifestyle.drinking"
@@ -96,10 +101,20 @@ export const intakeQuestions: IntakeQuestion[] = [
   {
     id: "basics.birthdate",
     type: "free_text",
-    title: "What’s your birthdate? (YYYY-MM-DD)",
-    required: false,
+    title: "Date of birth (MM / DD / YYYY)",
+    description: "Verami is 18+ only. We show your age, not your birthday.",
+    required: true,
     groupKey: "basics",
     order: 21
+  },
+  {
+    id: "basics.heightCm",
+    type: "number",
+    title: "Height in cm (optional)",
+    description: "Self-reported. Used for matching.",
+    required: false,
+    groupKey: "basics",
+    order: 21.5
   },
   {
     id: "basics.pronouns",
@@ -243,6 +258,58 @@ export const intakeQuestions: IntakeQuestion[] = [
     order: 43
   },
   {
+    id: "preferences.politicsConsent",
+    type: "boolean",
+    title: "Would you like to answer optional values questions (politics)?",
+    description: "Optional, used only for matching. Skipping will not reduce visibility.",
+    required: false,
+    groupKey: "preferences",
+    order: 44
+  },
+  {
+    id: "preferences.politicalLeaning",
+    type: "single_choice",
+    title: "Which best describes your political leaning?",
+    options: [
+      { id: "conservative", label: "Conservative", value: "conservative" },
+      { id: "moderate", label: "Moderate", value: "moderate" },
+      { id: "liberal", label: "Liberal", value: "liberal" },
+      { id: "other", label: "Other / Not listed", value: "other" },
+      { id: "prefer_not", label: "Prefer not to say", value: "prefer_not" },
+    ],
+    required: false,
+    groupKey: "preferences",
+    order: 45
+  },
+  {
+    id: "preferences.politicalImportance",
+    type: "single_choice",
+    title: "How important is political alignment to you?",
+    options: [
+      { id: "not_important", label: "Not important", value: "not_important" },
+      { id: "somewhat", label: "Somewhat important", value: "somewhat" },
+      { id: "important", label: "Important", value: "important" },
+      { id: "dealbreaker", label: "Dealbreaker", value: "dealbreaker" },
+    ],
+    required: false,
+    groupKey: "preferences",
+    order: 46
+  },
+  {
+    id: "preferences.politicalOpenness",
+    type: "single_choice",
+    title: "Would you date someone with different political views?",
+    options: [
+      { id: "yes", label: "Yes", value: "yes" },
+      { id: "maybe", label: "Maybe", value: "maybe" },
+      { id: "no", label: "No", value: "no" },
+      { id: "prefer_not", label: "Prefer not to say", value: "prefer_not" },
+    ],
+    required: false,
+    groupKey: "preferences",
+    order: 47
+  },
+  {
     id: "dealbreakers.mustNot",
     type: "multi_choice",
     title: "Any hard dealbreakers or must-not-haves?",
@@ -364,6 +431,7 @@ export const conversationSteps: ConversationStep[] = [
       "basics.relationshipIntent",
       "basics.pronouns",
       "basics.birthdate",
+      "basics.heightCm",
       "basics.genderIdentities",
       "basics.sexualOrientations",
       "basics.relationshipStyles"
@@ -391,7 +459,11 @@ export const conversationSteps: ConversationStep[] = [
       "preferences.ageMin",
       "preferences.ageMax",
       "preferences.values",
-      "preferences.interests"
+      "preferences.interests",
+      "preferences.politicsConsent",
+      "preferences.politicalLeaning",
+      "preferences.politicalImportance",
+      "preferences.politicalOpenness"
     ],
     nextStepId: "dealbreakers"
   },

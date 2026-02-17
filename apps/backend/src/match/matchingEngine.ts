@@ -11,6 +11,17 @@ export type Lifestyle = {
   wantsKids?: "yes" | "no" | "open" | null;
 };
 
+export type PoliticalLeaning = "conservative" | "moderate" | "liberal" | "other" | "prefer_not";
+export type PoliticalImportance = "not_important" | "somewhat" | "important" | "dealbreaker";
+export type PoliticalOpenness = "yes" | "maybe" | "no" | "prefer_not";
+
+export type PoliticsProfile = {
+  consent?: boolean | null;
+  leaning?: PoliticalLeaning | null;
+  importance?: PoliticalImportance | null;
+  openness?: PoliticalOpenness | null;
+};
+
 export type MatchCandidate = {
   id: string;
   displayName?: string | null;
@@ -29,6 +40,8 @@ export type MatchCandidate = {
   tagline?: string | null;
   about?: string | null;
   location?: Coordinates | null;
+  heightCm?: number | null;
+  politics?: PoliticsProfile | null;
 };
 
 export type CandidateSnapshot = MatchCandidate;
@@ -43,6 +56,8 @@ export type MatchContext = {
   dealbreakers?: string[];
   location?: Coordinates | null;
   intent?: "casual" | "long_term" | "exploring" | null;
+  heightCm?: number | null;
+  politics?: PoliticsProfile | null;
 };
 
 export type MatchFeatures = {
@@ -50,6 +65,8 @@ export type MatchFeatures = {
   availabilityOverlap: string[];
   lifestyleAlignment: string[];
   lifestyleDifferences: string[];
+  politicsAlignment: string[];
+  politicsDifferences: string[];
 };
 
 export type MatchAnalysis = {
@@ -70,13 +87,17 @@ export type DeterministicScoreBreakdown = {
   interestRatio: number;
   availabilityRatio: number;
   lifestyleAffinity: number;
+  politicsAffinity: number;
+  heightAffinity: number;
   distanceKm: number | null;
 };
 
 const WEIGHTS = {
-  interests: 0.4,
-  availability: 0.3,
-  lifestyle: 0.3,
+  interests: 0.35,
+  availability: 0.25,
+  lifestyle: 0.25,
+  politics: 0.1,
+  height: 0.05,
 } as const;
 
 const EARTH_RADIUS_KM = 6371;
@@ -140,6 +161,18 @@ function hasDealbreakerConflict(candidate: MatchCandidate, ctx: MatchContext): b
   return seekerDealbreakers.some((trait) => candidateTraits.includes(trait));
 }
 
+function explicitPoliticsDealbreakerMismatch(candidate: MatchCandidate, ctx: MatchContext): boolean {
+  const seeker = ctx.politics;
+  const other = candidate.politics;
+  if (!seeker?.consent) return false;
+  if (seeker.importance !== "dealbreaker") return false;
+  if (seeker.openness !== "no") return false;
+  if (!seeker.leaning || seeker.leaning === "prefer_not") return false;
+  if (!other?.consent) return false;
+  if (!other.leaning || other.leaning === "prefer_not") return false;
+  return seeker.leaning !== other.leaning;
+}
+
 function passesHardFilters(candidate: MatchCandidate, ctx: MatchContext): boolean {
   if (!withinAgeRange(candidate, ctx)) return false;
   if (!withinRadius(candidate, ctx)) return false;
@@ -155,6 +188,7 @@ function passesHardFilters(candidate: MatchCandidate, ctx: MatchContext): boolea
   }
 
   if (hasDealbreakerConflict(candidate, ctx)) return false;
+  if (explicitPoliticsDealbreakerMismatch(candidate, ctx)) return false;
 
   return true;
 }
@@ -206,13 +240,78 @@ function formatLifestyleMismatch(key: keyof Lifestyle, seeker: string, candidate
   return `${labelMap[key]} preference differs (you: ${seeker}, match: ${candidate})`;
 }
 
+function computePoliticsAffinity(candidate: MatchCandidate, ctx: MatchContext): {
+  affinity: number;
+  alignment: string[];
+  differences: string[];
+} {
+  const seeker = ctx.politics;
+  const other = candidate.politics;
+  if (!seeker?.consent) {
+    return { affinity: 0.5, alignment: [], differences: [] };
+  }
+  if (!seeker.leaning || seeker.leaning === "prefer_not") {
+    return { affinity: 0.5, alignment: [], differences: [] };
+  }
+  if (!other?.consent || !other.leaning || other.leaning === "prefer_not") {
+    return { affinity: 0.5, alignment: [], differences: [] };
+  }
+
+  if (seeker.leaning === other.leaning) {
+    return {
+      affinity: 1,
+      alignment: ["Shared political leaning"],
+      differences: [],
+    };
+  }
+
+  const importance = seeker.importance ?? "somewhat";
+  const openness = seeker.openness ?? "maybe";
+  if (openness === "yes") {
+    return {
+      affinity: 0.7,
+      alignment: [],
+      differences: ["Different political leanings (you marked openness as yes)."],
+    };
+  }
+
+  const affinityByImportance: Record<PoliticalImportance, number> = {
+    not_important: 0.6,
+    somewhat: 0.45,
+    important: 0.3,
+    dealbreaker: openness === "no" ? 0 : 0.15,
+  };
+  return {
+    affinity: affinityByImportance[importance],
+    alignment: [],
+    differences: ["Political leanings differ."],
+  };
+}
+
+function computeHeightAffinity(candidate: MatchCandidate, ctx: MatchContext): number {
+  if (typeof ctx.heightCm !== "number" || typeof candidate.heightCm !== "number") {
+    return 0.5;
+  }
+  const distance = Math.abs(ctx.heightCm - candidate.heightCm);
+  if (distance <= 8) return 1;
+  if (distance <= 15) return 0.8;
+  if (distance <= 25) return 0.6;
+  return 0.45;
+}
+
 function calculateScore(
   interestRatio: number,
   availabilityRatio: number,
   lifestyleAffinity: number,
+  politicsAffinity: number,
+  heightAffinity: number,
 ): number {
   const weighted =
-    interestRatio * WEIGHTS.interests + availabilityRatio * WEIGHTS.availability + lifestyleAffinity * WEIGHTS.lifestyle;
+    interestRatio * WEIGHTS.interests +
+    availabilityRatio * WEIGHTS.availability +
+    lifestyleAffinity * WEIGHTS.lifestyle +
+    politicsAffinity * WEIGHTS.politics +
+    heightAffinity * WEIGHTS.height;
   const clamped = Math.max(0, Math.min(100, Math.round(weighted * 100)));
   return clamped;
 }
@@ -221,9 +320,12 @@ type CandidateMetrics = {
   interestOverlap: string[];
   availabilityOverlap: string[];
   lifestyleSummary: ReturnType<typeof computeLifestyleAlignment>;
+  politicsSummary: ReturnType<typeof computePoliticsAffinity>;
   interestRatio: number;
   availabilityRatio: number;
   lifestyleAffinity: number;
+  politicsAffinity: number;
+  heightAffinity: number;
   distanceKm: number | null;
 };
 
@@ -254,6 +356,9 @@ function computeCandidateMetrics(candidate: MatchCandidate, ctx: MatchContext): 
 
   const lifestyleSummary = computeLifestyleAlignment(candidate, ctx);
   const lifestyleAffinity = lifestyleSummary.affinity;
+  const politicsSummary = computePoliticsAffinity(candidate, ctx);
+  const politicsAffinity = politicsSummary.affinity;
+  const heightAffinity = computeHeightAffinity(candidate, ctx);
 
   const distance = ctx.location && candidate.location ? distanceKm(ctx.location, candidate.location) : null;
 
@@ -264,6 +369,9 @@ function computeCandidateMetrics(candidate: MatchCandidate, ctx: MatchContext): 
     interestRatio,
     availabilityRatio,
     lifestyleAffinity,
+    politicsSummary,
+    politicsAffinity,
+    heightAffinity,
     distanceKm: distance,
   };
 }
@@ -281,6 +389,8 @@ export function deterministicScoreBreakdown(
     interestRatio: metrics.interestRatio,
     availabilityRatio: metrics.availabilityRatio,
     lifestyleAffinity: metrics.lifestyleAffinity,
+    politicsAffinity: metrics.politicsAffinity,
+    heightAffinity: metrics.heightAffinity,
     distanceKm: metrics.distanceKm,
   };
 }
@@ -291,7 +401,13 @@ export function evaluateCandidate(candidate: MatchCandidate, ctx: MatchContext):
     return null;
   }
 
-  const score = calculateScore(metrics.interestRatio, metrics.availabilityRatio, metrics.lifestyleAffinity);
+  const score = calculateScore(
+    metrics.interestRatio,
+    metrics.availabilityRatio,
+    metrics.lifestyleAffinity,
+    metrics.politicsAffinity,
+    metrics.heightAffinity,
+  );
 
   return {
     candidate,
@@ -301,11 +417,15 @@ export function evaluateCandidate(candidate: MatchCandidate, ctx: MatchContext):
       availabilityOverlap: metrics.availabilityOverlap,
       lifestyleAlignment: metrics.lifestyleSummary.aligned,
       lifestyleDifferences: metrics.lifestyleSummary.differences,
+      politicsAlignment: metrics.politicsSummary.alignment,
+      politicsDifferences: metrics.politicsSummary.differences,
     },
     breakdown: {
       interestRatio: metrics.interestRatio,
       availabilityRatio: metrics.availabilityRatio,
       lifestyleAffinity: metrics.lifestyleAffinity,
+      politicsAffinity: metrics.politicsAffinity,
+      heightAffinity: metrics.heightAffinity,
       distanceKm: metrics.distanceKm,
     },
   };

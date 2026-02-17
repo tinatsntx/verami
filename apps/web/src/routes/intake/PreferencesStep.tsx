@@ -27,6 +27,28 @@ const INTEREST_POOL = [
   "Wellness",
 ];
 
+const POLITICAL_LEANING_OPTIONS = [
+  { value: "conservative", label: "Conservative" },
+  { value: "moderate", label: "Moderate" },
+  { value: "liberal", label: "Liberal" },
+  { value: "other", label: "Other / Not listed" },
+  { value: "prefer_not", label: "Prefer not to say" },
+] as const;
+
+const POLITICAL_IMPORTANCE_OPTIONS = [
+  { value: "not_important", label: "Not important" },
+  { value: "somewhat", label: "Somewhat important" },
+  { value: "important", label: "Important" },
+  { value: "dealbreaker", label: "Dealbreaker" },
+] as const;
+
+const POLITICAL_OPENNESS_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "maybe", label: "Maybe" },
+  { value: "no", label: "No" },
+  { value: "prefer_not", label: "Prefer not to say" },
+] as const;
+
 export function PreferencesStep() {
   const navigate = useNavigate();
   const {
@@ -70,6 +92,72 @@ export function PreferencesStep() {
         : [...(draft.preferences.interests ?? []), value],
     });
   };
+
+  const politicsConsent = draft.preferences.politicsConsent;
+  const showConsentGate = politicsConsent === undefined;
+  const showPoliticsQuestions = politicsConsent === true;
+
+  const setPoliticsConsent = (consent: boolean) => {
+    if (!consent) {
+      updateDraft("preferences", {
+        politicsConsent: false,
+        politicalLeaning: undefined,
+        politicalImportance: undefined,
+        politicalOpenness: undefined,
+      });
+      return;
+    }
+    updateDraft("preferences", { politicsConsent: true });
+  };
+
+  const updatePoliticsField = (
+    key: "politicalLeaning" | "politicalImportance" | "politicalOpenness",
+    value: string,
+  ) => {
+    updateDraft("preferences", {
+      [key]: value,
+    } as Partial<typeof draft.preferences>);
+  };
+
+  const renderRadioGroup = (
+    name: string,
+    label: string,
+    options: ReadonlyArray<{ value: string; label: string }>,
+    currentValue: string | undefined,
+    errorKey: string,
+    onChange: (value: string) => void,
+  ) => (
+    <div className="space-y-2">
+      <p className="text-sm font-medium text-slate-700">{label}</p>
+      <div className="grid gap-2">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+              currentValue === option.value
+                ? "border-brand-500 bg-brand-50 text-brand-700"
+                : "border-slate-200 text-slate-700 hover:border-brand-300"
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={option.value}
+              checked={currentValue === option.value}
+              onChange={() => onChange(option.value)}
+              className="h-4 w-4 text-brand-600 focus:ring-brand-500"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {fieldErrors[errorKey] && (
+        <p className="text-sm text-red-600" role="alert">
+          {fieldErrors[errorKey]}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
@@ -165,6 +253,77 @@ export function PreferencesStep() {
             })}
           </div>
         </div>
+
+        {showConsentGate && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <h3 className="text-base font-semibold text-slate-900">Optional: values questions</h3>
+            <p className="mt-2 text-sm text-slate-700">
+              Some people prefer matching with similar values (like politics). This is optional.
+            </p>
+            <p className="mt-1 text-sm text-slate-700">
+              We&apos;ll only use your answers for matching. You can skip — it won&apos;t reduce your visibility.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setPoliticsConsent(true)}
+                className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+              >
+                Answer optional questions
+              </button>
+              <button
+                type="button"
+                onClick={() => setPoliticsConsent(false)}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+        )}
+
+        {politicsConsent === false && (
+          <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+            You skipped optional values questions. This won&apos;t reduce your visibility.
+          </div>
+        )}
+
+        {showPoliticsQuestions && (
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="text-base font-semibold text-slate-900">Politics (optional)</h3>
+            {renderRadioGroup(
+              "politicalLeaning",
+              "Which best describes your political leaning?",
+              POLITICAL_LEANING_OPTIONS,
+              draft.preferences.politicalLeaning,
+              "preferences.politicalLeaning",
+              (value) => updatePoliticsField("politicalLeaning", value),
+            )}
+            {renderRadioGroup(
+              "politicalImportance",
+              "How important is political alignment to you?",
+              POLITICAL_IMPORTANCE_OPTIONS,
+              draft.preferences.politicalImportance,
+              "preferences.politicalImportance",
+              (value) => updatePoliticsField("politicalImportance", value),
+            )}
+            {renderRadioGroup(
+              "politicalOpenness",
+              "Would you date someone with different political views?",
+              POLITICAL_OPENNESS_OPTIONS,
+              draft.preferences.politicalOpenness,
+              "preferences.politicalOpenness",
+              (value) => updatePoliticsField("politicalOpenness", value),
+            )}
+            <button
+              type="button"
+              onClick={() => setPoliticsConsent(false)}
+              className="text-sm font-medium text-slate-600 underline-offset-2 hover:text-slate-800 hover:underline"
+            >
+              Skip
+            </button>
+          </div>
+        )}
       </fieldset>
 
       {validationErrors.preferences && (
@@ -177,7 +336,7 @@ export function PreferencesStep() {
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
-        nextLabel={next ? `Continue to ${next.title}` : "Next"}
+        nextLabel={next ? `Continue to ${next.title}` : "Continue"}
         onSave={() => saveDraft()}
         saving={saving}
       />

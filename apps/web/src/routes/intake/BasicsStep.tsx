@@ -1,14 +1,16 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { GENDER_IDENTITY_OPTIONS, RELATIONSHIP_STYLE_OPTIONS, SEXUAL_ORIENTATION_OPTIONS } from "../../constants/identity";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { intakeSteps } from "../../config/intakeSteps";
+import { evaluateBirthdate } from "../../schemas/intake";
 
 const PRONOUN_OPTIONS = ["she/her", "he/him", "they/them", "she/they", "he/they"];
 
 type IdentityField = "genderIdentities" | "sexualOrientations" | "relationshipStyles";
+type HeightUnit = "imperial" | "metric";
 
 type IdentityDraft = {
   genderIdentities: string[];
@@ -32,6 +34,60 @@ function toggleList(list: string[], value: string): string[] {
 function ensureAdded(list: string[], value: string): string[] {
   const key = valueKey(value);
   return list.some((item) => valueKey(item) === key) ? list : [...list, value.trim()];
+}
+
+function parseImperialHeight(input: string): number | null {
+  const trimmed = input.trim();
+  if (!trimmed.length) return null;
+  const match = /^([3-8])\s*(?:'|ft)?\s*([0-9]{1,2})?\s*(?:"|in)?$/i.exec(trimmed);
+  if (!match) return null;
+  const feet = Number(match[1]);
+  const inches = match[2] ? Number(match[2]) : 0;
+  if (!Number.isFinite(feet) || !Number.isFinite(inches) || inches < 0 || inches > 11) {
+    return null;
+  }
+  const cm = Math.round(feet * 30.48 + inches * 2.54);
+  if (cm < 91 || cm > 272) {
+    return null;
+  }
+  return cm;
+}
+
+function parseMetricHeight(input: string): number | null {
+  const trimmed = input.trim();
+  if (!trimmed.length) return null;
+  const value = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(value) || value < 91 || value > 272) {
+    return null;
+  }
+  return value;
+}
+
+function formatCmToImperial(value: number | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "";
+  }
+  const totalInches = Math.round(value / 2.54);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return `${feet}'${inches}"`;
+}
+
+function formatCmToMetric(value: number | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "";
+  }
+  return String(Math.round(value));
+}
+
+function formatBirthdateForInput(value: string | undefined): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!isoMatch) {
+    return trimmed;
+  }
+  return `${isoMatch[2]} / ${isoMatch[3]} / ${isoMatch[1]}`;
 }
 
 export function BasicsStep() {
@@ -60,14 +116,20 @@ export function BasicsStep() {
   const [customGender, setCustomGender] = useState("");
   const [customOrientation, setCustomOrientation] = useState("");
   const [customRelationshipStyle, setCustomRelationshipStyle] = useState("");
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>("imperial");
+  const [imperialHeight, setImperialHeight] = useState(() => formatCmToImperial(draft.basics.heightCm));
+  const [metricHeight, setMetricHeight] = useState(() => formatCmToMetric(draft.basics.heightCm));
+  const [heightInputError, setHeightInputError] = useState<string | null>(null);
+  const [showUnderageStop, setShowUnderageStop] = useState(false);
 
+  const dobResult = useMemo(() => evaluateBirthdate(draft.basics.birthdate), [draft.basics.birthdate]);
+  const hasBirthdate = dobResult.status === "valid";
   const hasDisplayName = (draft.basics.displayName ?? "").trim().length > 0;
   const hasIntent = Boolean(draft.basics.relationshipIntent);
   const hasGender = basicsSelections.genderIdentities.length > 0;
   const hasOrientation = basicsSelections.sexualOrientations.length > 0;
   const hasRelationshipStyle = basicsSelections.relationshipStyles.length > 0;
-
-  const canContinue = hasDisplayName && hasIntent && hasGender && hasOrientation && hasRelationshipStyle;
+  const canContinue = hasDisplayName && hasBirthdate && hasIntent && hasGender && hasOrientation && hasRelationshipStyle;
 
   const toggleIdentity = (field: IdentityField, value: string) => {
     if (!value.trim()) return;
@@ -83,11 +145,56 @@ export function BasicsStep() {
     reset("");
   };
 
+  const applyHeightInput = (unit: HeightUnit, rawValue: string) => {
+    setHeightInputError(null);
+    if (unit === "imperial") {
+      setImperialHeight(rawValue);
+    } else {
+      setMetricHeight(rawValue);
+    }
+
+    if (!rawValue.trim().length) {
+      updateDraft("basics", { heightCm: undefined });
+      return;
+    }
+
+    const parsed = unit === "imperial" ? parseImperialHeight(rawValue) : parseMetricHeight(rawValue);
+    if (parsed !== null) {
+      updateDraft("basics", { heightCm: parsed });
+      if (unit === "imperial") {
+        setMetricHeight(String(parsed));
+      } else {
+        setImperialHeight(formatCmToImperial(parsed));
+      }
+    } else {
+      updateDraft("basics", { heightCm: undefined });
+    }
+  };
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const activeHeightInput = heightUnit === "imperial" ? imperialHeight : metricHeight;
+    if (activeHeightInput.trim().length) {
+      const parsed = heightUnit === "imperial" ? parseImperialHeight(activeHeightInput) : parseMetricHeight(activeHeightInput);
+      if (parsed === null) {
+        setHeightInputError("Enter a valid height.");
+        return;
+      }
+      updateDraft("basics", { heightCm: parsed });
+    } else {
+      updateDraft("basics", { heightCm: undefined });
+    }
+
+    if (dobResult.status === "underage") {
+      setShowUnderageStop(true);
+      return;
+    }
     if (!validateSection("basics")) return;
     if (!canContinue) return;
     if (next) {
+      if (dobResult.status === "valid" && dobResult.normalized && dobResult.normalized !== draft.basics.birthdate) {
+        updateDraft("basics", { birthdate: dobResult.normalized });
+      }
       setCurrentStep(next.id);
       void saveDraft({ background: true });
       navigate(next.path);
@@ -142,10 +249,45 @@ export function BasicsStep() {
     </div>
   );
 
+  if (showUnderageStop) {
+    return (
+      <section className="space-y-6">
+        <header className="space-y-2">
+          <h2 className="text-2xl font-semibold text-slate-900">Verami is 18+</h2>
+          <p className="text-sm text-slate-700">
+            To keep the community safe, you need to be 18 or older to use Verami.
+          </p>
+          <p className="text-xs text-slate-500">If you entered your birthday incorrectly, go back and fix it.</p>
+        </header>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => setShowUnderageStop(false)}
+            className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+          >
+            Go back
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/")}
+            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+          >
+            Exit
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const birthdateError = fieldErrors["basics.birthdate"];
+  const heightError = heightInputError ?? fieldErrors["basics.heightCm"];
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Basics</legend>
+        <p className="text-sm text-slate-600">A few quick details so we can match you better.</p>
+
         <div className="space-y-1">
           <label htmlFor="displayName" className="block text-sm font-medium text-slate-700">
             What should we call you?
@@ -171,22 +313,33 @@ export function BasicsStep() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="birthdate" className="block text-sm font-medium text-slate-700">
-              Birthdate
+              Date of birth
             </label>
             <input
               id="birthdate"
               name="birthdate"
-              type="date"
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-              value={draft.basics.birthdate ?? ""}
-              onChange={(event) => updateDraft("basics", { birthdate: event.target.value })}
+              type="text"
+              inputMode="numeric"
+              placeholder="MM / DD / YYYY"
+              aria-invalid={birthdateError ? "true" : undefined}
+              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+                birthdateError ? "border-red-500" : "border-slate-300"
+              }`}
+              value={formatBirthdateForInput(draft.basics.birthdate)}
+              onChange={(event) => {
+                setShowUnderageStop(false);
+                updateDraft("basics", { birthdate: event.target.value });
+              }}
             />
-            {fieldErrors["basics.birthdate"] && (
+            <p className="text-xs text-slate-500">Verami is 18+ only.</p>
+            <p className="text-xs text-slate-500">We show your age — not your birthday.</p>
+            {birthdateError && (
               <p className="text-sm text-red-600" role="alert">
-                {fieldErrors["basics.birthdate"]}
+                {birthdateError}
               </p>
             )}
           </div>
+
           <div className="space-y-1">
             <label htmlFor="pronouns" className="block text-sm font-medium text-slate-700">
               Pronouns
@@ -209,6 +362,51 @@ export function BasicsStep() {
               </p>
             )}
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-medium text-slate-700" htmlFor="height">
+            Height (optional)
+          </label>
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <button
+              type="button"
+              className={`rounded-full border px-3 py-1 ${heightUnit === "imperial" ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600"}`}
+              onClick={() => setHeightUnit("imperial")}
+            >
+              ft/in
+            </button>
+            <span>|</span>
+            <button
+              type="button"
+              className={`rounded-full border px-3 py-1 ${heightUnit === "metric" ? "border-brand-500 bg-brand-50 text-brand-700" : "border-slate-300 text-slate-600"}`}
+              onClick={() => setHeightUnit("metric")}
+            >
+              cm
+            </button>
+          </div>
+          <input
+            id="height"
+            name="height"
+            type="text"
+            inputMode="numeric"
+            placeholder={heightUnit === "imperial" ? `e.g., 5'11"` : "e.g., 180"}
+            aria-invalid={heightError ? "true" : undefined}
+            className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${
+              heightError ? "border-red-500" : "border-slate-300"
+            }`}
+            value={heightUnit === "imperial" ? imperialHeight : metricHeight}
+            onChange={(event) => applyHeightInput(heightUnit, event.target.value)}
+          />
+          <p className="text-xs text-slate-500">Self-reported. Used for matching.</p>
+          <p className="text-xs text-slate-500">
+            We use your birthday to confirm you&apos;re 18+ and to show your age. We use height to improve match fit.
+          </p>
+          {heightError && (
+            <p className="text-sm text-red-600" role="alert">
+              {heightError}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -306,7 +504,7 @@ export function BasicsStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
-        nextLabel={next ? `Continue to ${next.title}` : "Next"}
+        nextLabel="Continue"
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
       />
     </form>

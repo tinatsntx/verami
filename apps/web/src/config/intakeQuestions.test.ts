@@ -33,6 +33,7 @@ describe("conversational intake -> submit payload", () => {
     draft = setValueByPath(draft, "account.email", "test@example.com");
     draft = setValueByPath(draft, "account.otpConsent", true);
     draft = setValueByPath(draft, "basics.displayName", "Test User");
+    draft = setValueByPath(draft, "basics.birthdate", "1995-01-01");
     draft = setValueByPath(draft, "basics.relationshipIntent", "long_term");
     draft = setValueByPath(draft, "basics.genderIdentities", ["one"]);
     draft = setValueByPath(draft, "basics.sexualOrientations", ["one"]);

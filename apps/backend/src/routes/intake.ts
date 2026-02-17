@@ -1,6 +1,6 @@
 import { Router } from "express";
 
-import { asyncHandler } from "../middleware/errors";
+import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateQuery } from "../middleware/validate";
 import {
   intakeDraftQuerySchema,
@@ -14,6 +14,7 @@ import { prisma } from "../db/prisma";
 import { generateProfileStory } from "../ai/profileStory";
 import { intakeDraftStore } from "../services/intakeDraftStore";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
+import { getSelfieAgeGateState, isSelfieAgeGateEligible, selfieAgeGateEnabled } from "../services/selfieAgeGate";
 
 export const router = Router();
 export type IntakeSubmitResult = {
@@ -44,12 +45,30 @@ router.post("/save-draft", validateBody(intakeSaveDraftSchema), asyncHandler(asy
 export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<IntakeSubmitResult> {
   const submission = sanitize(input);
   const email = submission.account.email.toLowerCase();
+  const birthdate = new Date(submission.basics.birthdate);
 
   const record = intakeDraftStore.saveSubmission(email, submission);
   const existing = await prisma.user.findUnique({
     where: { email },
-    select: { valuesMap: { select: { map: true } } },
+    select: {
+      id: true,
+      valuesMap: { select: { map: true } },
+    },
   });
+  if (selfieAgeGateEnabled()) {
+    if (!existing?.id) {
+      throw new AppError(403, "FORBIDDEN", "Selfie safety check required before intake submission.", {
+        reason: "selfie_age_gate_missing",
+      });
+    }
+    const ageGateState = await getSelfieAgeGateState(existing.id);
+    if (!isSelfieAgeGateEligible(ageGateState)) {
+      throw new AppError(403, "FORBIDDEN", "Selfie safety check required before intake submission.", {
+        reason: "selfie_age_gate_not_eligible",
+        ageGate: ageGateState,
+      });
+    }
+  }
   const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;
   const locationValues = buildLocationValues(submission);
   const nextMap = {
@@ -72,12 +91,13 @@ export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<
         upsert: {
           update: {
             displayName: submission.basics.displayName,
+            birthdate,
             consentMatchmaking: submission.review.matchmakingConsent,
             consentVerification: submission.review.verificationConsent,
           },
           create: {
             displayName: submission.basics.displayName,
-            birthdate: submission.basics.birthdate ? new Date(submission.basics.birthdate) : new Date("1990-01-01"),
+            birthdate,
             visibility: "standard",
             bio: null,
             photos: submission.media.photos ?? [],
@@ -105,7 +125,7 @@ export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<
       profile: {
         create: {
           displayName: submission.basics.displayName,
-          birthdate: submission.basics.birthdate ? new Date(submission.basics.birthdate) : new Date("1990-01-01"),
+          birthdate,
           visibility: "standard",
           bio: null,
           photos: submission.media.photos ?? [],
@@ -219,11 +239,23 @@ function buildDealbreakersPayload(submission: IntakeSubmitInput): Record<string,
   return dealbreakers;
 }
 
+function buildPoliticsPayload(submission: IntakeSubmitInput): Record<string, unknown> | null {
+  if (!submission.preferences.politicsConsent) {
+    return null;
+  }
+  return {
+    leaning: submission.preferences.politicalLeaning ?? "prefer_not",
+    importance: submission.preferences.politicalImportance ?? "not_important",
+    openness: submission.preferences.politicalOpenness ?? "prefer_not",
+  };
+}
+
 function buildLocationValues(submission: IntakeSubmitInput): Record<string, unknown> {
   const normalizedCityState = splitCityState(submission.location.city);
   const availability = submission.location.availability;
   const coordinates = normalizeCoordinates(submission.location.coordinates);
   const dealbreakers = buildDealbreakersPayload(submission);
+  const politics = buildPoliticsPayload(submission);
 
   return {
     city: normalizedCityState.city ?? null,
@@ -240,8 +272,11 @@ function buildLocationValues(submission: IntakeSubmitInput): Record<string, unkn
     orientation: normalizeStringArray(submission.basics.sexualOrientations),
     relationship_styles: normalizeStringArray(submission.basics.relationshipStyles),
     relationship_intent: submission.basics.relationshipIntent ?? null,
+    height_cm: submission.basics.heightCm ?? null,
     values: normalizeStringArray(submission.preferences.values),
     interests: normalizeStringArray(submission.preferences.interests),
+    politics_consent: submission.preferences.politicsConsent ?? false,
+    politics,
     dealbreakers,
     age_min: submission.preferences.ageMin ?? null,
     age_max: submission.preferences.ageMax ?? null,

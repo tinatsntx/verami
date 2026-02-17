@@ -27,12 +27,20 @@ export function buildExplanations(analysis: MatchAnalysis, context: MatchContext
     reasons.push(features.lifestyleAlignment[0]);
   }
 
+  if (features.politicsAlignment.length && reasons.length < MAX_REASONS) {
+    reasons.push(features.politicsAlignment[0]);
+  }
+
   if (candidate.city && reasons.length < MAX_REASONS) {
     reasons.push(`${candidate.displayName ?? "This match"} is based in ${candidate.city}.`);
   }
 
   if (features.lifestyleDifferences.length) {
     conflicts.push(...features.lifestyleDifferences.slice(0, MAX_CONFLICTS));
+  }
+
+  if (features.politicsDifferences.length && conflicts.length < MAX_CONFLICTS) {
+    conflicts.push(...features.politicsDifferences.slice(0, MAX_CONFLICTS - conflicts.length));
   }
 
   if (!features.interestOverlap.length && (context.interests?.length ?? 0) > 0 && conflicts.length < MAX_CONFLICTS) {

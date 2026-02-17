@@ -1,4 +1,9 @@
-import type { CandidateSnapshot } from "./matchingEngine";
+import type {
+  CandidateSnapshot,
+  PoliticalImportance,
+  PoliticalLeaning,
+  PoliticalOpenness,
+} from "./matchingEngine";
 import { prisma } from "../db/prisma";
 
 type CandidateSource = Awaited<ReturnType<typeof loadRawCandidates>>[number];
@@ -15,18 +20,24 @@ async function loadRawCandidates(limit: number) {
   });
 }
 
-function jsonToStringArray(value: unknown): string[] {
+function safeArray(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === "string");
   }
   return [];
 }
 
-function safeArray(value: unknown): string[] {
+function extractDealbreakerList(value: unknown): string[] {
   if (Array.isArray(value)) {
-    return value.filter((item): item is string => typeof item === "string");
+    return safeArray(value);
   }
-  return [];
+  if (!value || typeof value !== "object") {
+    return [];
+  }
+  const record = value as Record<string, unknown>;
+  const fromMustNot = safeArray(record.must_not ?? record.mustNot);
+  const fromSafety = safeArray(record.safety);
+  return Array.from(new Set([...fromMustNot, ...fromSafety]));
 }
 
 function safeLifestyle(value: unknown): CandidateSnapshot["lifestyle"] {
@@ -48,6 +59,56 @@ function safeLifestyle(value: unknown): CandidateSnapshot["lifestyle"] {
 
 function safeString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function safeBoolean(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+function safeHeightCm(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  if (value < 91 || value > 272) {
+    return null;
+  }
+  return Math.round(value);
+}
+
+function safePoliticalLeaning(value: unknown): PoliticalLeaning | null {
+  return value === "conservative" || value === "moderate" || value === "liberal" || value === "other" || value === "prefer_not"
+    ? value
+    : null;
+}
+
+function safePoliticalImportance(value: unknown): PoliticalImportance | null {
+  return value === "not_important" || value === "somewhat" || value === "important" || value === "dealbreaker"
+    ? value
+    : null;
+}
+
+function safePoliticalOpenness(value: unknown): PoliticalOpenness | null {
+  return value === "yes" || value === "maybe" || value === "no" || value === "prefer_not" ? value : null;
+}
+
+function safePolitics(value: unknown, consent: unknown): CandidateSnapshot["politics"] {
+  const consentValue = safeBoolean(consent);
+  if (consentValue === false) {
+    return { consent: false };
+  }
+  if (!value || typeof value !== "object") {
+    return consentValue ? { consent: consentValue } : null;
+  }
+  const record = value as Record<string, unknown>;
+  const leaning = safePoliticalLeaning(record.leaning);
+  const importance = safePoliticalImportance(record.importance);
+  const openness = safePoliticalOpenness(record.openness);
+  return {
+    consent: consentValue ?? true,
+    leaning,
+    importance,
+    openness,
+  };
 }
 
 function parseCoordinates(value: unknown): CandidateSnapshot["location"] | null {
@@ -90,12 +151,14 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
     if (values.length === 0) return null;
 
     const interests = safeArray(mapData.interests);
-    const dealbreakersFromProfile = safeArray(mapData.dealbreakers);
+    const dealbreakersFromProfile = extractDealbreakerList(mapData.dealbreakers);
     const dealbreakers = dealbreakersFromProfile.length
       ? dealbreakersFromProfile
-      : jsonToStringArray(user.preferences?.dealbreakers);
+      : extractDealbreakerList(user.preferences?.dealbreakers);
     const readyFor = safeArray(mapData.readyFor);
     const location = parseCoordinates(mapData.coordinates);
+    const heightCm = safeHeightCm(mapData.height_cm);
+    const politics = safePolitics(mapData.politics, mapData.politics_consent);
 
     const candidate: CandidateSnapshot = {
       id: user.id,
@@ -113,6 +176,8 @@ export async function loadCandidateSnapshots(limit = 50): Promise<CandidateSnaps
       lifestyle: safeLifestyle(mapData.lifestyle),
       readyFor: readyFor.length ? readyFor : null,
       location: location ?? undefined,
+      heightCm,
+      politics,
     };
 
     return candidate;

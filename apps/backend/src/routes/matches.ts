@@ -107,6 +107,34 @@ function safeStringArray(value: unknown): string[] | undefined {
   return filtered.length ? filtered : undefined;
 }
 
+function extractDealbreakerList(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    return safeStringArray(value);
+  }
+  if (!value || typeof value !== "object") {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  const mustNot = safeStringArray(record.must_not ?? record.mustNot) ?? [];
+  const safety = safeStringArray(record.safety) ?? [];
+  const merged = Array.from(new Set([...mustNot, ...safety]));
+  return merged.length ? merged : undefined;
+}
+
+function safeBoolean(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function safeHeightCm(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return null;
+  }
+  if (value < 91 || value > 272) {
+    return null;
+  }
+  return Math.round(value);
+}
+
 function parseCoordinates(value: unknown): MatchContext["location"] | null {
   if (!value) return null;
   if (Array.isArray(value) && value.length >= 2) {
@@ -142,6 +170,45 @@ function safeLifestyle(value: unknown): MatchContext["lifestyle"] {
   };
 }
 
+function safePolitics(value: unknown, consent: unknown): MatchContext["politics"] {
+  const consentValue = safeBoolean(consent);
+  if (consentValue === false) {
+    return { consent: false };
+  }
+  if (!value || typeof value !== "object") {
+    return consentValue ? { consent: true } : null;
+  }
+  const record = value as Record<string, unknown>;
+  const leaning =
+    record.leaning === "conservative" ||
+    record.leaning === "moderate" ||
+    record.leaning === "liberal" ||
+    record.leaning === "other" ||
+    record.leaning === "prefer_not"
+      ? record.leaning
+      : null;
+  const importance =
+    record.importance === "not_important" ||
+    record.importance === "somewhat" ||
+    record.importance === "important" ||
+    record.importance === "dealbreaker"
+      ? record.importance
+      : null;
+  const openness =
+    record.openness === "yes" ||
+    record.openness === "maybe" ||
+    record.openness === "no" ||
+    record.openness === "prefer_not"
+      ? record.openness
+      : null;
+  return {
+    consent: consentValue ?? true,
+    leaning,
+    importance,
+    openness,
+  };
+}
+
 function buildMatchContext(source: MatchContextSource): MatchContext {
   const map = (source.valuesMap?.map ?? {}) as Record<string, unknown>;
   const ageMin = source.preferences?.ageMin;
@@ -150,7 +217,7 @@ function buildMatchContext(source: MatchContextSource): MatchContext {
     typeof ageMin === "number" || typeof ageMax === "number"
       ? { min: typeof ageMin === "number" ? ageMin : undefined, max: typeof ageMax === "number" ? ageMax : undefined }
       : undefined;
-  const dealbreakers = safeStringArray(map.dealbreakers) ?? safeStringArray(source.preferences?.dealbreakers);
+  const dealbreakers = extractDealbreakerList(map.dealbreakers) ?? extractDealbreakerList(source.preferences?.dealbreakers);
 
   return {
     ageRange,
@@ -161,6 +228,8 @@ function buildMatchContext(source: MatchContextSource): MatchContext {
     lifestyle: safeLifestyle(map.lifestyle),
     dealbreakers,
     location: parseCoordinates(map.coordinates ?? map.location) ?? undefined,
+    heightCm: safeHeightCm(map.height_cm),
+    politics: safePolitics(map.politics, map.politics_consent),
   };
 }
 

@@ -5,6 +5,14 @@ export type IdentityStatusResponse = {
   phoneVerifiedAt?: string | null;
   selfieStatus: "none" | "uploading" | "pending" | "needs_manual_review" | "approved" | "rejected";
   selfieReviewReason?: string | null;
+  ageGate?: {
+    enabled: boolean;
+    bucket: "likely_adult" | "unsure" | "likely_minor" | null;
+    checkedAt: string | null;
+    reasonCodes: string[];
+    retriesRemaining: number;
+    blocked: boolean;
+  };
 };
 
 export type LegacyPhoneVerificationStatus = {
@@ -160,11 +168,22 @@ export async function getSelfieSessionStatus(token: string): Promise<{ ok: boole
   return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`, { cache: "no-store" });
 }
 
-export async function uploadSelfie(payload: { token: string; file: File }): Promise<{ ok: boolean; status: string }> {
+export async function uploadSelfie(payload: {
+  token: string;
+  file: File;
+}): Promise<{
+  ok: boolean;
+  status: string;
+  ageGate?: IdentityStatusResponse["ageGate"];
+}> {
   const formData = new FormData();
   formData.append("token", payload.token);
   formData.append("file", payload.file);
-  return postFormData<{ ok: boolean; status: string }>("/api/identity/selfie/upload", formData);
+  return postFormData<{
+    ok: boolean;
+    status: string;
+    ageGate?: IdentityStatusResponse["ageGate"];
+  }>("/api/identity/selfie/upload", formData);
 }
 
 function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusResponse {
@@ -172,12 +191,36 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
   const normalizedReason = reviewReason.toLowerCase();
   let selfieStatus = normalizeSelfieStatus(input.selfieStatus);
   selfieStatus = coerceSelfieStatus(selfieStatus, normalizedReason);
+  const ageGate =
+    input.ageGate && input.ageGate.enabled
+      ? {
+          enabled: true,
+          bucket: input.ageGate.bucket ?? null,
+          checkedAt: input.ageGate.checkedAt ?? null,
+          reasonCodes: Array.isArray(input.ageGate.reasonCodes)
+            ? input.ageGate.reasonCodes.filter((value): value is string => typeof value === "string")
+            : [],
+          retriesRemaining:
+            typeof input.ageGate.retriesRemaining === "number" && Number.isFinite(input.ageGate.retriesRemaining)
+              ? Math.max(0, Math.floor(input.ageGate.retriesRemaining))
+              : 0,
+          blocked: Boolean(input.ageGate.blocked),
+        }
+      : {
+          enabled: false,
+          bucket: null,
+          checkedAt: null,
+          reasonCodes: [],
+          retriesRemaining: 0,
+          blocked: false,
+        };
 
   return {
     phoneVerified: Boolean(input.phoneVerified),
     phoneVerifiedAt: input.phoneVerifiedAt ?? null,
     selfieStatus,
     selfieReviewReason: reviewReason || null,
+    ageGate,
   };
 }
 
@@ -227,12 +270,21 @@ function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusR
   const sorted = [...items].sort((a, b) => statusRank(b.selfieStatus) - statusRank(a.selfieStatus));
   const top = sorted[0];
   const bestReason = sorted.find((item) => item.selfieReviewReason)?.selfieReviewReason ?? null;
+  const ageGate = sorted.find((item) => item.ageGate?.enabled)?.ageGate ?? {
+    enabled: false,
+    bucket: null,
+    checkedAt: null,
+    reasonCodes: [],
+    retriesRemaining: 0,
+    blocked: false,
+  };
 
   return {
     phoneVerified: items.some((item) => item.phoneVerified),
     phoneVerifiedAt: items.find((item) => item.phoneVerifiedAt)?.phoneVerifiedAt ?? null,
     selfieStatus: top?.selfieStatus ?? "none",
     selfieReviewReason: top?.selfieReviewReason ?? bestReason,
+    ageGate,
   };
 }
 

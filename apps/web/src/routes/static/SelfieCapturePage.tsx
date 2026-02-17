@@ -10,6 +10,11 @@ import {
 import { getSelfieSessionStatus, uploadSelfie } from "../../api/identity";
 
 type SessionState = "loading" | "ready" | "invalid" | "submitted";
+type AgeGateFeedback = {
+  bucket: "unsure" | "likely_minor";
+  blocked: boolean;
+  retriesRemaining: number;
+};
 
 const stopMediaStream = (stream: MediaStream | null) => {
   if (!stream) return;
@@ -26,6 +31,7 @@ export function SelfieCapturePage() {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [capturedBlob, setCapturedBlob] = useState<Blob | null>(null);
   const [capturedUrl, setCapturedUrl] = useState<string | null>(null);
+  const [ageGateFeedback, setAgeGateFeedback] = useState<AgeGateFeedback | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -170,6 +176,7 @@ export function SelfieCapturePage() {
     }
     setCapturedBlob(null);
     setCapturedUrl(null);
+    setAgeGateFeedback(null);
     setError(null);
     void startCamera();
   }, [capturedUrl, startCamera]);
@@ -184,7 +191,18 @@ export function SelfieCapturePage() {
     setError(null);
     try {
       const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
-      await uploadSelfie({ token, file });
+      const response = await uploadSelfie({ token, file });
+      if (response.ageGate?.enabled && response.ageGate.bucket && response.ageGate.bucket !== "likely_adult") {
+        setAgeGateFeedback({
+          bucket: response.ageGate.bucket,
+          blocked: Boolean(response.ageGate.blocked),
+          retriesRemaining:
+            typeof response.ageGate.retriesRemaining === "number" && Number.isFinite(response.ageGate.retriesRemaining)
+              ? Math.max(0, Math.floor(response.ageGate.retriesRemaining))
+              : 0,
+        });
+        return;
+      }
       setSessionState("submitted");
     } catch (err) {
       if (err instanceof HttpError) {
@@ -211,7 +229,7 @@ export function SelfieCapturePage() {
     if (cameraError) {
       return cameraError;
     }
-    return "Make sure your face is well-lit and centered. This capture uses your front camera.";
+    return "Good lighting, no sunglasses, face centered.";
   }, [cameraError]);
 
   let body: JSX.Element;
@@ -241,8 +259,8 @@ export function SelfieCapturePage() {
   } else if (sessionState === "submitted") {
     body = (
       <div className="space-y-4 text-center">
-        <p className="text-lg font-semibold text-emerald-700">Selfie submitted!</p>
-        <p className="text-sm text-slate-600">You can close this page. We'll review your selfie in the background.</p>
+        <p className="text-lg font-semibold text-emerald-700">Safety check complete</p>
+        <p className="text-sm text-slate-600">You can close this page and continue onboarding.</p>
         <div className="flex flex-col gap-3">
           <a
             href={returnUrl}
@@ -263,12 +281,68 @@ export function SelfieCapturePage() {
         </p>
       </div>
     );
+  } else if (ageGateFeedback?.bucket === "unsure") {
+    body = (
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold text-slate-900">Let&apos;s try that again</h2>
+        <p className="text-sm text-slate-700">We couldn&apos;t confirm eligibility from that selfie.</p>
+        <ul className="list-disc space-y-1 pl-4 text-sm text-slate-700">
+          <li>Remove hats/sunglasses</li>
+          <li>Face the camera straight on</li>
+        </ul>
+        <button
+          type="button"
+          onClick={() => void retakeSelfie()}
+          className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+        >
+          Retake selfie
+        </button>
+      </div>
+    );
+  } else if (ageGateFeedback?.bucket === "likely_minor") {
+    body = (
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold text-slate-900">Verami is 18+</h2>
+        <p className="text-sm text-slate-700">We couldn&apos;t confirm that you&apos;re 18+.</p>
+        {!ageGateFeedback.blocked && (
+          <p className="text-xs text-slate-600">
+            If you think this is a mistake, you can try one more selfie in better lighting.
+          </p>
+        )}
+        <div className="flex flex-col gap-3">
+          {!ageGateFeedback.blocked && ageGateFeedback.retriesRemaining > 0 && (
+            <button
+              type="button"
+              onClick={() => void retakeSelfie()}
+              className="w-full rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              Try again
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined") {
+                window.location.assign(returnUrl);
+              }
+            }}
+            className="w-full rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+          >
+            Exit
+          </button>
+        </div>
+      </div>
+    );
   } else {
     body = (
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <p className="text-sm text-slate-600">
-          This selfie must be taken live on your phone. We’ll auto-approve most selfies within a minute.
-        </p>
+        <p className="text-sm text-slate-600">To help keep Verami 18+ and reduce fake profiles, we ask for a quick selfie.</p>
+        <ul className="list-disc space-y-1 pl-4 text-xs text-slate-600">
+          <li>Takes ~10 seconds</li>
+          <li>Used only to verify eligibility (18+) and authenticity</li>
+          <li>Not used for matching</li>
+          <li>Not shown on your profile</li>
+        </ul>
         <div className="space-y-3">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
             {capturedUrl ? (
@@ -318,10 +392,6 @@ export function SelfieCapturePage() {
             {uploading ? "Uploading..." : "Submit selfie"}
           </button>
         </div>
-        <p className="text-xs text-slate-500">
-          We store this selfie securely and only use it to keep both sides safe. By uploading, you agree to our privacy
-          policy.
-        </p>
       </form>
     );
   }
@@ -331,7 +401,7 @@ export function SelfieCapturePage() {
       <div className="mx-auto max-w-md px-6 py-10">
         <header className="mb-6 space-y-2 text-center">
           <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Verami Concierge</p>
-          <h1 className="text-2xl font-bold text-slate-900">Verify your selfie</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Quick safety check</h1>
         </header>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">{body}</div>
       </div>

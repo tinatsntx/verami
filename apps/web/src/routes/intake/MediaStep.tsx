@@ -95,6 +95,12 @@ export function MediaStep() {
     }
   }, [selfieStatus]);
 
+  const ageGate = identityStatus?.ageGate;
+  const ageGateEnabled = Boolean(ageGate?.enabled);
+  const ageGateBucket = ageGate?.bucket ?? null;
+  const ageGateBlocked = ageGate?.blocked ?? false;
+  const canContinue = !ageGateEnabled || ageGateBucket === "likely_adult";
+
   const formattedSelfieReason = useMemo(() => {
     if (!identityStatus?.selfieReviewReason) {
       return null;
@@ -139,6 +145,14 @@ export function MediaStep() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("media")) return;
+    if (!canContinue) {
+      setSelfieError(
+        ageGateBucket === "likely_minor"
+          ? "Verami is 18+ only. Please complete the safety retry step before continuing."
+          : "We need one more selfie check before you continue.",
+      );
+      return;
+    }
     if (next) {
       setCurrentStep(next.id);
       void saveDraft({ background: true });
@@ -220,16 +234,71 @@ export function MediaStep() {
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">Selfie verification</h3>
+            <h3 className="text-lg font-semibold text-slate-900">Quick safety check</h3>
             <p className="text-sm text-slate-600">
-              Scan a one-time QR code with your phone to capture a selfie. We auto-approve most selfies within a minute.
+              To help keep Verami 18+ and reduce fake profiles, we ask for a quick selfie.
             </p>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">
+              <li>Takes ~10 seconds</li>
+              <li>Used only to verify eligibility (18+) and authenticity</li>
+              <li>Not used for matching</li>
+              <li>Not shown on your profile</li>
+            </ul>
           </div>
           <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${selfieStatusClass}`}>
             {selfieStatusLabel}
           </span>
         </div>
+        <p className="text-xs text-slate-500">Good lighting, no sunglasses, face centered.</p>
         {statusError && <p className="text-sm text-amber-600">{statusError}</p>}
+        {ageGateEnabled && ageGateBucket === "unsure" && (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <h4 className="text-base font-semibold text-slate-900">Let&apos;s try that again</h4>
+            <p className="text-sm text-slate-700">We couldn&apos;t confirm eligibility from that selfie.</p>
+            <ul className="list-disc space-y-1 pl-4 text-sm text-slate-700">
+              <li>Remove hats/sunglasses</li>
+              <li>Face the camera straight on</li>
+            </ul>
+            <button
+              type="button"
+              onClick={handleCreateSelfieSession}
+              disabled={!userId || creatingSession}
+              className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {creatingSession ? "Generating..." : "Retake selfie"}
+            </button>
+          </div>
+        )}
+        {ageGateEnabled && ageGateBucket === "likely_minor" && (
+          <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
+            <h4 className="text-base font-semibold text-slate-900">Verami is 18+</h4>
+            <p className="text-sm text-slate-700">We couldn&apos;t confirm that you&apos;re 18+.</p>
+            {!ageGateBlocked && (
+              <p className="text-xs text-slate-600">
+                If you think this is a mistake, you can try one more selfie in better lighting.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-3">
+              {!ageGateBlocked && (
+                <button
+                  type="button"
+                  onClick={handleCreateSelfieSession}
+                  disabled={!userId || creatingSession}
+                  className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {creatingSession ? "Generating..." : "Try again"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate("/")}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+              >
+                Exit
+              </button>
+            </div>
+          </div>
+        )}
         {selfieStatus === "rejected" && formattedSelfieReason && (
           <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             Last review: {formattedSelfieReason}
@@ -288,9 +357,10 @@ export function MediaStep() {
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
         backLabel={previous ? `Back to ${previous.title}` : "Back"}
         onNext={() => undefined}
-        nextLabel={next ? `Continue to ${next.title}` : "Next"}
+        nextLabel={next ? `Continue to ${next.title}` : "Continue"}
         onSave={() => saveDraft()}
         saving={saving}
+        disableNext={!canContinue}
       />
     </form>
   );
