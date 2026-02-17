@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import { getRcfaStatus } from "../../api/rcfa";
 import { fetchMembershipStatus, type MembershipStatus } from "../../api/paypal";
 import { MembershipActions } from "../../components/MembershipActions";
+import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useSession } from "../../hooks/useSession";
 import { clearMembershipGateRequired } from "../../lib/postIntakeFlow";
+import { hasCompletedRcfa } from "../../lib/rcfaGate";
 
 const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: "ok" | "warn" }> = {
   active_trial: {
@@ -35,6 +38,7 @@ const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: 
 };
 
 export function MembershipPage() {
+  const navigate = useNavigate();
   const location = useLocation();
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
@@ -54,13 +58,63 @@ export function MembershipPage() {
       membershipSource?: "PAYPAL" | "FOUNDING" | "REFERRAL" | null;
     } | null;
   } | null>(null);
+  const [rcfaGateStatus, setRcfaGateStatus] = useState<"checking" | "ready" | "blocked" | "error">("checking");
+
+  const nextPath = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const candidate = params.get("next");
+    if (candidate && candidate.startsWith("/") && !candidate.startsWith("//")) {
+      return candidate;
+    }
+    return "/concierge";
+  }, [location.search]);
+  const shouldGateWithRcfa = FEATURE_RCFA_ENABLED && nextPath === "/results";
 
   useEffect(() => {
     clearMembershipGateRequired();
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    if (!shouldGateWithRcfa) {
+      setRcfaGateStatus("ready");
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const runGate = async () => {
+      setRcfaGateStatus("checking");
+      try {
+        const rcfaStatus = await getRcfaStatus();
+        if (!hasCompletedRcfa(rcfaStatus.latest)) {
+          if (cancelled) return;
+          setRcfaGateStatus("blocked");
+          navigate("/intake/rcfa", { replace: true });
+          return;
+        }
+        if (!cancelled) {
+          setRcfaGateStatus("ready");
+        }
+      } catch (error) {
+        console.error("membership rcfa gate failed", error);
+        if (!cancelled) {
+          setRcfaGateStatus("error");
+        }
+      }
+    };
+
+    void runGate();
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, shouldGateWithRcfa]);
+
+  useEffect(() => {
     const load = async () => {
+      if (shouldGateWithRcfa && rcfaGateStatus !== "ready") {
+        return;
+      }
       if (!userId) {
         setMembership(null);
         return;
@@ -78,16 +132,7 @@ export function MembershipPage() {
       }
     };
     void load();
-  }, [userId]);
-
-  const nextPath = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    const candidate = params.get("next");
-    if (candidate && candidate.startsWith("/") && !candidate.startsWith("//")) {
-      return candidate;
-    }
-    return "/concierge";
-  }, [location.search]);
+  }, [rcfaGateStatus, shouldGateWithRcfa, userId]);
 
   const planStatus: MembershipStatus = membership?.planStatus ?? "inactive";
   const status = useMemo(() => statusCopy[planStatus], [planStatus]);
@@ -113,6 +158,33 @@ export function MembershipPage() {
     }
     return "bg-slate-200 text-slate-700 ring-1 ring-slate-300";
   }, [membership?.tier]);
+
+  if (shouldGateWithRcfa && rcfaGateStatus === "checking") {
+    return (
+      <section className="mx-auto max-w-2xl space-y-3 px-4 py-10">
+        <h1 className="text-2xl font-semibold text-slate-900">Preparing your membership options…</h1>
+        <p className="text-sm text-slate-600">Checking RCFA completion before membership checkout.</p>
+      </section>
+    );
+  }
+
+  if (shouldGateWithRcfa && (rcfaGateStatus === "blocked" || rcfaGateStatus === "error")) {
+    return (
+      <section className="mx-auto max-w-2xl space-y-4 px-4 py-10">
+        <h1 className="text-2xl font-semibold text-slate-900">Finish RCFA quick check-in first</h1>
+        <p className="text-sm text-slate-600">
+          RCFA quick check-in is required before membership and matchmaking so your first matches are calibrated.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate("/intake/rcfa", { replace: true })}
+          className="inline-flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500"
+        >
+          Continue RCFA quick check-in
+        </button>
+      </section>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">

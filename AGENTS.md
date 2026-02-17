@@ -50,3 +50,18 @@ If not present, fail gracefully with a clear error instructing where to put them
   - FEATURE_RCFA_EXPLANATIONS_ENABLED
 
 Why this works: Codex reads and follows AGENTS.md automatically during runs, so you get consistent behavior across tasks.
+
+## Repository Operating Guardrails
+- Run setup with: `npm run bootstrap`
+- Baseline validation commands:
+  - `npm run lint`
+  - `npm run typecheck`
+  - `npm run test`
+  - `npm run build`
+- For focused checks during incremental batches, run affected workspace commands (for example `npm run test --workspace apps/backend`).
+- After each safe batch of 1-3 related changes:
+  - run relevant verification commands,
+  - commit with a clear message and `Verification:` block in the commit body,
+  - push immediately to origin.
+- Do not use destructive git operations (`git reset --hard`, force-push, or history rewriting).
+- Do not commit secrets or private environment values; only update examples/docs.

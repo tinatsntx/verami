@@ -12,6 +12,7 @@ import { Toast } from "../../components/Toast";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { isMembershipGateRequired } from "../../lib/postIntakeFlow";
+import { hasCompletedRcfa } from "../../lib/rcfaGate";
 import { useStoredEmail } from "../concierge/hooks/useStoredEmail";
 
 type MatchResponse = {
@@ -58,16 +59,6 @@ function useOptionalIntakeWizard() {
   }
 }
 
-function hasCompletedRcfa(latest: unknown): boolean {
-  if (!latest || typeof latest !== "object") return false;
-  const record = latest as Record<string, unknown>;
-  return (
-    typeof record.completedAt === "string" ||
-    typeof record.useStatus === "string" ||
-    typeof record.interpretability === "string"
-  );
-}
-
 export function ResultsPage() {
   const navigate = useNavigate();
   const wizard = useOptionalIntakeWizard();
@@ -82,7 +73,9 @@ export function ResultsPage() {
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
   const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
-  const [flowGateStatus, setFlowGateStatus] = useState<"checking" | "ready">(
+  const [flowGateStatus, setFlowGateStatus] = useState<
+    "checking" | "ready" | "membership_required" | "rcfa_required" | "error"
+  >(
     FEATURE_RCFA_ENABLED ? "checking" : "ready",
   );
 
@@ -101,35 +94,41 @@ export function ResultsPage() {
   useEffect(() => {
     let cancelled = false;
 
-    if (isMembershipGateRequired()) {
-      navigate("/membership?next=%2Fresults", { replace: true });
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    if (!FEATURE_RCFA_ENABLED) {
-      setFlowGateStatus("ready");
-      return () => {
-        cancelled = true;
-      };
-    }
-
     const ensureRcfaComplete = async () => {
-      try {
-        const status = await getRcfaStatus();
-        if (!hasCompletedRcfa(status.latest)) {
-          if (!cancelled) {
-            navigate("/intake/rcfa", { replace: true });
+      let redirectMembership = false;
+      let nextStatus: "ready" | "membership_required" | "rcfa_required" | "error" = "ready";
+
+      if (!FEATURE_RCFA_ENABLED) {
+        redirectMembership = isMembershipGateRequired();
+      } else {
+        try {
+          const rcfaStatus = await getRcfaStatus();
+          if (!hasCompletedRcfa(rcfaStatus.latest)) {
+            nextStatus = "rcfa_required";
+          } else {
+            redirectMembership = isMembershipGateRequired();
           }
-          return;
+        } catch (err) {
+          console.error("rcfa status fetch failed", err);
+          nextStatus = "error";
         }
-      } catch (err) {
-        console.error("rcfa status fetch failed", err);
-      } finally {
-        if (!cancelled) {
-          setFlowGateStatus("ready");
-        }
+      }
+
+      if (cancelled) {
+        return;
+      }
+
+      if (nextStatus === "ready" && redirectMembership) {
+        nextStatus = "membership_required";
+      }
+      setFlowGateStatus(nextStatus);
+      if (nextStatus === "rcfa_required") {
+        navigate("/intake/rcfa", { replace: true });
+        return;
+      }
+
+      if (nextStatus === "membership_required") {
+        navigate("/membership?next=%2Fresults", { replace: true });
       }
     };
 
@@ -266,6 +265,47 @@ export function ResultsPage() {
       <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
         <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
         <p className="text-sm text-slate-600">Preparing your next step…</p>
+      </section>
+    );
+  }
+
+  if (flowGateStatus === "error") {
+    return (
+      <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="text-sm font-semibold text-amber-900">
+            We couldn&apos;t verify RCFA completion.
+          </p>
+          <p className="mt-1 text-sm text-amber-800">
+            Continue the RCFA quick check-in before viewing matches.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate("/intake/rcfa", { replace: true })}
+          className="inline-flex w-fit items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-500"
+        >
+          Continue RCFA quick check-in
+        </button>
+      </section>
+    );
+  }
+
+  if (flowGateStatus === "rcfa_required") {
+    return (
+      <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <p className="text-sm text-slate-600">RCFA quick check-in is required before matchmaking.</p>
+      </section>
+    );
+  }
+
+  if (flowGateStatus === "membership_required") {
+    return (
+      <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
+        <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
+        <p className="text-sm text-slate-600">Opening membership options before match results…</p>
       </section>
     );
   }
