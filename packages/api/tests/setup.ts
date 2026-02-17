@@ -63,6 +63,8 @@ vi.mock("@prisma/client", async (importOriginal) => {
   const CallSignalType = actual?.CallSignalType ?? { offer: "offer", answer: "answer", candidate: "candidate" } as const;
   const ProxyStatus = actual?.ProxyStatus ?? { open: "open", closed: "closed" } as const;
   const ModerationEventType = actual?.ModerationEventType ?? { text: "text", report: "report" } as const;
+  const VerificationStatus =
+    actual?.VerificationStatus ?? { pending: "pending", approved: "approved", declined: "declined" } as const;
   return {
     ...(actual ?? {}),
     Prisma: {
@@ -77,6 +79,7 @@ vi.mock("@prisma/client", async (importOriginal) => {
     CallSignalType,
     ProxyStatus,
     ModerationEventType,
+    VerificationStatus,
     PrismaClient: vi.fn(() => mockPrisma),
   };
 });
