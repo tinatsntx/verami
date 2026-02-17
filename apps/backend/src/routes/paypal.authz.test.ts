@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
@@ -39,6 +39,7 @@ describeDb("PayPal route user binding", () => {
 
     expect(res.body.ok).toBe(false);
     expect(res.body.error).toBe("user_id_mismatch");
+    expect(typeof res.body.requestId).toBe("string");
   });
 
   it("rejects subscription creation for a mismatched body userId", async () => {
@@ -53,6 +54,28 @@ describeDb("PayPal route user binding", () => {
 
     expect(res.body.ok).toBe(false);
     expect(res.body.error).toBe("user_id_mismatch");
+    expect(typeof res.body.requestId).toBe("string");
   });
 });
 
+describe("PayPal subscription rate limiting", () => {
+  const app = createApp();
+  const rateLimitUserId = "30000000-0000-0000-0000-000000009999";
+  const rateLimitToken = jwt.sign({ sub: rateLimitUserId }, process.env.JWT_SECRET!);
+  const mismatchedPathUserId = "30000000-0000-0000-0000-000000008888";
+
+  it("rate limits repeated mismatched user lookups", async () => {
+    let lastResponse: request.Response | null = null;
+    for (let i = 0; i < 31; i += 1) {
+      lastResponse = await request(app)
+        .get(`/api/paypal/subscriptions/user/${mismatchedPathUserId}`)
+        .set("Authorization", `Bearer ${rateLimitToken}`);
+    }
+
+    expect(lastResponse).not.toBeNull();
+    expect(lastResponse?.status).toBe(429);
+    expect(lastResponse?.body?.ok).toBe(false);
+    expect(lastResponse?.body?.error).toBe("paypal_rate_limited");
+    expect(typeof lastResponse?.body?.requestId).toBe("string");
+  });
+});
