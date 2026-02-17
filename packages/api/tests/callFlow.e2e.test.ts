@@ -25,6 +25,7 @@ import { prisma } from "../src/lib/prisma";
 
 describe("call flow e2e", () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     matches.clear();
     calls.clear();
     signals.length = 0;
