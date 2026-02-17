@@ -163,6 +163,7 @@ model User {
   profile                 Profile?
   valuesMap               ValuesMap?
   preferences             Preferences?
+  matchSlate              MatchSlate?
   profileEmbedding        ProfileEmbedding?
   matchesInitiated        Match[]      @relation("MatchA")
   matchesReceived         Match[]      @relation("MatchB")
@@ -279,6 +280,22 @@ model Match {
 
   @@unique([a, b])
   @@map("matches")
+}
+
+model MatchSlate {
+  id          String   @id @default(cuid())
+  userId      String   @unique @db.Uuid @map("user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  generatedAt DateTime @map("generated_at")
+  nextDropAt  DateTime @map("next_drop_at")
+  tier        String
+  slateSize   Int      @map("slate_size")
+  data        Json
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([nextDropAt], map: "match_slates_next_drop_at_idx")
+  @@map("match_slates")
 }
 
 model BotNegotiation {

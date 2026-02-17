@@ -104,8 +104,9 @@ export function MembershipActions() {
       <div>
         <p className="text-sm font-semibold text-slate-900">Membership options</p>
         <p className="text-sm text-slate-600">
-          Free Core stays open. Verified plans unlock priority surfacing, higher match cadence, and concierge priority.
+          Free Core stays open. Member lanes unlock faster Match Drops and higher queue priority.
         </p>
+        <p className="text-xs text-slate-500">Safety Verification is required for everyone (phone + selfie).</p>
         <p className="text-xs text-slate-500">Most members upgrade for faster introductions and priority handling.</p>
         <p className="text-xs text-slate-500">Date Stakes remains an optional trust feature, not a required fee.</p>
       </div>
@@ -117,10 +118,16 @@ export function MembershipActions() {
 
       {founding ? (
         <PaidTierCard
-          title="Founding Verified"
+          title="Founding"
           subtitle="$7/month seat-capped pilot offer"
           badgeLabel="Founding"
           badgeClassName="bg-violet-50 text-violet-700"
+          perks={[
+            "Faster Match Drops",
+            "Priority matching lane",
+            "Founding badge",
+            "Concierge tools (coming soon)",
+          ]}
           tier="FOUNDING_VERIFIED"
           trialDays={normalizeTrialDays(founding.trialDays)}
           available={Boolean(founding.available)}
@@ -134,10 +141,16 @@ export function MembershipActions() {
 
       {verified ? (
         <PaidTierCard
-          title="Verified"
+          title="Member"
           subtitle="$19/month with a short free trial"
-          badgeLabel="Verified"
+          badgeLabel="Member"
           badgeClassName="bg-emerald-50 text-emerald-700"
+          perks={[
+            "Fastest Match Drops",
+            "Highest priority matching lane",
+            "Member badge",
+            "Concierge tools (coming soon)",
+          ]}
           tier="VERIFIED"
           trialDays={normalizeTrialDays(verified.trialDays)}
           available={Boolean(verified.available)}
@@ -163,7 +176,7 @@ export function MembershipActions() {
         <p className="mt-1 text-sm text-slate-600">
           Complete onboarding, receive matches, and message after mutual match.
         </p>
-        <p className="mt-1 text-xs text-slate-500">Lower priority lane with standard match cadence.</p>
+        <p className="mt-1 text-xs text-slate-500">Standard match cadence and standard queue priority.</p>
       </article>
 
       {error ? (
@@ -186,6 +199,7 @@ function PaidTierCard(props: {
   subtitle: string;
   badgeLabel: string;
   badgeClassName: string;
+  perks: string[];
   tier: MembershipCheckoutTier;
   trialDays: number;
   available: boolean;
@@ -200,6 +214,7 @@ function PaidTierCard(props: {
     subtitle,
     badgeLabel,
     badgeClassName,
+    perks,
     tier,
     trialDays,
     available,
@@ -244,6 +259,11 @@ function PaidTierCard(props: {
       <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
       <p className="mt-1 text-xs text-slate-500">{trialDays}-day free trial via PayPal.</p>
       {seatText ? <p className="mt-1 text-xs text-slate-500">{seatText}</p> : null}
+      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">
+        {perks.map((perk) => (
+          <li key={perk}>{perk}</li>
+        ))}
+      </ul>
       <button
         type="button"
         className="mt-3 inline-flex w-full items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"

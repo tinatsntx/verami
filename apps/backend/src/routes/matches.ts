@@ -37,7 +37,7 @@ import {
 } from "../services/solicitationGuardrails";
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
-import { resolveMembershipTier } from "../services/membershipTier";
+import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 
 export const router = Router();
 
@@ -83,6 +83,118 @@ const parseFiniteNumber = (raw: string | undefined, fallback: number) => {
 
 const FREE_CORE_MATCH_LIMIT = parsePositiveInt(process.env.FREE_CORE_MATCH_LIMIT, 5);
 const VERIFIED_LANE_SCORE_BOOST = parseFiniteNumber(process.env.VERIFIED_LANE_SCORE_BOOST, 8);
+const MATCH_DROP_FREE_COOLDOWN_HOURS = parsePositiveInt(process.env.MATCH_DROP_FREE_COOLDOWN_HOURS, 72);
+const MATCH_DROP_FOUNDING_COOLDOWN_HOURS = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_COOLDOWN_HOURS, 24);
+const MATCH_DROP_MEMBER_COOLDOWN_HOURS = parsePositiveInt(process.env.MATCH_DROP_MEMBER_COOLDOWN_HOURS, 12);
+const MATCH_DROP_FREE_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FREE_SLATE_SIZE, FREE_CORE_MATCH_LIMIT);
+const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_SLATE_SIZE, 12);
+const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
+
+type MatchDropTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
+
+type MatchDropCadence = {
+  tier: MatchDropTier;
+  cooldownHours: number;
+  slateSize: number;
+};
+
+type MatchDropMeta = {
+  generatedAt: string;
+  nextDropAt: string;
+  tier: MatchDropTier;
+  slateSize: number;
+  cooldownHours: number;
+  cached: boolean;
+};
+
+type MatchSlatePayload = {
+  ok: true;
+  items: unknown[];
+  nextCursor?: string;
+};
+
+function normalizeRequestedLimit(limit: number): number {
+  return Math.max(1, Math.min(50, Math.round(limit)));
+}
+
+function mapMembershipTierToDropTier(tier: MembershipTier): MatchDropTier {
+  if (tier === "FOUNDING_VERIFIED") {
+    return "FOUNDING";
+  }
+  if (tier === "VERIFIED") {
+    return "MEMBER";
+  }
+  return "FREE_CORE";
+}
+
+function getMatchCadenceForTier(tier: MembershipTier, requestedLimit: number): MatchDropCadence {
+  const normalizedRequestedLimit = normalizeRequestedLimit(requestedLimit);
+  const dropTier = mapMembershipTierToDropTier(tier);
+  if (dropTier === "FOUNDING") {
+    return {
+      tier: dropTier,
+      cooldownHours: MATCH_DROP_FOUNDING_COOLDOWN_HOURS,
+      slateSize: Math.min(normalizedRequestedLimit, MATCH_DROP_FOUNDING_SLATE_SIZE),
+    };
+  }
+  if (dropTier === "MEMBER") {
+    return {
+      tier: dropTier,
+      cooldownHours: MATCH_DROP_MEMBER_COOLDOWN_HOURS,
+      slateSize: Math.min(normalizedRequestedLimit, MATCH_DROP_MEMBER_SLATE_SIZE),
+    };
+  }
+
+  // Preserve existing Free Core cap unless explicitly configured.
+  const freeSlateCap = Math.min(MATCH_DROP_FREE_SLATE_SIZE, FREE_CORE_MATCH_LIMIT);
+  return {
+    tier: dropTier,
+    cooldownHours: MATCH_DROP_FREE_COOLDOWN_HOURS,
+    slateSize: Math.min(normalizedRequestedLimit, freeSlateCap),
+  };
+}
+
+function parseForceRefresh(value: string | undefined): boolean {
+  if (!value) {
+    return false;
+  }
+  const normalized = value.trim().toLowerCase();
+  return normalized === "1" || normalized === "true" || normalized === "yes";
+}
+
+function parseMatchSlatePayload(value: unknown): MatchSlatePayload | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (record.ok !== true || !Array.isArray(record.items)) {
+    return null;
+  }
+  const payload: MatchSlatePayload = {
+    ok: true,
+    items: record.items,
+  };
+  if (typeof record.nextCursor === "string" && record.nextCursor.trim().length > 0) {
+    payload.nextCursor = record.nextCursor;
+  }
+  return payload;
+}
+
+function buildMatchDropMeta(
+  cadence: MatchDropCadence,
+  generatedAt: Date,
+  nextDropAt: Date,
+  cached: boolean,
+): MatchDropMeta {
+  return {
+    generatedAt: generatedAt.toISOString(),
+    nextDropAt: nextDropAt.toISOString(),
+    tier: cadence.tier,
+    slateSize: cadence.slateSize,
+    cooldownHours: cadence.cooldownHours,
+    cached,
+  };
+}
 
 function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -339,7 +451,7 @@ viewerId: string,
 
 router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
   try {
-    const { email, limit } = req.query as unknown as MatchQueryInput;
+    const { email, limit, force } = req.query as unknown as MatchQueryInput;
     const normalizedEmail = email.trim().toLowerCase();
 
     const seeker = await prisma.user.findUnique({
@@ -356,14 +468,50 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       return;
     }
 
-    const snapshots = await loadCandidateSnapshots(limit ?? 20);
+    const requestedLimit = limit ?? 20;
+    const seekerTier = resolveMembershipTier({
+      planStatus: seeker.planStatus,
+      membershipActiveUntil: seeker.membershipActiveUntil,
+      membershipSource: seeker.membershipSource,
+      paypalPlanId: seeker.paypalSubscriptionId ?? null,
+    });
+    const seekerIsPaidLane = seekerTier !== "FREE";
+    const cadence = getMatchCadenceForTier(seekerTier, requestedLimit);
+    const forceRefresh = parseForceRefresh(force);
+
+    const existingSlate = await prisma.matchSlate.findUnique({
+      where: { userId: seeker.id },
+    });
+    const hasSameTierSlate = existingSlate?.tier === cadence.tier;
+    const cachedPayload = parseMatchSlatePayload(existingSlate?.data ?? null);
+    const now = new Date();
+    const dropLocked =
+      Boolean(existingSlate) &&
+      hasSameTierSlate &&
+      Boolean(existingSlate?.nextDropAt && existingSlate.nextDropAt > now);
+
+    if (cachedPayload && existingSlate && dropLocked) {
+      if (forceRefresh) {
+        console.info("[matches] force refresh requested before next drop; returning cached slate", {
+          userId: seeker.id,
+          nextDropAt: existingSlate.nextDropAt.toISOString(),
+        });
+      }
+      res.json({
+        ...cachedPayload,
+        meta: buildMatchDropMeta(cadence, existingSlate.generatedAt, existingSlate.nextDropAt, true),
+      });
+      return;
+    }
+
+    const snapshots = await loadCandidateSnapshots(requestedLimit);
     const matchContext = buildMatchContext(seeker);
     const requestId = (req as any).requestId ?? null;
     const experimentKey = getMatchRankingExperimentKey();
     const experiment = await resolveExperimentContext({ userId: seeker.id, key: experimentKey, requestId });
     const ranker = getRankerForVariant(experiment.variant);
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
-    const ranked = await ranker.rank(snapshots, rankerContext, limit ?? 20);
+    const ranked = await ranker.rank(snapshots, rankerContext, requestedLimit);
     const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
     const rankedCandidateIds = rankedItems.map((entry) => entry.candidate.id);
 
@@ -384,14 +532,6 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     candidateStatuses.forEach((candidate) => {
       candidateStatusMap.set(candidate.id, candidate);
     });
-
-    const seekerTier = resolveMembershipTier({
-      planStatus: seeker.planStatus,
-      membershipActiveUntil: seeker.membershipActiveUntil,
-      membershipSource: seeker.membershipSource,
-      paypalPlanId: seeker.paypalSubscriptionId ?? null,
-    });
-    const seekerIsPaidLane = seekerTier !== "FREE";
 
     const boostedRankedItems = rankedItems
       .map((entry) => {
@@ -415,9 +555,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       })
       .sort((left, right) => right.adjustedScore - left.adjustedScore);
 
-    const requestedLimit = limit ?? 20;
-    const responseLimit = seekerIsPaidLane ? requestedLimit : Math.min(requestedLimit, FREE_CORE_MATCH_LIMIT);
-    const selectedRankedItems = boostedRankedItems.slice(0, responseLimit);
+    const selectedRankedItems = boostedRankedItems.slice(0, cadence.slateSize);
     const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
 
     await recordExperimentExposure({
@@ -594,7 +732,33 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
       };
     });
 
-    res.json({ ok: true, items });
+    const responsePayload: MatchSlatePayload = { ok: true, items };
+    const generatedAt = new Date();
+    const nextDropAt = new Date(generatedAt.getTime() + cadence.cooldownHours * 60 * 60 * 1000);
+
+    await prisma.matchSlate.upsert({
+      where: { userId: seeker.id },
+      create: {
+        userId: seeker.id,
+        generatedAt,
+        nextDropAt,
+        tier: cadence.tier,
+        slateSize: cadence.slateSize,
+        data: responsePayload as any,
+      },
+      update: {
+        generatedAt,
+        nextDropAt,
+        tier: cadence.tier,
+        slateSize: cadence.slateSize,
+        data: responsePayload as any,
+      },
+    });
+
+    res.json({
+      ...responsePayload,
+      meta: buildMatchDropMeta(cadence, generatedAt, nextDropAt, false),
+    });
   } catch (error: any) {
     console.error("matches lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });

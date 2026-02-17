@@ -18,6 +18,8 @@ const matchFindManyMock = vi.spyOn(prisma.match, "findMany");
 const matchFindFirstMock = vi.spyOn(prisma.match, "findFirst");
 const matchCreateMock = vi.spyOn(prisma.match, "create");
 const matchUpdateMock = vi.spyOn(prisma.match, "update");
+const matchSlateFindUniqueMock = vi.spyOn(prisma.matchSlate, "findUnique");
+const matchSlateUpsertMock = vi.spyOn(prisma.matchSlate, "upsert");
 const loadSnapshotsMock = vi.spyOn(candidateRepository, "loadCandidateSnapshots");
 
 describe("matches API", () => {
@@ -29,11 +31,23 @@ describe("matches API", () => {
     matchFindFirstMock.mockReset();
     matchCreateMock.mockReset();
     matchUpdateMock.mockReset();
+    matchSlateFindUniqueMock.mockReset();
+    matchSlateUpsertMock.mockReset();
     loadSnapshotsMock.mockReset();
 
     userUpsertMock.mockResolvedValue({ id: "seeker-1" } as any);
     matchFindManyMock.mockResolvedValue([]);
     userFindManyMock.mockResolvedValue([]);
+    matchSlateFindUniqueMock.mockResolvedValue(null);
+    matchSlateUpsertMock.mockResolvedValue({
+      id: "slate-1",
+      userId: "seeker-1",
+      generatedAt: new Date(),
+      nextDropAt: new Date(Date.now() + 60 * 60 * 1000),
+      tier: "FREE_CORE",
+      slateSize: 5,
+      data: { ok: true, items: [] },
+    } as any);
 
     delete process.env.EXPERIMENTS_ENABLED;
     delete process.env.MATCH_RANKING_EXPERIMENT_KEY;
@@ -158,6 +172,73 @@ describe("matches API", () => {
     expect(combinedConflicts).not.toContain("Schedules do not overlap in the stored data.");
     expect(JSON.stringify(firstMatch)).not.toContain("Shared interests");
     expect(JSON.stringify(firstMatch)).not.toContain("Similar availability");
+  });
+
+  it("returns cached match drop slate until nextDropAt", async () => {
+    const email = `cached-drop-${Date.now()}@example.com`;
+    const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
+    const now = Date.now();
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      planStatus: "inactive",
+      launchRiskFlags: null,
+      selfieStatus: null,
+    } as any);
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      profile: { displayName: "Casey" },
+      preferences: {
+        ageMin: 30,
+        ageMax: 40,
+        maxDistanceKm: 25,
+        dealbreakers: [],
+      },
+      valuesMap: { map: {} },
+      planStatus: "inactive",
+      membershipActiveUntil: null,
+      membershipSource: null,
+      paypalSubscriptionId: null,
+    } as any);
+
+    matchSlateFindUniqueMock.mockResolvedValueOnce({
+      id: "slate-1",
+      userId: "seeker-1",
+      generatedAt: new Date(now - 5 * 60 * 1000),
+      nextDropAt: new Date(now + 4 * 60 * 60 * 1000),
+      tier: "FREE_CORE",
+      slateSize: 5,
+      data: {
+        ok: true,
+        items: [
+          {
+            id: "cached-candidate-1",
+            score: 88,
+            reasons: ["Cached slate result"],
+            conflicts: [],
+            safeProfileSummary: { displayName: "Jordan", city: "Austin", photoVerified: false, verifiedLane: false },
+            explanations: {},
+            compatibility: null,
+            chat: null,
+          },
+        ],
+      },
+    } as any);
+
+    const matchesRes = await request(app)
+      .get("/v1/matches")
+      .set("Authorization", `Bearer ${token}`)
+      .query({ email, force: "1" })
+      .expect(200);
+
+    expect(matchesRes.body.ok).toBe(true);
+    expect(matchesRes.body.items).toHaveLength(1);
+    expect(matchesRes.body.items[0]?.id).toBe("cached-candidate-1");
+    expect(matchesRes.body.meta?.cached).toBe(true);
+    expect(typeof matchesRes.body.meta?.nextDropAt).toBe("string");
+    expect(loadSnapshotsMock).not.toHaveBeenCalled();
+    expect(matchSlateUpsertMock).not.toHaveBeenCalled();
   });
 
   it("does not return the requester as a match candidate", async () => {

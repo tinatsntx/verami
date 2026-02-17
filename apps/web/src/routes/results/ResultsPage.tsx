@@ -19,9 +19,19 @@ type MatchResponse = {
   ok: boolean;
   items: MatchCardProps["item"][];
   nextCursor?: string;
+  meta?: MatchDropMeta;
 };
 
 type FeedbackStatus = "idle" | "sending" | "sent" | "error";
+
+type MatchDropMeta = {
+  generatedAt: string;
+  nextDropAt: string;
+  tier: "FREE_CORE" | "FOUNDING" | "MEMBER";
+  slateSize: number;
+  cooldownHours: number;
+  cached: boolean;
+};
 
 const FEEDBACK_OPTIONS: Array<{ action: FeedbackAction; label: string }> = [
   { action: "more_like_this", label: "More like this" },
@@ -59,6 +69,51 @@ function useOptionalIntakeWizard() {
   }
 }
 
+function getRemainingMs(nextDropAt: string): number | null {
+  const parsed = new Date(nextDropAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed.getTime() - Date.now();
+}
+
+function describeTimeUntil(nextDropAt: string): string {
+  const remainingMs = getRemainingMs(nextDropAt);
+  if (remainingMs == null) {
+    return "soon";
+  }
+  if (remainingMs <= 0) {
+    return "now";
+  }
+  const minutes = Math.ceil(remainingMs / 60000);
+  if (minutes < 60) {
+    return `${minutes}m`;
+  }
+  const hours = Math.ceil(minutes / 60);
+  if (hours < 24) {
+    return `${hours}h`;
+  }
+  const days = Math.ceil(hours / 24);
+  return `${days}d`;
+}
+
+function describeUnlockWindow(nextDropAt: string): string {
+  const remainingMs = getRemainingMs(nextDropAt);
+  if (remainingMs == null || remainingMs <= 0) {
+    return "now";
+  }
+  const minutes = Math.ceil(remainingMs / 60000);
+  if (minutes < 60) {
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  }
+  const hours = Math.ceil(minutes / 60);
+  if (hours < 24) {
+    return `${hours} hour${hours === 1 ? "" : "s"}`;
+  }
+  const days = Math.ceil(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
 export function ResultsPage() {
   const navigate = useNavigate();
   const wizard = useOptionalIntakeWizard();
@@ -67,11 +122,13 @@ export function ResultsPage() {
 
   const [items, setItems] = useState<MatchCardProps["item"][]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [dropMeta, setDropMeta] = useState<MatchDropMeta | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [feedbackStatus, setFeedbackStatus] = useState<Record<string, FeedbackStatus>>({});
   const [welcomeName, setWelcomeName] = useState("there");
   const [showWelcomeToast, setShowWelcomeToast] = useState(false);
+  const [dropToastMessage, setDropToastMessage] = useState<string | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<VerificationLevelStatus | null>(null);
   const [flowGateStatus, setFlowGateStatus] = useState<
     "checking" | "ready" | "membership_required" | "rcfa_required" | "error"
@@ -139,8 +196,11 @@ export function ResultsPage() {
   }, [navigate]);
 
   const fetchMatches = useCallback(
-    async (cursor?: string, append = false) => {
+    async (options?: { cursor?: string; append?: boolean; force?: boolean }) => {
       if (!email) return;
+      const cursor = options?.cursor;
+      const append = options?.append ?? false;
+      const force = options?.force ?? false;
       setStatus("loading");
       setError(null);
       try {
@@ -148,12 +208,16 @@ export function ResultsPage() {
         if (cursor) {
           params.set("cursor", cursor);
         }
+        if (force) {
+          params.set("force", "1");
+        }
         const query = params.toString();
         const payload = await getJSON<MatchResponse>(`/v1/matches${query.length ? `?${query}` : ""}`);
         if (!payload.ok) {
           throw new Error("matches_fetch_failed");
         }
         setItems((current) => (append ? [...current, ...payload.items] : payload.items));
+        setDropMeta((current) => payload.meta ?? (append ? current : null));
         setNextCursor(payload.nextCursor ?? null);
         setStatus("ready");
       } catch (err) {
@@ -168,6 +232,7 @@ export function ResultsPage() {
             setStatus("ready");
             setItems([]);
             setNextCursor(null);
+            setDropMeta(null);
             return;
           }
 
@@ -241,9 +306,24 @@ export function ResultsPage() {
 
   const handleLoadMore = useCallback(() => {
     if (nextCursor) {
-      fetchMatches(nextCursor, true);
+      void fetchMatches({ cursor: nextCursor, append: true });
     }
   }, [fetchMatches, nextCursor]);
+
+  const handleRefresh = useCallback(() => {
+    if (status === "loading") {
+      return;
+    }
+    const nextDropAt = dropMeta?.nextDropAt;
+    if (nextDropAt) {
+      const remainingMs = getRemainingMs(nextDropAt);
+      if (remainingMs != null && remainingMs > 0) {
+        setDropToastMessage(`Your next match drop unlocks in ${describeUnlockWindow(nextDropAt)}.`);
+        return;
+      }
+    }
+    void fetchMatches({ force: true });
+  }, [dropMeta?.nextDropAt, fetchMatches, status]);
 
   const handleFeedback = useCallback(
     async (matchId: string, action: FeedbackAction) => {
@@ -332,12 +412,25 @@ export function ResultsPage() {
               : "We are actively searching for aligned matches based on your preferences."}
           </p>
         </div>
-        {accountActive ? (
-          <span className="inline-flex items-center gap-2 self-start rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-            Account Active
-          </span>
-        ) : null}
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          {dropMeta?.nextDropAt ? (
+            <p className="text-xs text-slate-600">Next match drop: {describeTimeUntil(dropMeta.nextDropAt)}</p>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={status === "loading"}
+            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-500 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {status === "loading" ? "Refreshing…" : "Refresh matches"}
+          </button>
+          {accountActive ? (
+            <span className="inline-flex items-center gap-2 self-start rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:self-end">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+              Account Active
+            </span>
+          ) : null}
+        </div>
       </header>
 
       {showWelcomeToast ? (
@@ -345,6 +438,14 @@ export function ResultsPage() {
           message={`Welcome, ${welcomeName} \u2014 here are your first matches \u2728`}
           onClose={handleDismissToast}
           durationMs={5000}
+        />
+      ) : null}
+
+      {dropToastMessage ? (
+        <Toast
+          message={dropToastMessage}
+          onClose={() => setDropToastMessage(null)}
+          durationMs={4000}
         />
       ) : null}
 

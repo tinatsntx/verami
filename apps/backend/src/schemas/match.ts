@@ -9,6 +9,7 @@ export const matchQuerySchema = z
       .email("Enter a valid email address"),
     limit: z.coerce.number().int().min(1).max(50).optional().default(20),
     cursor: z.string().trim().min(1).optional(),
+    force: z.string().trim().optional(),
   })
   .strict();
 
