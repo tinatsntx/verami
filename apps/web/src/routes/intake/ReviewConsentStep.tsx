@@ -39,6 +39,27 @@ export function ReviewConsentStep() {
     await submitDraft();
   };
 
+  if (submitStatus === "success" && submitResult) {
+    return (
+      <section className="space-y-4">
+        <section className="space-y-3 rounded-lg border border-brand-200 bg-brand-50 p-4">
+          <h2 className="text-lg font-semibold text-brand-900">After you submit</h2>
+          {FEATURE_RCFA_ENABLED ? (
+            <p className="text-sm text-brand-800">
+              You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
+              is non-diagnostic and is required before matchmaking.
+            </p>
+          ) : (
+            <p className="text-sm text-brand-800">
+              You'll continue to concierge chat after submitting to personalize your first introductions.
+            </p>
+          )}
+        </section>
+        <SubmitSuccessState submittedAt={submitResult.submittedAt} />
+      </section>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <section className="space-y-3 rounded-lg border border-brand-200 bg-brand-50 p-4">
@@ -55,7 +76,6 @@ export function ReviewConsentStep() {
         )}
       </section>
 
-      {submitStatus === "success" && submitResult ? <SubmitSuccessState submittedAt={submitResult.submittedAt} /> : null}
       {submitStatus === "error" && submitError && (
         <SubmitErrorState
           message={submitError}
