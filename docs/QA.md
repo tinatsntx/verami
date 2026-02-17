@@ -21,6 +21,40 @@ npm run test --workspace packages/api
 npm run test --workspace apps/web --if-present
 ```
 
+## Hard Test: Two-User Match + Messaging (UI)
+
+Seed a real pair and an open chat thread:
+
+```bash
+npm run qa:seed:match-chat -- --a=you+qa-a@example.com --b=you+qa-b@example.com
+```
+
+Optional env vars:
+
+- `QA_MATCH_A_NAME`, `QA_MATCH_B_NAME` (display names)
+- `QA_RESET_THREAD=1` (wipe existing thread for this pair, then seed fresh starter messages)
+
+Optional CLI flags:
+
+- `--a-name=QA Avery`, `--b-name=QA Blake`
+- `--reset-thread=true`
+
+What this seeder does:
+
+1. Upserts both users.
+2. Marks trust gates ready (`phoneVerified=true`, `selfieStatus=approved`).
+3. Marks RCFA complete and writes a valid `RcfaAssessmentResult`.
+4. Ensures a mutual open match exists.
+5. Seeds a two-message conversation if the thread is empty.
+
+Manual UI verification:
+
+1. Sign in as user A in one browser profile and open `/results`.
+2. Sign in as user B in another profile/incognito and open `/results`.
+3. Confirm the same match appears for both accounts.
+4. Send chat messages from both sides.
+5. Refresh both views and verify ordering + persistence.
+
 ## Manual Smoke (Core User Journey)
 
 1. Sign in:

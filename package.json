@@ -33,6 +33,7 @@
     "release:signoff": "npm run test:backend && npm run test:web && npm run test:e2e && npm run release:smoke:live && npm run release:smoke:live-ui",
     "db:migrate": "npm run db:migrate --workspace apps/backend",
     "db:seed": "npm run db:seed --workspace apps/backend",
+    "qa:seed:match-chat": "npm run qa:seed:match-chat --workspace apps/backend",
     "seed:candidates": "cross-env NODE_ENV=development SEED_CANDIDATES=true tsx apps/backend/src/match/devSeed.ts",
     "strict:on": "cross-env LIFESTYLE_STRICT=true LIFESTYLE_STRICT_KEYS=smoking npm run dev --workspace apps/backend",
     "strict:off": "cross-env LIFESTYLE_STRICT=false npm run dev --workspace apps/backend",
