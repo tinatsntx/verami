@@ -156,6 +156,14 @@ function dbPushEnabled() {
   return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
 }
 
+function migrateRecoveryAttemptLimit() {
+  const raw = Number.parseInt(process.env.PRISMA_MIGRATE_RECOVERY_ATTEMPTS ?? "12", 10);
+  if (Number.isNaN(raw) || raw < 1) {
+    return 12;
+  }
+  return raw;
+}
+
 function rcfaBootstrapEnabled() {
   const raw = process.env.PRISMA_RCFA_BOOTSTRAP_ON_P3009;
   if (!raw) return true;
@@ -173,30 +181,43 @@ function startServer() {
 }
 
 const npxCommand = process.platform === "win32" ? "npx.cmd" : "npx";
-const migrateResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+function runMigrateDeployWithRecovery() {
+  const configuredAutoResolveMigration = autoResolveMigrationName();
+  const maxAttempts = migrateRecoveryAttemptLimit();
+  const attemptedDirectHeals = new Set();
+  let attemptedConfiguredResolve = false;
 
-if (migrateResult.status !== 0) {
-  if (isKnownMigrateBlockingError(migrateResult)) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const migrateResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+    if (migrateResult.status === 0) {
+      return { status: "success", result: migrateResult };
+    }
+    if (!isKnownMigrateBlockingError(migrateResult)) {
+      return { status: "fatal", result: migrateResult };
+    }
+
     const detectedFailedMigration = parseFailedMigrationName(migrateResult);
-    const configuredAutoResolveMigration = autoResolveMigrationName();
     if (
       detectedFailedMigration &&
-      detectedFailedMigration !== configuredAutoResolveMigration &&
+      !attemptedDirectHeals.has(detectedFailedMigration) &&
       runDirectMigrationHistoryHeal(detectedFailedMigration)
     ) {
-      console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
-      const retryAfterDetectedHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
-      if (retryAfterDetectedHealResult.status === 0) {
-        console.warn("[startup] prisma migrate deploy succeeded after direct migration history heal.");
-        startServer();
-        return;
-      }
-      console.warn("[startup] prisma migrate deploy retry after detected migration history heal failed; continuing recovery flow.");
+      attemptedDirectHeals.add(detectedFailedMigration);
+      console.warn(
+        `[startup] retrying prisma migrate deploy after healing '${detectedFailedMigration}' (${attempt}/${maxAttempts}).`,
+      );
+      continue;
     }
+    if (detectedFailedMigration) {
+      attemptedDirectHeals.add(detectedFailedMigration);
+    }
+
     if (
       configuredAutoResolveMigration &&
+      !attemptedConfiguredResolve &&
       (!detectedFailedMigration || detectedFailedMigration === configuredAutoResolveMigration)
     ) {
+      attemptedConfiguredResolve = true;
       console.warn(
         `[startup] attempting to resolve failed migration '${configuredAutoResolveMigration}' as applied before retrying deploy.`,
       );
@@ -209,80 +230,65 @@ if (migrateResult.status !== 0) {
       ]);
       if (resolveResult.status === 0) {
         console.warn("[startup] prisma migrate resolve succeeded; retrying prisma migrate deploy.");
-        const retryResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
-        if (retryResult.status === 0) {
-          console.warn("[startup] prisma migrate deploy succeeded after resolve.");
-          startServer();
-          return;
-        }
-        const retryDetectedFailedMigration = parseFailedMigrationName(retryResult);
-        if (
-          retryDetectedFailedMigration &&
-          retryDetectedFailedMigration !== configuredAutoResolveMigration &&
-          runDirectMigrationHistoryHeal(retryDetectedFailedMigration)
-        ) {
-          console.warn("[startup] retrying prisma migrate deploy after follow-up migration history heal.");
-          const retryAfterFollowUpHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
-          if (retryAfterFollowUpHealResult.status === 0) {
-            console.warn("[startup] prisma migrate deploy succeeded after follow-up migration history heal.");
-            startServer();
-            return;
-          }
-          console.warn("[startup] prisma migrate deploy retry after follow-up history heal failed; continuing with fallback startup path.");
-        }
-        console.warn("[startup] prisma migrate deploy retry failed; continuing with fallback startup path.");
-      } else {
-        if (
-          isMigrationNameUniqueConstraintError(resolveResult) &&
-          runDirectMigrationHistoryHeal(configuredAutoResolveMigration)
-        ) {
-          console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
-          const retryAfterHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
-          if (retryAfterHealResult.status === 0) {
-            console.warn("[startup] prisma migrate deploy succeeded after direct migration history heal.");
-            startServer();
-            return;
-          }
-          console.warn("[startup] prisma migrate deploy retry after history heal failed; continuing with fallback startup path.");
-        } else {
-          console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
-        }
+        continue;
       }
+      if (
+        isMigrationNameUniqueConstraintError(resolveResult) &&
+        runDirectMigrationHistoryHeal(configuredAutoResolveMigration)
+      ) {
+        attemptedDirectHeals.add(configuredAutoResolveMigration);
+        console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
+        continue;
+      }
+      console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
     } else if (configuredAutoResolveMigration && detectedFailedMigration) {
       console.warn(
         `[startup] detected failed migration '${detectedFailedMigration}' does not match configured auto-resolve migration '${configuredAutoResolveMigration}'.`,
       );
     }
 
-    console.warn(
-      "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
-    );
-    if (rcfaBootstrapEnabled()) {
-      console.warn("[startup] attempting additive RCFA schema bootstrap via prisma db execute.");
-      const bootstrapResult = run(npxCommand, [
-        "prisma",
-        "db",
-        "execute",
-        "--schema",
-        "prisma/schema.prisma",
-        "--file",
-        "prisma/bootstrap_rcfa.sql",
-      ]);
-      if (bootstrapResult.status === 0) {
-        console.warn("[startup] RCFA schema bootstrap succeeded.");
-      } else {
-        console.warn("[startup] RCFA schema bootstrap failed; continuing startup with current schema.");
-      }
+    return { status: "blocked", result: migrateResult };
+  }
+
+  console.warn(
+    `[startup] reached prisma migrate recovery limit (${maxAttempts}) without success; continuing with fallback startup path.`,
+  );
+  return { status: "blocked", result: null };
+}
+
+const migrateOutcome = runMigrateDeployWithRecovery();
+
+if (migrateOutcome.status !== "success") {
+  if (migrateOutcome.status === "fatal") {
+    process.exit(migrateOutcome.result?.status ?? 1);
+  }
+
+  console.warn(
+    "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
+  );
+  if (rcfaBootstrapEnabled()) {
+    console.warn("[startup] attempting additive RCFA schema bootstrap via prisma db execute.");
+    const bootstrapResult = run(npxCommand, [
+      "prisma",
+      "db",
+      "execute",
+      "--schema",
+      "prisma/schema.prisma",
+      "--file",
+      "prisma/bootstrap_rcfa.sql",
+    ]);
+    if (bootstrapResult.status === 0) {
+      console.warn("[startup] RCFA schema bootstrap succeeded.");
+    } else {
+      console.warn("[startup] RCFA schema bootstrap failed; continuing startup with current schema.");
     }
-    if (dbPushEnabled()) {
-      console.warn("[startup] attempting full 'prisma db push --skip-generate' (opt-in).");
-      const pushResult = run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
-      if (pushResult.status !== 0) {
-        console.warn("[startup] prisma db push failed; continuing startup with current schema.");
-      }
+  }
+  if (dbPushEnabled()) {
+    console.warn("[startup] attempting full 'prisma db push --skip-generate' (opt-in).");
+    const pushResult = run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
+    if (pushResult.status !== 0) {
+      console.warn("[startup] prisma db push failed; continuing startup with current schema.");
     }
-  } else {
-    process.exit(migrateResult.status ?? 1);
   }
 }
 
