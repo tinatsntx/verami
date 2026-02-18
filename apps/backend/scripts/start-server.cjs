@@ -27,7 +27,11 @@ function run(command, args) {
 
 function isKnownMigrateBlockingError(result) {
   const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.toLowerCase();
-  return combined.includes("error: p3009") || combined.includes("failed migrations in the target database");
+  return (
+    combined.includes("error: p3009") ||
+    combined.includes("failed migrations in the target database") ||
+    isMigrationNameUniqueConstraintError(result)
+  );
 }
 
 function parseFailedMigrationName(result) {
