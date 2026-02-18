@@ -4,8 +4,11 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
-const P3009_AUTO_HEAL_MIGRATION = "20260104194500_invite_launch_mode";
-const P3009_AUTO_HEAL_SQL_FILE = "prisma/bootstrap_mark_invite_launch_mode_applied.sql";
+const DEFAULT_AUTO_RESOLVE_MIGRATION = "20260104194500_invite_launch_mode";
+const MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION = {
+  "20260104194500_invite_launch_mode": "prisma/bootstrap_mark_invite_launch_mode_applied.sql",
+  "20260105120000_add_referral_credits": "prisma/bootstrap_mark_referral_credits_applied.sql",
+};
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -53,16 +56,24 @@ function autoResolveMigrationName() {
   if (raw && raw.trim()) {
     return raw.trim();
   }
-  return P3009_AUTO_HEAL_MIGRATION;
+  return DEFAULT_AUTO_RESOLVE_MIGRATION;
+}
+
+function migrationHistoryHealSqlFile(migrationName) {
+  if (!migrationName) {
+    return null;
+  }
+  return MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION[migrationName] ?? null;
 }
 
 function runDirectMigrationHistoryHeal(migrationName) {
-  if (migrationName !== P3009_AUTO_HEAL_MIGRATION) {
+  const healSqlFile = migrationHistoryHealSqlFile(migrationName);
+  if (!healSqlFile) {
     return false;
   }
 
   console.warn(
-    `[startup] attempting direct migration history heal for '${migrationName}' using '${P3009_AUTO_HEAL_SQL_FILE}'.`,
+    `[startup] attempting direct migration history heal for '${migrationName}' using '${healSqlFile}'.`,
   );
 
   const healResult = run(npxCommand, [
@@ -72,7 +83,7 @@ function runDirectMigrationHistoryHeal(migrationName) {
     "--schema",
     "prisma/schema.prisma",
     "--file",
-    P3009_AUTO_HEAL_SQL_FILE,
+    healSqlFile,
   ]);
 
   if (healResult.status === 0) {
@@ -114,6 +125,20 @@ if (migrateResult.status !== 0) {
     const detectedFailedMigration = parseFailedMigrationName(migrateResult);
     const configuredAutoResolveMigration = autoResolveMigrationName();
     if (
+      detectedFailedMigration &&
+      detectedFailedMigration !== configuredAutoResolveMigration &&
+      runDirectMigrationHistoryHeal(detectedFailedMigration)
+    ) {
+      console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
+      const retryAfterDetectedHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+      if (retryAfterDetectedHealResult.status === 0) {
+        console.warn("[startup] prisma migrate deploy succeeded after direct migration history heal.");
+        startServer();
+        return;
+      }
+      console.warn("[startup] prisma migrate deploy retry after detected migration history heal failed; continuing recovery flow.");
+    }
+    if (
       configuredAutoResolveMigration &&
       (!detectedFailedMigration || detectedFailedMigration === configuredAutoResolveMigration)
     ) {
@@ -134,6 +159,21 @@ if (migrateResult.status !== 0) {
           console.warn("[startup] prisma migrate deploy succeeded after resolve.");
           startServer();
           return;
+        }
+        const retryDetectedFailedMigration = parseFailedMigrationName(retryResult);
+        if (
+          retryDetectedFailedMigration &&
+          retryDetectedFailedMigration !== configuredAutoResolveMigration &&
+          runDirectMigrationHistoryHeal(retryDetectedFailedMigration)
+        ) {
+          console.warn("[startup] retrying prisma migrate deploy after follow-up migration history heal.");
+          const retryAfterFollowUpHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+          if (retryAfterFollowUpHealResult.status === 0) {
+            console.warn("[startup] prisma migrate deploy succeeded after follow-up migration history heal.");
+            startServer();
+            return;
+          }
+          console.warn("[startup] prisma migrate deploy retry after follow-up history heal failed; continuing with fallback startup path.");
         }
         console.warn("[startup] prisma migrate deploy retry failed; continuing with fallback startup path.");
       } else {
