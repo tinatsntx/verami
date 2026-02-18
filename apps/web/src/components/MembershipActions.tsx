@@ -8,13 +8,19 @@ import {
 } from "../api/paypal";
 import { HttpError } from "../api/http";
 import { ensureBackendToken } from "../lib/authClient";
+import { setMembershipSelection } from "../lib/postIntakeFlow";
 import { useSession } from "../hooks/useSession";
 
 const TRIAL_DAYS = 7;
 const normalizeTrialDays = (value: number | undefined): number =>
   typeof value === "number" && Number.isFinite(value) ? value : TRIAL_DAYS;
 
-export function MembershipActions() {
+type MembershipActionsProps = {
+  freeSelected?: boolean;
+  onChooseFreeCore?: () => void;
+};
+
+export function MembershipActions({ freeSelected = false, onChooseFreeCore }: MembershipActionsProps) {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
   const [startBusy, setStartBusy] = useState<MembershipCheckoutTier | null>(null);
@@ -77,6 +83,7 @@ export function MembershipActions() {
       setError(null);
       setStartBusy(tier);
       try {
+        setMembershipSelection(tier === "FOUNDING_VERIFIED" ? "FOUNDING" : "MEMBER");
         await ensureBackendToken();
         const { approveUrl } = await startPaypalSubscription(userId, tier);
         redirectTo(approveUrl);
@@ -177,6 +184,16 @@ export function MembershipActions() {
           Complete onboarding, receive matches, and message after mutual match.
         </p>
         <p className="mt-1 text-xs text-slate-500">Standard match cadence and standard queue priority.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setMembershipSelection("FREE_CORE");
+            onChooseFreeCore?.();
+          }}
+          className="mt-3 inline-flex w-full items-center justify-center rounded-md border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-slate-500 hover:bg-slate-50"
+        >
+          {freeSelected ? "Free Core selected" : "Choose Free Core"}
+        </button>
       </article>
 
       {error ? (

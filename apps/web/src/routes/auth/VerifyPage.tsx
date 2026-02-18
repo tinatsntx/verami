@@ -17,17 +17,17 @@ export function VerifyPage() {
     const params = new URLSearchParams(location.search);
     const token = params.get("token");
     if (!token) {
-      navigate("/intake/account?verified=0", { replace: true });
+      navigate("/dashboard?verified=0", { replace: true });
       return;
     }
 
     setState("verifying");
     void verifyEmail(token)
       .then(() => {
-        navigate("/intake/account?verified=1", { replace: true });
+        navigate("/dashboard?verified=1", { replace: true });
       })
       .catch(() => {
-        navigate("/intake/account?verified=0", { replace: true });
+        navigate("/dashboard?verified=0", { replace: true });
       });
   }, [location.search, navigate, state, verifyEmail]);
 

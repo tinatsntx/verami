@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { getRcfaStatus } from "../../api/rcfa";
@@ -6,7 +6,7 @@ import { fetchMembershipStatus, type MembershipStatus } from "../../api/paypal";
 import { MembershipActions } from "../../components/MembershipActions";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useSession } from "../../hooks/useSession";
-import { clearMembershipGateRequired } from "../../lib/postIntakeFlow";
+import { clearMembershipGateRequired, getMembershipSelection, setMembershipSelection } from "../../lib/postIntakeFlow";
 import { hasCompletedRcfa } from "../../lib/rcfaGate";
 
 const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: "ok" | "warn" }> = {
@@ -66,13 +66,32 @@ export function MembershipPage() {
     if (candidate && candidate.startsWith("/") && !candidate.startsWith("//")) {
       return candidate;
     }
-    return "/concierge";
+    return "/dashboard";
   }, [location.search]);
   const shouldGateWithRcfa = FEATURE_RCFA_ENABLED && nextPath === "/results";
+  const [freeSelected, setFreeSelected] = useState(() => getMembershipSelection() === "FREE_CORE");
 
   useEffect(() => {
     clearMembershipGateRequired();
   }, []);
+
+  useEffect(() => {
+    if (!membership) {
+      return;
+    }
+    if (membership.tier === "FREE" || membership.planStatus === "inactive") {
+      setFreeSelected(true);
+      return;
+    }
+    setFreeSelected(false);
+  }, [membership]);
+
+  const handleChooseFreeCore = useCallback(() => {
+    setMembershipSelection("FREE_CORE");
+    clearMembershipGateRequired();
+    setFreeSelected(true);
+    navigate(nextPath, { replace: true });
+  }, [navigate, nextPath]);
 
   useEffect(() => {
     let cancelled = false;
@@ -251,14 +270,14 @@ export function MembershipPage() {
           </a>
         </div>
       </div>
-      <MembershipActions />
+      <MembershipActions freeSelected={freeSelected} onChooseFreeCore={handleChooseFreeCore} />
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
         <p className="mb-2">Ready to continue?</p>
         <Link
           to={nextPath}
           className="inline-flex rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
         >
-          {nextPath === "/results" ? "Continue to matches" : "Return to concierge"}
+          {nextPath.includes("/matches") || nextPath === "/results" ? "Continue to matches" : "Go to dashboard"}
         </Link>
       </div>
     </div>

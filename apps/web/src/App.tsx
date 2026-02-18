@@ -15,7 +15,6 @@ import { RcfaStep } from "./routes/intake/RcfaStep";
 import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
 import { LoginPage } from "./routes/auth/LoginPage";
-import { ResultsPage } from "./routes/results/ResultsPage";
 import { DashboardLayout } from "./routes/dashboard/DashboardLayout";
 import { DashboardOverviewPage } from "./routes/dashboard/DashboardOverviewPage";
 import { DashboardProfilePage } from "./routes/dashboard/DashboardProfilePage";
@@ -91,7 +90,7 @@ export function App() {
                   )}
                 </Route>
                 <Route path="/concierge" element={<ConciergeTurnPage />} />
-                <Route path="/results" element={<ResultsPage />} />
+                <Route path="/results" element={<Navigate to="/dashboard/matches" replace />} />
                 <Route path="/settings/credentials" element={<CredentialsPage />} />
               </Route>
             </Route>
