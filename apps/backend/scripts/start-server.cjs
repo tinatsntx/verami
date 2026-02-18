@@ -39,10 +39,10 @@ function parseFailedMigrationName(result) {
 
 function autoResolveMigrationName() {
   const raw = process.env.PRISMA_AUTO_RESOLVE_FAILED_MIGRATION;
-  if (!raw || !raw.trim()) {
-    return null;
+  if (raw && raw.trim()) {
+    return raw.trim();
   }
-  return raw.trim();
+  return "20260104194500_invite_launch_mode";
 }
 
 function dbPushEnabled() {
