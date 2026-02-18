@@ -28,6 +28,23 @@ function isKnownMigrateBlockingError(result) {
   return combined.includes("error: p3009") || combined.includes("failed migrations in the target database");
 }
 
+function parseFailedMigrationName(result) {
+  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  const fromMessage =
+    combined.match(/Migration name:\s*([a-z0-9_]+)/i) ??
+    combined.match(/The `([^`]+)` migration started at/i) ??
+    combined.match(/with migration_name="([^"]+)"/i);
+  return fromMessage ? fromMessage[1] : null;
+}
+
+function autoResolveMigrationName() {
+  const raw = process.env.PRISMA_AUTO_RESOLVE_FAILED_MIGRATION;
+  if (!raw || !raw.trim()) {
+    return null;
+  }
+  return raw.trim();
+}
+
 function dbPushEnabled() {
   const raw = process.env.PRISMA_DB_PUSH_ON_P3009;
   if (!raw) return false;
@@ -55,6 +72,40 @@ const migrateResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
 
 if (migrateResult.status !== 0) {
   if (isKnownMigrateBlockingError(migrateResult)) {
+    const detectedFailedMigration = parseFailedMigrationName(migrateResult);
+    const configuredAutoResolveMigration = autoResolveMigrationName();
+    if (
+      configuredAutoResolveMigration &&
+      (!detectedFailedMigration || detectedFailedMigration === configuredAutoResolveMigration)
+    ) {
+      console.warn(
+        `[startup] attempting to resolve failed migration '${configuredAutoResolveMigration}' as applied before retrying deploy.`,
+      );
+      const resolveResult = run(npxCommand, [
+        "prisma",
+        "migrate",
+        "resolve",
+        "--applied",
+        configuredAutoResolveMigration,
+      ]);
+      if (resolveResult.status === 0) {
+        console.warn("[startup] prisma migrate resolve succeeded; retrying prisma migrate deploy.");
+        const retryResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+        if (retryResult.status === 0) {
+          console.warn("[startup] prisma migrate deploy succeeded after resolve.");
+          startServer();
+          return;
+        }
+        console.warn("[startup] prisma migrate deploy retry failed; continuing with fallback startup path.");
+      } else {
+        console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
+      }
+    } else if (configuredAutoResolveMigration && detectedFailedMigration) {
+      console.warn(
+        `[startup] detected failed migration '${detectedFailedMigration}' does not match configured auto-resolve migration '${configuredAutoResolveMigration}'.`,
+      );
+    }
+
     console.warn(
       "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
     );
