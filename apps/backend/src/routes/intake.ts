@@ -15,6 +15,7 @@ import { generateProfileStory } from "../ai/profileStory";
 import { intakeDraftStore } from "../services/intakeDraftStore";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getSelfieAgeGateState, isSelfieAgeGateEligible, selfieAgeGateEnabled } from "../services/selfieAgeGate";
+import { getIdAgeCheckState, idAgeCheckFallbackEnabled, isIdAgeCheckPassed } from "../services/idAgeCheck";
 
 export const router = Router();
 export type IntakeSubmitResult = {
@@ -63,10 +64,24 @@ export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<
     }
     const ageGateState = await getSelfieAgeGateState(existing.id);
     if (!isSelfieAgeGateEligible(ageGateState)) {
-      throw new AppError(403, "FORBIDDEN", "Selfie safety check required before intake submission.", {
-        reason: "selfie_age_gate_not_eligible",
-        ageGate: ageGateState,
-      });
+      if (idAgeCheckFallbackEnabled() && ageGateState.requiresIdAgeCheck) {
+        const idAgeCheckState = await getIdAgeCheckState({
+          userId: existing.id,
+          required: true,
+        });
+        if (!isIdAgeCheckPassed(idAgeCheckState)) {
+          throw new AppError(403, "FORBIDDEN", "ID safety check required before intake submission.", {
+            reason: "id_age_check_required",
+            ageGate: ageGateState,
+            idAgeCheck: idAgeCheckState,
+          });
+        }
+      } else {
+        throw new AppError(403, "FORBIDDEN", "Selfie safety check required before intake submission.", {
+          reason: "selfie_age_gate_not_eligible",
+          ageGate: ageGateState,
+        });
+      }
     }
   }
   const currentMap = (existing?.valuesMap?.map ?? {}) as Record<string, unknown>;

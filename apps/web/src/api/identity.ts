@@ -11,7 +11,18 @@ export type IdentityStatusResponse = {
     checkedAt: string | null;
     reasonCodes: string[];
     retriesRemaining: number;
+    requiresIdAgeCheck: boolean;
     blocked: boolean;
+  };
+  idAgeCheck?: {
+    enabled: boolean;
+    required: boolean;
+    status: "not_configured" | "not_required" | "required" | "passed" | "failed" | "unavailable";
+    ageVerified: boolean | null;
+    faceMatch: boolean | null;
+    checkedAt: string | null;
+    reasonCodes: string[];
+    providerCheckId: string | null;
   };
 };
 
@@ -164,8 +175,32 @@ export async function createSelfieSession(userId: string): Promise<SelfieSession
   return postJSON<SelfieSessionResponse>("/api/identity/selfie/session", { userId });
 }
 
+export async function createIdAgeCheckSession(userId: string): Promise<
+  | {
+      ok: true;
+      alreadyVerified: true;
+      idAgeCheck: NonNullable<IdentityStatusResponse["idAgeCheck"]>;
+    }
+  | SelfieSessionResponse
+> {
+  return postJSON<
+    | {
+        ok: true;
+        alreadyVerified: true;
+        idAgeCheck: NonNullable<IdentityStatusResponse["idAgeCheck"]>;
+      }
+    | SelfieSessionResponse
+  >("/api/identity/id-age-check/session", { userId });
+}
+
 export async function getSelfieSessionStatus(token: string): Promise<{ ok: boolean }> {
   return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`, { cache: "no-store" });
+}
+
+export async function getIdAgeCheckSessionStatus(token: string): Promise<{ ok: boolean }> {
+  return getJSON<{ ok: boolean }>(`/api/identity/id-age-check/session/${encodeURIComponent(token)}`, {
+    cache: "no-store",
+  });
 }
 
 export async function uploadSelfie(payload: {
@@ -175,6 +210,12 @@ export async function uploadSelfie(payload: {
   ok: boolean;
   status: string;
   ageGate?: IdentityStatusResponse["ageGate"];
+  idAgeCheck?: IdentityStatusResponse["idAgeCheck"];
+  idAgeCheckFallback?: {
+    required: boolean;
+    token?: string;
+    captureUrl?: string;
+  };
 }> {
   const formData = new FormData();
   formData.append("token", payload.token);
@@ -183,7 +224,49 @@ export async function uploadSelfie(payload: {
     ok: boolean;
     status: string;
     ageGate?: IdentityStatusResponse["ageGate"];
+    idAgeCheck?: IdentityStatusResponse["idAgeCheck"];
+    idAgeCheckFallback?: {
+      required: boolean;
+      token?: string;
+      captureUrl?: string;
+    };
   }>("/api/identity/selfie/upload", formData);
+}
+
+export async function uploadIdAgeCheck(payload: {
+  token: string;
+  idFront: File;
+  selfie: File;
+  idBack?: File | null;
+  promptResponses?: string[];
+}): Promise<{
+  ok: boolean;
+  result: {
+    ageVerified: boolean;
+    faceMatch: boolean;
+    reasonCodes: string[];
+    checkedAt: string;
+  };
+}> {
+  const formData = new FormData();
+  formData.append("token", payload.token);
+  formData.append("idFront", payload.idFront);
+  formData.append("selfie", payload.selfie);
+  if (payload.idBack) {
+    formData.append("idBack", payload.idBack);
+  }
+  if (payload.promptResponses?.length) {
+    formData.append("promptResponses", payload.promptResponses.join(","));
+  }
+  return postFormData<{
+    ok: boolean;
+    result: {
+      ageVerified: boolean;
+      faceMatch: boolean;
+      reasonCodes: string[];
+      checkedAt: string;
+    };
+  }>("/api/identity/id-age-check/upload", formData);
 }
 
 function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusResponse {
@@ -204,6 +287,7 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
             typeof input.ageGate.retriesRemaining === "number" && Number.isFinite(input.ageGate.retriesRemaining)
               ? Math.max(0, Math.floor(input.ageGate.retriesRemaining))
               : 0,
+          requiresIdAgeCheck: Boolean(input.ageGate.requiresIdAgeCheck),
           blocked: Boolean(input.ageGate.blocked),
         }
       : {
@@ -212,7 +296,33 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
           checkedAt: null,
           reasonCodes: [],
           retriesRemaining: 0,
+          requiresIdAgeCheck: false,
           blocked: false,
+        };
+  const idAgeCheck =
+    input.idAgeCheck && input.idAgeCheck.enabled
+      ? {
+          enabled: true,
+          required: Boolean(input.idAgeCheck.required),
+          status: input.idAgeCheck.status ?? "required",
+          ageVerified: typeof input.idAgeCheck.ageVerified === "boolean" ? input.idAgeCheck.ageVerified : null,
+          faceMatch: typeof input.idAgeCheck.faceMatch === "boolean" ? input.idAgeCheck.faceMatch : null,
+          checkedAt: input.idAgeCheck.checkedAt ?? null,
+          reasonCodes: Array.isArray(input.idAgeCheck.reasonCodes)
+            ? input.idAgeCheck.reasonCodes.filter((value): value is string => typeof value === "string")
+            : [],
+          providerCheckId:
+            typeof input.idAgeCheck.providerCheckId === "string" ? input.idAgeCheck.providerCheckId : null,
+        }
+      : {
+          enabled: false,
+          required: false,
+          status: "not_configured" as const,
+          ageVerified: null,
+          faceMatch: null,
+          checkedAt: null,
+          reasonCodes: [],
+          providerCheckId: null,
         };
 
   return {
@@ -221,6 +331,7 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
     selfieStatus,
     selfieReviewReason: reviewReason || null,
     ageGate,
+    idAgeCheck,
   };
 }
 
@@ -276,7 +387,18 @@ function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusR
     checkedAt: null,
     reasonCodes: [],
     retriesRemaining: 0,
+    requiresIdAgeCheck: false,
     blocked: false,
+  };
+  const idAgeCheck = sorted.find((item) => item.idAgeCheck?.enabled)?.idAgeCheck ?? {
+    enabled: false,
+    required: false,
+    status: "not_configured" as const,
+    ageVerified: null,
+    faceMatch: null,
+    checkedAt: null,
+    reasonCodes: [],
+    providerCheckId: null,
   };
 
   return {
@@ -285,6 +407,7 @@ function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusR
     selfieStatus: top?.selfieStatus ?? "none",
     selfieReviewReason: top?.selfieReviewReason ?? bestReason,
     ageGate,
+    idAgeCheck,
   };
 }
 

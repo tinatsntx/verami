@@ -27,6 +27,7 @@ import { SubscribeSuccessPage } from "./routes/static/SubscribeSuccessPage";
 import { AdminDeletionConsole } from "./routes/admin/DeletionConsole";
 import { MembershipPage } from "./routes/static/MembershipPage";
 import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
+import { IdAgeCheckPage } from "./routes/static/IdAgeCheckPage";
 import { AdminConsole } from "./routes/admin/AdminConsole";
 import { OpsPage } from "./routes/admin/OpsPage";
 import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePage";
@@ -87,6 +88,7 @@ export function App() {
             <Route path="/subscribe/cancel" element={<SubscribeCancelPage />} />
             <Route path="/membership" element={<MembershipPage />} />
             <Route path="/verify/selfie" element={<SelfieCapturePage />} />
+            <Route path="/verify/id-age-check" element={<IdAgeCheckPage />} />
             <Route path="/admin" element={<AdminConsole />} />
             <Route path="/admin/ops" element={<OpsPage />} />
             <Route path="/admin/deletion" element={<AdminDeletionConsole />} />

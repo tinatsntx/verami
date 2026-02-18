@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
+import { idAgeCheckFallbackEnabled } from "./idAgeCheck";
 
 export type SelfieAgeGateBucket = "likely_adult" | "unsure" | "likely_minor";
 
@@ -17,13 +18,13 @@ export type SelfieAgeGateState = {
   checkedAt: string | null;
   reasonCodes: string[];
   retriesRemaining: number;
+  requiresIdAgeCheck: boolean;
   blocked: boolean;
 };
 
 const SELFIE_AGE_GATE_SIGNAL_KIND = "selfie_age_gate";
 // TODO: swap this heuristic stub for a production age-eligibility provider.
 const SELFIE_AGE_GATE_PROVIDER = "stub_quality_heuristic_v1";
-const MAX_LIKELY_MINOR_ATTEMPTS = 2;
 const truthyValues = new Set(["1", "true", "yes", "on"]);
 const forcedBuckets = new Set<SelfieAgeGateBucket>(["likely_adult", "unsure", "likely_minor"]);
 
@@ -39,6 +40,20 @@ function parseBooleanEnv(value: string | undefined, fallback: boolean): boolean 
   }
   return truthyValues.has(value.trim().toLowerCase());
 }
+
+function parsePositiveIntEnv(value: string | undefined, fallback: number): number {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
+const MAX_UNSURE_ATTEMPTS = parsePositiveIntEnv(process.env.SELFIE_AGE_GATE_MAX_UNSURE_ATTEMPTS, 3);
+const MAX_LIKELY_MINOR_ATTEMPTS = parsePositiveIntEnv(process.env.SELFIE_AGE_GATE_MAX_LIKELY_MINOR_ATTEMPTS, 2);
 
 function normalizeReasonCodes(value: unknown): string[] {
   if (!Array.isArray(value)) {
@@ -108,19 +123,35 @@ function scoreForBucket(bucket: SelfieAgeGateBucket): number {
   return 0;
 }
 
-function stateFromLatestSignal(latest: StoredSignal | null, minorAttempts: number): SelfieAgeGateState {
+function calculateRetriesRemaining(bucket: SelfieAgeGateBucket | null, minorAttempts: number, unsureAttempts: number): number {
+  if (bucket === "likely_minor") {
+    return Math.max(0, MAX_LIKELY_MINOR_ATTEMPTS - minorAttempts);
+  }
+  if (bucket === "unsure") {
+    return Math.max(0, MAX_UNSURE_ATTEMPTS - unsureAttempts);
+  }
+  return 0;
+}
+
+function stateFromLatestSignal(
+  latest: StoredSignal | null,
+  minorAttempts: number,
+  unsureAttempts: number,
+): SelfieAgeGateState {
   const bucket = latest ? bucketFromSignal(latest) : null;
   const checkedAt = latest ? latest.createdAt.toISOString() : null;
   const reasonCodes = latest ? reasonCodesFromSignal(latest) : [];
-  const blocked = bucket === "likely_minor" && minorAttempts >= MAX_LIKELY_MINOR_ATTEMPTS;
-  const retriesRemaining =
-    bucket === "likely_minor" ? Math.max(0, MAX_LIKELY_MINOR_ATTEMPTS - minorAttempts) : 1;
+  const requiresIdAgeCheck =
+    (bucket === "likely_minor" && minorAttempts >= MAX_LIKELY_MINOR_ATTEMPTS) ||
+    (bucket === "unsure" && unsureAttempts >= MAX_UNSURE_ATTEMPTS);
+  const blocked = requiresIdAgeCheck && !idAgeCheckFallbackEnabled();
   return {
     enabled: true,
     bucket,
     checkedAt,
     reasonCodes,
-    retriesRemaining,
+    retriesRemaining: requiresIdAgeCheck ? 0 : calculateRetriesRemaining(bucket, minorAttempts, unsureAttempts),
+    requiresIdAgeCheck,
     blocked,
   };
 }
@@ -132,6 +163,7 @@ function buildDisabledState(): SelfieAgeGateState {
     checkedAt: null,
     reasonCodes: [],
     retriesRemaining: 0,
+    requiresIdAgeCheck: false,
     blocked: false,
   };
 }
@@ -215,7 +247,8 @@ export async function getSelfieAgeGateState(userId: string): Promise<SelfieAgeGa
 
   const signals = await loadSignals(userId);
   const minorAttempts = signals.filter((signal) => bucketFromSignal(signal) === "likely_minor").length;
-  return stateFromLatestSignal(signals[0] ?? null, minorAttempts);
+  const unsureAttempts = signals.filter((signal) => bucketFromSignal(signal) === "unsure").length;
+  return stateFromLatestSignal(signals[0] ?? null, minorAttempts, unsureAttempts);
 }
 
 export async function recordSelfieAgeGateResult(userId: string, result: SelfieAgeGateResult): Promise<SelfieAgeGateState> {
@@ -225,19 +258,27 @@ export async function recordSelfieAgeGateResult(userId: string, result: SelfieAg
 
   const existingSignals = await loadSignals(userId);
   const previousMinorAttempts = existingSignals.filter((signal) => bucketFromSignal(signal) === "likely_minor").length;
+  const previousUnsureAttempts = existingSignals.filter((signal) => bucketFromSignal(signal) === "unsure").length;
   const nextMinorAttempts = result.bucket === "likely_minor" ? previousMinorAttempts + 1 : previousMinorAttempts;
+  const nextUnsureAttempts = result.bucket === "unsure" ? previousUnsureAttempts + 1 : previousUnsureAttempts;
   const checkedAt = new Date();
-  const blocked = result.bucket === "likely_minor" && nextMinorAttempts >= MAX_LIKELY_MINOR_ATTEMPTS;
-  const retriesRemaining =
-    result.bucket === "likely_minor" ? Math.max(0, MAX_LIKELY_MINOR_ATTEMPTS - nextMinorAttempts) : 1;
+  const requiresIdAgeCheck =
+    (result.bucket === "likely_minor" && nextMinorAttempts >= MAX_LIKELY_MINOR_ATTEMPTS) ||
+    (result.bucket === "unsure" && nextUnsureAttempts >= MAX_UNSURE_ATTEMPTS);
+  const blocked = requiresIdAgeCheck && !idAgeCheckFallbackEnabled();
+  const retriesRemaining = requiresIdAgeCheck
+    ? 0
+    : calculateRetriesRemaining(result.bucket, nextMinorAttempts, nextUnsureAttempts);
   const reasonCodes = result.reasonCodes.length ? result.reasonCodes : ["no_reason_provided"];
   const context = {
     bucket: result.bucket,
     provider: result.provider,
     checked_at: checkedAt.toISOString(),
     reason_codes: reasonCodes,
+    unsure_attempts: nextUnsureAttempts,
     likely_minor_attempts: nextMinorAttempts,
     retries_remaining: retriesRemaining,
+    requires_id_age_check: requiresIdAgeCheck,
     blocked,
   };
 
@@ -258,6 +299,7 @@ export async function recordSelfieAgeGateResult(userId: string, result: SelfieAg
     checkedAt: checkedAt.toISOString(),
     reasonCodes,
     retriesRemaining,
+    requiresIdAgeCheck,
     blocked,
   };
 }

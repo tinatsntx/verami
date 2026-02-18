@@ -14,6 +14,8 @@ type AgeGateFeedback = {
   bucket: "unsure" | "likely_minor";
   blocked: boolean;
   retriesRemaining: number;
+  requiresIdAgeCheck: boolean;
+  idAgeCheckCaptureUrl: string | null;
 };
 
 const stopMediaStream = (stream: MediaStream | null) => {
@@ -193,6 +195,7 @@ export function SelfieCapturePage() {
       const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
       const response = await uploadSelfie({ token, file });
       if (response.ageGate?.enabled && response.ageGate.bucket && response.ageGate.bucket !== "likely_adult") {
+        const requiresIdAgeCheck = Boolean(response.ageGate.requiresIdAgeCheck || response.idAgeCheckFallback?.required);
         setAgeGateFeedback({
           bucket: response.ageGate.bucket,
           blocked: Boolean(response.ageGate.blocked),
@@ -200,6 +203,8 @@ export function SelfieCapturePage() {
             typeof response.ageGate.retriesRemaining === "number" && Number.isFinite(response.ageGate.retriesRemaining)
               ? Math.max(0, Math.floor(response.ageGate.retriesRemaining))
               : 0,
+          requiresIdAgeCheck,
+          idAgeCheckCaptureUrl: response.idAgeCheckFallback?.captureUrl ?? null,
         });
         return;
       }
@@ -279,6 +284,39 @@ export function SelfieCapturePage() {
         <p className="text-xs text-slate-500">
           If the button does not open, return to your computer to finish your intake.
         </p>
+      </div>
+    );
+  } else if (ageGateFeedback?.requiresIdAgeCheck) {
+    body = (
+      <div className="space-y-4">
+        <h2 className="text-xl font-semibold text-slate-900">One more quick step</h2>
+        <p className="text-sm text-slate-700">To keep Verami 18+, we need a little more confirmation.</p>
+        <p className="text-xs text-slate-600">
+          Capture your ID and a quick selfie. This is used only for 18+ eligibility and authenticity.
+        </p>
+        <div className="flex flex-col gap-3">
+          {ageGateFeedback.idAgeCheckCaptureUrl ? (
+            <a
+              href={ageGateFeedback.idAgeCheckCaptureUrl}
+              className="w-full rounded-md bg-brand-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              Start ID check
+            </a>
+          ) : (
+            <a
+              href={returnUrl}
+              className="w-full rounded-md bg-brand-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              Continue on computer
+            </a>
+          )}
+          <a
+            href={returnUrl}
+            className="w-full rounded-md border border-slate-300 px-4 py-2 text-center text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400"
+          >
+            Back to intake
+          </a>
+        </div>
       </div>
     );
   } else if (ageGateFeedback?.bucket === "unsure") {

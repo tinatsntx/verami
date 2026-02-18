@@ -113,6 +113,7 @@ export function createApp(): Express {
       "/v1/launch/waitlist",
       "/v1/invites/validate",
       "/api/identity/selfie/upload",
+      "/api/identity/id-age-check/upload",
       "/v1/idv/analyze",
     ]);
     const normalizePath = (value: string) => value.replace(/\/+$/, "");

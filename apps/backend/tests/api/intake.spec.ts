@@ -4,17 +4,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
 import * as verifyModule from "../../src/verify";
+import * as selfieAgeGateService from "../../src/services/selfieAgeGate";
+import * as idAgeCheckService from "../../src/services/idAgeCheck";
 
 const app = createApp();
 
 const userUpsertMock = vi.spyOn(prisma.user, "upsert");
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
 const startDocumentCheckMock = vi.spyOn(verifyModule, "startDocumentCheck");
+const selfieAgeGateEnabledMock = vi.spyOn(selfieAgeGateService, "selfieAgeGateEnabled");
+const getSelfieAgeGateStateMock = vi.spyOn(selfieAgeGateService, "getSelfieAgeGateState");
+const isSelfieAgeGateEligibleMock = vi.spyOn(selfieAgeGateService, "isSelfieAgeGateEligible");
+const idAgeCheckFallbackEnabledMock = vi.spyOn(idAgeCheckService, "idAgeCheckFallbackEnabled");
+const getIdAgeCheckStateMock = vi.spyOn(idAgeCheckService, "getIdAgeCheckState");
+const isIdAgeCheckPassedMock = vi.spyOn(idAgeCheckService, "isIdAgeCheckPassed");
 
 describe("intake submission", () => {
   beforeEach(() => {
     userUpsertMock.mockReset();
+    userFindUniqueMock.mockReset();
+    selfieAgeGateEnabledMock.mockReset();
+    getSelfieAgeGateStateMock.mockReset();
+    isSelfieAgeGateEligibleMock.mockReset();
+    idAgeCheckFallbackEnabledMock.mockReset();
+    getIdAgeCheckStateMock.mockReset();
+    isIdAgeCheckPassedMock.mockReset();
+
     userUpsertMock.mockResolvedValue({ id: "user-1" } as any);
+    userFindUniqueMock.mockResolvedValue(null);
+    selfieAgeGateEnabledMock.mockReturnValue(false);
+    idAgeCheckFallbackEnabledMock.mockReturnValue(false);
   });
 
   it("strips optional intake fields and keeps them absent in the submission payload", async () => {
@@ -69,6 +88,87 @@ describe("intake submission", () => {
     expect(res.body.ok).toBe(true);
     expect(res.body.submission.location.availability).toEqual({ timezone: "America/Chicago" });
     expect(res.body.submission.preferences).not.toHaveProperty("interests");
+  });
+
+  it("requires ID fallback when selfie age gate flags the user", async () => {
+    const email = `id-fallback-${Date.now()}@example.com`;
+    selfieAgeGateEnabledMock.mockReturnValue(true);
+    idAgeCheckFallbackEnabledMock.mockReturnValue(true);
+    userFindUniqueMock.mockResolvedValue({
+      id: "user-id-fallback",
+      valuesMap: { map: {} },
+    } as any);
+    getSelfieAgeGateStateMock.mockResolvedValue({
+      enabled: true,
+      bucket: "unsure",
+      checkedAt: new Date().toISOString(),
+      reasonCodes: ["lighting_unclear"],
+      retriesRemaining: 0,
+      requiresIdAgeCheck: true,
+      blocked: false,
+    });
+    isSelfieAgeGateEligibleMock.mockReturnValue(false);
+    getIdAgeCheckStateMock.mockResolvedValue({
+      enabled: true,
+      required: true,
+      status: "required",
+      ageVerified: null,
+      faceMatch: null,
+      checkedAt: null,
+      reasonCodes: [],
+      providerCheckId: null,
+    });
+    isIdAgeCheckPassedMock.mockReturnValue(false);
+
+    const payload = {
+      account: {
+        email,
+        phone: "+1 212 555 1010",
+        otpConsent: true,
+      },
+      basics: {
+        displayName: "Jordan",
+        birthdate: "1990-05-17",
+        pronouns: "they/them",
+        relationshipIntent: "long_term",
+      },
+      location: {
+        city: "Dallas",
+        coordinates: { latitude: 32.7767, longitude: -96.797 },
+        willingToTravelKm: 30,
+        availability: {
+          timezone: "America/Chicago",
+        },
+      },
+      preferences: {
+        ageMin: 28,
+        ageMax: 38,
+        values: ["Kindness"],
+      },
+      dealbreakers: {
+        mustNot: ["Smoking"],
+        lifestyle: {
+          smoking: "no",
+          drinking: "no",
+          wantsKids: "open",
+        },
+        safety: [],
+      },
+      media: {
+        photos: [],
+        selfieVerified: false,
+      },
+      review: {
+        matchmakingConsent: true,
+        verificationConsent: true,
+        notesForMatchmaker: "",
+      },
+    };
+
+    const res = await request(app).post("/v1/intake/submit").send(payload).expect(403);
+    expect(res.body.error.code).toBe("FORBIDDEN");
+    expect(res.body.error.details?.reason).toBe("id_age_check_required");
+    expect(userUpsertMock).not.toHaveBeenCalled();
   });
 });
 

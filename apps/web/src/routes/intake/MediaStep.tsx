@@ -4,7 +4,12 @@ import { useNavigate } from "react-router-dom";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
-import { createSelfieSession, fetchIdentityStatus, type IdentityStatusResponse } from "../../api/identity";
+import {
+  createIdAgeCheckSession,
+  createSelfieSession,
+  fetchIdentityStatus,
+  type IdentityStatusResponse,
+} from "../../api/identity";
 import { QRCodeSVG } from "qrcode.react";
 import { intakeSteps } from "../../config/intakeSteps";
 
@@ -29,7 +34,9 @@ export function MediaStep() {
   const [identityStatus, setIdentityStatus] = useState<IdentityStatusResponse | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [selfieSession, setSelfieSession] = useState<{ token: string; captureUrl: string } | null>(null);
+  const [idAgeCheckSession, setIdAgeCheckSession] = useState<{ token: string; captureUrl: string } | null>(null);
   const [creatingSession, setCreatingSession] = useState(false);
+  const [creatingIdSession, setCreatingIdSession] = useState(false);
   const [selfieError, setSelfieError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,6 +68,12 @@ export function MediaStep() {
       setSelfieSession(null);
     }
   }, [identityStatus?.selfieStatus]);
+
+  useEffect(() => {
+    if (identityStatus?.idAgeCheck?.status === "passed") {
+      setIdAgeCheckSession(null);
+    }
+  }, [identityStatus?.idAgeCheck?.status]);
 
   const selfieStatus = identityStatus?.selfieStatus ?? "none";
   const selfieStatusLabel = useMemo(() => {
@@ -99,7 +112,10 @@ export function MediaStep() {
   const ageGateEnabled = Boolean(ageGate?.enabled);
   const ageGateBucket = ageGate?.bucket ?? null;
   const ageGateBlocked = ageGate?.blocked ?? false;
-  const canContinue = !ageGateEnabled || ageGateBucket === "likely_adult";
+  const idAgeCheck = identityStatus?.idAgeCheck;
+  const idAgeCheckPassed = idAgeCheck?.status === "passed";
+  const requiresIdAgeCheck = Boolean(ageGateEnabled && ageGate?.requiresIdAgeCheck && !idAgeCheckPassed);
+  const canContinue = !ageGateEnabled || ageGateBucket === "likely_adult" || idAgeCheckPassed;
 
   const formattedSelfieReason = useMemo(() => {
     if (!identityStatus?.selfieReviewReason) {
@@ -142,12 +158,36 @@ export function MediaStep() {
     }
   }, [userId]);
 
+  const handleCreateIdAgeCheckSession = useCallback(async () => {
+    if (!userId) {
+      setSelfieError("Please sign in again to continue with the ID check.");
+      return;
+    }
+    setCreatingIdSession(true);
+    setSelfieError(null);
+    try {
+      const response = await createIdAgeCheckSession(userId);
+      if ("alreadyVerified" in response) {
+        setIdAgeCheckSession(null);
+        return;
+      }
+      setIdAgeCheckSession({ token: response.token, captureUrl: response.captureUrl });
+    } catch (error) {
+      console.error(error);
+      setSelfieError("We couldn't start an ID check session. Try again in a moment.");
+    } finally {
+      setCreatingIdSession(false);
+    }
+  }, [userId]);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!validateSection("media")) return;
     if (!canContinue) {
       setSelfieError(
-        ageGateBucket === "likely_minor"
+        requiresIdAgeCheck
+          ? "Please complete the ID age check before continuing."
+          : ageGateBucket === "likely_minor"
           ? "Verami is 18+ only. Please complete the safety retry step before continuing."
           : "We need one more selfie check before you continue.",
       );
@@ -251,7 +291,7 @@ export function MediaStep() {
         </div>
         <p className="text-xs text-slate-500">Good lighting, no sunglasses, face centered.</p>
         {statusError && <p className="text-sm text-amber-600">{statusError}</p>}
-        {ageGateEnabled && ageGateBucket === "unsure" && (
+        {ageGateEnabled && ageGateBucket === "unsure" && !requiresIdAgeCheck && (
           <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <h4 className="text-base font-semibold text-slate-900">Let&apos;s try that again</h4>
             <p className="text-sm text-slate-700">We couldn&apos;t confirm eligibility from that selfie.</p>
@@ -269,7 +309,7 @@ export function MediaStep() {
             </button>
           </div>
         )}
-        {ageGateEnabled && ageGateBucket === "likely_minor" && (
+        {ageGateEnabled && ageGateBucket === "likely_minor" && !requiresIdAgeCheck && (
           <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4">
             <h4 className="text-base font-semibold text-slate-900">Verami is 18+</h4>
             <p className="text-sm text-slate-700">We couldn&apos;t confirm that you&apos;re 18+.</p>
@@ -298,6 +338,51 @@ export function MediaStep() {
               </button>
             </div>
           </div>
+        )}
+        {requiresIdAgeCheck && (
+          <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+            <h4 className="text-base font-semibold text-slate-900">One more quick step</h4>
+            <p className="text-sm text-slate-700">
+              To keep Verami 18+, we need a little more confirmation.
+            </p>
+            <p className="text-xs text-slate-600">
+              Capture your ID and a quick selfie. This is used only for eligibility (18+) and authenticity.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleCreateIdAgeCheckSession}
+                disabled={!userId || creatingIdSession}
+                className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {creatingIdSession ? "Generating..." : "Start ID check"}
+              </button>
+            </div>
+            {idAgeCheckSession && (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-white bg-white p-4 text-center shadow-sm">
+                <QRCodeSVG value={idAgeCheckSession.captureUrl} size={180} />
+                <p className="text-sm text-slate-600">Scan to continue the ID check on your phone.</p>
+                <a
+                  href={idAgeCheckSession.captureUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  Open ID check link
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+        {idAgeCheck?.status === "passed" && (
+          <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+            Thanks. Your ID age check passed and you can continue.
+          </p>
+        )}
+        {idAgeCheck?.status === "failed" && (
+          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            We couldn&apos;t confirm 18+ eligibility from the ID check.
+          </p>
         )}
         {selfieStatus === "rejected" && formattedSelfieReason && (
           <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

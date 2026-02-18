@@ -13,6 +13,9 @@ import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
+import { getIdAgeCheckState, idAgeCheckFallbackEnabled } from "../services/idAgeCheck";
+import { getIdAgeCheckProvider } from "../services/idAgeCheckProvider";
+import { deleteVerificationMedia, uploadIdAgeCheckMedia } from "../services/verificationMediaStorage";
 import {
   evaluateSelfieAgeGate,
   getSelfieAgeGateState,
@@ -24,6 +27,11 @@ const router = Router();
 const publicRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 const selfieUpload = upload.single("file");
+const idAgeCheckUpload = upload.fields([
+  { name: "idFront", maxCount: 1 },
+  { name: "idBack", maxCount: 1 },
+  { name: "selfie", maxCount: 1 },
+]);
 
 const handleSelfieUpload = (req: any, res: any, next: any) => {
   selfieUpload(req, res, (err: unknown) => {
@@ -37,6 +45,29 @@ const handleSelfieUpload = (req: any, res: any, next: any) => {
           413,
           "PAYLOAD_TOO_LARGE",
           isTooLarge ? "Selfie image is too large. Please retake the photo." : "Could not upload that selfie.",
+          {
+            reason: isTooLarge ? "file_too_large" : "upload_error",
+            retryable: isTooLarge,
+          },
+        ),
+      );
+    }
+    return next(err);
+  });
+};
+
+const handleIdAgeCheckUpload = (req: any, res: any, next: any) => {
+  idAgeCheckUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if (err instanceof multer.MulterError) {
+      const isTooLarge = err.code === "LIMIT_FILE_SIZE";
+      return next(
+        new AppError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          isTooLarge ? "Verification image is too large. Please retake the photo." : "Could not upload verification images.",
           {
             reason: isTooLarge ? "file_too_large" : "upload_error",
             retryable: isTooLarge,
@@ -111,6 +142,45 @@ function pickSelfieCaptureBase(req: Request): string {
   );
 }
 
+function buildCaptureUrl(req: Request, pathName: "/verify/selfie" | "/verify/id-age-check", token: string): string {
+  const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
+  const encodedToken = encodeURIComponent(token);
+  if (captureBase.endsWith(pathName)) {
+    return `${captureBase}?token=${encodedToken}`;
+  }
+  return `${captureBase}${pathName}?token=${encodedToken}`;
+}
+
+async function createIdAgeCheckSession(userId: string, req: Request): Promise<{ token: string; captureUrl: string }> {
+  const token = randomBytes(12).toString("hex");
+  const expiresAt = new Date(Date.now() + 20 * 60 * 1000);
+  try {
+    await prisma.idAgeCheckSession.create({
+      data: {
+        userId,
+        token,
+        status: "active",
+        expiresAt,
+      },
+    });
+  } catch (error) {
+    if (isMissingIdAgeCheckSessionTableError(error)) {
+      throw new AppError(
+        503,
+        "ID_AGE_CHECK_UNAVAILABLE",
+        "ID age check is temporarily unavailable. Please try again later.",
+        { reason: "id_age_check_session_unavailable", retryable: true },
+      );
+    }
+    throw error;
+  }
+
+  return {
+    token,
+    captureUrl: buildCaptureUrl(req, "/verify/id-age-check", token),
+  };
+}
+
 const phoneStartSchema = z.object({
   phoneNumber: z.string().min(6),
 });
@@ -125,6 +195,43 @@ const selfieSessionSchema = z
     userId: z.string().optional(),
   })
   .strict();
+
+const idAgeCheckSessionSchema = z
+  .object({
+    userId: z.string().optional(),
+  })
+  .strict();
+
+const idAgeCheckSessionParamSchema = z
+  .object({
+    token: z.string().trim().min(1),
+  })
+  .strict();
+
+const idAgeCheckUploadSchema = z
+  .object({
+    token: z.string().trim().min(1),
+    promptResponses: z
+      .string()
+      .trim()
+      .max(1000)
+      .optional(),
+  })
+  .strict();
+
+function isMissingIdAgeCheckSessionTableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: Record<string, unknown> };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  if (code === "P2021" && table.includes("id_age_check_sessions")) {
+    return true;
+  }
+  return message.includes("id_age_check_sessions") && (message.includes("does not exist") || message.includes("not found"));
+}
 
 router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (req, res) => {
   const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
@@ -266,12 +373,49 @@ router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(a
     }
     throw error;
   }
-  const captureBase = pickSelfieCaptureBase(req).replace(/\/+$/, "");
-  const encodedToken = encodeURIComponent(token);
-  const captureUrl = captureBase.endsWith("/verify/selfie")
-    ? `${captureBase}?token=${encodedToken}`
-    : `${captureBase}/verify/selfie?token=${encodedToken}`;
+  const captureUrl = buildCaptureUrl(req, "/verify/selfie", token);
   res.json({ ok: true, token, captureUrl });
+}));
+
+router.post("/id-age-check/session", validateBody(idAgeCheckSessionSchema), asyncHandler(async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  if (!idAgeCheckFallbackEnabled()) {
+    throw new AppError(503, "ID_AGE_CHECK_UNAVAILABLE", "ID age check is not configured.", {
+      reason: "id_age_check_not_configured",
+      retryable: false,
+    });
+  }
+
+  const ageGateState = await getSelfieAgeGateState(userId);
+  if (!ageGateState.enabled) {
+    throw new AppError(403, "FORBIDDEN", "Selfie safety check is required first.", {
+      reason: "selfie_age_gate_not_enabled",
+    });
+  }
+  if (!ageGateState.requiresIdAgeCheck) {
+    throw new AppError(403, "FORBIDDEN", "ID age check is not required for this account.", {
+      reason: "id_age_check_not_required",
+    });
+  }
+
+  const idAgeCheckState = await getIdAgeCheckState({ userId, required: true });
+  if (idAgeCheckState.status === "passed") {
+    return res.json({
+      ok: true,
+      alreadyVerified: true,
+      idAgeCheck: idAgeCheckState,
+    });
+  }
+
+  const session = await createIdAgeCheckSession(userId, req);
+  res.json({
+    ok: true,
+    token: session.token,
+    captureUrl: session.captureUrl,
+  });
 }));
 
 const selfieSessionParamSchema = z
@@ -297,6 +441,37 @@ publicRouter.get("/selfie/session/:token", validateParams(selfieSessionParamSche
     }
     throw error;
   }
+  const sessionStatus = session?.status ?? "active";
+  if (!session || sessionStatus !== "active" || session.expiresAt < new Date()) {
+    throw new AppError(404, "NOT_FOUND", "Session invalid", { reason: "session_invalid" });
+  }
+  res.json({ ok: true });
+}));
+
+publicRouter.get("/id-age-check/session/:token", validateParams(idAgeCheckSessionParamSchema), asyncHandler(async (req, res) => {
+  if (!idAgeCheckFallbackEnabled()) {
+    throw new AppError(503, "ID_AGE_CHECK_UNAVAILABLE", "ID age check is not configured.", {
+      reason: "id_age_check_not_configured",
+      retryable: false,
+    });
+  }
+
+  const token = (req.params as { token: string }).token;
+  let session: any = null;
+  try {
+    session = await prisma.idAgeCheckSession.findUnique({ where: { token } });
+  } catch (error) {
+    if (isMissingIdAgeCheckSessionTableError(error)) {
+      throw new AppError(
+        503,
+        "ID_AGE_CHECK_UNAVAILABLE",
+        "ID age check is temporarily unavailable. Please try again later.",
+        { reason: "id_age_check_session_unavailable", retryable: true },
+      );
+    }
+    throw error;
+  }
+
   const sessionStatus = session?.status ?? "active";
   if (!session || sessionStatus !== "active" || session.expiresAt < new Date()) {
     throw new AppError(404, "NOT_FOUND", "Session invalid", { reason: "session_invalid" });
@@ -421,6 +596,24 @@ publicRouter.post(
       const ageGateResult = await evaluateSelfieAgeGate({ image: file.buffer });
       ageGate = await recordSelfieAgeGateResult(session.userId, ageGateResult);
     }
+    const idAgeCheck = await getIdAgeCheckState({
+      userId: session.userId,
+      required: Boolean(ageGate.requiresIdAgeCheck),
+    });
+
+    let idAgeCheckSession: { token: string; captureUrl: string } | null = null;
+    if (idAgeCheckFallbackEnabled() && ageGate.requiresIdAgeCheck && idAgeCheck.status !== "passed") {
+      try {
+        idAgeCheckSession = await createIdAgeCheckSession(session.userId, req);
+      } catch (error) {
+        if (!(error instanceof AppError)) {
+          throw error;
+        }
+        if (error.code !== "ID_AGE_CHECK_UNAVAILABLE") {
+          throw error;
+        }
+      }
+    }
 
     if (SELFIE_AUTO_REVIEW_ENABLED) {
       enqueueSelfieAutoReview({
@@ -430,7 +623,180 @@ publicRouter.post(
       });
     }
 
-    res.json({ ok: true, status: "pending", ageGate });
+    res.json({
+      ok: true,
+      status: "pending",
+      ageGate,
+      idAgeCheck,
+      idAgeCheckFallback: idAgeCheckSession
+        ? {
+            required: true,
+            token: idAgeCheckSession.token,
+            captureUrl: idAgeCheckSession.captureUrl,
+          }
+        : {
+            required: Boolean(ageGate.requiresIdAgeCheck),
+          },
+    });
+  }),
+);
+
+publicRouter.post(
+  "/id-age-check/upload",
+  handleIdAgeCheckUpload,
+  asyncHandler(async (req, res) => {
+    if (!idAgeCheckFallbackEnabled()) {
+      throw new AppError(503, "ID_AGE_CHECK_UNAVAILABLE", "ID age check is not configured.", {
+        reason: "id_age_check_not_configured",
+        retryable: false,
+      });
+    }
+
+    const parsedBody = idAgeCheckUploadSchema.safeParse({
+      token: req.body?.token,
+      promptResponses: req.body?.promptResponses,
+    });
+    if (!parsedBody.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Session token required", {
+        reason: "token_required",
+        fields: { token: ["Provide a valid ID check session token."] },
+      });
+    }
+    const { token, promptResponses } = parsedBody.data;
+
+    let session: any = null;
+    try {
+      session = await prisma.idAgeCheckSession.findUnique({ where: { token } });
+    } catch (error) {
+      if (isMissingIdAgeCheckSessionTableError(error)) {
+        throw new AppError(
+          503,
+          "ID_AGE_CHECK_UNAVAILABLE",
+          "ID age check is temporarily unavailable. Please try again later.",
+          { reason: "id_age_check_session_unavailable", retryable: true },
+        );
+      }
+      throw error;
+    }
+    const sessionStatus = session?.status ?? "active";
+    if (!session || sessionStatus !== "active" || session.expiresAt < new Date()) {
+      throw new AppError(400, "VALIDATION_ERROR", "Session invalid", {
+        reason: "session_invalid",
+        fields: { token: ["This ID check link has expired."] },
+      });
+    }
+
+    const files = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
+    const idFront = files.idFront?.[0] ?? null;
+    const idBack = files.idBack?.[0] ?? null;
+    const selfie = files.selfie?.[0] ?? null;
+    if (!idFront) {
+      throw new AppError(400, "VALIDATION_ERROR", "ID front image required", {
+        reason: "id_front_required",
+        fields: { idFront: ["Upload your ID front image to continue."] },
+      });
+    }
+    if (!selfie) {
+      throw new AppError(400, "VALIDATION_ERROR", "Selfie image required", {
+        reason: "selfie_required",
+        fields: { selfie: ["Upload a selfie image to continue."] },
+      });
+    }
+
+    const allowedMimeTypes = new Set(["image/jpeg", "image/png"]);
+    for (const entry of [idFront, idBack, selfie]) {
+      if (!entry) continue;
+      if (!allowedMimeTypes.has(entry.mimetype)) {
+        throw new AppError(400, "VALIDATION_ERROR", "Unsupported file type", {
+          reason: "unsupported_type",
+          fields: { file: ["Upload a JPEG or PNG image."] },
+        });
+      }
+    }
+
+    const uploadedKeys: string[] = [];
+    try {
+      const idFrontKey = await uploadIdAgeCheckMedia(session.userId, "id_front", idFront);
+      uploadedKeys.push(idFrontKey);
+      const idBackKey = idBack ? await uploadIdAgeCheckMedia(session.userId, "id_back", idBack) : null;
+      if (idBackKey) {
+        uploadedKeys.push(idBackKey);
+      }
+      const selfieKey = await uploadIdAgeCheckMedia(session.userId, "selfie", selfie);
+      uploadedKeys.push(selfieKey);
+
+      const provider = getIdAgeCheckProvider();
+      const result = await provider.verify({
+        idFrontImage: idFront.buffer,
+        idBackImage: idBack?.buffer ?? null,
+        selfieImage: selfie.buffer,
+        promptResponses: promptResponses
+          ? promptResponses
+              .split(",")
+              .map((value) => value.trim())
+              .filter((value) => value.length > 0)
+          : [],
+      });
+
+      let cleanupFailed = false;
+      await Promise.all(
+        uploadedKeys.map(async (key) => {
+          try {
+            await deleteVerificationMedia(key);
+          } catch (error) {
+            cleanupFailed = true;
+            console.warn("[identity] id age check media cleanup failed", {
+              userId: session.userId,
+              key,
+              error: (error as any)?.message ?? String(error),
+            });
+          }
+        }),
+      );
+      uploadedKeys.splice(0, uploadedKeys.length);
+
+      const completedAt = new Date();
+      const reasonCodes = cleanupFailed ? [...result.reasonCodes, "media_cleanup_failed"] : result.reasonCodes;
+      try {
+        await prisma.idAgeCheckSession.update({
+          where: { token },
+          data: {
+            status: "completed",
+            completedAt,
+            providerCheckId: result.providerCheckId,
+            ageVerified: result.ageVerified,
+            faceMatch: result.faceMatch,
+            reasonCodes: reasonCodes as any,
+            mediaDeletedAt: cleanupFailed ? null : completedAt,
+          },
+        });
+      } catch (error) {
+        if (!isMissingIdAgeCheckSessionTableError(error)) {
+          throw error;
+        }
+      }
+
+      return res.json({
+        ok: true,
+        result: {
+          ageVerified: result.ageVerified,
+          faceMatch: result.faceMatch,
+          reasonCodes,
+          checkedAt: completedAt.toISOString(),
+        },
+      });
+    } finally {
+      // Best-effort cleanup for any uploaded files that survived early failure paths.
+      await Promise.all(
+        uploadedKeys.map(async (key) => {
+          try {
+            await deleteVerificationMedia(key);
+          } catch {
+            // no-op
+          }
+        }),
+      );
+    }
   }),
 );
 
@@ -516,6 +882,10 @@ router.get("/status", asyncHandler(async (req, res) => {
     }
   }
   const ageGate = await getSelfieAgeGateState(userId);
+  const idAgeCheck = await getIdAgeCheckState({
+    userId,
+    required: Boolean(ageGate.requiresIdAgeCheck),
+  });
   res.json({
     ok: true,
     phoneVerified: user.phoneVerified ?? false,
@@ -523,6 +893,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     selfieStatus,
     selfieReviewReason,
     ageGate,
+    idAgeCheck,
   });
 }));
 
