@@ -4,6 +4,8 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
+const P3009_AUTO_HEAL_MIGRATION = "20260104194500_invite_launch_mode";
+const P3009_AUTO_HEAL_SQL_FILE = "prisma/bootstrap_mark_invite_launch_mode_applied.sql";
 
 function run(command, args) {
   const result = spawnSync(command, args, {
@@ -37,12 +39,45 @@ function parseFailedMigrationName(result) {
   return fromMessage ? fromMessage[1] : null;
 }
 
+function isMigrationNameUniqueConstraintError(result) {
+  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.toLowerCase();
+  return combined.includes("error: p2002") && combined.includes("migration_name");
+}
+
 function autoResolveMigrationName() {
   const raw = process.env.PRISMA_AUTO_RESOLVE_FAILED_MIGRATION;
   if (raw && raw.trim()) {
     return raw.trim();
   }
-  return "20260104194500_invite_launch_mode";
+  return P3009_AUTO_HEAL_MIGRATION;
+}
+
+function runDirectMigrationHistoryHeal(migrationName) {
+  if (migrationName !== P3009_AUTO_HEAL_MIGRATION) {
+    return false;
+  }
+
+  console.warn(
+    `[startup] attempting direct migration history heal for '${migrationName}' using '${P3009_AUTO_HEAL_SQL_FILE}'.`,
+  );
+
+  const healResult = run(npxCommand, [
+    "prisma",
+    "db",
+    "execute",
+    "--schema",
+    "prisma/schema.prisma",
+    "--file",
+    P3009_AUTO_HEAL_SQL_FILE,
+  ]);
+
+  if (healResult.status === 0) {
+    console.warn("[startup] direct migration history heal succeeded.");
+    return true;
+  }
+
+  console.warn("[startup] direct migration history heal failed.");
+  return false;
 }
 
 function dbPushEnabled() {
@@ -98,7 +133,21 @@ if (migrateResult.status !== 0) {
         }
         console.warn("[startup] prisma migrate deploy retry failed; continuing with fallback startup path.");
       } else {
-        console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
+        if (
+          isMigrationNameUniqueConstraintError(resolveResult) &&
+          runDirectMigrationHistoryHeal(configuredAutoResolveMigration)
+        ) {
+          console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
+          const retryAfterHealResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
+          if (retryAfterHealResult.status === 0) {
+            console.warn("[startup] prisma migrate deploy succeeded after direct migration history heal.");
+            startServer();
+            return;
+          }
+          console.warn("[startup] prisma migrate deploy retry after history heal failed; continuing with fallback startup path.");
+        } else {
+          console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
+        }
       }
     } else if (configuredAutoResolveMigration && detectedFailedMigration) {
       console.warn(
