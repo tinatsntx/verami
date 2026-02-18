@@ -241,6 +241,68 @@ describe("matches API", () => {
     expect(matchSlateUpsertMock).not.toHaveBeenCalled();
   });
 
+  it("fails open when match drop persistence is unavailable", async () => {
+    const email = `drop-fail-open-${Date.now()}@example.com`;
+    const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      planStatus: "inactive",
+      launchRiskFlags: null,
+      selfieStatus: null,
+    } as any);
+
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      profile: { displayName: "Casey" },
+      preferences: {
+        ageMin: 30,
+        ageMax: 40,
+        maxDistanceKm: 25,
+        dealbreakers: [],
+      },
+      valuesMap: { map: {} },
+      planStatus: "inactive",
+      membershipActiveUntil: null,
+      membershipSource: null,
+      paypalSubscriptionId: null,
+    } as any);
+
+    matchSlateFindUniqueMock.mockRejectedValueOnce({
+      code: "P2021",
+      meta: { table: "match_slates" },
+      message: "The table `match_slates` does not exist.",
+    });
+    matchSlateUpsertMock.mockRejectedValueOnce({
+      code: "P2021",
+      meta: { table: "match_slates" },
+      message: "The table `match_slates` does not exist.",
+    });
+
+    loadSnapshotsMock.mockResolvedValueOnce([
+      {
+        id: "candidate-1",
+        name: "Jordan",
+        displayName: "Jordan",
+        city: "Austin",
+        interests: ["coffee"],
+        availability: ["Weekends"],
+        values: ["Curiosity"],
+        lifestyle: { smoking: "no", drinking: "sometimes", wantsKids: "open" },
+      },
+    ]);
+
+    const matchesRes = await request(app)
+      .get("/v1/matches")
+      .set("Authorization", `Bearer ${token}`)
+      .query({ email })
+      .expect(200);
+
+    expect(matchesRes.body.ok).toBe(true);
+    expect(matchesRes.body.items).toHaveLength(1);
+    expect(matchesRes.body.meta?.cached).toBe(false);
+  });
+
   it("does not return the requester as a match candidate", async () => {
     const email = `self-filter-${Date.now()}@example.com`;
     const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);

@@ -113,6 +113,20 @@ type MatchSlatePayload = {
   nextCursor?: string;
 };
 
+function isMissingMatchSlateTableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: Record<string, unknown> };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  if (code === "P2021" && (table.includes("match_slates") || message.includes("match_slates"))) {
+    return true;
+  }
+  return message.includes("match_slates") && (message.includes("does not exist") || message.includes("not found"));
+}
+
 function normalizeRequestedLimit(limit: number): number {
   return Math.max(1, Math.min(50, Math.round(limit)));
 }
@@ -479,9 +493,29 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     const cadence = getMatchCadenceForTier(seekerTier, requestedLimit);
     const forceRefresh = parseForceRefresh(force);
 
-    const existingSlate = await prisma.matchSlate.findUnique({
-      where: { userId: seeker.id },
-    });
+    let existingSlate:
+      | {
+          id: string;
+          userId: string;
+          generatedAt: Date;
+          nextDropAt: Date;
+          tier: string;
+          slateSize: number;
+          data: unknown;
+        }
+      | null = null;
+    try {
+      existingSlate = await prisma.matchSlate.findUnique({
+        where: { userId: seeker.id },
+      });
+    } catch (error) {
+      if (!isMissingMatchSlateTableError(error)) {
+        throw error;
+      }
+      console.warn("[matches] match_slates table unavailable; serving uncached response", {
+        userId: seeker.id,
+      });
+    }
     const hasSameTierSlate = existingSlate?.tier === cadence.tier;
     const cachedPayload = parseMatchSlatePayload(existingSlate?.data ?? null);
     const now = new Date();
@@ -736,24 +770,33 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     const generatedAt = new Date();
     const nextDropAt = new Date(generatedAt.getTime() + cadence.cooldownHours * 60 * 60 * 1000);
 
-    await prisma.matchSlate.upsert({
-      where: { userId: seeker.id },
-      create: {
+    try {
+      await prisma.matchSlate.upsert({
+        where: { userId: seeker.id },
+        create: {
+          userId: seeker.id,
+          generatedAt,
+          nextDropAt,
+          tier: cadence.tier,
+          slateSize: cadence.slateSize,
+          data: responsePayload as any,
+        },
+        update: {
+          generatedAt,
+          nextDropAt,
+          tier: cadence.tier,
+          slateSize: cadence.slateSize,
+          data: responsePayload as any,
+        },
+      });
+    } catch (error) {
+      if (!isMissingMatchSlateTableError(error)) {
+        throw error;
+      }
+      console.warn("[matches] unable to persist match drop slate; returning generated response only", {
         userId: seeker.id,
-        generatedAt,
-        nextDropAt,
-        tier: cadence.tier,
-        slateSize: cadence.slateSize,
-        data: responsePayload as any,
-      },
-      update: {
-        generatedAt,
-        nextDropAt,
-        tier: cadence.tier,
-        slateSize: cadence.slateSize,
-        data: responsePayload as any,
-      },
-    });
+      });
+    }
 
     res.json({
       ...responsePayload,
