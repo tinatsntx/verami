@@ -8,6 +8,8 @@ const DEFAULT_AUTO_RESOLVE_MIGRATION = "20260104194500_invite_launch_mode";
 const MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION = {
   "20260104194500_invite_launch_mode": "prisma/bootstrap_mark_invite_launch_mode_applied.sql",
   "20260105120000_add_referral_credits": "prisma/bootstrap_mark_referral_credits_applied.sql",
+  "20260115120000_add_moderation_signals":
+    "prisma/bootstrap_mark_moderation_signals_applied.sql",
 };
 
 function run(command, args) {
