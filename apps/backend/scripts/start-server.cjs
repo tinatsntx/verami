@@ -36,6 +36,8 @@ function isKnownMigrateBlockingError(result) {
   const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.toLowerCase();
   return (
     combined.includes("error: p3009") ||
+    combined.includes("error: p3018") ||
+    combined.includes("a migration failed to apply") ||
     combined.includes("failed migrations in the target database") ||
     isMigrationNameUniqueConstraintError(result)
   );
