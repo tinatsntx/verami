@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
@@ -68,8 +70,49 @@ function migrationHistoryHealSqlFile(migrationName) {
   return MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION[migrationName] ?? null;
 }
 
+function isSafeMigrationName(migrationName) {
+  return /^[a-z0-9_]+$/i.test(migrationName);
+}
+
+function buildGenericMigrationHistoryHealSql(migrationName) {
+  return `UPDATE "_prisma_migrations"
+SET
+  "finished_at" = COALESCE("finished_at", CURRENT_TIMESTAMP),
+  "rolled_back_at" = NULL,
+  "logs" = NULL,
+  "applied_steps_count" = CASE
+    WHEN "applied_steps_count" > 0 THEN "applied_steps_count"
+    ELSE 1
+  END
+WHERE "migration_name" = '${migrationName}'
+  AND "finished_at" IS NULL;
+`;
+}
+
+function writeTempMigrationHistoryHealSql(migrationName) {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "prisma-heal-"));
+  const tempFile = path.join(tempDir, "migration-heal.sql");
+  fs.writeFileSync(tempFile, buildGenericMigrationHistoryHealSql(migrationName), "utf8");
+  return { tempDir, tempFile };
+}
+
 function runDirectMigrationHistoryHeal(migrationName) {
-  const healSqlFile = migrationHistoryHealSqlFile(migrationName);
+  let healSqlFile = migrationHistoryHealSqlFile(migrationName);
+  let tempSqlFileContext = null;
+  if (!healSqlFile) {
+    if (!isSafeMigrationName(migrationName)) {
+      console.warn(
+        `[startup] skipping generic migration history heal because migration name '${migrationName}' is not safe.`,
+      );
+      return false;
+    }
+    tempSqlFileContext = writeTempMigrationHistoryHealSql(migrationName);
+    healSqlFile = tempSqlFileContext.tempFile;
+    console.warn(
+      `[startup] no dedicated migration history heal SQL for '${migrationName}'; using generic heal.`,
+    );
+  }
+
   if (!healSqlFile) {
     return false;
   }
@@ -87,6 +130,16 @@ function runDirectMigrationHistoryHeal(migrationName) {
     "--file",
     healSqlFile,
   ]);
+
+  if (tempSqlFileContext) {
+    try {
+      fs.rmSync(tempSqlFileContext.tempDir, { recursive: true, force: true });
+    } catch (cleanupError) {
+      console.warn(
+        `[startup] failed to clean up temporary migration heal SQL: ${cleanupError?.message ?? cleanupError}`,
+      );
+    }
+  }
 
   if (healResult.status === 0) {
     console.warn("[startup] direct migration history heal succeeded.");
