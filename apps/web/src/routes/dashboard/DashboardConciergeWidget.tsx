@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState } from "react";
+
+import { HttpError } from "../../api/http";
+import { fetchConciergeThread, sendConciergeMessage } from "../../api/dashboard";
+
+type ConciergeMessage = {
+  id: string;
+  role: string;
+  text: string;
+  createdAt: string;
+};
+
+type QuickAction = {
+  label: string;
+  mode: "coach" | "comms" | "planner";
+  prompt: string;
+};
+
+const quickActions: QuickAction[] = [
+  { label: "Improve profile", mode: "coach", prompt: "Help me improve my profile." },
+  { label: "Draft a reply", mode: "comms", prompt: "Draft a reply to this match message." },
+  { label: "Plan a date", mode: "planner", prompt: "Plan a simple first date for this week." },
+  { label: "Explain this match", mode: "coach", prompt: "Explain why this match might work for me." },
+];
+
+function shouldShowMembershipHint(error: unknown): boolean {
+  return error instanceof HttpError && error.response.status === 403;
+}
+
+export function DashboardConciergeWidget() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ConciergeMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError(null);
+    void fetchConciergeThread(30)
+      .then((payload) => {
+        if (!active) return;
+        setMessages(payload.thread?.messages ?? []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (shouldShowMembershipHint(err)) {
+          setError("Concierge unlocks after membership is active.");
+          return;
+        }
+        setError("We could not load concierge history right now.");
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  const canSend = useMemo(() => input.trim().length > 0 && !loading, [input, loading]);
+
+  const runSend = async (text: string, mode: "coach" | "comms" | "planner") => {
+    const trimmed = text.trim();
+    if (!trimmed.length) {
+      return;
+    }
+
+    const optimisticId = `local-${Date.now()}`;
+    setMessages((current) => [
+      ...current,
+      {
+        id: optimisticId,
+        role: "user",
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    setInput("");
+    setLoading(true);
+    setError(null);
+    setSuggestions([]);
+
+    try {
+      const response = await sendConciergeMessage({ text: trimmed, mode });
+      setMessages((current) => {
+        const withoutOptimistic = current.filter((entry) => entry.id !== optimisticId);
+        return [
+          ...withoutOptimistic,
+          {
+            id: `user-${Date.now()}`,
+            role: "user",
+            text: trimmed,
+            createdAt: new Date().toISOString(),
+          },
+          response.threadMessage,
+        ];
+      });
+      setSuggestions(response.suggestions ?? []);
+    } catch (err) {
+      setMessages((current) => current.filter((entry) => entry.id !== optimisticId));
+      if (shouldShowMembershipHint(err)) {
+        setError("Concierge unlocks after membership is active.");
+      } else {
+        setError("We couldn’t send that. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleQuickAction = (action: QuickAction) => {
+    void runSend(action.prompt, action.mode);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="fixed bottom-24 right-4 z-40 inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:bg-slate-800 md:bottom-6"
+      >
+        Ask Verami
+      </button>
+
+      {open ? (
+        <section className="fixed bottom-40 right-4 z-50 w-[min(92vw,22rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl md:bottom-20">
+          <header className="mb-2">
+            <p className="text-sm font-semibold text-slate-900">Verami Concierge</p>
+            <p className="text-xs text-slate-500">
+              Tell me what you want help with—profile, messages, or planning.
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              I can draft messages, but I won’t send anything without your approval.
+            </p>
+          </header>
+
+          <div className="mb-2 flex flex-wrap gap-2">
+            {quickActions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => handleQuickAction(action)}
+                className="rounded-full border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-400"
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2">
+            {messages.length === 0 && !loading ? (
+              <p className="text-xs text-slate-500">Start a chat to get profile, messaging, or date-planning help.</p>
+            ) : null}
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={[
+                  "rounded-md px-2.5 py-2 text-xs",
+                  message.role === "assistant" ? "bg-white text-slate-700" : "bg-slate-900 text-white",
+                ].join(" ")}
+              >
+                {message.text}
+              </div>
+            ))}
+          </div>
+
+          {suggestions.length ? (
+            <div className="mt-2 space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Draft options</p>
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="w-full rounded-md border border-slate-300 px-2 py-1 text-left text-xs text-slate-700 hover:border-slate-400"
+                  onClick={() => setInput(suggestion)}
+                >
+                  Use this: {suggestion}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="mt-2 flex gap-2">
+            <input
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              className="w-full rounded-md border border-slate-300 px-2 py-2 text-xs text-slate-800 outline-none focus:border-slate-500"
+              placeholder="Ask Verami Concierge…"
+            />
+            <button
+              type="button"
+              disabled={!canSend}
+              onClick={() => void runSend(input, "coach")}
+              className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Send
+            </button>
+          </div>
+          {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
+        </section>
+      ) : null}
+    </>
+  );
+}

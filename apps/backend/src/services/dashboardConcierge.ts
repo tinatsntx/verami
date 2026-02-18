@@ -1,0 +1,221 @@
+import { z } from "zod";
+
+import { openai, shouldUseStub, type Msg } from "../ai/openai";
+
+export const DASHBOARD_CONCIERGE_SYSTEM_PROMPT =
+  "You are Verami Concierge: a human-first dating coach and matchmaker assistant.\n" +
+  "You help users improve their profile, understand matches, plan dates, and draft messages.\n" +
+  "Rules:\n" +
+  "- Never send messages on the user's behalf. Only draft options the user explicitly approves.\n" +
+  "- Be direct, warm, and practical. Prefer checklists and concrete examples.\n" +
+  "- If asked for sensitive personal data, ask for consent and explain why it helps.\n" +
+  "- Safety: encourage public first dates, respect boundaries, avoid coercive tactics.\n" +
+  "- If the user asks for medical/legal/mental health advice, provide general info and recommend a professional.\n" +
+  "Output:\n" +
+  "- By default respond in 3 parts:\n" +
+  "  1) Recommendation (1-3 sentences)\n" +
+  "  2) Options (bulleted, 2-5 items)\n" +
+  "  3) Next question (one question to continue)\n" +
+  "If mode='comms', return 2-3 draft message options and a short rationale.\n" +
+  "If mode='planner', provide a simple plan + 2-3 venue/date ideas and a checklist.";
+
+export const dashboardConciergeModeSchema = z.enum(["coach", "comms", "planner"]);
+export type DashboardConciergeMode = z.infer<typeof dashboardConciergeModeSchema>;
+
+export type DashboardConciergeHistoryMessage = {
+  role: "user" | "assistant";
+  text: string;
+};
+
+type GenerateDashboardConciergeReplyInput = {
+  mode: DashboardConciergeMode;
+  text: string;
+  context?: Record<string, unknown> | null;
+  history: DashboardConciergeHistoryMessage[];
+};
+
+type DashboardConciergeReply = {
+  assistantText: string;
+  suggestions?: string[];
+};
+
+const MAX_HISTORY_MESSAGES = 14;
+const MAX_CONTEXT_CHARS = 1200;
+const DEFAULT_TIMEOUT_MS = 12000;
+
+const responseSchema = z
+  .object({
+    assistantText: z.string().trim().min(1).max(4000),
+    suggestions: z.array(z.string().trim().min(1).max(400)).min(1).max(3).optional(),
+  })
+  .strict();
+
+function parseTimeoutMs(raw: string | undefined): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  if (!Number.isFinite(parsed) || parsed < 1000) {
+    return DEFAULT_TIMEOUT_MS;
+  }
+  return parsed;
+}
+
+function safeContext(context: Record<string, unknown> | null | undefined): string | null {
+  if (!context || typeof context !== "object") {
+    return null;
+  }
+  try {
+    const serialized = JSON.stringify(context);
+    if (!serialized.length) {
+      return null;
+    }
+    if (serialized.length <= MAX_CONTEXT_CHARS) {
+      return serialized;
+    }
+    return `${serialized.slice(0, MAX_CONTEXT_CHARS - 3)}...`;
+  } catch {
+    return null;
+  }
+}
+
+function buildModeInstruction(mode: DashboardConciergeMode): string {
+  if (mode === "comms") {
+    return (
+      "Mode is comms. Return JSON with assistantText and suggestions. " +
+      "suggestions must contain 2-3 short draft messages the user can approve."
+    );
+  }
+  if (mode === "planner") {
+    return "Mode is planner. Provide a concise plan, 2-3 ideas, and a short checklist.";
+  }
+  return "Mode is coach. Focus on practical next steps with clear options.";
+}
+
+function parseResponseContent(rawContent: string | null | undefined): DashboardConciergeReply {
+  const trimmed = (rawContent ?? "").trim();
+  if (!trimmed.length) {
+    return {
+      assistantText: "I can help with that. Share one more detail and I will tailor the next step.",
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed);
+    const validated = responseSchema.parse(parsed);
+    return {
+      assistantText: validated.assistantText,
+      suggestions: validated.suggestions?.map((item) => item.trim()).filter((item) => item.length > 0),
+    };
+  } catch {
+    return {
+      assistantText: trimmed.slice(0, 4000),
+    };
+  }
+}
+
+function buildStubResponse(mode: DashboardConciergeMode, text: string): DashboardConciergeReply {
+  const normalized = text.trim();
+  if (mode === "comms") {
+    return {
+      assistantText:
+        "Recommendation: keep it warm, specific, and easy to answer.\n" +
+        "Options:\n" +
+        "- Pick one short opener and personalize one detail.\n" +
+        "- Ask one question that helps schedule a date.\n" +
+        "Next question: Want playful, direct, or low-key tone?",
+      suggestions: [
+        "Hey, I liked your profile. Want to grab coffee this week and see if we click?",
+        "You seem fun to talk to. Want to swap schedules for a quick drink this week?",
+        "I enjoyed your vibe. Would you be up for a low-key walk and coffee this weekend?",
+      ],
+    };
+  }
+
+  if (mode === "planner") {
+    return {
+      assistantText:
+        "Recommendation: choose a public place, short first date, and clear timing.\n" +
+        "Options:\n" +
+        "- 60-90 minute coffee + walk.\n" +
+        "- Quiet wine bar with easy parking.\n" +
+        "- Weekend daytime market meetup.\n" +
+        "Next question: Which neighborhood works best for both of you?",
+    };
+  }
+
+  return {
+    assistantText:
+      `Recommendation: ${normalized || "start with one high-signal improvement this week."}\n` +
+      "Options:\n" +
+      "- Tighten your first photo + first line.\n" +
+      "- Add one concrete detail about your dating intent.\n" +
+      "- Add a simple first-date preference.\n" +
+      "Next question: Which section do you want to improve first?",
+  };
+}
+
+function toOpenAiHistory(history: DashboardConciergeHistoryMessage[]): Msg[] {
+  const recent = history
+    .filter((message) => message.text.trim().length > 0)
+    .slice(-MAX_HISTORY_MESSAGES);
+  return recent.map((message) => ({
+    role: message.role,
+    content: message.text,
+  }));
+}
+
+export async function generateDashboardConciergeReply(
+  input: GenerateDashboardConciergeReplyInput,
+): Promise<DashboardConciergeReply> {
+  if (shouldUseStub) {
+    return buildStubResponse(input.mode, input.text);
+  }
+
+  const contextText = safeContext(input.context);
+  const messages: Msg[] = [
+    { role: "system", content: DASHBOARD_CONCIERGE_SYSTEM_PROMPT },
+    ...toOpenAiHistory(input.history),
+    {
+      role: "system",
+      content:
+        "Respond using strict JSON with shape: " +
+        '{"assistantText":"string","suggestions":["string"]}. suggestions is optional unless mode=comms.',
+    },
+    {
+      role: "user",
+      content: [
+        buildModeInstruction(input.mode),
+        contextText ? `Context: ${contextText}` : null,
+        `User message: ${input.text.trim()}`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+  ];
+
+  const timeoutMs = parseTimeoutMs(process.env.CONCIERGE_REPLY_TIMEOUT_MS);
+  const completionPromise = openai.chat.completions.create({
+    model: process.env.OPENAI_MODEL?.trim() || "gpt-5.2",
+    temperature: input.mode === "comms" ? 0.7 : 0.5,
+    response_format: { type: "json_object" },
+    messages,
+  });
+
+  const completion = await Promise.race([
+    completionPromise,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error("concierge_timeout")), timeoutMs);
+    }),
+  ]);
+
+  const response = parseResponseContent(completion.choices?.[0]?.message?.content);
+  if (input.mode === "comms") {
+    const suggestions = response.suggestions?.filter((item) => item.trim().length > 0) ?? [];
+    if (!suggestions.length) {
+      return buildStubResponse("comms", input.text);
+    }
+    return {
+      assistantText: response.assistantText,
+      suggestions: suggestions.slice(0, 3),
+    };
+  }
+  return response;
+}

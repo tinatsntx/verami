@@ -39,6 +39,7 @@ import { router as referrals } from "./routes/referrals";
 import { adminRouter } from "./routes/admin";
 import { router as dateStakes } from "./routes/dateStakes";
 import { meRouter } from "./routes/me";
+import { dashboardRouter } from "./routes/dashboard";
 import { reportsRouter } from "./routes/reports";
 import { router as safetySignals } from "./routes/safetySignals";
 import { router as rcfa } from "./routes/rcfa";
@@ -202,6 +203,7 @@ export function createApp(): Express {
   app.use("/v1/credentials", credentialsPublic);
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
+  app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
   app.use("/v1", feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);

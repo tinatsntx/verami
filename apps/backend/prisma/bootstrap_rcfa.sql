@@ -218,3 +218,30 @@ CREATE TABLE IF NOT EXISTS "id_age_check_sessions" (
 
 CREATE INDEX IF NOT EXISTS "id_age_check_sessions_user_created_idx"
   ON "id_age_check_sessions" ("user_id", "created_at");
+
+CREATE TABLE IF NOT EXISTS "conversation_threads" (
+  "id" UUID NOT NULL,
+  "user_id" UUID NOT NULL,
+  "kind" TEXT NOT NULL,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "conversation_threads_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "conversation_threads_user_kind_key" UNIQUE ("user_id", "kind"),
+  CONSTRAINT "conversation_threads_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "conversation_threads_user_kind_idx"
+  ON "conversation_threads" ("user_id", "kind");
+
+CREATE TABLE IF NOT EXISTS "conversation_messages" (
+  "id" UUID NOT NULL,
+  "thread_id" UUID NOT NULL,
+  "role" TEXT NOT NULL,
+  "text" TEXT NOT NULL,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "conversation_messages_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "conversation_messages_thread_id_fkey" FOREIGN KEY ("thread_id") REFERENCES "conversation_threads"("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS "conversation_messages_thread_created_idx"
+  ON "conversation_messages" ("thread_id", "created_at");

@@ -165,6 +165,7 @@ model User {
   preferences             Preferences?
   matchSlate              MatchSlate?
   profileEmbedding        ProfileEmbedding?
+  conversationThreads    ConversationThread[]
   matchesInitiated        Match[]      @relation("MatchA")
   matchesReceived         Match[]      @relation("MatchB")
   matchMessagesSent       MatchMessage[] @relation("MatchMessageSender")
@@ -297,6 +298,34 @@ model MatchSlate {
 
   @@index([nextDropAt], map: "match_slates_next_drop_at_idx")
   @@map("match_slates")
+}
+
+model ConversationThread {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid @map("user_id")
+  kind      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  ConversationMessage[]
+
+  @@unique([userId, kind], map: "conversation_threads_user_kind_key")
+  @@index([userId, kind], map: "conversation_threads_user_kind_idx")
+  @@map("conversation_threads")
+}
+
+model ConversationMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  threadId  String   @db.Uuid @map("thread_id")
+  role      String
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  thread ConversationThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt], map: "conversation_messages_thread_created_idx")
+  @@map("conversation_messages")
 }
 
 model BotNegotiation {

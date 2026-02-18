@@ -355,6 +355,17 @@ export function postMemberJSON<T>(path: string, body?: unknown, init?: RequestIn
   return request<T>(path, initWithDefaults, MEMBER_API);
 }
 
+export function patchMemberJSON<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+    MEMBER_API,
+  );
+}
+
 export function deleteMemberJSON<T>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" }, MEMBER_API);
 }

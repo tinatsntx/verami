@@ -4,6 +4,7 @@ import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/op
 import { randomUUID } from "crypto";
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
+import { AppError } from "../middleware/errors";
 import {
   conciergeIntakeStartSchema,
   conciergeIntakeReplySchema,
@@ -15,6 +16,10 @@ import {
   type ConciergeIntakeDirective,
   intakeWizardDraftSchema,
 } from "@duet/shared";
+import {
+  dashboardConciergeModeSchema,
+  generateDashboardConciergeReply,
+} from "../services/dashboardConcierge";
 export const router = Router();
 
 type Session = {
@@ -185,7 +190,187 @@ const conciergeSnapshotUpdateSchema = z
       .strict(),
   })
   .strict();
+
+const conciergeThreadQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+
+const conciergeThreadMessageSchema = z
+  .object({
+    text: z.string().trim().min(1).max(3000),
+    mode: dashboardConciergeModeSchema.optional().default("coach"),
+    context: z.record(z.unknown()).optional(),
+  })
+  .strict();
+
+function isMissingConversationTableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: Record<string, unknown> };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  if (code === "P2021" && (table.includes("conversation_threads") || table.includes("conversation_messages"))) {
+    return true;
+  }
+  return (
+    message.includes("conversation_threads") ||
+    message.includes("conversation_messages")
+  ) && (message.includes("does not exist") || message.includes("not found"));
+}
+
+async function ensureConciergeThread(userId: string) {
+  try {
+    return await prisma.conversationThread.upsert({
+      where: {
+        userId_kind: {
+          userId,
+          kind: "concierge",
+        },
+      },
+      create: {
+        userId,
+        kind: "concierge",
+      },
+      update: {},
+    });
+  } catch (error) {
+    if (isMissingConversationTableError(error)) {
+      throw new AppError(503, "CONCIERGE_UNAVAILABLE", "Concierge chat is temporarily unavailable.", {
+        reason: "conversation_tables_unavailable",
+        retryable: true,
+      });
+    }
+    throw error;
+  }
+}
+
 router.get("/ping", (_req, res) => res.json({ ok: true, where: "concierge" }));
+
+router.get("/thread", validate(conciergeThreadQuerySchema, "query"), async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    res.status(401).json({ ok: false, error: "unauthorized" });
+    return;
+  }
+
+  try {
+    const { limit } = req.query as z.infer<typeof conciergeThreadQuerySchema>;
+    const thread = await ensureConciergeThread(userId);
+    const maxItems = limit ?? 60;
+    const messages = await prisma.conversationMessage.findMany({
+      where: { threadId: thread.id },
+      orderBy: { createdAt: "asc" },
+      take: maxItems,
+      select: {
+        id: true,
+        role: true,
+        text: true,
+        createdAt: true,
+      },
+    });
+
+    res.json({
+      ok: true,
+      thread: {
+        id: thread.id,
+        messages: messages.map((message) => ({
+          id: message.id,
+          role: message.role,
+          text: message.text,
+          createdAt: message.createdAt.toISOString(),
+        })),
+      },
+    });
+  } catch (err: any) {
+    console.error("concierge thread error:", err?.message || err);
+    if (err instanceof AppError) {
+      res.status(err.statusCode).json({ ok: false, error: err.code, message: err.message, details: err.details });
+      return;
+    }
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
+
+router.post("/message", validate(conciergeThreadMessageSchema), async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    res.status(401).json({ ok: false, error: "unauthorized" });
+    return;
+  }
+
+  try {
+    const payload = req.body as z.infer<typeof conciergeThreadMessageSchema>;
+    const text = payload.text.trim();
+    const mode = payload.mode ?? "coach";
+    const context = payload.context ?? null;
+    const thread = await ensureConciergeThread(userId);
+
+    await prisma.conversationMessage.create({
+      data: {
+        threadId: thread.id,
+        role: "user",
+        text,
+      },
+    });
+
+    const recent = await prisma.conversationMessage.findMany({
+      where: { threadId: thread.id },
+      orderBy: { createdAt: "asc" },
+      take: 14,
+      select: {
+        role: true,
+        text: true,
+      },
+    });
+
+    const assistant = await generateDashboardConciergeReply({
+      mode,
+      text,
+      context: context ?? undefined,
+      history: recent.map((entry) => ({
+        role: entry.role === "assistant" ? "assistant" : "user",
+        text: entry.text,
+      })),
+    });
+
+    const threadMessage = await prisma.conversationMessage.create({
+      data: {
+        threadId: thread.id,
+        role: "assistant",
+        text: assistant.assistantText,
+      },
+      select: {
+        id: true,
+        role: true,
+        text: true,
+        createdAt: true,
+      },
+    });
+
+    res.json({
+      ok: true,
+      assistantText: assistant.assistantText,
+      suggestions: assistant.suggestions ?? [],
+      threadMessage: {
+        id: threadMessage.id,
+        role: threadMessage.role,
+        text: threadMessage.text,
+        createdAt: threadMessage.createdAt.toISOString(),
+      },
+    });
+  } catch (err: any) {
+    console.error("concierge message error:", err?.message || err);
+    if (err instanceof AppError) {
+      res.status(err.statusCode).json({ ok: false, error: err.code, message: err.message, details: err.details });
+      return;
+    }
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
 
 router.get("/intake/draft", validate(conciergeIntakeLookupSchema, "query"), (req, res) => {
   const { email } = req.query as { email: string };

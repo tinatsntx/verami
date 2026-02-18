@@ -15,8 +15,16 @@ import { RcfaStep } from "./routes/intake/RcfaStep";
 import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
 import { LoginPage } from "./routes/auth/LoginPage";
-import { DashboardPage } from "./routes/auth/DashboardPage";
 import { ResultsPage } from "./routes/results/ResultsPage";
+import { DashboardLayout } from "./routes/dashboard/DashboardLayout";
+import { DashboardOverviewPage } from "./routes/dashboard/DashboardOverviewPage";
+import { DashboardProfilePage } from "./routes/dashboard/DashboardProfilePage";
+import { DashboardMessagesPage } from "./routes/dashboard/DashboardMessagesPage";
+import { DashboardMatchesPage } from "./routes/dashboard/DashboardMatchesPage";
+import { DashboardVerificationPage } from "./routes/dashboard/DashboardVerificationPage";
+import { DashboardPaymentsPage } from "./routes/dashboard/DashboardPaymentsPage";
+import { DashboardPrivacyPage } from "./routes/dashboard/DashboardPrivacyPage";
+import { DashboardSettingsPage } from "./routes/dashboard/DashboardSettingsPage";
 import { PreferencesPage } from "./routes/static/PreferencesPage";
 import { PrivacyPage } from "./routes/static/PrivacyPage";
 import { SmsConsentPage } from "./routes/static/SmsConsentPage";
@@ -58,7 +66,16 @@ export function App() {
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<RequireLaunchGate />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<DashboardLayout />}>
+                  <Route index element={<DashboardOverviewPage />} />
+                  <Route path="profile" element={<DashboardProfilePage />} />
+                  <Route path="messages" element={<DashboardMessagesPage />} />
+                  <Route path="matches" element={<DashboardMatchesPage />} />
+                  <Route path="verification" element={<DashboardVerificationPage />} />
+                  <Route path="payments" element={<DashboardPaymentsPage />} />
+                  <Route path="privacy" element={<DashboardPrivacyPage />} />
+                  <Route path="settings" element={<DashboardSettingsPage />} />
+                </Route>
                 <Route path="/intake" element={<IntakeLayout />}>
                   <Route index element={<Navigate to="account" replace />} />
                   <Route path="account" element={<AccountStep />} />

@@ -1,0 +1,173 @@
+import jwt from "jsonwebtoken";
+import request from "supertest";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+import { createApp } from "../app";
+import { prisma } from "../db/prisma";
+import { describeDb } from "../testUtils/describeDb";
+import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
+
+const JWT_SECRET = "test-jwt-secret";
+process.env.JWT_SECRET = JWT_SECRET;
+
+describeDb("dashboard hub routes", () => {
+  const app = createApp();
+  const userId = "30000000-0000-0000-0000-000000000001";
+  const otherUserId = "30000000-0000-0000-0000-000000000002";
+  const token = jwt.sign({ sub: userId }, JWT_SECRET);
+
+  beforeAll(async () => {
+    await ensureDatabaseReady();
+
+    await prisma.user.upsert({
+      where: { id: userId },
+      update: {},
+      create: {
+        id: userId,
+        email: "dashboard-user@example.com",
+        planStatus: "active_paid",
+        intakeComplete: true,
+        phoneVerified: true,
+        phoneVerifiedAt: new Date(),
+        selfieStatus: "approved",
+      },
+    });
+
+    await prisma.user.upsert({
+      where: { id: otherUserId },
+      update: {},
+      create: {
+        id: otherUserId,
+        email: "dashboard-other@example.com",
+        planStatus: "active_paid",
+        phoneVerified: true,
+        selfieStatus: "approved",
+      },
+    });
+
+    await prisma.profile.upsert({
+      where: { userId },
+      update: {
+        displayName: "Casey",
+      },
+      create: {
+        userId,
+        displayName: "Casey",
+        birthdate: new Date("1995-01-01"),
+      },
+    });
+
+    await prisma.valuesMap.upsert({
+      where: { userId },
+      update: {
+        map: {
+          city: "Dallas",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: ["kindness", "consistency"],
+          interests: ["hiking"],
+          age_min: 27,
+          age_max: 36,
+        },
+      },
+      create: {
+        userId,
+        map: {
+          city: "Dallas",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: ["kindness", "consistency"],
+          interests: ["hiking"],
+          age_min: 27,
+          age_max: 36,
+        },
+      },
+    });
+
+    await prisma.preferences.upsert({
+      where: { userId },
+      update: {
+        ageMin: 27,
+        ageMax: 36,
+        maxDistanceKm: 35,
+      },
+      create: {
+        userId,
+        ageMin: 27,
+        ageMax: 36,
+        maxDistanceKm: 35,
+      },
+    });
+
+    const match = await prisma.match.create({
+      data: {
+        a: userId,
+        b: otherUserId,
+        status: "chat_open",
+      },
+    });
+    await prisma.matchMessage.create({
+      data: {
+        matchId: match.id,
+        senderId: otherUserId,
+        body: "Hey there!",
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await prisma.matchMessage.deleteMany({
+      where: {
+        OR: [{ senderId: userId }, { senderId: otherUserId }],
+      },
+    });
+    await prisma.match.deleteMany({
+      where: {
+        OR: [{ a: userId }, { b: userId }, { a: otherUserId }, { b: otherUserId }],
+      },
+    });
+    await prisma.preferences.deleteMany({ where: { userId } });
+    await prisma.valuesMap.deleteMany({ where: { userId } });
+    await prisma.profile.deleteMany({ where: { userId } });
+    await prisma.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
+  });
+
+  it("returns dashboard summary payload", async () => {
+    const response = await request(app)
+      .get("/v1/me/dashboard")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body?.ok).toBe(true);
+    expect(response.body?.user?.id).toBe(userId);
+    expect(response.body?.intake?.status).toBe("submitted");
+    expect(response.body?.verification?.phoneVerified).toBe(true);
+    expect(Array.isArray(response.body?.messages?.matches)).toBe(true);
+  });
+
+  it("updates and returns quick-edit profile fields", async () => {
+    const patchResponse = await request(app)
+      .patch("/v1/me/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        displayName: "Casey Updated",
+        city: "Austin",
+        pronouns: "they/them",
+      })
+      .expect(200);
+
+    expect(patchResponse.body?.ok).toBe(true);
+    expect(patchResponse.body?.profile?.displayName).toBe("Casey Updated");
+    expect(patchResponse.body?.profile?.city).toBe("Austin");
+    expect(patchResponse.body?.profile?.pronouns).toBe("they/them");
+
+    const profileResponse = await request(app)
+      .get("/v1/me/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(profileResponse.body?.profile?.displayName).toBe("Casey Updated");
+    expect(profileResponse.body?.profile?.city).toBe("Austin");
+    expect(profileResponse.body?.profile?.pronouns).toBe("they/them");
+  });
+});

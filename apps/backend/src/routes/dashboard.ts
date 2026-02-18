@@ -1,0 +1,575 @@
+import { Router } from "express";
+import { z } from "zod";
+
+import { prisma } from "../db/prisma";
+import { AppError, asyncHandler } from "../middleware/errors";
+import { resolveMembershipTier } from "../services/membershipTier";
+
+export const dashboardRouter = Router();
+
+const quickProfileUpdateSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(80).optional(),
+    pronouns: z.string().trim().max(64).optional().nullable(),
+    city: z.string().trim().max(80).optional().nullable(),
+    state: z.string().trim().max(80).optional().nullable(),
+    headline: z.string().trim().max(160).optional().nullable(),
+    lookingFor: z.string().trim().max(280).optional().nullable(),
+    bio: z.string().trim().max(2000).optional().nullable(),
+  })
+  .strict();
+
+type JsonRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): JsonRecord {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  return value as JsonRecord;
+}
+
+function asString(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
+function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
+  if (typeof profileName === "string" && profileName.trim().length > 0) {
+    return profileName.trim();
+  }
+  if (typeof email === "string") {
+    const localPart = email.split("@", 1)[0]?.trim();
+    if (localPart && localPart.length > 0) {
+      return localPart;
+    }
+  }
+  return "Member";
+}
+
+function computeProfileReadiness(params: {
+  displayName: string | null;
+  hasBio: boolean;
+  hasLocation: boolean;
+  hasIntent: boolean;
+  hasInterestsOrValues: boolean;
+  hasAgePrefs: boolean;
+  phoneVerified: boolean;
+  selfieApproved: boolean;
+}): number {
+  let score = 0;
+  if (params.displayName) score += 20;
+  if (params.hasBio) score += 10;
+  if (params.hasLocation) score += 15;
+  if (params.hasIntent) score += 15;
+  if (params.hasInterestsOrValues) score += 10;
+  if (params.hasAgePrefs) score += 10;
+  if (params.phoneVerified) score += 10;
+  if (params.selfieApproved) score += 10;
+  return Math.min(100, score);
+}
+
+function normalizeSelfieStatus(value: string | null | undefined): string {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (!normalized.length) {
+    return "none";
+  }
+  return normalized;
+}
+
+function formatTierLabel(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED"): "FREE_CORE" | "FOUNDING" | "MEMBER" {
+  if (tier === "FOUNDING_VERIFIED") {
+    return "FOUNDING";
+  }
+  if (tier === "VERIFIED") {
+    return "MEMBER";
+  }
+  return "FREE_CORE";
+}
+
+function buildSnapshotSummary(mapValue: JsonRecord) {
+  const politicsRaw = asRecord(mapValue.politics);
+  const ageMinRaw = mapValue.age_min;
+  const ageMaxRaw = mapValue.age_max;
+  const ageMin = typeof ageMinRaw === "number" && Number.isFinite(ageMinRaw) ? Math.round(ageMinRaw) : null;
+  const ageMax = typeof ageMaxRaw === "number" && Number.isFinite(ageMaxRaw) ? Math.round(ageMaxRaw) : null;
+  const distanceRaw = mapValue.distance_km;
+  const distanceKm = typeof distanceRaw === "number" && Number.isFinite(distanceRaw) ? Math.round(distanceRaw) : null;
+  const values = asStringArray(mapValue.values).slice(0, 4);
+  const interests = asStringArray(mapValue.interests).slice(0, 4);
+  const mustNot = asStringArray(asRecord(mapValue.dealbreakers).must_not).slice(0, 4);
+
+  const politicalLeaningRaw = asString(politicsRaw.leaning);
+  const politicalImportanceRaw = asString(politicsRaw.importance);
+  const politicalOpennessRaw = asString(politicsRaw.openness);
+
+  const politics =
+    politicalLeaningRaw || politicalImportanceRaw || politicalOpennessRaw
+      ? {
+          leaning: politicalLeaningRaw ?? "prefer_not",
+          importance: politicalImportanceRaw ?? "not_important",
+          openness: politicalOpennessRaw ?? "prefer_not",
+        }
+      : null;
+
+  return {
+    relationshipIntent: asString(mapValue.relationship_intent),
+    ageRange: ageMin || ageMax ? { min: ageMin, max: ageMax } : null,
+    distanceKm,
+    values,
+    interests,
+    dealbreakers: mustNot,
+    politicsConsent: Boolean(mapValue.politics_consent),
+    politics,
+  };
+}
+
+function isMissingConversationTableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: JsonRecord };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  if (code === "P2021" && (table.includes("conversation_threads") || table.includes("conversation_messages"))) {
+    return true;
+  }
+  return (
+    message.includes("conversation_threads") ||
+    message.includes("conversation_messages")
+  ) && (message.includes("does not exist") || message.includes("not found"));
+}
+
+function buildProfileResponse(params: {
+  email: string | null;
+  profile: {
+    displayName: string;
+    bio: string | null;
+  };
+  valuesMap: JsonRecord;
+}) {
+  const mapValue = params.valuesMap;
+  return {
+    displayName: params.profile.displayName,
+    email: params.email,
+    pronouns: asString(mapValue.pronouns),
+    city: asString(mapValue.city),
+    state: asString(mapValue.state),
+    headline: asString(mapValue.headline),
+    lookingFor: asString(mapValue.looking_for),
+    bio: params.profile.bio ?? null,
+    snapshotSummary: buildSnapshotSummary(mapValue),
+  };
+}
+
+dashboardRouter.get(
+  "/dashboard",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        profile: {
+          select: {
+            displayName: true,
+            bio: true,
+          },
+        },
+        valuesMap: {
+          select: {
+            map: true,
+          },
+        },
+        preferences: {
+          select: {
+            ageMin: true,
+            ageMax: true,
+            maxDistanceKm: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new AppError(404, "not_found");
+    }
+
+    const valuesMap = asRecord(user.valuesMap?.map);
+    const snapshotSummary = buildSnapshotSummary(valuesMap);
+    const hasIntakeSignals =
+      Boolean(user.profile) ||
+      Boolean(valuesMap.city) ||
+      Boolean(valuesMap.relationship_intent) ||
+      asStringArray(valuesMap.values).length > 0 ||
+      asStringArray(valuesMap.interests).length > 0;
+    const intakeStatus = user.intakeComplete ? "submitted" : hasIntakeSignals ? "in_progress" : "not_started";
+    const selfieStatus = normalizeSelfieStatus(user.selfieStatus);
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+
+    const profileReadinessPercent = computeProfileReadiness({
+      displayName: user.profile?.displayName ?? null,
+      hasBio: Boolean(user.profile?.bio && user.profile.bio.trim().length > 0),
+      hasLocation: Boolean(asString(valuesMap.city) || asString(valuesMap.state)),
+      hasIntent: Boolean(snapshotSummary.relationshipIntent),
+      hasInterestsOrValues: snapshotSummary.values.length > 0 || snapshotSummary.interests.length > 0,
+      hasAgePrefs:
+        typeof user.preferences?.ageMin === "number" ||
+        typeof user.preferences?.ageMax === "number" ||
+        Boolean(snapshotSummary.ageRange),
+      phoneVerified: Boolean(user.phoneVerified),
+      selfieApproved: selfieStatus === "approved",
+    });
+
+    const matchRows = await prisma.match.findMany({
+      where: {
+        OR: [{ a: userId }, { b: userId }],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+        createdAt: true,
+        userA: {
+          select: {
+            email: true,
+            profile: { select: { displayName: true } },
+          },
+        },
+        userB: {
+          select: {
+            email: true,
+            profile: { select: { displayName: true } },
+          },
+        },
+        messages: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            senderId: true,
+            body: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    const matchItems = matchRows.map((match) => {
+      const partner = match.a === userId ? match.userB : match.userA;
+      const partnerName = deriveDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
+      const lastMessage = match.messages[0];
+      const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
+      return {
+        matchId: match.id,
+        partnerName,
+        status: match.status ?? "unknown",
+        createdAt: match.createdAt.toISOString(),
+        unread,
+        lastMessage: lastMessage
+          ? {
+              id: lastMessage.id,
+              text: lastMessage.body,
+              createdAt: lastMessage.createdAt.toISOString(),
+            }
+          : null,
+      };
+    });
+
+    const unreadMatchesCount = matchItems.reduce((count, item) => count + (item.unread ? 1 : 0), 0);
+    const pendingMatchesCount = matchItems.reduce(
+      (count, item) => count + (item.status === "chat_pending" ? 1 : 0),
+      0,
+    );
+
+    let conciergePreview: {
+      threadId: string;
+      lastMessage: { role: string; text: string; createdAt: string } | null;
+    } | null = null;
+    try {
+      const thread = await prisma.conversationThread.findUnique({
+        where: {
+          userId_kind: {
+            userId,
+            kind: "concierge",
+          },
+        },
+        select: {
+          id: true,
+          messages: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: {
+              role: true,
+              text: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+      if (thread) {
+        const latest = thread.messages[0];
+        conciergePreview = {
+          threadId: thread.id,
+          lastMessage: latest
+            ? {
+                role: latest.role,
+                text: latest.text,
+                createdAt: latest.createdAt.toISOString(),
+              }
+            : null,
+        };
+      }
+    } catch (error) {
+      if (!isMissingConversationTableError(error)) {
+        throw error;
+      }
+    }
+
+    const stakeWhere = {
+      OR: [{ initiatorId: userId }, { counterpartId: userId }],
+    };
+    const [stakePendingCount, stakeActiveCount, matchSlate] = await Promise.all([
+      prisma.dateStake.count({
+        where: {
+          ...stakeWhere,
+          status: "pending",
+        },
+      }),
+      prisma.dateStake.count({
+        where: {
+          ...stakeWhere,
+          status: { in: ["authorized", "released_one", "released_both"] },
+        },
+      }),
+      prisma.matchSlate.findUnique({
+        where: { userId },
+        select: { nextDropAt: true, generatedAt: true, tier: true },
+      }),
+    ]);
+
+    res.json({
+      ok: true,
+      user: {
+        id: user.id,
+        name: deriveDisplayName(user.profile?.displayName ?? null, user.email),
+        email: user.email,
+      },
+      launchGate: {
+        mode: user.launchMode ?? null,
+        checkedAt: user.launchCheckedAt?.toISOString() ?? null,
+      },
+      intake: {
+        status: intakeStatus,
+        lastUpdatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString(),
+      },
+      profileReadinessPercent,
+      profile: {
+        snapshotSummary,
+      },
+      verification: {
+        phoneVerified: Boolean(user.phoneVerified),
+        phoneVerifiedAt: user.phoneVerifiedAt?.toISOString() ?? null,
+        selfieStatus,
+        selfieReviewReason: user.selfieReviewReason ?? null,
+      },
+      membership: {
+        status: user.planStatus,
+        tier: tierLabel,
+        membershipSource: user.membershipSource ?? null,
+        membershipActiveUntil: user.membershipActiveUntil?.toISOString() ?? null,
+        paypalSubscriptionId: user.paypalSubscriptionId ?? null,
+      },
+      dateStakes: {
+        pendingCount: stakePendingCount,
+        activeCount: stakeActiveCount,
+      },
+      counts: {
+        unreadMessages: unreadMatchesCount,
+        newMatches: pendingMatchesCount,
+      },
+      messages: {
+        concierge: conciergePreview,
+        matches: matchItems.slice(0, 5),
+      },
+      matchDrop: matchSlate
+        ? {
+            generatedAt: matchSlate.generatedAt.toISOString(),
+            nextDropAt: matchSlate.nextDropAt.toISOString(),
+            tier: matchSlate.tier,
+          }
+        : null,
+    });
+  }),
+);
+
+dashboardRouter.get(
+  "/profile",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        profile: {
+          select: {
+            displayName: true,
+            bio: true,
+          },
+        },
+        valuesMap: {
+          select: {
+            map: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const mapValue = asRecord(user.valuesMap?.map);
+    res.json({
+      ok: true,
+      profile: buildProfileResponse({
+        email: user.email,
+        profile: user.profile,
+        valuesMap: mapValue,
+      }),
+    });
+  }),
+);
+
+dashboardRouter.patch(
+  "/profile",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const payload = quickProfileUpdateSchema.parse(req.body);
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        profile: {
+          select: {
+            userId: true,
+            displayName: true,
+            bio: true,
+          },
+        },
+        valuesMap: {
+          select: {
+            map: true,
+          },
+        },
+      },
+    });
+
+    if (!existing || !existing.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const profileUpdateData: { displayName?: string; bio?: string | null } = {};
+    if (payload.displayName !== undefined) {
+      profileUpdateData.displayName = payload.displayName;
+    }
+    if (payload.bio !== undefined) {
+      profileUpdateData.bio = payload.bio ? payload.bio.trim() : null;
+    }
+
+    const nextMap = asRecord(existing.valuesMap?.map);
+    if (payload.pronouns !== undefined) nextMap.pronouns = payload.pronouns;
+    if (payload.city !== undefined) nextMap.city = payload.city;
+    if (payload.state !== undefined) nextMap.state = payload.state;
+    if (payload.headline !== undefined) nextMap.headline = payload.headline;
+    if (payload.lookingFor !== undefined) nextMap.looking_for = payload.lookingFor;
+
+    await prisma.$transaction(async (tx) => {
+      if (Object.keys(profileUpdateData).length) {
+        await tx.profile.update({
+          where: { userId },
+          data: profileUpdateData,
+        });
+      }
+
+      if (existing.valuesMap) {
+        await tx.valuesMap.update({
+          where: { userId },
+          data: { map: nextMap as any },
+        });
+      } else {
+        await tx.valuesMap.create({
+          data: {
+            userId,
+            map: nextMap as any,
+          },
+        });
+      }
+    });
+
+    const updated = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        email: true,
+        profile: {
+          select: {
+            displayName: true,
+            bio: true,
+          },
+        },
+        valuesMap: {
+          select: {
+            map: true,
+          },
+        },
+      },
+    });
+
+    if (!updated || !updated.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    res.json({
+      ok: true,
+      profile: buildProfileResponse({
+        email: updated.email,
+        profile: updated.profile,
+        valuesMap: asRecord(updated.valuesMap?.map),
+      }),
+    });
+  }),
+);
