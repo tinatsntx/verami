@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import { fetchDashboardProfile, patchDashboardProfile, type DashboardProfile } from "../../api/dashboard";
+import {
+  addDashboardProfilePhoto,
+  fetchDashboardProfile,
+  patchDashboardProfile,
+  removeDashboardProfilePhoto,
+  type DashboardProfile,
+} from "../../api/dashboard";
+import { readErrorEnvelope } from "../../api/errorEnvelope";
 
 type FormState = {
   displayName: string;
@@ -30,8 +37,12 @@ export function DashboardProfilePage() {
   const [form, setForm] = useState<FormState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoInput, setPhotoInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -71,6 +82,54 @@ export function DashboardProfilePage() {
       if (!current) return current;
       return { ...current, [key]: value };
     });
+  };
+
+  const applyPhotoState = (nextPhotos: string[], nextLimit: number) => {
+    setProfile((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        photos: nextPhotos,
+        photoLimit: nextLimit,
+      };
+    });
+  };
+
+  const handleAddPhoto = async () => {
+    const nextUrl = photoInput.trim();
+    if (!nextUrl.length) {
+      return;
+    }
+    setPhotoSaving(true);
+    setPhotoError(null);
+    setPhotoNotice(null);
+    try {
+      const response = await addDashboardProfilePhoto(nextUrl);
+      applyPhotoState(response.photos, response.limit);
+      setPhotoInput("");
+      setPhotoNotice("Photo added.");
+    } catch (err) {
+      const envelope = await readErrorEnvelope(err);
+      setPhotoError(envelope?.message ?? "We couldn’t add that photo yet.");
+    } finally {
+      setPhotoSaving(false);
+    }
+  };
+
+  const handleRemovePhoto = async (index: number) => {
+    setPhotoSaving(true);
+    setPhotoError(null);
+    setPhotoNotice(null);
+    try {
+      const response = await removeDashboardProfilePhoto(index);
+      applyPhotoState(response.photos, response.limit);
+      setPhotoNotice("Photo removed.");
+    } catch (err) {
+      const envelope = await readErrorEnvelope(err);
+      setPhotoError(envelope?.message ?? "We couldn’t remove that photo yet.");
+    } finally {
+      setPhotoSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -234,6 +293,63 @@ export function DashboardProfilePage() {
           </button>
           {saveNotice ? <p className="text-sm text-emerald-700">{saveNotice}</p> : null}
           {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+        </div>
+      </article>
+
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-slate-900">Profile photos</h2>
+          <p className="text-xs font-medium text-slate-500">
+            {profile.photos.length} / {profile.photoLimit} used
+          </p>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Add photo URLs for now. More slots unlock in Member lanes.
+        </p>
+        <div className="mt-3 flex gap-2">
+          <input
+            type="url"
+            value={photoInput}
+            onChange={(event) => setPhotoInput(event.target.value)}
+            placeholder="https://..."
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
+          />
+          <button
+            type="button"
+            onClick={() => void handleAddPhoto()}
+            disabled={photoSaving || !photoInput.trim().length}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {photoSaving ? "Saving…" : "Add photo"}
+          </button>
+        </div>
+        {photoNotice ? <p className="mt-2 text-sm text-emerald-700">{photoNotice}</p> : null}
+        {photoError ? <p className="mt-2 text-sm text-rose-600">{photoError}</p> : null}
+        <div className="mt-3 space-y-2">
+          {profile.photos.length ? (
+            profile.photos.map((photo, index) => (
+              <div key={photo} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2">
+                <a
+                  href={photo}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-sm text-slate-700 underline underline-offset-2"
+                >
+                  {photo}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void handleRemovePhoto(index)}
+                  disabled={photoSaving}
+                  className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Remove
+                </button>
+              </div>
+            ))
+          ) : (
+            <p className="text-sm text-slate-500">No profile photos yet.</p>
+          )}
         </div>
       </article>
     </section>

@@ -29,6 +29,9 @@ describe("DashboardOverviewPage", () => {
           politicsConsent: false,
           politics: null,
         },
+        photos: [],
+        photoCount: 0,
+        photoLimit: 9,
       },
       verification: {
         phoneVerified: true,

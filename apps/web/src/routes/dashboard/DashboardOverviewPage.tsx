@@ -245,7 +245,9 @@ export function DashboardOverviewPage() {
             </button>
           </div>
           <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-            {activeMessageTab === "concierge" ? conciergePreview : firstMatchPreview?.lastMessage?.text ?? "No messages yet."}
+            {activeMessageTab === "concierge"
+              ? conciergePreview
+              : firstMatchPreview?.lastMessage?.text ?? "No match messages yet. They appear after a mutual chat opens."}
           </div>
           <Link
             to="/dashboard/messages"

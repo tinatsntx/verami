@@ -19,6 +19,26 @@ const quickProfileUpdateSchema = z
   })
   .strict();
 
+const profilePhotoCreateSchema = z
+  .object({
+    url: z.string().trim().url().max(2048),
+  })
+  .strict();
+
+const profilePhotoDeleteParamSchema = z
+  .object({
+    index: z.coerce.number().int().min(0).max(99),
+  })
+  .strict();
+
+type TierLabel = "FREE_CORE" | "FOUNDING" | "MEMBER";
+
+const DEFAULT_PROFILE_PHOTO_LIMITS: Record<TierLabel, number> = {
+  FREE_CORE: 3,
+  FOUNDING: 6,
+  MEMBER: 9,
+};
+
 type JsonRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): JsonRecord {
@@ -44,6 +64,72 @@ function asStringArray(value: unknown): string[] {
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
+}
+
+function parsePositiveInt(value: string | undefined): number | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length) {
+    return null;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+function getProfilePhotoLimit(tierLabel: TierLabel): number {
+  const envValue =
+    tierLabel === "FREE_CORE"
+      ? process.env.PROFILE_PHOTO_LIMIT_FREE
+      : tierLabel === "FOUNDING"
+      ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
+      : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
+  const parsed = parsePositiveInt(envValue);
+  if (parsed !== null) {
+    return parsed;
+  }
+  return DEFAULT_PROFILE_PHOTO_LIMITS[tierLabel];
+}
+
+function normalizeProfilePhotoUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function asProfilePhotos(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const photos: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const normalized = normalizeProfilePhotoUrl(item);
+    if (!normalized) {
+      continue;
+    }
+    if (seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    photos.push(normalized);
+  }
+  return photos;
 }
 
 function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
@@ -153,15 +239,45 @@ function isMissingConversationTableError(error: unknown): boolean {
   ) && (message.includes("does not exist") || message.includes("not found"));
 }
 
+function isMissingKnownTable(error: unknown, tableTokens: string[]): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: JsonRecord };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  const hasToken = tableTokens.some((token) => table.includes(token) || message.includes(token));
+  if (!hasToken) {
+    return false;
+  }
+  if (code === "P2021") {
+    return true;
+  }
+  return message.includes("does not exist") || message.includes("not found");
+}
+
+function isMissingDateStakeTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ["datestake", "date_stakes"]);
+}
+
+function isMissingMatchSlateTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ["matchslate", "match_slates"]);
+}
+
 function buildProfileResponse(params: {
   email: string | null;
   profile: {
     displayName: string;
     bio: string | null;
+    photos: unknown;
   };
   valuesMap: JsonRecord;
+  tierLabel: TierLabel;
 }) {
   const mapValue = params.valuesMap;
+  const photos = asProfilePhotos(params.profile.photos);
+  const photoLimit = getProfilePhotoLimit(params.tierLabel);
   return {
     displayName: params.profile.displayName,
     email: params.email,
@@ -171,6 +287,8 @@ function buildProfileResponse(params: {
     headline: asString(mapValue.headline),
     lookingFor: asString(mapValue.looking_for),
     bio: params.profile.bio ?? null,
+    photos,
+    photoLimit,
     snapshotSummary: buildSnapshotSummary(mapValue),
   };
 }
@@ -190,6 +308,7 @@ dashboardRouter.get(
           select: {
             displayName: true,
             bio: true,
+            photos: true,
           },
         },
         valuesMap: {
@@ -228,6 +347,8 @@ dashboardRouter.get(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const photoLimit = getProfilePhotoLimit(tierLabel);
+    const profilePhotos = asProfilePhotos(user.profile?.photos);
 
     const profileReadinessPercent = computeProfileReadiness({
       displayName: user.profile?.displayName ?? null,
@@ -354,24 +475,40 @@ dashboardRouter.get(
     const stakeWhere = {
       OR: [{ initiatorId: userId }, { counterpartId: userId }],
     };
-    const [stakePendingCount, stakeActiveCount, matchSlate] = await Promise.all([
-      prisma.dateStake.count({
-        where: {
-          ...stakeWhere,
-          status: "pending",
-        },
-      }),
-      prisma.dateStake.count({
-        where: {
-          ...stakeWhere,
-          status: { in: ["authorized", "released_one", "released_both"] },
-        },
-      }),
-      prisma.matchSlate.findUnique({
+    let stakePendingCount = 0;
+    let stakeActiveCount = 0;
+    try {
+      [stakePendingCount, stakeActiveCount] = await Promise.all([
+        prisma.dateStake.count({
+          where: {
+            ...stakeWhere,
+            status: "pending",
+          },
+        }),
+        prisma.dateStake.count({
+          where: {
+            ...stakeWhere,
+            status: { in: ["authorized", "released_one", "released_both"] },
+          },
+        }),
+      ]);
+    } catch (error) {
+      if (!isMissingDateStakeTableError(error)) {
+        throw error;
+      }
+    }
+
+    let matchSlate: { nextDropAt: Date; generatedAt: Date; tier: string } | null = null;
+    try {
+      matchSlate = await prisma.matchSlate.findUnique({
         where: { userId },
         select: { nextDropAt: true, generatedAt: true, tier: true },
-      }),
-    ]);
+      });
+    } catch (error) {
+      if (!isMissingMatchSlateTableError(error)) {
+        throw error;
+      }
+    }
 
     res.json({
       ok: true,
@@ -391,6 +528,9 @@ dashboardRouter.get(
       profileReadinessPercent,
       profile: {
         snapshotSummary,
+        photos: profilePhotos,
+        photoCount: profilePhotos.length,
+        photoLimit,
       },
       verification: {
         phoneVerified: Boolean(user.phoneVerified),
@@ -440,10 +580,15 @@ dashboardRouter.get(
       where: { id: userId },
       select: {
         email: true,
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
         profile: {
           select: {
             displayName: true,
             bio: true,
+            photos: true,
           },
         },
         valuesMap: {
@@ -458,6 +603,14 @@ dashboardRouter.get(
       throw new AppError(404, "profile_not_found");
     }
 
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+
     const mapValue = asRecord(user.valuesMap?.map);
     res.json({
       ok: true,
@@ -465,6 +618,7 @@ dashboardRouter.get(
         email: user.email,
         profile: user.profile,
         valuesMap: mapValue,
+        tierLabel,
       }),
     });
   }),
@@ -484,11 +638,16 @@ dashboardRouter.patch(
       where: { id: userId },
       select: {
         email: true,
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
         profile: {
           select: {
             userId: true,
             displayName: true,
             bio: true,
+            photos: true,
           },
         },
         valuesMap: {
@@ -545,10 +704,15 @@ dashboardRouter.patch(
       where: { id: userId },
       select: {
         email: true,
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
         profile: {
           select: {
             displayName: true,
             bio: true,
+            photos: true,
           },
         },
         valuesMap: {
@@ -563,13 +727,226 @@ dashboardRouter.patch(
       throw new AppError(404, "profile_not_found");
     }
 
+    const tier = resolveMembershipTier({
+      planStatus: updated.planStatus,
+      membershipActiveUntil: updated.membershipActiveUntil,
+      membershipSource: updated.membershipSource,
+      paypalPlanId: updated.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+
     res.json({
       ok: true,
       profile: buildProfileResponse({
         email: updated.email,
         profile: updated.profile,
         valuesMap: asRecord(updated.valuesMap?.map),
+        tierLabel,
       }),
+    });
+  }),
+);
+
+dashboardRouter.get(
+  "/profile/photos",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
+        profile: {
+          select: {
+            photos: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+    const photoLimit = getProfilePhotoLimit(tierLabel);
+    const photos = asProfilePhotos(user.profile.photos).slice(0, photoLimit);
+
+    res.json({
+      ok: true,
+      photos,
+      limit: photoLimit,
+      remaining: Math.max(0, photoLimit - photos.length),
+      tier: tierLabel,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  "/profile/photos",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const parsed = profilePhotoCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, "validation_error", "Enter a valid photo URL.", {
+        reason: "invalid_photo_url",
+        fields: { url: ["Enter a valid photo URL."] },
+      });
+    }
+    const normalizedUrl = normalizeProfilePhotoUrl(parsed.data.url);
+    if (!normalizedUrl) {
+      throw new AppError(400, "validation_error", "Enter a valid photo URL.", {
+        reason: "invalid_photo_url",
+        fields: { url: ["Enter a valid photo URL."] },
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
+        profile: {
+          select: {
+            photos: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+    const photoLimit = getProfilePhotoLimit(tierLabel);
+    const photos = asProfilePhotos(user.profile.photos);
+
+    if (photos.includes(normalizedUrl)) {
+      return res.json({
+        ok: true,
+        photos,
+        limit: photoLimit,
+        remaining: Math.max(0, photoLimit - photos.length),
+        tier: tierLabel,
+      });
+    }
+
+    if (photos.length >= photoLimit) {
+      throw new AppError(
+        403,
+        "photo_limit_reached",
+        `This plan allows up to ${photoLimit} profile photos.`,
+        {
+          reason: "photo_limit_reached",
+          tier: tierLabel,
+          limit: photoLimit,
+          currentCount: photos.length,
+        },
+      );
+    }
+
+    const nextPhotos = [...photos, normalizedUrl];
+    await prisma.profile.update({
+      where: { userId },
+      data: { photos: nextPhotos as any },
+    });
+
+    res.json({
+      ok: true,
+      photos: nextPhotos,
+      limit: photoLimit,
+      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      tier: tierLabel,
+    });
+  }),
+);
+
+dashboardRouter.delete(
+  "/profile/photos/:index",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const parsed = profilePhotoDeleteParamSchema.safeParse(req.params);
+    if (!parsed.success) {
+      throw new AppError(400, "validation_error", "Invalid photo selection.", {
+        reason: "invalid_photo_index",
+      });
+    }
+    const index = parsed.data.index;
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
+        profile: {
+          select: {
+            photos: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+    const photoLimit = getProfilePhotoLimit(tierLabel);
+    const photos = asProfilePhotos(user.profile.photos);
+
+    if (index >= photos.length) {
+      throw new AppError(404, "photo_not_found", "Photo not found.", { reason: "photo_not_found" });
+    }
+
+    const nextPhotos = photos.filter((_value, currentIndex) => currentIndex !== index);
+    await prisma.profile.update({
+      where: { userId },
+      data: { photos: nextPhotos as any },
+    });
+
+    res.json({
+      ok: true,
+      photos: nextPhotos,
+      limit: photoLimit,
+      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      tier: tierLabel,
     });
   }),
 );

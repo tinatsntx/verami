@@ -12,6 +12,12 @@ function tierLabel(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED" | undefined):
   return "Free Core";
 }
 
+function tierPhotoLimit(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED" | undefined): number {
+  if (tier === "FOUNDING_VERIFIED") return 6;
+  if (tier === "VERIFIED") return 9;
+  return 3;
+}
+
 export function DashboardPaymentsPage() {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
@@ -65,6 +71,7 @@ export function DashboardPaymentsPage() {
             <p>Tier: {tierLabel(membership.tier)}</p>
             <p>Status: {membership.planStatus}</p>
             <p>Source: {membership.membershipSource ?? "n/a"}</p>
+            <p>Profile photos: up to {tierPhotoLimit(membership.tier)}</p>
           </div>
         ) : null}
 

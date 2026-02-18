@@ -132,6 +132,7 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
           perks={[
             "Faster Match Drops",
             "Priority matching lane",
+            "Up to 6 profile photos",
             "Founding badge",
             "Concierge tools (coming soon)",
           ]}
@@ -155,6 +156,7 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
           perks={[
             "Fastest Match Drops",
             "Highest priority matching lane",
+            "Up to 9 profile photos",
             "Member badge",
             "Concierge tools (coming soon)",
           ]}
@@ -184,6 +186,7 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
           Complete onboarding, receive matches, and message after mutual match.
         </p>
         <p className="mt-1 text-xs text-slate-500">Standard match cadence and standard queue priority.</p>
+        <p className="mt-1 text-xs text-slate-500">Up to 3 profile photos.</p>
         <button
           type="button"
           onClick={() => {

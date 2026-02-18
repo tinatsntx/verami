@@ -417,6 +417,8 @@ model DateStake {
   Match       Match @relation("MatchDateStake", fields: [matchId], references: [id])
   Initiator   User  @relation("InitiatorStake", fields: [initiatorId], references: [id])
   Counterpart User  @relation("CounterpartStake", fields: [counterpartId], references: [id])
+
+  @@map("date_stakes")
 }
 
 model Report {

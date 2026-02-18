@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { HttpError } from "../../api/http";
 
 import { fetchConciergeThread, fetchDashboardSummary, sendConciergeMessage, type DashboardSummary } from "../../api/dashboard";
@@ -24,26 +25,38 @@ export function DashboardMessagesPage() {
   const [draftSuggestions, setDraftSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [conciergeLocked, setConciergeLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    void Promise.all([fetchDashboardSummary(), fetchConciergeThread(80)])
-      .then(([summaryPayload, threadPayload]) => {
+    setConciergeLocked(false);
+    void Promise.allSettled([fetchDashboardSummary(), fetchConciergeThread(80)])
+      .then(([summaryResult, threadResult]) => {
         if (!active) return;
-        setSummary(summaryPayload);
-        setThreadMessages(threadPayload.thread?.messages ?? []);
-      })
-      .catch((err) => {
-        if (!active) return;
-        if (isMembershipError(err)) {
-          setError("Concierge unlocks after membership is active.");
+        if (summaryResult.status === "rejected") {
+          console.error("dashboard messages summary load failed", summaryResult.reason);
+          setError("We couldn’t load messages right now.");
           return;
         }
-        console.error("dashboard messages load failed", err);
-        setError("We couldn’t load messages right now.");
+
+        setSummary(summaryResult.value);
+
+        if (threadResult.status === "fulfilled") {
+          setThreadMessages(threadResult.value.thread?.messages ?? []);
+          return;
+        }
+
+        if (isMembershipError(threadResult.reason)) {
+          setConciergeLocked(true);
+          setThreadMessages([]);
+          return;
+        }
+
+        console.error("dashboard concierge thread load failed", threadResult.reason);
+        setError("Concierge messages are temporarily unavailable.");
       })
       .finally(() => {
         if (active) {
@@ -67,6 +80,10 @@ export function DashboardMessagesPage() {
   const sendConcierge = async (text: string, mode: "coach" | "comms" | "planner", context?: Record<string, unknown>) => {
     const trimmed = text.trim();
     if (!trimmed.length) return;
+    if (conciergeLocked) {
+      setError("Concierge unlocks in Member lanes.");
+      return;
+    }
     setSending(true);
     setError(null);
     const localUserMessage: ThreadMessage = {
@@ -141,7 +158,18 @@ export function DashboardMessagesPage() {
       {activeTab === "concierge" ? (
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="max-h-[28rem] space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
-            {threadMessages.length ? (
+            {conciergeLocked ? (
+              <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <p className="font-semibold">Concierge is in Member lanes.</p>
+                <p>Match conversations still appear in the Matches tab.</p>
+                <Link
+                  to="/dashboard/payments"
+                  className="inline-flex rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-900"
+                >
+                  View membership lanes
+                </Link>
+              </div>
+            ) : threadMessages.length ? (
               threadMessages.map((message) => (
                 <div
                   key={message.id}
@@ -186,7 +214,7 @@ export function DashboardMessagesPage() {
             />
             <button
               type="button"
-              disabled={sending || !conciergeInput.trim().length}
+              disabled={sending || conciergeLocked || !conciergeInput.trim().length}
               onClick={() => void sendConcierge(conciergeInput, conciergeMode)}
               className="h-fit rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -216,7 +244,7 @@ export function DashboardMessagesPage() {
               </div>
             ) : (
               <p className="text-sm text-slate-600">
-                Match messaging isn’t active yet. You’ll see threads here after mutual chats open.
+                No match conversations yet. You’ll see threads here after a mutual chat opens.
               </p>
             )}
           </div>

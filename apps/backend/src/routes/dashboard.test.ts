@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
@@ -145,6 +145,25 @@ describeDb("dashboard hub routes", () => {
     expect(Array.isArray(response.body?.messages?.matches)).toBe(true);
   });
 
+  it("falls back when date stakes table is unavailable", async () => {
+    const p2021Error = Object.assign(new Error("missing date stakes table"), {
+      code: "P2021",
+      meta: { table: "public.date_stakes" },
+    });
+    const countSpy = vi.spyOn(prisma.dateStake, "count");
+    countSpy.mockRejectedValueOnce(p2021Error as never);
+    countSpy.mockRejectedValueOnce(p2021Error as never);
+
+    const response = await request(app)
+      .get("/v1/me/dashboard")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body?.dateStakes?.pendingCount).toBe(0);
+    expect(response.body?.dateStakes?.activeCount).toBe(0);
+    countSpy.mockRestore();
+  });
+
   it("updates and returns quick-edit profile fields", async () => {
     const patchResponse = await request(app)
       .patch("/v1/me/profile")
@@ -169,5 +188,49 @@ describeDb("dashboard hub routes", () => {
     expect(profileResponse.body?.profile?.displayName).toBe("Casey Updated");
     expect(profileResponse.body?.profile?.city).toBe("Austin");
     expect(profileResponse.body?.profile?.pronouns).toBe("they/them");
+  });
+
+  it("supports photo add/remove and enforces free-tier cap", async () => {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        planStatus: "inactive",
+        membershipActiveUntil: null,
+        membershipSource: null,
+      },
+    });
+    await prisma.profile.update({
+      where: { userId },
+      data: { photos: [] as any },
+    });
+
+    for (let index = 1; index <= 3; index += 1) {
+      await request(app)
+        .post("/v1/me/profile/photos")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ url: `https://images.example.com/photo-${index}.jpg` })
+        .expect(200);
+    }
+
+    const overCapResponse = await request(app)
+      .post("/v1/me/profile/photos")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ url: "https://images.example.com/photo-4.jpg" })
+      .expect(403);
+
+    expect(overCapResponse.body?.error?.code).toBe("PHOTO_LIMIT_REACHED");
+
+    const removeResponse = await request(app)
+      .delete("/v1/me/profile/photos/0")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(removeResponse.body?.photos?.length).toBe(2);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        planStatus: "active_paid",
+      },
+    });
   });
 });

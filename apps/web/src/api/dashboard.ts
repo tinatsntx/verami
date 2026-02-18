@@ -1,4 +1,4 @@
-import { getJSON, getMemberJSON, patchMemberJSON, postJSON } from "./http";
+import { deleteMemberJSON, getJSON, getMemberJSON, patchMemberJSON, postJSON, postMemberJSON } from "./http";
 
 export type DashboardSummary = {
   ok: true;
@@ -31,6 +31,9 @@ export type DashboardSummary = {
         openness: string;
       } | null;
     };
+    photos: string[];
+    photoCount: number;
+    photoLimit: number;
   };
   verification: {
     phoneVerified: boolean;
@@ -91,12 +94,22 @@ export type DashboardProfile = {
   headline: string | null;
   lookingFor: string | null;
   bio: string | null;
+  photos: string[];
+  photoLimit: number;
   snapshotSummary: DashboardSummary["profile"]["snapshotSummary"];
 };
 
 type DashboardProfileResponse = {
   ok: true;
   profile: DashboardProfile;
+};
+
+type DashboardProfilePhotosResponse = {
+  ok: true;
+  photos: string[];
+  limit: number;
+  remaining: number;
+  tier: "FREE_CORE" | "FOUNDING" | "MEMBER";
 };
 
 type ConciergeThreadResponse = {
@@ -144,6 +157,18 @@ export async function patchDashboardProfile(payload: {
 }): Promise<DashboardProfile> {
   const response = await patchMemberJSON<DashboardProfileResponse>("/v1/me/profile", payload);
   return response.profile;
+}
+
+export async function fetchDashboardProfilePhotos() {
+  return getMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos");
+}
+
+export async function addDashboardProfilePhoto(url: string) {
+  return postMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos", { url });
+}
+
+export async function removeDashboardProfilePhoto(index: number) {
+  return deleteMemberJSON<DashboardProfilePhotosResponse>(`/v1/me/profile/photos/${encodeURIComponent(String(index))}`);
 }
 
 export async function fetchConciergeThread(limit?: number) {
