@@ -251,7 +251,7 @@ export function DashboardProfilePage() {
 
   if (!profile || !form) {
     return (
-      <section className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+      <section className="rounded-3xl border border-rose-200 bg-rose-50 p-5 shadow-sm">
         <h1 className="text-xl font-semibold text-rose-900">Profile</h1>
         <p className="mt-2 text-sm text-rose-700">{error ?? "Profile unavailable."}</p>
       </section>
@@ -261,29 +261,30 @@ export function DashboardProfilePage() {
   const snapshotSummary = profile.snapshotSummary;
 
   return (
-    <section className="space-y-4">
-      <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h1 className="text-2xl font-semibold text-slate-900">Profile</h1>
-        <p className="text-sm text-slate-600">
+    <section className="space-y-5">
+      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">Profile builder</p>
+        <h1 className="mt-1 text-3xl font-semibold text-slate-900">Profile</h1>
+        <p className="text-sm text-slate-700">
           Profile = intake answers + snapshot. Use quick edits for lightweight fields, or resume intake for full changes.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to="/intake/account"
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="rounded-xl bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95"
           >
             Resume profile setup
           </Link>
           <Link
             to="/dashboard"
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
             Back to hub
           </Link>
         </div>
       </header>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">Snapshot summary</h2>
         <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
           <p>Intent: {snapshotSummary.relationshipIntent ?? "Not set"}</p>
@@ -302,9 +303,9 @@ export function DashboardProfilePage() {
         </div>
       </article>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">Profile Concierge</h2>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-700">
           Ask AI Concierge to draft profile copy, then insert it into your quick edit fields.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -312,7 +313,7 @@ export function DashboardProfilePage() {
             type="button"
             disabled={conciergeSaving}
             onClick={() => void runConciergeDraft("headline")}
-            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Draft headline
           </button>
@@ -320,7 +321,7 @@ export function DashboardProfilePage() {
             type="button"
             disabled={conciergeSaving}
             onClick={() => void runConciergeDraft("lookingFor")}
-            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Draft looking for
           </button>
@@ -328,7 +329,7 @@ export function DashboardProfilePage() {
             type="button"
             disabled={conciergeSaving}
             onClick={() => void runConciergeDraft("bio")}
-            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Draft bio
           </button>
@@ -344,7 +345,7 @@ export function DashboardProfilePage() {
             type="button"
             disabled={conciergeSaving}
             onClick={() => void runConciergeDraft(conciergeTarget)}
-            className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-[var(--verami-color-primary)] px-3 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {conciergeSaving ? "Generating…" : "Generate"}
           </button>
@@ -361,7 +362,7 @@ export function DashboardProfilePage() {
                 <button
                   type="button"
                   onClick={() => handleUseSuggestion(suggestion)}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400"
+                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
                 >
                   Use this
                 </button>
@@ -372,9 +373,9 @@ export function DashboardProfilePage() {
         {conciergeError ? <p className="mt-2 text-sm text-rose-600">{conciergeError}</p> : null}
       </article>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">Quick edit</h2>
-        <p className="text-sm text-slate-600">Safe fields only. Full preference updates still happen in intake.</p>
+        <p className="text-sm text-slate-700">Safe fields only. Full preference updates still happen in intake.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Display name</span>
@@ -444,7 +445,7 @@ export function DashboardProfilePage() {
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Saving…" : "Save quick edits"}
           </button>
@@ -453,7 +454,7 @@ export function DashboardProfilePage() {
         </div>
       </article>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-slate-900">Profile photos</h2>
           <p className="text-xs font-medium text-slate-500">
@@ -479,7 +480,7 @@ export function DashboardProfilePage() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={photoSaving || profile.photos.length >= profile.photoLimit}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {photoSaving ? "Uploading…" : "Choose photo"}
           </button>

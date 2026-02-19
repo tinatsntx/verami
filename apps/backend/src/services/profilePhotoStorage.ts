@@ -76,7 +76,12 @@ function resolveStorageProvider(): "s3" | "local" {
   if (configuredStorageProvider !== "s3") {
     return "local";
   }
-  return resolveS3Bucket() ? "s3" : "local";
+  const bucket = resolveS3Bucket();
+  if (!bucket) {
+    console.warn("[profile-photo] missing S3 bucket; falling back to local storage");
+    return "local";
+  }
+  return "s3";
 }
 
 function deriveExtension(mimeType?: string | null): string {
@@ -113,6 +118,14 @@ async function ensureDir() {
   await fs.mkdir(uploadsDir, { recursive: true });
 }
 
+async function uploadProfilePhotoLocal(key: string, file: Express.Multer.File): Promise<string> {
+  await ensureDir();
+  const fullPath = toLocalPath(key);
+  await fs.mkdir(path.dirname(fullPath), { recursive: true });
+  await fs.writeFile(fullPath, file.buffer);
+  return key;
+}
+
 export function normalizeProfilePhotoStorageKey(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed.length) {
@@ -133,25 +146,25 @@ export async function uploadProfilePhoto(userId: string, file: Express.Multer.Fi
   if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
-      throw new Error("missing_s3_bucket");
+      return uploadProfilePhotoLocal(key, file);
     }
     const client = getS3Client();
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: file.buffer,
-        ContentType: file.mimetype || "image/jpeg",
-      }),
-    );
-    return key;
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype || "image/jpeg",
+        }),
+      );
+      return key;
+    } catch (error: any) {
+      console.error("[profile-photo] s3 upload failed, falling back to local storage", error?.message || error);
+    }
   }
 
-  await ensureDir();
-  const fullPath = toLocalPath(key);
-  await fs.mkdir(path.dirname(fullPath), { recursive: true });
-  await fs.writeFile(fullPath, file.buffer);
-  return key;
+  return uploadProfilePhotoLocal(key, file);
 }
 
 export async function resolveProfilePhotoDisplayUrl(value: string): Promise<string> {
@@ -181,9 +194,16 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
           { expiresIn: 60 * 60 },
         );
         return signed;
-      } catch {
-        const region = resolveS3Region();
-        return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+      } catch (error: any) {
+        console.error("[profile-photo] failed to resolve signed URL, trying local fallback", error?.message || error);
+        try {
+          const fullPath = toLocalPath(key);
+          const bytes = await fs.readFile(fullPath);
+          return `data:${mimeFromPath(fullPath)};base64,${bytes.toString("base64")}`;
+        } catch {
+          const region = resolveS3Region();
+          return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+        }
       }
     }
   }
