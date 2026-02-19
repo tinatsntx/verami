@@ -5,10 +5,8 @@ const mockCreate = vi.fn();
 vi.mock("openai", () => {
   return {
     default: class {
-      chat = {
-        completions: {
-          create: mockCreate,
-        },
+      responses = {
+        create: mockCreate,
       };
     },
   };
@@ -80,21 +78,21 @@ describe("reRankWithPersona", () => {
     process.env.OPENAI_API_KEY = "test-key";
 
     mockCreate.mockResolvedValue({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              items: [
-                {
-                  id: "candidate-1",
-                  score: 2,
-                  reasons: [" because we both hike ", "because we both hike"],
-                  conflicts: [123, null, ""],
-                },
-              ],
-              narrative: "This feels like a bright possibility.",
-            }),
+      output_text: JSON.stringify({
+        items: [
+          {
+            id: "candidate-1",
+            score: 2,
+            reasons: [" because we both hike ", "because we both hike"],
+            conflicts: [123, null, ""],
           },
+        ],
+        narrative: "This feels like a bright possibility.",
+      }),
+      output: [
+        {
+          type: "message",
+          content: [],
         },
       ],
     });
@@ -111,7 +109,11 @@ describe("reRankWithPersona", () => {
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        response_format: { type: "json_object" },
+        text: expect.objectContaining({
+          format: expect.objectContaining({
+            type: "json_schema",
+          }),
+        }),
       }),
     );
   });

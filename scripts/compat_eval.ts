@@ -71,7 +71,7 @@ async function run() {
           baseline
         });
         toolCalls.push({
-          name: "openai.chat.completions",
+          name: "openai.responses.create",
           ok: true,
           latency_ms: performance.now() - llmStart,
           retries: 0
@@ -79,7 +79,7 @@ async function run() {
       } catch (error) {
         result = baseline;
         toolCalls.push({
-          name: "openai.chat.completions",
+          name: "openai.responses.create",
           ok: false,
           latency_ms: performance.now() - llmStart,
           retries: 0,

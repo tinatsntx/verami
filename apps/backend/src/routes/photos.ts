@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { openai } from "../ai/openai";
 import { prisma } from "../db/prisma";
+import { createResponse, parseResponseJson } from "../ai/responsesClient";
 
 export const router = Router();
 
@@ -26,35 +26,51 @@ router.post("/analyze-url", async (req, res) => {
       return res.status(400).json({ ok: false, error: "missing imageUrl" });
     }
 
-    const system = {
-      role: "system" as const,
-      content:
-        "You are a photo tagger for a dating app. " +
-        "Return STRICT JSON with keys: {\"hair_color\":\"\",\"hair_length\":\"\",\"glasses\":\"\",\"beard\":\"\",\"smile\":\"\",\"dominant_colors\":[\"#rrggbb\"]}. " +
-        "Allowed values: hair_color ∈ {black,brown,blonde,red,gray,other,null}; hair_length ∈ {short,medium,long,shaved/none,null}; " +
-        "glasses ∈ {yes,no,null}; beard ∈ {yes,no,n/a,null}; smile ∈ {yes,no,null}. " +
-        "dominant_colors = up to 5 hex colors. " +
-        "NEVER infer or output sensitive traits (race/ethnicity/skin tone, religion, disability, medical/biometric attributes). " +
-        "If unknown, use null or [].",
-    };
-    const user = {
-      role: "user" as const,
-      content: [
-        { type: "text", text: "Analyze this single-face photo with ONLY the allowed JSON keys." },
-        { type: "image_url", image_url: { url: imageUrl } },
-      ] as any,
-    };
-
-    const resp = await openai.chat.completions.create({
+    const resp = await createResponse({
+      tag: "photo_analyze",
       model: process.env.OPENAI_MODEL || "gpt-5.2",
       temperature: 0,
-      messages: [system as any, user as any],
+      jsonSchema: {
+        name: "photo_tags",
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["hair_color", "hair_length", "glasses", "beard", "smile", "dominant_colors"],
+          properties: {
+            hair_color: { type: ["string", "null"] },
+            hair_length: { type: ["string", "null"] },
+            glasses: { type: ["string", "null"] },
+            beard: { type: ["string", "null"] },
+            smile: { type: ["string", "null"] },
+            dominant_colors: {
+              type: "array",
+              items: { type: "string" },
+              maxItems: 5,
+            },
+          },
+        },
+      },
+      input: [
+        {
+          role: "system",
+          content:
+            "You are a photo tagger for a dating app. " +
+            "Allowed values: hair_color in {black,brown,blonde,red,gray,other,null}; hair_length in {short,medium,long,shaved/none,null}; " +
+            "glasses in {yes,no,null}; beard in {yes,no,n/a,null}; smile in {yes,no,null}; dominant_colors up to 5 hex colors. " +
+            "NEVER infer or output sensitive traits (race/ethnicity/skin tone, religion, disability, medical/biometric attributes). " +
+            "If unknown, use null or [].",
+        },
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: "Analyze this single-face photo with ONLY the allowed JSON keys." },
+            { type: "input_image", image_url: imageUrl },
+          ],
+        },
+      ] as any,
     });
 
-    let out: any = {};
-    try {
-      out = JSON.parse(resp.choices[0]?.message?.content || "{}");
-    } catch (_error) { /* ignore parse errors */ }
+    const out = parseResponseJson<Record<string, unknown>>(resp) ?? {};
 
     const clean = {
       hair_color: out.hair_color ?? null,

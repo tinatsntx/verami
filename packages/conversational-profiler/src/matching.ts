@@ -1,3 +1,5 @@
+import { createJsonResponse, getResponseOutputText } from "./openaiClient";
+
 export type RelationshipStatus =
   | "single_not_dating"
   | "single_casual"
@@ -307,26 +309,44 @@ Return a single JSON object with this shape (no extra commentary):
 async function callLLM(
   messages: { role: "system" | "user" | "assistant"; content: string }[]
 ): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not set; cannot call LLM.");
-  }
-
   const model =
     process.env.OPENAI_MODEL?.trim() ||
     process.env.OPENAI_COMPAT_MODEL?.trim() ||
     "gpt-5.2";
 
-  const { default: OpenAI } = await import("openai");
-  const client = new OpenAI({ apiKey });
-  const resp = await client.chat.completions.create({
+  const resp = await createJsonResponse({
+    tag: "compatibility_llm",
     model,
     temperature: 0,
-    response_format: { type: "json_object" },
-    messages
+    schemaName: "compatibility_result",
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "score",
+        "label",
+        "summary",
+        "reasonsPositive",
+        "reasonsNegative",
+        "hardBlockers",
+        "suggestedConversationTopics",
+        "riskFlags",
+      ],
+      properties: {
+        score: { type: "number" },
+        label: { type: "string" },
+        summary: { type: "string" },
+        reasonsPositive: { type: "array", items: { type: "string" } },
+        reasonsNegative: { type: "array", items: { type: "string" } },
+        hardBlockers: { type: "array", items: { type: "string" } },
+        suggestedConversationTopics: { type: "array", items: { type: "string" } },
+        riskFlags: { type: "array", items: { type: "string" } },
+      },
+    },
+    input: messages,
   });
 
-  const content = resp.choices[0]?.message?.content?.trim();
+  const content = getResponseOutputText(resp);
   if (!content) {
     throw new Error("LLM returned no content");
   }

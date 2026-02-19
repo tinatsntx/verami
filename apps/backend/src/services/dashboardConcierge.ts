@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { openai, shouldUseStub, type Msg } from "../ai/openai";
+import { shouldUseStub } from "../ai/openai";
+import { createResponse, getResponseOutputText, toResponseInput, type ResponseMessageInput } from "../ai/responsesClient";
 
 export const DASHBOARD_CONCIERGE_SYSTEM_PROMPT =
   "You are Verami Concierge: a human-first dating coach and matchmaker assistant.\n" +
@@ -174,7 +175,7 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
   };
 }
 
-function toOpenAiHistory(history: DashboardConciergeHistoryMessage[]): Msg[] {
+function toOpenAiHistory(history: DashboardConciergeHistoryMessage[]): ResponseMessageInput[] {
   const recent = history
     .filter((message) => message.text.trim().length > 0)
     .slice(-MAX_HISTORY_MESSAGES);
@@ -187,12 +188,12 @@ function toOpenAiHistory(history: DashboardConciergeHistoryMessage[]): Msg[] {
 export async function generateDashboardConciergeReply(
   input: GenerateDashboardConciergeReplyInput,
 ): Promise<DashboardConciergeReply> {
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return buildStubResponse(input.mode, input.text);
   }
 
   const contextText = safeContext(input.context);
-  const messages: Msg[] = [
+  const messages: ResponseMessageInput[] = [
     { role: "system", content: DASHBOARD_CONCIERGE_SYSTEM_PROMPT },
     ...toOpenAiHistory(input.history),
     {
@@ -214,11 +215,28 @@ export async function generateDashboardConciergeReply(
   ];
 
   const timeoutMs = parseTimeoutMs(process.env.CONCIERGE_REPLY_TIMEOUT_MS);
-  const completionPromise = openai.chat.completions.create({
+  const completionPromise = createResponse({
+    tag: "dashboard_concierge",
     model: process.env.OPENAI_MODEL?.trim() || "gpt-5.2",
     temperature: input.mode === "comms" || input.mode === "profile" ? 0.7 : 0.5,
-    response_format: { type: "json_object" },
-    messages,
+    jsonSchema: {
+      name: "dashboard_concierge",
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["assistantText"],
+        properties: {
+          assistantText: { type: "string" },
+          suggestions: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 1,
+            maxItems: 3,
+          },
+        },
+      },
+    },
+    input: toResponseInput(messages),
   });
 
   const completion = await Promise.race([
@@ -228,7 +246,7 @@ export async function generateDashboardConciergeReply(
     }),
   ]);
 
-  const response = parseResponseContent(completion.choices?.[0]?.message?.content);
+  const response = parseResponseContent(getResponseOutputText(completion));
   if (input.mode === "comms" || input.mode === "profile") {
     const suggestions = response.suggestions?.filter((item) => item.trim().length > 0) ?? [];
     if (!suggestions.length) {

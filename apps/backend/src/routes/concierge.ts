@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
 import { randomUUID } from "crypto";
 import { prisma } from "../db/prisma";
@@ -564,6 +565,7 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
       .join("\n");
 
     const snapshot = await extractSnapshotFromTranscript(transcript);
+    const snapshotJson = snapshot as Prisma.InputJsonValue;
     const emailToPersist = session.email;
     const intakeSummary = session.intakeSummary ?? null;
     const storedName = session.name ?? null;
@@ -578,13 +580,13 @@ router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (
             email: emailToPersist,
             name: storedName,
             intakeSummary,
-            snapshot,
+            snapshot: snapshotJson,
             lastSessionAt: new Date(),
           },
           update: {
             name: storedName,
             intakeSummary,
-            snapshot,
+            snapshot: snapshotJson,
             lastSessionAt: new Date(),
           },
         });

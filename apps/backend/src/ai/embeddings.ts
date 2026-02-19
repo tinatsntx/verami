@@ -1,9 +1,8 @@
 import crypto from "node:crypto";
 
-import OpenAI from "openai";
-
 import { prisma } from "../db/prisma";
 import { getEmbeddingsModel } from "../config/flags";
+import { getOpenAIClient } from "./responsesClient";
 
 export type EmbeddingProfile = {
   userId: string;
@@ -50,8 +49,8 @@ export async function ensureProfileEmbedding(profile: EmbeddingProfile | null | 
   if (!profile?.userId) {
     return null;
   }
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  const client = getOpenAIClient();
+  if (!client) {
     return null;
   }
 
@@ -69,7 +68,6 @@ export async function ensureProfileEmbedding(profile: EmbeddingProfile | null | 
       return existing.vector as number[];
     }
 
-    const client = new OpenAI({ apiKey });
     const response = await client.embeddings.create({ model, input: text });
     const vector = response.data?.[0]?.embedding;
     if (!Array.isArray(vector)) {

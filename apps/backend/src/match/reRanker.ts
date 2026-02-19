@@ -1,6 +1,5 @@
-import OpenAI from "openai";
-
 import { buildPersonaPrompt, formatRerankInstruction } from "../ai/matchmakerPersona";
+import { createResponse, getOpenAIClient, parseResponseJson, toResponseInput } from "../ai/responsesClient";
 import { getMaxExplanationTokens, getRerankModel, getRerankTopK } from "../config/flags";
 import type { MatchAnalysis, MatchContext } from "./matchingEngine";
 
@@ -164,8 +163,7 @@ function extractJson(content: string): PersonaRerankResult | null {
 }
 
 export async function reRankWithPersona({ seeker, analyses }: PersonaRerankInput): Promise<PersonaRerankResult | null> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  if (!getOpenAIClient()) {
     return null;
   }
 
@@ -179,15 +177,38 @@ export async function reRankWithPersona({ seeker, analyses }: PersonaRerankInput
     shortlist: shortlist.map(toCandidatePayload),
   };
 
-  const client = new OpenAI({ apiKey });
-
   try {
-    const response = await client.chat.completions.create({
+    const response = await createResponse({
+      tag: "persona_rerank",
       model: getRerankModel(),
       temperature: 0.2,
-      max_tokens: getMaxExplanationTokens(),
-      response_format: { type: "json_object" },
-      messages: [
+      maxOutputTokens: getMaxExplanationTokens(),
+      jsonSchema: {
+        name: "persona_rerank",
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["items"],
+          properties: {
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["id", "score"],
+                properties: {
+                  id: { type: "string" },
+                  score: { type: "number" },
+                  reasons: { type: "array", items: { type: "string" } },
+                  conflicts: { type: "array", items: { type: "string" } },
+                },
+              },
+            },
+            narrative: { type: "string" },
+          },
+        },
+      },
+      input: toResponseInput([
         {
           role: "system",
           content: buildPersonaPrompt(seeker.context),
@@ -196,10 +217,11 @@ export async function reRankWithPersona({ seeker, analyses }: PersonaRerankInput
           role: "user",
           content: `${formatRerankInstruction()}\n\nPAYLOAD:\n${JSON.stringify(payload)}`,
         },
-      ],
+      ]),
     });
 
-    const text = response.choices?.[0]?.message?.content;
+    const json = parseResponseJson<PersonaRerankResult>(response);
+    const text = json ? JSON.stringify(json) : "";
     if (!text) {
       return null;
     }

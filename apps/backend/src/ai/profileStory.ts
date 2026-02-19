@@ -1,6 +1,7 @@
 import type { IntakeSubmitInput } from "../schemas/intake";
 import { PROFILE_STORY_PROMPT } from "./intakePrompts";
-import { openai, shouldUseStub } from "./openai";
+import { shouldUseStub } from "./openai";
+import { createResponse, parseResponseJson, toResponseInput } from "./responsesClient";
 
 export interface ProfileStoryInput {
   intake: IntakeSubmitInput;
@@ -31,7 +32,7 @@ export const generateProfileStoryStub: GenerateProfileStory = async ({ intake })
 };
 
 export const generateProfileStory: GenerateProfileStory = async ({ intake }) => {
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return generateProfileStoryStub({ intake });
   }
 
@@ -42,21 +43,29 @@ export const generateProfileStory: GenerateProfileStory = async ({ intake }) => 
     "gpt-5.2";
 
   try {
-    const resp = await openai.chat.completions.create({
+    const resp = await createResponse({
+      tag: "profile_story",
       model,
       temperature: 0.3,
-      response_format: { type: "json_object" },
-      messages: [
+      jsonSchema: {
+        name: "profile_story",
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["summary"],
+          properties: {
+            summary: { type: "string" },
+            tagline: { type: "string" },
+          },
+        },
+      },
+      input: toResponseInput([
         { role: "system", content: PROFILE_STORY_PROMPT },
-        { role: "user", content: JSON.stringify(intake, null, 2) }
-      ]
+        { role: "user", content: JSON.stringify(intake, null, 2) },
+      ]),
     });
-    const content = resp.choices[0]?.message?.content?.trim();
-    if (!content) {
-      return generateProfileStoryStub({ intake });
-    }
-    const parsed = JSON.parse(content) as Partial<ProfileStory>;
-    if (parsed.summary) {
+    const parsed = parseResponseJson<Partial<ProfileStory>>(resp);
+    if (parsed?.summary) {
       return {
         summary: parsed.summary,
         tagline: parsed.tagline

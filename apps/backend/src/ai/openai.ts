@@ -1,34 +1,21 @@
-import OpenAI from "openai";
 import { DEFAULTS } from "../config/defaults";
+import {
+  createResponse,
+  getOpenAIClient,
+  getResponseOutputText,
+  parseResponseJson,
+  shouldUseStub as shouldUseStubCheck,
+  toResponseInput,
+} from "./responsesClient";
 
-const apiKey = process.env.OPENAI_API_KEY?.trim();
 const MODEL =
   process.env.OPENAI_MODEL?.trim() ||
   DEFAULTS.openAIModel ||
   DEFAULTS.openAiModel ||
   "gpt-5.2";
 
-export const shouldUseStub = !apiKey;
-
-export const openai = shouldUseStub
-  ? ({
-      chat: {
-        completions: {
-          async create() {
-            return {
-              choices: [
-                {
-                  message: {
-                    content: "",
-                  },
-                },
-              ],
-            };
-          },
-        },
-      },
-    } as unknown as OpenAI)
-  : new OpenAI({ apiKey: apiKey! });
+export const openai = getOpenAIClient();
+export const shouldUseStub = shouldUseStubCheck;
 
 export type Msg = { role: "system" | "user" | "assistant"; content: string };
 
@@ -38,13 +25,116 @@ const INTAKE_SYSTEM =
   "Cover, in order: (1) relationship intent, (2) deal-breakers, (3) distance & age range, " +
   "(4) lifestyle (smoking/drinking), (5) family goals/kids, (6) faith/values edges, " +
   "(7) availability windows & budget, (8) safety preferences. " +
-  "Treat the context memo and intake summary as confirmed answers—never re-ask them. Call them out as already locked and move to the next real gap. " +
+  "Treat the context memo and intake summary as confirmed answers-never re-ask them. Call them out as already locked and move to the next real gap. " +
   "After each answer, acknowledge it, fold it into your notes, and adapt the next question to fill the largest gaps. " +
   "If the memo says calibration is complete, pivot to next-step planning: recap matches, surface introductions, or confirm logistics rather than probing more basics. " +
   "If the user asks to skip, confirm briefly and move on. If they want the prompt framed differently, rephrase or ask a clarifying follow-up instead of repeating yourself. " +
   "When they request a date idea, offer 1-2 specific suggestions anchored in their stated preferences, then continue the intake if anything meaningful remains. " +
   "Once you have enough detail about intent, vibe, and logistics, proactively share a quick tailored date suggestion and outline the next action. " +
   "Keep momentum toward a complete snapshot and clear next steps.";
+
+const SNAPSHOT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["valuesMap", "preferences", "notes"],
+  properties: {
+    valuesMap: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "intent",
+        "dealbreakers",
+        "distance_km",
+        "age_range",
+        "lifestyle",
+        "family",
+        "faith_values_edge",
+        "availability",
+        "budget",
+        "safety_prefs",
+      ],
+      properties: {
+        intent: { type: ["string", "null"] },
+        dealbreakers: { type: "array", items: { type: "string" } },
+        distance_km: { type: ["number", "null"] },
+        age_range: {
+          type: "object",
+          additionalProperties: false,
+          required: ["min", "max"],
+          properties: {
+            min: { type: ["number", "null"] },
+            max: { type: ["number", "null"] },
+          },
+        },
+        lifestyle: {
+          type: "object",
+          additionalProperties: false,
+          required: ["smoking", "drinking"],
+          properties: {
+            smoking: { type: ["string", "null"] },
+            drinking: { type: ["string", "null"] },
+          },
+        },
+        family: {
+          type: "object",
+          additionalProperties: false,
+          required: ["wants_kids"],
+          properties: {
+            wants_kids: { type: ["string", "null"] },
+          },
+        },
+        faith_values_edge: { type: ["string", "null"] },
+        availability: { type: "array", items: { type: "string" } },
+        budget: { type: ["string", "null"] },
+        safety_prefs: { type: "array", items: { type: "string" } },
+      },
+    },
+    preferences: {
+      type: "object",
+      additionalProperties: false,
+      required: ["must_haves", "nice_to_haves"],
+      properties: {
+        must_haves: { type: "array", items: { type: "string" } },
+        nice_to_haves: { type: "array", items: { type: "string" } },
+      },
+    },
+    notes: { type: "string" },
+  },
+} as const;
+
+const OPENERS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["openers"],
+  properties: {
+    openers: {
+      type: "array",
+      minItems: 1,
+      maxItems: 3,
+      items: { type: "string" },
+    },
+  },
+} as const;
+
+const INTRO_PLAN_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["opener", "plan"],
+  properties: {
+    opener: { type: "string" },
+    plan: {
+      type: "object",
+      additionalProperties: false,
+      required: ["day", "window", "vibe", "area"],
+      properties: {
+        day: { type: "string" },
+        window: { type: "string" },
+        vibe: { type: "string" },
+        area: { type: "string" },
+      },
+    },
+  },
+} as const;
 
 function firstName(value?: string): string {
   if (!value) return "there";
@@ -93,12 +183,12 @@ function fallbackBrief(theirName: string): string {
   );
 }
 
-function parseJsonOr<T>(text: string | undefined, fallback: T): T {
-  if (!text) {
+function parseJsonOr<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) {
     return fallback;
   }
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(value) as T;
   } catch {
     return fallback;
   }
@@ -108,36 +198,46 @@ export type ConciergeChatOptions = {
   memo?: string;
 };
 
+function toInputMessages(messages: Msg[], contextMemo?: string): Array<{ role: "system" | "user" | "assistant"; content: string }> {
+  const sys: Msg = { role: "system", content: INTAKE_SYSTEM };
+  const normalized = messages.filter((message) => message.role !== "system");
+  const contextMessages: Msg[] = [];
+  const trimmedMemo = contextMemo?.trim();
+  if (trimmedMemo) {
+    contextMessages.push({
+      role: "system",
+      content: "Conversation context from earlier answers:\n" + trimmedMemo,
+    });
+  }
+  return [sys, ...contextMessages, ...normalized];
+}
+
 export async function conciergeChat(
   _role: string,
   messages: Msg[],
   options?: ConciergeChatOptions,
 ): Promise<string> {
   const replyFallback = stubConciergeReply(messages);
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return replyFallback;
   }
 
-  const sys: Msg = { role: "system", content: INTAKE_SYSTEM };
-  const contextMessages: Msg[] = [];
-  const trimmedMemo = options?.memo?.trim();
-  if (trimmedMemo) {
-    contextMessages.push({
-      role: "system",
-      content: "Conversation context from earlier answers:\\n" + trimmedMemo,
+  try {
+    const response = await createResponse({
+      tag: "concierge_chat",
+      model: MODEL,
+      temperature: 0.4,
+      input: toResponseInput(toInputMessages(messages, options?.memo)),
     });
+    const content = getResponseOutputText(response);
+    return content.length ? content : replyFallback;
+  } catch {
+    return replyFallback;
   }
-  const resp = await openai.chat.completions.create({
-    model: MODEL,
-    temperature: 0.4,
-    messages: [sys, ...contextMessages, ...messages.filter((m) => m.role !== "system")],
-  });
-  const content = resp.choices[0]?.message?.content?.trim();
-  return content?.length ? content : replyFallback;
 }
 
 export async function extractSnapshotFromTranscript(transcript: string) {
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return {
       valuesMap: {
         intent: null,
@@ -156,62 +256,81 @@ export async function extractSnapshotFromTranscript(transcript: string) {
     };
   }
 
-  const schema = `{
-    "valuesMap": {
-      "intent": "casual|long_term|exploring|null",
-      "dealbreakers": [string],
-      "distance_km": number|null,
-      "age_range": {"min": number|null, "max": number|null},
-      "lifestyle": {"smoking": "yes|no|sometimes|null", "drinking": "yes|no|sometimes|null"},
-      "family": {"wants_kids": "yes|no|open|null"},
-      "faith_values_edge": string|null,
-      "availability": [string],
-      "budget": "$|$$|$$$|$$$$|null",
-      "safety_prefs": [string]
-    },
-    "preferences": {"must_haves": [string], "nice_to_haves": [string]},
-    "notes": string
-  }`;
-
-  const resp = await openai.chat.completions.create({
-    model: MODEL,
-    temperature: 0,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You extract a concise, normalized snapshot from a user/assistant transcript. " +
-          "Output VALID JSON ONLY. If unknown, use null or [].",
+  try {
+    const response = await createResponse({
+      tag: "extract_snapshot",
+      model: MODEL,
+      temperature: 0,
+      jsonSchema: {
+        name: "intake_snapshot",
+        schema: SNAPSHOT_SCHEMA as unknown as Record<string, unknown>,
       },
-      { role: "user", content: `TRANSCRIPT:\n${transcript}\n\nSCHEMA:\n${schema}` },
-    ],
-  });
+      input: toResponseInput([
+        {
+          role: "system",
+          content:
+            "You extract a concise, normalized snapshot from a user/assistant transcript. " +
+            "If unknown, use null or [].",
+        },
+        {
+          role: "user",
+          content: `TRANSCRIPT:\n${transcript}`,
+        },
+      ]),
+    });
 
-  const text = resp.choices[0]?.message?.content?.trim() ?? "{}";
-  const parsed = parseJsonOr(text, { raw: text });
-  return parsed;
+    const parsed = parseResponseJson<Record<string, unknown>>(response);
+    if (parsed) {
+      return parsed;
+    }
+    const raw = getResponseOutputText(response);
+    return parseJsonOr(raw, { raw: raw || "{}" });
+  } catch {
+    return {
+      valuesMap: {
+        intent: null,
+        dealbreakers: [],
+        distance_km: null,
+        age_range: { min: null, max: null },
+        lifestyle: { smoking: null, drinking: null },
+        family: { wants_kids: null },
+        faith_values_edge: null,
+        availability: [],
+        budget: null,
+        safety_prefs: [],
+      },
+      preferences: { must_haves: [], nice_to_haves: [] },
+      notes: transcript.slice(-400),
+    };
+  }
 }
 
 export async function firstMessageOpeners(youName: string, themName: string, brief: string) {
   const fallback = buildFallbackOpeners(themName);
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return fallback;
   }
-  const sys = {
-    role: "system" as const,
-    content: "You are a respectful dating coach. Create 3 crisp openers (<=18 words each). No clich�s or pickup lines.",
-  };
-  const user = {
-    role: "user" as const,
-    content: `Your user: ${youName}. Recipient: ${themName}. Context:\n${brief}\nReturn STRICT JSON: {"openers":["...","...","..."]}`,
-  };
   try {
-    const resp = await openai.chat.completions.create({
+    const response = await createResponse({
+      tag: "first_message_openers",
       model: MODEL,
       temperature: 0.7,
-      messages: [sys, user],
+      jsonSchema: {
+        name: "first_message_openers",
+        schema: OPENERS_SCHEMA as unknown as Record<string, unknown>,
+      },
+      input: toResponseInput([
+        {
+          role: "system",
+          content: "You are a respectful dating coach. Create 3 crisp openers (<=18 words each). No cliches or pickup lines.",
+        },
+        {
+          role: "user",
+          content: `Your user: ${youName}. Recipient: ${themName}. Context:\n${brief}`,
+        },
+      ]),
     });
-    const json = parseJsonOr<{ openers?: string[] }>(resp.choices[0]?.message?.content || "{}", {});
+    const json = parseResponseJson<{ openers?: string[] }>(response) ?? {};
     const cleaned = Array.isArray(json.openers)
       ? json.openers.filter((item) => typeof item === "string" && item.trim().length).slice(0, 3)
       : [];
@@ -231,32 +350,35 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
       area: city || "central",
     },
   };
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return fallback;
   }
-  const sys = {
-    role: "system" as const,
-    content:
-      "You are an intro concierge. Draft a polite opener and a simple, low-friction plan " +
-      "(day window + vibe + general area). Keep it practical and respectful.",
-  };
-  const user = {
-    role: "user" as const,
-    content:
-      `City: ${city}\nYou: ${youName}\nMatch: ${themName}\nContext:\n${brief}\n` +
-      `Return STRICT JSON: {"opener":"...","plan":{"day":"Fri/Sat/Sun","window":"e.g., 10-12","vibe":"coffee walk/quiet cafe/park","area":"neighborhood"}}`,
-  };
   try {
-    const resp = await openai.chat.completions.create({
+    const response = await createResponse({
+      tag: "draft_intro_plan",
       model: MODEL,
       temperature: 0.6,
-      messages: [sys, user],
+      jsonSchema: {
+        name: "intro_plan",
+        schema: INTRO_PLAN_SCHEMA as unknown as Record<string, unknown>,
+      },
+      input: toResponseInput([
+        {
+          role: "system",
+          content:
+            "You are an intro concierge. Draft a polite opener and a simple, low-friction plan " +
+            "(day window + vibe + general area). Keep it practical and respectful.",
+        },
+        {
+          role: "user",
+          content: `City: ${city}\nYou: ${youName}\nMatch: ${themName}\nContext:\n${brief}`,
+        },
+      ]),
     });
-    const draft = parseJsonOr<{ opener?: string; plan?: { day?: string; window?: string; vibe?: string; area?: string } }>(
-      resp.choices[0]?.message?.content || "{}",
-      fallback,
+    const draft = parseResponseJson<{ opener?: string; plan?: { day?: string; window?: string; vibe?: string; area?: string } }>(
+      response,
     );
-    if (!draft.opener || !draft.plan) {
+    if (!draft?.opener || !draft.plan) {
       return fallback;
     }
     return {
@@ -275,28 +397,31 @@ export async function draftIntroPlan(city: string, youName: string, themName: st
 
 export async function whyThisCouldWork(you: any, them: any) {
   const briefFallback = fallbackBrief(them?.name || "your match");
-  if (shouldUseStub) {
+  if (shouldUseStub()) {
     return briefFallback;
   }
-  const sys = {
-    role: "system" as const,
-    content:
-      "You are Duet Matchmaker. Write a concise, warm 'Why This Could Work' (70-100 words) " +
-      "focused on shared values and practical compatibility (distance, availability, lifestyle). Avoid sensitive traits. " +
-      "End with one specific next-step suggestion.",
-  };
-  const user = {
-    role: "user" as const,
-    content: `YOU:\n${JSON.stringify(you)}\n\nCANDIDATE:\n${JSON.stringify(them)}\n\nRespond with one paragraph.`,
-  };
   try {
-    const resp = await openai.chat.completions.create({
+    const response = await createResponse({
+      tag: "why_this_could_work",
       model: MODEL,
       temperature: 0.5,
-      messages: [sys, user],
+      input: toResponseInput([
+        {
+          role: "system",
+          content:
+            "You are Duet Matchmaker. Write a concise, warm 'Why This Could Work' (70-100 words) " +
+            "focused on shared values and practical compatibility (distance, availability, lifestyle). Avoid sensitive traits. " +
+            "End with one specific next-step suggestion.",
+        },
+        {
+          role: "user",
+          content: `YOU:\n${JSON.stringify(you)}\n\nCANDIDATE:\n${JSON.stringify(them)}\n\nRespond with one paragraph.`,
+        },
+      ]),
     });
-    const content = resp.choices[0]?.message?.content?.trim();
-    return content?.length ? content : briefFallback;
+
+    const content = getResponseOutputText(response);
+    return content.length ? content : briefFallback;
   } catch {
     return briefFallback;
   }

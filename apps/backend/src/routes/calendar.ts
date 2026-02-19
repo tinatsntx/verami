@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../db/prisma";
 import crypto from "crypto";
 import { DEFAULTS } from "../config/defaults";
-import { openai } from "../ai/openai";
+import { createResponse, parseResponseJson, toResponseInput } from "../ai/responsesClient";
 
 export const router = Router();
 
@@ -394,37 +394,57 @@ router.post("/suggest", async (req, res) => {
     // Try model-guided selection; strict JSON
     async function modelPick(): Promise<any[]> {
       if (!process.env.OPENAI_API_KEY) return [];
-      const sys = {
-        role: "system" as const,
-        content:
-          "You are a scheduling assistant for a dating app. " +
-          "Pick the best 2–3 options that satisfy overlap between BOTH people's typical windows when provided. " +
-          "Prefer short travel and clear times. Output STRICT JSON:\n" +
-          '{"suggestions":[{"day":"","window":"","vibe":"","area":"","why":""}]}' +
-          "\n" +
-          "Rules: day must be one of Sun/Mon/Tue/Wed/Thu/Fri/Sat; window like '6-8 pm'; 'why' ≤ 20 words; keep area unchanged; never include sensitive traits."
-      };
-      const usr = {
-        role: "user" as const,
-        content: JSON.stringify({
-          base: { day: Bday, window: Bwin, vibe: Bvibe, area: Barea },
-          yourWindows: yourWins,
-          theirWindows: theirWins,
-          candidates: cands
-        })
-      };
-      const resp = await openai.chat.completions.create({
+      const resp = await createResponse({
+        tag: "calendar_suggest",
         model: process.env.OPENAI_MODEL || "gpt-5.2",
         temperature: 0,
-        messages: [sys as any, usr as any]
+        jsonSchema: {
+          name: "calendar_suggestions",
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["suggestions"],
+            properties: {
+              suggestions: {
+                type: "array",
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["day", "window", "vibe", "area", "why"],
+                  properties: {
+                    day: { type: "string" },
+                    window: { type: "string" },
+                    vibe: { type: "string" },
+                    area: { type: "string" },
+                    why: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+        },
+        input: toResponseInput([
+          {
+            role: "system",
+            content:
+              "You are a scheduling assistant for a dating app. " +
+              "Pick the best 2-3 options that satisfy overlap between BOTH people's typical windows when provided. " +
+              "Prefer short travel and clear times. " +
+              "Rules: day must be one of Sun/Mon/Tue/Wed/Thu/Fri/Sat; window like '6-8 pm'; 'why' <= 20 words; keep area unchanged; never include sensitive traits.",
+          },
+          {
+            role: "user",
+            content: JSON.stringify({
+              base: { day: Bday, window: Bwin, vibe: Bvibe, area: Barea },
+              yourWindows: yourWins,
+              theirWindows: theirWins,
+              candidates: cands,
+            }),
+          },
+        ]),
       });
-      try {
-        const txt = resp.choices?.[0]?.message?.content || "{}";
-        const obj = JSON.parse(txt);
-        return Array.isArray(obj?.suggestions) ? obj.suggestions : [];
-      } catch {
-        return [];
-      }
+      const obj = parseResponseJson<{ suggestions?: any[] }>(resp);
+      return Array.isArray(obj?.suggestions) ? obj.suggestions : [];
     }
 
     let chosen = await modelPick();
