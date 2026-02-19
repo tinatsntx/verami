@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 
 vi.mock("../paypal/stakeClient.js", () => ({
   createHold: vi.fn(async () => ({ id: "order1" })),
+  getApprovalLink: vi.fn(() => null),
+  getOrder: vi.fn(async () => ({ id: "order1", links: [] })),
   authorizeOrder: vi.fn(async () => ({
     id: "order1",
     purchase_units: [{ payments: { authorizations: [{ id: "auth1" }] } }]
