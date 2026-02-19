@@ -1,4 +1,5 @@
 import { Router } from "express";
+import multer from "multer";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
@@ -6,6 +7,11 @@ import { AppError, asyncHandler } from "../middleware/errors";
 import { isGodModeRequest } from "../services/godMode";
 import { resolveMembershipTier } from "../services/membershipTier";
 import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
+import {
+  normalizeProfilePhotoStorageKey,
+  resolveProfilePhotoDisplayUrl,
+  uploadProfilePhoto,
+} from "../services/profilePhotoStorage";
 
 export const dashboardRouter = Router();
 
@@ -38,6 +44,29 @@ const godModeTierSchema = z
     tier: z.enum(["FREE_CORE", "FOUNDING", "MEMBER"]),
   })
   .strict();
+
+const profilePhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+}).single("file");
+
+const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
+  profilePhotoUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if ((err as { name?: string }).name === "MulterError") {
+      const code = (err as { code?: string }).code ?? "upload_error";
+      const message = code === "LIMIT_FILE_SIZE" ? "Photo file is too large." : "Could not upload that photo.";
+      return next(
+        new AppError(413, "photo_upload_error", message, {
+          reason: code.toLowerCase(),
+        }),
+      );
+    }
+    return next(err);
+  });
+};
 
 type TierLabel = "FREE_CORE" | "FOUNDING" | "MEMBER";
 
@@ -106,6 +135,10 @@ function getProfilePhotoLimit(tierLabel: TierLabel): number {
 function normalizeProfilePhotoUrl(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed.length) return null;
+  const key = normalizeProfilePhotoStorageKey(trimmed);
+  if (key) {
+    return key;
+  }
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -138,6 +171,32 @@ function asProfilePhotos(value: unknown): string[] {
     photos.push(normalized);
   }
   return photos;
+}
+
+async function resolvePhotoUrlsForResponse(values: string[]): Promise<string[]> {
+  if (!values.length) {
+    return [];
+  }
+  const resolved = await Promise.all(
+    values.map(async (value) => {
+      try {
+        return await resolveProfilePhotoDisplayUrl(value);
+      } catch {
+        return value;
+      }
+    }),
+  );
+
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const entry of resolved) {
+    if (!entry.trim().length || seen.has(entry)) {
+      continue;
+    }
+    seen.add(entry);
+    deduped.push(entry);
+  }
+  return deduped;
 }
 
 function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
@@ -306,7 +365,7 @@ function isMissingMatchSlateTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ["matchslate", "match_slates"]);
 }
 
-function buildProfileResponse(params: {
+async function buildProfileResponse(params: {
   email: string | null;
   profile: {
     displayName: string;
@@ -317,7 +376,8 @@ function buildProfileResponse(params: {
   tierLabel: TierLabel;
 }) {
   const mapValue = params.valuesMap;
-  const photos = asProfilePhotos(params.profile.photos);
+  const storedPhotos = asProfilePhotos(params.profile.photos);
+  const photos = await resolvePhotoUrlsForResponse(storedPhotos);
   const photoLimit = getProfilePhotoLimit(params.tierLabel);
   return {
     displayName: params.profile.displayName,
@@ -404,7 +464,8 @@ dashboardRouter.get(
     });
     const tierLabel = formatTierLabel(tier);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const profilePhotos = asProfilePhotos(user.profile?.photos);
+    const profilePhotoValues = asProfilePhotos(user.profile?.photos);
+    const profilePhotos = await resolvePhotoUrlsForResponse(profilePhotoValues);
 
     const profileReadinessPercent = computeProfileReadiness({
       displayName: user.profile?.displayName ?? null,
@@ -587,7 +648,7 @@ dashboardRouter.get(
       profile: {
         snapshotSummary,
         photos: profilePhotos,
-        photoCount: profilePhotos.length,
+        photoCount: profilePhotoValues.length,
         photoLimit,
       },
       verification: {
@@ -755,7 +816,7 @@ dashboardRouter.get(
     const mapValue = asRecord(user.valuesMap?.map);
     res.json({
       ok: true,
-      profile: buildProfileResponse({
+      profile: await buildProfileResponse({
         email: user.email,
         profile: user.profile,
         valuesMap: mapValue,
@@ -878,7 +939,7 @@ dashboardRouter.patch(
 
     res.json({
       ok: true,
-      profile: buildProfileResponse({
+      profile: await buildProfileResponse({
         email: updated.email,
         profile: updated.profile,
         valuesMap: asRecord(updated.valuesMap?.map),
@@ -923,13 +984,14 @@ dashboardRouter.get(
     });
     const tierLabel = formatTierLabel(tier);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const photos = asProfilePhotos(user.profile.photos).slice(0, photoLimit);
+    const photoValues = asProfilePhotos(user.profile.photos).slice(0, photoLimit);
+    const photos = await resolvePhotoUrlsForResponse(photoValues);
 
     res.json({
       ok: true,
       photos,
       limit: photoLimit,
-      remaining: Math.max(0, photoLimit - photos.length),
+      remaining: Math.max(0, photoLimit - photoValues.length),
       tier: tierLabel,
     });
   }),
@@ -988,9 +1050,10 @@ dashboardRouter.post(
     const photos = asProfilePhotos(user.profile.photos);
 
     if (photos.includes(normalizedUrl)) {
+      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos);
       return res.json({
         ok: true,
-        photos,
+        photos: resolvedPhotos,
         limit: photoLimit,
         remaining: Math.max(0, photoLimit - photos.length),
         tier: tierLabel,
@@ -1016,10 +1079,106 @@ dashboardRouter.post(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
 
     res.json({
       ok: true,
-      photos: nextPhotos,
+      photos: resolvedPhotos,
+      limit: photoLimit,
+      remaining: Math.max(0, photoLimit - nextPhotos.length),
+      tier: tierLabel,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  "/profile/photos/upload",
+  handleProfilePhotoUpload,
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const file = (req as { file?: Express.Multer.File }).file;
+    if (!file) {
+      throw new AppError(400, "validation_error", "Upload a photo to continue.", {
+        reason: "photo_required",
+        fields: { file: ["Upload a photo to continue."] },
+      });
+    }
+
+    const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedMimeTypes.has(file.mimetype)) {
+      throw new AppError(400, "validation_error", "Upload a JPG, PNG, or WEBP image.", {
+        reason: "invalid_photo_type",
+        fields: { file: ["Upload a JPG, PNG, or WEBP image."] },
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
+        profile: {
+          select: {
+            photos: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.profile) {
+      throw new AppError(404, "profile_not_found");
+    }
+
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    const tierLabel = formatTierLabel(tier);
+    const photoLimit = getProfilePhotoLimit(tierLabel);
+    const photos = asProfilePhotos(user.profile.photos);
+
+    if (photos.length >= photoLimit) {
+      throw new AppError(
+        403,
+        "photo_limit_reached",
+        `This plan allows up to ${photoLimit} profile photos.`,
+        {
+          reason: "photo_limit_reached",
+          tier: tierLabel,
+          limit: photoLimit,
+          currentCount: photos.length,
+        },
+      );
+    }
+
+    let storedKey: string;
+    try {
+      storedKey = await uploadProfilePhoto(userId, file);
+    } catch (error) {
+      throw new AppError(503, "photo_upload_failed", "Could not upload photo right now. Try again.", {
+        reason: "photo_upload_failed",
+        retryable: true,
+      });
+    }
+
+    const nextPhotos = [...photos, storedKey];
+    await prisma.profile.update({
+      where: { userId },
+      data: { photos: nextPhotos as any },
+    });
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
+
+    res.json({
+      ok: true,
+      photos: resolvedPhotos,
       limit: photoLimit,
       remaining: Math.max(0, photoLimit - nextPhotos.length),
       tier: tierLabel,
@@ -1081,10 +1240,11 @@ dashboardRouter.delete(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
 
     res.json({
       ok: true,
-      photos: nextPhotos,
+      photos: resolvedPhotos,
       limit: photoLimit,
       remaining: Math.max(0, photoLimit - nextPhotos.length),
       tier: tierLabel,

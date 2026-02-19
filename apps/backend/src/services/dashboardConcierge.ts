@@ -19,7 +19,7 @@ export const DASHBOARD_CONCIERGE_SYSTEM_PROMPT =
   "If mode='comms', return 2-3 draft message options and a short rationale.\n" +
   "If mode='planner', provide a simple plan + 2-3 venue/date ideas and a checklist.";
 
-export const dashboardConciergeModeSchema = z.enum(["coach", "comms", "planner"]);
+export const dashboardConciergeModeSchema = z.enum(["coach", "comms", "planner", "profile"]);
 export type DashboardConciergeMode = z.infer<typeof dashboardConciergeModeSchema>;
 
 export type DashboardConciergeHistoryMessage = {
@@ -86,6 +86,12 @@ function buildModeInstruction(mode: DashboardConciergeMode): string {
   if (mode === "planner") {
     return "Mode is planner. Provide a concise plan, 2-3 ideas, and a short checklist.";
   }
+  if (mode === "profile") {
+    return (
+      "Mode is profile. Return JSON with assistantText and suggestions. " +
+      "suggestions must contain 2-3 concise profile draft options that the user can paste into their profile field."
+    );
+  }
   return "Mode is coach. Focus on practical next steps with clear options.";
 }
 
@@ -141,6 +147,22 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
     };
   }
 
+  if (mode === "profile") {
+    return {
+      assistantText:
+        "Recommendation: keep profile copy specific, warm, and easy to respond to.\n" +
+        "Options:\n" +
+        "- Lead with intent and one concrete detail.\n" +
+        "- Keep each line concise and natural.\n" +
+        "Next question: Do you want playful, direct, or calm tone?",
+      suggestions: [
+        "Intentional dater who values honesty, laughter, and consistent effort.",
+        "Looking for a kind, grounded connection with someone who enjoys real conversation.",
+        "I love live music, weekend trips, and building something meaningful with the right person.",
+      ],
+    };
+  }
+
   return {
     assistantText:
       `Recommendation: ${normalized || "start with one high-signal improvement this week."}\n` +
@@ -177,7 +199,7 @@ export async function generateDashboardConciergeReply(
       role: "system",
       content:
         "Respond using strict JSON with shape: " +
-        '{"assistantText":"string","suggestions":["string"]}. suggestions is optional unless mode=comms.',
+        '{"assistantText":"string","suggestions":["string"]}. suggestions is optional unless mode=comms or mode=profile.',
     },
     {
       role: "user",
@@ -194,7 +216,7 @@ export async function generateDashboardConciergeReply(
   const timeoutMs = parseTimeoutMs(process.env.CONCIERGE_REPLY_TIMEOUT_MS);
   const completionPromise = openai.chat.completions.create({
     model: process.env.OPENAI_MODEL?.trim() || "gpt-5.2",
-    temperature: input.mode === "comms" ? 0.7 : 0.5,
+    temperature: input.mode === "comms" || input.mode === "profile" ? 0.7 : 0.5,
     response_format: { type: "json_object" },
     messages,
   });
@@ -207,10 +229,10 @@ export async function generateDashboardConciergeReply(
   ]);
 
   const response = parseResponseContent(completion.choices?.[0]?.message?.content);
-  if (input.mode === "comms") {
+  if (input.mode === "comms" || input.mode === "profile") {
     const suggestions = response.suggestions?.filter((item) => item.trim().length > 0) ?? [];
     if (!suggestions.length) {
-      return buildStubResponse("comms", input.text);
+      return buildStubResponse(input.mode, input.text);
     }
     return {
       assistantText: response.assistantText,

@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
-  addDashboardProfilePhoto,
   fetchDashboardProfile,
   patchDashboardProfile,
   removeDashboardProfilePhoto,
+  sendConciergeMessage,
+  uploadDashboardProfilePhoto,
   type DashboardProfile,
 } from "../../api/dashboard";
+import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
 
 type FormState = {
@@ -19,6 +21,8 @@ type FormState = {
   lookingFor: string;
   bio: string;
 };
+
+type ConciergeTarget = "headline" | "lookingFor" | "bio";
 
 function buildFormState(profile: DashboardProfile): FormState {
   return {
@@ -32,17 +36,47 @@ function buildFormState(profile: DashboardProfile): FormState {
   };
 }
 
+function getDefaultPrompt(target: ConciergeTarget): string {
+  if (target === "headline") {
+    return "Draft three short profile headlines that sound genuine and intentional.";
+  }
+  if (target === "lookingFor") {
+    return "Draft three concise 'looking for' lines for my profile.";
+  }
+  return "Draft three profile bio options that feel warm, clear, and specific.";
+}
+
+function getTargetLabel(target: ConciergeTarget): string {
+  if (target === "headline") {
+    return "headline";
+  }
+  if (target === "lookingFor") {
+    return "looking for";
+  }
+  return "bio";
+}
+
+function isMembershipLockedError(error: unknown): boolean {
+  return error instanceof HttpError && error.response.status === 403;
+}
+
 export function DashboardProfilePage() {
   const [profile, setProfile] = useState<DashboardProfile | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [photoSaving, setPhotoSaving] = useState(false);
-  const [photoInput, setPhotoInput] = useState("");
+  const [conciergeSaving, setConciergeSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [conciergeError, setConciergeError] = useState<string | null>(null);
+  const [conciergeReply, setConciergeReply] = useState<string | null>(null);
+  const [conciergeSuggestions, setConciergeSuggestions] = useState<string[]>([]);
+  const [conciergeTarget, setConciergeTarget] = useState<ConciergeTarget>("headline");
+  const [conciergePrompt, setConciergePrompt] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -77,6 +111,16 @@ export function DashboardProfilePage() {
     [snapshot],
   );
 
+  const photoHelperText = useMemo(() => {
+    if (!profile) {
+      return "";
+    }
+    if (profile.photoLimit > 3) {
+      return `Your current lane includes up to ${profile.photoLimit} profile photos.`;
+    }
+    return "Free Core includes up to 3 profile photos. Upgrade to a Member lane for more slots.";
+  }, [profile]);
+
   const updateField = (key: keyof FormState, value: string) => {
     setForm((current) => {
       if (!current) return current;
@@ -95,22 +139,65 @@ export function DashboardProfilePage() {
     });
   };
 
-  const handleAddPhoto = async () => {
-    const nextUrl = photoInput.trim();
-    if (!nextUrl.length) {
+  const runConciergeDraft = async (target: ConciergeTarget) => {
+    if (!form || !profile) {
       return;
     }
+    const text = conciergePrompt.trim() || getDefaultPrompt(target);
+    setConciergeSaving(true);
+    setConciergeError(null);
+    setConciergeReply(null);
+    setConciergeSuggestions([]);
+    setConciergeTarget(target);
+    try {
+      const response = await sendConciergeMessage({
+        mode: "profile",
+        text,
+        context: {
+          source: "dashboard_profile_builder",
+          targetField: target,
+          quickEdit: {
+            displayName: form.displayName,
+            pronouns: form.pronouns,
+            city: form.city,
+            state: form.state,
+            headline: form.headline,
+            lookingFor: form.lookingFor,
+            bio: form.bio,
+          },
+          snapshot: profile.snapshotSummary,
+        },
+      });
+      setConciergeReply(response.assistantText);
+      setConciergeSuggestions(response.suggestions ?? []);
+      setConciergePrompt("");
+    } catch (err) {
+      if (isMembershipLockedError(err)) {
+        setConciergeError("Profile Concierge unlocks when your membership lane is active.");
+      } else {
+        setConciergeError("We couldn’t generate profile drafts right now.");
+      }
+    } finally {
+      setConciergeSaving(false);
+    }
+  };
+
+  const handleUseSuggestion = (value: string) => {
+    updateField(conciergeTarget, value);
+    setSaveNotice(`Draft inserted into ${getTargetLabel(conciergeTarget)}. Save quick edits when ready.`);
+  };
+
+  const handlePhotoFileSelected = async (file: File) => {
     setPhotoSaving(true);
     setPhotoError(null);
     setPhotoNotice(null);
     try {
-      const response = await addDashboardProfilePhoto(nextUrl);
+      const response = await uploadDashboardProfilePhoto(file);
       applyPhotoState(response.photos, response.limit);
-      setPhotoInput("");
       setPhotoNotice("Photo added.");
     } catch (err) {
       const envelope = await readErrorEnvelope(err);
-      setPhotoError(envelope?.message ?? "We couldn’t add that photo yet.");
+      setPhotoError(envelope?.message ?? "We couldn’t upload that photo yet.");
     } finally {
       setPhotoSaving(false);
     }
@@ -216,6 +303,76 @@ export function DashboardProfilePage() {
       </article>
 
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900">Profile Concierge</h2>
+        <p className="text-sm text-slate-600">
+          Ask AI Concierge to draft profile copy, then insert it into your quick edit fields.
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            disabled={conciergeSaving}
+            onClick={() => void runConciergeDraft("headline")}
+            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Draft headline
+          </button>
+          <button
+            type="button"
+            disabled={conciergeSaving}
+            onClick={() => void runConciergeDraft("lookingFor")}
+            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Draft looking for
+          </button>
+          <button
+            type="button"
+            disabled={conciergeSaving}
+            onClick={() => void runConciergeDraft("bio")}
+            className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Draft bio
+          </button>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <input
+            value={conciergePrompt}
+            onChange={(event) => setConciergePrompt(event.target.value)}
+            placeholder="Optional: add tone or style guidance"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
+          />
+          <button
+            type="button"
+            disabled={conciergeSaving}
+            onClick={() => void runConciergeDraft(conciergeTarget)}
+            className="rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {conciergeSaving ? "Generating…" : "Generate"}
+          </button>
+        </div>
+        {conciergeReply ? <p className="mt-3 text-sm text-slate-700">{conciergeReply}</p> : null}
+        {conciergeSuggestions.length ? (
+          <div className="mt-3 space-y-2">
+            {conciergeSuggestions.map((suggestion) => (
+              <div
+                key={suggestion}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-slate-200 px-3 py-2"
+              >
+                <p className="max-w-[85%] text-sm text-slate-700">{suggestion}</p>
+                <button
+                  type="button"
+                  onClick={() => handleUseSuggestion(suggestion)}
+                  className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400"
+                >
+                  Use this
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {conciergeError ? <p className="mt-2 text-sm text-rose-600">{conciergeError}</p> : null}
+      </article>
+
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-semibold text-slate-900">Quick edit</h2>
         <p className="text-sm text-slate-600">Safe fields only. Full preference updates still happen in intake.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -303,45 +460,45 @@ export function DashboardProfilePage() {
             {profile.photos.length} / {profile.photoLimit} used
           </p>
         </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Add photo URLs for now. More slots unlock in Member lanes.
-        </p>
-        <div className="mt-3 flex gap-2">
-          <input
-            type="url"
-            value={photoInput}
-            onChange={(event) => setPhotoInput(event.target.value)}
-            placeholder="https://..."
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-          />
+        <p className="mt-1 text-sm text-slate-600">{photoHelperText}</p>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) {
+              void handlePhotoFileSelected(file);
+            }
+            event.currentTarget.value = "";
+          }}
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => void handleAddPhoto()}
-            disabled={photoSaving || !photoInput.trim().length}
+            onClick={() => fileInputRef.current?.click()}
+            disabled={photoSaving || profile.photos.length >= profile.photoLimit}
             className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {photoSaving ? "Saving…" : "Add photo"}
+            {photoSaving ? "Uploading…" : "Choose photo"}
           </button>
+          <p className="text-xs text-slate-500">JPG, PNG, or WEBP. Max 10MB.</p>
         </div>
         {photoNotice ? <p className="mt-2 text-sm text-emerald-700">{photoNotice}</p> : null}
         {photoError ? <p className="mt-2 text-sm text-rose-600">{photoError}</p> : null}
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {profile.photos.length ? (
             profile.photos.map((photo, index) => (
-              <div key={photo} className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2">
-                <a
-                  href={photo}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="truncate text-sm text-slate-700 underline underline-offset-2"
-                >
-                  {photo}
-                </a>
+              <div key={`${photo}-${index}`} className="rounded-md border border-slate-200 p-2">
+                <div className="aspect-[4/5] overflow-hidden rounded-md bg-slate-100">
+                  <img src={photo} alt={`Profile ${index + 1}`} className="h-full w-full object-cover" />
+                </div>
                 <button
                   type="button"
                   onClick={() => void handleRemovePhoto(index)}
                   disabled={photoSaving}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Remove
                 </button>

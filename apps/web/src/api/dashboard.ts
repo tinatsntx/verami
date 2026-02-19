@@ -1,4 +1,12 @@
-import { deleteMemberJSON, getJSON, getMemberJSON, patchMemberJSON, postJSON, postMemberJSON } from "./http";
+import {
+  deleteMemberJSON,
+  getJSON,
+  getMemberJSON,
+  patchMemberJSON,
+  postJSON,
+  postMemberFormData,
+  postMemberJSON,
+} from "./http";
 
 export type DashboardSummary = {
   ok: true;
@@ -184,6 +192,12 @@ export async function addDashboardProfilePhoto(url: string) {
   return postMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos", { url });
 }
 
+export async function uploadDashboardProfilePhoto(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return postMemberFormData<DashboardProfilePhotosResponse>("/v1/me/profile/photos/upload", formData);
+}
+
 export async function removeDashboardProfilePhoto(index: number) {
   return deleteMemberJSON<DashboardProfilePhotosResponse>(`/v1/me/profile/photos/${encodeURIComponent(String(index))}`);
 }
@@ -195,7 +209,7 @@ export async function fetchConciergeThread(limit?: number) {
 
 export async function sendConciergeMessage(payload: {
   text: string;
-  mode?: "coach" | "comms" | "planner";
+  mode?: "coach" | "comms" | "planner" | "profile";
   context?: Record<string, unknown>;
 }) {
   return postJSON<ConciergeMessageResponse>("/v1/concierge/message", payload);

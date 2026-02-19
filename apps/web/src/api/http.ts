@@ -355,6 +355,17 @@ export function postMemberJSON<T>(path: string, body?: unknown, init?: RequestIn
   return request<T>(path, initWithDefaults, MEMBER_API);
 }
 
+export function postMemberFormData<T>(path: string, formData: FormData): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: "POST",
+      body: formData,
+    },
+    MEMBER_API,
+  );
+}
+
 export function patchMemberJSON<T>(path: string, body: unknown): Promise<T> {
   return request<T>(
     path,
