@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { HttpError } from "../../api/http";
-import { fetchConciergeThread, sendConciergeMessage } from "../../api/dashboard";
+import { fetchConciergeThread, fetchDashboardSummary, sendConciergeMessage } from "../../api/dashboard";
 
 type ConciergeMessage = {
   id: string;
@@ -32,6 +32,7 @@ export function DashboardConciergeWidget() {
   const [messages, setMessages] = useState<ConciergeMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [membershipLocked, setMembershipLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
 
@@ -42,14 +43,25 @@ export function DashboardConciergeWidget() {
     let active = true;
     setLoading(true);
     setError(null);
-    void fetchConciergeThread(30)
+    setMembershipLocked(false);
+    void fetchDashboardSummary()
+      .then((summary) => {
+        if (!active) return null;
+        if (summary.membership.tier === "FREE_CORE") {
+          setMembershipLocked(true);
+          setError("Concierge unlocks after membership is active.");
+          return null;
+        }
+        return fetchConciergeThread(30);
+      })
       .then((payload) => {
-        if (!active) return;
+        if (!active || !payload) return;
         setMessages(payload.thread?.messages ?? []);
       })
       .catch((err) => {
         if (!active) return;
         if (shouldShowMembershipHint(err)) {
+          setMembershipLocked(true);
           setError("Concierge unlocks after membership is active.");
           return;
         }
@@ -66,9 +78,16 @@ export function DashboardConciergeWidget() {
     };
   }, [open]);
 
-  const canSend = useMemo(() => input.trim().length > 0 && !loading, [input, loading]);
+  const canSend = useMemo(
+    () => input.trim().length > 0 && !loading && !membershipLocked,
+    [input, loading, membershipLocked],
+  );
 
   const runSend = async (text: string, mode: "coach" | "comms" | "planner") => {
+    if (membershipLocked) {
+      setError("Concierge unlocks after membership is active.");
+      return;
+    }
     const trimmed = text.trim();
     if (!trimmed.length) {
       return;

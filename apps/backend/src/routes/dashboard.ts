@@ -403,11 +403,13 @@ dashboardRouter.get(
 
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
+      const partnerId = match.a === userId ? match.b : match.a;
       const partnerName = deriveDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
       const lastMessage = match.messages[0];
       const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
       return {
         matchId: match.id,
+        partnerId,
         partnerName,
         status: match.status ?? "unknown",
         createdAt: match.createdAt.toISOString(),

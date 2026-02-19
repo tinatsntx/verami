@@ -60,6 +60,7 @@ describe("DashboardOverviewPage", () => {
         matches: [
           {
             matchId: "match-1",
+            partnerId: "user-2",
             partnerName: "Alex",
             status: "chat_open",
             createdAt: "2026-02-17T00:00:00.000Z",

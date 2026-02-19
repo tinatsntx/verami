@@ -67,6 +67,7 @@ export type DashboardSummary = {
     } | null;
     matches: Array<{
       matchId: string;
+      partnerId: string;
       partnerName: string;
       status: string;
       createdAt: string;
