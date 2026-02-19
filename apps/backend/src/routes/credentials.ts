@@ -5,6 +5,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateParams, validateQuery } from "../middleware/validate";
+import { isGodModeRequest } from "../services/godMode";
 import {
   buildCredentialRedirectUrl,
   buildCredentialVerifyUrl,
@@ -22,11 +23,18 @@ import {
 
 const credentialsEnabled = (): boolean => process.env.CREDENTIALS_ENABLED === "1";
 
-const requireCredentialsEnabled: RequestHandler = (_req, _res, next) => {
-  if (!credentialsEnabled()) {
-    return next(new AppError(404, "NOT_FOUND", "Not found"));
+const requireCredentialsEnabled: RequestHandler = (req, _res, next) => {
+  if (credentialsEnabled()) {
+    return next();
   }
-  return next();
+  void isGodModeRequest(req)
+    .then((godModeEnabled) => {
+      if (godModeEnabled) {
+        return next();
+      }
+      return next(new AppError(404, "NOT_FOUND", "Not found"));
+    })
+    .catch(next);
 };
 
 const sendVerifyLimiter = rateLimit({

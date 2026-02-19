@@ -1,35 +1,380 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
+import {
+  cancelAccountDeletion,
+  downloadDataExport,
+  fetchAccountDeletionState,
+  fetchDataExportStatus,
+  issueDeletionReauth,
+  requestAccountDeletion,
+  requestDataExport,
+  type AccountDeletionState,
+  type DataExportStatus,
+} from "../../api/accountDeletion";
+import { HttpError } from "../../api/http";
+
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function formatDate(value?: string | null): string | null {
+  if (!value) return null;
+  try {
+    return dateFormatter.format(new Date(value));
+  } catch {
+    return value;
+  }
+}
+
+function isApiUnavailable(error: unknown): boolean {
+  return error instanceof HttpError && (error.response.status === 404 || error.response.status === 405 || error.response.status === 501);
+}
+
+function toMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof HttpError)) {
+    return fallback;
+  }
+  if (error.response.status === 401) {
+    return "Confirm your password or 2FA code to continue.";
+  }
+  if (error.response.status === 403) {
+    return "This action is not available for your account right now.";
+  }
+  if (error.response.status === 409) {
+    return "This request is already in progress.";
+  }
+  if (error.response.status === 429) {
+    return "Too many attempts. Please wait and try again.";
+  }
+  return fallback;
+}
+
+function deletionSummary(state: AccountDeletionState | null): string {
+  const phase = state?.phase ?? "none";
+  if (phase === "scheduled") return "Deletion requested and scheduled after the grace period.";
+  if (phase === "pending") return "Deletion request is pending and can still be cancelled.";
+  if (phase === "in_progress") return "Deletion is currently in progress.";
+  if (phase === "complete") return "Your account has been deleted.";
+  if (phase === "blocked") return "Deletion is blocked. Contact support for help.";
+  if (phase === "cancelled") return "Deletion request was cancelled.";
+  return "No deletion request submitted.";
+}
+
 export function DashboardPrivacyPage() {
+  const [loading, setLoading] = useState(true);
+  const [apiUnavailable, setApiUnavailable] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [deletionState, setDeletionState] = useState<AccountDeletionState | null>(null);
+  const [exportStatus, setExportStatus] = useState<DataExportStatus | null>(null);
+
+  const [password, setPassword] = useState("");
+  const [totp, setTotp] = useState("");
+  const [deletionReason, setDeletionReason] = useState("");
+  const [deletionConfirm, setDeletionConfirm] = useState("");
+
+  const [exportBusy, setExportBusy] = useState(false);
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [deletionError, setDeletionError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const canRequestDeletion = useMemo(() => {
+    const phase = deletionState?.phase ?? "none";
+    return ["none", "cancelled", "complete", "blocked"].includes(phase);
+  }, [deletionState?.phase]);
+
+  const canCancelDeletion = useMemo(() => {
+    const phase = deletionState?.phase ?? "none";
+    return ["scheduled", "pending"].includes(phase);
+  }, [deletionState?.phase]);
+
+  const loadPrivacyState = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [nextDeletionState, nextExportStatus] = await Promise.all([
+        fetchAccountDeletionState(),
+        fetchDataExportStatus(),
+      ]);
+      setDeletionState(nextDeletionState);
+      setExportStatus(nextExportStatus);
+      setApiUnavailable(false);
+    } catch (error) {
+      if (isApiUnavailable(error)) {
+        setApiUnavailable(true);
+        setDeletionState(null);
+        setExportStatus(null);
+      } else {
+        setLoadError(toMessage(error, "We couldn’t load privacy status right now."));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPrivacyState();
+  }, [loadPrivacyState]);
+
+  const handleExportRequest = useCallback(async () => {
+    setExportBusy(true);
+    setExportError(null);
+    setStatusMessage(null);
+    try {
+      const proof = await issueDeletionReauth({
+        password: password || undefined,
+        totp: totp || undefined,
+        intent: "export",
+      });
+      const next = await requestDataExport(proof);
+      setExportStatus(next);
+      setStatusMessage("Data export requested. Refresh this page if status does not update.");
+    } catch (error) {
+      if (isApiUnavailable(error)) {
+        setApiUnavailable(true);
+      } else {
+        setExportError(toMessage(error, "Could not request data export."));
+      }
+    } finally {
+      setExportBusy(false);
+    }
+  }, [password, totp]);
+
+  const handleExportDownload = useCallback(async () => {
+    if (!exportStatus?.downloadToken) {
+      return;
+    }
+    setDownloadBusy(true);
+    setExportError(null);
+    try {
+      const blob = await downloadDataExport(exportStatus.downloadToken);
+      const href = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.download = "verami-data-export.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(href);
+    } catch {
+      setExportError("Could not download your export file.");
+    } finally {
+      setDownloadBusy(false);
+    }
+  }, [exportStatus?.downloadToken]);
+
+  const handleDeletionRequest = useCallback(async () => {
+    if (deletionConfirm.trim().toUpperCase() !== "DELETE") {
+      setDeletionError("Type DELETE to confirm this request.");
+      return;
+    }
+    setDeletionBusy(true);
+    setDeletionError(null);
+    setStatusMessage(null);
+    try {
+      const proof = await issueDeletionReauth({
+        confirmText: "DELETE",
+        password: password || undefined,
+        totp: totp || undefined,
+        intent: "deletion",
+      });
+      const next = await requestAccountDeletion({ reason: deletionReason.trim() || undefined }, proof);
+      setDeletionState(next);
+      setDeletionConfirm("");
+      setDeletionReason("");
+      setStatusMessage("Deletion request submitted.");
+    } catch (error) {
+      if (isApiUnavailable(error)) {
+        setApiUnavailable(true);
+      } else {
+        setDeletionError(toMessage(error, "Could not submit deletion request."));
+      }
+    } finally {
+      setDeletionBusy(false);
+    }
+  }, [deletionConfirm, deletionReason, password, totp]);
+
+  const handleDeletionCancel = useCallback(async () => {
+    setDeletionBusy(true);
+    setDeletionError(null);
+    setStatusMessage(null);
+    try {
+      const proof = await issueDeletionReauth({
+        password: password || undefined,
+        totp: totp || undefined,
+        intent: "deletion",
+      });
+      const next = await cancelAccountDeletion(proof);
+      setDeletionState(next);
+      setStatusMessage("Deletion request cancelled.");
+    } catch (error) {
+      if (isApiUnavailable(error)) {
+        setApiUnavailable(true);
+      } else {
+        setDeletionError(toMessage(error, "Could not cancel deletion request."));
+      }
+    } finally {
+      setDeletionBusy(false);
+    }
+  }, [password, totp]);
+
   return (
     <section className="space-y-4">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h1 className="text-2xl font-semibold text-slate-900">Privacy</h1>
-        <p className="text-sm text-slate-600">
-          Download your data or request account deletion from one place.
-        </p>
+        <Link to="/dashboard" className="text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700">
+          Back to dashboard
+        </Link>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Privacy</h1>
+        <p className="text-sm text-slate-600">Manage data export and account deletion requests from one place.</p>
       </header>
 
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="space-y-2 text-sm text-slate-700">
-          <p>Review policy details, data export, and deletion workflows.</p>
-          <p>We’ll guide you through export/deletion requests from one place.</p>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link
-            to="/privacy"
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-          >
-            Open privacy center
-          </Link>
-          <a
-            href="mailto:support@verami.app?subject=Data%20export%20request"
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
-          >
-            Contact support
-          </a>
-        </div>
-      </article>
+      {loading ? (
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm text-sm text-slate-600">
+          Loading privacy controls...
+        </article>
+      ) : null}
+
+      {loadError ? (
+        <article className="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm text-sm text-rose-700">{loadError}</article>
+      ) : null}
+
+      {statusMessage ? (
+        <article className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm text-sm text-emerald-700">
+          {statusMessage}
+        </article>
+      ) : null}
+
+      {apiUnavailable ? (
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-900">Privacy workflows are being finalized</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Data export and deletion endpoints are not active in this environment yet. Use the actions below and our team
+            will process requests manually.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a
+              href="mailto:support@verami.app?subject=Data%20export%20request"
+              className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            >
+              Request data export
+            </a>
+            <a
+              href="mailto:support@verami.app?subject=Account%20deletion%20request"
+              className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:border-rose-400"
+            >
+              Request account deletion
+            </a>
+          </div>
+        </article>
+      ) : (
+        <>
+          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900">Data export</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Generate a downloadable ZIP of your account data. You may be asked for password or 2FA.
+            </p>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <label className="text-sm text-slate-600">
+                Password (if set)
+                <input
+                  type="password"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Optional"
+                />
+              </label>
+              <label className="text-sm text-slate-600">
+                2FA code (if enabled)
+                <input
+                  type="text"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  value={totp}
+                  onChange={(event) => setTotp(event.target.value)}
+                  placeholder="Optional"
+                />
+              </label>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleExportRequest()}
+                disabled={exportBusy}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:opacity-60"
+              >
+                {exportBusy ? "Requesting..." : "Request export"}
+              </button>
+              {exportStatus?.status === "ready" && exportStatus.downloadToken ? (
+                <button
+                  type="button"
+                  onClick={() => void handleExportDownload()}
+                  disabled={downloadBusy}
+                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {downloadBusy ? "Preparing download..." : "Download ZIP"}
+                </button>
+              ) : null}
+              <span className="text-xs text-slate-500">
+                Status: {exportStatus?.status ?? "none"}
+                {exportStatus?.expiresAt ? ` • Expires ${formatDate(exportStatus.expiresAt)}` : ""}
+              </span>
+            </div>
+            {exportError ? <p className="mt-2 text-sm text-rose-600">{exportError}</p> : null}
+          </article>
+
+          <article className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-semibold text-rose-700">Account deletion</h2>
+            <p className="mt-1 text-sm text-slate-600">{deletionSummary(deletionState)}</p>
+            {deletionState?.executableAt ? (
+              <p className="mt-1 text-xs text-slate-500">Eligible at: {formatDate(deletionState.executableAt)}</p>
+            ) : null}
+            <label className="mt-3 block text-sm text-slate-600">
+              Reason (optional)
+              <textarea
+                rows={3}
+                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                value={deletionReason}
+                onChange={(event) => setDeletionReason(event.target.value)}
+                placeholder="Tell us why you’re leaving"
+              />
+            </label>
+            <label className="mt-3 block text-sm text-slate-600">
+              Type DELETE to confirm
+              <input
+                type="text"
+                className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm uppercase tracking-wide"
+                value={deletionConfirm}
+                onChange={(event) => setDeletionConfirm(event.target.value)}
+                placeholder="DELETE"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void handleDeletionRequest()}
+                disabled={!canRequestDeletion || deletionBusy}
+                className="rounded-md bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletionBusy ? "Submitting..." : "Request deletion"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeletionCancel()}
+                disabled={!canCancelDeletion || deletionBusy}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:opacity-60"
+              >
+                Cancel request
+              </button>
+            </div>
+            {deletionError ? <p className="mt-2 text-sm text-rose-600">{deletionError}</p> : null}
+          </article>
+        </>
+      )}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { Toast } from "../../components/Toast";
 import {
@@ -96,7 +96,6 @@ function resolveRetryMessage(retryInMs: unknown): string | null {
 }
 
 export function CredentialsPage() {
-  const navigate = useNavigate();
   const { session } = useAuthSession();
 
   const [claims, setClaims] = useState<CredentialClaim[]>([]);
@@ -354,13 +353,12 @@ export function CredentialsPage() {
     <main className="min-h-screen bg-slate-100 px-4 py-10">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <header className="space-y-3">
-          <button
-            type="button"
-            onClick={() => navigate("/dashboard")}
-            className="text-xs font-semibold uppercase tracking-widest text-slate-400 hover:text-slate-500"
+          <Link
+            to="/dashboard"
+            className="inline-flex text-xs font-semibold uppercase tracking-widest text-slate-400 hover:text-slate-500"
           >
             Back to dashboard
-          </button>
+          </Link>
           <div>
             <h1 className="text-3xl font-semibold text-slate-900">Trust & Credentials</h1>
             <p className="mt-2 text-sm text-slate-600">
@@ -374,8 +372,22 @@ export function CredentialsPage() {
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-slate-900">Credentials are not available yet.</h2>
             <p className="mt-2 text-sm text-slate-600">
-              This feature is still rolling out. Please check back soon.
+              This feature is still rolling out for this environment. Please check back soon.
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                href="mailto:support@verami.app?subject=Enable%20Trust%20Credentials"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+              >
+                Contact support
+              </a>
+              <Link
+                to="/dashboard/settings"
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+              >
+                Back to settings
+              </Link>
+            </div>
           </section>
         ) : null}
 

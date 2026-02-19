@@ -74,6 +74,7 @@ export function App() {
                   <Route path="payments" element={<DashboardPaymentsPage />} />
                   <Route path="privacy" element={<DashboardPrivacyPage />} />
                   <Route path="settings" element={<DashboardSettingsPage />} />
+                  <Route path="settings/credentials" element={<CredentialsPage />} />
                 </Route>
                 <Route path="/intake" element={<IntakeLayout />}>
                   <Route index element={<Navigate to="account" replace />} />
@@ -91,7 +92,7 @@ export function App() {
                 </Route>
                 <Route path="/concierge" element={<ConciergeTurnPage />} />
                 <Route path="/results" element={<Navigate to="/dashboard/matches" replace />} />
-                <Route path="/settings/credentials" element={<CredentialsPage />} />
+                <Route path="/settings/credentials" element={<Navigate to="/dashboard/settings/credentials" replace />} />
               </Route>
             </Route>
             <Route path="/privacy" element={<PrivacyPage />} />

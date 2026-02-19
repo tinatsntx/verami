@@ -44,7 +44,7 @@ export function DashboardSettingsPage() {
         <h2 className="text-lg font-semibold text-slate-900">Account actions</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
-            to="/settings/credentials"
+            to="/dashboard/settings/credentials"
             className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
           >
             Trust & credentials
