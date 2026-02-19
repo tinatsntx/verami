@@ -32,6 +32,8 @@ type StakeResponse = {
   stake: DateStake;
   orderId?: string;
   authorizationId?: string;
+  approvalUrl?: string;
+  requiresApproval?: boolean;
 };
 
 export async function initiateDateStake(payload: {
@@ -47,8 +49,16 @@ export async function initiateDateStake(payload: {
   return postJSON<StakeResponse>("/api/date-stakes/initiate", payload);
 }
 
-export async function authorizeDateStake(id: string, userId?: string): Promise<StakeResponse> {
-  return postJSON<StakeResponse>(`/api/date-stakes/${id}/authorize-paypal`, { userId });
+export async function authorizeDateStake(
+  id: string,
+  userId?: string,
+  options?: { orderId?: string; payerId?: string },
+): Promise<StakeResponse> {
+  return postJSON<StakeResponse>(`/api/date-stakes/${id}/authorize-paypal`, {
+    userId,
+    orderId: options?.orderId,
+    payerId: options?.payerId,
+  });
 }
 
 export async function cancelDateStake(id: string, userId?: string, grace?: boolean): Promise<StakeResponse> {

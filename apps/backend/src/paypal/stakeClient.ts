@@ -11,6 +11,12 @@ type PaypalOrder = {
   }>;
 };
 
+type CreateHoldOptions = {
+  returnUrl?: string;
+  cancelUrl?: string;
+  customId?: string;
+};
+
 type PaypalTokenResponse = {
   access_token: string;
   expires_in: number;
@@ -66,26 +72,49 @@ async function paypalRequest<T>(path: string, init: RequestInit = {}): Promise<T
   return (await response.json()) as T;
 }
 
-export async function createHold(amountCents: number, currency: string) {
+export async function createHold(amountCents: number, currency: string, options: CreateHoldOptions = {}) {
   const amountValue = (amountCents / 100).toFixed(2);
+  const applicationContext: Record<string, string> = {
+    brand_name: "Verami",
+  };
+  if (options.returnUrl) {
+    applicationContext.return_url = options.returnUrl;
+  }
+  if (options.cancelUrl) {
+    applicationContext.cancel_url = options.cancelUrl;
+  }
+  if (options.returnUrl || options.cancelUrl) {
+    applicationContext.user_action = "PAY_NOW";
+    applicationContext.shipping_preference = "NO_SHIPPING";
+  }
   const order = await paypalRequest<PaypalOrder>("/v2/checkout/orders", {
     method: "POST",
     body: JSON.stringify({
       intent: "AUTHORIZE",
       purchase_units: [
         {
+          ...(options.customId ? { custom_id: options.customId } : {}),
           amount: {
             currency_code: currency.toUpperCase(),
             value: amountValue,
           },
         },
       ],
-      application_context: {
-        brand_name: "Verami",
-      },
+      application_context: applicationContext,
     }),
   });
   return order;
+}
+
+export async function getOrder(orderId: string): Promise<PaypalOrder> {
+  return paypalRequest<PaypalOrder>(`/v2/checkout/orders/${orderId}`, {
+    method: "GET",
+  });
+}
+
+export function getApprovalLink(order: PaypalOrder): string | null {
+  const href = order.links?.find((link) => link.rel === "approve" && typeof link.href === "string")?.href ?? null;
+  return href && href.trim().length ? href : null;
 }
 
 export async function authorizeOrder(orderId: string): Promise<PaypalOrder> {

@@ -9,7 +9,8 @@ import {
   createDateStake,
   setDateStakeStatus
 } from "../services/dateStakeService.js";
-import { authorizeOrder, createHold, voidAuthorization } from "../paypal/stakeClient.js";
+import { authorizeOrder, createHold, getApprovalLink, getOrder, voidAuthorization } from "../paypal/stakeClient.js";
+import { AppError } from "../middleware/errors.js";
 
 const router = Router();
 
@@ -37,6 +38,52 @@ const completeSchema = z.object({
 const cancelSchema = z.object({
   grace: z.boolean().optional()
 });
+
+const authorizeSchema = z
+  .object({
+    userId: z.string().uuid().optional(),
+    orderId: z.string().trim().min(1).optional(),
+    payerId: z.string().trim().min(1).optional(),
+  })
+  .strict();
+
+function parseOrigins(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+function pickStakesReturnBase(req: any): string {
+  const origin = req.get("origin")?.trim();
+  const allowedEnv = parseOrigins(process.env.ALLOWED_ORIGINS ?? process.env.FRONTEND_ORIGIN);
+  const extraAllowed = [
+    "https://duet-concierge-web.onrender.com",
+    "https://verami-intake-web-node.onrender.com",
+    "https://verami.app",
+    "https://www.verami.app",
+    "https://intake.verami.app",
+  ];
+
+  const allowlist = new Set<string>([...allowedEnv, ...extraAllowed]);
+  if (process.env.NODE_ENV !== "production") {
+    ["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"].forEach(
+      (candidate) => allowlist.add(candidate),
+    );
+  }
+
+  if (origin && allowlist.has(origin)) {
+    return origin.replace(/\/+$/, "");
+  }
+
+  return (
+    process.env.SELFIE_CAPTURE_BASE_URL ??
+    process.env.FRONTEND_ORIGIN ??
+    process.env.APP_URL ??
+    "https://intake.verami.app"
+  ).replace(/\/+$/, "");
+}
 
 router.post("/initiate", requireBasicIdentity(), async (req, res) => {
   try {
@@ -92,6 +139,7 @@ router.post("/:id/opt-in", requireBasicIdentity(), async (req, res) => {
 router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) => {
   try {
     const { id } = req.params as { id: string };
+    const authorizePayload = authorizeSchema.parse(req.body ?? {});
     const userId = req.user?.id;
     if (!userId) {
       return res.status(401).json({ ok: false, error: "unauthorized" });
@@ -101,12 +149,68 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
     if (!stake.initiatorOptIn || !stake.counterpartOptIn) {
       return res.status(400).json({ ok: false, error: "both_participants_must_opt_in" });
     }
-    const order = await createHold(stake.amountCents, stake.currency);
-    const authorized = await authorizeOrder(order.id);
-    const authorizationId =
-      authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
+
+    let orderId = stake.paypalOrderId ?? authorizePayload.orderId ?? null;
+    if (!orderId) {
+      const baseUrl = pickStakesReturnBase(req);
+      const returnUrl = `${baseUrl}/stakes?stakeId=${encodeURIComponent(stake.id)}&approved=1`;
+      const cancelUrl = `${baseUrl}/stakes?stakeId=${encodeURIComponent(stake.id)}&cancelled=1`;
+      const order = await createHold(stake.amountCents, stake.currency, {
+        returnUrl,
+        cancelUrl,
+        customId: stake.id,
+      });
+      orderId = order.id;
+      const approvalUrl = getApprovalLink(order);
+      const pendingStake = await setDateStakeStatus(stake.id, stake.status, {
+        paypalOrderId: orderId,
+        updatedAt: new Date(),
+      });
+      if (approvalUrl) {
+        return res.json({
+          ok: true,
+          stake: pendingStake,
+          orderId,
+          approvalUrl,
+          requiresApproval: true,
+        });
+      }
+    }
+
+    if (!orderId) {
+      throw new AppError(500, "order_missing", "Unable to create PayPal order.");
+    }
+
+    let authorized;
+    try {
+      authorized = await authorizeOrder(orderId);
+    } catch (error: any) {
+      const message = String(error?.message ?? "").toLowerCase();
+      if (
+        message.includes("payer_action_required") ||
+        message.includes("order not approved") ||
+        message.includes("payer has not approved")
+      ) {
+        let approvalUrl: string | null = null;
+        try {
+          const order = await getOrder(orderId);
+          approvalUrl = getApprovalLink(order);
+        } catch {
+          approvalUrl = null;
+        }
+        return res.status(409).json({
+          ok: false,
+          error: "payer_approval_required",
+          orderId,
+          approvalUrl,
+        });
+      }
+      throw error;
+    }
+
+    const authorizationId = authorized.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? authorized.id;
     const updated = await setDateStakeStatus(stake.id, "authorized", {
-      paypalOrderId: order.id,
+      paypalOrderId: orderId,
       paypalAuthorizationId: authorizationId,
       authorizedAt: new Date(),
       updatedAt: new Date()
@@ -114,7 +218,7 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
     res.json({
       ok: true,
       stake: updated,
-      orderId: order.id,
+      orderId,
       authorizationId
     });
   } catch (error: any) {

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { authorizeDateStake, cancelDateStake, initiateDateStake, type DateStake } from "../../api/dateStakes";
 import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
@@ -17,6 +17,8 @@ type ParsedHttpError = {
   code: string | null;
   reason: string | null;
   message: string | null;
+  approvalUrl: string | null;
+  orderId: string | null;
 };
 
 async function parseHttpError(error: unknown): Promise<ParsedHttpError | null> {
@@ -27,14 +29,23 @@ async function parseHttpError(error: unknown): Promise<ParsedHttpError | null> {
   let code: string | null = null;
   let reason: string | null = null;
   let message: string | null = null;
+  let approvalUrl: string | null = null;
+  let orderId: string | null = null;
 
   try {
     const payload = (await error.response.clone().json()) as
       | {
           error?: string | { code?: string; message?: string; details?: { reason?: string } };
           message?: string;
+          reason?: string;
         }
       | null;
+    if (typeof (payload as any)?.approvalUrl === "string") {
+      approvalUrl = (payload as any).approvalUrl;
+    }
+    if (typeof (payload as any)?.orderId === "string") {
+      orderId = (payload as any).orderId;
+    }
     if (typeof payload?.error === "string") {
       reason = payload.error.toLowerCase();
       code = payload.error.toUpperCase();
@@ -45,6 +56,9 @@ async function parseHttpError(error: unknown): Promise<ParsedHttpError | null> {
           ? payload.error.details.reason.toLowerCase()
           : null;
       message = typeof payload.error.message === "string" ? payload.error.message : null;
+    }
+    if (!reason && typeof payload?.reason === "string") {
+      reason = payload.reason.toLowerCase();
     }
     if (!message && typeof payload?.message === "string") {
       message = payload.message;
@@ -58,6 +72,8 @@ async function parseHttpError(error: unknown): Promise<ParsedHttpError | null> {
     code,
     reason,
     message,
+    approvalUrl,
+    orderId,
   };
 }
 
@@ -78,7 +94,10 @@ function blockedMessage(reason: StakeAccessBlockReason): { text: string; ctaHref
 }
 
 export function StakesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { session } = useSession();
+  const approvalKeyRef = useRef<string | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [matchId, setMatchId] = useState("");
@@ -193,12 +212,25 @@ export function StakesPage() {
       });
       const created = init.stake;
       setStake(created);
-      setStatusMessage("Stake created. Authorizing with PayPal...");
+      setStatusMessage("Stake created. Opening PayPal authorization...");
       const auth = await authorizeDateStake(created.id, initiatorId);
+      if (auth.approvalUrl) {
+        window.location.assign(auth.approvalUrl);
+        return;
+      }
       setStake(auth.stake);
       setStatusMessage("Authorization active. Holds will void when both show or cancel with grace.");
     } catch (err) {
       const parsed = await parseHttpError(err);
+      if (parsed?.status === 409 && parsed.reason?.includes("payer_approval_required")) {
+        if (parsed.approvalUrl) {
+          setStatusMessage("Redirecting to PayPal for approval...");
+          window.location.assign(parsed.approvalUrl);
+          return;
+        }
+        setError("PayPal approval is required before authorization can complete.");
+        return;
+      }
       if (parsed?.status === 403) {
         const reason = parsed.reason ?? parsed.code?.toLowerCase() ?? "";
         if (reason.includes("membership_required")) {
@@ -224,6 +256,58 @@ export function StakesPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (summaryLoading) {
+      return;
+    }
+    const params = new URLSearchParams(location.search);
+    const stakeId = params.get("stakeId");
+    const orderId = params.get("token");
+    const payerId = params.get("PayerID");
+    const cancelled = params.get("cancelled");
+
+    if (cancelled === "1") {
+      setStatusMessage("PayPal checkout was canceled.");
+      navigate("/stakes", { replace: true });
+      return;
+    }
+
+    if (!stakeId || !orderId || !payerId || !initiatorId) {
+      return;
+    }
+
+    const approvalKey = `${stakeId}:${orderId}:${payerId}`;
+    if (approvalKeyRef.current === approvalKey) {
+      return;
+    }
+    approvalKeyRef.current = approvalKey;
+
+    let active = true;
+    setLoading(true);
+    setError(null);
+    setStatusMessage("Finalizing PayPal authorization...");
+    void authorizeDateStake(stakeId, initiatorId, { orderId, payerId })
+      .then((response) => {
+        if (!active) return;
+        setStake(response.stake);
+        setStatusMessage("Authorization active. Holds will void when both show or cancel with grace.");
+      })
+      .catch(async (error) => {
+        if (!active) return;
+        const parsed = await parseHttpError(error);
+        setError(parsed?.message ?? "Unable to finalize PayPal authorization.");
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+        navigate("/stakes", { replace: true });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initiatorId, location.search, navigate, summaryLoading]);
 
   const cancelStake = async () => {
     if (!stake) return;
