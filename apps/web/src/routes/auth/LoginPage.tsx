@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { useAuthSession } from "../../hooks/useAuthSession";
+import { fetchIntakeStatus } from "../../api/intakeStatus";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -34,10 +35,46 @@ export function LoginPage() {
   const isEmailFlow = emailEnabled && (emailStatus === "sent" || sentFromQuery);
   const redirectTarget = isEmailFlow ? "/dashboard" : callbackUrl;
 
-  useEffect(() => {
-    if (session?.user) {
-      navigate(redirectTarget, { replace: true });
+  const resolveRedirectTarget = async (
+    target: string,
+    user: { id?: string; email?: string | null } | null | undefined,
+  ): Promise<string> => {
+    if (!user) {
+      return target;
     }
+    if (!target.startsWith("/intake")) {
+      return target;
+    }
+    try {
+      const intakeStatus = await fetchIntakeStatus({
+        userId: user.id ?? null,
+        email: user.email ?? null,
+      });
+      if (intakeStatus.isComplete) {
+        return "/dashboard";
+      }
+    } catch {
+      // Fall through to target on fetch errors.
+    }
+    return target;
+  };
+
+  useEffect(() => {
+    if (!session?.user) {
+      return;
+    }
+    let active = true;
+    const navigateToTarget = async () => {
+      const destination = await resolveRedirectTarget(redirectTarget, session.user ?? null);
+      if (!active) {
+        return;
+      }
+      navigate(destination, { replace: true });
+    };
+    void navigateToTarget();
+    return () => {
+      active = false;
+    };
   }, [navigate, redirectTarget, session]);
 
   useEffect(() => {
@@ -97,7 +134,11 @@ export function LoginPage() {
         return;
       }
       if (next?.user) {
-        navigate(redirectTarget, { replace: true });
+        const destination = await resolveRedirectTarget(redirectTarget, next.user);
+        if (cancelled) {
+          return;
+        }
+        navigate(destination, { replace: true });
         return;
       }
       if (attempts < maxAttempts) {

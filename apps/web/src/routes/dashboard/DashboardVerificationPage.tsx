@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchIdentityStatus, type IdentityStatusResponse } from "../../api/identity";
+import { fetchDashboardSummary } from "../../api/dashboard";
 import { useSession } from "../../hooks/useSession";
 
 function toLabel(value: string): string {
@@ -12,6 +13,7 @@ export function DashboardVerificationPage() {
   const { session } = useSession();
   const userId = session?.user?.id ?? null;
   const [status, setStatus] = useState<IdentityStatusResponse | null>(null);
+  const [dashboardPhoneVerified, setDashboardPhoneVerified] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,14 +25,28 @@ export function DashboardVerificationPage() {
     let active = true;
     setLoading(true);
     setError(null);
-    void fetchIdentityStatus(userId)
-      .then((payload) => {
-        if (!active) return;
-        setStatus(payload);
-      })
-      .catch((err) => {
-        console.error("verification status fetch failed", err);
-        if (active) {
+    void Promise.allSettled([fetchIdentityStatus(userId), fetchDashboardSummary()])
+      .then((results) => {
+        if (!active) {
+          return;
+        }
+        const [identityResult, dashboardResult] = results;
+
+        if (identityResult.status === "fulfilled") {
+          setStatus(identityResult.value);
+        } else {
+          console.error("verification status fetch failed", identityResult.reason);
+          setStatus(null);
+        }
+
+        if (dashboardResult.status === "fulfilled") {
+          setDashboardPhoneVerified(Boolean(dashboardResult.value.verification.phoneVerified));
+        } else {
+          console.error("dashboard summary fetch failed", dashboardResult.reason);
+          setDashboardPhoneVerified(null);
+        }
+
+        if (identityResult.status === "rejected" && dashboardResult.status === "rejected") {
           setError("We couldn’t load verification status.");
         }
       })
@@ -45,6 +61,8 @@ export function DashboardVerificationPage() {
     };
   }, [userId]);
 
+  const phoneVerified = dashboardPhoneVerified ?? status?.phoneVerified ?? false;
+
   return (
     <section className="space-y-4">
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -57,12 +75,12 @@ export function DashboardVerificationPage() {
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         {loading ? <p className="text-sm text-slate-600">Loading verification status…</p> : null}
         {!loading && error ? <p className="text-sm text-rose-600">{error}</p> : null}
-        {!loading && status ? (
+        {!loading && (status || dashboardPhoneVerified !== null) ? (
           <div className="space-y-2 text-sm text-slate-700">
-            <p>Phone: {status.phoneVerified ? "Verified" : "Not verified"}</p>
-            <p>Selfie: {toLabel(status.selfieStatus)}</p>
-            {status.ageGate?.enabled ? <p>Age gate: {status.ageGate.bucket ?? "pending"}</p> : null}
-            {status.idAgeCheck?.enabled ? <p>ID age check: {toLabel(status.idAgeCheck.status)}</p> : null}
+            <p>Phone: {phoneVerified ? "Verified" : "Not verified"}</p>
+            <p>Selfie: {toLabel(status?.selfieStatus ?? "none")}</p>
+            {status?.ageGate?.enabled ? <p>Age gate: {status.ageGate.bucket ?? "pending"}</p> : null}
+            {status?.idAgeCheck?.enabled ? <p>ID age check: {toLabel(status.idAgeCheck.status)}</p> : null}
           </div>
         ) : null}
 
