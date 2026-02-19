@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 
 import { prisma } from "../db/prisma";
+import { isGodModeRequest } from "../services/godMode";
 import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from "../services/launchRisk";
 import { AppError, asyncHandler } from "./errors";
 
@@ -14,6 +15,10 @@ export function requireStepUpVerification(): RequestHandler {
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+    if (await isGodModeRequest(req)) {
+      next();
+      return;
     }
 
     const membershipUser = (req as any).membershipUser as RiskUser | undefined;

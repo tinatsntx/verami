@@ -274,7 +274,7 @@ export function mountEmailRoutes(app: express.Express) {
     const redirectBase =
       resolveRedirectFromQuery(typeof redirect === "string" ? redirect : undefined) ?? resolveRedirectFallback();
     if (!token) {
-      return res.redirect(`${redirectBase}/intake/account?verified=0`);
+      return res.redirect(`${redirectBase}/dashboard?verified=0`);
     }
 
     try {
@@ -288,21 +288,25 @@ export function mountEmailRoutes(app: express.Express) {
         throw new Error("invalid-email");
       }
 
-      await prisma.user.update({
+      const updatedUser = await prisma.user.update({
         where: { email },
         data: {
           verified: true,
           verifiedAt: new Date(),
           verificationEmailSentAt: null,
         },
+        select: {
+          intakeComplete: true,
+        },
       });
 
+      const destinationPath = updatedUser.intakeComplete ? "/dashboard" : "/intake/account";
       const redirectParams = new URLSearchParams({ verified: "1", email });
-      return res.redirect(`${redirectBase}/intake/account?${redirectParams.toString()}`);
+      return res.redirect(`${redirectBase}${destinationPath}?${redirectParams.toString()}`);
     } catch (err) {
       const error = err as any;
       console.error("verify error", error?.message ?? error);
-      return res.redirect(`${redirectBase}/intake/account?verified=0`);
+      return res.redirect(`${redirectBase}/dashboard?verified=0`);
     }
   });
 }

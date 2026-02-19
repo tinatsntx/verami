@@ -3,7 +3,9 @@ import { z } from "zod";
 
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
+import { isGodModeRequest } from "../services/godMode";
 import { resolveMembershipTier } from "../services/membershipTier";
+import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
 
 export const dashboardRouter = Router();
 
@@ -28,6 +30,12 @@ const profilePhotoCreateSchema = z
 const profilePhotoDeleteParamSchema = z
   .object({
     index: z.coerce.number().int().min(0).max(99),
+  })
+  .strict();
+
+const godModeTierSchema = z
+  .object({
+    tier: z.enum(["FREE_CORE", "FOUNDING", "MEMBER"]),
   })
   .strict();
 
@@ -185,6 +193,39 @@ function formatTierLabel(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED"): "FREE
   return "FREE_CORE";
 }
 
+function buildGodModeTierPatch(tier: "FREE_CORE" | "FOUNDING" | "MEMBER") {
+  const farFuture = new Date();
+  farFuture.setFullYear(farFuture.getFullYear() + 10);
+  if (tier === "FREE_CORE") {
+    return {
+      planStatus: "inactive" as const,
+      membershipStatus: "INACTIVE" as const,
+      membershipSource: null,
+      membershipActiveUntil: null,
+      paypalSubscriptionId: null,
+      paypalPayerId: null,
+    };
+  }
+  if (tier === "FOUNDING") {
+    return {
+      planStatus: "active_paid" as const,
+      membershipStatus: "ACTIVE" as const,
+      membershipSource: "FOUNDING" as const,
+      membershipActiveUntil: farFuture,
+      paypalSubscriptionId: null,
+      paypalPayerId: null,
+    };
+  }
+  return {
+    planStatus: "active_paid" as const,
+    membershipStatus: "ACTIVE" as const,
+    membershipSource: "PAYPAL" as const,
+    membershipActiveUntil: farFuture,
+    paypalSubscriptionId: null,
+    paypalPayerId: null,
+  };
+}
+
 function buildSnapshotSummary(mapValue: JsonRecord) {
   const politicsRaw = asRecord(mapValue.politics);
   const ageMinRaw = mapValue.age_min;
@@ -323,6 +364,12 @@ dashboardRouter.get(
             maxDistanceKm: true,
           },
         },
+        phoneVerification: {
+          select: {
+            status: true,
+            verifiedAt: true,
+          },
+        },
       },
     });
 
@@ -340,6 +387,15 @@ dashboardRouter.get(
       asStringArray(valuesMap.interests).length > 0;
     const intakeStatus = user.intakeComplete ? "submitted" : hasIntakeSignals ? "in_progress" : "not_started";
     const selfieStatus = normalizeSelfieStatus(user.selfieStatus);
+    const phoneVerified = isPhoneVerified({
+      phoneVerified: user.phoneVerified,
+      phoneVerifiedAt: user.phoneVerifiedAt,
+      phoneVerification: user.phoneVerification,
+    });
+    const phoneVerifiedAt = resolvePhoneVerifiedAt({
+      phoneVerifiedAt: user.phoneVerifiedAt,
+      phoneVerification: user.phoneVerification,
+    });
     const tier = resolveMembershipTier({
       planStatus: user.planStatus,
       membershipActiveUntil: user.membershipActiveUntil,
@@ -360,7 +416,7 @@ dashboardRouter.get(
         typeof user.preferences?.ageMin === "number" ||
         typeof user.preferences?.ageMax === "number" ||
         Boolean(snapshotSummary.ageRange),
-      phoneVerified: Boolean(user.phoneVerified),
+      phoneVerified,
       selfieApproved: selfieStatus === "approved",
     });
 
@@ -535,8 +591,8 @@ dashboardRouter.get(
         photoLimit,
       },
       verification: {
-        phoneVerified: Boolean(user.phoneVerified),
-        phoneVerifiedAt: user.phoneVerifiedAt?.toISOString() ?? null,
+        phoneVerified,
+        phoneVerifiedAt: phoneVerifiedAt?.toISOString() ?? null,
         selfieStatus,
         selfieReviewReason: user.selfieReviewReason ?? null,
       },
@@ -566,6 +622,89 @@ dashboardRouter.get(
             tier: matchSlate.tier,
           }
         : null,
+    });
+  }),
+);
+
+dashboardRouter.get(
+  "/god-mode",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    const enabled = await isGodModeRequest(req);
+    if (!enabled) {
+      res.json({
+        ok: true,
+        enabled: false,
+        tier: null,
+      });
+      return;
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        planStatus: true,
+        membershipActiveUntil: true,
+        membershipSource: true,
+        paypalSubscriptionId: true,
+      },
+    });
+    if (!user) {
+      throw new AppError(404, "not_found");
+    }
+
+    const tier = resolveMembershipTier({
+      planStatus: user.planStatus,
+      membershipActiveUntil: user.membershipActiveUntil,
+      membershipSource: user.membershipSource,
+      paypalPlanId: user.paypalSubscriptionId ?? null,
+    });
+    res.json({
+      ok: true,
+      enabled: true,
+      tier: formatTierLabel(tier),
+    });
+  }),
+);
+
+dashboardRouter.post(
+  "/god-mode/tier",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!(await isGodModeRequest(req))) {
+      throw new AppError(403, "forbidden", "God mode is not enabled for this account.", {
+        reason: "god_mode_not_enabled",
+      });
+    }
+    const payload = godModeTierSchema.parse(req.body);
+    const now = new Date();
+    const tierPatch = buildGodModeTierPatch(payload.tier);
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...tierPatch,
+        intakeComplete: true,
+        phoneVerified: true,
+        phoneVerifiedAt: now,
+        selfieStatus: "approved",
+        selfieReviewReason: "manual_approved",
+        selfieLastCheckedAt: now,
+        launchMode: "IN_PILOT",
+        launchCheckedAt: now,
+      },
+    });
+
+    res.json({
+      ok: true,
+      enabled: true,
+      tier: payload.tier,
     });
   }),
 );

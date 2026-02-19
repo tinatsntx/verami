@@ -9,8 +9,13 @@ import { getRegionLaunchConfig } from "./services/launchConfig";
 import { startDomainEventPublisher } from "./services/domainEventPublisher";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
+import { seedGodModeUsers } from "./services/godMode";
 
 const app = createApp();
+
+void seedGodModeUsers().catch((error) => {
+  console.error("[god-mode] failed to seed test accounts", error);
+});
 
 app.use("/v1/verify", verify);
 app.use("/v1/photos", photos);

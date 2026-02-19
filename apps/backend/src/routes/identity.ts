@@ -15,6 +15,7 @@ import { isVpnLikely, normalizeRiskFlags, requiresStepUp, scoreLaunchRisk } from
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getIdAgeCheckState, idAgeCheckFallbackEnabled } from "../services/idAgeCheck";
 import { getIdAgeCheckProvider } from "../services/idAgeCheckProvider";
+import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
 import { deleteVerificationMedia, uploadIdAgeCheckMedia } from "../services/verificationMediaStorage";
 import {
   evaluateSelfieAgeGate,
@@ -808,6 +809,10 @@ router.get("/status", asyncHandler(async (req, res) => {
   let user: {
     phoneVerified: boolean | null;
     phoneVerifiedAt: Date | null;
+    phoneVerification?: {
+      status: string;
+      verifiedAt: Date | null;
+    } | null;
     selfieStatus?: string | null;
     selfieReviewReason?: string | null;
   } | null = null;
@@ -817,6 +822,12 @@ router.get("/status", asyncHandler(async (req, res) => {
       select: {
         phoneVerified: true,
         phoneVerifiedAt: true,
+        phoneVerification: {
+          select: {
+            status: true,
+            verifiedAt: true,
+          },
+        },
         selfieStatus: true,
         selfieReviewReason: true,
       },
@@ -829,6 +840,12 @@ router.get("/status", asyncHandler(async (req, res) => {
           select: {
             phoneVerified: true,
             phoneVerifiedAt: true,
+            phoneVerification: {
+              select: {
+                status: true,
+                verifiedAt: true,
+              },
+            },
             selfieStatus: true,
           },
         });
@@ -848,6 +865,12 @@ router.get("/status", asyncHandler(async (req, res) => {
         select: {
           phoneVerified: true,
           phoneVerifiedAt: true,
+          phoneVerification: {
+            select: {
+              status: true,
+              verifiedAt: true,
+            },
+          },
         },
       });
     } catch (error: unknown) {
@@ -886,10 +909,19 @@ router.get("/status", asyncHandler(async (req, res) => {
     userId,
     required: Boolean(ageGate.requiresIdAgeCheck),
   });
+  const phoneVerified = isPhoneVerified({
+    phoneVerified: user.phoneVerified,
+    phoneVerifiedAt: user.phoneVerifiedAt,
+    phoneVerification: user.phoneVerification ?? null,
+  });
+  const phoneVerifiedAt = resolvePhoneVerifiedAt({
+    phoneVerifiedAt: user.phoneVerifiedAt,
+    phoneVerification: user.phoneVerification ?? null,
+  });
   res.json({
     ok: true,
-    phoneVerified: user.phoneVerified ?? false,
-    phoneVerifiedAt: user.phoneVerifiedAt ?? null,
+    phoneVerified,
+    phoneVerifiedAt,
     selfieStatus,
     selfieReviewReason,
     ageGate,

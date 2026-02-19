@@ -126,6 +126,14 @@ type ConciergeThreadResponse = {
   };
 };
 
+export type GodModeTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
+
+export type GodModeStatus = {
+  ok: true;
+  enabled: boolean;
+  tier: GodModeTier | null;
+};
+
 type ConciergeMessageResponse = {
   ok: boolean;
   assistantText: string;
@@ -140,6 +148,14 @@ type ConciergeMessageResponse = {
 
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
   return getMemberJSON<DashboardSummary>("/v1/me/dashboard");
+}
+
+export async function fetchGodModeStatus(): Promise<GodModeStatus> {
+  return getMemberJSON<GodModeStatus>("/v1/me/god-mode");
+}
+
+export async function setGodModeTier(tier: GodModeTier): Promise<GodModeStatus> {
+  return postMemberJSON<GodModeStatus>("/v1/me/god-mode/tier", { tier });
 }
 
 export async function fetchDashboardProfile(): Promise<DashboardProfile> {

@@ -16,6 +16,7 @@ import {
 import { prisma } from "../db/prisma";
 import { verificationProvider, type StoredStatus } from "../verify";
 import { buildVerificationLevel } from "../services/verificationLevel";
+import { isPhoneVerified } from "../services/phoneVerificationState";
 import {
   startPhoneVerification,
   checkPhoneVerification,
@@ -128,11 +129,26 @@ router.get("/status", asyncHandler(async (req, res) => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { phoneVerified: true, selfieStatus: true },
+    select: {
+      phoneVerified: true,
+      phoneVerifiedAt: true,
+      selfieStatus: true,
+      phoneVerification: {
+        select: {
+          status: true,
+          verifiedAt: true,
+        },
+      },
+    },
   });
   if (!user) {
     throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
   }
+  const phoneVerified = isPhoneVerified({
+    phoneVerified: user.phoneVerified,
+    phoneVerifiedAt: user.phoneVerifiedAt,
+    phoneVerification: user.phoneVerification,
+  });
 
   const verificationStatus = await prisma.verificationStatus.findUnique({
     where: { userId },
@@ -140,7 +156,7 @@ router.get("/status", asyncHandler(async (req, res) => {
   });
 
   const summary = buildVerificationLevel({
-    phoneVerified: user.phoneVerified,
+    phoneVerified,
     selfieStatus: user.selfieStatus,
     documentStatus: verificationStatus?.status ?? null,
   });

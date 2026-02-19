@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "../db/prisma";
+import { isGodModeRequest } from "../services/godMode";
 import { isMembershipActive } from "../services/membershipService";
 import { AppError, asyncHandler } from "./errors";
 
@@ -20,6 +21,10 @@ export function requireMembership(): RequestHandler {
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+    if (await isGodModeRequest(req)) {
+      next();
+      return;
     }
 
     let user: MembershipLookup | null = null;

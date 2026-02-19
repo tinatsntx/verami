@@ -10,6 +10,7 @@ import { evaluateLaunchGate, type LaunchMode } from "../services/launchGate";
 import { getRequestIp } from "../services/requestIp";
 import { lookupIpGeo } from "../services/ipGeo";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { isGodModeRequest } from "../services/godMode";
 import { AppError, asyncHandler } from "./errors";
 
 type LaunchUser = {
@@ -191,6 +192,10 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     if (!userId) {
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
     }
+    if (await isGodModeRequest(req)) {
+      next();
+      return;
+    }
 
     const region = await getRegionLaunchConfig(regionKey);
     const pilotRegionName = region.name;
@@ -345,6 +350,10 @@ export const requireRcfaComplete = () => {
     if (!userId) {
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
     }
+    if (await isGodModeRequest(req)) {
+      next();
+      return;
+    }
 
     let rcfaStatus = "NOT_STARTED";
     try {
@@ -387,6 +396,10 @@ export const requireHighTrust = () => {
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+    if (await isGodModeRequest(req)) {
+      next();
+      return;
     }
 
     const user = await prisma.user.findUnique({

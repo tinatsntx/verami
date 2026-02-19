@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { asyncHandler, AppError } from "../middleware/errors";
 import { isMembershipActive } from "../services/membershipService";
+import { isPhoneVerified } from "../services/phoneVerificationState";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
 import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
 import {
@@ -141,11 +142,23 @@ const profileUpdateSchema = z
 
 function deriveState(user: {
   phoneVerified: boolean;
+  phoneVerifiedAt?: Date | null;
+  phoneVerification?: {
+    status?: string | null;
+    verifiedAt?: Date | null;
+  } | null;
   selfieStatus: string;
   planStatus: string;
   membershipActiveUntil: Date | null;
 }): SessionUser["state"] {
-  if (!user.phoneVerified || user.selfieStatus !== "approved") {
+  if (
+    !isPhoneVerified({
+      phoneVerified: user.phoneVerified,
+      phoneVerifiedAt: user.phoneVerifiedAt ?? null,
+      phoneVerification: user.phoneVerification ?? null,
+    }) ||
+    user.selfieStatus !== "approved"
+  ) {
     return "UNVERIFIED";
   }
   if (isMembershipActive(user)) {
@@ -185,6 +198,12 @@ router.get(
             phone: true,
             phoneVerifiedAt: true,
             phoneVerified: true,
+            phoneVerification: {
+              select: {
+                status: true,
+                verifiedAt: true,
+              },
+            },
             selfieStatus: true,
             planStatus: true,
             createdAt: true,
@@ -215,6 +234,8 @@ router.get(
       phoneVerifiedAt: user.phoneVerifiedAt ? user.phoneVerifiedAt.toISOString() : null,
       state: deriveState({
         phoneVerified: user.phoneVerified,
+        phoneVerifiedAt: user.phoneVerifiedAt ?? null,
+        phoneVerification: user.phoneVerification ?? null,
         selfieStatus: user.selfieStatus,
         planStatus: user.planStatus,
         membershipActiveUntil: user.membershipActiveUntil ?? null,
