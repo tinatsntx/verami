@@ -120,12 +120,12 @@ export function DashboardMessagesPage() {
   };
 
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-2xl bg-slate-200" />;
+    return <div className="h-48 animate-pulse rounded-3xl bg-slate-200" />;
   }
 
   return (
     <section className="space-y-4">
-      <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Messages</h1>
         <p className="text-sm text-slate-600">
           Concierge supports your messaging and planning. It drafts only—you approve before sending.
@@ -137,7 +137,7 @@ export function DashboardMessagesPage() {
           <button
             type="button"
             className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              activeTab === "concierge" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
+              activeTab === "concierge" ? "bg-[var(--verami-color-primary)] text-white" : "bg-slate-100 text-slate-700"
             }`}
             onClick={() => setActiveTab("concierge")}
           >
@@ -146,7 +146,7 @@ export function DashboardMessagesPage() {
           <button
             type="button"
             className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              activeTab === "matches" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
+              activeTab === "matches" ? "bg-[var(--verami-color-primary)] text-white" : "bg-slate-100 text-slate-700"
             }`}
             onClick={() => setActiveTab("matches")}
           >
@@ -156,7 +156,7 @@ export function DashboardMessagesPage() {
       </header>
 
       {activeTab === "concierge" ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <div className="max-h-[28rem] space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
             {conciergeLocked ? (
               <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
@@ -164,7 +164,7 @@ export function DashboardMessagesPage() {
                 <p>Match conversations still appear in the Matches tab.</p>
                 <Link
                   to="/dashboard/payments"
-                  className="inline-flex rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-900"
+                  className="inline-flex rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-900 hover:border-amber-400"
                 >
                   View membership lanes
                 </Link>
@@ -216,14 +216,14 @@ export function DashboardMessagesPage() {
               type="button"
               disabled={sending || conciergeLocked || !conciergeInput.trim().length}
               onClick={() => void sendConcierge(conciergeInput, conciergeMode)}
-              className="h-fit rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="h-fit rounded-md bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               Send
             </button>
           </div>
         </article>
       ) : (
-        <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="space-y-4 rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <div className="space-y-2">
             <h2 className="text-lg font-semibold text-slate-900">Match conversations</h2>
             {sortedMatchThreads.length ? (
@@ -269,7 +269,7 @@ export function DashboardMessagesPage() {
                   source: "dashboard_matches",
                 })
               }
-              className="mt-2 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               Draft with Concierge
             </button>

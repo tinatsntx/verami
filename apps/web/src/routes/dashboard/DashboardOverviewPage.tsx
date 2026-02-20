@@ -123,16 +123,16 @@ export function DashboardOverviewPage() {
   if (loading) {
     return (
       <section className="space-y-4">
-        <div className="h-20 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
+        <div className="h-20 animate-pulse rounded-3xl bg-slate-200" />
+        <div className="h-32 animate-pulse rounded-3xl bg-slate-200" />
+        <div className="h-32 animate-pulse rounded-3xl bg-slate-200" />
       </section>
     );
   }
 
   if (!summary) {
     return (
-      <section className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+      <section className="rounded-3xl border border-rose-200 bg-rose-50 p-5">
         <h1 className="text-xl font-semibold text-rose-900">Your Verami Hub</h1>
         <p className="mt-2 text-sm text-rose-700">{error ?? "We couldn’t load this page."}</p>
       </section>
@@ -145,15 +145,15 @@ export function DashboardOverviewPage() {
 
   return (
     <section className="space-y-4">
-      <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Account Home</p>
+      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
+        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--verami-color-primary)]">Account Home</p>
         <h1 className="text-2xl font-semibold text-slate-900">Your Verami Hub</h1>
         <p className="text-sm text-slate-600">
           Everything you need to date intentionally—profile, matches, messages, and help.
         </p>
       </header>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">Today&apos;s Focus</h2>
@@ -163,12 +163,12 @@ export function DashboardOverviewPage() {
         <div className="space-y-3">
           {focusItems.length ? (
             focusItems.map((item) => (
-              <div key={item.key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div key={item.key} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
                 <p className="text-sm font-semibold text-slate-900">{item.title}</p>
                 <p className="mt-1 text-xs text-slate-600">{item.detail}</p>
                 <Link
                   to={item.ctaPath}
-                  className="mt-2 inline-flex rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                  className="mt-2 inline-flex rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
                 >
                   {item.ctaLabel}
                 </Link>
@@ -181,7 +181,7 @@ export function DashboardOverviewPage() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">Profile readiness</h2>
@@ -189,12 +189,15 @@ export function DashboardOverviewPage() {
                 This grows as you answer higher-signal questions. You’re always in control.
               </p>
             </div>
-            <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+            <span className="rounded-full bg-[var(--verami-color-primary)] px-3 py-1 text-xs font-semibold text-white">
               {summary.profileReadinessPercent}%
             </span>
           </div>
           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className="h-2 rounded-full bg-slate-900" style={{ width: `${summary.profileReadinessPercent}%` }} />
+            <div
+              className="h-2 rounded-full bg-[var(--verami-color-primary)]"
+              style={{ width: `${summary.profileReadinessPercent}%` }}
+            />
           </div>
           <p className="mt-2 text-xs text-slate-500">{readinessLabel(summary.profileReadinessPercent)}</p>
           <div className="mt-3 space-y-1 text-sm text-slate-700">
@@ -209,26 +212,28 @@ export function DashboardOverviewPage() {
           <div className="mt-3 flex flex-wrap gap-2">
             <Link
               to="/dashboard/profile"
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
             >
               Edit profile
             </Link>
             <Link
               to="/intake/account"
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
             >
               Resume profile setup
             </Link>
           </div>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-lg font-semibold text-slate-900">Messages</h2>
           <div className="mt-2 flex gap-2">
             <button
               type="button"
               className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                activeMessageTab === "concierge" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
+                activeMessageTab === "concierge"
+                  ? "bg-[var(--verami-color-primary)] text-white"
+                  : "bg-slate-100 text-slate-700"
               }`}
               onClick={() => setActiveMessageTab("concierge")}
             >
@@ -237,7 +242,9 @@ export function DashboardOverviewPage() {
             <button
               type="button"
               className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                activeMessageTab === "matches" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
+                activeMessageTab === "matches"
+                  ? "bg-[var(--verami-color-primary)] text-white"
+                  : "bg-slate-100 text-slate-700"
               }`}
               onClick={() => setActiveMessageTab("matches")}
             >
@@ -251,7 +258,7 @@ export function DashboardOverviewPage() {
           </div>
           <Link
             to="/dashboard/messages"
-            className="mt-3 inline-flex rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="mt-3 inline-flex rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
             Message Concierge
           </Link>
@@ -259,7 +266,7 @@ export function DashboardOverviewPage() {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Matches</h2>
           <p className="mt-1 text-sm text-slate-600">Your batch is refreshed on your match cadence.</p>
           <p className="mt-3 text-sm text-slate-700">Open chats: {summary.messages.matches.length}</p>
@@ -269,13 +276,13 @@ export function DashboardOverviewPage() {
           ) : null}
           <Link
             to="/dashboard/matches"
-            className="mt-3 inline-flex rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="mt-3 inline-flex rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
             Review matches
           </Link>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Verification &amp; Safety</h2>
           <p className="mt-2 text-sm text-slate-700">
             Phone: {summary.verification.phoneVerified ? "Verified" : "Not verified"}
@@ -283,13 +290,13 @@ export function DashboardOverviewPage() {
           <p className="text-sm text-slate-700">Selfie: {summary.verification.selfieStatus}</p>
           <Link
             to="/dashboard/verification"
-            className="mt-3 inline-flex rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+            className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
             Manage verification
           </Link>
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Membership &amp; Date Stakes</h2>
           <p className="mt-2 text-sm text-slate-700">Tier: {summary.membership.tier.replace("_", " ")}</p>
           <p className="text-sm text-slate-700">Status: {summary.membership.status}</p>
@@ -298,7 +305,7 @@ export function DashboardOverviewPage() {
           </p>
           <Link
             to="/dashboard/payments"
-            className="mt-3 inline-flex rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400"
+            className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
             Review plans
           </Link>

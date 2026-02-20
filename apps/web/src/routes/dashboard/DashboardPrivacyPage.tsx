@@ -225,8 +225,11 @@ export function DashboardPrivacyPage() {
 
   return (
     <section className="space-y-4">
-      <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <Link to="/dashboard" className="text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700">
+      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
+        <Link
+          to="/dashboard"
+          className="text-xs font-semibold uppercase tracking-wide text-[var(--verami-color-primary)] hover:opacity-80"
+        >
           Back to dashboard
         </Link>
         <h1 className="mt-2 text-2xl font-semibold text-slate-900">Privacy</h1>
@@ -234,23 +237,25 @@ export function DashboardPrivacyPage() {
       </header>
 
       {loading ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm text-sm text-slate-600">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 text-sm text-slate-600 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           Loading privacy controls...
         </article>
       ) : null}
 
       {loadError ? (
-        <article className="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm text-sm text-rose-700">{loadError}</article>
+        <article className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+          {loadError}
+        </article>
       ) : null}
 
       {statusMessage ? (
-        <article className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm text-sm text-emerald-700">
+        <article className="rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-700 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           {statusMessage}
         </article>
       ) : null}
 
       {apiUnavailable ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-lg font-semibold text-slate-900">Privacy workflows are being finalized</h2>
           <p className="mt-2 text-sm text-slate-600">
             Data export and deletion endpoints are not active in this environment yet. Use the actions below and our team
@@ -259,7 +264,7 @@ export function DashboardPrivacyPage() {
           <div className="mt-3 flex flex-wrap gap-2">
             <a
               href="mailto:support@verami.app?subject=Data%20export%20request"
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
             >
               Request data export
             </a>
@@ -273,7 +278,7 @@ export function DashboardPrivacyPage() {
         </article>
       ) : (
         <>
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-slate-900">Data export</h2>
             <p className="mt-1 text-sm text-slate-600">
               Generate a downloadable ZIP of your account data. You may be asked for password or 2FA.
@@ -314,7 +319,7 @@ export function DashboardPrivacyPage() {
                   type="button"
                   onClick={() => void handleExportDownload()}
                   disabled={downloadBusy}
-                  className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
                 >
                   {downloadBusy ? "Preparing download..." : "Download ZIP"}
                 </button>
@@ -327,7 +332,7 @@ export function DashboardPrivacyPage() {
             {exportError ? <p className="mt-2 text-sm text-rose-600">{exportError}</p> : null}
           </article>
 
-          <article className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
+          <article className="rounded-3xl border border-rose-200 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-rose-700">Account deletion</h2>
             <p className="mt-1 text-sm text-slate-600">{deletionSummary(deletionState)}</p>
             {deletionState?.executableAt ? (
