@@ -2,6 +2,7 @@ import {
   deleteMemberJSON,
   getJSON,
   getMemberJSON,
+  HttpError,
   MEMBER_API,
   patchMemberJSON,
   postJSON,
@@ -206,6 +207,13 @@ function normalizeProfilePhotoResponse(response: DashboardProfilePhotosResponse)
   };
 }
 
+function shouldFallbackToPrimaryApi(error: unknown): boolean {
+  if (!(error instanceof HttpError)) {
+    return false;
+  }
+  return error.response.status === 404 || error.response.status === 405 || error.response.status === 501;
+}
+
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
   return getMemberJSON<DashboardSummary>("/v1/me/dashboard");
 }
@@ -266,7 +274,15 @@ export async function removeDashboardProfilePhoto(index: number) {
 
 export async function fetchConciergeThread(limit?: number) {
   const query = typeof limit === "number" ? `?limit=${encodeURIComponent(String(limit))}` : "";
-  return getJSON<ConciergeThreadResponse>(`/v1/concierge/thread${query}`);
+  const path = `/v1/concierge/thread${query}`;
+  try {
+    return await getMemberJSON<ConciergeThreadResponse>(path);
+  } catch (error) {
+    if (!shouldFallbackToPrimaryApi(error)) {
+      throw error;
+    }
+    return getJSON<ConciergeThreadResponse>(path);
+  }
 }
 
 export async function sendConciergeMessage(payload: {
@@ -274,5 +290,13 @@ export async function sendConciergeMessage(payload: {
   mode?: "coach" | "comms" | "planner" | "profile";
   context?: Record<string, unknown>;
 }) {
-  return postJSON<ConciergeMessageResponse>("/v1/concierge/message", payload);
+  const path = "/v1/concierge/message";
+  try {
+    return await postMemberJSON<ConciergeMessageResponse>(path, payload);
+  } catch (error) {
+    if (!shouldFallbackToPrimaryApi(error)) {
+      throw error;
+    }
+    return postJSON<ConciergeMessageResponse>(path, payload);
+  }
 }

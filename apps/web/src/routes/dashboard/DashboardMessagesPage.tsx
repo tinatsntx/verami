@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { HttpError } from "../../api/http";
+import { readErrorEnvelope } from "../../api/errorEnvelope";
 
 import { fetchConciergeThread, fetchDashboardSummary, sendConciergeMessage, type DashboardSummary } from "../../api/dashboard";
 
@@ -13,6 +14,29 @@ type ThreadMessage = {
 
 function isMembershipError(error: unknown): boolean {
   return error instanceof HttpError && error.response.status === 403;
+}
+
+async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
+  if (isMembershipError(error)) {
+    const envelope = await readErrorEnvelope(error);
+    const reason =
+      typeof envelope?.details?.reason === "string"
+        ? envelope.details.reason.toLowerCase()
+        : "";
+    if (reason.includes("rcfa")) {
+      return "Complete RCFA in intake before using Concierge.";
+    }
+    if (reason.includes("step_up_verification_required") || reason.includes("additional_verification_required")) {
+      return "Complete verification before using Concierge.";
+    }
+    return envelope?.message ?? "Concierge unlocks after membership is active.";
+  }
+
+  const envelope = await readErrorEnvelope(error);
+  if (envelope?.message?.trim().length) {
+    return envelope.message.trim();
+  }
+  return "We couldn’t send your message.";
 }
 
 export function DashboardMessagesPage() {
@@ -109,11 +133,7 @@ export function DashboardMessagesPage() {
       setDraftSuggestions(response.suggestions ?? []);
     } catch (err) {
       setThreadMessages((current) => current.filter((message) => message.id !== localUserMessage.id));
-      if (isMembershipError(err)) {
-        setError("Concierge unlocks after membership is active.");
-      } else {
-        setError("We couldn’t send your message.");
-      }
+      setError(await resolveConciergeErrorMessage(err));
     } finally {
       setSending(false);
     }
@@ -150,7 +170,7 @@ export function DashboardMessagesPage() {
             }`}
             onClick={() => setActiveTab("matches")}
           >
-            Matches ({summary?.counts.unreadMessages ?? 0})
+            Matches ({summary?.messages.matches.length ?? 0})
           </button>
         </div>
       </header>

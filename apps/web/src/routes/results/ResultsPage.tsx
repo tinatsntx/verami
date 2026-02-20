@@ -11,6 +11,7 @@ import { MatchExplainCard } from "../../components/MatchExplainCard";
 import { Toast } from "../../components/Toast";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import { useOptionalSession } from "../../hooks/useSession";
 import { isMembershipGateRequired } from "../../lib/postIntakeFlow";
 import { hasCompletedRcfa } from "../../lib/rcfaGate";
 import { useStoredEmail } from "../concierge/hooks/useStoredEmail";
@@ -116,9 +117,13 @@ function describeUnlockWindow(nextDropAt: string): string {
 
 export function ResultsPage() {
   const navigate = useNavigate();
+  const sessionState = useOptionalSession();
+  const session = sessionState?.session ?? null;
   const wizard = useOptionalIntakeWizard();
+  const sessionEmail = typeof session?.user.email === "string" ? session.user.email.trim() : "";
   const wizardEmail = wizard?.draft.account.email?.trim();
-  const email = (useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined) ?? "").trim();
+  const storedEmail = useStoredEmail(wizardEmail && wizardEmail.length ? wizardEmail : undefined);
+  const email = (storedEmail ?? sessionEmail).trim();
 
   const [items, setItems] = useState<MatchCardProps["item"][]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -394,7 +399,7 @@ export function ResultsPage() {
     return (
       <section className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
         <h1 className="text-2xl font-semibold text-slate-900">Your matches</h1>
-        <p className="text-sm text-slate-600">Add an email in the intake wizard to see recommended matches.</p>
+        <p className="text-sm text-slate-600">We need your account email before we can load match drops.</p>
       </section>
     );
   }
