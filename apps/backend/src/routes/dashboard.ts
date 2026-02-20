@@ -71,6 +71,12 @@ const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
 };
 
 type TierLabel = "FREE_CORE" | "FOUNDING" | "MEMBER";
+type DemoSeedMatch = {
+  matchId: string;
+  partnerId: string;
+  partnerName: string;
+  messageCount: number;
+};
 
 const DEFAULT_PROFILE_PHOTO_LIMITS: Record<TierLabel, number> = {
   FREE_CORE: 3,
@@ -257,6 +263,221 @@ function deriveDisplayName(profileName: string | null | undefined, email: string
     }
   }
   return "Member";
+}
+
+function demoEmailFor(userId: string, slot: number): string {
+  const suffix = userId.replace(/-/g, "").slice(0, 12);
+  return `demo.match.${slot}.${suffix}@verami.test`;
+}
+
+function demoProfile(slot: number): {
+  displayName: string;
+  bio: string;
+  values: string[];
+  interests: string[];
+} {
+  if (slot === 1) {
+    return {
+      displayName: "Ari",
+      bio: "I like clear communication, playful energy, and intentional dating.",
+      values: ["Playfulness", "Reliability", "Growth"],
+      interests: ["Live music", "Cooking", "Weekend trips"],
+    };
+  }
+  if (slot === 2) {
+    return {
+      displayName: "Jordan",
+      bio: "Looking for a steady relationship with kindness, curiosity, and follow-through.",
+      values: ["Kindness", "Consistency", "Adventure"],
+      interests: ["Coffee walks", "Museums", "Fitness"],
+    };
+  }
+  return {
+    displayName: "Taylor",
+    bio: "Big on respect, shared effort, and building something real.",
+    values: ["Respect", "Honesty", "Humor"],
+    interests: ["Brunch", "Hiking", "Comedy shows"],
+  };
+}
+
+function estimateAdultBirthdate(offsetYears: number): Date {
+  const now = new Date();
+  const year = now.getUTCFullYear() - (28 + offsetYears);
+  return new Date(Date.UTC(year, 0, 1));
+}
+
+async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> {
+  const now = new Date();
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      profile: {
+        select: {
+          displayName: true,
+          birthdate: true,
+          bio: true,
+          photos: true,
+        },
+      },
+    },
+  });
+  if (!actor || !actor.profile) {
+    throw new AppError(404, "profile_not_found", "Complete your profile before seeding demo matches.");
+  }
+
+  const seededMatches: DemoSeedMatch[] = [];
+  for (const slot of [1, 2, 3] as const) {
+    const seed = demoProfile(slot);
+    const email = demoEmailFor(userId, slot);
+
+    const demoUser = await prisma.user.upsert({
+      where: { email },
+      create: {
+        email,
+        verified: true,
+        verifiedAt: now,
+        intakeComplete: true,
+        phoneVerified: true,
+        phoneVerifiedAt: now,
+        selfieStatus: "approved",
+        selfieUploadedAt: now,
+        launchMode: "IN_PILOT",
+        launchCheckedAt: now,
+        planStatus: "inactive",
+      },
+      update: {
+        verified: true,
+        verifiedAt: now,
+        intakeComplete: true,
+        phoneVerified: true,
+        phoneVerifiedAt: now,
+        selfieStatus: "approved",
+        selfieUploadedAt: now,
+        launchMode: "IN_PILOT",
+        launchCheckedAt: now,
+      },
+      select: { id: true },
+    });
+
+    await prisma.profile.upsert({
+      where: { userId: demoUser.id },
+      create: {
+        userId: demoUser.id,
+        displayName: seed.displayName,
+        birthdate: estimateAdultBirthdate(slot),
+        bio: seed.bio,
+        photos: [] as any,
+        consentMatchmaking: true,
+        consentVerification: true,
+      },
+      update: {
+        displayName: seed.displayName,
+        birthdate: estimateAdultBirthdate(slot),
+        bio: seed.bio,
+        consentMatchmaking: true,
+        consentVerification: true,
+      },
+    });
+
+    await prisma.valuesMap.upsert({
+      where: { userId: demoUser.id },
+      create: {
+        userId: demoUser.id,
+        map: {
+          city: "Dallas",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: seed.values,
+          interests: seed.interests,
+          dealbreakers: { must_not: [] },
+          politics_consent: false,
+        } as any,
+      },
+      update: {
+        map: {
+          city: "Dallas",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: seed.values,
+          interests: seed.interests,
+          dealbreakers: { must_not: [] },
+          politics_consent: false,
+        } as any,
+      },
+    });
+
+    let match = await prisma.match.findFirst({
+      where: {
+        OR: [
+          { a: userId, b: demoUser.id },
+          { a: demoUser.id, b: userId },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!match) {
+      match = await prisma.match.create({
+        data: {
+          a: userId,
+          b: demoUser.id,
+          status: "chat_open",
+          aChatConfirmedAt: now,
+          bChatConfirmedAt: now,
+          chatOpenedAt: now,
+          closesAt: new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000),
+        },
+        select: { id: true },
+      });
+    } else {
+      await prisma.match.update({
+        where: { id: match.id },
+        data: {
+          status: "chat_open",
+          aChatConfirmedAt: now,
+          bChatConfirmedAt: now,
+          chatOpenedAt: now,
+          closesAt: new Date(now.getTime() + 10 * 24 * 60 * 60 * 1000),
+        },
+      });
+    }
+
+    const existingCount = await prisma.matchMessage.count({
+      where: { matchId: match.id },
+    });
+    if (existingCount === 0) {
+      const firstCreatedAt = new Date(now.getTime() - (slot * 6 + 4) * 60 * 1000);
+      const secondCreatedAt = new Date(now.getTime() - (slot * 6 + 2) * 60 * 1000);
+      await prisma.matchMessage.create({
+        data: {
+          matchId: match.id,
+          senderId: demoUser.id,
+          body: slot === 1 ? "Hey! Would love to chat and see if we click." : "Hi, your profile stood out to me.",
+          createdAt: firstCreatedAt,
+        },
+      });
+      await prisma.matchMessage.create({
+        data: {
+          matchId: match.id,
+          senderId: userId,
+          body: "Great to meet you here. I’m open to planning something this week.",
+          createdAt: secondCreatedAt,
+        },
+      });
+    }
+
+    const messageCount = await prisma.matchMessage.count({ where: { matchId: match.id } });
+    seededMatches.push({
+      matchId: match.id,
+      partnerId: demoUser.id,
+      partnerName: seed.displayName,
+      messageCount,
+    });
+  }
+
+  return seededMatches;
 }
 
 function computeProfileReadiness(params: {
@@ -815,6 +1036,29 @@ dashboardRouter.post(
       ok: true,
       enabled: true,
       tier: payload.tier,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  "/god-mode/seed-demo-matches",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!(await isGodModeRequest(req))) {
+      throw new AppError(403, "forbidden", "God mode is not enabled for this account.", {
+        reason: "god_mode_not_enabled",
+      });
+    }
+
+    const matches = await seedDemoMatchesForUser(userId);
+    res.json({
+      ok: true,
+      seeded: true,
+      matchCount: matches.length,
+      matches,
     });
   }),
 );

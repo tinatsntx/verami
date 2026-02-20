@@ -143,6 +143,18 @@ export type GodModeStatus = {
   tier: GodModeTier | null;
 };
 
+export type GodModeSeedDemoMatchesResponse = {
+  ok: true;
+  seeded: true;
+  matchCount: number;
+  matches: Array<{
+    matchId: string;
+    partnerId: string;
+    partnerName: string;
+    messageCount: number;
+  }>;
+};
+
 type ConciergeMessageResponse = {
   ok: boolean;
   assistantText: string;
@@ -204,6 +216,10 @@ export async function fetchGodModeStatus(): Promise<GodModeStatus> {
 
 export async function setGodModeTier(tier: GodModeTier): Promise<GodModeStatus> {
   return postMemberJSON<GodModeStatus>("/v1/me/god-mode/tier", { tier });
+}
+
+export async function seedGodModeDemoMatches(): Promise<GodModeSeedDemoMatchesResponse> {
+  return postMemberJSON<GodModeSeedDemoMatchesResponse>("/v1/me/god-mode/seed-demo-matches", {});
 }
 
 export async function fetchDashboardProfile(): Promise<DashboardProfile> {
