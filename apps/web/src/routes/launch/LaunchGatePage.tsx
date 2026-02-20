@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { geoCheck, type LaunchGeoInput } from "../../api/launch";
+import { fetchIntakeStatus } from "../../api/intakeStatus";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
@@ -88,6 +89,8 @@ export function LaunchGatePage() {
   const location = useLocation();
   const { session } = useAuthSession();
   const { session: apiSession } = useSession();
+  const sessionUserId = session?.user?.id ?? null;
+  const sessionUserEmail = session?.user?.email ?? null;
   const [view, setView] = useState<GateView>("loading");
   const [zipInput, setZipInput] = useState("");
   const [zipError, setZipError] = useState<string | null>(null);
@@ -100,6 +103,14 @@ export function LaunchGatePage() {
       return fromQuery;
     }
     return "/intake/account";
+  }, [location.search]);
+  const loginCallbackUrl = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const fromQuery = params.get("callbackUrl");
+    if (fromQuery && fromQuery.startsWith("/")) {
+      return fromQuery;
+    }
+    return "/dashboard";
   }, [location.search]);
 
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
@@ -131,7 +142,7 @@ export function LaunchGatePage() {
         mode: decision.mode,
         allowed: decision.allowed && decision.mode === "IN_PILOT",
         checkedAt: Date.now(),
-        userId: session?.user?.id ?? null,
+        userId: sessionUserId,
         reasonCodes: decision.reasonCodes,
         riskFlags: decision.riskFlags,
       });
@@ -144,19 +155,44 @@ export function LaunchGatePage() {
     } catch {
       setView("error");
     }
-  }, [session?.user?.id, apiSession?.intake?.payload]);
+  }, [sessionUserId, apiSession?.intake?.payload]);
+
+  const resolveContinueTarget = useCallback(async (target: string) => {
+    if (!sessionUserId) {
+      return target;
+    }
+    if (!target.startsWith("/intake")) {
+      return target;
+    }
+    try {
+      const intakeStatus = await fetchIntakeStatus({
+        userId: sessionUserId,
+        email: sessionUserEmail,
+      });
+      if (intakeStatus.isComplete) {
+        return "/dashboard";
+      }
+      if (intakeStatus.nextStepPath.startsWith("/intake")) {
+        return intakeStatus.nextStepPath;
+      }
+    } catch {
+      // Fall through to the passed target.
+    }
+    return target;
+  }, [sessionUserEmail, sessionUserId]);
 
   useEffect(() => {
     void runCheck({ requestPreciseLocation: true });
   }, [runCheck]);
 
-  const handleContinue = useCallback(() => {
-    if (session?.user?.id) {
-      navigate(callbackUrl, { replace: true });
+  const handleContinue = useCallback(async () => {
+    if (sessionUserId) {
+      const destination = await resolveContinueTarget(callbackUrl);
+      navigate(destination, { replace: true });
       return;
     }
-    navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`, { replace: true });
-  }, [callbackUrl, navigate, session?.user?.id]);
+    navigate(`/login?callbackUrl=${encodeURIComponent(loginCallbackUrl)}`, { replace: true });
+  }, [callbackUrl, loginCallbackUrl, navigate, resolveContinueTarget, sessionUserId]);
 
   const handleZipCheck = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -181,6 +217,17 @@ export function LaunchGatePage() {
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 rounded-3xl bg-white p-8 shadow-xl sm:p-12">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Verami</span>
+          <button
+            type="button"
+            className="text-sm font-semibold text-brand-700 underline underline-offset-2"
+            onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(loginCallbackUrl)}`)}
+          >
+            Already have an account? Log in
+          </button>
+        </div>
+
         {view === "loading" && (
           <>
             <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.launchGate.loading.title}</h1>
