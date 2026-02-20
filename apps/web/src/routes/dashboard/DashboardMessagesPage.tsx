@@ -1,10 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+
 import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { fetchMatchChatMessages, sendMatchChatMessage, type MatchChatMessage } from "../../api/matches";
-
-import { fetchConciergeThread, fetchDashboardSummary, sendConciergeMessage, type DashboardSummary } from "../../api/dashboard";
+import {
+  fetchConciergeThread,
+  fetchDashboardMatchProfile,
+  fetchDashboardSummary,
+  sendConciergeMessage,
+  type DashboardMatchProfile,
+  type DashboardSummary,
+} from "../../api/dashboard";
+import { ConvoStarters } from "../../components/ConvoStarters";
+import { DraftWithVerami } from "../../components/DraftWithVerami";
+import { WhyThisMatch } from "../../components/WhyThisMatch";
+import {
+  buildConvoStarters,
+  buildWhyThisMatchBullets,
+  type DraftRequest,
+} from "../../lib/suggestions";
 
 type ThreadMessage = {
   id: string;
@@ -54,6 +69,7 @@ async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
 }
 
 export function DashboardMessagesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [activeTab, setActiveTab] = useState<"concierge" | "matches">("concierge");
   const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>([]);
@@ -65,19 +81,20 @@ export function DashboardMessagesPage() {
   const [selectedMatchInput, setSelectedMatchInput] = useState("");
   const [conciergeInput, setConciergeInput] = useState("");
   const [conciergeMode, setConciergeMode] = useState<"coach" | "comms" | "planner">("coach");
-  const [draftInput, setDraftInput] = useState("");
-  const [draftSuggestions, setDraftSuggestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [conciergeLocked, setConciergeLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [matchError, setMatchError] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [matchProfileCache, setMatchProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
     setConciergeLocked(false);
+
     void Promise.allSettled([fetchDashboardSummary(), fetchConciergeThread(80)])
       .then(([summaryResult, threadResult]) => {
         if (!active) return;
@@ -113,6 +130,21 @@ export function DashboardMessagesPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const requestedTab = searchParams.get("tab");
+    if (requestedTab === "matches") {
+      setActiveTab("matches");
+      return;
+    }
+    if (requestedTab === "concierge") {
+      setActiveTab("concierge");
+      return;
+    }
+    if (searchParams.get("matchId") || searchParams.get("prefill")) {
+      setActiveTab("matches");
+    }
+  }, [searchParams]);
+
   const sortedMatchThreads = useMemo(() => {
     if (!summary) return [];
     return [...summary.messages.matches].sort((left, right) => {
@@ -129,13 +161,32 @@ export function DashboardMessagesPage() {
       setSelectedMatchCanChat(false);
       return;
     }
+
+    const requestedMatchId = searchParams.get("matchId");
+    if (requestedMatchId && sortedMatchThreads.some((thread) => thread.matchId === requestedMatchId)) {
+      setSelectedMatchId(requestedMatchId);
+      return;
+    }
+
     setSelectedMatchId((current) => {
       if (current && sortedMatchThreads.some((thread) => thread.matchId === current)) {
         return current;
       }
       return sortedMatchThreads[0].matchId;
     });
-  }, [sortedMatchThreads]);
+  }, [searchParams, sortedMatchThreads]);
+
+  useEffect(() => {
+    const prefill = searchParams.get("prefill");
+    if (!prefill) {
+      return;
+    }
+    setSelectedMatchInput(prefill);
+    setActiveTab("matches");
+    const next = new URLSearchParams(searchParams);
+    next.delete("prefill");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const selectedMatchThread = useMemo(() => {
     if (!selectedMatchId) {
@@ -143,6 +194,13 @@ export function DashboardMessagesPage() {
     }
     return sortedMatchThreads.find((thread) => thread.matchId === selectedMatchId) ?? null;
   }, [sortedMatchThreads, selectedMatchId]);
+
+  const selectedMatchProfile = useMemo(() => {
+    if (!selectedMatchId) {
+      return null;
+    }
+    return matchProfileCache[selectedMatchId] ?? null;
+  }, [matchProfileCache, selectedMatchId]);
 
   useEffect(() => {
     const viewerEmail = summary?.user.email?.trim() ?? "";
@@ -177,6 +235,29 @@ export function DashboardMessagesPage() {
     };
   }, [selectedMatchId, summary?.user.email]);
 
+  useEffect(() => {
+    if (!selectedMatchId || matchProfileCache[selectedMatchId]) {
+      return;
+    }
+
+    let active = true;
+    setProfileError(null);
+    void fetchDashboardMatchProfile(selectedMatchId)
+      .then((payload) => {
+        if (!active) return;
+        setMatchProfileCache((current) => ({ ...current, [selectedMatchId]: payload }));
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error("dashboard messages profile load failed", err);
+        setProfileError("We couldn’t load this match profile detail right now.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [matchProfileCache, selectedMatchId]);
+
   const sendConcierge = async (text: string, mode: "coach" | "comms" | "planner", context?: Record<string, unknown>) => {
     const trimmed = text.trim();
     if (!trimmed.length) return;
@@ -206,7 +287,6 @@ export function DashboardMessagesPage() {
         localUserMessage,
         response.threadMessage,
       ]);
-      setDraftSuggestions(response.suggestions ?? []);
     } catch (err) {
       setThreadMessages((current) => current.filter((message) => message.id !== localUserMessage.id));
       setError(await resolveConciergeErrorMessage(err));
@@ -273,6 +353,71 @@ export function DashboardMessagesPage() {
     }
   };
 
+  const convoStarters = useMemo(() => {
+    if (!selectedMatchThread) {
+      return [];
+    }
+    return buildConvoStarters({
+      matchName: selectedMatchThread.partnerName,
+      interests: selectedMatchProfile?.snapshotSummary.interests,
+      values: selectedMatchProfile?.snapshotSummary.values,
+      lastMessage:
+        selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
+        selectedMatchThread.lastMessage?.text ??
+        null,
+    });
+  }, [selectedMatchMessages, selectedMatchProfile?.snapshotSummary.interests, selectedMatchProfile?.snapshotSummary.values, selectedMatchThread]);
+
+  const whyThisMatchBullets = useMemo(
+    () => buildWhyThisMatchBullets(summary?.profile.snapshotSummary, selectedMatchProfile?.snapshotSummary),
+    [selectedMatchProfile?.snapshotSummary, summary?.profile.snapshotSummary],
+  );
+
+  const generateDraftsWithVerami = async (request: DraftRequest): Promise<string[]> => {
+    if (conciergeLocked) {
+      return [];
+    }
+
+    try {
+      const response = await sendConciergeMessage({
+        mode: "comms",
+        text: request.userIntent?.trim().length
+          ? request.userIntent
+          : `Create three message drafts for goal=${request.goal}, tone=${request.tone}, length=${request.length}.`,
+        context: {
+          source: "dashboard_messages_draft",
+          draftOnly: true,
+          controls: {
+            goal: request.goal,
+            tone: request.tone,
+            length: request.length,
+            includeQuestion: request.includeQuestion,
+          },
+          match: {
+            id: selectedMatchThread?.matchId ?? null,
+            name: selectedMatchThread?.partnerName ?? request.matchName,
+            interest: request.interest ?? null,
+            lastMessage: request.lastMessage ?? null,
+          },
+        },
+      });
+
+      const suggestionDrafts = (response.suggestions ?? []).map((value) => value.trim()).filter(Boolean);
+      if (suggestionDrafts.length) {
+        return suggestionDrafts.slice(0, 3);
+      }
+
+      return response.assistantText
+        .split(/\n+/)
+        .map((line) => line.replace(/^\d+[).:-]?\s*/, "").trim())
+        .filter((line) => line.length > 0)
+        .slice(0, 3);
+    } catch (err) {
+      setMatchError(await resolveConciergeErrorMessage(err));
+      return [];
+    }
+  };
+
   if (loading) {
     return <div className="h-48 animate-pulse rounded-3xl bg-slate-200" />;
   }
@@ -281,12 +426,10 @@ export function DashboardMessagesPage() {
     <section className="space-y-4">
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Messages</h1>
-        <p className="text-sm text-slate-600">
-          Concierge supports your messaging and planning. It drafts only—you approve before sending.
+        <p className="text-sm text-slate-700">
+          Your concierge helps you start, follow up, and plan dates — drafts only. You choose what to send.
         </p>
-        <p className="mt-1 text-xs text-slate-500">
-          I can draft messages, but I won’t send anything without your approval.
-        </p>
+        <p className="mt-1 text-xs text-slate-500">I can draft messages, but I won’t send anything without your approval.</p>
         <div className="mt-3 flex gap-2">
           <button
             type="button"
@@ -383,50 +526,42 @@ export function DashboardMessagesPage() {
             {sortedMatchThreads.length ? (
               <div className="space-y-2">
                 {sortedMatchThreads.map((thread) => (
-                  <div
+                  <button
                     key={thread.matchId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMatchId(thread.matchId);
+                      setMatchError(null);
+                      setProfileError(null);
+                      const next = new URLSearchParams(searchParams);
+                      next.set("matchId", thread.matchId);
+                      setSearchParams(next, { replace: true });
+                    }}
                     className={[
-                      "rounded-lg border p-3 transition",
+                      "w-full rounded-lg border p-3 text-left transition",
                       selectedMatchId === thread.matchId
                         ? "border-[var(--verami-color-primary)] bg-indigo-50/60 shadow-sm"
                         : "border-slate-200 bg-slate-50 hover:border-slate-300",
                     ].join(" ")}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedMatchId(thread.matchId);
-                        setMatchError(null);
-                      }}
-                      className="w-full text-left"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
-                          <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                            {thread.status === "chat_open" ? "Matched" : "Pending"}
-                          </span>
-                          {thread.unread ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                              Unread
-                            </span>
-                          ) : null}
-                        </div>
-                        <span className="text-xs text-slate-500">
-                          {thread.lastMessage?.createdAt ? formatMessageTime(thread.lastMessage.createdAt) : ""}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
+                        <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                          {thread.status === "chat_open" ? "Matched" : "Pending"}
                         </span>
+                        {thread.unread ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            Reply needed
+                          </span>
+                        ) : null}
                       </div>
-                      <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
-                    </button>
-                    <div className="mt-2 flex justify-end">
-                      <Link
-                        to={`/dashboard/matches?matchId=${encodeURIComponent(thread.matchId)}`}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
-                      >
-                        View profile
-                      </Link>
+                      <span className="text-xs text-slate-500">
+                        {thread.lastMessage?.createdAt ? formatMessageTime(thread.lastMessage.createdAt) : ""}
+                      </span>
                     </div>
-                  </div>
+                    <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -437,7 +572,7 @@ export function DashboardMessagesPage() {
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-slate-900">
                 {selectedMatchThread ? `Conversation with ${selectedMatchThread.partnerName}` : "Conversation"}
               </p>
@@ -450,13 +585,53 @@ export function DashboardMessagesPage() {
                 </Link>
               ) : null}
             </div>
+
+            {selectedMatchThread && selectedMatchProfile ? (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{selectedMatchProfile.displayName}</p>
+                    <p className="text-xs text-slate-600">
+                      {selectedMatchProfile.age ?? "Age hidden"}
+                      {selectedMatchProfile.city ? ` • ${selectedMatchProfile.city}` : ""}
+                      {selectedMatchProfile.state ? `, ${selectedMatchProfile.state}` : ""}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Intent: {selectedMatchProfile.snapshotSummary.relationshipIntent ?? "Not shared"}
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Interests:{" "}
+                      {selectedMatchProfile.snapshotSummary.interests.length
+                        ? selectedMatchProfile.snapshotSummary.interests.slice(0, 2).join(", ")
+                        : "Not shared"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {selectedMatchProfile.verification?.phoneVerified ? (
+                      <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700">
+                        Phone verified
+                      </span>
+                    ) : null}
+                    {selectedMatchProfile.verification?.selfieVerified ? (
+                      <span className="rounded-full bg-indigo-100 px-2 py-1 text-[11px] font-semibold text-indigo-700">
+                        Selfie verified
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <WhyThisMatch bullets={whyThisMatchBullets} className="mt-3" />
+              </div>
+            ) : null}
+
+            {profileError ? <p className="mt-2 text-sm text-rose-600">{profileError}</p> : null}
+
             {!selectedMatchThread ? (
               <p className="mt-1 text-sm text-slate-600">Select a match above to open the conversation.</p>
             ) : selectedMatchLoading ? (
-              <p className="mt-1 text-sm text-slate-600">Loading conversation…</p>
+              <p className="mt-2 text-sm text-slate-600">Loading conversation…</p>
             ) : (
               <>
-                <div className="mt-2 max-h-64 space-y-2 overflow-y-auto rounded-md border border-slate-200 bg-white p-3">
+                <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-md border border-slate-200 bg-white p-3">
                   {selectedMatchMessages.length ? (
                     selectedMatchMessages.map((message) => (
                       <div
@@ -474,7 +649,23 @@ export function DashboardMessagesPage() {
                     <p className="text-sm text-slate-500">No messages yet. Send the first hello.</p>
                   )}
                 </div>
-                <div className="mt-2 flex gap-2">
+
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                  <ConvoStarters starters={convoStarters} onSelect={(value) => setSelectedMatchInput(value)} />
+                  <DraftWithVerami
+                    matchName={selectedMatchThread.partnerName}
+                    interest={selectedMatchProfile?.snapshotSummary.interests[0] ?? null}
+                    lastMessage={
+                      selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
+                      selectedMatchThread.lastMessage?.text ??
+                      null
+                    }
+                    onInsert={(value) => setSelectedMatchInput(value)}
+                    onGenerateFromConcierge={generateDraftsWithVerami}
+                  />
+                </div>
+
+                <div className="mt-3 flex gap-2">
                   <input
                     type="text"
                     value={selectedMatchInput}
@@ -506,46 +697,6 @@ export function DashboardMessagesPage() {
                 {matchError ? <p className="mt-2 text-sm text-rose-600">{matchError}</p> : null}
               </>
             )}
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-sm font-semibold text-slate-900">Draft with Concierge</p>
-            <p className="text-xs text-slate-600">
-              Tell concierge what you want to say. It returns options you can choose from.
-            </p>
-            <textarea
-              value={draftInput}
-              onChange={(event) => setDraftInput(event.target.value)}
-              rows={3}
-              className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-              placeholder="Example: I want a warm but direct follow-up for this week."
-            />
-            <button
-              type="button"
-              disabled={sending || !draftInput.trim().length}
-              onClick={() =>
-                void sendConcierge(draftInput, "comms", {
-                  source: "dashboard_matches",
-                })
-              }
-              className="mt-2 rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Draft with Concierge
-            </button>
-            {draftSuggestions.length ? (
-              <div className="mt-3 space-y-2">
-                {draftSuggestions.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setDraftInput(option)}
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-left text-sm text-slate-700 hover:border-slate-400"
-                  >
-                    Use this: {option}
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </div>
         </article>
       )}

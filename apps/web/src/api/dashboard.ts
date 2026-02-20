@@ -120,6 +120,10 @@ export type DashboardMatchProfile = {
   state: string | null;
   bio: string | null;
   photos: string[];
+  verification?: {
+    phoneVerified?: boolean;
+    selfieVerified?: boolean;
+  } | null;
   snapshotSummary: DashboardSummary["profile"]["snapshotSummary"];
 };
 

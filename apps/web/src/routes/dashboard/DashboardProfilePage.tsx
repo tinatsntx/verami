@@ -3,14 +3,19 @@ import { Link } from "react-router-dom";
 
 import {
   fetchDashboardProfile,
+  fetchDashboardSummary,
   patchDashboardProfile,
   removeDashboardProfilePhoto,
   sendConciergeMessage,
   uploadDashboardProfilePhoto,
   type DashboardProfile,
+  type DashboardSummary,
 } from "../../api/dashboard";
 import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
+import { ConversationPrompts } from "../../components/ConversationPrompts";
+import { ProfileStrengthCard } from "../../components/ProfileStrengthCard";
+import { buildProfileFieldVariants, type ProfileFieldVariant } from "../../lib/suggestions";
 
 type FormState = {
   displayName: string;
@@ -38,12 +43,12 @@ function buildFormState(profile: DashboardProfile): FormState {
 
 function getDefaultPrompt(target: ConciergeTarget): string {
   if (target === "headline") {
-    return "Draft three short profile headlines that sound genuine and intentional.";
+    return "Draft three profile headline options in warm, playful, and direct tones.";
   }
   if (target === "lookingFor") {
-    return "Draft three concise 'looking for' lines for my profile.";
+    return "Draft three concise looking-for options in warm, playful, and direct tones.";
   }
-  return "Draft three profile bio options that feel warm, clear, and specific.";
+  return "Draft three short bios in warm, playful, and direct tones.";
 }
 
 function getTargetLabel(target: ConciergeTarget): string {
@@ -60,8 +65,33 @@ function isMembershipLockedError(error: unknown): boolean {
   return error instanceof HttpError && error.response.status === 403;
 }
 
+function normalizeConciergeVariants(
+  target: ConciergeTarget,
+  profile: DashboardProfile,
+  suggestions: string[],
+): ProfileFieldVariant[] {
+  const fallback = buildProfileFieldVariants({
+    target,
+    context: {
+      headline: profile.headline,
+      lookingFor: profile.lookingFor,
+      bio: profile.bio,
+      interests: profile.snapshotSummary.interests,
+      values: profile.snapshotSummary.values,
+      dealbreakers: profile.snapshotSummary.dealbreakers,
+    },
+  });
+  const tones: Array<ProfileFieldVariant["tone"]> = ["warm", "playful", "direct"];
+
+  return tones.map((tone, index) => ({
+    tone,
+    text: suggestions[index]?.trim().length ? suggestions[index].trim() : fallback[index].text,
+  }));
+}
+
 export function DashboardProfilePage() {
   const [profile, setProfile] = useState<DashboardProfile | null>(null);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -72,26 +102,33 @@ export function DashboardProfilePage() {
   const [photoNotice, setPhotoNotice] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [conciergeError, setConciergeError] = useState<string | null>(null);
-  const [conciergeReply, setConciergeReply] = useState<string | null>(null);
-  const [conciergeSuggestions, setConciergeSuggestions] = useState<string[]>([]);
   const [conciergeTarget, setConciergeTarget] = useState<ConciergeTarget>("headline");
   const [conciergePrompt, setConciergePrompt] = useState("");
+  const [conciergeVariants, setConciergeVariants] = useState<ProfileFieldVariant[]>([]);
+  const [promptCount, setPromptCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    void fetchDashboardProfile()
-      .then((payload) => {
+
+    void Promise.allSettled([fetchDashboardProfile(), fetchDashboardSummary()])
+      .then(([profileResult, summaryResult]) => {
         if (!active) return;
-        setProfile(payload);
-        setForm(buildFormState(payload));
-      })
-      .catch((err) => {
-        console.error("dashboard profile fetch failed", err);
-        if (active) {
+        if (profileResult.status === "fulfilled") {
+          setProfile(profileResult.value);
+          setForm(buildFormState(profileResult.value));
+        } else {
+          console.error("dashboard profile fetch failed", profileResult.reason);
           setError("We couldn’t load your profile.");
+        }
+
+        if (summaryResult.status === "fulfilled") {
+          setSummary(summaryResult.value);
+        } else {
+          console.error("dashboard summary fetch failed", summaryResult.reason);
+          setSummary(null);
         }
       })
       .finally(() => {
@@ -109,6 +146,15 @@ export function DashboardProfilePage() {
   const interestsText = useMemo(
     () => (snapshot?.interests.length ? snapshot.interests.join(", ") : "Not set"),
     [snapshot],
+  );
+
+  const promptStorageKey = useMemo(() => {
+    const identity = summary?.user.id ?? profile?.email ?? "anonymous";
+    return `verami:dashboard:prompts:${identity}`;
+  }, [profile?.email, summary?.user.id]);
+
+  const verificationComplete = Boolean(
+    summary?.verification.phoneVerified && summary?.verification.selfieStatus === "approved",
   );
 
   const photoHelperText = useMemo(() => {
@@ -146,9 +192,8 @@ export function DashboardProfilePage() {
     const text = conciergePrompt.trim() || getDefaultPrompt(target);
     setConciergeSaving(true);
     setConciergeError(null);
-    setConciergeReply(null);
-    setConciergeSuggestions([]);
     setConciergeTarget(target);
+    setConciergeVariants([]);
     try {
       const response = await sendConciergeMessage({
         mode: "profile",
@@ -156,6 +201,7 @@ export function DashboardProfilePage() {
         context: {
           source: "dashboard_profile_builder",
           targetField: target,
+          tones: ["warm", "playful", "direct"],
           quickEdit: {
             displayName: form.displayName,
             pronouns: form.pronouns,
@@ -166,10 +212,14 @@ export function DashboardProfilePage() {
             bio: form.bio,
           },
           snapshot: profile.snapshotSummary,
+          draftOnly: true,
         },
       });
-      setConciergeReply(response.assistantText);
-      setConciergeSuggestions(response.suggestions ?? []);
+      const suggestions = (response.suggestions ?? [])
+        .map((value) => value.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      setConciergeVariants(normalizeConciergeVariants(target, profile, suggestions));
       setConciergePrompt("");
     } catch (err) {
       if (isMembershipLockedError(err)) {
@@ -177,12 +227,13 @@ export function DashboardProfilePage() {
       } else {
         setConciergeError("We couldn’t generate profile drafts right now.");
       }
+      setConciergeVariants(normalizeConciergeVariants(target, profile, []));
     } finally {
       setConciergeSaving(false);
     }
   };
 
-  const handleUseSuggestion = (value: string) => {
+  const handleUseVariant = (value: string) => {
     updateField(conciergeTarget, value);
     setSaveNotice(`Draft inserted into ${getTargetLabel(conciergeTarget)}. Save quick edits when ready.`);
   };
@@ -303,10 +354,31 @@ export function DashboardProfilePage() {
         </div>
       </article>
 
+      <ProfileStrengthCard
+        photoCount={profile.photos.length}
+        promptCount={promptCount}
+        headlineSet={Boolean(form.headline.trim().length)}
+        lookingForSet={Boolean(form.lookingFor.trim().length)}
+        verificationComplete={verificationComplete}
+      />
+
+      <ConversationPrompts
+        storageKey={promptStorageKey}
+        context={{
+          headline: form.headline,
+          lookingFor: form.lookingFor,
+          bio: form.bio,
+          interests: profile.snapshotSummary.interests,
+          values: profile.snapshotSummary.values,
+          dealbreakers: profile.snapshotSummary.dealbreakers,
+        }}
+        onAnsweredCountChange={setPromptCount}
+      />
+
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">Profile Concierge</h2>
         <p className="text-sm text-slate-700">
-          Ask AI Concierge to draft profile copy, then insert it into your quick edit fields.
+          Generate three voice variants (Warm, Playful, Direct), then choose the one that fits you.
         </p>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <button
@@ -350,23 +422,21 @@ export function DashboardProfilePage() {
             {conciergeSaving ? "Generating…" : "Generate"}
           </button>
         </div>
-        {conciergeReply ? <p className="mt-3 text-sm text-slate-700">{conciergeReply}</p> : null}
-        {conciergeSuggestions.length ? (
-          <div className="mt-3 space-y-2">
-            {conciergeSuggestions.map((suggestion) => (
-              <div
-                key={suggestion}
-                className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-slate-200 px-3 py-2"
-              >
-                <p className="max-w-[85%] text-sm text-slate-700">{suggestion}</p>
+
+        {conciergeVariants.length ? (
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {conciergeVariants.map((variant) => (
+              <article key={`${variant.tone}-${variant.text}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{variant.tone}</p>
+                <p className="mt-1 text-sm text-slate-700">{variant.text}</p>
                 <button
                   type="button"
-                  onClick={() => handleUseSuggestion(suggestion)}
-                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                  onClick={() => handleUseVariant(variant.text)}
+                  className="mt-2 rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
                 >
                   Use this
                 </button>
-              </div>
+              </article>
             ))}
           </div>
         ) : null}
