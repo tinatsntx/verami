@@ -1,3 +1,5 @@
+import { promises as fs } from "fs";
+import path from "path";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -172,6 +174,10 @@ describeDb("dashboard hub routes", () => {
     await prisma.valuesMap.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
     await prisma.profile.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
     await prisma.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
+    await fs.rm(path.resolve(process.cwd(), "uploads", "profile-photos", userId), {
+      recursive: true,
+      force: true,
+    });
   });
 
   it("returns dashboard summary payload", async () => {
@@ -298,6 +304,10 @@ describeDb("dashboard hub routes", () => {
   });
 
   it("returns browser-renderable profile photo URLs for stored keys", async () => {
+    const fixturePath = path.resolve(process.cwd(), "uploads", "profile-photos", userId, "fixture.jpg");
+    await fs.mkdir(path.dirname(fixturePath), { recursive: true });
+    await fs.writeFile(fixturePath, Buffer.from("fixture-bytes"));
+
     await prisma.profile.update({
       where: { userId },
       data: {

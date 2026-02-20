@@ -1,7 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { getOptionalEnv } from "../shared/env.js";
@@ -42,8 +42,35 @@ function resolveS3Bucket(): string | null {
   return getOptionalEnv("SELFIE_S3_BUCKET") ?? resolveS3BucketFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ?? null;
 }
 
+function resolveS3RegionFromUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const hostParts = url.hostname.toLowerCase().split(".");
+    const firstLabel = hostParts[0] ?? "";
+    const dashedS3Match = firstLabel.match(/^s3[.-](.+)$/);
+    if (dashedS3Match?.[1]) {
+      return dashedS3Match[1];
+    }
+    const s3Index = hostParts.indexOf("s3");
+    if (s3Index >= 0 && hostParts.length > s3Index + 1) {
+      const candidate = hostParts[s3Index + 1];
+      if (candidate && candidate !== "amazonaws" && candidate !== "dualstack") {
+        return candidate;
+      }
+    }
+    if (hostParts[0] === "s3" && hostParts.length > 1 && hostParts[1] !== "amazonaws") {
+      return hostParts[1];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function resolveS3Region(): string {
   return (
+    resolveS3RegionFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ??
     getOptionalEnv("SELFIE_S3_REGION") ??
     getOptionalEnv("SELFIE_BUCKET_REGION") ??
     process.env.AWS_REGION ??
@@ -73,6 +100,33 @@ function getS3Client(): S3Client {
   return s3Client;
 }
 
+async function localProfilePhotoExists(key: string): Promise<boolean> {
+  try {
+    await fs.access(toLocalPath(key));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function s3ProfilePhotoExists(key: string): Promise<boolean> {
+  const bucket = resolveS3Bucket();
+  if (!bucket) {
+    return false;
+  }
+  try {
+    await getS3Client().send(
+      new HeadObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resolveStorageProvider(): "s3" | "local" {
   if (configuredStorageProvider !== "s3") {
     return "local";
@@ -89,13 +143,6 @@ function deriveExtension(mimeType?: string | null): string {
   if (mimeType === "image/png") return ".png";
   if (mimeType === "image/webp") return ".webp";
   return ".jpg";
-}
-
-function mimeFromPath(filePath: string): string {
-  const ext = path.extname(filePath).toLowerCase();
-  if (ext === ".png") return "image/png";
-  if (ext === ".webp") return "image/webp";
-  return "image/jpeg";
 }
 
 function assertSafeProfilePhotoKey(key: string): string {
@@ -123,16 +170,6 @@ function toLocalPublicPath(key: string): string {
     .map((segment) => encodeURIComponent(segment))
     .join("/");
   return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relativePath}`;
-}
-
-async function readLocalProfilePhotoDataUrl(key: string): Promise<string | null> {
-  try {
-    const fullPath = toLocalPath(key);
-    const bytes = await fs.readFile(fullPath);
-    return `data:${mimeFromPath(fullPath)};base64,${bytes.toString("base64")}`;
-  } catch {
-    return null;
-  }
 }
 
 async function ensureDir() {
@@ -181,17 +218,21 @@ export async function uploadProfilePhoto(userId: string, file: Express.Multer.Fi
       );
       return key;
     } catch (error: any) {
-      console.error("[profile-photo] s3 upload failed, falling back to local storage", error?.message || error);
+      console.error("[profile-photo] s3 upload failed", error?.message || error);
+      if (process.env.NODE_ENV === "production") {
+        throw error;
+      }
+      console.warn("[profile-photo] falling back to local storage outside production");
     }
   }
 
   return uploadProfilePhotoLocal(key, file);
 }
 
-export async function resolveProfilePhotoDisplayUrl(value: string): Promise<string> {
+export async function resolveProfilePhotoDisplayUrl(value: string): Promise<string | null> {
   const trimmed = value.trim();
   if (!trimmed.length) {
-    return trimmed;
+    return null;
   }
   if (/^https?:\/\//i.test(trimmed)) {
     return trimmed;
@@ -201,17 +242,18 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
   if (!key) {
     return trimmed;
   }
-
-  // Always prefer a local file if present. This keeps images renderable when
-  // S3 upload fell back to local storage for the same key.
-  const localDataUrl = await readLocalProfilePhotoDataUrl(key);
-  if (localDataUrl) {
-    return localDataUrl;
+  const hasLocalCopy = await localProfilePhotoExists(key);
+  if (hasLocalCopy) {
+    return toLocalPublicPath(key);
   }
 
   if (resolveStorageProvider() === "s3") {
     const bucket = resolveS3Bucket();
     if (bucket) {
+      const exists = await s3ProfilePhotoExists(key);
+      if (!exists) {
+        return null;
+      }
       try {
         const signed = await getSignedUrl(
           getS3Client(),
@@ -223,11 +265,10 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
         );
         return signed;
       } catch (error: any) {
-        console.error("[profile-photo] failed to resolve signed URL, trying local fallback", error?.message || error);
-        const region = resolveS3Region();
-        return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+        console.error("[profile-photo] failed to resolve signed URL", error?.message || error);
+        return null;
       }
     }
   }
-  return toLocalPublicPath(key);
+  return null;
 }

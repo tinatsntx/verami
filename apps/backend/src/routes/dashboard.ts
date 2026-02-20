@@ -239,9 +239,12 @@ async function resolvePhotoUrlsForResponse(values: string[], requestOrigin: stri
     values.map(async (value) => {
       try {
         const displayUrl = await resolveProfilePhotoDisplayUrl(value);
+        if (!displayUrl || !displayUrl.trim().length) {
+          return null;
+        }
         return ensureRenderablePhotoUrl(displayUrl, requestOrigin);
       } catch {
-        return ensureRenderablePhotoUrl(value, requestOrigin);
+        return null;
       }
     }),
   );
@@ -249,13 +252,43 @@ async function resolvePhotoUrlsForResponse(values: string[], requestOrigin: stri
   const seen = new Set<string>();
   const deduped: string[] = [];
   for (const entry of resolved) {
-    if (!entry.trim().length || seen.has(entry)) {
+    if (!entry || !entry.trim().length || seen.has(entry)) {
       continue;
     }
     seen.add(entry);
     deduped.push(entry);
   }
   return deduped;
+}
+
+async function filterStoredPhotoKeysByResolvable(values: string[]): Promise<string[]> {
+  if (!values.length) {
+    return [];
+  }
+  const resolved = await Promise.all(
+    values.map(async (value) => {
+      try {
+        const displayUrl = await resolveProfilePhotoDisplayUrl(value);
+        if (!displayUrl || !displayUrl.trim().length) {
+          return null;
+        }
+        return value;
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  const seen = new Set<string>();
+  const filtered: string[] = [];
+  for (const entry of resolved) {
+    if (!entry || !entry.trim().length || seen.has(entry)) {
+      continue;
+    }
+    seen.add(entry);
+    filtered.push(entry);
+  }
+  return filtered;
 }
 
 function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
@@ -940,7 +973,7 @@ dashboardRouter.get(
       profile: {
         snapshotSummary,
         photos: profilePhotos,
-        photoCount: profilePhotoValues.length,
+        photoCount: profilePhotos.length,
         photoLimit,
       },
       verification: {
@@ -1388,9 +1421,18 @@ dashboardRouter.get(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const photoValues = asProfilePhotos(user.profile.photos).slice(0, photoLimit);
-    const photos = await resolvePhotoUrlsForResponse(photoValues, resolveRequestOrigin(req));
+    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const filteredStoredPhotos = await filterStoredPhotoKeysByResolvable(storedPhotos);
+    if (filteredStoredPhotos.length !== storedPhotos.length) {
+      await prisma.profile.update({
+        where: { userId },
+        data: { photos: filteredStoredPhotos as any },
+      });
+    }
+    const photoValues = filteredStoredPhotos.slice(0, photoLimit);
+    const photos = await resolvePhotoUrlsForResponse(photoValues, requestOrigin);
 
     res.json({
       ok: true,
@@ -1451,11 +1493,19 @@ dashboardRouter.post(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const photos = asProfilePhotos(user.profile.photos);
+    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
+    if (photos.length !== storedPhotos.length) {
+      await prisma.profile.update({
+        where: { userId },
+        data: { photos: photos as any },
+      });
+    }
 
     if (photos.includes(normalizedUrl)) {
-      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos, resolveRequestOrigin(req));
+      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos, requestOrigin);
       return res.json({
         ok: true,
         photos: resolvedPhotos,
@@ -1484,7 +1534,7 @@ dashboardRouter.post(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
 
     res.json({
       ok: true,
@@ -1547,8 +1597,16 @@ dashboardRouter.post(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const photos = asProfilePhotos(user.profile.photos);
+    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
+    if (photos.length !== storedPhotos.length) {
+      await prisma.profile.update({
+        where: { userId },
+        data: { photos: photos as any },
+      });
+    }
 
     if (photos.length >= photoLimit) {
       throw new AppError(
@@ -1579,7 +1637,7 @@ dashboardRouter.post(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
 
     res.json({
       ok: true,
@@ -1633,8 +1691,16 @@ dashboardRouter.delete(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
-    const photos = asProfilePhotos(user.profile.photos);
+    const storedPhotos = asProfilePhotos(user.profile.photos);
+    const photos = await filterStoredPhotoKeysByResolvable(storedPhotos);
+    if (photos.length !== storedPhotos.length) {
+      await prisma.profile.update({
+        where: { userId },
+        data: { photos: photos as any },
+      });
+    }
 
     if (index >= photos.length) {
       throw new AppError(404, "photo_not_found", "Photo not found.", { reason: "photo_not_found" });
@@ -1645,7 +1711,7 @@ dashboardRouter.delete(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, requestOrigin);
 
     res.json({
       ok: true,
