@@ -7,6 +7,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getOptionalEnv } from "../shared/env.js";
 
 export const PROFILE_PHOTO_KEY_PREFIX = "profile-photos/";
+export const PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX = "/uploads/profile-photos";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads", "profile-photos");
 const configuredStorageProvider =
@@ -90,13 +91,6 @@ function deriveExtension(mimeType?: string | null): string {
   return ".jpg";
 }
 
-function mimeFromPath(filePath: string): string {
-  const ext = path.extname(filePath).toLowerCase();
-  if (ext === ".png") return "image/png";
-  if (ext === ".webp") return "image/webp";
-  return "image/jpeg";
-}
-
 function assertSafeProfilePhotoKey(key: string): string {
   if (!key.startsWith(PROFILE_PHOTO_KEY_PREFIX) || key.includes("..")) {
     throw new Error("invalid_profile_photo_key");
@@ -112,6 +106,16 @@ function toLocalPath(key: string): string {
     throw new Error("invalid_profile_photo_key");
   }
   return fullPath;
+}
+
+function toLocalPublicPath(key: string): string {
+  const safe = assertSafeProfilePhotoKey(key);
+  const relativePath = safe
+    .replace(PROFILE_PHOTO_KEY_PREFIX, "")
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relativePath}`;
 }
 
 async function ensureDir() {
@@ -196,19 +200,10 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
         return signed;
       } catch (error: any) {
         console.error("[profile-photo] failed to resolve signed URL, trying local fallback", error?.message || error);
-        try {
-          const fullPath = toLocalPath(key);
-          const bytes = await fs.readFile(fullPath);
-          return `data:${mimeFromPath(fullPath)};base64,${bytes.toString("base64")}`;
-        } catch {
-          const region = resolveS3Region();
-          return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
-        }
+        const region = resolveS3Region();
+        return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
       }
     }
   }
-
-  const fullPath = toLocalPath(key);
-  const bytes = await fs.readFile(fullPath);
-  return `data:${mimeFromPath(fullPath)};base64,${bytes.toString("base64")}`;
+  return toLocalPublicPath(key);
 }

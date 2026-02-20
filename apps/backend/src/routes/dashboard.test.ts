@@ -233,4 +233,23 @@ describeDb("dashboard hub routes", () => {
       },
     });
   });
+
+  it("returns browser-renderable profile photo URLs for stored keys", async () => {
+    await prisma.profile.update({
+      where: { userId },
+      data: {
+        photos: [`profile-photos/${userId}/fixture.jpg`] as any,
+      },
+    });
+
+    const response = await request(app)
+      .get("/v1/me/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const firstPhoto = response.body?.profile?.photos?.[0] as string | undefined;
+    expect(typeof firstPhoto).toBe("string");
+    expect(firstPhoto).toContain("/uploads/profile-photos/");
+    expect(firstPhoto?.startsWith("profile-photos/")).toBe(false);
+  });
 });

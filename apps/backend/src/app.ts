@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import csurf from "csurf";
 import cors from "cors";
+import path from "path";
 
 import { stripeEnabled } from "./config/payments.js";
 import { buildCorsOptions } from "./config/cors.js";
@@ -55,6 +56,13 @@ export function createApp(): Express {
   const corsOpts = buildCorsOptions();
 
   app.set("trust proxy", 1);
+  app.use(
+    "/uploads/profile-photos",
+    express.static(path.resolve(process.cwd(), "uploads", "profile-photos"), {
+      fallthrough: true,
+      maxAge: "1h",
+    }),
+  );
   app.use((_req, res, next) => {
     res.setHeader("Vary", "Origin");
     next();

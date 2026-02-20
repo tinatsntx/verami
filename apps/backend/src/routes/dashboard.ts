@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import multer from "multer";
 import { z } from "zod";
 
@@ -8,6 +8,8 @@ import { isGodModeRequest } from "../services/godMode";
 import { resolveMembershipTier } from "../services/membershipTier";
 import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
 import {
+  PROFILE_PHOTO_KEY_PREFIX,
+  PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX,
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
@@ -173,16 +175,61 @@ function asProfilePhotos(value: unknown): string[] {
   return photos;
 }
 
-async function resolvePhotoUrlsForResponse(values: string[]): Promise<string[]> {
+function resolveRequestOrigin(req: Request): string | null {
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.get("host")?.trim();
+  if (!host) {
+    return null;
+  }
+  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const protocol = forwardedProto || req.protocol || "https";
+  return `${protocol}://${host}`;
+}
+
+function normalizePhotoPath(key: string): string {
+  const relative = key
+    .replace(PROFILE_PHOTO_KEY_PREFIX, "")
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relative}`;
+}
+
+function ensureRenderablePhotoUrl(value: string, requestOrigin: string | null): string {
+  const trimmed = value.trim();
+  if (!trimmed.length) {
+    return trimmed;
+  }
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("//")) {
+    return `https:${trimmed}`;
+  }
+
+  let pathValue = trimmed.startsWith("/") ? trimmed : null;
+  const key = normalizeProfilePhotoStorageKey(trimmed);
+  if (key) {
+    pathValue = normalizePhotoPath(key);
+  }
+
+  if (pathValue?.startsWith("/") && requestOrigin) {
+    return `${requestOrigin}${pathValue}`;
+  }
+  return pathValue ?? trimmed;
+}
+
+async function resolvePhotoUrlsForResponse(values: string[], requestOrigin: string | null): Promise<string[]> {
   if (!values.length) {
     return [];
   }
   const resolved = await Promise.all(
     values.map(async (value) => {
       try {
-        return await resolveProfilePhotoDisplayUrl(value);
+        const displayUrl = await resolveProfilePhotoDisplayUrl(value);
+        return ensureRenderablePhotoUrl(displayUrl, requestOrigin);
       } catch {
-        return value;
+        return ensureRenderablePhotoUrl(value, requestOrigin);
       }
     }),
   );
@@ -366,6 +413,7 @@ function isMissingMatchSlateTableError(error: unknown): boolean {
 }
 
 async function buildProfileResponse(params: {
+  requestOrigin: string | null;
   email: string | null;
   profile: {
     displayName: string;
@@ -377,7 +425,7 @@ async function buildProfileResponse(params: {
 }) {
   const mapValue = params.valuesMap;
   const storedPhotos = asProfilePhotos(params.profile.photos);
-  const photos = await resolvePhotoUrlsForResponse(storedPhotos);
+  const photos = await resolvePhotoUrlsForResponse(storedPhotos, params.requestOrigin);
   const photoLimit = getProfilePhotoLimit(params.tierLabel);
   return {
     displayName: params.profile.displayName,
@@ -463,9 +511,10 @@ dashboardRouter.get(
       paypalPlanId: user.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
     const photoLimit = getProfilePhotoLimit(tierLabel);
     const profilePhotoValues = asProfilePhotos(user.profile?.photos);
-    const profilePhotos = await resolvePhotoUrlsForResponse(profilePhotoValues);
+    const profilePhotos = await resolvePhotoUrlsForResponse(profilePhotoValues, requestOrigin);
 
     const profileReadinessPercent = computeProfileReadiness({
       displayName: user.profile?.displayName ?? null,
@@ -814,9 +863,11 @@ dashboardRouter.get(
     const tierLabel = formatTierLabel(tier);
 
     const mapValue = asRecord(user.valuesMap?.map);
+    const requestOrigin = resolveRequestOrigin(req);
     res.json({
       ok: true,
       profile: await buildProfileResponse({
+        requestOrigin,
         email: user.email,
         profile: user.profile,
         valuesMap: mapValue,
@@ -936,10 +987,12 @@ dashboardRouter.patch(
       paypalPlanId: updated.paypalSubscriptionId ?? null,
     });
     const tierLabel = formatTierLabel(tier);
+    const requestOrigin = resolveRequestOrigin(req);
 
     res.json({
       ok: true,
       profile: await buildProfileResponse({
+        requestOrigin,
         email: updated.email,
         profile: updated.profile,
         valuesMap: asRecord(updated.valuesMap?.map),
@@ -985,7 +1038,7 @@ dashboardRouter.get(
     const tierLabel = formatTierLabel(tier);
     const photoLimit = getProfilePhotoLimit(tierLabel);
     const photoValues = asProfilePhotos(user.profile.photos).slice(0, photoLimit);
-    const photos = await resolvePhotoUrlsForResponse(photoValues);
+    const photos = await resolvePhotoUrlsForResponse(photoValues, resolveRequestOrigin(req));
 
     res.json({
       ok: true,
@@ -1050,7 +1103,7 @@ dashboardRouter.post(
     const photos = asProfilePhotos(user.profile.photos);
 
     if (photos.includes(normalizedUrl)) {
-      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos);
+      const resolvedPhotos = await resolvePhotoUrlsForResponse(photos, resolveRequestOrigin(req));
       return res.json({
         ok: true,
         photos: resolvedPhotos,
@@ -1079,7 +1132,7 @@ dashboardRouter.post(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
 
     res.json({
       ok: true,
@@ -1174,7 +1227,7 @@ dashboardRouter.post(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
 
     res.json({
       ok: true,
@@ -1240,7 +1293,7 @@ dashboardRouter.delete(
       where: { userId },
       data: { photos: nextPhotos as any },
     });
-    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos);
+    const resolvedPhotos = await resolvePhotoUrlsForResponse(nextPhotos, resolveRequestOrigin(req));
 
     res.json({
       ok: true,
