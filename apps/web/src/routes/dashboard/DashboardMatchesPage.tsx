@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   fetchDashboardSummary,
+  fetchDashboardMatchProfile,
   fetchGodModeStatus,
   seedGodModeDemoMatches,
+  type DashboardMatchProfile,
   type DashboardSummary,
   type GodModeSeedDemoMatchesResponse,
   type GodModeStatus,
@@ -51,6 +53,7 @@ function formatRelativeDate(value: string): string {
 }
 
 export function DashboardMatchesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [godMode, setGodMode] = useState<GodModeStatus | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -58,6 +61,10 @@ export function DashboardMatchesPage() {
   const [seedNotice, setSeedNotice] = useState<string | null>(null);
   const [seedError, setSeedError] = useState<string | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileCache, setProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
   const [resultsKey, setResultsKey] = useState(0);
 
   useEffect(() => {
@@ -121,6 +128,55 @@ export function DashboardMatchesPage() {
   };
 
   const matchedThreads = useMemo(() => summary?.messages.matches ?? [], [summary?.messages.matches]);
+  const selectedProfile = selectedMatchId ? profileCache[selectedMatchId] ?? null : null;
+
+  useEffect(() => {
+    if (!matchedThreads.length) {
+      setSelectedMatchId(null);
+      return;
+    }
+
+    const requestedMatchId = searchParams.get("matchId");
+    if (requestedMatchId && matchedThreads.some((thread) => thread.matchId === requestedMatchId)) {
+      setSelectedMatchId(requestedMatchId);
+      return;
+    }
+
+    setSelectedMatchId((current) =>
+      current && matchedThreads.some((thread) => thread.matchId === current) ? current : matchedThreads[0].matchId,
+    );
+  }, [matchedThreads, searchParams]);
+
+  useEffect(() => {
+    if (!selectedMatchId) {
+      return;
+    }
+    if (profileCache[selectedMatchId]) {
+      return;
+    }
+    let active = true;
+    setProfileLoading(true);
+    setProfileError(null);
+    void fetchDashboardMatchProfile(selectedMatchId)
+      .then((payload) => {
+        if (!active) return;
+        setProfileCache((current) => ({ ...current, [selectedMatchId]: payload }));
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("dashboard match profile load failed", error);
+        setProfileError("We couldn’t load that match profile right now.");
+      })
+      .finally(() => {
+        if (active) {
+          setProfileLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [profileCache, selectedMatchId]);
 
   return (
     <div className="space-y-4">
@@ -178,7 +234,23 @@ export function DashboardMatchesPage() {
         {matchedThreads.length > 0 ? (
           <div className="mt-3 space-y-2">
             {matchedThreads.map((thread) => (
-              <div key={thread.matchId} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <button
+                key={thread.matchId}
+                type="button"
+                onClick={() => {
+                  setSelectedMatchId(thread.matchId);
+                  setProfileError(null);
+                  const next = new URLSearchParams(searchParams);
+                  next.set("matchId", thread.matchId);
+                  setSearchParams(next, { replace: true });
+                }}
+                className={[
+                  "w-full rounded-xl border p-3 text-left transition",
+                  selectedMatchId === thread.matchId
+                    ? "border-[var(--verami-color-primary)] bg-indigo-50/50 shadow-sm"
+                    : "border-slate-200 bg-slate-50 hover:border-slate-300",
+                ].join(" ")}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -191,8 +263,69 @@ export function DashboardMatchesPage() {
                 <p className="mt-1 text-xs text-slate-500">
                   Last activity: {formatRelativeDate(thread.lastMessage?.createdAt ?? thread.createdAt)}
                 </p>
-              </div>
+              </button>
             ))}
+          </div>
+        ) : null}
+
+        {selectedMatchId ? (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-slate-900">
+                {selectedProfile ? `${selectedProfile.displayName}'s profile` : "Match profile"}
+              </h3>
+              <Link
+                to="/dashboard/messages"
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+              >
+                Open conversation
+              </Link>
+            </div>
+            {profileLoading ? <p className="mt-2 text-sm text-slate-600">Loading profile…</p> : null}
+            {profileError ? <p className="mt-2 text-sm text-rose-600">{profileError}</p> : null}
+            {selectedProfile ? (
+              <>
+                <p className="mt-2 text-sm text-slate-700">
+                  {selectedProfile.age ? `${selectedProfile.age}` : "Age hidden"}
+                  {selectedProfile.city ? ` • ${selectedProfile.city}` : ""}
+                  {selectedProfile.state ? `, ${selectedProfile.state}` : ""}
+                </p>
+                {selectedProfile.bio ? <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p> : null}
+                {selectedProfile.photos.length ? (
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {selectedProfile.photos.slice(0, 6).map((photo, index) => (
+                      <img
+                        key={`${photo}-${index}`}
+                        src={photo}
+                        alt={`${selectedProfile.displayName} ${index + 1}`}
+                        className="h-32 w-full rounded-lg border border-slate-200 object-cover"
+                        loading="lazy"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500">No profile photos shared yet.</p>
+                )}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-700">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Intent</p>
+                    <p>{selectedProfile.snapshotSummary.relationshipIntent ?? "Not shared"}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-700">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Values</p>
+                    <p>{selectedProfile.snapshotSummary.values.length ? selectedProfile.snapshotSummary.values.join(", ") : "Not shared"}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-700">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Interests</p>
+                    <p>{selectedProfile.snapshotSummary.interests.length ? selectedProfile.snapshotSummary.interests.join(", ") : "Not shared"}</p>
+                  </div>
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm text-slate-700">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dealbreakers</p>
+                    <p>{selectedProfile.snapshotSummary.dealbreakers.length ? selectedProfile.snapshotSummary.dealbreakers.join(", ") : "None listed"}</p>
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
         ) : null}
       </section>

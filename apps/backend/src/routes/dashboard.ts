@@ -41,6 +41,12 @@ const profilePhotoDeleteParamSchema = z
   })
   .strict();
 
+const matchProfileParamSchema = z
+  .object({
+    matchId: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
 const godModeTierSchema = z
   .object({
     tier: z.enum(["FREE_CORE", "FOUNDING", "MEMBER"]),
@@ -590,6 +596,22 @@ function buildSnapshotSummary(mapValue: JsonRecord) {
   };
 }
 
+function calculateAgeYears(birthdate: Date | null | undefined): number | null {
+  if (!birthdate) {
+    return null;
+  }
+  const now = new Date();
+  let years = now.getUTCFullYear() - birthdate.getUTCFullYear();
+  const monthDelta = now.getUTCMonth() - birthdate.getUTCMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && now.getUTCDate() < birthdate.getUTCDate())) {
+    years -= 1;
+  }
+  if (!Number.isFinite(years) || years < 18 || years > 120) {
+    return null;
+  }
+  return years;
+}
+
 function isMissingConversationTableError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
@@ -953,6 +975,92 @@ dashboardRouter.get(
             tier: matchSlate.tier,
           }
         : null,
+    });
+  }),
+);
+
+dashboardRouter.get(
+  "/matches/:matchId/profile",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+        userA: {
+          select: {
+            id: true,
+            email: true,
+            profile: {
+              select: {
+                displayName: true,
+                birthdate: true,
+                bio: true,
+                photos: true,
+              },
+            },
+            valuesMap: { select: { map: true } },
+          },
+        },
+        userB: {
+          select: {
+            id: true,
+            email: true,
+            profile: {
+              select: {
+                displayName: true,
+                birthdate: true,
+                bio: true,
+                photos: true,
+              },
+            },
+            valuesMap: { select: { map: true } },
+          },
+        },
+      },
+    });
+
+    if (!match) {
+      throw new AppError(404, "match_not_found", "That match could not be found.");
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, "forbidden", "You do not have access to that match profile.");
+    }
+
+    const partner = match.a === userId ? match.userB : match.userA;
+    if (!partner || !partner.profile) {
+      throw new AppError(404, "profile_not_found", "Match profile is unavailable.");
+    }
+
+    const requestOrigin = resolveRequestOrigin(req);
+    const profilePhotos = await resolvePhotoUrlsForResponse(
+      asProfilePhotos(partner.profile.photos).slice(0, 6),
+      requestOrigin,
+    );
+    const mapValue = asRecord(partner.valuesMap?.map);
+
+    res.json({
+      ok: true,
+      profile: {
+        matchId: match.id,
+        partnerId: partner.id,
+        status: match.status ?? "chat_pending",
+        displayName: deriveDisplayName(partner.profile.displayName, partner.email),
+        age: calculateAgeYears(partner.profile.birthdate),
+        city: asString(mapValue.city),
+        state: asString(mapValue.state),
+        bio: partner.profile.bio ?? null,
+        photos: profilePhotos,
+        snapshotSummary: buildSnapshotSummary(mapValue),
+      },
     });
   }),
 );

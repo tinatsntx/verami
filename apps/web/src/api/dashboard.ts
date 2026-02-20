@@ -110,9 +110,27 @@ export type DashboardProfile = {
   snapshotSummary: DashboardSummary["profile"]["snapshotSummary"];
 };
 
+export type DashboardMatchProfile = {
+  matchId: string;
+  partnerId: string;
+  status: string;
+  displayName: string;
+  age: number | null;
+  city: string | null;
+  state: string | null;
+  bio: string | null;
+  photos: string[];
+  snapshotSummary: DashboardSummary["profile"]["snapshotSummary"];
+};
+
 type DashboardProfileResponse = {
   ok: true;
   profile: DashboardProfile;
+};
+
+type DashboardMatchProfileResponse = {
+  ok: true;
+  profile: DashboardMatchProfile;
 };
 
 type DashboardProfilePhotosResponse = {
@@ -233,6 +251,16 @@ export async function seedGodModeDemoMatches(): Promise<GodModeSeedDemoMatchesRe
 export async function fetchDashboardProfile(): Promise<DashboardProfile> {
   const payload = await getMemberJSON<DashboardProfileResponse>("/v1/me/profile");
   return normalizeProfilePhotos(payload.profile);
+}
+
+export async function fetchDashboardMatchProfile(matchId: string): Promise<DashboardMatchProfile> {
+  const payload = await getMemberJSON<DashboardMatchProfileResponse>(
+    `/v1/me/matches/${encodeURIComponent(matchId)}/profile`,
+  );
+  return {
+    ...payload.profile,
+    photos: payload.profile.photos.map(normalizeStoredPhotoPath),
+  };
 }
 
 export async function patchDashboardProfile(payload: {

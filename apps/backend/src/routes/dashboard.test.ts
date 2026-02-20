@@ -14,7 +14,10 @@ describeDb("dashboard hub routes", () => {
   const app = createApp();
   const userId = "30000000-0000-0000-0000-000000000001";
   const otherUserId = "30000000-0000-0000-0000-000000000002";
+  const outsiderUserId = "30000000-0000-0000-0000-000000000003";
   const token = jwt.sign({ sub: userId }, JWT_SECRET);
+  const outsiderToken = jwt.sign({ sub: outsiderUserId }, JWT_SECRET);
+  let matchId = "";
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -54,6 +57,44 @@ describeDb("dashboard hub routes", () => {
         userId,
         displayName: "Casey",
         birthdate: new Date("1995-01-01"),
+      },
+    });
+
+    await prisma.profile.upsert({
+      where: { userId: otherUserId },
+      update: {
+        displayName: "Ari",
+        birthdate: new Date("1994-06-20"),
+        bio: "Intentional dater and kind communicator.",
+      },
+      create: {
+        userId: otherUserId,
+        displayName: "Ari",
+        birthdate: new Date("1994-06-20"),
+        bio: "Intentional dater and kind communicator.",
+      },
+    });
+
+    await prisma.valuesMap.upsert({
+      where: { userId: otherUserId },
+      update: {
+        map: {
+          city: "Austin",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: ["kindness", "consistency"],
+          interests: ["music", "travel"],
+        },
+      },
+      create: {
+        userId: otherUserId,
+        map: {
+          city: "Austin",
+          state: "TX",
+          relationship_intent: "long_term",
+          values: ["kindness", "consistency"],
+          interests: ["music", "travel"],
+        },
       },
     });
 
@@ -106,6 +147,7 @@ describeDb("dashboard hub routes", () => {
         status: "chat_open",
       },
     });
+    matchId = match.id;
     await prisma.matchMessage.create({
       data: {
         matchId: match.id,
@@ -127,8 +169,8 @@ describeDb("dashboard hub routes", () => {
       },
     });
     await prisma.preferences.deleteMany({ where: { userId } });
-    await prisma.valuesMap.deleteMany({ where: { userId } });
-    await prisma.profile.deleteMany({ where: { userId } });
+    await prisma.valuesMap.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
+    await prisma.profile.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
     await prisma.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
   });
 
@@ -143,6 +185,27 @@ describeDb("dashboard hub routes", () => {
     expect(response.body?.intake?.status).toBe("submitted");
     expect(response.body?.verification?.phoneVerified).toBe(true);
     expect(Array.isArray(response.body?.messages?.matches)).toBe(true);
+  });
+
+  it("returns a safe match profile for an active match", async () => {
+    const response = await request(app)
+      .get(`/v1/me/matches/${matchId}/profile`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body?.ok).toBe(true);
+    expect(response.body?.profile?.matchId).toBe(matchId);
+    expect(response.body?.profile?.displayName).toBe("Ari");
+    expect(response.body?.profile?.city).toBe("Austin");
+    expect(response.body?.profile?.state).toBe("TX");
+    expect(response.body?.profile?.snapshotSummary?.relationshipIntent).toBe("long_term");
+  });
+
+  it("blocks match profile access for users outside the match", async () => {
+    await request(app)
+      .get(`/v1/me/matches/${matchId}/profile`)
+      .set("Authorization", `Bearer ${outsiderToken}`)
+      .expect(403);
   });
 
   it("falls back when date stakes table is unavailable", async () => {

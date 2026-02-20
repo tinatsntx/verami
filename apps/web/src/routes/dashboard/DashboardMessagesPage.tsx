@@ -383,38 +383,50 @@ export function DashboardMessagesPage() {
             {sortedMatchThreads.length ? (
               <div className="space-y-2">
                 {sortedMatchThreads.map((thread) => (
-                  <button
+                  <div
                     key={thread.matchId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMatchId(thread.matchId);
-                      setMatchError(null);
-                    }}
                     className={[
-                      "w-full rounded-lg border p-3 text-left transition",
+                      "rounded-lg border p-3 transition",
                       selectedMatchId === thread.matchId
                         ? "border-[var(--verami-color-primary)] bg-indigo-50/60 shadow-sm"
                         : "border-slate-200 bg-slate-50 hover:border-slate-300",
                     ].join(" ")}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
-                        <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                          {thread.status === "chat_open" ? "Matched" : "Pending"}
-                        </span>
-                        {thread.unread ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            Unread
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMatchId(thread.matchId);
+                        setMatchError(null);
+                      }}
+                      className="w-full text-left"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
+                          <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                            {thread.status === "chat_open" ? "Matched" : "Pending"}
                           </span>
-                        ) : null}
+                          {thread.unread ? (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              Unread
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="text-xs text-slate-500">
+                          {thread.lastMessage?.createdAt ? formatMessageTime(thread.lastMessage.createdAt) : ""}
+                        </span>
                       </div>
-                      <span className="text-xs text-slate-500">
-                        {thread.lastMessage?.createdAt ? formatMessageTime(thread.lastMessage.createdAt) : ""}
-                      </span>
+                      <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
+                    </button>
+                    <div className="mt-2 flex justify-end">
+                      <Link
+                        to={`/dashboard/matches?matchId=${encodeURIComponent(thread.matchId)}`}
+                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                      >
+                        View profile
+                      </Link>
                     </div>
-                    <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
-                  </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -425,9 +437,19 @@ export function DashboardMessagesPage() {
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-sm font-semibold text-slate-900">
-              {selectedMatchThread ? `Conversation with ${selectedMatchThread.partnerName}` : "Conversation"}
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-900">
+                {selectedMatchThread ? `Conversation with ${selectedMatchThread.partnerName}` : "Conversation"}
+              </p>
+              {selectedMatchThread ? (
+                <Link
+                  to={`/dashboard/matches?matchId=${encodeURIComponent(selectedMatchThread.matchId)}`}
+                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                >
+                  View profile
+                </Link>
+              ) : null}
+            </div>
             {!selectedMatchThread ? (
               <p className="mt-1 text-sm text-slate-600">Select a match above to open the conversation.</p>
             ) : selectedMatchLoading ? (
