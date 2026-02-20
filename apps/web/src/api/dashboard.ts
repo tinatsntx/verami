@@ -2,6 +2,7 @@ import {
   deleteMemberJSON,
   getJSON,
   getMemberJSON,
+  MEMBER_API,
   patchMemberJSON,
   postJSON,
   postMemberFormData,
@@ -154,6 +155,45 @@ type ConciergeMessageResponse = {
   };
 };
 
+function normalizeStoredPhotoPath(pathValue: string): string {
+  const trimmed = pathValue.trim();
+  if (!trimmed.length) {
+    return trimmed;
+  }
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("//")) {
+    return `https:${trimmed}`;
+  }
+  if (trimmed.startsWith("/")) {
+    return `${MEMBER_API}${trimmed}`;
+  }
+  if (trimmed.startsWith("profile-photos/")) {
+    const encodedPath = trimmed
+      .replace(/^profile-photos\//, "")
+      .split("/")
+      .map((segment) => encodeURIComponent(segment))
+      .join("/");
+    return `${MEMBER_API}/uploads/profile-photos/${encodedPath}`;
+  }
+  return `${MEMBER_API}/${trimmed.replace(/^\/+/, "")}`;
+}
+
+function normalizeProfilePhotos(profile: DashboardProfile): DashboardProfile {
+  return {
+    ...profile,
+    photos: profile.photos.map(normalizeStoredPhotoPath),
+  };
+}
+
+function normalizeProfilePhotoResponse(response: DashboardProfilePhotosResponse): DashboardProfilePhotosResponse {
+  return {
+    ...response,
+    photos: response.photos.map(normalizeStoredPhotoPath),
+  };
+}
+
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
   return getMemberJSON<DashboardSummary>("/v1/me/dashboard");
 }
@@ -168,7 +208,7 @@ export async function setGodModeTier(tier: GodModeTier): Promise<GodModeStatus> 
 
 export async function fetchDashboardProfile(): Promise<DashboardProfile> {
   const payload = await getMemberJSON<DashboardProfileResponse>("/v1/me/profile");
-  return payload.profile;
+  return normalizeProfilePhotos(payload.profile);
 }
 
 export async function patchDashboardProfile(payload: {
@@ -181,25 +221,31 @@ export async function patchDashboardProfile(payload: {
   bio?: string | null;
 }): Promise<DashboardProfile> {
   const response = await patchMemberJSON<DashboardProfileResponse>("/v1/me/profile", payload);
-  return response.profile;
+  return normalizeProfilePhotos(response.profile);
 }
 
 export async function fetchDashboardProfilePhotos() {
-  return getMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos");
+  const response = await getMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos");
+  return normalizeProfilePhotoResponse(response);
 }
 
 export async function addDashboardProfilePhoto(url: string) {
-  return postMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos", { url });
+  const response = await postMemberJSON<DashboardProfilePhotosResponse>("/v1/me/profile/photos", { url });
+  return normalizeProfilePhotoResponse(response);
 }
 
 export async function uploadDashboardProfilePhoto(file: File) {
   const formData = new FormData();
   formData.append("file", file);
-  return postMemberFormData<DashboardProfilePhotosResponse>("/v1/me/profile/photos/upload", formData);
+  const response = await postMemberFormData<DashboardProfilePhotosResponse>("/v1/me/profile/photos/upload", formData);
+  return normalizeProfilePhotoResponse(response);
 }
 
 export async function removeDashboardProfilePhoto(index: number) {
-  return deleteMemberJSON<DashboardProfilePhotosResponse>(`/v1/me/profile/photos/${encodeURIComponent(String(index))}`);
+  const response = await deleteMemberJSON<DashboardProfilePhotosResponse>(
+    `/v1/me/profile/photos/${encodeURIComponent(String(index))}`,
+  );
+  return normalizeProfilePhotoResponse(response);
 }
 
 export async function fetchConciergeThread(limit?: number) {
