@@ -91,6 +91,13 @@ function deriveExtension(mimeType?: string | null): string {
   return ".jpg";
 }
 
+function mimeFromPath(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  return "image/jpeg";
+}
+
 function assertSafeProfilePhotoKey(key: string): string {
   if (!key.startsWith(PROFILE_PHOTO_KEY_PREFIX) || key.includes("..")) {
     throw new Error("invalid_profile_photo_key");
@@ -116,6 +123,16 @@ function toLocalPublicPath(key: string): string {
     .map((segment) => encodeURIComponent(segment))
     .join("/");
   return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relativePath}`;
+}
+
+async function readLocalProfilePhotoDataUrl(key: string): Promise<string | null> {
+  try {
+    const fullPath = toLocalPath(key);
+    const bytes = await fs.readFile(fullPath);
+    return `data:${mimeFromPath(fullPath)};base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
 }
 
 async function ensureDir() {
@@ -183,6 +200,13 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
   const key = normalizeProfilePhotoStorageKey(trimmed);
   if (!key) {
     return trimmed;
+  }
+
+  // Always prefer a local file if present. This keeps images renderable when
+  // S3 upload fell back to local storage for the same key.
+  const localDataUrl = await readLocalProfilePhotoDataUrl(key);
+  if (localDataUrl) {
+    return localDataUrl;
   }
 
   if (resolveStorageProvider() === "s3") {
