@@ -589,22 +589,33 @@ export function DashboardMessagesPage() {
             {selectedMatchThread && selectedMatchProfile ? (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{selectedMatchProfile.displayName}</p>
-                    <p className="text-xs text-slate-600">
-                      {selectedMatchProfile.age ?? "Age hidden"}
-                      {selectedMatchProfile.city ? ` • ${selectedMatchProfile.city}` : ""}
-                      {selectedMatchProfile.state ? `, ${selectedMatchProfile.state}` : ""}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Intent: {selectedMatchProfile.snapshotSummary.relationshipIntent ?? "Not shared"}
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Interests:{" "}
-                      {selectedMatchProfile.snapshotSummary.interests.length
-                        ? selectedMatchProfile.snapshotSummary.interests.slice(0, 2).join(", ")
-                        : "Not shared"}
-                    </p>
+                  <div className="flex items-center gap-3">
+                    {selectedMatchProfile.photos[0] ? (
+                      <img
+                        src={selectedMatchProfile.photos[0]}
+                        alt={selectedMatchProfile.displayName}
+                        className="h-14 w-14 rounded-full border border-slate-200 object-cover"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : null}
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{selectedMatchProfile.displayName}</p>
+                      <p className="text-xs text-slate-600">
+                        {selectedMatchProfile.age ?? "Age hidden"}
+                        {selectedMatchProfile.city ? ` • ${selectedMatchProfile.city}` : ""}
+                        {selectedMatchProfile.state ? `, ${selectedMatchProfile.state}` : ""}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Intent: {selectedMatchProfile.snapshotSummary.relationshipIntent ?? "Not shared"}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        Interests:{" "}
+                        {selectedMatchProfile.snapshotSummary.interests.length
+                          ? selectedMatchProfile.snapshotSummary.interests.slice(0, 2).join(", ")
+                          : "Not shared"}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {selectedMatchProfile.verification?.phoneVerified ? (
@@ -619,6 +630,20 @@ export function DashboardMessagesPage() {
                     ) : null}
                   </div>
                 </div>
+                {selectedMatchProfile.photos.length > 1 ? (
+                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {selectedMatchProfile.photos.slice(1, 5).map((photoUrl, index) => (
+                      <img
+                        key={`${selectedMatchProfile.partnerId}-thumb-${index}`}
+                        src={photoUrl}
+                        alt={`${selectedMatchProfile.displayName} ${index + 2}`}
+                        className="h-16 w-full rounded-md border border-slate-200 object-cover"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 <WhyThisMatch bullets={whyThisMatchBullets} className="mt-3" />
               </div>
             ) : null}

@@ -44,6 +44,7 @@ import { dashboardRouter } from "./routes/dashboard";
 import { reportsRouter } from "./routes/reports";
 import { router as safetySignals } from "./routes/safetySignals";
 import { router as rcfa } from "./routes/rcfa";
+import { accountDeletionRouter } from "./routes/accountDeletion";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -212,6 +213,7 @@ export function createApp(): Express {
   app.use("/v1/credentials", authGuard, trackActivity, launchGate, credentials);
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
   app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
+  app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
   app.use("/v1", feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);

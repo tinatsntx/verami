@@ -1,0 +1,594 @@
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+
+import { prisma } from "../db/prisma";
+import { AppError } from "../middleware/errors";
+import { isMembershipActive } from "./membershipService";
+
+const DEFAULT_GRACE_DAYS = 30;
+const DEFAULT_EXPORT_TTL_DAYS = 7;
+const REAUTH_TTL_MS = 15 * 60 * 1000;
+
+type DeletionStatus = "none" | "pending" | "in_progress" | "cancelled" | "completed" | "blocked";
+type DeletionPhase = "none" | "scheduled" | "pending" | "in_progress" | "complete" | "blocked" | "cancelled";
+
+export type AccountDeletionState = {
+  status: DeletionStatus;
+  phase: DeletionPhase;
+  requestId?: string;
+  force: boolean;
+  requestedAt?: string;
+  executableAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  cancelledAt?: string;
+  blockedAt?: string;
+  gracePeriodHours: number;
+  accountStatus: string;
+  holdActive: boolean;
+  holdReason?: string | null;
+  billingStatus: string;
+};
+
+export type DeletionReauthProof = {
+  timestamp: number;
+  signature: string;
+};
+
+export type DataExportSummary = {
+  jobId: string;
+  status: string;
+  expiresAt?: string;
+  downloadToken?: string | null;
+};
+
+function parsePositiveInteger(value: string | undefined, fallback: number): number {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return parsed;
+}
+
+function getGraceDays(): number {
+  return parsePositiveInteger(process.env.ACCOUNT_DELETION_GRACE_DAYS, DEFAULT_GRACE_DAYS);
+}
+
+function getExportTtlDays(): number {
+  return parsePositiveInteger(process.env.ACCOUNT_DELETION_EXPORT_TTL_DAYS, DEFAULT_EXPORT_TTL_DAYS);
+}
+
+function getGracePeriodHours(): number {
+  return getGraceDays() * 24;
+}
+
+function reauthSecret(): string {
+  return (
+    process.env.ACCOUNT_DELETION_REAUTH_SECRET ||
+    process.env.JWT_SECRET ||
+    process.env.JWT_ACCESS_SECRET ||
+    "verami-account-deletion-dev-secret"
+  );
+}
+
+function signProof(userId: string, timestamp: number): string {
+  return createHmac("sha256", reauthSecret()).update(`${userId}:${timestamp}`).digest("hex");
+}
+
+function isActiveFutureDate(value: Date | null | undefined): value is Date {
+  return Boolean(value && value.getTime() > Date.now());
+}
+
+function resolveBillingStatus(user: { planStatus: string; membershipActiveUntil: Date | null }): string {
+  return isMembershipActive(user) ? "active_membership" : "inactive";
+}
+
+function resolveMembershipAccessEndDate(user: {
+  planStatus: string;
+  membershipActiveUntil: Date | null;
+}): Date {
+  const now = new Date();
+  if (isActiveFutureDate(user.membershipActiveUntil)) {
+    return user.membershipActiveUntil;
+  }
+  if (isMembershipActive(user)) {
+    return new Date(now.getTime() + DEFAULT_GRACE_DAYS * 24 * 60 * 60 * 1000);
+  }
+  return now;
+}
+
+function iso(value: Date | null | undefined): string | undefined {
+  return value ? value.toISOString() : undefined;
+}
+
+function phaseFromRequest(request?: {
+  status: string;
+  executableAt: Date;
+  startedAt: Date | null;
+  completedAt: Date | null;
+  cancelledAt: Date | null;
+  blockedAt: Date | null;
+} | null): DeletionPhase {
+  if (!request) {
+    return "none";
+  }
+  if (request.status === "cancelled") {
+    return "cancelled";
+  }
+  if (request.status === "completed") {
+    return "complete";
+  }
+  if (request.status === "blocked") {
+    return "blocked";
+  }
+  if (request.status === "in_progress") {
+    return "in_progress";
+  }
+  if (request.executableAt.getTime() > Date.now()) {
+    return "scheduled";
+  }
+  return "pending";
+}
+
+function mapStatus(status?: string | null): DeletionStatus {
+  if (status === "pending" || status === "in_progress" || status === "cancelled" || status === "completed" || status === "blocked") {
+    return status;
+  }
+  return "none";
+}
+
+function serializeState(
+  user: { planStatus: string; membershipActiveUntil: Date | null },
+  request?: {
+    id: string;
+    status: string;
+    force: boolean;
+    requestedAt: Date;
+    executableAt: Date;
+    startedAt: Date | null;
+    completedAt: Date | null;
+    cancelledAt: Date | null;
+    blockedAt: Date | null;
+  } | null,
+): AccountDeletionState {
+  return {
+    status: mapStatus(request?.status),
+    phase: phaseFromRequest(request),
+    requestId: request?.id,
+    force: Boolean(request?.force),
+    requestedAt: iso(request?.requestedAt),
+    executableAt: iso(request?.executableAt),
+    startedAt: iso(request?.startedAt),
+    completedAt: iso(request?.completedAt),
+    cancelledAt: iso(request?.cancelledAt),
+    blockedAt: iso(request?.blockedAt),
+    gracePeriodHours: getGracePeriodHours(),
+    accountStatus: request?.status === "completed" ? "deleted" : "active",
+    holdActive: false,
+    holdReason: null,
+    billingStatus: resolveBillingStatus(user),
+  };
+}
+
+async function latestDeletionRequest(userId: string) {
+  return prisma.accountDeletionRequest.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      force: true,
+      requestedAt: true,
+      executableAt: true,
+      startedAt: true,
+      completedAt: true,
+      cancelledAt: true,
+      blockedAt: true,
+    },
+  });
+}
+
+export function issueDeletionReauthProof(userId: string): DeletionReauthProof {
+  const timestamp = Date.now();
+  return {
+    timestamp,
+    signature: signProof(userId, timestamp),
+  };
+}
+
+export function verifyDeletionReauthProof(
+  userId: string,
+  timestampHeader: string | undefined,
+  signatureHeader: string | undefined,
+): void {
+  const timestamp = Number.parseInt(timestampHeader ?? "", 10);
+  if (!Number.isFinite(timestamp)) {
+    throw new AppError(401, "reauth_required", "Re-authentication is required.");
+  }
+  if (!signatureHeader || !signatureHeader.trim().length) {
+    throw new AppError(401, "reauth_required", "Re-authentication is required.");
+  }
+  const age = Math.abs(Date.now() - timestamp);
+  if (age > REAUTH_TTL_MS) {
+    throw new AppError(401, "reauth_expired", "Re-authentication has expired. Please confirm again.");
+  }
+  const expected = Buffer.from(signProof(userId, timestamp), "utf8");
+  const provided = Buffer.from(signatureHeader.trim(), "utf8");
+  if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) {
+    throw new AppError(401, "reauth_invalid", "Re-authentication could not be verified.");
+  }
+}
+
+export async function processDueAccountDeletionRequests(limit = 20): Promise<number> {
+  const due = await prisma.accountDeletionRequest.findMany({
+    where: {
+      status: "pending",
+      executableAt: { lte: new Date() },
+    },
+    orderBy: { executableAt: "asc" },
+    take: limit,
+    select: { id: true, userId: true },
+  });
+
+  let processed = 0;
+  for (const request of due) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        const current = await tx.accountDeletionRequest.findUnique({
+          where: { id: request.id },
+          select: { status: true, userId: true },
+        });
+        if (!current || current.status !== "pending") {
+          return;
+        }
+
+        await tx.accountDeletionRequest.update({
+          where: { id: request.id },
+          data: {
+            status: "in_progress",
+            startedAt: new Date(),
+          },
+        });
+
+        await tx.user.delete({
+          where: { id: current.userId },
+        });
+
+        await tx.accountDeletionRequest.update({
+          where: { id: request.id },
+          data: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        });
+      });
+      processed += 1;
+    } catch (error: any) {
+      if (error?.code === "P2025") {
+        await prisma.accountDeletionRequest.update({
+          where: { id: request.id },
+          data: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        });
+        processed += 1;
+        continue;
+      }
+      await prisma.accountDeletionRequest.update({
+        where: { id: request.id },
+        data: {
+          status: "blocked",
+          blockedAt: new Date(),
+          metadata: {
+            reason: "delete_failed",
+            message: error?.message ?? "unknown",
+          } as any,
+        },
+      });
+    }
+  }
+
+  return processed;
+}
+
+export async function fetchAccountDeletionState(userId: string): Promise<AccountDeletionState> {
+  await processDueAccountDeletionRequests();
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      planStatus: true,
+      membershipActiveUntil: true,
+    },
+  });
+  if (!user) {
+    throw new AppError(404, "not_found", "Account not found.");
+  }
+  const request = await latestDeletionRequest(userId);
+  return serializeState(user, request);
+}
+
+export async function requestAccountDeletion(userId: string, reason?: string, force = false): Promise<AccountDeletionState> {
+  await processDueAccountDeletionRequests();
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      planStatus: true,
+      membershipActiveUntil: true,
+    },
+  });
+  if (!user) {
+    throw new AppError(404, "not_found", "Account not found.");
+  }
+
+  const existing = await prisma.accountDeletionRequest.findFirst({
+    where: {
+      userId,
+      status: { in: ["pending", "in_progress"] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      force: true,
+      requestedAt: true,
+      executableAt: true,
+      startedAt: true,
+      completedAt: true,
+      cancelledAt: true,
+      blockedAt: true,
+    },
+  });
+  if (existing) {
+    return serializeState(user, existing);
+  }
+
+  const now = new Date();
+  const graceAt = force ? now : new Date(now.getTime() + getGraceDays() * 24 * 60 * 60 * 1000);
+  const membershipAccessEnd = resolveMembershipAccessEndDate(user);
+  const executableAt = graceAt.getTime() > membershipAccessEnd.getTime() ? graceAt : membershipAccessEnd;
+
+  const created = await prisma.accountDeletionRequest.create({
+    data: {
+      userId,
+      status: "pending",
+      reason: reason?.trim().length ? reason.trim() : null,
+      force,
+      requestedAt: now,
+      executableAt,
+    },
+    select: {
+      id: true,
+      status: true,
+      force: true,
+      requestedAt: true,
+      executableAt: true,
+      startedAt: true,
+      completedAt: true,
+      cancelledAt: true,
+      blockedAt: true,
+    },
+  });
+
+  return serializeState(user, created);
+}
+
+export async function cancelAccountDeletionRequest(userId: string): Promise<AccountDeletionState> {
+  await processDueAccountDeletionRequests();
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      planStatus: true,
+      membershipActiveUntil: true,
+    },
+  });
+  if (!user) {
+    throw new AppError(404, "not_found", "Account not found.");
+  }
+
+  const pending = await prisma.accountDeletionRequest.findFirst({
+    where: {
+      userId,
+      status: "pending",
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!pending) {
+    throw new AppError(409, "no_pending_request", "No pending deletion request to cancel.");
+  }
+
+  const updated = await prisma.accountDeletionRequest.update({
+    where: { id: pending.id },
+    data: {
+      status: "cancelled",
+      cancelledAt: new Date(),
+    },
+    select: {
+      id: true,
+      status: true,
+      force: true,
+      requestedAt: true,
+      executableAt: true,
+      startedAt: true,
+      completedAt: true,
+      cancelledAt: true,
+      blockedAt: true,
+    },
+  });
+
+  return serializeState(user, updated);
+}
+
+function buildExportPayload(input: {
+  user: {
+    id: string;
+    email: string;
+    createdAt: Date;
+    verified: boolean;
+    planStatus: string;
+    membershipActiveUntil: Date | null;
+  };
+  profile: {
+    displayName: string;
+    bio: string | null;
+    birthdate: Date;
+    photos: unknown;
+  } | null;
+  valuesMap: unknown;
+  preferences: unknown;
+}) {
+  return {
+    generatedAt: new Date().toISOString(),
+    user: {
+      id: input.user.id,
+      email: input.user.email,
+      createdAt: input.user.createdAt.toISOString(),
+      verified: input.user.verified,
+      planStatus: input.user.planStatus,
+      membershipActiveUntil: input.user.membershipActiveUntil?.toISOString() ?? null,
+    },
+    profile: input.profile
+      ? {
+          displayName: input.profile.displayName,
+          bio: input.profile.bio,
+          birthdate: input.profile.birthdate.toISOString().slice(0, 10),
+          photos: Array.isArray(input.profile.photos) ? input.profile.photos : [],
+        }
+      : null,
+    valuesMap: input.valuesMap ?? null,
+    preferences: input.preferences ?? null,
+  };
+}
+
+export async function requestDataExport(userId: string): Promise<DataExportSummary> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      createdAt: true,
+      verified: true,
+      planStatus: true,
+      membershipActiveUntil: true,
+      profile: {
+        select: {
+          displayName: true,
+          bio: true,
+          birthdate: true,
+          photos: true,
+        },
+      },
+      valuesMap: {
+        select: {
+          map: true,
+        },
+      },
+      preferences: {
+        select: {
+          ageMin: true,
+          ageMax: true,
+          maxDistanceKm: true,
+          dealbreakers: true,
+        },
+      },
+    },
+  });
+  if (!user) {
+    throw new AppError(404, "not_found", "Account not found.");
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + getExportTtlDays() * 24 * 60 * 60 * 1000);
+  const downloadToken = randomBytes(24).toString("hex");
+  const payload = buildExportPayload({
+    user,
+    profile: user.profile,
+    valuesMap: user.valuesMap?.map ?? null,
+    preferences: user.preferences
+      ? {
+          ageMin: user.preferences.ageMin,
+          ageMax: user.preferences.ageMax,
+          maxDistanceKm: user.preferences.maxDistanceKm,
+          dealbreakers: user.preferences.dealbreakers,
+        }
+      : null,
+  });
+
+  const job = await prisma.accountDataExportJob.create({
+    data: {
+      userId,
+      status: "ready",
+      requestedAt: now,
+      expiresAt,
+      downloadToken,
+      payload: payload as any,
+    },
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      downloadToken: true,
+    },
+  });
+
+  return {
+    jobId: job.id,
+    status: job.status,
+    expiresAt: job.expiresAt.toISOString(),
+    downloadToken: job.downloadToken,
+  };
+}
+
+export async function fetchLatestDataExportStatus(userId: string): Promise<DataExportSummary | null> {
+  const latest = await prisma.accountDataExportJob.findFirst({
+    where: { userId },
+    orderBy: { requestedAt: "desc" },
+    select: {
+      id: true,
+      status: true,
+      expiresAt: true,
+      downloadToken: true,
+    },
+  });
+  if (!latest) {
+    return null;
+  }
+  const isExpired = latest.expiresAt.getTime() <= Date.now();
+  if (isExpired && latest.status !== "expired") {
+    await prisma.accountDataExportJob.update({
+      where: { id: latest.id },
+      data: { status: "expired" },
+    });
+  }
+  return {
+    jobId: latest.id,
+    status: isExpired ? "expired" : latest.status,
+    expiresAt: latest.expiresAt.toISOString(),
+    downloadToken: isExpired ? null : latest.downloadToken,
+  };
+}
+
+export async function fetchExportDownloadPayload(token: string): Promise<{ fileName: string; payload: string } | null> {
+  const job = await prisma.accountDataExportJob.findUnique({
+    where: { downloadToken: token },
+    select: {
+      userId: true,
+      status: true,
+      expiresAt: true,
+      payload: true,
+    },
+  });
+  if (!job) {
+    return null;
+  }
+  if (job.status !== "ready" || job.expiresAt.getTime() <= Date.now()) {
+    return null;
+  }
+  return {
+    fileName: `verami-account-export-${job.userId}.json`,
+    payload: JSON.stringify(job.payload ?? {}, null, 2),
+  };
+}

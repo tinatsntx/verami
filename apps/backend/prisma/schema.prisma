@@ -1104,3 +1104,39 @@ model RcfaCompatibilityCache {
   @@index([userAId, userBId])
   @@map("rcfa_compatibility_cache")
 }
+
+model AccountDeletionRequest {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid @map("user_id")
+  status       String   @default("pending")
+  reason       String?
+  requestedAt  DateTime @default(now()) @map("requested_at")
+  executableAt DateTime @map("executable_at")
+  startedAt    DateTime? @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+  cancelledAt  DateTime? @map("cancelled_at")
+  blockedAt    DateTime? @map("blocked_at")
+  force        Boolean  @default(false)
+  metadata     Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, status], map: "idx_account_deletion_request_user_status")
+  @@index([status, executableAt], map: "idx_account_deletion_request_due")
+  @@map("account_deletion_requests")
+}
+
+model AccountDataExportJob {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid @map("user_id")
+  status        String   @default("ready")
+  requestedAt   DateTime @default(now()) @map("requested_at")
+  expiresAt     DateTime @map("expires_at")
+  downloadToken String   @unique @map("download_token")
+  payload       Json
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([userId, requestedAt], map: "idx_account_data_export_user_requested")
+  @@map("account_data_export_jobs")
+}

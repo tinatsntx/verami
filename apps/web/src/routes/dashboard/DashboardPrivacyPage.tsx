@@ -53,7 +53,7 @@ function toMessage(error: unknown, fallback: string): string {
 
 function deletionSummary(state: AccountDeletionState | null): string {
   const phase = state?.phase ?? "none";
-  if (phase === "scheduled") return "Deletion requested and scheduled after the grace period.";
+  if (phase === "scheduled") return "Deletion requested and scheduled. Your account stays active until that date.";
   if (phase === "pending") return "Deletion request is pending and can still be cancelled.";
   if (phase === "in_progress") return "Deletion is currently in progress.";
   if (phase === "complete") return "Your account has been deleted.";
@@ -281,7 +281,7 @@ export function DashboardPrivacyPage() {
           <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-slate-900">Data export</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Generate a downloadable ZIP of your account data. You may be asked for password or 2FA.
+              Generate a downloadable export of your account data. You may be asked for password or 2FA.
             </p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-sm text-slate-600">
@@ -321,7 +321,7 @@ export function DashboardPrivacyPage() {
                   disabled={downloadBusy}
                   className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
                 >
-                  {downloadBusy ? "Preparing download..." : "Download ZIP"}
+                  {downloadBusy ? "Preparing download..." : "Download export"}
                 </button>
               ) : null}
               <span className="text-xs text-slate-500">
@@ -335,8 +335,11 @@ export function DashboardPrivacyPage() {
           <article className="rounded-3xl border border-rose-200 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-rose-700">Account deletion</h2>
             <p className="mt-1 text-sm text-slate-600">{deletionSummary(deletionState)}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              We schedule deletion for the later of 30 days or your paid access end date. Active subscriptions are not refunded.
+            </p>
             {deletionState?.executableAt ? (
-              <p className="mt-1 text-xs text-slate-500">Eligible at: {formatDate(deletionState.executableAt)}</p>
+              <p className="mt-1 text-xs text-slate-500">Access continues until: {formatDate(deletionState.executableAt)}</p>
             ) : null}
             <label className="mt-3 block text-sm text-slate-600">
               Reason (optional)

@@ -10,6 +10,7 @@ import { startDomainEventPublisher } from "./services/domainEventPublisher";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
 import { seedGodModeUsers } from "./services/godMode";
+import { processDueAccountDeletionRequests } from "./services/accountDeletionService";
 
 const app = createApp();
 
@@ -79,6 +80,27 @@ const scheduleReferralEvaluation = () => {
 };
 
 scheduleReferralEvaluation();
+
+const scheduleAccountDeletionProcessing = () => {
+  if (process.env.NODE_ENV === "test" || process.env.DISABLE_ACCOUNT_DELETION_CRON === "1") {
+    return;
+  }
+
+  const intervalMs = Number(process.env.ACCOUNT_DELETION_CRON_MS ?? 60 * 60 * 1000);
+
+  const run = async () => {
+    try {
+      await processDueAccountDeletionRequests();
+    } catch (error) {
+      console.error("[account-deletion] processing failed", error);
+    }
+  };
+
+  void run();
+  setInterval(run, Number.isFinite(intervalMs) ? intervalMs : 60 * 60 * 1000);
+};
+
+scheduleAccountDeletionProcessing();
 
 if (process.env.NODE_ENV !== "test") {
   startDomainEventPublisher();

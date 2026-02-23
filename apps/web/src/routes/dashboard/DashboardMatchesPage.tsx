@@ -484,6 +484,22 @@ export function DashboardMatchesPage() {
                     {selectedProfile.city ? ` • ${selectedProfile.city}` : ""}
                     {selectedProfile.state ? `, ${selectedProfile.state}` : ""}
                   </p>
+                  {selectedProfile.photos.length ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {selectedProfile.photos.slice(0, 6).map((photoUrl, index) => (
+                        <img
+                          key={`${selectedProfile.partnerId}-${index}`}
+                          src={photoUrl}
+                          alt={`${selectedProfile.displayName} ${index + 1}`}
+                          className="h-24 w-full rounded-lg border border-slate-200 object-cover"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-500">No profile photos shared yet.</p>
+                  )}
                   {selectedProfile.bio ? <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p> : null}
                   <WhyThisMatch bullets={whyThisMatchBullets} className="mt-3" />
                   <div className="mt-3 flex flex-wrap gap-2">

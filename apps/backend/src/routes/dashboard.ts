@@ -339,6 +339,16 @@ function demoProfile(slot: number): {
   };
 }
 
+function demoPhotoSet(slot: number): string[] {
+  const seeds =
+    slot === 1
+      ? ["verami-demo-ari-1", "verami-demo-ari-2", "verami-demo-ari-3"]
+      : slot === 2
+      ? ["verami-demo-jordan-1", "verami-demo-jordan-2", "verami-demo-jordan-3"]
+      : ["verami-demo-taylor-1", "verami-demo-taylor-2", "verami-demo-taylor-3"];
+  return seeds.map((seed) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/720/960`);
+}
+
 function estimateAdultBirthdate(offsetYears: number): Date {
   const now = new Date();
   const year = now.getUTCFullYear() - (28 + offsetYears);
@@ -407,7 +417,7 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         displayName: seed.displayName,
         birthdate: estimateAdultBirthdate(slot),
         bio: seed.bio,
-        photos: [] as any,
+        photos: demoPhotoSet(slot) as any,
         consentMatchmaking: true,
         consentVerification: true,
       },
@@ -415,6 +425,7 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         displayName: seed.displayName,
         birthdate: estimateAdultBirthdate(slot),
         bio: seed.bio,
+        photos: demoPhotoSet(slot) as any,
         consentMatchmaking: true,
         consentVerification: true,
       },
