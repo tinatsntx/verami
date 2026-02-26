@@ -117,6 +117,28 @@ enum RcfaUseStatus {
   DO_NOT_USE_FOR_MATCHING
 }
 
+enum FaceCheckStatus {
+  not_started
+  pending
+  passed
+  failed
+  needs_retry
+}
+
+enum FaceCheckMode {
+  off
+  optional
+  required_for_matching
+  required_for_messaging
+}
+
+enum ChemistryStatus {
+  off
+  pending
+  ready
+  error
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -148,6 +170,17 @@ model User {
   selfieUploadedAt        DateTime?    @map("selfie_uploaded_at")
   selfieReviewReason      String?      @map("selfie_review_reason")
   selfieLastCheckedAt     DateTime?    @map("selfie_last_checked_at")
+  faceCheckStatus         FaceCheckStatus @default(not_started) @map("facecheck_status")
+  faceCheckPassedAt       DateTime?    @map("facecheck_passed_at")
+  faceCheckModeOverride   FaceCheckMode? @map("facecheck_mode_override")
+  faceEmbeddingJson       Json?        @map("face_embedding_json")
+  faceEmbeddingVersion    String?      @map("face_embedding_version")
+  faceCheckLastReason     String?      @map("facecheck_last_reason")
+  faceDuplicateRiskScore  Float?       @map("face_duplicate_risk_score")
+  chemistryStatus         ChemistryStatus @default(off) @map("chemistry_status")
+  chemistryTags           String[]     @default([]) @map("chemistry_tags")
+  chemistryUpdatedAt      DateTime?    @map("chemistry_updated_at")
+  chemistryEmbeddingJson  Json?        @map("chemistry_embedding_json")
   launchMode              String?      @map("launch_mode")
   launchCheckedAt         DateTime?    @map("launch_checked_at")
   launchRiskFlags         Json?        @map("launch_risk_flags")
@@ -179,6 +212,8 @@ model User {
   paypalSubscriptions     PaypalSubscription[]
   selfieSessions          SelfieVerificationSession[]
   idAgeCheckSessions      IdAgeCheckSession[]
+  faceCheckAttempts       FaceCheckAttempt[]
+  chemistryPhotos         ChemistryPhoto[]
   adminVerifications      AdminVerification[] @relation("AdminVerificationUser")
   adminDisputes           AdminDispute[]      @relation("AdminDisputeUser")
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
@@ -612,6 +647,37 @@ model IdAgeCheckSession {
 
   @@index([userId, createdAt], map: "id_age_check_sessions_user_created_idx")
   @@map("id_age_check_sessions")
+}
+
+model FaceCheckAttempt {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid @map("user_id")
+  status          FaceCheckStatus @default(pending)
+  selfieKeys      Json?    @map("selfie_keys")
+  resultJson      Json?    @map("result_json")
+  processingError String?  @map("processing_error")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "face_check_attempts_user_created_idx")
+  @@map("face_check_attempts")
+}
+
+model ChemistryPhoto {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid @map("user_id")
+  storageKey  String   @map("storage_key")
+  status      String   @default("uploaded")
+  createdAt   DateTime @default(now()) @map("created_at")
+  processedAt DateTime? @map("processed_at")
+  deleteAt    DateTime? @map("delete_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "chemistry_photos_user_created_idx")
+  @@map("chemistry_photos")
 }
 
 model VerificationStatus {

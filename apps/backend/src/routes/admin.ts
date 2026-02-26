@@ -298,6 +298,8 @@ async function deleteUserAssociations(client: any, userId: string, normalizedEma
   await safeDeleteMany("selfieVerificationSession", () =>
     client.selfieVerificationSession.deleteMany({ where: { userId } }),
   );
+  await safeDeleteMany("faceCheckAttempt", () => client.faceCheckAttempt.deleteMany({ where: { userId } }));
+  await safeDeleteMany("chemistryPhoto", () => client.chemistryPhoto.deleteMany({ where: { userId } }));
   await safeDeleteMany("verificationStatus", () => client.verificationStatus.deleteMany({ where: { userId } }));
   await safeDeleteMany("phoneVerification", () => client.phoneVerification.deleteMany({ where: { userId } }));
   await safeDeleteMany("profileEmbedding", () => client.profileEmbedding.deleteMany({ where: { userId } }));
@@ -406,6 +408,17 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
         selfieUploadedAt: null,
         selfieReviewReason: null,
         selfieLastCheckedAt: null,
+        faceCheckStatus: "not_started",
+        faceCheckPassedAt: null,
+        faceCheckModeOverride: null,
+        faceEmbeddingJson: Prisma.DbNull,
+        faceEmbeddingVersion: null,
+        faceCheckLastReason: null,
+        faceDuplicateRiskScore: null,
+        chemistryStatus: "off",
+        chemistryTags: [],
+        chemistryUpdatedAt: null,
+        chemistryEmbeddingJson: Prisma.DbNull,
         isVerifiedToday: false,
         verificationRefreshedAt: null,
         stripeCustomerId: null,

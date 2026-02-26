@@ -12,6 +12,7 @@ import {
 } from "../config/flags";
 import { requireHighTrust } from "../middleware/requireLaunchGate";
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
+import { requireFaceCheck } from "../middleware/requireFaceCheck";
 import { validate } from "../middleware/validate";
 import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
@@ -38,6 +39,7 @@ import {
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
+import { computeJaccard, chemistryDropCount } from "../services/chemistry";
 
 export const router = Router();
 
@@ -89,6 +91,7 @@ const MATCH_DROP_MEMBER_COOLDOWN_HOURS = parsePositiveInt(process.env.MATCH_DROP
 const MATCH_DROP_FREE_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FREE_SLATE_SIZE, FREE_CORE_MATCH_LIMIT);
 const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_SLATE_SIZE, 12);
 const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
+const CHEMISTRY_MATCH_BOOST = parseFiniteNumber(process.env.CHEMISTRY_MATCH_BOOST, 10);
 
 type MatchDropTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
 
@@ -335,6 +338,27 @@ function safePolitics(value: unknown, consent: unknown): MatchContext["politics"
   };
 }
 
+function getChemistryTagList(
+  userTags: unknown,
+  valuesMap: unknown,
+): string[] {
+  const direct = safeStringArray(userTags) ?? [];
+  const map = valuesMap && typeof valuesMap === "object" ? (valuesMap as Record<string, unknown>) : {};
+  const fromMap = safeStringArray(map.chemistry_tags) ?? [];
+  const interests = safeStringArray(map.interests) ?? [];
+  const all = [...direct, ...fromMap, ...interests].map((value) => value.trim().toLowerCase().replace(/\s+/g, "_"));
+  return Array.from(new Set(all.filter((value) => value.length > 0)));
+}
+
+function findSharedTags(left: string[], right: string[]): string[] {
+  if (!left.length || !right.length) {
+    return [];
+  }
+  const rightSet = new Set(right);
+  const shared = left.filter((tag) => rightSet.has(tag));
+  return Array.from(new Set(shared)).slice(0, 4);
+}
+
 function buildMatchContext(source: MatchContextSource): MatchContext {
   const map = (source.valuesMap?.map ?? {}) as Record<string, unknown>;
   const ageMin = source.preferences?.ageMin;
@@ -463,7 +487,7 @@ viewerId: string,
   };
 }
 
-router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
+router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
   try {
     const { email, limit, force } = req.query as unknown as MatchQueryInput;
     const normalizedEmail = email.trim().toLowerCase();
@@ -483,6 +507,10 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     }
 
     const requestedLimit = limit ?? 20;
+    const seekerChemistryTags = getChemistryTagList(
+      (seeker as any).chemistryTags,
+      seeker.valuesMap?.map,
+    );
     const seekerTier = resolveMembershipTier({
       planStatus: seeker.planStatus,
       membershipActiveUntil: seeker.membershipActiveUntil,
@@ -558,6 +586,7 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
             planStatus: true,
             membershipActiveUntil: true,
             membershipSource: true,
+            chemistryTags: true,
           },
         })
       : [];
@@ -581,10 +610,19 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
             ? VERIFIED_LANE_SCORE_BOOST
             : Math.max(1, VERIFIED_LANE_SCORE_BOOST / 2)
           : 0;
+        const candidateChemistryTags = getChemistryTagList(
+          candidateStatus?.chemistryTags,
+          { interests: entry.candidate.interests },
+        );
+        const chemistrySimilarity = computeJaccard(seekerChemistryTags, candidateChemistryTags);
+        const chemistryBoost = chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * chemistrySimilarity : 0;
+        const sharedChemistryTags = findSharedTags(seekerChemistryTags, candidateChemistryTags);
         return {
           ...entry,
-          adjustedScore: entry.score + laneBoost,
+          adjustedScore: entry.score + laneBoost + chemistryBoost,
           candidateIsPaidLane,
+          chemistrySimilarity,
+          sharedChemistryTags,
         };
       })
       .sort((left, right) => right.adjustedScore - left.adjustedScore);
@@ -760,6 +798,13 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
           photoVerified: candidatePhotoVerified.get(snapshot.id) ?? false,
           verifiedLane: candidatePaidLane.get(snapshot.id) ?? false,
         },
+        chemistry: {
+          similarity: Number((entry.chemistrySimilarity ?? 0).toFixed(3)),
+          sharedTags: entry.sharedChemistryTags ?? [],
+        },
+        whyYoureSeeingThis: (entry.sharedChemistryTags ?? []).length
+          ? [`Shared interests: ${(entry.sharedChemistryTags ?? []).join(", ")}`]
+          : ["Aligned intent, distance, and profile signals from your match preferences."],
         explanations: {},
         compatibility: rcfaCompatibility,
         chat,
@@ -804,6 +849,70 @@ router.get("/", validate(matchQuerySchema, "query"), async (req, res) => {
     });
   } catch (error: any) {
     console.error("matches lookup error:", error?.message || error);
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+});
+
+router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
+  try {
+    const { email } = req.query as unknown as MatchQueryInput;
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: {
+        id: true,
+      },
+    });
+    if (!user) {
+      res.json({ ok: true, items: [], count: 0, source: "none" });
+      return;
+    }
+
+    const slate = await prisma.matchSlate.findUnique({
+      where: { userId: user.id },
+      select: {
+        data: true,
+        generatedAt: true,
+        nextDropAt: true,
+        tier: true,
+      },
+    });
+    const payload = parseMatchSlatePayload(slate?.data ?? null);
+    if (!payload) {
+      res.json({ ok: true, items: [], count: 0, source: "none" });
+      return;
+    }
+
+    const dropCount = chemistryDropCount();
+    const items = payload.items.slice(0, dropCount).map((entry: any) => {
+      const sharedTags = Array.isArray(entry?.chemistry?.sharedTags)
+        ? entry.chemistry.sharedTags.filter((tag: unknown) => typeof tag === "string")
+        : [];
+      const whyYoureSeeingThis = sharedTags.length
+        ? [`Shared interest tags: ${sharedTags.join(", ")}`]
+        : Array.isArray(entry?.whyYoureSeeingThis)
+        ? entry.whyYoureSeeingThis
+        : ["This match aligns with your intent and profile preferences."];
+      return {
+        ...entry,
+        whyYoureSeeingThis,
+      };
+    });
+    res.json({
+      ok: true,
+      items,
+      count: items.length,
+      source: "match_slate",
+      meta: slate
+        ? {
+            generatedAt: slate.generatedAt.toISOString(),
+            nextDropAt: slate.nextDropAt.toISOString(),
+            tier: slate.tier,
+          }
+        : null,
+    });
+  } catch (error: any) {
+    console.error("drops lookup error:", error?.message || error);
     res.status(500).json({ ok: false, error: "server error" });
   }
 });
@@ -887,6 +996,7 @@ router.post(
   "/chat/consent",
   requireHighTrust(),
   requireBasicIdentity(),
+  requireFaceCheck("messaging"),
   validate(chatConsentSchema),
   async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
@@ -965,7 +1075,7 @@ router.post(
   },
 );
 
-router.get("/chat/messages", validate(chatMessagesQuerySchema, "query"), async (req, res) => {
+router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessagesQuerySchema, "query"), async (req, res) => {
   const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
   const normalizedEmail = payload.email.toLowerCase();
 
@@ -1024,6 +1134,7 @@ router.post(
   "/chat/messages",
   requireHighTrust(),
   requireBasicIdentity(),
+  requireFaceCheck("messaging"),
   validate(chatMessageSendSchema),
   async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;

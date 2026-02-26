@@ -272,3 +272,50 @@ export async function resolveProfilePhotoDisplayUrl(value: string): Promise<stri
   }
   return null;
 }
+
+export async function downloadProfilePhotoBytes(key: string): Promise<Buffer> {
+  const safe = assertSafeProfilePhotoKey(key);
+  const hasLocalCopy = await localProfilePhotoExists(safe);
+  if (hasLocalCopy) {
+    return fs.readFile(toLocalPath(safe));
+  }
+
+  if (resolveStorageProvider() !== "s3") {
+    throw new Error("profile_photo_not_found");
+  }
+
+  const bucket = resolveS3Bucket();
+  if (!bucket) {
+    throw new Error("profile_photo_not_found");
+  }
+
+  const response = await getS3Client().send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: safe,
+    }),
+  );
+  const body = response.Body;
+  if (!body) {
+    throw new Error("profile_photo_not_found");
+  }
+
+  if (typeof (body as any).transformToByteArray === "function") {
+    const bytes = await (body as any).transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  if (body instanceof Uint8Array) {
+    return Buffer.from(body);
+  }
+
+  if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
+    const chunks: Buffer[] = [];
+    for await (const chunk of body as any) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  throw new Error("unsupported_profile_photo_stream");
+}

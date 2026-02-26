@@ -14,6 +14,16 @@ import {
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
 } from "../services/profilePhotoStorage";
+import {
+  addChemistryPhoto,
+  chemistryEnabled,
+  chemistryMaxPhotos,
+  deleteChemistryPhoto,
+  getChemistryState,
+  updateChemistryTags,
+} from "../services/chemistry";
+import { enqueueChemistryProcessing } from "../services/chemistryQueue";
+import { getFaceCheckState } from "../services/faceCheck";
 
 export const dashboardRouter = Router();
 
@@ -57,6 +67,22 @@ const profilePhotoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
 }).single("file");
+const chemistryPhotoUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+}).single("file");
+
+const chemistryTagsSchema = z
+  .object({
+    tags: z.array(z.string().trim().min(1).max(64)).max(30),
+  })
+  .strict();
+
+const chemistryPhotoParamSchema = z
+  .object({
+    photoId: z.string().uuid(),
+  })
+  .strict();
 
 const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
   profilePhotoUpload(req, res, (err: unknown) => {
@@ -68,6 +94,24 @@ const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
       const message = code === "LIMIT_FILE_SIZE" ? "Photo file is too large." : "Could not upload that photo.";
       return next(
         new AppError(413, "photo_upload_error", message, {
+          reason: code.toLowerCase(),
+        }),
+      );
+    }
+    return next(err);
+  });
+};
+
+const handleChemistryPhotoUpload = (req: any, res: any, next: any) => {
+  chemistryPhotoUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if ((err as { name?: string }).name === "MulterError") {
+      const code = (err as { code?: string }).code ?? "upload_error";
+      const message = code === "LIMIT_FILE_SIZE" ? "Chemistry photo file is too large." : "Could not upload that photo.";
+      return next(
+        new AppError(413, "chemistry_upload_error", message, {
           reason: code.toLowerCase(),
         }),
       );
@@ -965,6 +1009,11 @@ dashboardRouter.get(
       }
     }
 
+    const [faceCheck, chemistry] = await Promise.all([
+      getFaceCheckState(userId),
+      getChemistryState(userId),
+    ]);
+
     res.json({
       ok: true,
       user: {
@@ -992,7 +1041,9 @@ dashboardRouter.get(
         phoneVerifiedAt: phoneVerifiedAt?.toISOString() ?? null,
         selfieStatus,
         selfieReviewReason: user.selfieReviewReason ?? null,
+        faceCheck,
       },
+      chemistry,
       membership: {
         status: user.planStatus,
         tier: tierLabel,
@@ -1731,5 +1782,170 @@ dashboardRouter.delete(
       remaining: Math.max(0, photoLimit - nextPhotos.length),
       tier: tierLabel,
     });
+  }),
+);
+
+dashboardRouter.get(
+  "/chemistry",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+
+    const state = await getChemistryState(userId);
+    const photos = chemistryEnabled()
+      ? await prisma.chemistryPhoto.findMany({
+          where: { userId },
+          orderBy: { createdAt: "desc" },
+          take: chemistryMaxPhotos(),
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+          },
+        })
+      : [];
+
+    res.json({
+      ok: true,
+      chemistry: {
+        ...state,
+        photos: photos.map((photo) => ({
+          id: photo.id,
+          status: photo.status,
+          createdAt: photo.createdAt.toISOString(),
+        })),
+      },
+    });
+  }),
+);
+
+dashboardRouter.post(
+  "/chemistry/photos/upload",
+  handleChemistryPhotoUpload,
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+
+    const file = (req as { file?: Express.Multer.File }).file;
+    if (!file) {
+      throw new AppError(400, "validation_error", "Upload a photo to continue.", {
+        reason: "photo_required",
+        fields: { file: ["Upload a photo to continue."] },
+      });
+    }
+    const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedMimeTypes.has(file.mimetype)) {
+      throw new AppError(400, "validation_error", "Upload a JPG, PNG, or WEBP image.", {
+        reason: "invalid_photo_type",
+        fields: { file: ["Upload a JPG, PNG, or WEBP image."] },
+      });
+    }
+
+    try {
+      const created = await addChemistryPhoto(userId, file);
+      enqueueChemistryProcessing(userId);
+      const state = await getChemistryState(userId);
+      res.status(201).json({
+        ok: true,
+        photo: {
+          id: created.id,
+          status: "uploaded",
+        },
+        chemistry: state,
+      });
+    } catch (error: any) {
+      if (error?.message === "chemistry_photo_limit") {
+        throw new AppError(403, "chemistry_photo_limit", "Chemistry allows up to 12 uploaded photos.", {
+          reason: "chemistry_photo_limit",
+        });
+      }
+      throw error;
+    }
+  }),
+);
+
+dashboardRouter.post(
+  "/chemistry/process",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    enqueueChemistryProcessing(userId);
+    res.status(202).json({ ok: true, queued: true });
+  }),
+);
+
+dashboardRouter.patch(
+  "/chemistry/tags",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+
+    const parsed = chemistryTagsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, "validation_error", "Enter valid interest tags.", {
+        reason: "invalid_chemistry_tags",
+      });
+    }
+    const tags = await updateChemistryTags(userId, parsed.data.tags);
+    res.json({
+      ok: true,
+      tags,
+    });
+  }),
+);
+
+dashboardRouter.delete(
+  "/chemistry/photos/:photoId",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    const parsed = chemistryPhotoParamSchema.safeParse(req.params);
+    if (!parsed.success) {
+      throw new AppError(400, "validation_error", "Invalid chemistry photo selection.", {
+        reason: "invalid_photo_id",
+      });
+    }
+    try {
+      await deleteChemistryPhoto(userId, parsed.data.photoId);
+    } catch (error: any) {
+      if (error?.message === "chemistry_photo_not_found") {
+        throw new AppError(404, "chemistry_photo_not_found", "Chemistry photo not found.", {
+          reason: "chemistry_photo_not_found",
+        });
+      }
+      throw error;
+    }
+    const state = await getChemistryState(userId);
+    res.json({ ok: true, chemistry: state });
   }),
 );

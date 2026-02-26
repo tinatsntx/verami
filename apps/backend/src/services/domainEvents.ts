@@ -85,7 +85,7 @@ export async function emitUserVerificationUpdated(
       phoneVerified?: boolean;
       selfieStatus?: string | null;
     };
-    source: "phone_check" | "selfie_admin" | "selfie_auto";
+    source: "phone_check" | "selfie_admin" | "selfie_auto" | "facecheck";
   },
 ): Promise<void> {
   await recordDomainEvent(db, {

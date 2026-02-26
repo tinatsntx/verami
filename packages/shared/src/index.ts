@@ -17,3 +17,5 @@ export * from "./schemas";
 export * from "./config/payments";
 export * from "./payments/providers";
 export * from "./prompts/identityVerificationCopy";
+export * from "./facecheck";
+export * from "./chemistry";

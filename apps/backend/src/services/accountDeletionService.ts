@@ -430,6 +430,13 @@ function buildExportPayload(input: {
     verified: boolean;
     planStatus: string;
     membershipActiveUntil: Date | null;
+    faceCheckStatus: string;
+    faceCheckPassedAt: Date | null;
+    faceCheckLastReason: string | null;
+    faceDuplicateRiskScore: number | null;
+    chemistryStatus: string;
+    chemistryTags: string[];
+    chemistryUpdatedAt: Date | null;
   };
   profile: {
     displayName: string;
@@ -449,6 +456,13 @@ function buildExportPayload(input: {
       verified: input.user.verified,
       planStatus: input.user.planStatus,
       membershipActiveUntil: input.user.membershipActiveUntil?.toISOString() ?? null,
+      faceCheckStatus: input.user.faceCheckStatus,
+      faceCheckPassedAt: input.user.faceCheckPassedAt?.toISOString() ?? null,
+      faceCheckLastReason: input.user.faceCheckLastReason ?? null,
+      faceDuplicateRiskScore: input.user.faceDuplicateRiskScore ?? null,
+      chemistryStatus: input.user.chemistryStatus,
+      chemistryTags: input.user.chemistryTags,
+      chemistryUpdatedAt: input.user.chemistryUpdatedAt?.toISOString() ?? null,
     },
     profile: input.profile
       ? {
@@ -473,6 +487,13 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       verified: true,
       planStatus: true,
       membershipActiveUntil: true,
+      faceCheckStatus: true,
+      faceCheckPassedAt: true,
+      faceCheckLastReason: true,
+      faceDuplicateRiskScore: true,
+      chemistryStatus: true,
+      chemistryTags: true,
+      chemistryUpdatedAt: true,
       profile: {
         select: {
           displayName: true,

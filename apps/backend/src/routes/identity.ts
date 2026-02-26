@@ -23,6 +23,14 @@ import {
   recordSelfieAgeGateResult,
   selfieAgeGateEnabled,
 } from "../services/selfieAgeGate";
+import {
+  createFaceCheckAttempt,
+  faceCheckEnabled,
+  getFaceCheckState,
+  saveFaceCheckStepKey,
+} from "../services/faceCheck";
+import { enqueueFaceCheckAttempt } from "../services/faceCheckQueue";
+import { uploadFaceCheckMedia } from "../services/trustMediaStorage";
 
 const router = Router();
 const publicRouter = Router();
@@ -33,6 +41,7 @@ const idAgeCheckUpload = upload.fields([
   { name: "idBack", maxCount: 1 },
   { name: "selfie", maxCount: 1 },
 ]);
+const faceCheckUpload = upload.single("file");
 
 const handleSelfieUpload = (req: any, res: any, next: any) => {
   selfieUpload(req, res, (err: unknown) => {
@@ -69,6 +78,29 @@ const handleIdAgeCheckUpload = (req: any, res: any, next: any) => {
           413,
           "PAYLOAD_TOO_LARGE",
           isTooLarge ? "Verification image is too large. Please retake the photo." : "Could not upload verification images.",
+          {
+            reason: isTooLarge ? "file_too_large" : "upload_error",
+            retryable: isTooLarge,
+          },
+        ),
+      );
+    }
+    return next(err);
+  });
+};
+
+const handleFaceCheckUpload = (req: any, res: any, next: any) => {
+  faceCheckUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if (err instanceof multer.MulterError) {
+      const isTooLarge = err.code === "LIMIT_FILE_SIZE";
+      return next(
+        new AppError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          isTooLarge ? "Face Check image is too large. Please retake the photo." : "Could not upload that image.",
           {
             reason: isTooLarge ? "file_too_large" : "upload_error",
             retryable: isTooLarge,
@@ -217,6 +249,18 @@ const idAgeCheckUploadSchema = z
       .trim()
       .max(1000)
       .optional(),
+  })
+  .strict();
+
+const faceCheckAttemptParamSchema = z
+  .object({
+    attemptId: z.string().uuid(),
+  })
+  .strict();
+
+const faceCheckUploadBodySchema = z
+  .object({
+    step: z.enum(["front", "left", "right", "smile"]),
   })
   .strict();
 
@@ -376,6 +420,151 @@ router.post("/selfie/session", validateBody(selfieSessionSchema), asyncHandler(a
   }
   const captureUrl = buildCaptureUrl(req, "/verify/selfie", token);
   res.json({ ok: true, token, captureUrl });
+}));
+
+router.post("/facecheck/attempt", asyncHandler(async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  if (!faceCheckEnabled()) {
+    throw new AppError(503, "FACECHECK_UNAVAILABLE", "Face Check is not enabled.", {
+      reason: "facecheck_disabled",
+      retryable: false,
+    });
+  }
+
+  let attempt;
+  try {
+    attempt = await createFaceCheckAttempt(userId);
+  } catch (error: any) {
+    if (error?.message === "facecheck_attempt_limit") {
+      throw new AppError(429, "RATE_LIMITED", "You’ve reached the Face Check retry limit for today.", {
+        reason: "facecheck_attempt_limit",
+      });
+    }
+    throw error;
+  }
+
+  const uploadPathBase = "/api/identity/facecheck/attempt";
+  const uploadUrls = Object.fromEntries(
+    [...attempt.requiredSteps, ...attempt.optionalSteps].map((step) => [
+      step,
+      `${uploadPathBase}/${attempt.attemptId}/upload?step=${encodeURIComponent(step)}`,
+    ]),
+  ) as Record<string, string>;
+
+  res.status(201).json({
+    ok: true,
+    attemptId: attempt.attemptId,
+    requiredSteps: attempt.requiredSteps,
+    optionalSteps: attempt.optionalSteps,
+    uploadUrls,
+  });
+}));
+
+router.post(
+  "/facecheck/attempt/:attemptId/upload",
+  validateParams(faceCheckAttemptParamSchema),
+  handleFaceCheckUpload,
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+
+    const parsedBody = faceCheckUploadBodySchema.safeParse({
+      step: req.query?.step ?? req.body?.step,
+    });
+    if (!parsedBody.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Step is required.", {
+        reason: "step_required",
+        fields: { step: ["Choose front, left, right, or smile."] },
+      });
+    }
+    const file = req.file;
+    if (!file) {
+      throw new AppError(400, "VALIDATION_ERROR", "Upload an image for this step.", {
+        reason: "file_required",
+        fields: { file: ["Upload an image for this step."] },
+      });
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Upload a JPG, PNG, or WEBP image.", {
+        reason: "unsupported_type",
+        fields: { file: ["Upload a JPG, PNG, or WEBP image."] },
+      });
+    }
+
+    const attemptId = (req.params as { attemptId: string }).attemptId;
+    const attempt = await prisma.faceCheckAttempt.findUnique({
+      where: { id: attemptId },
+      select: { id: true, userId: true, status: true },
+    });
+    if (!attempt || attempt.userId !== userId) {
+      throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", {
+        reason: "facecheck_attempt_not_found",
+      });
+    }
+    if (attempt.status === "passed") {
+      throw new AppError(409, "CONFLICT", "This Face Check attempt is already complete.", {
+        reason: "facecheck_already_complete",
+      });
+    }
+
+    const step = parsedBody.data.step;
+    let storageKey: string;
+    try {
+      storageKey = await uploadFaceCheckMedia(userId, attemptId, step, file);
+    } catch (error: any) {
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Could not upload Face Check image right now.", {
+        reason: error?.message ?? "facecheck_upload_failed",
+        retryable: true,
+      });
+    }
+    await saveFaceCheckStepKey(attemptId, step, storageKey);
+
+    res.json({
+      ok: true,
+      attemptId,
+      step,
+      uploaded: true,
+    });
+  }),
+);
+
+router.post(
+  "/facecheck/attempt/:attemptId/submit",
+  validateParams(faceCheckAttemptParamSchema),
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+    }
+
+    const attemptId = (req.params as { attemptId: string }).attemptId;
+    const attempt = await prisma.faceCheckAttempt.findUnique({
+      where: { id: attemptId },
+      select: { id: true, userId: true },
+    });
+    if (!attempt || attempt.userId !== userId) {
+      throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", {
+        reason: "facecheck_attempt_not_found",
+      });
+    }
+
+    enqueueFaceCheckAttempt(attemptId);
+    res.status(202).json({ ok: true, queued: true, attemptId });
+  }),
+);
+
+router.get("/facecheck/status", asyncHandler(async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const state = await getFaceCheckState(userId);
+  res.json({ ok: true, ...state });
 }));
 
 router.post("/id-age-check/session", validateBody(idAgeCheckSessionSchema), asyncHandler(async (req, res) => {
@@ -909,6 +1098,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     userId,
     required: Boolean(ageGate.requiresIdAgeCheck),
   });
+  const faceCheck = await getFaceCheckState(userId);
   const phoneVerified = isPhoneVerified({
     phoneVerified: user.phoneVerified,
     phoneVerifiedAt: user.phoneVerifiedAt,
@@ -926,6 +1116,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     selfieReviewReason,
     ageGate,
     idAgeCheck,
+    faceCheck,
   });
 }));
 
