@@ -23,6 +23,7 @@ describeDb("dashboard hub routes", () => {
 
   beforeAll(async () => {
     await ensureDatabaseReady();
+    process.env.CHEMISTRY_MODE = "on";
 
     await prisma.user.upsert({
       where: { id: userId },
@@ -324,5 +325,28 @@ describeDb("dashboard hub routes", () => {
     expect(typeof firstPhoto).toBe("string");
     expect(firstPhoto).toContain("/uploads/profile-photos/");
     expect(firstPhoto?.startsWith("profile-photos/")).toBe(false);
+  });
+
+  it("blocks legacy dashboard chemistry upload and tag routes", async () => {
+    await request(app)
+      .post("/v1/me/chemistry/photos/upload")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(410);
+
+    await request(app)
+      .post("/v1/me/chemistry/process")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(410);
+
+    await request(app)
+      .patch("/v1/me/chemistry/tags")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ tags: ["hiking"] })
+      .expect(410);
+
+    await request(app)
+      .delete("/v1/me/chemistry/photos/00000000-0000-4000-8000-000000000000")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(410);
   });
 });

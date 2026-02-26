@@ -64,10 +64,11 @@ export type DashboardSummary = {
   chemistry?: {
     enabled: boolean;
     status: "off" | "pending" | "ready" | "error";
-    tags: string[];
     updatedAt: string | null;
     photoCount: number;
     maxPhotos: number;
+    consentAt: string | null;
+    hasInsights: boolean;
   };
   membership: {
     status: string;
@@ -168,7 +169,6 @@ type DashboardChemistryResponse = {
   chemistry: {
     enabled: boolean;
     status: "off" | "pending" | "ready" | "error";
-    tags: string[];
     updatedAt: string | null;
     photoCount: number;
     maxPhotos: number;
@@ -183,11 +183,6 @@ type DashboardChemistryResponse = {
       mobileWebLink: string | null;
       sessionTtlMinutes: number;
     };
-    photos?: Array<{
-      id: string;
-      status: string;
-      createdAt: string;
-    }>;
   };
 };
 
@@ -367,30 +362,6 @@ export async function createDashboardChemistryMobileSession() {
 
 export async function resetDashboardChemistry() {
   return deleteMemberJSON<{ ok: true; reset: true }>("/v1/me/chemistry");
-}
-
-export async function uploadDashboardChemistryPhoto(file: File) {
-  const formData = new FormData();
-  formData.append("file", file);
-  return postMemberFormData<{
-    ok: true;
-    photo: { id: string; status: string };
-    chemistry: DashboardChemistryResponse["chemistry"];
-  }>("/v1/me/chemistry/photos/upload", formData);
-}
-
-export async function runDashboardChemistryProcessing() {
-  return postMemberJSON<{ ok: true; queued: true }>("/v1/me/chemistry/process", {});
-}
-
-export async function patchDashboardChemistryTags(tags: string[]) {
-  return patchMemberJSON<{ ok: true; tags: string[] }>("/v1/me/chemistry/tags", { tags });
-}
-
-export async function removeDashboardChemistryPhoto(photoId: string) {
-  return deleteMemberJSON<{ ok: true; chemistry: DashboardChemistryResponse["chemistry"] }>(
-    `/v1/me/chemistry/photos/${encodeURIComponent(photoId)}`,
-  );
 }
 
 export async function fetchConciergeThread(limit?: number) {
