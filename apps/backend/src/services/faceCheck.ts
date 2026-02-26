@@ -91,7 +91,7 @@ function parseAttemptStepMap(value: unknown): FaceCheckAttemptStepMap {
   }
   const record = value as Record<string, unknown>;
   const output: FaceCheckAttemptStepMap = {};
-  for (const step of [...LEGACY_REQUIRED_STEPS, "look_up", "look_down", "smile"]) {
+  for (const step of ["front", "left", "right", "look_up", "look_down", "smile"] as FaceCheckStep[]) {
     const entry = record[step];
     if (typeof entry === "string" && entry.trim().length > 0) {
       output[step] = entry.trim();
