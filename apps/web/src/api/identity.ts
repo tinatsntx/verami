@@ -24,6 +24,16 @@ export type IdentityStatusResponse = {
     reasonCodes: string[];
     providerCheckId: string | null;
   };
+  faceCheck?: {
+    enabled: boolean;
+    mode: "off" | "optional" | "required_for_matching" | "required_for_messaging";
+    status: "not_started" | "pending" | "passed" | "failed" | "needs_retry";
+    lastReason: string | null;
+    passedAt: string | null;
+    duplicateRiskScore: number | null;
+    latestAttemptId: string | null;
+    nextAction: "start" | "retry" | "wait" | "complete";
+  };
 };
 
 export type LegacyPhoneVerificationStatus = {
@@ -269,6 +279,67 @@ export async function uploadIdAgeCheck(payload: {
   }>("/api/identity/id-age-check/upload", formData);
 }
 
+export async function createFaceCheckAttempt(): Promise<{
+  ok: true;
+  attemptId: string;
+  requiredSteps: Array<"front" | "left" | "right">;
+  optionalSteps: Array<"smile">;
+  uploadUrls: Record<string, string>;
+}> {
+  return postJSON<{
+    ok: true;
+    attemptId: string;
+    requiredSteps: Array<"front" | "left" | "right">;
+    optionalSteps: Array<"smile">;
+    uploadUrls: Record<string, string>;
+  }>("/api/identity/facecheck/attempt", {});
+}
+
+export async function uploadFaceCheckStep(payload: {
+  attemptId: string;
+  step: "front" | "left" | "right" | "smile";
+  file: File;
+}): Promise<{ ok: true; attemptId: string; step: string; uploaded: true }> {
+  const formData = new FormData();
+  formData.append("step", payload.step);
+  formData.append("file", payload.file);
+  return postFormData<{ ok: true; attemptId: string; step: string; uploaded: true }>(
+    `/api/identity/facecheck/attempt/${encodeURIComponent(payload.attemptId)}/upload`,
+    formData,
+  );
+}
+
+export async function submitFaceCheckAttempt(attemptId: string): Promise<{ ok: true; queued: true; attemptId: string }> {
+  return postJSON<{ ok: true; queued: true; attemptId: string }>(
+    `/api/identity/facecheck/attempt/${encodeURIComponent(attemptId)}/submit`,
+    {},
+  );
+}
+
+export async function fetchFaceCheckStatus(): Promise<{
+  ok: true;
+  enabled: boolean;
+  mode: "off" | "optional" | "required_for_matching" | "required_for_messaging";
+  status: "not_started" | "pending" | "passed" | "failed" | "needs_retry";
+  lastReason: string | null;
+  passedAt: string | null;
+  duplicateRiskScore: number | null;
+  latestAttemptId: string | null;
+  nextAction: "start" | "retry" | "wait" | "complete";
+}> {
+  return getJSON<{
+    ok: true;
+    enabled: boolean;
+    mode: "off" | "optional" | "required_for_matching" | "required_for_messaging";
+    status: "not_started" | "pending" | "passed" | "failed" | "needs_retry";
+    lastReason: string | null;
+    passedAt: string | null;
+    duplicateRiskScore: number | null;
+    latestAttemptId: string | null;
+    nextAction: "start" | "retry" | "wait" | "complete";
+  }>("/api/identity/facecheck/status", { cache: "no-store" });
+}
+
 function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusResponse {
   const reviewReason = typeof input.selfieReviewReason === "string" ? input.selfieReviewReason.trim() : "";
   const normalizedReason = reviewReason.toLowerCase();
@@ -324,6 +395,31 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
           reasonCodes: [],
           providerCheckId: null,
         };
+  const faceCheck =
+    input.faceCheck && input.faceCheck.enabled
+      ? {
+          enabled: true,
+          mode: input.faceCheck.mode ?? "optional",
+          status: input.faceCheck.status ?? "not_started",
+          lastReason: typeof input.faceCheck.lastReason === "string" ? input.faceCheck.lastReason : null,
+          passedAt: input.faceCheck.passedAt ?? null,
+          duplicateRiskScore:
+            typeof input.faceCheck.duplicateRiskScore === "number" && Number.isFinite(input.faceCheck.duplicateRiskScore)
+              ? input.faceCheck.duplicateRiskScore
+              : null,
+          latestAttemptId: input.faceCheck.latestAttemptId ?? null,
+          nextAction: input.faceCheck.nextAction ?? "start",
+        }
+      : {
+          enabled: false,
+          mode: "off" as const,
+          status: "not_started" as const,
+          lastReason: null,
+          passedAt: null,
+          duplicateRiskScore: null,
+          latestAttemptId: null,
+          nextAction: "complete" as const,
+        };
 
   return {
     phoneVerified: Boolean(input.phoneVerified),
@@ -332,6 +428,7 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
     selfieReviewReason: reviewReason || null,
     ageGate,
     idAgeCheck,
+    faceCheck,
   };
 }
 
@@ -400,6 +497,16 @@ function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusR
     reasonCodes: [],
     providerCheckId: null,
   };
+  const faceCheck = sorted.find((item) => item.faceCheck?.enabled)?.faceCheck ?? {
+    enabled: false,
+    mode: "off" as const,
+    status: "not_started" as const,
+    lastReason: null,
+    passedAt: null,
+    duplicateRiskScore: null,
+    latestAttemptId: null,
+    nextAction: "complete" as const,
+  };
 
   return {
     phoneVerified: items.some((item) => item.phoneVerified),
@@ -408,6 +515,7 @@ function mergeIdentityStatuses(items: IdentityStatusResponse[]): IdentityStatusR
     selfieReviewReason: top?.selfieReviewReason ?? bestReason,
     ageGate,
     idAgeCheck,
+    faceCheck,
   };
 }
 

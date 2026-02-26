@@ -202,6 +202,7 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 - [Threshold Tuning](docs/runbooks/threshold-tuning.md)
 - [Security Review Checklist](docs/SECURITY_REVIEW_CHECKLIST.md)
 - [Rollout Plan](docs/LAUNCH_PLAN.md)
+- [Face Check + Chemistry](docs/FACECHECK_CHEMISTRY.md)
 
 ## Current Status
 - ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)

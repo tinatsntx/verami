@@ -50,6 +50,24 @@ export type DashboardSummary = {
     phoneVerifiedAt: string | null;
     selfieStatus: string;
     selfieReviewReason: string | null;
+    faceCheck?: {
+      enabled: boolean;
+      mode: "off" | "optional" | "required_for_matching" | "required_for_messaging";
+      status: "not_started" | "pending" | "passed" | "failed" | "needs_retry";
+      lastReason: string | null;
+      passedAt: string | null;
+      duplicateRiskScore: number | null;
+      latestAttemptId: string | null;
+      nextAction: "start" | "retry" | "wait" | "complete";
+    };
+  };
+  chemistry?: {
+    enabled: boolean;
+    status: "off" | "pending" | "ready" | "error";
+    tags: string[];
+    updatedAt: string | null;
+    photoCount: number;
+    maxPhotos: number;
   };
   membership: {
     status: string;
@@ -143,6 +161,23 @@ type DashboardProfilePhotosResponse = {
   limit: number;
   remaining: number;
   tier: "FREE_CORE" | "FOUNDING" | "MEMBER";
+};
+
+type DashboardChemistryResponse = {
+  ok: true;
+  chemistry: {
+    enabled: boolean;
+    status: "off" | "pending" | "ready" | "error";
+    tags: string[];
+    updatedAt: string | null;
+    photoCount: number;
+    maxPhotos: number;
+    photos?: Array<{
+      id: string;
+      status: string;
+      createdAt: string;
+    }>;
+  };
 };
 
 type ConciergeThreadResponse = {
@@ -302,6 +337,34 @@ export async function removeDashboardProfilePhoto(index: number) {
     `/v1/me/profile/photos/${encodeURIComponent(String(index))}`,
   );
   return normalizeProfilePhotoResponse(response);
+}
+
+export async function fetchDashboardChemistry() {
+  return getMemberJSON<DashboardChemistryResponse>("/v1/me/chemistry");
+}
+
+export async function uploadDashboardChemistryPhoto(file: File) {
+  const formData = new FormData();
+  formData.append("file", file);
+  return postMemberFormData<{
+    ok: true;
+    photo: { id: string; status: string };
+    chemistry: DashboardChemistryResponse["chemistry"];
+  }>("/v1/me/chemistry/photos/upload", formData);
+}
+
+export async function runDashboardChemistryProcessing() {
+  return postMemberJSON<{ ok: true; queued: true }>("/v1/me/chemistry/process", {});
+}
+
+export async function patchDashboardChemistryTags(tags: string[]) {
+  return patchMemberJSON<{ ok: true; tags: string[] }>("/v1/me/chemistry/tags", { tags });
+}
+
+export async function removeDashboardChemistryPhoto(photoId: string) {
+  return deleteMemberJSON<{ ok: true; chemistry: DashboardChemistryResponse["chemistry"] }>(
+    `/v1/me/chemistry/photos/${encodeURIComponent(photoId)}`,
+  );
 }
 
 export async function fetchConciergeThread(limit?: number) {
