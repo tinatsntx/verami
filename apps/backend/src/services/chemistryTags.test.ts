@@ -22,6 +22,22 @@ describe("chemistry tag extraction safety", () => {
     expect(profile.tags).not.toContain("politics");
   });
 
+  it("never maps sensitive model labels to chemistry tags", () => {
+    const tags = mapModelLabelsToTags([
+      "religion gathering",
+      "ethnic style",
+      "health diagnosis",
+      "attractiveness score",
+      "hiking trail",
+    ]);
+
+    expect(tags).toContain("hiking");
+    expect(tags).not.toContain("religion");
+    expect(tags).not.toContain("ethnicity");
+    expect(tags).not.toContain("health");
+    expect(tags).not.toContain("attractiveness");
+  });
+
   it("falls back to filename-based mapping when image content is unavailable", async () => {
     const tags = await extractTagsFromImage(Buffer.from("not-a-real-image"), {
       fileName: "dog-beach-trip.png",

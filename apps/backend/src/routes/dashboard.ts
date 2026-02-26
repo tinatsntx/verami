@@ -16,10 +16,13 @@ import {
 } from "../services/profilePhotoStorage";
 import {
   addChemistryPhoto,
+  chemistryScanSessionTtlMinutes,
   chemistryEnabled,
   chemistryMaxPhotos,
+  createChemistryScanSession,
   deleteChemistryPhoto,
   getChemistryState,
+  resetChemistryArtifacts,
   updateChemistryTags,
 } from "../services/chemistry";
 import { enqueueChemistryProcessing } from "../services/chemistryQueue";
@@ -240,6 +243,27 @@ function resolveRequestOrigin(req: Request): string | null {
   const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const protocol = forwardedProto || req.protocol || "https";
   return `${protocol}://${host}`;
+}
+
+function resolveChemistryDeepLinkBase(): string {
+  const configured = (process.env.CHEMISTRY_MOBILE_DEEP_LINK ?? "verami://chemistry-scan").trim();
+  return configured.length ? configured : "verami://chemistry-scan";
+}
+
+function buildChemistryScanLinks(req: Request, token: string): {
+  mobileDeepLink: string;
+  mobileWebLink: string;
+} {
+  const origin = resolveRequestOrigin(req) ?? "https://intake.verami.app";
+  const encodedToken = encodeURIComponent(token);
+  const mobileDeepLinkBase = resolveChemistryDeepLinkBase().replace(/\?$/, "");
+  const separator = mobileDeepLinkBase.includes("?") ? "&" : "?";
+  const mobileDeepLink = `${mobileDeepLinkBase}${separator}token=${encodedToken}`;
+  const mobileWebBase = (process.env.CHEMISTRY_MOBILE_WEB_LINK ?? `${origin}/mobile/chemistry-scan`).replace(/\/+$/, "");
+  return {
+    mobileDeepLink,
+    mobileWebLink: `${mobileWebBase}?token=${encodedToken}`,
+  };
 }
 
 function normalizePhotoPath(key: string): string {
@@ -1794,6 +1818,22 @@ dashboardRouter.get(
     }
 
     const state = await getChemistryState(userId);
+    const latestScanSession = chemistryEnabled()
+      ? await prisma.chemistryScanSession.findFirst({
+          where: { userId },
+          orderBy: { createdAt: "desc" },
+          select: {
+            token: true,
+            status: true,
+            expiresAt: true,
+            createdAt: true,
+            uploadedCount: true,
+          },
+        })
+      : null;
+    const scanLinks = latestScanSession
+      ? buildChemistryScanLinks(req, latestScanSession.token)
+      : null;
     const photos = chemistryEnabled()
       ? await prisma.chemistryPhoto.findMany({
           where: { userId },
@@ -1811,6 +1851,25 @@ dashboardRouter.get(
       ok: true,
       chemistry: {
         ...state,
+        scan: latestScanSession
+          ? {
+              status: latestScanSession.status,
+              createdAt: latestScanSession.createdAt.toISOString(),
+              expiresAt: latestScanSession.expiresAt.toISOString(),
+              uploadedCount: latestScanSession.uploadedCount,
+              mobileDeepLink: scanLinks?.mobileDeepLink ?? null,
+              mobileWebLink: scanLinks?.mobileWebLink ?? null,
+              sessionTtlMinutes: chemistryScanSessionTtlMinutes(),
+            }
+          : {
+              status: "not_started",
+              createdAt: null,
+              expiresAt: null,
+              uploadedCount: 0,
+              mobileDeepLink: null,
+              mobileWebLink: null,
+              sessionTtlMinutes: chemistryScanSessionTtlMinutes(),
+            },
         photos: photos.map((photo) => ({
           id: photo.id,
           status: photo.status,
@@ -1818,6 +1877,49 @@ dashboardRouter.get(
         })),
       },
     });
+  }),
+);
+
+dashboardRouter.post(
+  "/chemistry/mobile-session",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+
+    const session = await createChemistryScanSession(userId);
+    const links = buildChemistryScanLinks(req, session.token);
+    res.status(201).json({
+      ok: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      mobileDeepLink: links.mobileDeepLink,
+      mobileWebLink: links.mobileWebLink,
+      sessionTtlMinutes: chemistryScanSessionTtlMinutes(),
+    });
+  }),
+);
+
+dashboardRouter.delete(
+  "/chemistry",
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, "unauthorized");
+    }
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    await resetChemistryArtifacts(userId);
+    res.json({ ok: true, reset: true });
   }),
 );
 

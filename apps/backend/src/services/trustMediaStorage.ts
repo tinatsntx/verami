@@ -6,7 +6,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
 import { getOptionalEnv } from "../shared/env.js";
 
 type TrustMediaDomain = "facecheck" | "chemistry";
-type FaceCheckStep = "front" | "left" | "right" | "smile";
+type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads", "trust-media");
 const configuredStorageProvider =

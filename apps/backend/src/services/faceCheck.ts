@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { randomBytes } from "crypto";
 
 import { prisma } from "../db/prisma";
 import { verifySelfie } from "./selfieVerification";
@@ -31,6 +32,9 @@ type FaceCheckState = {
 };
 
 type FaceCheckAttemptStepMap = Partial<Record<FaceCheckStep, string>>;
+type FaceCheckStepNonceMap = Partial<Record<FaceCheckStep, string>>;
+type FaceCheckCapturedAtMap = Partial<Record<FaceCheckStep, string>>;
+type FaceCheckStepHashMap = Partial<Record<FaceCheckStep, string>>;
 
 type FaceCheckProcessResult = {
   status: FaceCheckStatus;
@@ -40,8 +44,9 @@ type FaceCheckProcessResult = {
   liveness: ReturnType<typeof validateLivenessSteps>;
 };
 
-const REQUIRED_STEPS: FaceCheckStep[] = ["front", "left", "right"];
-const OPTIONAL_STEPS: FaceCheckStep[] = ["smile"];
+const LEGACY_REQUIRED_STEPS: FaceCheckStep[] = ["front", "left", "right"];
+const LIVE_CAPTURE_STEP_POOL: FaceCheckStep[] = ["left", "right", "look_up", "look_down", "smile"];
+const HORIZONTAL_STEPS: FaceCheckStep[] = ["left", "right"];
 const EMBEDDING_VERSION = "facecheck-heuristic-v1";
 
 const truthyValues = new Set(["1", "true", "yes", "on"]);
@@ -86,7 +91,74 @@ function parseAttemptStepMap(value: unknown): FaceCheckAttemptStepMap {
   }
   const record = value as Record<string, unknown>;
   const output: FaceCheckAttemptStepMap = {};
-  for (const step of [...REQUIRED_STEPS, ...OPTIONAL_STEPS]) {
+  for (const step of [...LEGACY_REQUIRED_STEPS, "look_up", "look_down", "smile"]) {
+    const entry = record[step];
+    if (typeof entry === "string" && entry.trim().length > 0) {
+      output[step] = entry.trim();
+    }
+  }
+  return output;
+}
+
+function parseChallengeSteps(value: unknown): FaceCheckStep[] {
+  if (!Array.isArray(value)) {
+    return [...LEGACY_REQUIRED_STEPS];
+  }
+  const output: FaceCheckStep[] = [];
+  for (const entry of value) {
+    if (
+      entry === "front" ||
+      entry === "left" ||
+      entry === "right" ||
+      entry === "look_up" ||
+      entry === "look_down" ||
+      entry === "smile"
+    ) {
+      if (!output.includes(entry)) {
+        output.push(entry);
+      }
+    }
+  }
+  return output.length ? output : [...LEGACY_REQUIRED_STEPS];
+}
+
+function parseStepNonces(value: unknown): FaceCheckStepNonceMap {
+  if (!value || typeof value !== "object") {
+    return {};
+  }
+  const record = value as Record<string, unknown>;
+  const output: FaceCheckStepNonceMap = {};
+  for (const step of ["front", "left", "right", "look_up", "look_down", "smile"] as FaceCheckStep[]) {
+    const entry = record[step];
+    if (typeof entry === "string" && entry.trim().length > 0) {
+      output[step] = entry.trim();
+    }
+  }
+  return output;
+}
+
+function parseCapturedAtMap(value: unknown): FaceCheckCapturedAtMap {
+  if (!value || typeof value !== "object") {
+    return {};
+  }
+  const record = value as Record<string, unknown>;
+  const output: FaceCheckCapturedAtMap = {};
+  for (const step of ["front", "left", "right", "look_up", "look_down", "smile"] as FaceCheckStep[]) {
+    const entry = record[step];
+    if (typeof entry === "string" && entry.trim().length > 0) {
+      output[step] = entry.trim();
+    }
+  }
+  return output;
+}
+
+function parseStepHashes(value: unknown): FaceCheckStepHashMap {
+  if (!value || typeof value !== "object") {
+    return {};
+  }
+  const record = value as Record<string, unknown>;
+  const output: FaceCheckStepHashMap = {};
+  for (const step of ["front", "left", "right", "look_up", "look_down", "smile"] as FaceCheckStep[]) {
     const entry = record[step];
     if (typeof entry === "string" && entry.trim().length > 0) {
       output[step] = entry.trim();
@@ -209,6 +281,37 @@ function parseMaxAttemptsPerDay(): number {
   return clamp(parsePositiveInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_DAY, 4), 1, 20);
 }
 
+function parseAttemptTtlMs(): number {
+  const seconds = clamp(parsePositiveInt(process.env.FACE_CHECK_ATTEMPT_TTL_SECONDS, 5 * 60), 60, 60 * 30);
+  return seconds * 1000;
+}
+
+function shuffleSteps(input: FaceCheckStep[]): FaceCheckStep[] {
+  const steps = [...input];
+  for (let index = steps.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const current = steps[index]!;
+    steps[index] = steps[swapIndex]!;
+    steps[swapIndex] = current;
+  }
+  return steps;
+}
+
+function buildLiveCaptureSteps(): FaceCheckStep[] {
+  const horizontal = HORIZONTAL_STEPS[Math.floor(Math.random() * HORIZONTAL_STEPS.length)] ?? "left";
+  const remainingPool = LIVE_CAPTURE_STEP_POOL.filter((step) => step !== horizontal);
+  const thirdStep = remainingPool[Math.floor(Math.random() * remainingPool.length)] ?? "smile";
+  return shuffleSteps(["front", horizontal, thirdStep]);
+}
+
+function buildStepNonces(steps: FaceCheckStep[]): FaceCheckStepNonceMap {
+  const output: FaceCheckStepNonceMap = {};
+  for (const step of steps) {
+    output[step] = randomBytes(12).toString("hex");
+  }
+  return output;
+}
+
 export function getFaceCheckMode(): FaceCheckMode {
   return parseFaceCheckMode(process.env.FACE_CHECK_MODE);
 }
@@ -320,8 +423,9 @@ export async function getFaceCheckState(userId: string): Promise<FaceCheckState>
 
 export async function createFaceCheckAttempt(userId: string): Promise<{
   attemptId: string;
-  requiredSteps: FaceCheckStep[];
-  optionalSteps: FaceCheckStep[];
+  challengeSteps: FaceCheckStep[];
+  stepNonces: Record<string, string>;
+  expiresAt: string;
 }> {
   const maxAttemptsPerDay = parseMaxAttemptsPerDay();
   const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -331,14 +435,22 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
   if (attemptCount >= maxAttemptsPerDay) {
     throw new Error("facecheck_attempt_limit");
   }
+  const challengeSteps = buildLiveCaptureSteps();
+  const stepNonces = buildStepNonces(challengeSteps);
+  const expiresAt = new Date(Date.now() + parseAttemptTtlMs());
 
   const attempt = await prisma.faceCheckAttempt.create({
     data: {
       userId,
       status: "pending",
+      challengeSteps: challengeSteps as unknown as Prisma.InputJsonValue,
+      stepNonces: stepNonces as unknown as Prisma.InputJsonValue,
+      stepCapturedAt: {} as Prisma.InputJsonValue,
+      stepHashes: {} as Prisma.InputJsonValue,
       selfieKeys: {} as Prisma.InputJsonValue,
       resultJson: Prisma.JsonNull,
       processingError: null,
+      expiresAt,
     },
     select: { id: true },
   });
@@ -353,34 +465,89 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
 
   return {
     attemptId: attempt.id,
-    requiredSteps: REQUIRED_STEPS,
-    optionalSteps: OPTIONAL_STEPS,
+    challengeSteps,
+    stepNonces: stepNonces as Record<string, string>,
+    expiresAt: expiresAt.toISOString(),
   };
 }
 
 export async function saveFaceCheckStepKey(
-  attemptId: string,
-  step: FaceCheckStep,
-  key: string,
-): Promise<void> {
+  input: {
+    attemptId: string;
+    userId: string;
+    step: FaceCheckStep;
+    key: string;
+    nonce: string;
+    capturedAt?: Date;
+    contentHash?: string | null;
+  },
+): Promise<{ capturedSteps: number; totalSteps: number }> {
+  const { attemptId, userId, step, key, nonce, capturedAt, contentHash } = input;
   const attempt = await prisma.faceCheckAttempt.findUnique({
     where: { id: attemptId },
-    select: { selfieKeys: true },
+    select: {
+      userId: true,
+      status: true,
+      challengeSteps: true,
+      stepNonces: true,
+      stepCapturedAt: true,
+      stepHashes: true,
+      selfieKeys: true,
+      expiresAt: true,
+    },
   });
   if (!attempt) {
     throw new Error("facecheck_attempt_not_found");
   }
+  if (attempt.userId !== userId) {
+    throw new Error("facecheck_attempt_not_found");
+  }
+  if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
+    throw new Error("facecheck_attempt_expired");
+  }
+  if (attempt.status === "passed") {
+    throw new Error("facecheck_already_complete");
+  }
 
+  const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
+  if (!challengeSteps.includes(step)) {
+    throw new Error("facecheck_step_not_requested");
+  }
+  const nonceMap = parseStepNonces(attempt.stepNonces);
+  const expectedNonce = nonceMap[step];
+  if (expectedNonce && expectedNonce !== nonce) {
+    throw new Error("facecheck_invalid_nonce");
+  }
   const current = parseAttemptStepMap(attempt.selfieKeys);
+  if (current[step]) {
+    throw new Error("facecheck_step_already_uploaded");
+  }
+  const currentHashes = parseStepHashes(attempt.stepHashes);
+  const normalizedHash = typeof contentHash === "string" ? contentHash.trim() : "";
+  if (normalizedHash.length > 0) {
+    const priorHashes = new Set(Object.values(currentHashes).filter((entry): entry is string => Boolean(entry)));
+    if (priorHashes.has(normalizedHash)) {
+      throw new Error("facecheck_replay_detected");
+    }
+    currentHashes[step] = normalizedHash;
+  }
+  const currentCapturedAt = parseCapturedAtMap(attempt.stepCapturedAt);
+  currentCapturedAt[step] = (capturedAt ?? new Date()).toISOString();
   current[step] = key;
   await prisma.faceCheckAttempt.update({
     where: { id: attemptId },
     data: {
       selfieKeys: current as unknown as Prisma.InputJsonValue,
+      stepCapturedAt: currentCapturedAt as unknown as Prisma.InputJsonValue,
+      stepHashes: currentHashes as unknown as Prisma.InputJsonValue,
       status: "pending",
       processingError: null,
     },
   });
+  return {
+    capturedSteps: Object.keys(current).length,
+    totalSteps: challengeSteps.length,
+  };
 }
 
 async function loadProfileEmbeddingBuffers(userId: string): Promise<Buffer[]> {
@@ -532,6 +699,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
     select: {
       id: true,
       userId: true,
+      challengeSteps: true,
       selfieKeys: true,
       createdAt: true,
       status: true,
@@ -542,7 +710,8 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
   }
 
   const stepMap = parseAttemptStepMap(attempt.selfieKeys);
-  const missingRequiredStep = REQUIRED_STEPS.find((step) => !stepMap[step]);
+  const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
+  const missingRequiredStep = challengeSteps.find((step) => !stepMap[step]);
   if (missingRequiredStep) {
     await updateAttemptFailure(attempt.id, [`missing_step_${missingRequiredStep}`]);
     return {
@@ -553,7 +722,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       liveness: {
         passed: false,
         reasonCodes: ["missing_required_steps"],
-        scores: { identityMinSimilarity: 0, yawLeftDelta: 0, yawRightDelta: 0 },
+        scores: { identityMinSimilarity: 0, yawLeftDelta: 0, yawRightDelta: 0, pitchUpDelta: 0, pitchDownDelta: 0 },
       },
     };
   }
@@ -563,11 +732,13 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       front: null,
       left: null,
       right: null,
+      look_up: null,
+      look_down: null,
       smile: null,
     };
 
     const stepResults = new Map<FaceCheckStep, Awaited<ReturnType<typeof buildStepInference>>>();
-    for (const step of [...REQUIRED_STEPS, ...OPTIONAL_STEPS]) {
+    for (const step of challengeSteps) {
       const key = stepMap[step];
       if (!key) continue;
       const inference = await buildStepInference(key);
@@ -591,7 +762,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
         liveness: {
           passed: false,
           reasonCodes: [reason],
-          scores: { identityMinSimilarity: 0, yawLeftDelta: 0, yawRightDelta: 0 },
+          scores: { identityMinSimilarity: 0, yawLeftDelta: 0, yawRightDelta: 0, pitchUpDelta: 0, pitchDownDelta: 0 },
         },
       };
     }
@@ -600,10 +771,10 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       minYawDeltaDegrees: parseMinYawDegrees(),
       minIdentitySimilarity: parseSimilarityThreshold() - 0.12,
     });
-    const frontEmbedding = inferenceByStep.front?.embedding ?? [];
-    const leftEmbedding = inferenceByStep.left?.embedding ?? [];
-    const rightEmbedding = inferenceByStep.right?.embedding ?? [];
-    const challengeEmbedding = averageEmbedding([frontEmbedding, leftEmbedding, rightEmbedding]);
+    const challengeEmbeddings = challengeSteps
+      .map((step) => inferenceByStep[step]?.embedding ?? [])
+      .filter((embedding) => Array.isArray(embedding) && embedding.length > 0);
+    const challengeEmbedding = averageEmbedding(challengeEmbeddings);
     const profileMatchScore = challengeEmbedding.length
       ? await computeProfileMatchScore(challengeEmbedding, attempt.userId)
       : 0;
@@ -637,6 +808,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
             profileMatchScore,
             duplicateRiskScore,
             liveness,
+            challengeSteps,
             checkedAt: checkedAt.toISOString(),
           } as Prisma.InputJsonValue,
         },

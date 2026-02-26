@@ -1,23 +1,16 @@
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Express } from "express";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createApp } from "../app";
-import { prisma } from "../db/prisma";
-import * as faceCheckService from "../services/faceCheck";
-import * as faceCheckQueue from "../services/faceCheckQueue";
-import * as trustMediaStorage from "../services/trustMediaStorage";
-
-const app = createApp();
 const userId = "11111111-1111-4111-8111-111111111111";
 
-const createFaceCheckAttemptMock = vi.spyOn(faceCheckService, "createFaceCheckAttempt");
-const faceCheckEnabledMock = vi.spyOn(faceCheckService, "faceCheckEnabled");
-const getFaceCheckStateMock = vi.spyOn(faceCheckService, "getFaceCheckState");
-const saveFaceCheckStepKeyMock = vi.spyOn(faceCheckService, "saveFaceCheckStepKey");
-const enqueueFaceCheckAttemptMock = vi.spyOn(faceCheckQueue, "enqueueFaceCheckAttempt");
-const uploadFaceCheckMediaMock = vi.spyOn(trustMediaStorage, "uploadFaceCheckMedia");
-const faceCheckAttemptFindUniqueMock = vi.spyOn(prisma.faceCheckAttempt, "findUnique");
+let app: Express;
+let createFaceCheckAttemptMock: any;
+let faceCheckEnabledMock: any;
+let getFaceCheckStateMock: any;
+let saveFaceCheckStepKeyMock: any;
+let uploadFaceCheckMediaMock: any;
 
 function authHeader() {
   process.env.JWT_SECRET = "test-jwt-secret";
@@ -26,45 +19,80 @@ function authHeader() {
 }
 
 describe("facecheck identity routes", () => {
+  beforeAll(async () => {
+    process.env.NODE_ENV = "test";
+    process.env.PAYPAL_CLIENT_ID = "test-paypal-client";
+    process.env.PAYPAL_CLIENT_SECRET = "test-paypal-secret";
+    process.env.PAYPAL_WEBHOOK_ID = "test-paypal-webhook";
+    process.env.STRIPE_SECRET_KEY = "sk_test_stub";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_stub";
+
+    const [appModule, faceCheckServiceModule, trustMediaStorageModule] =
+      await Promise.all([
+        import("../app.js"),
+        import("../services/faceCheck.js"),
+        import("../services/trustMediaStorage.js"),
+      ]);
+
+    app = appModule.createApp();
+
+    createFaceCheckAttemptMock = vi.spyOn(faceCheckServiceModule, "createFaceCheckAttempt");
+    faceCheckEnabledMock = vi.spyOn(faceCheckServiceModule, "faceCheckEnabled");
+    getFaceCheckStateMock = vi.spyOn(faceCheckServiceModule, "getFaceCheckState");
+    saveFaceCheckStepKeyMock = vi.spyOn(faceCheckServiceModule, "saveFaceCheckStepKey");
+    uploadFaceCheckMediaMock = vi.spyOn(trustMediaStorageModule, "uploadFaceCheckMedia");
+  });
+
   beforeEach(() => {
     process.env.FACE_CHECK_MODE = "optional";
     createFaceCheckAttemptMock.mockReset();
     faceCheckEnabledMock.mockReset();
     getFaceCheckStateMock.mockReset();
     saveFaceCheckStepKeyMock.mockReset();
-    enqueueFaceCheckAttemptMock.mockReset();
     uploadFaceCheckMediaMock.mockReset();
-    faceCheckAttemptFindUniqueMock.mockReset();
-
     faceCheckEnabledMock.mockReturnValue(true);
   });
 
-  it("creates a facecheck attempt and returns upload URLs", async () => {
+  it("creates a facecheck attempt and returns challenge steps with nonces", async () => {
     createFaceCheckAttemptMock.mockResolvedValue({
       attemptId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      requiredSteps: ["front", "left", "right"],
-      optionalSteps: ["smile"],
+      challengeSteps: ["front", "left", "right"],
+      stepNonces: {
+        front: "nonce-front",
+        left: "nonce-left",
+        right: "nonce-right",
+      },
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     });
 
     const response = await request(app).post("/api/identity/facecheck/attempt").set("Authorization", authHeader()).send({}).expect(201);
 
     expect(response.body.ok).toBe(true);
-    expect(response.body.requiredSteps).toEqual(["front", "left", "right"]);
-    expect(response.body.uploadUrls.front).toContain("/api/identity/facecheck/attempt/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/upload");
+    expect(response.body.challengeSteps).toEqual(["front", "left", "right"]);
+    expect(response.body.steps).toHaveLength(3);
+    expect(response.body.steps[0]).toMatchObject({
+      step: "front",
+      nonce: "nonce-front",
+    });
   });
 
-  it("uploads a facecheck step and saves the storage key", async () => {
+  it("rejects upload when nonce is missing", async () => {
     const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    faceCheckAttemptFindUniqueMock.mockResolvedValue({
-      id: attemptId,
-      userId,
-      status: "pending",
-    } as never);
+
+    await request(app)
+      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front`)
+      .set("Authorization", authHeader())
+      .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
+      .expect(400);
+  });
+
+  it("uploads a facecheck step with nonce and saves step metadata", async () => {
+    const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     uploadFaceCheckMediaMock.mockResolvedValue(`verification/facecheck/${userId}/${attemptId}/front.jpg`);
-    saveFaceCheckStepKeyMock.mockResolvedValue(undefined);
+    saveFaceCheckStepKeyMock.mockResolvedValue({ capturedSteps: 1, totalSteps: 3 });
 
     const response = await request(app)
-      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front`)
+      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front&nonce=nonce-front`)
       .set("Authorization", authHeader())
       .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
       .expect(200);
@@ -77,27 +105,25 @@ describe("facecheck identity routes", () => {
     });
     expect(uploadFaceCheckMediaMock).toHaveBeenCalledTimes(1);
     expect(saveFaceCheckStepKeyMock).toHaveBeenCalledWith(
-      attemptId,
-      "front",
-      `verification/facecheck/${userId}/${attemptId}/front.jpg`,
+      expect.objectContaining({
+        attemptId,
+        userId,
+        step: "front",
+        nonce: "nonce-front",
+      }),
     );
   });
 
-  it("queues a submitted facecheck attempt", async () => {
+  it("maps expired facecheck challenge uploads to 410", async () => {
     const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    faceCheckAttemptFindUniqueMock.mockResolvedValue({
-      id: attemptId,
-      userId,
-    } as never);
+    uploadFaceCheckMediaMock.mockResolvedValue(`verification/facecheck/${userId}/${attemptId}/front.jpg`);
+    saveFaceCheckStepKeyMock.mockRejectedValue(new Error("facecheck_attempt_expired"));
 
-    const response = await request(app)
-      .post(`/api/identity/facecheck/attempt/${attemptId}/submit`)
+    await request(app)
+      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front&nonce=nonce-front`)
       .set("Authorization", authHeader())
-      .send({})
-      .expect(202);
-
-    expect(response.body).toMatchObject({ ok: true, queued: true, attemptId });
-    expect(enqueueFaceCheckAttemptMock).toHaveBeenCalledWith(attemptId);
+      .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
+      .expect(410);
   });
 
   it("returns facecheck status payload", async () => {

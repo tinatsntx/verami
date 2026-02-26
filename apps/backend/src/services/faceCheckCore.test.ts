@@ -60,6 +60,8 @@ describe("facecheck core math", () => {
           embedding: [0.99, 0.03, 0],
           pose: estimateHeadPose(left),
         },
+        look_up: null,
+        look_down: null,
         right: {
           detection: buildDetection(right),
           embedding: [0.98, 0.06, 0],
@@ -95,6 +97,8 @@ describe("facecheck core math", () => {
           embedding: [0, 1, 0],
           pose: estimateHeadPose(left),
         },
+        look_up: null,
+        look_down: null,
         right: {
           detection: buildDetection(right),
           embedding: [0, 0, 1],

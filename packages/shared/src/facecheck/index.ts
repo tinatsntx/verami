@@ -1,6 +1,6 @@
 import sharp from "sharp";
 
-export type FaceCheckStep = "front" | "left" | "right" | "smile";
+export type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
 
 export type FaceLandmarks = {
   leftEye: { x: number; y: number };
@@ -46,6 +46,8 @@ export type LivenessValidationResult = {
     identityMinSimilarity: number;
     yawLeftDelta: number;
     yawRightDelta: number;
+    pitchUpDelta: number;
+    pitchDownDelta: number;
   };
 };
 
@@ -281,17 +283,21 @@ export function validateLivenessSteps(
   options?: {
     minYawDeltaDegrees?: number;
     minIdentitySimilarity?: number;
+    minPitchDeltaDegrees?: number;
   },
 ): LivenessValidationResult {
   const minYawDeltaDegrees = options?.minYawDeltaDegrees ?? 8;
   const minIdentitySimilarity = options?.minIdentitySimilarity ?? 0.75;
+  const minPitchDeltaDegrees = options?.minPitchDeltaDegrees ?? 5;
   const reasonCodes: string[] = [];
 
   const front = resultsByStep.front;
   const left = resultsByStep.left;
   const right = resultsByStep.right;
+  const lookUp = resultsByStep.look_up;
+  const lookDown = resultsByStep.look_down;
 
-  if (!front || !left || !right) {
+  if (!front) {
     return {
       passed: false,
       reasonCodes: ["missing_required_steps"],
@@ -299,6 +305,8 @@ export function validateLivenessSteps(
         identityMinSimilarity: 0,
         yawLeftDelta: 0,
         yawRightDelta: 0,
+        pitchUpDelta: 0,
+        pitchDownDelta: 0,
       },
     };
   }
@@ -312,24 +320,48 @@ export function validateLivenessSteps(
     }
   }
 
-  const identityPairs = [
-    cosineSimilarity(front.embedding, left.embedding),
-    cosineSimilarity(front.embedding, right.embedding),
-    cosineSimilarity(left.embedding, right.embedding),
-  ];
-  const identityMinSimilarity = Math.min(...identityPairs);
+  const embeddings = [
+    front.embedding,
+    left?.embedding,
+    right?.embedding,
+    lookUp?.embedding,
+    lookDown?.embedding,
+    resultsByStep.smile?.embedding,
+  ].filter((entry): entry is number[] => Array.isArray(entry) && entry.length > 0);
+  let identityMinSimilarity = 0;
+  if (embeddings.length >= 2) {
+    const similarities: number[] = [];
+    for (let index = 0; index < embeddings.length; index += 1) {
+      for (let next = index + 1; next < embeddings.length; next += 1) {
+        similarities.push(cosineSimilarity(embeddings[index]!, embeddings[next]!));
+      }
+    }
+    identityMinSimilarity = Math.min(...similarities);
+  }
   if (identityMinSimilarity < minIdentitySimilarity) {
     reasonCodes.push("identity_inconsistent");
   }
 
-  const yawLeftDelta = round3(front.pose.yaw - left.pose.yaw);
-  const yawRightDelta = round3(right.pose.yaw - front.pose.yaw);
+  const yawLeftDelta = left ? round3(front.pose.yaw - left.pose.yaw) : 0;
+  const yawRightDelta = right ? round3(right.pose.yaw - front.pose.yaw) : 0;
+  const pitchUpDelta = lookUp ? round3(front.pose.pitch - lookUp.pose.pitch) : 0;
+  const pitchDownDelta = lookDown ? round3(lookDown.pose.pitch - front.pose.pitch) : 0;
 
-  if (yawLeftDelta < minYawDeltaDegrees) {
+  if (left && yawLeftDelta < minYawDeltaDegrees) {
     reasonCodes.push("left_pose_change_too_small");
   }
-  if (yawRightDelta < minYawDeltaDegrees) {
+  if (right && yawRightDelta < minYawDeltaDegrees) {
     reasonCodes.push("right_pose_change_too_small");
+  }
+  if (!left && !right) {
+    reasonCodes.push("horizontal_pose_change_missing");
+  }
+
+  if (lookUp && pitchUpDelta < minPitchDeltaDegrees) {
+    reasonCodes.push("up_pose_change_too_small");
+  }
+  if (lookDown && pitchDownDelta < minPitchDeltaDegrees) {
+    reasonCodes.push("down_pose_change_too_small");
   }
 
   const passed = reasonCodes.length === 0;
@@ -340,6 +372,8 @@ export function validateLivenessSteps(
       identityMinSimilarity,
       yawLeftDelta,
       yawRightDelta,
+      pitchUpDelta,
+      pitchDownDelta,
     },
   };
 }

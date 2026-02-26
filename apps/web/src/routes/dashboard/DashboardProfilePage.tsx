@@ -2,16 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
+  createDashboardChemistryMobileSession,
   fetchDashboardProfile,
   fetchDashboardSummary,
-  patchDashboardProfile,
-  patchDashboardChemistryTags,
   fetchDashboardChemistry,
-  removeDashboardChemistryPhoto,
+  patchDashboardProfile,
   removeDashboardProfilePhoto,
-  runDashboardChemistryProcessing,
+  resetDashboardChemistry,
   sendConciergeMessage,
-  uploadDashboardChemistryPhoto,
   uploadDashboardProfilePhoto,
   type DashboardProfile,
   type DashboardSummary,
@@ -21,6 +19,7 @@ import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { ConversationPrompts } from "../../components/ConversationPrompts";
 import { ProfileStrengthCard } from "../../components/ProfileStrengthCard";
 import { buildProfileFieldVariants, type ProfileFieldVariant } from "../../lib/suggestions";
+import { QRCodeSVG } from "qrcode.react";
 
 type FormState = {
   displayName: string;
@@ -94,6 +93,21 @@ function normalizeConciergeVariants(
   }));
 }
 
+function formatDateTime(value: string | null): string {
+  if (!value) {
+    return "Not set";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "Not set";
+  }
+  return parsed.toLocaleString();
+}
+
+function formatChemistryStatusLabel(status: string): string {
+  return status.replace(/_/g, " ");
+}
+
 export function DashboardProfilePage() {
   const [profile, setProfile] = useState<DashboardProfile | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -114,18 +128,30 @@ export function DashboardProfilePage() {
   const [chemistry, setChemistry] = useState<{
     enabled: boolean;
     status: "off" | "pending" | "ready" | "error";
-    tags: string[];
     updatedAt: string | null;
     photoCount: number;
     maxPhotos: number;
-    photos: Array<{ id: string; status: string; createdAt: string }>;
+    consentAt: string | null;
+    hasInsights: boolean;
+    scan: {
+      status: string;
+      createdAt: string | null;
+      expiresAt: string | null;
+      uploadedCount: number;
+      mobileDeepLink: string | null;
+      mobileWebLink: string | null;
+      sessionTtlMinutes: number;
+    };
   } | null>(null);
   const [chemistryBusy, setChemistryBusy] = useState(false);
   const [chemistryNotice, setChemistryNotice] = useState<string | null>(null);
   const [chemistryError, setChemistryError] = useState<string | null>(null);
-  const [chemistryTagsInput, setChemistryTagsInput] = useState("");
+  const [chemistrySessionLink, setChemistrySessionLink] = useState<{
+    mobileDeepLink: string;
+    mobileWebLink: string;
+    expiresAt: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const chemistryFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -151,12 +177,7 @@ export function DashboardProfilePage() {
         }
 
         if (chemistryResult.status === "fulfilled") {
-          const chemistryPayload = chemistryResult.value.chemistry;
-          setChemistry({
-            ...chemistryPayload,
-            photos: chemistryPayload.photos ?? [],
-          });
-          setChemistryTagsInput((chemistryPayload.tags ?? []).join(", "));
+          setChemistry(chemistryResult.value.chemistry);
         } else {
           console.error("dashboard chemistry fetch failed", chemistryResult.reason);
           setChemistry(null);
@@ -197,6 +218,10 @@ export function DashboardProfilePage() {
     }
     return "Free Core includes up to 3 profile photos. Upgrade to a Member lane for more slots.";
   }, [profile]);
+
+  const chemistryMobileWebLink = chemistrySessionLink?.mobileWebLink ?? chemistry?.scan.mobileWebLink ?? null;
+  const chemistryDeepLink = chemistrySessionLink?.mobileDeepLink ?? chemistry?.scan.mobileDeepLink ?? null;
+  const chemistryExpiresAt = chemistrySessionLink?.expiresAt ?? chemistry?.scan.expiresAt ?? null;
 
   const updateField = (key: keyof FormState, value: string) => {
     setForm((current) => {
@@ -303,77 +328,46 @@ export function DashboardProfilePage() {
 
   const refreshChemistry = async () => {
     const payload = await fetchDashboardChemistry();
-    setChemistry({
-      ...payload.chemistry,
-      photos: payload.chemistry.photos ?? [],
-    });
-    setChemistryTagsInput((payload.chemistry.tags ?? []).join(", "));
+    setChemistry(payload.chemistry);
   };
 
-  const handleChemistryPhotoSelected = async (file: File) => {
+  const handleStartChemistryOnPhone = async () => {
     setChemistryBusy(true);
     setChemistryError(null);
     setChemistryNotice(null);
     try {
-      await uploadDashboardChemistryPhoto(file);
-      setChemistryNotice("Chemistry photo uploaded. Processing tags now.");
+      const session = await createDashboardChemistryMobileSession();
+      setChemistrySessionLink({
+        mobileDeepLink: session.mobileDeepLink,
+        mobileWebLink: session.mobileWebLink,
+        expiresAt: session.expiresAt,
+      });
+      setChemistryNotice("Chemistry scan session created. Continue on your phone.");
       await refreshChemistry();
     } catch (err) {
       const envelope = await readErrorEnvelope(err);
-      setChemistryError(envelope?.message ?? "Couldn’t upload Chemistry photo right now.");
+      setChemistryError(envelope?.message ?? "Couldn’t start Chemistry on mobile right now.");
     } finally {
       setChemistryBusy(false);
     }
   };
 
-  const handleRunChemistry = async () => {
-    setChemistryBusy(true);
-    setChemistryError(null);
-    setChemistryNotice(null);
-    try {
-      await runDashboardChemistryProcessing();
-      setChemistryNotice("Chemistry processing queued.");
-      await refreshChemistry();
-    } catch (err) {
-      const envelope = await readErrorEnvelope(err);
-      setChemistryError(envelope?.message ?? "Couldn’t start Chemistry processing.");
-    } finally {
-      setChemistryBusy(false);
+  const handleResetChemistry = async () => {
+    const confirmed = window.confirm("Delete all Chemistry insights and scan artifacts from your account?");
+    if (!confirmed) {
+      return;
     }
-  };
-
-  const handleSaveChemistryTags = async () => {
-    const tags = chemistryTagsInput
-      .split(",")
-      .map((value) => value.trim())
-      .filter((value) => value.length > 0);
     setChemistryBusy(true);
     setChemistryError(null);
     setChemistryNotice(null);
     try {
-      const response = await patchDashboardChemistryTags(tags);
-      setChemistryNotice("Chemistry tags updated.");
-      setChemistryTagsInput(response.tags.join(", "));
+      await resetDashboardChemistry();
+      setChemistrySessionLink(null);
+      setChemistryNotice("Chemistry data deleted.");
       await refreshChemistry();
     } catch (err) {
       const envelope = await readErrorEnvelope(err);
-      setChemistryError(envelope?.message ?? "Couldn’t update Chemistry tags.");
-    } finally {
-      setChemistryBusy(false);
-    }
-  };
-
-  const handleDeleteChemistryPhoto = async (photoId: string) => {
-    setChemistryBusy(true);
-    setChemistryError(null);
-    setChemistryNotice(null);
-    try {
-      await removeDashboardChemistryPhoto(photoId);
-      setChemistryNotice("Chemistry photo removed.");
-      await refreshChemistry();
-    } catch (err) {
-      const envelope = await readErrorEnvelope(err);
-      setChemistryError(envelope?.message ?? "Couldn’t remove Chemistry photo.");
+      setChemistryError(envelope?.message ?? "Couldn’t delete Chemistry data right now.");
     } finally {
       setChemistryBusy(false);
     }
@@ -694,93 +688,82 @@ export function DashboardProfilePage() {
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-lg font-semibold text-slate-900">Chemistry (optional)</h2>
           <p className="text-sm text-slate-700">
-            Pick a few photos to help us understand your interests (like travel, cooking, outdoors).
+            With your permission, we scan your camera roll on phone to learn general interest themes and improve curated match drops.
           </p>
           <p className="text-xs text-slate-500">
-            We only create general interest tags and never infer sensitive traits.
+            We never infer sensitive traits. Chemistry insights are internal, exportable, and deletable anytime.
           </p>
 
-          <input
-            ref={chemistryFileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                void handleChemistryPhotoSelected(file);
-              }
-              event.currentTarget.value = "";
-            }}
-          />
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => chemistryFileInputRef.current?.click()}
-              disabled={chemistryBusy || chemistry.photoCount >= chemistry.maxPhotos}
+              onClick={() => void handleStartChemistryOnPhone()}
+              disabled={chemistryBusy}
               className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Upload Chemistry photo
+              {chemistryBusy ? "Starting…" : "Enable on your phone"}
             </button>
             <button
               type="button"
-              onClick={() => void handleRunChemistry()}
+              onClick={() => void handleResetChemistry()}
               disabled={chemistryBusy}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Reprocess tags
-            </button>
-            <p className="text-xs text-slate-500">
-              {chemistry.photoCount} / {chemistry.maxPhotos} uploaded
-            </p>
-          </div>
-
-          <div className="mt-3">
-            <label className="space-y-1">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Chemistry tags</span>
-              <textarea
-                rows={2}
-                value={chemistryTagsInput}
-                onChange={(event) => setChemistryTagsInput(event.target.value)}
-                placeholder="hiking, dogs, coffee, live_music"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => void handleSaveChemistryTags()}
-              disabled={chemistryBusy}
-              className="mt-2 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Save tags
+              Delete Chemistry data
             </button>
           </div>
 
-          {chemistry.photos.length ? (
-            <ul className="mt-3 space-y-2">
-              {chemistry.photos.map((photo) => (
-                <li key={photo.id} className="flex items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm">
-                  <div>
-                    <p className="font-medium text-slate-700">Photo {photo.id.slice(0, 8)}</p>
-                    <p className="text-xs text-slate-500">{photo.status}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleDeleteChemistryPhoto(photo.id)}
-                    disabled={chemistryBusy}
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+          {chemistryMobileWebLink ? (
+            <div className="mt-4 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[180px,1fr]">
+              <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
+                <QRCodeSVG value={chemistryMobileWebLink} size={168} includeMargin />
+              </div>
+              <div className="space-y-2 text-sm text-slate-700">
+                <p className="font-semibold text-slate-900">Continue on phone</p>
+                <p>Scan this QR code from your phone to open Chemistry scan.</p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={chemistryMobileWebLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
                   >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    Open mobile scan link
+                  </a>
+                  {chemistryDeepLink ? (
+                    <a
+                      href={chemistryDeepLink}
+                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                    >
+                      Open app deep link
+                    </a>
+                  ) : null}
+                </div>
+                <p className="text-xs text-slate-500">Session expires: {formatDateTime(chemistryExpiresAt)}</p>
+              </div>
+            </div>
           ) : null}
 
+          <div className="mt-3 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+            <p>Status: {formatChemistryStatusLabel(chemistry.status)}</p>
+            <p>Consent captured: {formatDateTime(chemistry.consentAt)}</p>
+            <p>Last updated: {formatDateTime(chemistry.updatedAt)}</p>
+            <p>Scan uploads in latest session: {chemistry.scan.uploadedCount}</p>
+          </div>
+          {chemistry.hasInsights ? (
+            <p className="mt-2 text-sm text-emerald-700">
+              Chemistry insights are active and contributing to curated match drops.
+            </p>
+          ) : null}
           {chemistryNotice ? <p className="mt-2 text-sm text-emerald-700">{chemistryNotice}</p> : null}
           {chemistryError ? <p className="mt-2 text-sm text-rose-600">{chemistryError}</p> : null}
         </article>
-      ) : null}
+      ) : (
+        <article className="rounded-3xl border border-slate-200 bg-white/80 p-5 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">
+          <h2 className="text-lg font-semibold text-slate-900">Chemistry</h2>
+          <p className="mt-1 text-sm text-slate-600">Chemistry scan is currently unavailable for this account.</p>
+        </article>
+      )}
     </section>
   );
 }

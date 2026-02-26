@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import multer from "multer";
-import { randomBytes } from "crypto";
+import { createHash, randomBytes } from "crypto";
 
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
@@ -29,6 +29,13 @@ import {
   getFaceCheckState,
   saveFaceCheckStepKey,
 } from "../services/faceCheck";
+import {
+  addChemistryPhotoFromScanSession,
+  chemistryEnabled,
+  completeChemistryScanSession,
+  getChemistryScanSession,
+} from "../services/chemistry";
+import { enqueueChemistryProcessing } from "../services/chemistryQueue";
 import { enqueueFaceCheckAttempt } from "../services/faceCheckQueue";
 import { uploadFaceCheckMedia } from "../services/trustMediaStorage";
 
@@ -42,6 +49,7 @@ const idAgeCheckUpload = upload.fields([
   { name: "selfie", maxCount: 1 },
 ]);
 const faceCheckUpload = upload.single("file");
+const chemistryScanUpload = upload.single("file");
 
 const handleSelfieUpload = (req: any, res: any, next: any) => {
   selfieUpload(req, res, (err: unknown) => {
@@ -101,6 +109,29 @@ const handleFaceCheckUpload = (req: any, res: any, next: any) => {
           413,
           "PAYLOAD_TOO_LARGE",
           isTooLarge ? "Face Check image is too large. Please retake the photo." : "Could not upload that image.",
+          {
+            reason: isTooLarge ? "file_too_large" : "upload_error",
+            retryable: isTooLarge,
+          },
+        ),
+      );
+    }
+    return next(err);
+  });
+};
+
+const handleChemistryScanUpload = (req: any, res: any, next: any) => {
+  chemistryScanUpload(req, res, (err: unknown) => {
+    if (!err) {
+      return next();
+    }
+    if (err instanceof multer.MulterError) {
+      const isTooLarge = err.code === "LIMIT_FILE_SIZE";
+      return next(
+        new AppError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          isTooLarge ? "Chemistry image is too large. Please try another photo." : "Could not upload that image.",
           {
             reason: isTooLarge ? "file_too_large" : "upload_error",
             retryable: isTooLarge,
@@ -260,9 +291,79 @@ const faceCheckAttemptParamSchema = z
 
 const faceCheckUploadBodySchema = z
   .object({
-    step: z.enum(["front", "left", "right", "smile"]),
+    step: z.enum(["front", "left", "right", "look_up", "look_down", "smile"]),
+    nonce: z.string().trim().min(8).max(128),
   })
   .strict();
+
+const chemistryScanSessionParamSchema = z
+  .object({
+    token: z.string().trim().min(8).max(128),
+  })
+  .strict();
+
+const chemistryScanCompleteSchema = z
+  .object({
+    scannedAssets: z.coerce.number().int().min(0).max(500).optional(),
+    uploadedAssets: z.coerce.number().int().min(0).max(300).optional(),
+  })
+  .strict();
+
+type FaceCheckAttemptIpLimiterState = {
+  startedAt: number;
+  count: number;
+};
+
+const faceCheckAttemptIpLimiter = new Map<string, FaceCheckAttemptIpLimiterState>();
+
+function parseFaceCheckAttemptIpLimit(): { max: number; windowMs: number } {
+  const max = Number.parseInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_IP_PER_DAY ?? "10", 10);
+  const windowHours = Number.parseInt(process.env.FACE_CHECK_IP_WINDOW_HOURS ?? "24", 10);
+  return {
+    max: Number.isFinite(max) && max > 0 ? max : 10,
+    windowMs: (Number.isFinite(windowHours) && windowHours > 0 ? windowHours : 24) * 60 * 60 * 1000,
+  };
+}
+
+function enforceFaceCheckAttemptIpLimit(req: Request): void {
+  const ip =
+    req.ip?.trim() ||
+    req.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  const limit = parseFaceCheckAttemptIpLimit();
+  const now = Date.now();
+  const previous = faceCheckAttemptIpLimiter.get(ip);
+  if (!previous || now - previous.startedAt >= limit.windowMs) {
+    faceCheckAttemptIpLimiter.set(ip, { startedAt: now, count: 1 });
+    return;
+  }
+  if (previous.count >= limit.max) {
+    throw new AppError(429, "RATE_LIMITED", "Face Check attempts are temporarily rate-limited for this network.", {
+      reason: "facecheck_ip_rate_limit",
+    });
+  }
+  previous.count += 1;
+  faceCheckAttemptIpLimiter.set(ip, previous);
+}
+
+function faceCheckStepInstruction(step: string): string {
+  switch (step) {
+    case "front":
+      return "Look straight into the camera.";
+    case "left":
+      return "Turn your head slightly left.";
+    case "right":
+      return "Turn your head slightly right.";
+    case "look_up":
+      return "Tilt your chin up slightly.";
+    case "look_down":
+      return "Tilt your chin down slightly.";
+    case "smile":
+      return "Give a natural smile.";
+    default:
+      return "Center your face in frame.";
+  }
+}
 
 function isMissingIdAgeCheckSessionTableError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
@@ -433,6 +534,7 @@ router.post("/facecheck/attempt", asyncHandler(async (req, res) => {
       retryable: false,
     });
   }
+  enforceFaceCheckAttemptIpLimit(req);
 
   let attempt;
   try {
@@ -448,17 +550,26 @@ router.post("/facecheck/attempt", asyncHandler(async (req, res) => {
 
   const uploadPathBase = "/api/identity/facecheck/attempt";
   const uploadUrls = Object.fromEntries(
-    [...attempt.requiredSteps, ...attempt.optionalSteps].map((step) => [
+    attempt.challengeSteps.map((step) => [
       step,
       `${uploadPathBase}/${attempt.attemptId}/upload?step=${encodeURIComponent(step)}`,
     ]),
   ) as Record<string, string>;
+  const steps = attempt.challengeSteps.map((step) => ({
+    step,
+    nonce: attempt.stepNonces[step],
+    uploadUrl: uploadUrls[step],
+    instruction: faceCheckStepInstruction(step),
+  }));
 
   res.status(201).json({
     ok: true,
     attemptId: attempt.attemptId,
-    requiredSteps: attempt.requiredSteps,
-    optionalSteps: attempt.optionalSteps,
+    requiredSteps: attempt.challengeSteps,
+    optionalSteps: [],
+    challengeSteps: attempt.challengeSteps,
+    steps,
+    expiresAt: attempt.expiresAt,
     uploadUrls,
   });
 }));
@@ -475,11 +586,15 @@ router.post(
 
     const parsedBody = faceCheckUploadBodySchema.safeParse({
       step: req.query?.step ?? req.body?.step,
+      nonce: req.query?.nonce ?? req.body?.nonce,
     });
     if (!parsedBody.success) {
       throw new AppError(400, "VALIDATION_ERROR", "Step is required.", {
         reason: "step_required",
-        fields: { step: ["Choose front, left, right, or smile."] },
+        fields: {
+          step: ["Choose the requested camera step."],
+          nonce: ["Include the live capture nonce from this session."],
+        },
       });
     }
     const file = req.file;
@@ -497,22 +612,8 @@ router.post(
     }
 
     const attemptId = (req.params as { attemptId: string }).attemptId;
-    const attempt = await prisma.faceCheckAttempt.findUnique({
-      where: { id: attemptId },
-      select: { id: true, userId: true, status: true },
-    });
-    if (!attempt || attempt.userId !== userId) {
-      throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", {
-        reason: "facecheck_attempt_not_found",
-      });
-    }
-    if (attempt.status === "passed") {
-      throw new AppError(409, "CONFLICT", "This Face Check attempt is already complete.", {
-        reason: "facecheck_already_complete",
-      });
-    }
-
     const step = parsedBody.data.step;
+    const nonce = parsedBody.data.nonce;
     let storageKey: string;
     try {
       storageKey = await uploadFaceCheckMedia(userId, attemptId, step, file);
@@ -522,7 +623,40 @@ router.post(
         retryable: true,
       });
     }
-    await saveFaceCheckStepKey(attemptId, step, storageKey);
+    const contentHash = createHash("sha256").update(file.buffer).digest("hex");
+    try {
+      await saveFaceCheckStepKey({
+        attemptId,
+        userId,
+        step,
+        key: storageKey,
+        nonce,
+        capturedAt: new Date(),
+        contentHash,
+      });
+    } catch (error: any) {
+      const reason = error?.message ?? "facecheck_upload_rejected";
+      if (reason === "facecheck_attempt_not_found") {
+        throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", { reason });
+      }
+      if (reason === "facecheck_already_complete" || reason === "facecheck_step_already_uploaded") {
+        throw new AppError(409, "CONFLICT", "This face capture step was already submitted.", { reason });
+      }
+      if (reason === "facecheck_attempt_expired") {
+        throw new AppError(410, "GONE", "This Face Check session expired. Start a new check.", { reason });
+      }
+      if (reason === "facecheck_invalid_nonce" || reason === "facecheck_step_not_requested") {
+        throw new AppError(400, "VALIDATION_ERROR", "This capture does not match the active Face Check challenge.", {
+          reason,
+        });
+      }
+      if (reason === "facecheck_replay_detected") {
+        throw new AppError(409, "CONFLICT", "Duplicate capture detected. Please take a fresh photo.", {
+          reason,
+        });
+      }
+      throw error;
+    }
 
     res.json({
       ok: true,
@@ -545,11 +679,16 @@ router.post(
     const attemptId = (req.params as { attemptId: string }).attemptId;
     const attempt = await prisma.faceCheckAttempt.findUnique({
       where: { id: attemptId },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, expiresAt: true },
     });
     if (!attempt || attempt.userId !== userId) {
       throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", {
         reason: "facecheck_attempt_not_found",
+      });
+    }
+    if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
+      throw new AppError(410, "GONE", "This Face Check session expired. Start a new check.", {
+        reason: "facecheck_attempt_expired",
       });
     }
 
@@ -668,6 +807,115 @@ publicRouter.get("/id-age-check/session/:token", validateParams(idAgeCheckSessio
   }
   res.json({ ok: true });
 }));
+
+publicRouter.get(
+  "/chemistry/session/:token",
+  validateParams(chemistryScanSessionParamSchema),
+  asyncHandler(async (req, res) => {
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is not enabled right now.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    const token = (req.params as { token: string }).token;
+    try {
+      const session = await getChemistryScanSession(token);
+      res.json({
+        ok: true,
+        status: session.status,
+        expiresAt: session.expiresAt,
+        uploadedCount: session.uploadedCount,
+      });
+    } catch (error: any) {
+      const reason = error?.message ?? "chemistry_scan_session_invalid";
+      if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
+        throw new AppError(404, "NOT_FOUND", "Chemistry scan session not found.", { reason });
+      }
+      if (reason === "chemistry_scan_session_expired") {
+        throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
+      }
+      throw error;
+    }
+  }),
+);
+
+publicRouter.post(
+  "/chemistry/session/:token/upload",
+  validateParams(chemistryScanSessionParamSchema),
+  handleChemistryScanUpload,
+  asyncHandler(async (req, res) => {
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is not enabled right now.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    const file = req.file;
+    if (!file) {
+      throw new AppError(400, "VALIDATION_ERROR", "Upload a photo to continue.", {
+        reason: "photo_required",
+      });
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Upload a JPG, PNG, or WEBP image.", {
+        reason: "invalid_photo_type",
+      });
+    }
+
+    const token = (req.params as { token: string }).token;
+    try {
+      const result = await addChemistryPhotoFromScanSession(token, file);
+      res.status(201).json({
+        ok: true,
+        photoId: result.photoId,
+        uploaded: true,
+      });
+    } catch (error: any) {
+      const reason = error?.message ?? "chemistry_upload_failed";
+      if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
+        throw new AppError(404, "NOT_FOUND", "Chemistry scan session not found.", { reason });
+      }
+      if (reason === "chemistry_scan_session_expired") {
+        throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
+      }
+      if (reason === "chemistry_photo_limit" || reason === "chemistry_scan_upload_cap") {
+        throw new AppError(403, "FORBIDDEN", "Chemistry upload limit reached for this scan.", { reason });
+      }
+      throw error;
+    }
+  }),
+);
+
+publicRouter.post(
+  "/chemistry/session/:token/complete",
+  validateParams(chemistryScanSessionParamSchema),
+  validateBody(chemistryScanCompleteSchema),
+  asyncHandler(async (req, res) => {
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is not enabled right now.", {
+        reason: "chemistry_disabled",
+      });
+    }
+    const token = (req.params as { token: string }).token;
+    const payload = req.body as z.infer<typeof chemistryScanCompleteSchema>;
+    try {
+      const completed = await completeChemistryScanSession(token, {
+        scannedAssets: payload.scannedAssets ?? 0,
+        uploadedAssets: payload.uploadedAssets ?? 0,
+      });
+      enqueueChemistryProcessing(completed.userId);
+      res.status(202).json({ ok: true, queued: true });
+    } catch (error: any) {
+      const reason = error?.message ?? "chemistry_scan_complete_failed";
+      if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
+        throw new AppError(404, "NOT_FOUND", "Chemistry scan session not found.", { reason });
+      }
+      if (reason === "chemistry_scan_session_expired") {
+        throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
+      }
+      throw error;
+    }
+  }),
+);
 
 publicRouter.post(
   "/selfie/upload",

@@ -33,6 +33,7 @@ import { SubscribeCancelPage } from "./routes/static/SubscribeCancelPage";
 import { SubscribeSuccessPage } from "./routes/static/SubscribeSuccessPage";
 import { AdminDeletionConsole } from "./routes/admin/DeletionConsole";
 import { MembershipPage } from "./routes/static/MembershipPage";
+import { ChemistryMobileRedirectPage } from "./routes/static/ChemistryMobileRedirectPage";
 import { SelfieCapturePage } from "./routes/static/SelfieCapturePage";
 import { IdAgeCheckPage } from "./routes/static/IdAgeCheckPage";
 import { AdminConsole } from "./routes/admin/AdminConsole";
@@ -104,6 +105,7 @@ export function App() {
             <Route path="/subscribe/success" element={<SubscribeSuccessPage />} />
             <Route path="/subscribe/cancel" element={<SubscribeCancelPage />} />
             <Route path="/membership" element={<MembershipPage />} />
+            <Route path="/mobile/chemistry-scan" element={<ChemistryMobileRedirectPage />} />
             <Route path="/verify/selfie" element={<SelfieCapturePage />} />
             <Route path="/verify/id-age-check" element={<IdAgeCheckPage />} />
             <Route path="/admin" element={<AdminConsole />} />

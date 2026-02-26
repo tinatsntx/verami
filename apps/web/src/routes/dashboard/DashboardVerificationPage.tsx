@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -10,27 +10,71 @@ import {
 } from "../../api/identity";
 import { fetchDashboardSummary } from "../../api/dashboard";
 
+type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
+
+type FaceCheckSessionStep = {
+  step: FaceCheckStep;
+  nonce: string;
+  instruction: string;
+};
+
+type FaceCheckSession = {
+  attemptId: string;
+  expiresAt: string;
+  steps: FaceCheckSessionStep[];
+  completedSteps: FaceCheckStep[];
+};
+
 function toLabel(value: string): string {
   return value.replace(/_/g, " ");
 }
 
-type FaceCheckStep = "front" | "left" | "right" | "smile";
+function getStepTitle(step: FaceCheckStep): string {
+  switch (step) {
+    case "front":
+      return "Front";
+    case "left":
+      return "Turn left";
+    case "right":
+      return "Turn right";
+    case "look_up":
+      return "Look up";
+    case "look_down":
+      return "Look down";
+    case "smile":
+      return "Smile";
+    default:
+      return "Capture";
+  }
+}
 
-const FACE_CHECK_STEPS: Array<{ step: FaceCheckStep; label: string; required: boolean }> = [
-  { step: "front", label: "Front selfie", required: true },
-  { step: "left", label: "Turn left", required: true },
-  { step: "right", label: "Turn right", required: true },
-  { step: "smile", label: "Smile (optional)", required: false },
-];
+function stopMediaStream(stream: MediaStream | null): void {
+  if (!stream) return;
+  stream.getTracks().forEach((track) => track.stop());
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
 
 export function DashboardVerificationPage() {
   const [status, setStatus] = useState<IdentityStatusResponse | null>(null);
   const [dashboardPhoneVerified, setDashboardPhoneVerified] = useState<boolean | null>(null);
-  const [filesByStep, setFilesByStep] = useState<Partial<Record<FaceCheckStep, File>>>({});
   const [loading, setLoading] = useState(true);
-  const [submittingFaceCheck, setSubmittingFaceCheck] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [faceCheckNotice, setFaceCheckNotice] = useState<string | null>(null);
+  const [faceCheckError, setFaceCheckError] = useState<string | null>(null);
+  const [faceCheckSession, setFaceCheckSession] = useState<FaceCheckSession | null>(null);
+  const [submittingFaceCheck, setSubmittingFaceCheck] = useState(false);
+  const [capturingStep, setCapturingStep] = useState(false);
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [devFilesByStep, setDevFilesByStep] = useState<Partial<Record<FaceCheckStep, File>>>({});
+  const [devSubmitting, setDevSubmitting] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -70,55 +114,218 @@ export function DashboardVerificationPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !stream) return;
+    video.srcObject = stream;
+    void video.play();
+  }, [stream]);
+
+  useEffect(() => {
+    return () => {
+      stopMediaStream(stream);
+    };
+  }, [stream]);
+
+  const allowDevFilePicker =
+    import.meta.env.DEV && String(import.meta.env.VITE_ALLOW_FILE_PICKER_DEV ?? "").trim() === "1";
+
   const phoneVerified = dashboardPhoneVerified ?? status?.phoneVerified ?? false;
   const faceCheckState = status?.faceCheck;
+  const faceCheckEnabled = Boolean(faceCheckState?.enabled);
   const faceCheckRequired = faceCheckState?.mode === "required_for_matching" || faceCheckState?.mode === "required_for_messaging";
   const faceCheckStatus = faceCheckState?.status ?? "not_started";
-  const selectedRequiredCount = useMemo(
-    () => FACE_CHECK_STEPS.filter((entry) => entry.required && filesByStep[entry.step]).length,
-    [filesByStep],
-  );
+  const faceCheckCompletedCount = faceCheckSession?.completedSteps.length ?? 0;
+  const faceCheckTotalCount = faceCheckSession?.steps.length ?? 0;
+  const currentStep = useMemo(() => {
+    if (!faceCheckSession) return null;
+    return faceCheckSession.steps.find((entry) => !faceCheckSession.completedSteps.includes(entry.step)) ?? null;
+  }, [faceCheckSession]);
 
   const refreshStatus = async () => {
     try {
       const next = await fetchIdentityStatus("me");
       setStatus(next);
+      return next;
     } catch (refreshError) {
       console.error("verification refresh failed", refreshError);
+      return null;
     }
   };
 
-  const handleFaceCheckSubmit = async () => {
-    const requiredMissing = FACE_CHECK_STEPS.filter((entry) => entry.required && !filesByStep[entry.step]);
-    if (requiredMissing.length > 0) {
-      setFaceCheckNotice("Add front, left, and right selfies before submitting.");
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera access is not supported on this device.");
       return;
     }
+    try {
+      setCameraError(null);
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+      setStream(media);
+    } catch (cameraStartError) {
+      console.warn("camera start failed", cameraStartError);
+      setCameraError("We couldn’t access your camera. Please allow camera access and try again.");
+    }
+  };
 
+  const beginFaceCheckSession = async () => {
+    setFaceCheckError(null);
+    setFaceCheckNotice(null);
+    setDevFilesByStep({});
+    try {
+      const response = await createFaceCheckAttempt();
+      const steps = response.steps.map((entry) => ({
+        step: entry.step,
+        nonce: entry.nonce,
+        instruction: entry.instruction,
+      }));
+      setFaceCheckSession({
+        attemptId: response.attemptId,
+        expiresAt: response.expiresAt,
+        steps,
+        completedSteps: [],
+      });
+      await startCamera();
+    } catch (sessionError) {
+      console.error("facecheck attempt failed", sessionError);
+      setFaceCheckError("We couldn’t start Face Check right now. Try again.");
+    }
+  };
+
+  const captureFrameBlob = async (): Promise<Blob> => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) {
+      throw new Error("camera_not_ready");
+    }
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) {
+      throw new Error("camera_not_ready");
+    }
+    const maxDimension = 1280;
+    const scale = Math.min(1, maxDimension / Math.max(width, height));
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("camera_not_ready");
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.86));
+    if (!blob) {
+      throw new Error("capture_failed");
+    }
+    return blob;
+  };
+
+  const captureAndUploadCurrentStep = async () => {
+    if (!faceCheckSession || !currentStep) {
+      return;
+    }
+    setCapturingStep(true);
+    setFaceCheckError(null);
+    try {
+      const blob = await captureFrameBlob();
+      const file = new File([blob], `${currentStep.step}.jpg`, { type: "image/jpeg" });
+      await uploadFaceCheckStep({
+        attemptId: faceCheckSession.attemptId,
+        step: currentStep.step,
+        nonce: currentStep.nonce,
+        file,
+      });
+      setFaceCheckSession((current) => {
+        if (!current) return current;
+        if (current.completedSteps.includes(currentStep.step)) return current;
+        return {
+          ...current,
+          completedSteps: [...current.completedSteps, currentStep.step],
+        };
+      });
+      setFaceCheckNotice(`${getStepTitle(currentStep.step)} captured.`);
+    } catch (captureError) {
+      console.error("facecheck capture failed", captureError);
+      setFaceCheckError("Capture failed. Keep your face centered and try this step again.");
+    } finally {
+      setCapturingStep(false);
+    }
+  };
+
+  const pollFaceCheckProcessing = async () => {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const nextStatus = await refreshStatus();
+      const state = nextStatus?.faceCheck?.status;
+      if (!state || state === "pending") {
+        await sleep(2500);
+        continue;
+      }
+      return state;
+    }
+    return null;
+  };
+
+  const submitCapturedSession = async () => {
+    if (!faceCheckSession) return;
+    if (faceCheckSession.completedSteps.length < faceCheckSession.steps.length) {
+      setFaceCheckError("Complete all capture steps before submitting.");
+      return;
+    }
     setSubmittingFaceCheck(true);
+    setFaceCheckError(null);
     setFaceCheckNotice(null);
     try {
-      const attempt = await createFaceCheckAttempt();
-      for (const entry of FACE_CHECK_STEPS) {
-        const file = filesByStep[entry.step];
+      await submitFaceCheckAttempt(faceCheckSession.attemptId);
+      setFaceCheckNotice("Selfie verification submitted. Processing now.");
+      const resultStatus = await pollFaceCheckProcessing();
+      if (resultStatus === "passed") {
+        setFaceCheckNotice("Selfie verification passed.");
+      } else if (resultStatus === "needs_retry" || resultStatus === "failed") {
+        setFaceCheckError("We need one more live selfie check. Please retry.");
+      }
+    } catch (submitError) {
+      console.error("facecheck submit failed", submitError);
+      setFaceCheckError("We couldn’t submit Face Check right now. Try again.");
+    } finally {
+      setSubmittingFaceCheck(false);
+      stopMediaStream(stream);
+      setStream(null);
+      setFaceCheckSession(null);
+    }
+  };
+
+  const submitDevFilePickerFlow = async () => {
+    if (!faceCheckSession) return;
+    setDevSubmitting(true);
+    setFaceCheckError(null);
+    setFaceCheckNotice(null);
+    try {
+      for (const step of faceCheckSession.steps) {
+        const file = devFilesByStep[step.step];
         if (!file) {
-          continue;
+          throw new Error(`missing_${step.step}`);
         }
         await uploadFaceCheckStep({
-          attemptId: attempt.attemptId,
-          step: entry.step,
+          attemptId: faceCheckSession.attemptId,
+          step: step.step,
+          nonce: step.nonce,
           file,
         });
       }
-      await submitFaceCheckAttempt(attempt.attemptId);
-      setFilesByStep({});
-      setFaceCheckNotice("Face Check submitted. We’re processing now.");
-      await refreshStatus();
-    } catch (submitError) {
-      console.error("facecheck submit failed", submitError);
-      setFaceCheckNotice("We couldn’t submit Face Check right now. Try again.");
+      await submitFaceCheckAttempt(faceCheckSession.attemptId);
+      await pollFaceCheckProcessing();
+      setFaceCheckNotice("Dev upload submitted.");
+    } catch (devError) {
+      console.error("dev facecheck fallback failed", devError);
+      setFaceCheckError("Dev fallback upload failed.");
     } finally {
-      setSubmittingFaceCheck(false);
+      setDevSubmitting(false);
     }
   };
 
@@ -135,10 +342,10 @@ export function DashboardVerificationPage() {
         {!loading && (status || dashboardPhoneVerified !== null) ? (
           <div className="space-y-2 text-sm text-slate-700">
             <p>Phone: {phoneVerified ? "Verified" : "Not verified"}</p>
-            <p>Selfie: {toLabel(status?.selfieStatus ?? "none")}</p>
-            {status?.ageGate?.enabled ? <p>Age gate: {status.ageGate.bucket ?? "pending"}</p> : null}
-            {status?.idAgeCheck?.enabled ? <p>ID age check: {toLabel(status.idAgeCheck.status)}</p> : null}
-            {faceCheckState?.enabled ? <p>Face Check: {toLabel(faceCheckStatus)}</p> : null}
+            <p>Selfie verification: {toLabel(status?.selfieStatus ?? "none")}</p>
+            {status?.ageGate?.enabled ? <p>18+ safety gate: {status.ageGate.bucket ?? "pending"}</p> : null}
+            {status?.idAgeCheck?.enabled ? <p>ID age fallback: {toLabel(status.idAgeCheck.status)}</p> : null}
+            {faceCheckEnabled ? <p>Live Face Check: {toLabel(faceCheckStatus)}</p> : null}
             {faceCheckState?.lastReason ? <p>Last Face Check reason: {toLabel(faceCheckState.lastReason)}</p> : null}
           </div>
         ) : null}
@@ -148,7 +355,7 @@ export function DashboardVerificationPage() {
             to="/intake/media"
             className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
-            Update verification
+            Open verification flow
           </Link>
           <Link
             to="/settings/credentials"
@@ -159,57 +366,121 @@ export function DashboardVerificationPage() {
         </div>
       </article>
 
-      {faceCheckState?.enabled ? (
+      {faceCheckEnabled ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-          <h2 className="text-lg font-semibold text-slate-900">Quick Safety Check</h2>
-          <p className="text-sm text-slate-700">
-            We’ll ask for a quick selfie check to confirm you’re a real person and reduce fake/duplicate accounts.
-          </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600">
-            <li>Used for trust and safety only.</li>
-            <li>Never used to infer sensitive traits.</li>
-            <li>Raw Face Check selfies are deleted after processing.</li>
-          </ul>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {FACE_CHECK_STEPS.map((entry) => (
-              <label key={entry.step} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-                <span className="font-semibold">{entry.label}</span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="mt-2 block w-full text-xs text-slate-600"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    setFilesByStep((current) => {
-                      if (!file) {
-                        const next = { ...current };
-                        delete next[entry.step];
-                        return next;
-                      }
-                      return { ...current, [entry.step]: file };
-                    });
-                  }}
-                />
-              </label>
-            ))}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => void handleFaceCheckSubmit()}
-              disabled={submittingFaceCheck}
-              className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submittingFaceCheck ? "Submitting…" : "Run Face Check"}
-            </button>
-            <p className="text-xs text-slate-500">
-              Required captures selected: {selectedRequiredCount} / 3
-              {faceCheckRequired ? " (required for access)" : " (optional)"}
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-slate-900">Selfie verification (live camera)</h2>
+            <p className="text-sm text-slate-700">
+              Quick Safety Check is integrated into selfie verification. Capture each live step and submit.
             </p>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600">
+              <li>Used for trust & safety only.</li>
+              <li>Not used for matching.</li>
+              <li>Raw Face Check selfies are deleted after processing.</li>
+            </ul>
           </div>
+
+          {!faceCheckSession ? (
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void beginFaceCheckSession()}
+                className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)]"
+              >
+                {faceCheckStatus === "passed" ? "Run safety re-check" : "Start live selfie check"}
+              </button>
+              <p className="text-xs text-slate-500">
+                {faceCheckRequired ? "Required for access." : "Optional trust upgrade."}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                <p className="font-semibold text-slate-800">
+                  Step {faceCheckCompletedCount + 1} of {faceCheckTotalCount}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Expires: {new Date(faceCheckSession.expiresAt).toLocaleTimeString()}
+                </p>
+              </div>
+              {currentStep ? (
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{getStepTitle(currentStep.step)}</p>
+                  <p className="text-sm text-slate-700">{currentStep.instruction}</p>
+                </div>
+              ) : null}
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+                <video ref={videoRef} autoPlay playsInline muted className="h-72 w-full object-cover" />
+                <canvas ref={canvasRef} className="hidden" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void captureAndUploadCurrentStep()}
+                  disabled={!currentStep || capturingStep || submittingFaceCheck || Boolean(cameraError)}
+                  className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {capturingStep ? "Capturing…" : "Capture step"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitCapturedSession()}
+                  disabled={submittingFaceCheck || faceCheckCompletedCount < faceCheckTotalCount}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submittingFaceCheck ? "Submitting…" : "Submit verification"}
+                </button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {faceCheckSession.steps.map((step) => (
+                  <div key={step.step} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700">
+                    <span className="font-semibold">{getStepTitle(step.step)}:</span>{" "}
+                    {faceCheckSession.completedSteps.includes(step.step) ? "Captured" : "Pending"}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {allowDevFilePicker && faceCheckSession ? (
+            <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Dev fallback enabled</p>
+              <p className="text-xs text-amber-700">
+                `ALLOW_FILE_PICKER_DEV=1` is active. This file-picker path is for local testing only.
+              </p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {faceCheckSession.steps.map((step) => (
+                  <label key={`dev-${step.step}`} className="text-xs text-slate-700">
+                    {getStepTitle(step.step)}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="mt-1 block w-full"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        setDevFilesByStep((current) => ({
+                          ...current,
+                          [step.step]: file ?? undefined,
+                        }));
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => void submitDevFilePickerFlow()}
+                disabled={devSubmitting}
+                className="mt-3 rounded-md border border-amber-400 px-3 py-1.5 text-xs font-semibold text-amber-800"
+              >
+                {devSubmitting ? "Submitting…" : "Submit dev files"}
+              </button>
+            </div>
+          ) : null}
+
+          {cameraError ? <p className="mt-2 text-sm text-rose-600">{cameraError}</p> : null}
           {faceCheckNotice ? <p className="mt-2 text-sm text-slate-700">{faceCheckNotice}</p> : null}
+          {faceCheckError ? <p className="mt-2 text-sm text-rose-600">{faceCheckError}</p> : null}
         </article>
       ) : null}
     </section>

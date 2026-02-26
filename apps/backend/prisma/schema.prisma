@@ -181,6 +181,7 @@ model User {
   chemistryTags           String[]     @default([]) @map("chemistry_tags")
   chemistryUpdatedAt      DateTime?    @map("chemistry_updated_at")
   chemistryEmbeddingJson  Json?        @map("chemistry_embedding_json")
+  chemistryConsentAt      DateTime?    @map("chemistry_consent_at")
   launchMode              String?      @map("launch_mode")
   launchCheckedAt         DateTime?    @map("launch_checked_at")
   launchRiskFlags         Json?        @map("launch_risk_flags")
@@ -214,6 +215,7 @@ model User {
   idAgeCheckSessions      IdAgeCheckSession[]
   faceCheckAttempts       FaceCheckAttempt[]
   chemistryPhotos         ChemistryPhoto[]
+  chemistryScanSessions   ChemistryScanSession[]
   adminVerifications      AdminVerification[] @relation("AdminVerificationUser")
   adminDisputes           AdminDispute[]      @relation("AdminDisputeUser")
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
@@ -653,9 +655,14 @@ model FaceCheckAttempt {
   id              String   @id @default(uuid()) @db.Uuid
   userId          String   @db.Uuid @map("user_id")
   status          FaceCheckStatus @default(pending)
+  challengeSteps  Json?    @map("challenge_steps")
+  stepNonces      Json?    @map("step_nonces")
+  stepCapturedAt  Json?    @map("step_captured_at")
+  stepHashes      Json?    @map("step_hashes")
   selfieKeys      Json?    @map("selfie_keys")
   resultJson      Json?    @map("result_json")
   processingError String?  @map("processing_error")
+  expiresAt       DateTime? @map("expires_at")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -678,6 +685,23 @@ model ChemistryPhoto {
 
   @@index([userId, createdAt], map: "chemistry_photos_user_created_idx")
   @@map("chemistry_photos")
+}
+
+model ChemistryScanSession {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid @map("user_id")
+  token         String   @unique
+  status        String   @default("active")
+  uploadedCount Int      @default(0) @map("uploaded_count")
+  createdAt     DateTime @default(now()) @map("created_at")
+  expiresAt     DateTime @map("expires_at")
+  completedAt   DateTime? @map("completed_at")
+  metadata      Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt], map: "chemistry_scan_sessions_user_created_idx")
+  @@map("chemistry_scan_sessions")
 }
 
 model VerificationStatus {

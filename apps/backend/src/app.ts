@@ -124,12 +124,16 @@ export function createApp(): Express {
       "/v1/invites/validate",
       "/api/identity/selfie/upload",
       "/api/identity/id-age-check/upload",
+      "/api/identity/chemistry/session",
       "/v1/idv/analyze",
     ]);
     const normalizePath = (value: string) => value.replace(/\/+$/, "");
     app.use((req, res, next) => {
       const normalizedPath = normalizePath(req.path);
-      if (csrfExemptPaths.has(normalizedPath)) {
+      if (
+        csrfExemptPaths.has(normalizedPath) ||
+        normalizedPath.startsWith("/api/identity/chemistry/session/")
+      ) {
         return next();
       }
       return (csrfProtection as any)(req, res, next);

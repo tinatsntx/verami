@@ -282,26 +282,44 @@ export async function uploadIdAgeCheck(payload: {
 export async function createFaceCheckAttempt(): Promise<{
   ok: true;
   attemptId: string;
-  requiredSteps: Array<"front" | "left" | "right">;
-  optionalSteps: Array<"smile">;
+  requiredSteps: Array<"front" | "left" | "right" | "look_up" | "look_down" | "smile">;
+  optionalSteps: Array<never>;
+  challengeSteps: Array<"front" | "left" | "right" | "look_up" | "look_down" | "smile">;
+  expiresAt: string;
+  steps: Array<{
+    step: "front" | "left" | "right" | "look_up" | "look_down" | "smile";
+    nonce: string;
+    uploadUrl: string;
+    instruction: string;
+  }>;
   uploadUrls: Record<string, string>;
 }> {
   return postJSON<{
     ok: true;
     attemptId: string;
-    requiredSteps: Array<"front" | "left" | "right">;
-    optionalSteps: Array<"smile">;
+    requiredSteps: Array<"front" | "left" | "right" | "look_up" | "look_down" | "smile">;
+    optionalSteps: Array<never>;
+    challengeSteps: Array<"front" | "left" | "right" | "look_up" | "look_down" | "smile">;
+    expiresAt: string;
+    steps: Array<{
+      step: "front" | "left" | "right" | "look_up" | "look_down" | "smile";
+      nonce: string;
+      uploadUrl: string;
+      instruction: string;
+    }>;
     uploadUrls: Record<string, string>;
   }>("/api/identity/facecheck/attempt", {});
 }
 
 export async function uploadFaceCheckStep(payload: {
   attemptId: string;
-  step: "front" | "left" | "right" | "smile";
+  step: "front" | "left" | "right" | "look_up" | "look_down" | "smile";
+  nonce: string;
   file: File;
 }): Promise<{ ok: true; attemptId: string; step: string; uploaded: true }> {
   const formData = new FormData();
   formData.append("step", payload.step);
+  formData.append("nonce", payload.nonce);
   formData.append("file", payload.file);
   return postFormData<{ ok: true; attemptId: string; step: string; uploaded: true }>(
     `/api/identity/facecheck/attempt/${encodeURIComponent(payload.attemptId)}/upload`,

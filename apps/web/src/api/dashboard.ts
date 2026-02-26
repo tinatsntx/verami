@@ -172,6 +172,17 @@ type DashboardChemistryResponse = {
     updatedAt: string | null;
     photoCount: number;
     maxPhotos: number;
+    consentAt: string | null;
+    hasInsights: boolean;
+    scan: {
+      status: string;
+      createdAt: string | null;
+      expiresAt: string | null;
+      uploadedCount: number;
+      mobileDeepLink: string | null;
+      mobileWebLink: string | null;
+      sessionTtlMinutes: number;
+    };
     photos?: Array<{
       id: string;
       status: string;
@@ -341,6 +352,21 @@ export async function removeDashboardProfilePhoto(index: number) {
 
 export async function fetchDashboardChemistry() {
   return getMemberJSON<DashboardChemistryResponse>("/v1/me/chemistry");
+}
+
+export async function createDashboardChemistryMobileSession() {
+  return postMemberJSON<{
+    ok: true;
+    token: string;
+    expiresAt: string;
+    mobileDeepLink: string;
+    mobileWebLink: string;
+    sessionTtlMinutes: number;
+  }>("/v1/me/chemistry/mobile-session", {});
+}
+
+export async function resetDashboardChemistry() {
+  return deleteMemberJSON<{ ok: true; reset: true }>("/v1/me/chemistry");
 }
 
 export async function uploadDashboardChemistryPhoto(file: File) {
