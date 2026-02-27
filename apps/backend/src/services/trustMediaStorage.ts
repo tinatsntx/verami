@@ -56,6 +56,7 @@ function resolveStorageProvider(): "s3" | "local" {
   }
   const bucket = resolveS3Bucket();
   if (!bucket) {
+    console.warn("[trust-media] missing S3 bucket; falling back to local storage");
     return "local";
   }
   return "s3";
@@ -149,18 +150,28 @@ async function uploadMedia(
   if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
-      throw new Error("missing_s3_bucket");
+      console.warn("[trust-media] missing S3 bucket during upload; using local fallback", { domain });
+      return uploadLocal(domain, safe, file);
     }
     const client = getS3Client();
-    await client.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: safe,
-        Body: file.buffer,
-        ContentType: file.mimetype || "image/jpeg",
-      }),
-    );
-    return safe;
+    try {
+      await client.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: safe,
+          Body: file.buffer,
+          ContentType: file.mimetype || "image/jpeg",
+        }),
+      );
+      return safe;
+    } catch (error: any) {
+      console.error("[trust-media] s3 upload failed, falling back to local storage", {
+        domain,
+        key: safe,
+        error: error?.message || String(error),
+      });
+      return uploadLocal(domain, safe, file);
+    }
   }
   return uploadLocal(domain, safe, file);
 }
@@ -184,14 +195,39 @@ export async function deleteTrustMedia(domain: TrustMediaDomain, key: string): P
   if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
+      const fullPath = toLocalPath(domain, safe);
+      try {
+        await fs.unlink(fullPath);
+      } catch (error: any) {
+        if (error?.code !== "ENOENT") {
+          throw error;
+        }
+      }
       return;
     }
-    await getS3Client().send(
-      new DeleteObjectCommand({
-        Bucket: bucket,
-        Key: safe,
-      }),
-    );
+    try {
+      await getS3Client().send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+          Key: safe,
+        }),
+      );
+      return;
+    } catch (error: any) {
+      console.warn("[trust-media] s3 delete failed; attempting local cleanup", {
+        domain,
+        key: safe,
+        error: error?.message || String(error),
+      });
+    }
+    const fullPath = toLocalPath(domain, safe);
+    try {
+      await fs.unlink(fullPath);
+    } catch (error: any) {
+      if (error?.code !== "ENOENT") {
+        throw error;
+      }
+    }
     return;
   }
 
@@ -211,33 +247,44 @@ export async function downloadTrustMedia(domain: TrustMediaDomain, key: string):
   if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
-      throw new Error("missing_s3_bucket");
+      const fullPath = toLocalPath(domain, safe);
+      return fs.readFile(fullPath);
     }
-    const response = await getS3Client().send(
-      new GetObjectCommand({
-        Bucket: bucket,
-        Key: safe,
-      }),
-    );
-    const body = response.Body;
-    if (!body) {
-      throw new Error("trust_media_missing");
-    }
-    if (typeof (body as any).transformToByteArray === "function") {
-      const bytes = await (body as any).transformToByteArray();
-      return Buffer.from(bytes);
-    }
-    if (body instanceof Uint8Array) {
-      return Buffer.from(body);
-    }
-    if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
-      const chunks: Buffer[] = [];
-      for await (const chunk of body as any) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    try {
+      const response = await getS3Client().send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: safe,
+        }),
+      );
+      const body = response.Body;
+      if (!body) {
+        throw new Error("trust_media_missing");
       }
-      return Buffer.concat(chunks);
+      if (typeof (body as any).transformToByteArray === "function") {
+        const bytes = await (body as any).transformToByteArray();
+        return Buffer.from(bytes);
+      }
+      if (body instanceof Uint8Array) {
+        return Buffer.from(body);
+      }
+      if (typeof (body as any).pipe === "function" || typeof (body as any)[Symbol.asyncIterator] === "function") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of body as any) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        return Buffer.concat(chunks);
+      }
+      throw new Error("unsupported_trust_media_stream");
+    } catch (error: any) {
+      console.warn("[trust-media] s3 download failed; attempting local fallback", {
+        domain,
+        key: safe,
+        error: error?.message || String(error),
+      });
+      const fullPath = toLocalPath(domain, safe);
+      return fs.readFile(fullPath);
     }
-    throw new Error("unsupported_trust_media_stream");
   }
 
   const fullPath = toLocalPath(domain, safe);
