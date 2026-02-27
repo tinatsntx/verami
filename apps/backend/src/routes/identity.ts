@@ -2,6 +2,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import multer from "multer";
 import { createHash, randomBytes } from "crypto";
+import sharp from "sharp";
 
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
@@ -142,6 +143,56 @@ const handleChemistryScanUpload = (req: any, res: any, next: any) => {
     return next(err);
   });
 };
+
+const HEIC_MIME_TYPES = new Set(["image/heic", "image/heif"]);
+
+function normalizeUploadedMimeType(file: Express.Multer.File): string {
+  const rawMime = typeof file.mimetype === "string" ? file.mimetype.trim().toLowerCase() : "";
+  if (rawMime.length) {
+    return rawMime;
+  }
+  const fileName = typeof file.originalname === "string" ? file.originalname.toLowerCase() : "";
+  if (fileName.endsWith(".heic")) {
+    return "image/heic";
+  }
+  if (fileName.endsWith(".heif")) {
+    return "image/heif";
+  }
+  if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) {
+    return "image/jpeg";
+  }
+  if (fileName.endsWith(".png")) {
+    return "image/png";
+  }
+  if (fileName.endsWith(".webp")) {
+    return "image/webp";
+  }
+  return "";
+}
+
+async function normalizeChemistryUploadFile(file: Express.Multer.File): Promise<Express.Multer.File> {
+  const mimeType = normalizeUploadedMimeType(file);
+  if (!HEIC_MIME_TYPES.has(mimeType)) {
+    return file;
+  }
+  try {
+    const convertedBuffer = await sharp(file.buffer, { failOnError: true }).jpeg({ quality: 86 }).toBuffer();
+    const originalName = file.originalname ?? "chemistry-upload.heic";
+    const safeName = originalName.replace(/\.[^.]+$/, "") || "chemistry-upload";
+    return {
+      ...file,
+      buffer: convertedBuffer,
+      size: convertedBuffer.length,
+      mimetype: "image/jpeg",
+      originalname: `${safeName}.jpg`,
+    };
+  } catch (error) {
+    throw new AppError(400, "VALIDATION_ERROR", "This photo format isn’t supported. Choose JPG, PNG, or WEBP.", {
+      reason: "invalid_photo_type",
+      fields: { file: ["Choose JPG, PNG, or WEBP photos."] },
+    });
+  }
+}
 
 function parseOrigins(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -889,13 +940,15 @@ publicRouter.post(
         reason: "chemistry_disabled",
       });
     }
-    const file = req.file;
+    const rawFile = req.file;
+    const file = rawFile ? await normalizeChemistryUploadFile(rawFile) : null;
     if (!file) {
       throw new AppError(400, "VALIDATION_ERROR", "Upload a photo to continue.", {
         reason: "photo_required",
       });
     }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+    const mimeType = normalizeUploadedMimeType(file);
+    if (!["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"].includes(mimeType)) {
       throw new AppError(400, "VALIDATION_ERROR", "Upload a JPG, PNG, or WEBP image.", {
         reason: "invalid_photo_type",
       });

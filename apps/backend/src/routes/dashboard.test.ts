@@ -365,5 +365,6 @@ describeDb("dashboard hub routes", () => {
     expect(response.body.mobileDeepLink).toContain("veramiapp://chemistry-scan");
     expect(response.body.mobileWebLink).toContain("token=");
     expect(response.body.mobileWebLink).toContain("open=");
+    expect(response.body.mobileWebLink).toContain("api=");
   });
 });

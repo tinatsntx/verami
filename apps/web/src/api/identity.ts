@@ -36,6 +36,21 @@ export type IdentityStatusResponse = {
   };
 };
 
+type ChemistryApiOptions = {
+  apiBaseUrl?: string | null;
+};
+
+function buildChemistrySessionPath(token: string, suffix = "", options?: ChemistryApiOptions): string {
+  const encoded = encodeURIComponent(token);
+  const basePath = `/api/identity/chemistry/session/${encoded}${suffix}`;
+  const rawBase = options?.apiBaseUrl?.trim();
+  if (!rawBase) {
+    return basePath;
+  }
+  const normalizedBase = rawBase.replace(/\/+$/, "");
+  return `${normalizedBase}${basePath}`;
+}
+
 export type LegacyPhoneVerificationStatus = {
   status: "pending" | "approved" | "canceled" | "denied";
   phone?: string;
@@ -207,7 +222,10 @@ export async function getSelfieSessionStatus(token: string): Promise<{ ok: boole
   return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`, { cache: "no-store" });
 }
 
-export async function getChemistryScanSessionStatus(token: string): Promise<{
+export async function getChemistryScanSessionStatus(
+  token: string,
+  options?: ChemistryApiOptions,
+): Promise<{
   ok: true;
   status: "active" | "completed" | "expired";
   expiresAt: string;
@@ -218,13 +236,16 @@ export async function getChemistryScanSessionStatus(token: string): Promise<{
     status: "active" | "completed" | "expired";
     expiresAt: string;
     uploadedCount: number;
-  }>(`/api/identity/chemistry/session/${encodeURIComponent(token)}`, { cache: "no-store" });
+  }>(buildChemistrySessionPath(token, "", options), { cache: "no-store" });
 }
 
-export async function uploadChemistryScanPhoto(payload: {
-  token: string;
-  file: File;
-}): Promise<{
+export async function uploadChemistryScanPhoto(
+  payload: {
+    token: string;
+    file: File;
+  },
+  options?: ChemistryApiOptions,
+): Promise<{
   ok: true;
   photoId: string;
   uploaded: true;
@@ -235,21 +256,24 @@ export async function uploadChemistryScanPhoto(payload: {
     ok: true;
     photoId: string;
     uploaded: true;
-  }>(`/api/identity/chemistry/session/${encodeURIComponent(payload.token)}/upload`, formData);
+  }>(buildChemistrySessionPath(payload.token, "/upload", options), formData);
 }
 
-export async function completeChemistryScanSession(payload: {
-  token: string;
-  scannedAssets: number;
-  uploadedAssets: number;
-}): Promise<{
+export async function completeChemistryScanSession(
+  payload: {
+    token: string;
+    scannedAssets: number;
+    uploadedAssets: number;
+  },
+  options?: ChemistryApiOptions,
+): Promise<{
   ok: true;
   queued: true;
 }> {
   return postJSON<{
     ok: true;
     queued: true;
-  }>(`/api/identity/chemistry/session/${encodeURIComponent(payload.token)}/complete`, {
+  }>(buildChemistrySessionPath(payload.token, "/complete", options), {
     scannedAssets: payload.scannedAssets,
     uploadedAssets: payload.uploadedAssets,
   });

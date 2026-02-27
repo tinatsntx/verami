@@ -1,14 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { readErrorEnvelope } from "../../api/errorEnvelope";
-import { getChemistryScanSessionStatus } from "../../api/identity";
+import {
+  completeChemistryScanSession,
+  getChemistryScanSessionStatus,
+  uploadChemistryScanPhoto,
+} from "../../api/identity";
 import { HttpError } from "../../api/http";
 
-function buildDeepLink(token: string): string {
-  const encoded = encodeURIComponent(token.trim());
-  return `verami://chemistry-scan?token=${encoded}`;
-}
+type ChemistrySessionState = "loading" | "ready" | "invalid" | "expired" | "completed";
+
+const MAX_BROWSER_SCAN_FILES = 100;
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ACCEPTED_BROWSER_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+const ACCEPTED_UPLOAD_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 function formatDateTime(value: string): string {
   const parsed = new Date(value);
@@ -18,28 +30,98 @@ function formatDateTime(value: string): string {
   return parsed.toLocaleString();
 }
 
-type ChemistrySessionState = "loading" | "ready" | "invalid" | "expired" | "completed";
+function normalizeApiBase(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed.length) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (!/^https?:$/i.test(parsed.protocol)) {
+      return null;
+    }
+    parsed.pathname = "";
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+async function convertToUploadFile(file: File): Promise<File> {
+  const currentType = file.type.toLowerCase();
+  if (ACCEPTED_UPLOAD_MIME.has(currentType) && file.size <= MAX_UPLOAD_BYTES) {
+    return file;
+  }
+
+  if (!ACCEPTED_BROWSER_MIME.has(currentType) && !currentType.length) {
+    throw new Error("unsupported_type");
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("decode_failed"));
+      img.src = objectUrl;
+    });
+
+    const maxDimension = 2048;
+    const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("canvas_unavailable");
+    }
+    context.drawImage(image, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.84));
+    if (!blob) {
+      throw new Error("encode_failed");
+    }
+    const base = file.name.replace(/\.[^.]+$/, "") || "chemistry-photo";
+    const convertedName = `${base}.jpg`;
+    const converted = new File([blob], convertedName, { type: "image/jpeg" });
+    if (converted.size > MAX_UPLOAD_BYTES) {
+      throw new Error("file_too_large");
+    }
+    return converted;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function toHumanError(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.message === "unsupported_type") {
+      return "This photo format isn’t supported. Choose JPG, PNG, WEBP, or HEIC.";
+    }
+    if (err.message === "file_too_large") {
+      return "That photo is too large. Choose a smaller photo.";
+    }
+  }
+  return "Couldn’t prepare one of the photos. Try another selection.";
+}
 
 export function ChemistryMobileRedirectPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
-  const deepLinkOverride = searchParams.get("open")?.trim() ?? "";
-  const deepLink = useMemo(() => {
-    if (deepLinkOverride.length) {
-      return deepLinkOverride;
-    }
-    return token.length ? buildDeepLink(token) : "verami://chemistry-scan";
-  }, [deepLinkOverride, token]);
+  const apiBaseFromQuery = searchParams.get("api") ?? "";
+  const apiBaseUrl = useMemo(() => normalizeApiBase(apiBaseFromQuery), [apiBaseFromQuery]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [sessionState, setSessionState] = useState<ChemistrySessionState>("loading");
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
-  const [opening, setOpening] = useState(false);
-  const [openFailed, setOpenFailed] = useState(false);
-  const [showMoreHelp, setShowMoreHelp] = useState(false);
-  const installUrl = useMemo(() => {
-    const raw = String(import.meta.env.VITE_VERAMI_APP_INSTALL_URL ?? "").trim();
-    return raw.length ? raw : null;
-  }, []);
+  const [uploading, setUploading] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -48,8 +130,10 @@ export function ChemistryMobileRedirectPage() {
       return;
     }
     setSessionState("loading");
+    setNotice(null);
+    setError(null);
 
-    void getChemistryScanSessionStatus(token)
+    void getChemistryScanSessionStatus(token, { apiBaseUrl })
       .then((session) => {
         if (!active) return;
         setExpiresAt(session.expiresAt);
@@ -73,6 +157,9 @@ export function ChemistryMobileRedirectPage() {
             setSessionState("expired");
             return;
           }
+          setError(envelope?.message ?? "Couldn’t load this Chemistry session.");
+        } else {
+          setError("Couldn’t load this Chemistry session.");
         }
         setSessionState("invalid");
       });
@@ -80,32 +167,82 @@ export function ChemistryMobileRedirectPage() {
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [apiBaseUrl, token]);
 
-  const handleOpenApp = () => {
-    if (sessionState !== "ready") {
+  const handleBrowserFiles = async (fileList: FileList | null) => {
+    if (!fileList || !token.length || sessionState !== "ready") {
       return;
     }
-    setOpening(true);
-    setOpenFailed(false);
-    const startedAt = Date.now();
-    window.location.assign(deepLink);
-    window.setTimeout(() => {
-      if (document.visibilityState === "visible" && Date.now() - startedAt >= 1200) {
-        setOpenFailed(true);
+    const selected = Array.from(fileList).slice(0, MAX_BROWSER_SCAN_FILES);
+    if (!selected.length) {
+      setError("Choose at least one photo to continue.");
+      return;
+    }
+
+    setUploading(true);
+    setNotice(null);
+    setError(null);
+
+    let uploaded = 0;
+    for (const selectedFile of selected) {
+      try {
+        const uploadFile = await convertToUploadFile(selectedFile);
+        await uploadChemistryScanPhoto({ token, file: uploadFile }, { apiBaseUrl });
+        uploaded += 1;
+        setUploadedCount((current) => current + 1);
+      } catch (err) {
+        const envelope = await readErrorEnvelope(err);
+        const nextError = envelope?.message ?? toHumanError(err);
+        setError(nextError);
+        break;
       }
-      setOpening(false);
-    }, 1500);
+    }
+
+    if (uploaded > 0) {
+      setNotice(`Uploaded ${uploaded} photo${uploaded === 1 ? "" : "s"}.`);
+    }
+    setUploading(false);
+  };
+
+  const handleComplete = async () => {
+    if (!token.length || sessionState !== "ready") {
+      return;
+    }
+    if (uploadedCount <= 0) {
+      setError("Upload at least one photo before completing Chemistry scan.");
+      return;
+    }
+    setCompleting(true);
+    setNotice(null);
+    setError(null);
+    try {
+      await completeChemistryScanSession(
+        {
+          token,
+          scannedAssets: uploadedCount,
+          uploadedAssets: uploadedCount,
+        },
+        { apiBaseUrl },
+      );
+      setSessionState("completed");
+      setNotice("Chemistry scan submitted. Return to profile to continue.");
+    } catch (err) {
+      const envelope = await readErrorEnvelope(err);
+      setError(envelope?.message ?? "Couldn’t complete Chemistry scan right now.");
+    } finally {
+      setCompleting(false);
+    }
   };
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-10">
       <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">Verami Chemistry</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Open in the Verami app</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Chemistry web scan</h1>
         <p className="mt-2 text-sm text-slate-700">
-          We use your phone camera roll permissions to run Chemistry scan and improve curated match drops.
+          Choose photos you want included in this scan. We use them to infer non-sensitive interest themes for better match drops.
         </p>
+
         {sessionState === "loading" ? (
           <p className="mt-4 text-sm text-slate-600">Checking your Chemistry scan session…</p>
         ) : null}
@@ -118,75 +255,60 @@ export function ChemistryMobileRedirectPage() {
 
         {sessionState === "expired" ? (
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            This Chemistry scan link expired. Go back to profile and start a new session.
+            This Chemistry session expired. Go back to profile and start a new scan.
           </div>
         ) : null}
 
         {sessionState === "completed" ? (
           <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-            Chemistry scan is already complete for this session. Return to profile to see status updates.
+            Chemistry scan complete. Return to profile to see status updates.
           </div>
         ) : null}
 
         {sessionState === "ready" ? (
           <>
-            <button
-              type="button"
-              onClick={handleOpenApp}
-              className="mt-4 inline-flex rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95"
-            >
-              {opening ? "Opening app..." : "Open Chemistry scan"}
-            </button>
-            <p className="mt-3 text-xs text-slate-500">
-              Tap once to open the app. If your phone blocks it, allow opening external apps when prompted.
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Chemistry auto-scan runs only inside the Verami app after photo-library permission.
-            </p>
-            {expiresAt ? <p className="mt-1 text-xs text-slate-500">Session expires: {formatDateTime(expiresAt)}</p> : null}
+            {expiresAt ? <p className="mt-4 text-xs text-slate-500">Session expires: {formatDateTime(expiresAt)}</p> : null}
             <p className="mt-1 text-xs text-slate-500">Uploaded so far: {uploadedCount}</p>
-            <button
-              type="button"
-              onClick={() => setShowMoreHelp((current) => !current)}
-              className="mt-2 inline-flex text-xs font-semibold text-[var(--verami-color-primary)] hover:underline"
-            >
-              {showMoreHelp ? "Hide help" : "Can’t open app? Troubleshooting"}
-            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+              multiple
+              className="hidden"
+              onChange={(event) => {
+                void handleBrowserFiles(event.target.files);
+                event.currentTarget.value = "";
+              }}
+            />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading || completing}
+                className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {uploading ? "Uploading..." : "Choose photos"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleComplete()}
+                disabled={uploading || completing || uploadedCount <= 0}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {completing ? "Submitting..." : "Complete Chemistry scan"}
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Accepted: JPG, PNG, WEBP, HEIC. Large files are auto-compressed.</p>
           </>
         ) : null}
 
-        {openFailed ? (
-          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-semibold">Couldn’t open the Verami app from this browser.</p>
-            <p className="mt-1">
-              Make sure the Verami app is installed and up to date, then tap “Open Chemistry scan” again.
-            </p>
-            {installUrl ? (
-              <a
-                href={installUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-flex rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-              >
-                Install / open Verami app
-              </a>
-            ) : null}
-          </div>
-        ) : null}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">App setup</p>
+          <p className="mt-1 text-sm text-slate-700">Native app auto-scan is coming soon.</p>
+        </div>
 
-        {sessionState === "ready" && showMoreHelp ? (
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <h2 className="text-sm font-semibold text-slate-900">Troubleshooting</h2>
-            <p className="mt-1 text-xs text-slate-600">
-              Browser pages cannot auto-scan camera roll thumbnails on iOS. That permission is available only in the Verami app.
-            </p>
-            <ol className="mt-2 list-decimal space-y-1 pl-4 text-xs text-slate-600">
-              <li>Install or update Verami app on this phone.</li>
-              <li>Return here and tap “Open Chemistry scan”.</li>
-              <li>Approve photo-library permission in the app.</li>
-            </ol>
-          </div>
-        ) : null}
+        {notice ? <p className="mt-3 text-sm text-emerald-700">{notice}</p> : null}
+        {error ? <p className="mt-3 text-sm text-rose-600">{error}</p> : null}
 
         <Link to="/dashboard/profile" className="mt-4 inline-flex text-xs font-semibold text-[var(--verami-color-primary)] hover:underline">
           Back to profile
