@@ -207,6 +207,54 @@ export async function getSelfieSessionStatus(token: string): Promise<{ ok: boole
   return getJSON<{ ok: boolean }>(`/api/identity/selfie/session/${encodeURIComponent(token)}`, { cache: "no-store" });
 }
 
+export async function getChemistryScanSessionStatus(token: string): Promise<{
+  ok: true;
+  status: "active" | "completed" | "expired";
+  expiresAt: string;
+  uploadedCount: number;
+}> {
+  return getJSON<{
+    ok: true;
+    status: "active" | "completed" | "expired";
+    expiresAt: string;
+    uploadedCount: number;
+  }>(`/api/identity/chemistry/session/${encodeURIComponent(token)}`, { cache: "no-store" });
+}
+
+export async function uploadChemistryScanPhoto(payload: {
+  token: string;
+  file: File;
+}): Promise<{
+  ok: true;
+  photoId: string;
+  uploaded: true;
+}> {
+  const formData = new FormData();
+  formData.append("file", payload.file);
+  return postFormData<{
+    ok: true;
+    photoId: string;
+    uploaded: true;
+  }>(`/api/identity/chemistry/session/${encodeURIComponent(payload.token)}/upload`, formData);
+}
+
+export async function completeChemistryScanSession(payload: {
+  token: string;
+  scannedAssets: number;
+  uploadedAssets: number;
+}): Promise<{
+  ok: true;
+  queued: true;
+}> {
+  return postJSON<{
+    ok: true;
+    queued: true;
+  }>(`/api/identity/chemistry/session/${encodeURIComponent(payload.token)}/complete`, {
+    scannedAssets: payload.scannedAssets,
+    uploadedAssets: payload.uploadedAssets,
+  });
+}
+
 export async function getIdAgeCheckSessionStatus(token: string): Promise<{ ok: boolean }> {
   return getJSON<{ ok: boolean }>(`/api/identity/id-age-check/session/${encodeURIComponent(token)}`, {
     cache: "no-store",
