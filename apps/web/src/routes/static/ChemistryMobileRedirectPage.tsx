@@ -30,7 +30,13 @@ const MAX_BROWSER_SCAN_FILES = 100;
 export function ChemistryMobileRedirectPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
-  const deepLink = useMemo(() => (token.length ? buildDeepLink(token) : "verami://chemistry-scan"), [token]);
+  const deepLinkOverride = searchParams.get("open")?.trim() ?? "";
+  const deepLink = useMemo(() => {
+    if (deepLinkOverride.length) {
+      return deepLinkOverride;
+    }
+    return token.length ? buildDeepLink(token) : "verami://chemistry-scan";
+  }, [deepLinkOverride, token]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [sessionState, setSessionState] = useState<ChemistrySessionState>("loading");
@@ -104,7 +110,6 @@ export function ChemistryMobileRedirectPage() {
     window.setTimeout(() => {
       if (document.visibilityState === "visible" && Date.now() - startedAt >= 1200) {
         setOpenFailed(true);
-        setShowBrowserFallback(true);
       }
       setOpening(false);
     }, 1500);
@@ -215,6 +220,9 @@ export function ChemistryMobileRedirectPage() {
             </button>
             <p className="mt-3 text-xs text-slate-500">
               Tap once to open the app. If your phone blocks it, allow opening external apps when prompted.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Automatic Chemistry scan runs only in the Verami app. Browser mode requires manually choosing photos due iOS privacy rules.
             </p>
             {expiresAt ? <p className="mt-1 text-xs text-slate-500">Session expires: {formatDateTime(expiresAt)}</p> : null}
             <p className="mt-1 text-xs text-slate-500">Uploaded so far: {uploadedCount}</p>

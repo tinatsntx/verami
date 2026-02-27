@@ -379,6 +379,37 @@ function isMissingIdAgeCheckSessionTableError(error: unknown): boolean {
   return message.includes("id_age_check_sessions") && (message.includes("does not exist") || message.includes("not found"));
 }
 
+function isChemistrySchemaError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const candidate = error as { code?: unknown; message?: unknown; meta?: Record<string, unknown> };
+  const code = typeof candidate.code === "string" ? candidate.code : "";
+  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
+  const column = typeof candidate.meta?.column === "string" ? candidate.meta.column.toLowerCase() : "";
+  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+
+  if (code === "P2021" && (table.includes("chemistry_") || table.includes("users"))) {
+    return true;
+  }
+  if (code === "P2022" && (column.includes("chemistry_") || message.includes("chemistry_"))) {
+    return true;
+  }
+  return message.includes("chemistry_") && (message.includes("does not exist") || message.includes("not found"));
+}
+
+function isChemistryStorageError(reason: string): boolean {
+  const normalized = reason.toLowerCase();
+  return (
+    normalized.includes("s3") ||
+    normalized.includes("storage") ||
+    normalized.includes("trust_media") ||
+    normalized.includes("bucket") ||
+    normalized.includes("accessdenied") ||
+    normalized.includes("nosuchbucket")
+  );
+}
+
 router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (req, res) => {
   const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
   const userId = req.user?.id;
@@ -834,7 +865,16 @@ publicRouter.get(
       if (reason === "chemistry_scan_session_expired") {
         throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
       }
-      throw error;
+      if (isChemistrySchemaError(error)) {
+        throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again later.", {
+          reason: "chemistry_schema_unavailable",
+          retryable: true,
+        });
+      }
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again.", {
+        reason: "chemistry_session_lookup_failed",
+        retryable: true,
+      });
     }
   }),
 );
@@ -880,7 +920,27 @@ publicRouter.post(
       if (reason === "chemistry_photo_limit" || reason === "chemistry_scan_upload_cap") {
         throw new AppError(403, "FORBIDDEN", "Chemistry upload limit reached for this scan.", { reason });
       }
-      throw error;
+      if (isChemistrySchemaError(error)) {
+        throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry upload is temporarily unavailable. Please try again later.", {
+          reason: "chemistry_schema_unavailable",
+          retryable: true,
+        });
+      }
+      if (isChemistryStorageError(reason)) {
+        throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry storage is temporarily unavailable. Please try again.", {
+          reason: "chemistry_storage_unavailable",
+          retryable: true,
+        });
+      }
+      console.error("[identity] chemistry upload failed", {
+        reason,
+        code: error?.code ?? null,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry upload is temporarily unavailable. Please try again.", {
+        reason: "chemistry_upload_unavailable",
+        retryable: true,
+      });
     }
   }),
 );
@@ -912,7 +972,21 @@ publicRouter.post(
       if (reason === "chemistry_scan_session_expired") {
         throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
       }
-      throw error;
+      if (isChemistrySchemaError(error)) {
+        throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again later.", {
+          reason: "chemistry_schema_unavailable",
+          retryable: true,
+        });
+      }
+      console.error("[identity] chemistry completion failed", {
+        reason,
+        code: error?.code ?? null,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry processing is temporarily unavailable. Please try again.", {
+        reason: "chemistry_complete_unavailable",
+        retryable: true,
+      });
     }
   }),
 );

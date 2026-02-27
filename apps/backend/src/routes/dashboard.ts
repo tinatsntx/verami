@@ -227,14 +227,23 @@ function buildChemistryScanLinks(req: Request, token: string): {
   mobileWebLink: string;
 } {
   const origin = resolveRequestOrigin(req) ?? "https://intake.verami.app";
-  const encodedToken = encodeURIComponent(token);
   const mobileDeepLinkBase = resolveChemistryDeepLinkBase().replace(/\?$/, "");
   const separator = mobileDeepLinkBase.includes("?") ? "&" : "?";
-  const mobileDeepLink = `${mobileDeepLinkBase}${separator}token=${encodedToken}`;
+  const mobileDeepLink = `${mobileDeepLinkBase}${separator}token=${encodeURIComponent(token)}`;
   const mobileWebBase = (process.env.CHEMISTRY_MOBILE_WEB_LINK ?? `${origin}/mobile/chemistry-scan`).replace(/\/+$/, "");
+  let mobileWebLink = `${mobileWebBase}?token=${encodeURIComponent(token)}`;
+  try {
+    const linkUrl = new URL(mobileWebBase);
+    linkUrl.searchParams.set("token", token);
+    linkUrl.searchParams.set("open", mobileDeepLink);
+    mobileWebLink = linkUrl.toString();
+  } catch {
+    // Keep a safe fallback even if CHEMISTRY_MOBILE_WEB_LINK is malformed.
+    mobileWebLink = `${mobileWebBase}?token=${encodeURIComponent(token)}&open=${encodeURIComponent(mobileDeepLink)}`;
+  }
   return {
     mobileDeepLink,
-    mobileWebLink: `${mobileWebBase}?token=${encodedToken}`,
+    mobileWebLink,
   };
 }
 

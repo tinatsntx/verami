@@ -349,4 +349,21 @@ describeDb("dashboard hub routes", () => {
       .set("Authorization", `Bearer ${token}`)
       .expect(410);
   });
+
+  it("returns chemistry mobile session links with deep-link override in web fallback URL", async () => {
+    process.env.CHEMISTRY_MOBILE_DEEP_LINK = "veramiapp://chemistry-scan";
+    process.env.CHEMISTRY_MOBILE_WEB_LINK = "https://intake.verami.app/mobile/chemistry-scan";
+
+    const response = await request(app)
+      .post("/v1/me/chemistry/mobile-session")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(201);
+
+    expect(response.body?.ok).toBe(true);
+    expect(typeof response.body?.mobileDeepLink).toBe("string");
+    expect(typeof response.body?.mobileWebLink).toBe("string");
+    expect(response.body.mobileDeepLink).toContain("veramiapp://chemistry-scan");
+    expect(response.body.mobileWebLink).toContain("token=");
+    expect(response.body.mobileWebLink).toContain("open=");
+  });
 });
