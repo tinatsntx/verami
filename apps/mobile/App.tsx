@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { SafeAreaView, Text, View, StyleSheet, ScrollView, TextInput, Switch, Alert } from "react-native";
+import { SafeAreaView, Text, View, StyleSheet, ScrollView, TextInput, Switch, Alert, Linking } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { OpeningMovesEditor } from "./src/screens/OpeningMovesEditor";
 import { MatchDetail } from "./src/screens/MatchDetail";
@@ -10,11 +10,41 @@ import { ProxySessionPanel } from "./src/screens/ProxySessionPanel";
 import { ModerationPanel } from "./src/screens/ModerationPanel";
 import { fetchFeed, getIncognitoStatus, setIncognito, type ProfileView } from "./src/api/profiles";
 import { StakeFlow } from "./src/screens/stakes/StakeFlow";
+import ChemistryScan from "./src/screens/ChemistryScan";
 
 type FlagResponse = {
   name: string;
   enabled: boolean;
 };
+
+function parseChemistryToken(url: string): string | null {
+  const normalized = url.trim();
+  if (!normalized.length) {
+    return null;
+  }
+  try {
+    const parsed = new URL(normalized);
+    const token = parsed.searchParams.get("token")?.trim();
+    if (!token?.length) {
+      return null;
+    }
+    const path = `${parsed.hostname}${parsed.pathname}`.toLowerCase();
+    if (path.includes("chemistry-scan") || path.includes("mobile/chemistry-scan")) {
+      return token;
+    }
+  } catch {
+    // Fall through to regex fallback.
+  }
+  const match = normalized.match(/(?:chemistry-scan|mobile\/chemistry-scan)[^?]*\?[^#]*\btoken=([^&#]+)/i);
+  if (!match?.[1]) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]).trim() || null;
+  } catch {
+    return match[1].trim() || null;
+  }
+}
 
 export default function App() {
   const [flags, setFlags] = useState<FlagResponse[]>([]);
@@ -24,6 +54,29 @@ export default function App() {
   const [incognitoLoading, setIncognitoLoading] = useState(true);
   const [feedPreview, setFeedPreview] = useState<ProfileView[]>([]);
   const [feedLoading, setFeedLoading] = useState(false);
+  const [chemistryToken, setChemistryToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const setTokenFromUrl = (url: string | null | undefined) => {
+      if (!active || typeof url !== "string" || !url.trim().length) {
+        return;
+      }
+      const token = parseChemistryToken(url);
+      if (token) {
+        setChemistryToken(token);
+      }
+    };
+
+    void Linking.getInitialURL().then((url) => setTokenFromUrl(url));
+    const sub = Linking.addEventListener("url", (event) => setTokenFromUrl(event.url));
+
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     fetch("http://localhost:4000/flags")
@@ -76,6 +129,15 @@ export default function App() {
       setIncognitoLoading(false);
     }
   };
+
+  if (chemistryToken) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <StatusBar style="dark" />
+        <ChemistryScan route={{ params: { token: chemistryToken } }} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.root}>

@@ -2,6 +2,7 @@
   "expo": {
     "name": "Verami",
     "slug": "verami",
+    "scheme": "verami",
     "version": "0.0.1",
     "orientation": "portrait",
     "platforms": ["ios", "android"],
