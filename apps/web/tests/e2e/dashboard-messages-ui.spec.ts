@@ -1,0 +1,204 @@
+import { expect, test, type Route } from "@playwright/test";
+
+import { mockAuthenticatedUser } from "./helpers/auth";
+
+const JSON_HEADERS = { "Content-Type": "application/json" } as const;
+const DEFAULT_ORIGIN = "http://127.0.0.1:5173";
+const API_HOST = "https://api.verami.app";
+const CORS_HEADERS = {
+  ...JSON_HEADERS,
+  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Headers": "*",
+  "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
+  Vary: "Origin",
+} as const;
+
+function apiPath(pathPattern: string): RegExp {
+  return new RegExp(`^${API_HOST}${pathPattern}$`);
+}
+
+function fulfillPreflight(route: Route): boolean {
+  if (route.request().method() !== "OPTIONS") {
+    return false;
+  }
+  route.fulfill({
+    status: 204,
+    headers: CORS_HEADERS,
+    body: "",
+  });
+  return true;
+}
+
+test.describe("dashboard messages UI", () => {
+  test("renders constrained outgoing bubbles and visible composer", async ({ page }) => {
+    const now = new Date().toISOString();
+    const context = page.context();
+
+    await mockAuthenticatedUser(page, {
+      userId: "dashboard-user-1",
+      email: "dashboard-user@example.com",
+      backendToken: "dashboard-token",
+      seedLaunchGate: true,
+    });
+
+    await context.route(apiPath("/v1/me/dashboard(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          user: { id: "dashboard-user-1", name: "Tina", email: "dashboard-user@example.com" },
+          launchGate: { mode: "IN_PILOT", checkedAt: now },
+          intake: { status: "submitted", lastUpdatedAt: now },
+          profileReadinessPercent: 92,
+          profile: {
+            snapshotSummary: {
+              relationshipIntent: "long term",
+              ageRange: { min: 30, max: 45 },
+              distanceKm: 25,
+              values: ["Playfulness", "Adventure"],
+              interests: ["Live music", "Weekend trips"],
+              dealbreakers: ["Non-communicator"],
+              politicsConsent: false,
+              politics: null,
+            },
+            photos: [],
+            photoCount: 0,
+            photoLimit: 9,
+          },
+          verification: {
+            phoneVerified: true,
+            phoneVerifiedAt: now,
+            selfieStatus: "approved",
+            selfieReviewReason: null,
+          },
+          membership: {
+            status: "active",
+            tier: "MEMBER",
+            membershipSource: "PAYPAL",
+            membershipActiveUntil: null,
+            paypalSubscriptionId: "sub_123",
+          },
+          dateStakes: { pendingCount: 0, activeCount: 0 },
+          counts: { unreadMessages: 1, newMatches: 1 },
+          messages: {
+            concierge: {
+              threadId: "concierge-thread",
+              lastMessage: { role: "assistant", text: "How can I help?", createdAt: now },
+            },
+            matches: [
+              {
+                matchId: "match-1",
+                partnerId: "partner-1",
+                partnerName: "Ari",
+                status: "chat_open",
+                createdAt: now,
+                unread: true,
+                lastMessage: { id: "m1", text: "Great to meet you!", createdAt: now },
+              },
+            ],
+          },
+          matchDrop: null,
+        }),
+      });
+    });
+
+    await context.route(apiPath("/v1/concierge/thread(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          thread: { id: "concierge-thread", messages: [] },
+        }),
+      });
+    });
+
+    await context.route(apiPath("/v1/matches/chat/messages(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          chat: {
+            matchId: "match-1",
+            youConfirmed: true,
+            themConfirmed: true,
+            canChat: true,
+            chatOpenedAt: now,
+            lastMessage: null,
+          },
+          messages: [
+            {
+              id: "incoming-1",
+              senderId: "partner-1",
+              body: "Great to meet you here.",
+              createdAt: now,
+              isYou: false,
+            },
+            {
+              id: "outgoing-1",
+              senderId: "dashboard-user-1",
+              body: "Likewise. Would you like to chat this week?",
+              createdAt: now,
+              isYou: true,
+            },
+          ],
+        }),
+      });
+    });
+
+    await context.route(apiPath("/v1/me/matches/match-1/profile(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          profile: {
+            matchId: "match-1",
+            partnerId: "partner-1",
+            status: "chat_open",
+            displayName: "Ari",
+            age: 34,
+            city: "Dallas",
+            state: "TX",
+            bio: "Music and travel.",
+            photos: [],
+            verification: { phoneVerified: true, selfieVerified: true },
+            snapshotSummary: {
+              relationshipIntent: "long term",
+              ageRange: { min: 30, max: 42 },
+              distanceKm: 25,
+              values: ["Playfulness", "Adventure"],
+              interests: ["Live music", "Coffee"],
+              dealbreakers: ["Non-communicator"],
+              politicsConsent: false,
+              politics: null,
+            },
+          },
+        }),
+      });
+    });
+
+    await page.goto("/dashboard/messages?tab=matches&matchId=match-1");
+
+    await expect(page.getByTestId("messages-composer")).toBeVisible();
+    await expect(page.getByTestId("messages-thread-scroll")).toBeVisible();
+
+    const outgoing = page.getByTestId("message-bubble-outgoing").first();
+    await expect(outgoing).toBeVisible();
+    const sizing = await outgoing.evaluate((node) => {
+      const bubbleWidth = node.getBoundingClientRect().width;
+      const thread = node.closest("[data-testid='messages-thread-scroll']") as HTMLElement | null;
+      const threadWidth = thread ? thread.getBoundingClientRect().width : 0;
+      return { bubbleWidth, threadWidth };
+    });
+    expect(sizing.threadWidth).toBeGreaterThan(0);
+    expect(sizing.bubbleWidth).toBeLessThan(sizing.threadWidth * 0.9);
+  });
+});

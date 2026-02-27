@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { HttpError } from "../../api/http";
@@ -14,6 +14,9 @@ import {
 } from "../../api/dashboard";
 import { ConvoStarters } from "../../components/ConvoStarters";
 import { DraftWithVerami } from "../../components/DraftWithVerami";
+import { Composer } from "../../components/messages/Composer";
+import { ConversationLayout } from "../../components/messages/ConversationLayout";
+import { MessageList, type ConversationMessage } from "../../components/messages/MessageList";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
 import {
   buildConvoStarters,
@@ -28,7 +31,12 @@ type ThreadMessage = {
   createdAt: string;
 };
 
-function formatMessageTime(value: string): string {
+type ConversationKey = "concierge" | string;
+
+function formatConversationTimestamp(value: string | null): string {
+  if (!value) {
+    return "";
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return value;
@@ -71,9 +79,8 @@ async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
 export function DashboardMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
-  const [activeTab, setActiveTab] = useState<"concierge" | "matches">("concierge");
+  const [selectedConversation, setSelectedConversation] = useState<ConversationKey>("concierge");
   const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>([]);
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedMatchMessages, setSelectedMatchMessages] = useState<MatchChatMessage[]>([]);
   const [selectedMatchCanChat, setSelectedMatchCanChat] = useState(false);
   const [selectedMatchLoading, setSelectedMatchLoading] = useState(false);
@@ -88,6 +95,9 @@ export function DashboardMessagesPage() {
   const [matchError, setMatchError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [matchProfileCache, setMatchProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const threadScrollRef = useRef<HTMLDivElement | null>(null);
+  const keepPinnedToBottomRef = useRef(true);
 
   useEffect(() => {
     let active = true;
@@ -95,7 +105,7 @@ export function DashboardMessagesPage() {
     setError(null);
     setConciergeLocked(false);
 
-    void Promise.allSettled([fetchDashboardSummary(), fetchConciergeThread(80)])
+    void Promise.allSettled([fetchDashboardSummary(), fetchConciergeThread(120)])
       .then(([summaryResult, threadResult]) => {
         if (!active) return;
         if (summaryResult.status === "rejected") {
@@ -130,21 +140,6 @@ export function DashboardMessagesPage() {
     };
   }, []);
 
-  useEffect(() => {
-    const requestedTab = searchParams.get("tab");
-    if (requestedTab === "matches") {
-      setActiveTab("matches");
-      return;
-    }
-    if (requestedTab === "concierge") {
-      setActiveTab("concierge");
-      return;
-    }
-    if (searchParams.get("matchId") || searchParams.get("prefill")) {
-      setActiveTab("matches");
-    }
-  }, [searchParams]);
-
   const sortedMatchThreads = useMemo(() => {
     if (!summary) return [];
     return [...summary.messages.matches].sort((left, right) => {
@@ -155,45 +150,57 @@ export function DashboardMessagesPage() {
   }, [summary]);
 
   useEffect(() => {
-    if (!sortedMatchThreads.length) {
-      setSelectedMatchId(null);
-      setSelectedMatchMessages([]);
-      setSelectedMatchCanChat(false);
+    if (!summary) {
       return;
     }
-
     const requestedMatchId = searchParams.get("matchId");
+    const requestedTab = searchParams.get("tab");
     if (requestedMatchId && sortedMatchThreads.some((thread) => thread.matchId === requestedMatchId)) {
-      setSelectedMatchId(requestedMatchId);
+      setSelectedConversation(requestedMatchId);
       return;
     }
+    if (requestedTab === "matches" && sortedMatchThreads.length) {
+      setSelectedConversation(sortedMatchThreads[0].matchId);
+      return;
+    }
+    if (requestedTab === "concierge") {
+      setSelectedConversation("concierge");
+      return;
+    }
+    if (selectedConversation !== "concierge" && sortedMatchThreads.some((thread) => thread.matchId === selectedConversation)) {
+      return;
+    }
+    setSelectedConversation(sortedMatchThreads[0]?.matchId ?? "concierge");
+  }, [searchParams, selectedConversation, sortedMatchThreads, summary]);
 
-    setSelectedMatchId((current) => {
-      if (current && sortedMatchThreads.some((thread) => thread.matchId === current)) {
-        return current;
-      }
-      return sortedMatchThreads[0].matchId;
-    });
-  }, [searchParams, sortedMatchThreads]);
+  useEffect(() => {
+    keepPinnedToBottomRef.current = true;
+    setShowJumpToLatest(false);
+  }, [selectedConversation]);
 
   useEffect(() => {
     const prefill = searchParams.get("prefill");
     if (!prefill) {
       return;
     }
+    const requestedMatchId = searchParams.get("matchId");
+    if (requestedMatchId?.trim().length) {
+      setSelectedConversation(requestedMatchId);
+    }
     setSelectedMatchInput(prefill);
-    setActiveTab("matches");
     const next = new URLSearchParams(searchParams);
     next.delete("prefill");
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
+
+  const selectedMatchId = selectedConversation === "concierge" ? null : selectedConversation;
 
   const selectedMatchThread = useMemo(() => {
     if (!selectedMatchId) {
       return null;
     }
     return sortedMatchThreads.find((thread) => thread.matchId === selectedMatchId) ?? null;
-  }, [sortedMatchThreads, selectedMatchId]);
+  }, [selectedMatchId, sortedMatchThreads]);
 
   const selectedMatchProfile = useMemo(() => {
     if (!selectedMatchId) {
@@ -212,7 +219,7 @@ export function DashboardMessagesPage() {
     let active = true;
     setSelectedMatchLoading(true);
     setMatchError(null);
-    void fetchMatchChatMessages(viewerEmail, selectedMatchId, 100)
+    void fetchMatchChatMessages(viewerEmail, selectedMatchId, 120)
       .then((response) => {
         if (!active) return;
         setSelectedMatchMessages(response.messages);
@@ -418,314 +425,327 @@ export function DashboardMessagesPage() {
     }
   };
 
+  const messagesForThread = useMemo<ConversationMessage[]>(() => {
+    if (selectedConversation === "concierge") {
+      return threadMessages.map((message) => ({
+        id: message.id,
+        text: message.text,
+        createdAt: message.createdAt,
+        direction: message.role === "assistant" ? "incoming" : "outgoing",
+        senderName: message.role === "assistant" ? "Verami Concierge" : "You",
+        avatarUrl: message.role === "assistant" ? "/media/verami/verami_logo_mark.svg" : null,
+      }));
+    }
+    return selectedMatchMessages.map((message) => ({
+      id: message.id,
+      text: message.body,
+      createdAt: message.createdAt,
+      direction: message.isYou ? "outgoing" : "incoming",
+      senderName: message.isYou ? "You" : (selectedMatchThread?.partnerName ?? "Match"),
+      avatarUrl: message.isYou ? null : (selectedMatchProfile?.photos[0] ?? null),
+    }));
+  }, [selectedConversation, selectedMatchMessages, selectedMatchProfile?.photos, selectedMatchThread?.partnerName, threadMessages]);
+
+  const scrollToLatest = (behavior: ScrollBehavior) => {
+    const node = threadScrollRef.current;
+    if (!node) {
+      return;
+    }
+    node.scrollTo({ top: node.scrollHeight, behavior });
+  };
+
+  useEffect(() => {
+    if (!keepPinnedToBottomRef.current) {
+      return;
+    }
+    requestAnimationFrame(() => scrollToLatest("auto"));
+  }, [messagesForThread.length, selectedConversation]);
+
+  const composerValue = selectedConversation === "concierge" ? conciergeInput : selectedMatchInput;
+  const setComposerValue = (value: string) => {
+    if (selectedConversation === "concierge") {
+      setConciergeInput(value);
+      return;
+    }
+    setSelectedMatchInput(value);
+  };
+
+  const composerDisabled =
+    selectedConversation === "concierge"
+      ? conciergeLocked || sending
+      : selectedMatchSending || !selectedMatchCanChat || !selectedMatchThread;
+
+  const composerPlaceholder =
+    selectedConversation === "concierge"
+      ? "Ask Verami Concierge for coaching, comms, or planning help…"
+      : selectedMatchCanChat
+        ? "Write your message…"
+        : "Chat opens once both people confirm.";
+
+  const conversationList = (
+    <section className="space-y-2">
+      <p className="px-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Conversations</p>
+      <button
+        type="button"
+        onClick={() => {
+          setSelectedConversation("concierge");
+          setMatchError(null);
+          setProfileError(null);
+          const next = new URLSearchParams(searchParams);
+          next.set("tab", "concierge");
+          next.delete("matchId");
+          setSearchParams(next, { replace: true });
+        }}
+        className={[
+          "w-full rounded-2xl border px-3 py-2 text-left transition",
+          selectedConversation === "concierge"
+            ? "border-[var(--verami-color-primary)] bg-indigo-50/70 shadow-sm"
+            : "border-slate-200 bg-white hover:border-slate-300",
+        ].join(" ")}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-slate-900">Verami Concierge</p>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">Coach</span>
+        </div>
+        <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+          {threadMessages[threadMessages.length - 1]?.text ?? "Drafts only — you approve every message."}
+        </p>
+        <p className="mt-1 text-[11px] text-slate-500">
+          {formatConversationTimestamp(threadMessages[threadMessages.length - 1]?.createdAt ?? null)}
+        </p>
+      </button>
+
+      {sortedMatchThreads.map((thread) => (
+        <button
+          key={thread.matchId}
+          type="button"
+          onClick={() => {
+            setSelectedConversation(thread.matchId);
+            setMatchError(null);
+            setProfileError(null);
+            const next = new URLSearchParams(searchParams);
+            next.set("tab", "matches");
+            next.set("matchId", thread.matchId);
+            setSearchParams(next, { replace: true });
+          }}
+          className={[
+            "w-full rounded-2xl border px-3 py-2 text-left transition",
+            selectedConversation === thread.matchId
+              ? "border-[var(--verami-color-primary)] bg-indigo-50/70 shadow-sm"
+              : "border-slate-200 bg-white hover:border-slate-300",
+          ].join(" ")}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
+            {thread.unread ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">New</span>
+            ) : null}
+          </div>
+          <p className="mt-1 line-clamp-2 text-xs text-slate-600">{thread.lastMessage?.text ?? "No messages yet."}</p>
+          <p className="mt-1 text-[11px] text-slate-500">{formatConversationTimestamp(thread.lastMessage?.createdAt ?? thread.createdAt)}</p>
+        </button>
+      ))}
+    </section>
+  );
+
+  const headerTitle = selectedConversation === "concierge" ? "Verami Concierge" : selectedMatchThread?.partnerName ?? "Messages";
+  const headerSubtitle =
+    selectedConversation === "concierge"
+      ? "Your concierge helps you start, follow up, and plan dates — drafts only."
+      : selectedMatchThread?.status === "chat_open"
+        ? "Conversation is active."
+        : "Both people need to confirm chat before messaging.";
+
+  const threadHeader = (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-semibold text-slate-900">{headerTitle}</h1>
+        {selectedConversation !== "concierge" && selectedMatchThread ? (
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            {selectedMatchThread.status === "chat_open" ? "Matched" : "Pending"}
+          </span>
+        ) : null}
+      </div>
+      <p className="text-sm text-slate-600">{headerSubtitle}</p>
+      {selectedConversation !== "concierge" && selectedMatchThread ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Link
+            to={`/dashboard/matches?matchId=${encodeURIComponent(selectedMatchThread.matchId)}`}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+          >
+            View profile
+          </Link>
+          {selectedMatchProfile?.verification?.phoneVerified ? (
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Phone verified</span>
+          ) : null}
+          {selectedMatchProfile?.verification?.selfieVerified ? (
+            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Selfie verified</span>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const threadIntro = selectedConversation !== "concierge" && selectedMatchThread ? (
+    <div className="space-y-2">
+      {selectedMatchProfile ? (
+        <article className="rounded-2xl border border-slate-200 bg-white p-3">
+          <div className="flex items-center gap-3">
+            {selectedMatchProfile.photos[0] ? (
+              <img
+                src={selectedMatchProfile.photos[0]}
+                alt={selectedMatchProfile.displayName}
+                className="h-12 w-12 rounded-full border border-slate-200 object-cover"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            ) : null}
+            <div>
+              <p className="text-sm font-semibold text-slate-900">{selectedMatchProfile.displayName}</p>
+              <p className="text-xs text-slate-600">
+                {selectedMatchProfile.age ?? "Age hidden"}
+                {selectedMatchProfile.city ? ` • ${selectedMatchProfile.city}` : ""}
+                {selectedMatchProfile.state ? `, ${selectedMatchProfile.state}` : ""}
+              </p>
+              <p className="text-xs text-slate-600">
+                Interests:{" "}
+                {selectedMatchProfile.snapshotSummary.interests.length
+                  ? selectedMatchProfile.snapshotSummary.interests.slice(0, 2).join(", ")
+                  : "Not shared"}
+              </p>
+            </div>
+          </div>
+        </article>
+      ) : null}
+      <WhyThisMatch bullets={whyThisMatchBullets} />
+    </div>
+  ) : null;
+
+  const utilities = selectedConversation === "concierge" ? (
+    <section className="space-y-3">
+      <article className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="text-sm font-semibold text-slate-900">Concierge controls</h2>
+        <p className="text-xs text-slate-600">Drafts only. You choose what gets sent.</p>
+        <label className="mt-3 block text-xs font-semibold text-slate-600" htmlFor="concierge-mode">
+          Mode
+        </label>
+        <select
+          id="concierge-mode"
+          value={conciergeMode}
+          onChange={(event) => setConciergeMode(event.target.value as "coach" | "comms" | "planner")}
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-700"
+        >
+          <option value="coach">Coach</option>
+          <option value="comms">Comms</option>
+          <option value="planner">Planner</option>
+        </select>
+      </article>
+      {conciergeLocked ? (
+        <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">Concierge is in Member lanes.</p>
+          <Link to="/dashboard/payments" className="mt-2 inline-flex text-xs font-semibold underline">
+            View membership lanes
+          </Link>
+        </article>
+      ) : null}
+    </section>
+  ) : (
+    <section className="space-y-3">
+      <ConvoStarters starters={convoStarters} onSelect={(value) => setSelectedMatchInput(value)} disabled={!selectedMatchCanChat} />
+      {selectedMatchThread ? (
+        <DraftWithVerami
+          matchName={selectedMatchThread.partnerName}
+          interest={selectedMatchProfile?.snapshotSummary.interests[0] ?? null}
+          lastMessage={
+            selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
+            selectedMatchThread.lastMessage?.text ??
+            null
+          }
+          onInsert={(value) => setSelectedMatchInput(value)}
+          onGenerateFromConcierge={generateDraftsWithVerami}
+        />
+      ) : null}
+    </section>
+  );
+
   if (loading) {
-    return <div className="h-48 animate-pulse rounded-3xl bg-slate-200" />;
+    return <div className="h-56 animate-pulse rounded-3xl bg-slate-200" />;
   }
 
   return (
-    <section className="space-y-4">
-      <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
-        <h1 className="text-2xl font-semibold text-slate-900">Messages</h1>
-        <p className="text-sm text-slate-700">
-          Your concierge helps you start, follow up, and plan dates — drafts only. You choose what to send.
-        </p>
-        <p className="mt-1 text-xs text-slate-500">I can draft messages, but I won’t send anything without your approval.</p>
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              activeTab === "concierge" ? "bg-[var(--verami-color-primary)] text-white" : "bg-slate-100 text-slate-700"
-            }`}
-            onClick={() => setActiveTab("concierge")}
-          >
-            Concierge
-          </button>
-          <button
-            type="button"
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
-              activeTab === "matches" ? "bg-[var(--verami-color-primary)] text-white" : "bg-slate-100 text-slate-700"
-            }`}
-            onClick={() => setActiveTab("matches")}
-          >
-            Matches ({summary?.messages.matches.length ?? 0})
-          </button>
-        </div>
-      </header>
+    <section className="space-y-3">
+      <p className="text-sm text-slate-600">
+        Your concierge helps you start, follow up, and plan dates — drafts only. You choose what to send.
+      </p>
 
-      {activeTab === "concierge" ? (
-        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-          <div className="max-h-[28rem] space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
-            {conciergeLocked ? (
-              <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-                <p className="font-semibold">Concierge is in Member lanes.</p>
-                <p>Match conversations still appear in the Matches tab.</p>
-                <Link
-                  to="/dashboard/payments"
-                  className="inline-flex rounded-md border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-amber-900 hover:border-amber-400"
-                >
-                  View membership lanes
-                </Link>
-              </div>
-            ) : threadMessages.length ? (
-              threadMessages.map((message) => (
-                <div
-                  key={message.id}
-                  className={[
-                    "max-w-[90%] rounded-md px-3 py-2 text-sm",
-                    message.role === "assistant"
-                      ? "bg-white text-slate-700"
-                      : "ml-auto bg-slate-900 text-white",
-                  ].join(" ")}
-                >
-                  {message.text}
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-slate-600">No concierge history yet.</p>
-            )}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <label className="text-xs font-semibold text-slate-600" htmlFor="concierge-mode">
-              Mode
-            </label>
-            <select
-              id="concierge-mode"
-              value={conciergeMode}
-              onChange={(event) => setConciergeMode(event.target.value as "coach" | "comms" | "planner")}
-              className="rounded-md border border-slate-300 px-2 py-1 text-xs"
-            >
-              <option value="coach">Coach</option>
-              <option value="comms">Comms</option>
-              <option value="planner">Planner</option>
-            </select>
-          </div>
-
-          <div className="mt-2 flex gap-2">
-            <textarea
-              value={conciergeInput}
-              onChange={(event) => setConciergeInput(event.target.value)}
-              rows={3}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-              placeholder="Ask concierge for guidance…"
-            />
-            <button
-              type="button"
-              disabled={sending || conciergeLocked || !conciergeInput.trim().length}
-              onClick={() => void sendConcierge(conciergeInput, conciergeMode)}
-              className="h-fit rounded-md bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Send
-            </button>
-          </div>
-        </article>
-      ) : (
-        <article className="space-y-4 rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-          <div className="space-y-2">
-            <h2 className="text-lg font-semibold text-slate-900">Match conversations</h2>
-            {sortedMatchThreads.length ? (
-              <div className="space-y-2">
-                {sortedMatchThreads.map((thread) => (
-                  <button
-                    key={thread.matchId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedMatchId(thread.matchId);
-                      setMatchError(null);
-                      setProfileError(null);
-                      const next = new URLSearchParams(searchParams);
-                      next.set("matchId", thread.matchId);
-                      setSearchParams(next, { replace: true });
-                    }}
-                    className={[
-                      "w-full rounded-lg border p-3 text-left transition",
-                      selectedMatchId === thread.matchId
-                        ? "border-[var(--verami-color-primary)] bg-indigo-50/60 shadow-sm"
-                        : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                    ].join(" ")}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
-                        <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                          {thread.status === "chat_open" ? "Matched" : "Pending"}
-                        </span>
-                        {thread.unread ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            Reply needed
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="text-xs text-slate-500">
-                        {thread.lastMessage?.createdAt ? formatMessageTime(thread.lastMessage.createdAt) : ""}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-slate-600">
-                No match conversations yet. You’ll see threads here after a mutual chat opens.
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-slate-900">
-                {selectedMatchThread ? `Conversation with ${selectedMatchThread.partnerName}` : "Conversation"}
-              </p>
-              {selectedMatchThread ? (
-                <Link
-                  to={`/dashboard/matches?matchId=${encodeURIComponent(selectedMatchThread.matchId)}`}
-                  className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
-                >
-                  View profile
-                </Link>
-              ) : null}
-            </div>
-
-            {selectedMatchThread && selectedMatchProfile ? (
-              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    {selectedMatchProfile.photos[0] ? (
-                      <img
-                        src={selectedMatchProfile.photos[0]}
-                        alt={selectedMatchProfile.displayName}
-                        className="h-14 w-14 rounded-full border border-slate-200 object-cover"
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : null}
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{selectedMatchProfile.displayName}</p>
-                      <p className="text-xs text-slate-600">
-                        {selectedMatchProfile.age ?? "Age hidden"}
-                        {selectedMatchProfile.city ? ` • ${selectedMatchProfile.city}` : ""}
-                        {selectedMatchProfile.state ? `, ${selectedMatchProfile.state}` : ""}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        Intent: {selectedMatchProfile.snapshotSummary.relationshipIntent ?? "Not shared"}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        Interests:{" "}
-                        {selectedMatchProfile.snapshotSummary.interests.length
-                          ? selectedMatchProfile.snapshotSummary.interests.slice(0, 2).join(", ")
-                          : "Not shared"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {selectedMatchProfile.verification?.phoneVerified ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-700">
-                        Phone verified
-                      </span>
-                    ) : null}
-                    {selectedMatchProfile.verification?.selfieVerified ? (
-                      <span className="rounded-full bg-indigo-100 px-2 py-1 text-[11px] font-semibold text-indigo-700">
-                        Selfie verified
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                {selectedMatchProfile.photos.length > 1 ? (
-                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {selectedMatchProfile.photos.slice(1, 5).map((photoUrl, index) => (
-                      <img
-                        key={`${selectedMatchProfile.partnerId}-thumb-${index}`}
-                        src={photoUrl}
-                        alt={`${selectedMatchProfile.displayName} ${index + 2}`}
-                        className="h-16 w-full rounded-md border border-slate-200 object-cover"
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                    ))}
-                  </div>
-                ) : null}
-                <WhyThisMatch bullets={whyThisMatchBullets} className="mt-3" />
-              </div>
-            ) : null}
-
-            {profileError ? <p className="mt-2 text-sm text-rose-600">{profileError}</p> : null}
-
-            {!selectedMatchThread ? (
-              <p className="mt-1 text-sm text-slate-600">Select a match above to open the conversation.</p>
-            ) : selectedMatchLoading ? (
-              <p className="mt-2 text-sm text-slate-600">Loading conversation…</p>
-            ) : (
-              <>
-                <div className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-md border border-slate-200 bg-white p-3">
-                  {selectedMatchMessages.length ? (
-                    selectedMatchMessages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={[
-                          "max-w-[85%] rounded-md px-3 py-2 text-sm",
-                          message.isYou ? "ml-auto bg-slate-900 text-white" : "bg-slate-100 text-slate-800",
-                        ].join(" ")}
-                      >
-                        <p>{message.body}</p>
-                        <span className="mt-1 block text-[11px] opacity-75">{formatMessageTime(message.createdAt)}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-sm text-slate-500">No messages yet. Send the first hello.</p>
-                  )}
-                </div>
-
-                <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                  <ConvoStarters starters={convoStarters} onSelect={(value) => setSelectedMatchInput(value)} />
-                  <DraftWithVerami
-                    matchName={selectedMatchThread.partnerName}
-                    interest={selectedMatchProfile?.snapshotSummary.interests[0] ?? null}
-                    lastMessage={
-                      selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
-                      selectedMatchThread.lastMessage?.text ??
-                      null
-                    }
-                    onInsert={(value) => setSelectedMatchInput(value)}
-                    onGenerateFromConcierge={generateDraftsWithVerami}
-                  />
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    value={selectedMatchInput}
-                    onChange={(event) => setSelectedMatchInput(event.target.value)}
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-                    placeholder={selectedMatchCanChat ? "Send a message…" : "Chat opens once both people confirm."}
-                    disabled={selectedMatchSending || !selectedMatchCanChat}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        void sendMatchMessage();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void sendMatchMessage()}
-                    disabled={selectedMatchSending || !selectedMatchCanChat || !selectedMatchInput.trim().length}
-                    className="rounded-md bg-[var(--verami-color-primary)] px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {selectedMatchSending ? "Sending…" : "Send"}
-                  </button>
-                </div>
-                {!selectedMatchCanChat ? (
-                  <p className="mt-2 text-xs text-slate-600">
-                    This conversation is not open yet. Both people need to confirm chat.
+      <ConversationLayout
+        conversationList={conversationList}
+        threadHeader={threadHeader}
+        threadContent={
+          <>
+            <MessageList
+              messages={messagesForThread}
+              intro={threadIntro ?? undefined}
+              setContainerRef={(node) => {
+                threadScrollRef.current = node;
+              }}
+              onScrollStateChange={(atBottom) => {
+                keepPinnedToBottomRef.current = atBottom;
+                setShowJumpToLatest(!atBottom);
+              }}
+              emptyState={
+                selectedConversation === "concierge" ? (
+                  <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                    No concierge history yet.
                   </p>
-                ) : null}
-                {matchError ? <p className="mt-2 text-sm text-rose-600">{matchError}</p> : null}
-              </>
-            )}
-          </div>
-        </article>
-      )}
+                ) : selectedMatchLoading ? (
+                  <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Loading conversation…</p>
+                ) : (
+                  <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+                    No messages yet. Send the first hello.
+                  </p>
+                )
+              }
+            />
+            {showJumpToLatest ? (
+              <button
+                type="button"
+                onClick={() => {
+                  keepPinnedToBottomRef.current = true;
+                  setShowJumpToLatest(false);
+                  scrollToLatest("smooth");
+                }}
+                className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+              >
+                Jump to latest
+              </button>
+            ) : null}
+          </>
+        }
+        composer={
+          <Composer
+            value={composerValue}
+            onChange={setComposerValue}
+            disabled={composerDisabled}
+            sending={selectedConversation === "concierge" ? sending : selectedMatchSending}
+            placeholder={composerPlaceholder}
+            onSend={async () => {
+              if (selectedConversation === "concierge") {
+                await sendConcierge(conciergeInput, conciergeMode);
+                return;
+              }
+              await sendMatchMessage();
+            }}
+          />
+        }
+        utilities={utilities}
+      />
 
+      {selectedConversation !== "concierge" && !selectedMatchCanChat && selectedMatchThread ? (
+        <p className="text-xs text-slate-600">This conversation is not open yet. Both people need to confirm chat.</p>
+      ) : null}
+      {profileError ? <p className="text-sm text-rose-600">{profileError}</p> : null}
+      {matchError ? <p className="text-sm text-rose-600">{matchError}</p> : null}
       {error ? <p className="text-sm text-rose-600">{error}</p> : null}
     </section>
   );
