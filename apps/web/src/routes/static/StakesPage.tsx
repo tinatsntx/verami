@@ -81,7 +81,7 @@ function blockedMessage(reason: StakeAccessBlockReason): { text: string; ctaHref
   if (reason === "membership_required") {
     return {
       text: "Date Stakes unlock in Member lanes. Upgrade to start refundable holds.",
-      ctaHref: "/membership",
+      ctaHref: "/dashboard/payments",
       ctaLabel: "View membership lanes",
     };
   }
@@ -110,13 +110,24 @@ export function StakesPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const isDashboardContext = location.pathname.startsWith("/dashboard");
 
   const matches = useMemo(() => summary?.messages.matches ?? [], [summary]);
-  const selectedMatch = useMemo(
-    () => matches.find((entry) => entry.matchId === matchId) ?? null,
-    [matchId, matches],
+  const eligibleMatches = useMemo(
+    () =>
+      matches.filter(
+        (entry) =>
+          entry.status === "chat_open" &&
+          Boolean(entry.lastMessage) &&
+          !entry.introWindowClosed,
+      ),
+    [matches],
   );
-  const noMatches = matches.length === 0;
+  const selectedMatch = useMemo(
+    () => eligibleMatches.find((entry) => entry.matchId === matchId) ?? null,
+    [eligibleMatches, matchId],
+  );
+  const noMatches = eligibleMatches.length === 0;
   const amountLabel = useMemo(() => `$${(amountCents / 100).toFixed(0)}`, [amountCents]);
   const canStartStake =
     !loading &&
@@ -167,14 +178,20 @@ export function StakesPage() {
   }, []);
 
   useEffect(() => {
-    if (!matches.length) {
+    if (!eligibleMatches.length) {
       return;
     }
-    const hasCurrent = matches.some((entry) => entry.matchId === matchId);
-    if (!hasCurrent) {
-      setMatchId(matches[0].matchId);
+    const params = new URLSearchParams(location.search);
+    const requestedMatchId = params.get("matchId");
+    if (requestedMatchId && eligibleMatches.some((entry) => entry.matchId === requestedMatchId)) {
+      setMatchId(requestedMatchId);
+      return;
     }
-  }, [matchId, matches]);
+    const hasCurrent = eligibleMatches.some((entry) => entry.matchId === matchId);
+    if (!hasCurrent) {
+      setMatchId(eligibleMatches[0].matchId);
+    }
+  }, [eligibleMatches, location.search, matchId]);
 
   useEffect(() => {
     if (!selectedMatch) {
@@ -249,6 +266,8 @@ export function StakesPage() {
         }
       } else if (parsed?.status === 400) {
         setError(parsed.message || "Please review your stake details and try again.");
+      } else if (parsed?.status === 409) {
+        setError(parsed.message || "Date Stakes requires an active conversation first.");
       } else {
         setError("Unable to start stake.");
       }
@@ -328,6 +347,11 @@ export function StakesPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 space-y-10">
       <header className="space-y-2">
+        {isDashboardContext ? (
+          <Link to="/dashboard/matches" className="text-sm font-semibold text-[var(--verami-color-primary)] hover:underline">
+            Back to matches
+          </Link>
+        ) : null}
         <p className="text-sm uppercase tracking-[0.2em] text-slate-500">Date Stakes</p>
         <h1 className="text-3xl font-semibold text-slate-900">Dates that respect your time.</h1>
         <p className="text-slate-600">A tiny promise that we'll both be there. Show-up energy, built in.</p>
@@ -362,13 +386,13 @@ export function StakesPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label className="text-sm font-medium text-slate-700">Match</label>
-            {matches.length ? (
+            {eligibleMatches.length ? (
               <select
                 value={matchId}
                 onChange={(event) => setMatchId(event.target.value)}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2"
               >
-                {matches.map((entry) => (
+                {eligibleMatches.map((entry) => (
                   <option key={entry.matchId} value={entry.matchId}>
                     {entry.partnerName} ({entry.matchId.slice(0, 8)})
                   </option>

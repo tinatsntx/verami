@@ -325,6 +325,10 @@ export function DashboardMatchesPage() {
     navigate(`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}`);
   };
 
+  const openStakes = (matchId: string) => {
+    navigate(`/dashboard/stakes?matchId=${encodeURIComponent(matchId)}`);
+  };
+
   const getOpener = (matchId: string) => {
     const thread = matchedThreads.find((candidate) => candidate.matchId === matchId);
     if (!thread) {
@@ -341,6 +345,13 @@ export function DashboardMatchesPage() {
       `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}&prefill=${encodeURIComponent(opener)}`,
     );
   };
+
+  const selectedThreadEligibleForStake = Boolean(
+    selectedThread &&
+      selectedThread.status === "chat_open" &&
+      !selectedThread.introWindowClosed &&
+      selectedThread.lastMessage,
+  );
 
   return (
     <div className="space-y-4">
@@ -447,6 +458,11 @@ export function DashboardMatchesPage() {
                         {formatRelativeDate(thread.lastMessage?.createdAt ?? thread.createdAt)}
                       </p>
                     </div>
+                    {thread.introWindowClosed ? (
+                      <p className="mt-1 text-xs font-semibold text-rose-700">
+                        Intro window closed before first message.
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
                     <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Suggested next message
@@ -509,6 +525,14 @@ export function DashboardMatchesPage() {
                       className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       Open chat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openStakes(selectedThread.matchId)}
+                      disabled={!selectedThreadEligibleForStake}
+                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Set Date Stake
                     </button>
                     <button
                       type="button"

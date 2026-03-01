@@ -64,6 +64,8 @@ describe("DashboardOverviewPage", () => {
             partnerName: "Alex",
             status: "chat_open",
             createdAt: "2026-02-17T00:00:00.000Z",
+            closesAt: "2026-02-21T00:00:00.000Z",
+            introWindowClosed: false,
             unread: true,
             lastMessage: {
               id: "msg-1",

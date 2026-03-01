@@ -92,6 +92,7 @@ const MATCH_DROP_FREE_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FREE_
 const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_SLATE_SIZE, 12);
 const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
 const CHEMISTRY_MATCH_BOOST = parseFiniteNumber(process.env.CHEMISTRY_MATCH_BOOST, 10);
+const MATCH_CHAT_OPEN_WINDOW_HOURS = parsePositiveInt(process.env.MATCH_CHAT_OPEN_WINDOW_HOURS, 72);
 
 type MatchDropTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
 
@@ -446,12 +447,14 @@ async function ensureMatch(userId: string, otherUserId: string) {
   if (existing) {
     return existing;
   }
+  const closesAt = computeIntroClosesAt();
   return prisma.$transaction(async (tx) => {
     const match = await tx.match.create({
       data: {
         a: userId,
         b: otherUserId,
         status: "chat_pending",
+        closesAt,
       },
     });
 
@@ -465,6 +468,14 @@ async function ensureMatch(userId: string, otherUserId: string) {
   });
 }
 
+function computeIntroClosesAt(now = new Date()): Date {
+  return new Date(now.getTime() + MATCH_CHAT_OPEN_WINDOW_HOURS * 60 * 60 * 1000);
+}
+
+function isIntroWindowClosed(match: { closesAt: Date | null }, hasMessages: boolean, now = new Date()): boolean {
+  return Boolean(match.closesAt && match.closesAt <= now && !hasMessages);
+}
+
 function buildChatState(match: {
   id: string;
   a: string | null;
@@ -472,18 +483,27 @@ function buildChatState(match: {
   aChatConfirmedAt: Date | null;
   bChatConfirmedAt: Date | null;
   chatOpenedAt: Date | null;
+  closesAt: Date | null;
 },
 viewerId: string,
+options?: {
+  hasMessages?: boolean;
+  now?: Date;
+},
 ) {
   const viewerIsA = match.a === viewerId;
   const youConfirmed = Boolean(viewerIsA ? match.aChatConfirmedAt : match.bChatConfirmedAt);
   const themConfirmed = Boolean(viewerIsA ? match.bChatConfirmedAt : match.aChatConfirmedAt);
+  const hasMessages = Boolean(options?.hasMessages);
+  const windowClosed = isIntroWindowClosed(match, hasMessages, options?.now);
   return {
     matchId: match.id,
     youConfirmed,
     themConfirmed,
-    canChat: youConfirmed && themConfirmed,
+    canChat: youConfirmed && themConfirmed && !windowClosed,
     chatOpenedAt: match.chatOpenedAt ? match.chatOpenedAt.toISOString() : null,
+    closesAt: match.closesAt ? match.closesAt.toISOString() : null,
+    windowClosed,
   };
 }
 
@@ -772,7 +792,9 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       const match = matchMap.get(snapshot.id);
       let chat: Record<string, unknown> | null = null;
       if (match) {
-        const chatState = buildChatState(match, seeker.id);
+        const chatState = buildChatState(match, seeker.id, {
+          hasMessages: Boolean(match.messages?.[0]),
+        });
         const lastMessage = match.messages?.[0];
         chat = {
           ...chatState,
@@ -1021,6 +1043,25 @@ router.post(
     }
 
     let match = await ensureMatch(viewer.id, target.id);
+    const hasMessages = (await prisma.matchMessage.count({
+      where: { matchId: match.id },
+    })) > 0;
+    if (isIntroWindowClosed(match, hasMessages)) {
+      if (match.status !== "chat_closed") {
+        await prisma.match.update({
+          where: { id: match.id },
+          data: { status: "chat_closed" },
+        });
+      }
+      res.status(410).json({
+        ok: false,
+        error: "chat_window_closed",
+        code: "CHAT_WINDOW_CLOSED",
+        userMessage: "This intro window expired before the first message. Wait for the next match drop.",
+        closesAt: match.closesAt ? match.closesAt.toISOString() : null,
+      });
+      return;
+    }
     const viewerIsA = match.a === viewer.id;
     const now = new Date();
     const confirm = payload.confirm ?? true;
@@ -1029,6 +1070,9 @@ router.post(
     const updateData: Record<string, unknown> = {
       status: "chat_pending",
     };
+    if (!match.closesAt && !hasMessages) {
+      updateData.closesAt = computeIntroClosesAt(now);
+    }
 
     if (viewerIsA) {
       updateData.aChatConfirmedAt = confirm ? now : null;
@@ -1066,7 +1110,7 @@ router.post(
       });
     }
 
-    const chat = buildChatState(match, viewer.id);
+    const chat = buildChatState(match, viewer.id, { hasMessages, now });
     res.json({ ok: true, chat });
   } catch (error) {
     console.error("chat consent error", error);
@@ -1114,7 +1158,8 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       return;
     }
 
-    const chat = buildChatState(match, viewer.id);
+    const windowClosed = isIntroWindowClosed(match, match.messages.length > 0);
+    const chat = buildChatState(match, viewer.id, { hasMessages: match.messages.length > 0 });
     const messages = match.messages.map((message) => ({
       id: message.id,
       senderId: message.senderId,
@@ -1123,7 +1168,15 @@ router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessage
       isYou: message.senderId === viewer.id,
     }));
 
-    res.json({ ok: true, chat, messages });
+    res.json({
+      ok: true,
+      chat: {
+        ...chat,
+        canChat: chat.canChat && !windowClosed,
+        windowClosed,
+      },
+      messages,
+    });
   } catch (error) {
     console.error("chat messages fetch error", error);
     res.status(500).json({ ok: false, error: "chat_messages_failed" });
@@ -1179,6 +1232,24 @@ router.post(
       return;
     }
 
+    const priorCount = await prisma.matchMessage.count({ where: { matchId: match.id } });
+    if (isIntroWindowClosed(match, priorCount > 0)) {
+      if (match.status !== "chat_closed") {
+        await prisma.match.update({
+          where: { id: match.id },
+          data: { status: "chat_closed" },
+        });
+      }
+      res.status(410).json({
+        ok: false,
+        error: "chat_window_closed",
+        code: "CHAT_WINDOW_CLOSED",
+        userMessage: "This intro window expired before the first message. Wait for the next match drop.",
+        closesAt: match.closesAt ? match.closesAt.toISOString() : null,
+      });
+      return;
+    }
+
     const trimmedBody = payload.body.trim();
     if (!trimmedBody) {
       res.status(400).json({ ok: false, error: "empty_message" });
@@ -1201,7 +1272,6 @@ router.post(
         return;
       }
 
-      const priorCount = await prisma.matchMessage.count({ where: { matchId: match.id } });
       if (priorCount < 5) {
         const priorMessages = await prisma.matchMessage.findMany({
           where: { matchId: match.id },

@@ -303,12 +303,20 @@ export function DashboardOverviewPage() {
           <p className="text-sm text-slate-700">
             Date Stakes: {summary.dateStakes.activeCount} active, {summary.dateStakes.pendingCount} pending
           </p>
-          <Link
-            to="/dashboard/payments"
-            className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
-          >
-            Review plans
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              to="/dashboard/stakes"
+              className="inline-flex rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
+            >
+              Open Date Stakes
+            </Link>
+            <Link
+              to="/dashboard/payments"
+              className="inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+            >
+              Review plans
+            </Link>
+          </div>
         </article>
       </section>
     </section>

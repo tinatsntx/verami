@@ -100,6 +100,8 @@ export type DashboardSummary = {
       partnerName: string;
       status: string;
       createdAt: string;
+      closesAt: string | null;
+      introWindowClosed: boolean;
       unread: boolean;
       lastMessage: {
         id: string;

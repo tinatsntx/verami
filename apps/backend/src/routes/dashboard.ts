@@ -880,6 +880,7 @@ dashboardRouter.get(
         a: true,
         b: true,
         createdAt: true,
+        closesAt: true,
         userA: {
           select: {
             email: true,
@@ -911,12 +912,15 @@ dashboardRouter.get(
       const partnerName = deriveDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
       const lastMessage = match.messages[0];
       const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
+      const introWindowClosed = Boolean(match.closesAt && match.closesAt <= new Date() && !lastMessage);
       return {
         matchId: match.id,
         partnerId,
         partnerName,
         status: match.status ?? "unknown",
         createdAt: match.createdAt.toISOString(),
+        closesAt: match.closesAt?.toISOString() ?? null,
+        introWindowClosed,
         unread,
         lastMessage: lastMessage
           ? {

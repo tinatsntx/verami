@@ -71,6 +71,7 @@ export function App() {
                   <Route path="profile" element={<DashboardProfilePage />} />
                   <Route path="messages" element={<DashboardMessagesPage />} />
                   <Route path="matches" element={<DashboardMatchesPage />} />
+                  <Route path="stakes" element={<StakesPage />} />
                   <Route path="verification" element={<DashboardVerificationPage />} />
                   <Route path="payments" element={<DashboardPaymentsPage />} />
                   <Route path="privacy" element={<DashboardPrivacyPage />} />

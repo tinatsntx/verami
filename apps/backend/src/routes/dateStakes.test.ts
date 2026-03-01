@@ -51,11 +51,25 @@ describeDb("date-stakes routes (basic)", () => {
       ]
     });
     await prisma.match.create({
-      data: { id: matchId, a: initiatorId, b: counterpartId, status: "pending" }
+      data: {
+        id: matchId,
+        a: initiatorId,
+        b: counterpartId,
+        status: "chat_open",
+        chatOpenedAt: new Date(),
+      }
+    });
+    await prisma.matchMessage.create({
+      data: {
+        matchId,
+        senderId: initiatorId,
+        body: "Hey, want to lock in a date this week?",
+      },
     });
   });
 
   afterAll(async () => {
+    await prisma.matchMessage.deleteMany({ where: { matchId } });
     await prisma.dateStake.deleteMany({});
     await prisma.match.deleteMany({ where: { id: matchId } });
     await prisma.user.deleteMany({ where: { id: { in: [initiatorId, counterpartId] } } });

@@ -7,6 +7,8 @@ export type MatchChatState = {
   themConfirmed: boolean;
   canChat: boolean;
   chatOpenedAt: string | null;
+  closesAt: string | null;
+  windowClosed: boolean;
   lastMessage?: {
     body: string;
     senderId: string;

@@ -13,6 +13,7 @@ const navItems: NavItem[] = [
   { to: "/dashboard/profile", label: "Profile" },
   { to: "/dashboard/messages", label: "Messages" },
   { to: "/dashboard/matches", label: "Matches" },
+  { to: "/dashboard/stakes", label: "Date Stakes" },
   { to: "/dashboard/verification", label: "Verification" },
   { to: "/dashboard/payments", label: "Payments" },
   { to: "/dashboard/privacy", label: "Privacy" },
@@ -24,6 +25,7 @@ const mobileItems: NavItem[] = [
   { to: "/dashboard/profile", label: "Profile" },
   { to: "/dashboard/messages", label: "Messages" },
   { to: "/dashboard/matches", label: "Matches" },
+  { to: "/dashboard/stakes", label: "Stakes" },
   { to: "/dashboard/settings", label: "Settings" },
 ];
 

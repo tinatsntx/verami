@@ -3,7 +3,12 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
-import { fetchMatchChatMessages, sendMatchChatMessage, type MatchChatMessage } from "../../api/matches";
+import {
+  fetchMatchChatMessages,
+  sendMatchChatMessage,
+  type MatchChatMessage,
+  type MatchChatState,
+} from "../../api/matches";
 import {
   fetchConciergeThread,
   fetchDashboardMatchProfile,
@@ -83,6 +88,7 @@ export function DashboardMessagesPage() {
   const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>([]);
   const [selectedMatchMessages, setSelectedMatchMessages] = useState<MatchChatMessage[]>([]);
   const [selectedMatchCanChat, setSelectedMatchCanChat] = useState(false);
+  const [selectedMatchChatState, setSelectedMatchChatState] = useState<MatchChatState | null>(null);
   const [selectedMatchLoading, setSelectedMatchLoading] = useState(false);
   const [selectedMatchSending, setSelectedMatchSending] = useState(false);
   const [selectedMatchInput, setSelectedMatchInput] = useState("");
@@ -214,6 +220,7 @@ export function DashboardMessagesPage() {
     if (!selectedMatchId || !viewerEmail.length) {
       setSelectedMatchMessages([]);
       setSelectedMatchCanChat(false);
+      setSelectedMatchChatState(null);
       return;
     }
     let active = true;
@@ -224,12 +231,14 @@ export function DashboardMessagesPage() {
         if (!active) return;
         setSelectedMatchMessages(response.messages);
         setSelectedMatchCanChat(response.chat.canChat);
+        setSelectedMatchChatState(response.chat);
       })
       .catch((err) => {
         if (!active) return;
         console.error("dashboard match conversation load failed", err);
         setSelectedMatchMessages([]);
         setSelectedMatchCanChat(false);
+        setSelectedMatchChatState(null);
         setMatchError("We couldn’t load this match conversation right now.");
       })
       .finally(() => {
@@ -537,7 +546,9 @@ export function DashboardMessagesPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
-            {thread.unread ? (
+            {thread.introWindowClosed ? (
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">Expired</span>
+            ) : thread.unread ? (
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">New</span>
             ) : null}
           </div>
@@ -552,6 +563,8 @@ export function DashboardMessagesPage() {
   const headerSubtitle =
     selectedConversation === "concierge"
       ? "Your concierge helps you start, follow up, and plan dates — drafts only."
+      : selectedMatchChatState?.windowClosed
+        ? "Intro window closed before first message."
       : selectedMatchThread?.status === "chat_open"
         ? "Conversation is active."
         : "Both people need to confirm chat before messaging.";
@@ -562,7 +575,11 @@ export function DashboardMessagesPage() {
         <h1 className="text-xl font-semibold text-slate-900">{headerTitle}</h1>
         {selectedConversation !== "concierge" && selectedMatchThread ? (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-            {selectedMatchThread.status === "chat_open" ? "Matched" : "Pending"}
+            {selectedMatchChatState?.windowClosed
+              ? "Expired"
+              : selectedMatchThread.status === "chat_open"
+                ? "Matched"
+                : "Pending"}
           </span>
         ) : null}
       </div>
@@ -574,6 +591,12 @@ export function DashboardMessagesPage() {
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
             View profile
+          </Link>
+          <Link
+            to={`/dashboard/stakes?matchId=${encodeURIComponent(selectedMatchThread.matchId)}`}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+          >
+            Date Stakes
           </Link>
           {selectedMatchProfile?.verification?.phoneVerified ? (
             <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Phone verified</span>
@@ -742,7 +765,11 @@ export function DashboardMessagesPage() {
       />
 
       {selectedConversation !== "concierge" && !selectedMatchCanChat && selectedMatchThread ? (
-        <p className="text-xs text-slate-600">This conversation is not open yet. Both people need to confirm chat.</p>
+        <p className="text-xs text-slate-600">
+          {selectedMatchChatState?.windowClosed
+            ? "This intro window closed before the first message. Wait for the next match drop."
+            : "This conversation is not open yet. Both people need to confirm chat."}
+        </p>
       ) : null}
       {profileError ? <p className="text-sm text-rose-600">{profileError}</p> : null}
       {matchError ? <p className="text-sm text-rose-600">{matchError}</p> : null}

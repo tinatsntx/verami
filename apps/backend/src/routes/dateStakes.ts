@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { requireBasicIdentity } from "../middleware/requireBasicIdentity";
+import { prisma } from "../db/prisma";
 import {
   assertMatchParticipants,
   assertParticipant,
@@ -102,6 +103,45 @@ router.post("/initiate", requireBasicIdentity(), async (req, res) => {
     });
     if (!matchOk) {
       return res.status(403).json({ ok: false, error: "match_participant_mismatch" });
+    }
+
+    const match = await prisma.match.findUnique({
+      where: { id: payload.matchId },
+      select: {
+        status: true,
+        closesAt: true,
+        messages: {
+          take: 1,
+          select: { id: true },
+        },
+      },
+    });
+    if (!match) {
+      return res.status(404).json({ ok: false, error: "match_not_found" });
+    }
+    if (match.status !== "chat_open") {
+      return res.status(409).json({
+        ok: false,
+        error: "date_stake_requires_active_chat",
+        code: "DATE_STAKE_REQUIRES_ACTIVE_CHAT",
+        message: "Date Stakes unlock after both people open chat.",
+      });
+    }
+    if (!match.messages.length) {
+      return res.status(409).json({
+        ok: false,
+        error: "date_stake_requires_first_message",
+        code: "DATE_STAKE_REQUIRES_FIRST_MESSAGE",
+        message: "Send a first message before starting Date Stakes.",
+      });
+    }
+    if (match.closesAt && match.closesAt <= new Date()) {
+      return res.status(409).json({
+        ok: false,
+        error: "date_stake_match_expired",
+        code: "DATE_STAKE_MATCH_EXPIRED",
+        message: "This match window expired before Date Stakes could start.",
+      });
     }
     const stake = await createDateStake({
       matchId: payload.matchId,
