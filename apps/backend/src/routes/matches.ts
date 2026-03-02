@@ -92,6 +92,7 @@ const MATCH_DROP_FREE_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FREE_
 const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_SLATE_SIZE, 12);
 const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
 const CHEMISTRY_MATCH_BOOST = parseFiniteNumber(process.env.CHEMISTRY_MATCH_BOOST, 10);
+const RCFA_MATCH_MAX_BOOST = parseFiniteNumber(process.env.RCFA_MATCH_MAX_BOOST, 12);
 const MATCH_CHAT_OPEN_WINDOW_HOURS = parsePositiveInt(process.env.MATCH_CHAT_OPEN_WINDOW_HOURS, 72);
 
 type MatchDropTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
@@ -116,6 +117,8 @@ type MatchSlatePayload = {
   items: unknown[];
   nextCursor?: string;
 };
+
+type RcfaCompatibility = ReturnType<typeof buildCompatibilityVector>;
 
 function isMissingMatchSlateTableError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
@@ -212,6 +215,106 @@ function buildMatchDropMeta(
     cooldownHours: cadence.cooldownHours,
     cached,
   };
+}
+
+function clamp(value: number, min = 0, max = 1): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function dedupeText(items: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const item of items) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed.length) {
+      continue;
+    }
+    const normalized = trimmed.toLowerCase();
+    if (seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    values.push(trimmed);
+  }
+  return values;
+}
+
+function computeRcfaBoost(compatibility: RcfaCompatibility | null): number {
+  if (!rcfaMatchRankingEnabled() || !compatibility?.eligibleForRanking || compatibility.rankValue == null) {
+    return 0;
+  }
+  const dimensions = Math.max(compatibility.vector.length, 1);
+  const maxRankValue = dimensions * 3;
+  const normalized = clamp(compatibility.rankValue / maxRankValue);
+  return Number((normalized * RCFA_MATCH_MAX_BOOST).toFixed(3));
+}
+
+function buildRcfaExplanationBullets(compatibility: RcfaCompatibility | null): string[] {
+  if (!compatibility?.vector?.length) {
+    return [];
+  }
+  const strong = compatibility.vector
+    .filter((item) => item.status === "STRONG" || item.status === "GOOD")
+    .map((item) => item.label)
+    .slice(0, 2);
+  const watch = compatibility.vector
+    .filter((item) => item.status === "WATCH")
+    .map((item) => item.label)
+    .slice(0, 1);
+  const bullets: string[] = [];
+  if (strong.length) {
+    bullets.push(`RCFA fit is strongest on ${strong.join(" and ")}.`);
+  }
+  if (watch.length) {
+    bullets.push(`RCFA suggests an early check-in on ${watch[0].toLowerCase()}.`);
+  }
+  if (compatibility.foundationalFit.mismatches.length) {
+    bullets.push(`Explicit preference checks flagged: ${compatibility.foundationalFit.mismatches[0]}.`);
+  }
+  return bullets;
+}
+
+function buildWhyYoureSeeingThis(args: {
+  reasons: string[];
+  sharedChemistryTags: string[];
+  compatibility: RcfaCompatibility | null;
+}): string[] {
+  const chemistryBullet = args.sharedChemistryTags.length
+    ? `Shared Chemistry themes: ${args.sharedChemistryTags.slice(0, 3).join(", ")}.`
+    : null;
+  const rcfaBullets = buildRcfaExplanationBullets(args.compatibility);
+  const merged = dedupeText([
+    chemistryBullet,
+    ...rcfaBullets,
+    ...args.reasons,
+    "Aligned intake preferences across intent, values, and logistics.",
+  ]);
+  return merged.slice(0, 4);
+}
+
+function buildAugmentedReasons(args: {
+  reasons: string[];
+  sharedChemistryTags: string[];
+  compatibility: RcfaCompatibility | null;
+}): string[] {
+  const chemistryReason = args.sharedChemistryTags.length
+    ? `Chemistry overlap: ${args.sharedChemistryTags.slice(0, 3).join(", ")}.`
+    : null;
+  return dedupeText([chemistryReason, ...buildRcfaExplanationBullets(args.compatibility), ...args.reasons]).slice(0, 4);
+}
+
+function buildAugmentedConflicts(args: {
+  conflicts: string[];
+  compatibility: RcfaCompatibility | null;
+}): string[] {
+  const foundationalMismatch =
+    args.compatibility?.foundationalFit.mismatches.length
+      ? `Explicit preference mismatch: ${args.compatibility.foundationalFit.mismatches[0]}.`
+      : null;
+  return dedupeText([foundationalMismatch, ...args.conflicts, "No major conflicts identified from stored fields."]).slice(0, 4);
 }
 
 function asNumber(value: unknown): number | null {
@@ -616,7 +719,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       candidateStatusMap.set(candidate.id, candidate);
     });
 
-    const boostedRankedItems = rankedItems
+    const preRankedItems = rankedItems
       .map((entry) => {
         const candidateStatus = candidateStatusMap.get(entry.candidate.id);
         const candidateIsPaidLane = candidateStatus
@@ -639,56 +742,14 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         const sharedChemistryTags = findSharedTags(seekerChemistryTags, candidateChemistryTags);
         return {
           ...entry,
-          adjustedScore: entry.score + laneBoost + chemistryBoost,
+          baseAdjustedScore: entry.score + laneBoost + chemistryBoost,
           candidateIsPaidLane,
           chemistrySimilarity,
           sharedChemistryTags,
         };
-      })
-      .sort((left, right) => right.adjustedScore - left.adjustedScore);
+      });
 
-    const selectedRankedItems = boostedRankedItems.slice(0, cadence.slateSize);
-    const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
-
-    await recordExperimentExposure({
-      experimentId: experiment.experimentId,
-      userId: seeker.id,
-      variant: experiment.variant,
-      surface: "match_slate",
-      requestId,
-    });
-
-    const matches = candidateIds.length
-      ? await prisma.match.findMany({
-          where: {
-            OR: [
-              { a: seeker.id, b: { in: candidateIds } },
-              { b: seeker.id, a: { in: candidateIds } },
-            ],
-          },
-          include: {
-            messages: {
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: {
-                body: true,
-                createdAt: true,
-                senderId: true,
-              },
-            },
-          },
-        })
-      : [];
-
-    const matchMap = new Map<string, typeof matches[number]>();
-    for (const match of matches) {
-      if (!match.a || !match.b) continue;
-      if (match.a === seeker.id && match.b) {
-        matchMap.set(match.b, match);
-      } else if (match.b === seeker.id && match.a) {
-        matchMap.set(match.a, match);
-      }
-    }
+    const candidateIdsForRcfa = preRankedItems.map((entry) => entry.candidate.id);
 
     const candidatePhotoVerified = new Map<string, boolean>();
     const candidatePaidLane = new Map<string, boolean>();
@@ -704,11 +765,11 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     }
 
     let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
-    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled()) && candidateIds.length) {
+    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled()) && candidateIdsForRcfa.length) {
       try {
         const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
           where: {
-            userId: { in: [seeker.id, ...candidateIds] },
+            userId: { in: [seeker.id, ...candidateIdsForRcfa] },
           },
           orderBy: { completedAt: "desc" },
         });
@@ -724,7 +785,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         const cacheVersion = "rcfa_v1";
         const cacheRecords = await prisma.rcfaCompatibilityCache.findMany({
           where: {
-            OR: candidateIds.map((candidateId) => {
+            OR: candidateIdsForRcfa.map((candidateId) => {
               const [userAId, userBId] = [seeker.id, candidateId].sort();
               return { userAId, userBId, version: cacheVersion };
             }),
@@ -736,7 +797,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         });
 
         rcfaCompatibilityMap = new Map();
-        for (const candidateId of candidateIds) {
+        for (const candidateId of candidateIdsForRcfa) {
           const resultA = latestByUser.get(seeker.id);
           const resultB = latestByUser.get(candidateId);
           if (!resultA || !resultB) continue;
@@ -782,8 +843,62 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         console.warn("[matches] rcfa compatibility unavailable; continuing without rcfa vector", {
           error: error instanceof Error ? error.message : String(error),
           seekerId: seeker.id,
-          candidateCount: candidateIds.length,
+          candidateCount: candidateIdsForRcfa.length,
         });
+      }
+    }
+
+    const boostedRankedItems = preRankedItems
+      .map((entry) => {
+        const compatibility = rcfaCompatibilityMap?.get(entry.candidate.id) ?? null;
+        const rcfaBoost = computeRcfaBoost(compatibility);
+        return {
+          ...entry,
+          rcfaBoost,
+          adjustedScore: entry.baseAdjustedScore + rcfaBoost,
+        };
+      })
+      .sort((left, right) => right.adjustedScore - left.adjustedScore);
+
+    const selectedRankedItems = boostedRankedItems.slice(0, cadence.slateSize);
+    const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
+    await recordExperimentExposure({
+      experimentId: experiment.experimentId,
+      userId: seeker.id,
+      variant: experiment.variant,
+      surface: "match_slate",
+      requestId,
+    });
+
+    const matches = candidateIds.length
+      ? await prisma.match.findMany({
+          where: {
+            OR: [
+              { a: seeker.id, b: { in: candidateIds } },
+              { b: seeker.id, a: { in: candidateIds } },
+            ],
+          },
+          include: {
+            messages: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: {
+                body: true,
+                createdAt: true,
+                senderId: true,
+              },
+            },
+          },
+        })
+      : [];
+
+    const matchMap = new Map<string, typeof matches[number]>();
+    for (const match of matches) {
+      if (!match.a || !match.b) continue;
+      if (match.a === seeker.id && match.b) {
+        matchMap.set(match.b, match);
+      } else if (match.b === seeker.id && match.a) {
+        matchMap.set(match.a, match);
       }
     }
 
@@ -809,11 +924,26 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       }
 
       const rcfaCompatibility = rcfaCompatibilityMap?.get(snapshot.id) ?? null;
+      const sharedChemistryTags = entry.sharedChemistryTags ?? [];
+      const reasons = buildAugmentedReasons({
+        reasons: entry.reasons,
+        sharedChemistryTags,
+        compatibility: rcfaCompatibility,
+      });
+      const conflicts = buildAugmentedConflicts({
+        conflicts: entry.conflicts,
+        compatibility: rcfaCompatibility,
+      });
+      const whyYoureSeeingThis = buildWhyYoureSeeingThis({
+        reasons,
+        sharedChemistryTags,
+        compatibility: rcfaCompatibility,
+      });
       return {
         id: snapshot.id,
         score: Math.max(0, Math.min(100, Math.round(entry.adjustedScore))),
-        reasons: entry.reasons,
-        conflicts: entry.conflicts,
+        reasons,
+        conflicts,
         safeProfileSummary: {
           displayName: snapshot.name,
           city: snapshot.city ?? undefined,
@@ -822,13 +952,25 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         },
         chemistry: {
           similarity: Number((entry.chemistrySimilarity ?? 0).toFixed(3)),
-          sharedTags: entry.sharedChemistryTags ?? [],
+          sharedTags: sharedChemistryTags,
         },
-        whyYoureSeeingThis: (entry.sharedChemistryTags ?? []).length
-          ? [`Shared interests: ${(entry.sharedChemistryTags ?? []).join(", ")}`]
-          : ["Aligned intent, distance, and profile signals from your match preferences."],
+        whyYoureSeeingThis,
         explanations: {},
         compatibility: rcfaCompatibility,
+        scoreBreakdown: {
+          baseScore: Math.max(0, Math.min(100, Math.round(entry.score))),
+          laneBoost: Number(
+            (
+              entry.baseAdjustedScore -
+              entry.score -
+              (entry.chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * entry.chemistrySimilarity : 0)
+            ).toFixed(3),
+          ),
+          chemistryBoost: Number(
+            (entry.chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * entry.chemistrySimilarity : 0).toFixed(3),
+          ),
+          rcfaBoost: Number((entry.rcfaBoost ?? 0).toFixed(3)),
+        },
         chat,
       };
     });
@@ -910,10 +1052,13 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
       const sharedTags = Array.isArray(entry?.chemistry?.sharedTags)
         ? entry.chemistry.sharedTags.filter((tag: unknown) => typeof tag === "string")
         : [];
-      const whyYoureSeeingThis = sharedTags.length
-        ? [`Shared interest tags: ${sharedTags.join(", ")}`]
-        : Array.isArray(entry?.whyYoureSeeingThis)
-        ? entry.whyYoureSeeingThis
+      const existingWhy = Array.isArray(entry?.whyYoureSeeingThis)
+        ? entry.whyYoureSeeingThis.filter((item: unknown) => typeof item === "string")
+        : [];
+      const whyYoureSeeingThis = existingWhy.length
+        ? existingWhy
+        : sharedTags.length
+        ? [`Shared Chemistry themes: ${sharedTags.join(", ")}.`]
         : ["This match aligns with your intent and profile preferences."];
       return {
         ...entry,

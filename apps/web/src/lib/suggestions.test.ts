@@ -24,9 +24,10 @@ describe("suggestions", () => {
       },
     );
 
-    expect(bullets).toHaveLength(3);
-    expect(bullets[0]).toContain("Live music");
-    expect(bullets[1]).toContain("Kindness");
+    expect(bullets.length).toBeGreaterThanOrEqual(3);
+    expect(bullets.length).toBeLessThanOrEqual(4);
+    expect(bullets.some((item) => item.includes("Live music"))).toBe(true);
+    expect(bullets.some((item) => item.includes("Kindness"))).toBe(true);
   });
 
   it("builds convo starters even when fields are missing", () => {

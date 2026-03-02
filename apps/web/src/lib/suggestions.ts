@@ -110,6 +110,8 @@ export function buildWhyThisMatchBullets(
   const matchInterests = compactList(match?.interests);
   const userValues = compactList(user?.values);
   const matchValues = compactList(match?.values);
+  const userDealbreakers = compactList(user?.dealbreakers);
+  const matchDealbreakers = compactList(match?.dealbreakers);
 
   const sharedInterests = matchInterests.filter((interest) =>
     userInterests.some((candidate) => candidate.toLowerCase() === interest.toLowerCase()),
@@ -120,10 +122,12 @@ export function buildWhyThisMatchBullets(
 
   const bullets: string[] = [];
   if (sharedInterests.length) {
-    bullets.push(`You both mention ${sharedInterests[0]}.`);
+    bullets.push(
+      `Shared interests: ${sharedInterests.slice(0, 2).join(", ")}.`,
+    );
   }
   if (sharedValues.length) {
-    bullets.push(`You both value ${sharedValues[0]}.`);
+    bullets.push(`Shared values: ${sharedValues.slice(0, 2).join(", ")}.`);
   }
 
   const userIntent = normalizeIntent(user?.relationshipIntent);
@@ -132,17 +136,40 @@ export function buildWhyThisMatchBullets(
     bullets.push(`You’re both looking for ${userIntent}.`);
   }
 
+  const userAgeMin = user?.ageRange?.min ?? null;
+  const userAgeMax = user?.ageRange?.max ?? null;
+  const matchAgeMin = match?.ageRange?.min ?? null;
+  const matchAgeMax = match?.ageRange?.max ?? null;
+  if (
+    userAgeMin != null &&
+    userAgeMax != null &&
+    matchAgeMin != null &&
+    matchAgeMax != null
+  ) {
+    const overlap = Math.max(0, Math.min(userAgeMax, matchAgeMax) - Math.max(userAgeMin, matchAgeMin));
+    if (overlap > 0) {
+      bullets.push("Age preferences overlap well.");
+    }
+  }
+
   const maxDistance = typeof user?.distanceKm === "number" ? user.distanceKm : null;
   if (maxDistance != null) {
-    bullets.push(`Your match radius is set for intentional local dating (${maxDistance} km).`);
+    bullets.push(`Distance preference is aligned to your local radius (${maxDistance} km).`);
+  }
+
+  const potentialDealbreakerClash = userDealbreakers.some((item) =>
+    matchDealbreakers.some((other) => other.toLowerCase() === item.toLowerCase()),
+  );
+  if (!potentialDealbreakerClash && (userDealbreakers.length || matchDealbreakers.length)) {
+    bullets.push("No explicit deal-breaker mismatch surfaced from saved preferences.");
   }
 
   const fallback = [
-    "You have enough overlap to start with a low-pressure opener.",
-    "Your profiles suggest a similar pace for getting to know someone.",
-    "Start with one concrete question and see how the conversation flows.",
+    "Intent, logistics, and profile signals suggest a workable fit to start a conversation.",
+    "This is a promising early match signal, not a final determination.",
+    "Use one specific opener and see how the response quality feels.",
   ];
-  return dedupe([...bullets, ...fallback]).slice(0, 3);
+  return dedupe([...bullets, ...fallback]).slice(0, 4);
 }
 
 export function buildConvoStarters(request: StarterRequest): string[] {

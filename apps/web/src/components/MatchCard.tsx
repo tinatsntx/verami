@@ -20,11 +20,37 @@ export type MatchCardProps = {
     score: number;
     reasons: string[];
     conflicts: string[];
+    whyYoureSeeingThis?: string[];
     safeProfileSummary: {
       displayName?: string;
       city?: string;
       photoVerified?: boolean;
       verifiedLane?: boolean;
+    };
+    chemistry?: {
+      similarity?: number;
+      sharedTags?: string[];
+    };
+    compatibility?: {
+      vector?: Array<{
+        id: string;
+        label: string;
+        type: "FOUNDATIONAL" | "PROCESS" | string;
+        status: "STRONG" | "GOOD" | "MIXED" | "WATCH" | "UNKNOWN" | string;
+        explanation: string;
+      }>;
+      foundationalFit?: {
+        mismatches?: string[];
+        notes?: string[];
+      };
+      rankValue?: number | null;
+      eligibleForRanking?: boolean;
+    } | null;
+    scoreBreakdown?: {
+      baseScore?: number;
+      laneBoost?: number;
+      chemistryBoost?: number;
+      rcfaBoost?: number;
     };
     explanations?: {
       personaNarrative?: string;
@@ -46,6 +72,23 @@ function formatTimestamp(value: string) {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+function statusChipClasses(status: string): string {
+  const normalized = status.trim().toUpperCase();
+  if (normalized === "STRONG") {
+    return "bg-emerald-100 text-emerald-800";
+  }
+  if (normalized === "GOOD") {
+    return "bg-cyan-100 text-cyan-800";
+  }
+  if (normalized === "MIXED") {
+    return "bg-amber-100 text-amber-800";
+  }
+  if (normalized === "WATCH") {
+    return "bg-rose-100 text-rose-800";
+  }
+  return "bg-slate-100 text-slate-700";
 }
 
 export function MatchCard({
@@ -289,6 +332,10 @@ export function MatchCard({
   const canCancel = chat?.youConfirmed && !chat.canChat;
   const chatActionsDisabled = chatBusy || requiresIdentityVerification;
   const messageInputDisabled = sendBusy || requiresIdentityVerification;
+  const whyYoureSeeingThis = (item.whyYoureSeeingThis ?? []).filter((value) => value.trim().length > 0);
+  const compatibilityVector = item.compatibility?.vector ?? [];
+  const foundationalMismatches = item.compatibility?.foundationalFit?.mismatches ?? [];
+  const sharedChemistryTags = item.chemistry?.sharedTags ?? [];
 
   return (
     <article
@@ -329,6 +376,47 @@ export function MatchCard({
       {open ? (
         <div id={"match-" + item.id + "-details"} className="space-y-3" aria-live="polite">
           <section>
+            <h4 className="text-sm font-semibold text-slate-800">Why you&apos;re seeing this</h4>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
+              {whyYoureSeeingThis.length ? whyYoureSeeingThis.map((reason) => <li key={reason}>{reason}</li>) : <li>Aligned preferences and profile signals.</li>}
+            </ul>
+          </section>
+          {sharedChemistryTags.length ? (
+            <section>
+              <h4 className="text-sm font-semibold text-slate-800">Chemistry overlap</h4>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {sharedChemistryTags.slice(0, 4).map((tag) => (
+                  <span key={tag} className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </section>
+          ) : null}
+          {compatibilityVector.length ? (
+            <section>
+              <h4 className="text-sm font-semibold text-slate-800">Compatibility vector</h4>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {compatibilityVector.slice(0, 6).map((dimension) => (
+                  <span
+                    key={dimension.id}
+                    className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
+                    title={dimension.explanation}
+                  >
+                    {dimension.label}: {dimension.status}
+                  </span>
+                ))}
+              </div>
+              {foundationalMismatches.length ? (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-rose-700">
+                  {foundationalMismatches.slice(0, 2).map((mismatch) => (
+                    <li key={mismatch}>Explicit preference mismatch: {mismatch}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+          <section>
             <h4 className="text-sm font-semibold text-slate-800">Reasons</h4>
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-700">
               {item.reasons.length ? item.reasons.map((reason) => <li key={reason}>{reason}</li>) : <li>No stored reasons yet.</li>}
@@ -340,6 +428,14 @@ export function MatchCard({
               {item.conflicts.length ? item.conflicts.map((conflict) => <li key={conflict}>{conflict}</li>) : <li>No conflicts flagged.</li>}
             </ul>
           </section>
+          {item.scoreBreakdown ? (
+            <section>
+              <h4 className="text-sm font-semibold text-slate-800">Score components</h4>
+              <p className="mt-1 text-xs text-slate-600">
+                Base {Math.round(item.scoreBreakdown.baseScore ?? 0)} • Lane +{Math.round(item.scoreBreakdown.laneBoost ?? 0)} • Chemistry +{Math.round(item.scoreBreakdown.chemistryBoost ?? 0)} • RCFA +{Math.round(item.scoreBreakdown.rcfaBoost ?? 0)}
+              </p>
+            </section>
+          ) : null}
         </div>
       ) : null}
 
