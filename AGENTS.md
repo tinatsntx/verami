@@ -65,3 +65,15 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
   - push immediately to origin.
 - Do not use destructive git operations (`git reset --hard`, force-push, or history rewriting).
 - Do not commit secrets or private environment values; only update examples/docs.
+
+## Common workflows (from README)
+- Install workspaces: `npm install`
+- Infra up (local Postgres): `cd infra && docker compose up -d` then `psql postgresql://duet:duet@localhost:5432/duet -f migrations/001_init.sql`
+- Run services: `npm run dev:backend`, `npm run dev --workspace apps/web`, `npm run dev:mobile`
+- Formatting: `npm run fmt` / `npm run fmt:check`
+- Targeted tests: `npm run test:api`, `npm run test:e2e`
+- Playwright deps: `npx playwright install --with-deps`
+- Sprint 0 Makefile helpers: `make install`, `make dev-api`, `make lint`, `make typecheck`, `make test`
+- Feature flag toggles (dev only): `npm run strict:on`, `npm run strict:off`
+- Seed data (dev only, requires DB): `npm run db:seed --workspace packages/api`
+- TODO: confirm whether `npm run db:migrate` is in active use (README marks as reserved).
