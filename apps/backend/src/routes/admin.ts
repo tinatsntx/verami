@@ -13,7 +13,13 @@ import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
 import { intakeDraftStore } from "../services/intakeDraftStore";
-import { getRegionLaunchConfig } from "../services/launchConfig";
+import {
+  buildLaunchGateConfigForRegion,
+  getRegionLaunchConfig,
+  listRegionLaunchConfigs,
+  sanitizePilotCities,
+  sanitizeZipPrefixes,
+} from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
@@ -49,6 +55,29 @@ const launchModeSchema = z.object({
       minConsecutiveDays: z.number().int().positive().optional(),
     })
     .optional(),
+});
+const regionConfigSchema = z.object({
+  regionKey: z
+    .string()
+    .trim()
+    .min(2)
+    .max(48)
+    .regex(/^[a-z0-9-]+$/i),
+  name: z.string().trim().min(2).max(120),
+  centerLat: z.number().finite().min(-90).max(90),
+  centerLng: z.number().finite().min(-180).max(180),
+  radiusMiles: z.number().finite().positive().max(1000),
+  mode: z.enum(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"]).optional(),
+  autoPromoteEnabled: z.boolean().optional(),
+  promoteCriteria: z
+    .object({
+      verifiedWauThreshold: z.number().int().positive().optional(),
+      maxReportsPer100Wau: z.number().int().positive().optional(),
+      minConsecutiveDays: z.number().int().positive().optional(),
+    })
+    .optional(),
+  pilotCities: z.array(z.string().trim().min(1).max(100)).max(250).optional(),
+  zipPrefixes: z.array(z.string().trim().min(1).max(10)).max(250).optional(),
 });
 const inviteCampaignSchema = z.object({
   name: z.string().min(2),
@@ -91,6 +120,15 @@ const parseOptionalDate = (value?: string | null) => {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const normalizeRegionKey = (value: string): string => {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 };
 
 const resolveAppUrl = (): string => {
@@ -1219,6 +1257,118 @@ router.post(
 
 // Pilot launch ----------------------------------------------------------------
 router.get(
+  "/pilot/regions",
+  asyncHandler(async (_req, res) => {
+    const regions = await listRegionLaunchConfigs();
+    const items = regions.map((region) => {
+      const gateConfig = buildLaunchGateConfigForRegion(region);
+      return {
+        regionKey: region.regionKey,
+        name: region.name,
+        centerLat: region.centerLat,
+        centerLng: region.centerLng,
+        radiusMiles: region.radiusMiles,
+        mode: region.mode,
+        autoPromoteEnabled: region.autoPromoteEnabled,
+        promoteCriteria: region.promoteCriteriaJson ?? null,
+        pilotCities: gateConfig.pilotCities,
+        zipPrefixes: gateConfig.zipPrefixesInPilot,
+        updatedAt: region.updatedAt,
+      };
+    });
+    res.json({ items });
+  }),
+);
+
+router.post(
+  "/pilot/regions",
+  validateResource({ body: regionConfigSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = regionConfigSchema.parse(req.body ?? {});
+    const actor = (req as any).adminUser as string;
+    const regionKey = normalizeRegionKey(payload.regionKey);
+    if (!regionKey) {
+      return res.status(400).json({ error: "invalid_region_key" });
+    }
+
+    const pilotCities = sanitizePilotCities(payload.pilotCities ?? []);
+    const zipPrefixes = sanitizeZipPrefixes(payload.zipPrefixes ?? []);
+    const existing = await prisma.regionLaunchConfig.findUnique({ where: { regionKey } });
+    const update: Prisma.RegionLaunchConfigUpdateInput = {
+      name: payload.name,
+      centerLat: payload.centerLat,
+      centerLng: payload.centerLng,
+      radiusMiles: payload.radiusMiles,
+      updatedByAdminId: actor,
+      pilotCitiesJson: pilotCities,
+      zipPrefixesJson: zipPrefixes,
+    };
+    if (payload.mode) {
+      update.mode = payload.mode as LaunchAccessMode;
+    }
+    if (typeof payload.autoPromoteEnabled === "boolean") {
+      update.autoPromoteEnabled = payload.autoPromoteEnabled;
+    }
+    if (payload.promoteCriteria) {
+      update.promoteCriteriaJson = payload.promoteCriteria;
+    }
+
+    const createdOrUpdated = await prisma.regionLaunchConfig.upsert({
+      where: { regionKey },
+      create: {
+        regionKey,
+        name: payload.name,
+        centerLat: payload.centerLat,
+        centerLng: payload.centerLng,
+        radiusMiles: payload.radiusMiles,
+        mode: (payload.mode ?? "INVITE_ONLY") as LaunchAccessMode,
+        autoPromoteEnabled: payload.autoPromoteEnabled ?? false,
+        promoteCriteriaJson: payload.promoteCriteria ?? Prisma.DbNull,
+        updatedByAdminId: actor,
+        pilotCitiesJson: pilotCities,
+        zipPrefixesJson: zipPrefixes,
+      },
+      update,
+    });
+
+    await writeAudit({
+      actor,
+      action: existing ? "launch.region.update" : "launch.region.create",
+      entityType: "region_launch_config",
+      entityId: regionKey,
+      before: existing ?? undefined,
+      after: createdOrUpdated,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        regionKey,
+        mode: createdOrUpdated.mode,
+        radiusMiles: createdOrUpdated.radiusMiles,
+        pilotCitiesCount: pilotCities.length,
+        zipPrefixesCount: zipPrefixes.length,
+      },
+    });
+
+    const gateConfig = buildLaunchGateConfigForRegion(createdOrUpdated);
+    res.json({
+      ok: true,
+      item: {
+        regionKey: createdOrUpdated.regionKey,
+        name: createdOrUpdated.name,
+        centerLat: createdOrUpdated.centerLat,
+        centerLng: createdOrUpdated.centerLng,
+        radiusMiles: createdOrUpdated.radiusMiles,
+        mode: createdOrUpdated.mode,
+        autoPromoteEnabled: createdOrUpdated.autoPromoteEnabled,
+        promoteCriteria: createdOrUpdated.promoteCriteriaJson ?? null,
+        pilotCities: gateConfig.pilotCities,
+        zipPrefixes: gateConfig.zipPrefixesInPilot,
+        updatedAt: createdOrUpdated.updatedAt,
+      },
+    });
+  }),
+);
+
+router.get(
   "/pilot/:regionKey",
   validateResource({ params: regionParamSchema }),
   asyncHandler(async (req, res) => {
@@ -1233,8 +1383,12 @@ router.get(
       mode: region.mode,
       inviteRequired: region.mode === "INVITE_ONLY",
       radiusMiles: region.radiusMiles,
+      centerLat: region.centerLat,
+      centerLng: region.centerLng,
       autoPromoteEnabled: region.autoPromoteEnabled,
       promoteCriteria: region.promoteCriteriaJson ?? null,
+      pilotCities: buildLaunchGateConfigForRegion(region).pilotCities,
+      zipPrefixes: buildLaunchGateConfigForRegion(region).zipPrefixesInPilot,
       kpis: {
         daily: records,
         latest: records.length ? records[records.length - 1] : null,

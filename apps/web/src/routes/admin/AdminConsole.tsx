@@ -91,6 +91,10 @@ type PilotStatus = {
   mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
   inviteRequired: boolean;
   radiusMiles: number;
+  centerLat: number;
+  centerLng: number;
+  pilotCities: string[];
+  zipPrefixes: string[];
   autoPromoteEnabled: boolean;
   promoteCriteria: {
     verifiedWauThreshold?: number;
@@ -108,6 +112,24 @@ type PilotStatus = {
     maxReportsPer100Wau: number;
     minConsecutiveDays: number;
   };
+};
+
+type PilotRegionSummary = {
+  regionKey: string;
+  name: string;
+  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  radiusMiles: number;
+  centerLat: number;
+  centerLng: number;
+  pilotCities: string[];
+  zipPrefixes: string[];
+  autoPromoteEnabled: boolean;
+  promoteCriteria: {
+    verifiedWauThreshold?: number;
+    maxReportsPer100Wau?: number;
+    minConsecutiveDays?: number;
+  } | null;
+  updatedAt: string;
 };
 
 type InviteResult = {
@@ -243,7 +265,20 @@ export const AdminConsole: React.FC = () => {
 
   const [pilotState, setPilotState] = useState<LoadState>("idle");
   const [pilotError, setPilotError] = useState<string | null>(null);
+  const [pilotRegions, setPilotRegions] = useState<PilotRegionSummary[]>([]);
+  const [selectedPilotRegionKey, setSelectedPilotRegionKey] = useState("dfw");
   const [pilotStatus, setPilotStatus] = useState<PilotStatus | null>(null);
+  const [pilotRegionSaveState, setPilotRegionSaveState] = useState<LoadState>("idle");
+  const [pilotRegionSaveError, setPilotRegionSaveError] = useState<string | null>(null);
+  const [pilotRegionForm, setPilotRegionForm] = useState({
+    regionKey: "dfw",
+    name: "Dallas-Fort Worth",
+    centerLat: "32.7767",
+    centerLng: "-96.7970",
+    radiusMiles: "40",
+    pilotCitiesCsv: "",
+    zipPrefixesCsv: "",
+  });
   const [pilotInviteResult, setPilotInviteResult] = useState<InviteResult | null>(null);
   const [pilotInviteError, setPilotInviteError] = useState<string | null>(null);
   const [pilotInviteBusy, setPilotInviteBusy] = useState(false);
@@ -290,6 +325,21 @@ export const AdminConsole: React.FC = () => {
   const parseOptionalInt = useCallback((value: string): number | null => {
     const parsed = Number.parseInt(value.trim(), 10);
     return Number.isFinite(parsed) ? parsed : null;
+  }, []);
+
+  const parseRequiredFloat = useCallback((value: string): number | null => {
+    const parsed = Number.parseFloat(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }, []);
+
+  const splitCsv = useCallback((value: string): string[] => {
+    const deduped = new Set<string>();
+    value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0)
+      .forEach((entry) => deduped.add(entry));
+    return Array.from(deduped);
   }, []);
 
   const load = useCallback(async () => {
@@ -399,28 +449,55 @@ export const AdminConsole: React.FC = () => {
     [adminBase, userQuery],
   );
 
-  const pilotRegionKey = "dfw";
+  const pilotRegionKey = selectedPilotRegionKey.trim().toLowerCase() || "dfw";
 
-  const loadPilot = useCallback(async () => {
-    setPilotState("loading");
-    setPilotError(null);
-    try {
-      const response = await requestAdmin<PilotStatus>(`/pilot/${pilotRegionKey}`, {}, adminBase);
-      if (!adminBase) {
-        setAdminBase(response.base);
+  const syncPilotRegionForm = useCallback((pilot: PilotStatus) => {
+    setPilotRegionForm({
+      regionKey: pilot.regionKey,
+      name: pilot.name,
+      centerLat: pilot.centerLat.toString(),
+      centerLng: pilot.centerLng.toString(),
+      radiusMiles: pilot.radiusMiles.toString(),
+      pilotCitiesCsv: pilot.pilotCities.join(", "),
+      zipPrefixesCsv: pilot.zipPrefixes.join(", "),
+    });
+  }, []);
+
+  const loadPilot = useCallback(
+    async (regionKeyOverride?: string) => {
+      setPilotState("loading");
+      setPilotError(null);
+      try {
+        const regionsResponse = await requestAdmin<{ items: PilotRegionSummary[] }>("/pilot/regions", {}, adminBase);
+        const activeBase = adminBase ?? regionsResponse.base;
+        if (!adminBase) {
+          setAdminBase(regionsResponse.base);
+        }
+        const regions = regionsResponse.data.items;
+        setPilotRegions(regions);
+
+        let targetRegionKey = (regionKeyOverride ?? pilotRegionKey).trim().toLowerCase();
+        if (!regions.some((region) => region.regionKey === targetRegionKey) && regions.length) {
+          targetRegionKey = regions[0].regionKey;
+        }
+
+        const response = await requestAdmin<PilotStatus>(`/pilot/${targetRegionKey}`, {}, activeBase);
+        setPilotStatus(response.data);
+        setSelectedPilotRegionKey(response.data.regionKey);
+        syncPilotRegionForm(response.data);
+        setPilotState("idle");
+      } catch (err) {
+        console.error(err);
+        if (err instanceof HttpError) {
+          setPilotError(`Pilot status failed (${err.response.status}).`);
+        } else {
+          setPilotError((err as Error).message);
+        }
+        setPilotState("error");
       }
-      setPilotStatus(response.data);
-      setPilotState("idle");
-    } catch (err) {
-      console.error(err);
-      if (err instanceof HttpError) {
-        setPilotError(`Pilot status failed (${err.response.status}).`);
-      } else {
-        setPilotError((err as Error).message);
-      }
-      setPilotState("error");
-    }
-  }, [adminBase]);
+    },
+    [adminBase, pilotRegionKey, syncPilotRegionForm],
+  );
 
   const updatePilotMode = useCallback(
     async (mode: PilotStatus["mode"]) => {
@@ -449,7 +526,7 @@ export const AdminConsole: React.FC = () => {
         setPilotState("error");
       }
     },
-    [adminBase, loadPilot, pilotStatus],
+    [adminBase, loadPilot, pilotRegionKey, pilotStatus],
   );
 
   const toggleAutoPromote = useCallback(
@@ -479,15 +556,66 @@ export const AdminConsole: React.FC = () => {
         setPilotState("error");
       }
     },
-    [adminBase, loadPilot, pilotStatus],
+    [adminBase, loadPilot, pilotRegionKey, pilotStatus],
   );
+
+  const savePilotRegion = useCallback(async () => {
+    const normalizedRegionKey = pilotRegionForm.regionKey.trim().toLowerCase();
+    if (!normalizedRegionKey) {
+      setPilotRegionSaveError("Region key is required.");
+      setPilotRegionSaveState("error");
+      return;
+    }
+    const centerLat = parseRequiredFloat(pilotRegionForm.centerLat);
+    const centerLng = parseRequiredFloat(pilotRegionForm.centerLng);
+    const radiusMiles = parseRequiredFloat(pilotRegionForm.radiusMiles);
+    if (centerLat == null || centerLng == null || radiusMiles == null) {
+      setPilotRegionSaveError("Center latitude, longitude, and radius are required.");
+      setPilotRegionSaveState("error");
+      return;
+    }
+
+    setPilotRegionSaveState("loading");
+    setPilotRegionSaveError(null);
+    try {
+      const payload = {
+        regionKey: normalizedRegionKey,
+        name: pilotRegionForm.name.trim() || normalizedRegionKey.toUpperCase(),
+        centerLat,
+        centerLng,
+        radiusMiles,
+        pilotCities: splitCsv(pilotRegionForm.pilotCitiesCsv),
+        zipPrefixes: splitCsv(pilotRegionForm.zipPrefixesCsv),
+      };
+      const response = await requestAdmin<{ ok: true }>(
+        "/pilot/regions",
+        { method: "POST", body: payload },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await loadPilot(normalizedRegionKey);
+      setPilotRegionSaveState("idle");
+    } catch (err) {
+      console.error(err);
+      if (err instanceof HttpError) {
+        setPilotRegionSaveError(`Region save failed (${err.response.status}).`);
+      } else {
+        setPilotRegionSaveError((err as Error).message);
+      }
+      setPilotRegionSaveState("error");
+    }
+  }, [adminBase, loadPilot, parseRequiredFloat, pilotRegionForm, splitCsv]);
 
   const createPilotCampaign = useCallback(async () => {
     setPilotInviteBusy(true);
     setPilotInviteError(null);
     setPilotInviteResult(null);
+    const fallbackCampaignName =
+      pilotStatus?.name?.trim().length ? `${pilotStatus.name.trim()} Pilot` : `${pilotRegionKey.toUpperCase()} Pilot`;
     const payload = {
-      name: pilotCampaignName.trim() || "DFW Pilot",
+      name: pilotCampaignName.trim() || fallbackCampaignName,
       source: pilotCampaignSource,
       maxUses: parseOptionalInt(pilotCampaignMaxUses),
       inviteMaxUses: parseOptionalInt(pilotCampaignInviteUses),
@@ -521,6 +649,8 @@ export const AdminConsole: React.FC = () => {
     pilotCampaignMaxUses,
     pilotCampaignName,
     pilotCampaignSource,
+    pilotRegionKey,
+    pilotStatus,
   ]);
 
   const loadReferrals = useCallback(async () => {
@@ -1238,6 +1368,7 @@ export const AdminConsole: React.FC = () => {
     const latestKpi = pilotStatus?.kpis.latest ?? null;
     const latestMetrics = latestKpi?.metrics ?? null;
     const dailyRows = (pilotStatus?.kpis.daily ?? []).slice(-7).reverse();
+    const selectedRegionLabel = pilotStatus?.name ?? selectedPilotRegionKey.toUpperCase();
 
     const formatMetric = (value: number | null | undefined, suffix = "") => {
       if (value == null || Number.isNaN(value)) {
@@ -1248,8 +1379,36 @@ export const AdminConsole: React.FC = () => {
 
     return (
       <div className="admin-grid admin-pilot">
-        <Card title="Pilot control" description="Manage launch mode and invite access for DFW.">
+        <Card title="Pilot control" description="Manage launch mode, eligibility criteria, and region-level access.">
           {pilotError ? <div className="admin-error">Error: {pilotError}</div> : null}
+          <div className="admin-pilot__region-actions">
+            <label>
+              Active region
+              <select
+                value={selectedPilotRegionKey}
+                onChange={(event) => {
+                  const nextRegionKey = event.target.value;
+                  setSelectedPilotRegionKey(nextRegionKey);
+                  void loadPilot(nextRegionKey);
+                }}
+              >
+                {pilotRegions.map((region) => (
+                  <option key={region.regionKey} value={region.regionKey}>
+                    {region.name} ({region.regionKey.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="admin-primary"
+              disabled={pilotState === "loading"}
+              onClick={() => void loadPilot(selectedPilotRegionKey)}
+            >
+              {pilotState === "loading" ? "Loading..." : "Refresh region"}
+            </button>
+          </div>
+
           {pilotStatus ? (
             <div className="admin-pilot__summary">
               <div>
@@ -1289,7 +1448,9 @@ export const AdminConsole: React.FC = () => {
                   if (!pilotStatus || pilotStatus.mode === mode) {
                     return;
                   }
-                  const confirmed = window.confirm(`Switch pilot mode to ${mode.replace(/_/g, " ")}?`);
+                  const confirmed = window.confirm(
+                    `Switch ${pilotStatus.regionKey.toUpperCase()} mode to ${mode.replace(/_/g, " ")}?`,
+                  );
                   if (confirmed) {
                     void updatePilotMode(mode);
                   }
@@ -1319,7 +1480,107 @@ export const AdminConsole: React.FC = () => {
           ) : null}
         </Card>
 
-        <Card title="KPI snapshot" description="Daily rollups for the DFW pilot.">
+        <Card title="Region geography" description="Add or update regions with city and ZIP coverage lists.">
+          <div className="admin-pilot__form">
+            <label>
+              Region key
+              <input
+                type="text"
+                value={pilotRegionForm.regionKey}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, regionKey: event.target.value.toLowerCase() }))
+                }
+                placeholder="e.g. san-antonio"
+              />
+            </label>
+            <label>
+              Region name
+              <input
+                type="text"
+                value={pilotRegionForm.name}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, name: event.target.value }))}
+                placeholder="San Antonio"
+              />
+            </label>
+            <label>
+              Center latitude
+              <input
+                type="text"
+                value={pilotRegionForm.centerLat}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, centerLat: event.target.value }))}
+              />
+            </label>
+            <label>
+              Center longitude
+              <input
+                type="text"
+                value={pilotRegionForm.centerLng}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, centerLng: event.target.value }))}
+              />
+            </label>
+            <label>
+              Radius miles
+              <input
+                type="text"
+                value={pilotRegionForm.radiusMiles}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, radiusMiles: event.target.value }))}
+              />
+            </label>
+            <label>
+              Pilot cities (comma separated)
+              <input
+                type="text"
+                value={pilotRegionForm.pilotCitiesCsv}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, pilotCitiesCsv: event.target.value }))}
+                placeholder="dallas, fort worth, arlington"
+              />
+            </label>
+            <label>
+              ZIP prefixes (comma separated)
+              <input
+                type="text"
+                value={pilotRegionForm.zipPrefixesCsv}
+                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, zipPrefixesCsv: event.target.value }))}
+                placeholder="750, 751, 752"
+              />
+            </label>
+            <div className="admin-pilot__region-actions">
+              <button
+                type="button"
+                className="admin-primary"
+                disabled={pilotRegionSaveState === "loading"}
+                onClick={() => void savePilotRegion()}
+              >
+                {pilotRegionSaveState === "loading" ? "Saving..." : "Save region"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPilotRegionForm({
+                    regionKey: "",
+                    name: "",
+                    centerLat: "",
+                    centerLng: "",
+                    radiusMiles: "40",
+                    pilotCitiesCsv: "",
+                    zipPrefixesCsv: "",
+                  })
+                }
+              >
+                New region
+              </button>
+            </div>
+            {pilotRegionSaveError ? <div className="admin-error">Error: {pilotRegionSaveError}</div> : null}
+            {pilotStatus ? (
+              <p className="muted">
+                Current {pilotStatus.regionKey.toUpperCase()} cities:{" "}
+                {pilotStatus.pilotCities.length ? pilotStatus.pilotCities.join(", ") : "none"}
+              </p>
+            ) : null}
+          </div>
+        </Card>
+
+        <Card title="KPI snapshot" description={`Daily rollups for ${selectedRegionLabel}.`}>
           {latestKpi ? (
             <div className="admin-kpi-grid">
               <div className="admin-kpi-card">
@@ -1365,7 +1626,7 @@ export const AdminConsole: React.FC = () => {
           ) : null}
         </Card>
 
-        <Card title="Generate invites" description="Create a QR invite campaign for the pilot.">
+        <Card title="Generate invites" description={`Create invite campaigns for ${selectedRegionLabel}.`}>
           <div className="admin-pilot__form">
             <label>
               Campaign name
@@ -1437,6 +1698,7 @@ export const AdminConsole: React.FC = () => {
     );
   }, [
     createPilotCampaign,
+    loadPilot,
     pilotCampaignExpires,
     pilotCampaignInviteUses,
     pilotCampaignMaxUses,
@@ -1446,8 +1708,20 @@ export const AdminConsole: React.FC = () => {
     pilotInviteBusy,
     pilotInviteError,
     pilotInviteResult,
+    pilotRegionForm.centerLat,
+    pilotRegionForm.centerLng,
+    pilotRegionForm.name,
+    pilotRegionForm.pilotCitiesCsv,
+    pilotRegionForm.radiusMiles,
+    pilotRegionForm.regionKey,
+    pilotRegionForm.zipPrefixesCsv,
+    pilotRegionSaveError,
+    pilotRegionSaveState,
+    pilotRegions,
     pilotState,
     pilotStatus,
+    savePilotRegion,
+    selectedPilotRegionKey,
     toggleAutoPromote,
     updatePilotMode,
   ]);
@@ -1675,6 +1949,10 @@ export const AdminConsole: React.FC = () => {
     .admin-mode-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
     .admin-mode-buttons button { border: 1px solid #e5e7eb; background: #fff; padding: 0.4rem 0.85rem; border-radius: 999px; cursor: pointer; font-size: 0.85rem; }
     .admin-mode-buttons button.active { background: #111827; color: #fff; border-color: #111827; }
+    .admin-pilot__region-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; margin-bottom: 1rem; }
+    .admin-pilot__region-actions label { display: grid; gap: 0.25rem; font-size: 0.85rem; color: #374151; min-width: 260px; flex: 1; }
+    .admin-pilot__region-actions select { border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.35rem 0.6rem; background: #fff; }
+    .admin-pilot__region-actions button { border: 1px solid #d1d5db; background: #fff; color: #111827; border-radius: 8px; padding: 0.45rem 0.8rem; cursor: pointer; }
     .admin-pilot__toggle { margin-top: 1rem; display: grid; gap: 0.5rem; }
     .admin-pilot__toggle input { margin-right: 0.5rem; }
     .admin-pilot__hint { color: #6b7280; font-size: 0.85rem; margin: 0; }

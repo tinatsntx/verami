@@ -928,6 +928,8 @@ model RegionLaunchConfig {
   updatedByAdminId    String?         @map("updated_by_admin_id")
   autoPromoteEnabled  Boolean         @default(false) @map("auto_promote_enabled")
   promoteCriteriaJson Json?           @map("promote_criteria_json")
+  zipPrefixesJson     Json?           @map("zip_prefixes_json")
+  pilotCitiesJson     Json?           @map("pilot_cities_json")
 
   @@map("region_launch_configs")
 }

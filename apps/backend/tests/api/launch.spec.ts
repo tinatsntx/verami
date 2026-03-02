@@ -9,6 +9,7 @@ const app = createApp();
 
 const userUpdateMock = vi.spyOn(prisma.user, "update");
 const waitlistCreateMock = vi.spyOn(prisma.waitlistEntry, "create");
+const regionFindManyMock = vi.spyOn(prisma.regionLaunchConfig, "findMany");
 const regionFindUniqueMock = vi.spyOn(prisma.regionLaunchConfig, "findUnique");
 const regionCreateMock = vi.spyOn(prisma.regionLaunchConfig, "create");
 const lookupIpGeoMock = vi.spyOn(ipGeoService, "lookupIpGeo");
@@ -18,10 +19,11 @@ describe("launch gate API", () => {
     lookupIpGeoMock.mockReset();
     userUpdateMock.mockReset();
     waitlistCreateMock.mockReset();
+    regionFindManyMock.mockReset();
     regionFindUniqueMock.mockReset();
     regionCreateMock.mockReset();
 
-    regionFindUniqueMock.mockResolvedValue({
+    const defaultRegion = {
       regionKey: "dfw",
       name: "Dallas-Fort Worth",
       centerLat: 32.7767,
@@ -32,7 +34,12 @@ describe("launch gate API", () => {
       updatedByAdminId: null,
       autoPromoteEnabled: false,
       promoteCriteriaJson: null,
-    } as any);
+      zipPrefixesJson: ["750", "751", "752"],
+      pilotCitiesJson: ["dallas", "fort worth"],
+    } as any;
+
+    regionFindManyMock.mockResolvedValue([defaultRegion]);
+    regionFindUniqueMock.mockResolvedValue(defaultRegion);
   });
 
   it("returns IN_PILOT for GPS in pilot radius", async () => {

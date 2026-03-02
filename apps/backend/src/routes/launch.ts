@@ -14,10 +14,12 @@ import {
   getRegionLaunchConfig,
   isInviteRequired,
   isWaitlistOnly,
+  listRegionLaunchConfigs,
 } from "../services/launchConfig";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
 import { buildRiskFlagRecords, requiresStepUp } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
+import { haversineMiles, type LaunchGateDecision, type LaunchGateInput } from "../services/launchGate";
 
 export const router = Router();
 const RECENT_LAUNCH_STATE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -57,6 +59,60 @@ const parseRegionKeyFromQuery = (query: unknown): string | null => {
   const record = query as Record<string, unknown>;
   const value = typeof record.region === "string" ? record.region.trim() : "";
   return value.length ? value : null;
+};
+
+type RegionLaunchDecision = {
+  region: Awaited<ReturnType<typeof getRegionLaunchConfig>>;
+  decision: LaunchGateDecision;
+  distanceMiles: number | null;
+};
+
+const computeDistanceMiles = (lat: number | null | undefined, lng: number | null | undefined, region: {
+  centerLat: number;
+  centerLng: number;
+}): number | null => {
+  if (typeof lat !== "number" || !Number.isFinite(lat) || typeof lng !== "number" || !Number.isFinite(lng)) {
+    return null;
+  }
+  return haversineMiles(lat, lng, region.centerLat, region.centerLng);
+};
+
+const compareRegionDecisions = (a: RegionLaunchDecision, b: RegionLaunchDecision): number => {
+  const aInPilot = a.decision.mode === "IN_PILOT" ? 1 : 0;
+  const bInPilot = b.decision.mode === "IN_PILOT" ? 1 : 0;
+  if (aInPilot !== bInPilot) {
+    return bInPilot - aInPilot;
+  }
+  if (a.distanceMiles != null && b.distanceMiles != null) {
+    if (a.distanceMiles !== b.distanceMiles) {
+      return a.distanceMiles - b.distanceMiles;
+    }
+  } else if (a.distanceMiles != null) {
+    return -1;
+  } else if (b.distanceMiles != null) {
+    return 1;
+  }
+  return a.region.regionKey.localeCompare(b.region.regionKey);
+};
+
+const resolveLaunchRegionDecision = async (
+  input: LaunchGateInput & { ipGeo?: ReturnType<typeof lookupIpGeo> | null },
+  regionKey?: string | null,
+): Promise<{ selected: RegionLaunchDecision; evaluated: RegionLaunchDecision[] }> => {
+  const regions = regionKey ? [await getRegionLaunchConfig(regionKey)] : await listRegionLaunchConfigs();
+  const evaluated = regions.map((region) => {
+    const decision = evaluateLaunchGate(input, buildLaunchGateConfigForRegion(region));
+    return {
+      region,
+      decision,
+      distanceMiles: computeDistanceMiles(input.lat ?? null, input.lng ?? null, region),
+    };
+  });
+  evaluated.sort(compareRegionDecisions);
+  return {
+    selected: evaluated[0],
+    evaluated,
+  };
 };
 
 const statusPostSchema = z
@@ -244,7 +300,7 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
   const parsed = req.body as z.infer<typeof geoCheckSchema>;
   const storedLocation = await readStoredLaunchLocation(req.user?.id);
 
-  const region = await getRegionLaunchConfig();
+  const regionKey = parseRegionKeyFromQuery(req.query);
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
   const resolvedLat = parsed.lat ?? storedLocation.lat;
@@ -253,7 +309,7 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
   const resolvedCity = normalizeTextInput(parsed.city ?? storedLocation.city);
   const resolvedState = normalizeTextInput(parsed.state ?? storedLocation.state);
 
-  const decision = evaluateLaunchGate(
+  const { selected } = await resolveLaunchRegionDecision(
     {
       lat: truncateCoord(resolvedLat),
       lng: truncateCoord(resolvedLng),
@@ -263,8 +319,10 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
       state: resolvedState,
       ipGeo,
     },
-    buildLaunchGateConfigForRegion(region),
+    regionKey,
   );
+  const region = selected.region;
+  const decision = selected.decision;
   const checkedAt = new Date();
   const riskFlagRecords = buildRiskFlagRecords(decision.riskFlags, checkedAt);
 
@@ -315,6 +373,7 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
     allowed: decision.allowed,
     mode: decision.mode,
     pilotRegionName: region.name,
+    pilotRegionKey: region.regionKey,
     reasonCodes: decision.reasonCodes,
     riskFlags: decision.riskFlags,
     vpnLikely: decision.vpnLikely,
@@ -345,7 +404,6 @@ router.post(
     const parsed = req.body as z.infer<typeof statusPostSchema>;
     const storedLocation = await readStoredLaunchLocation(req.user?.id);
     const regionKey = parseRegionKeyFromQuery(req.query);
-    const region = await getRegionLaunchConfig(regionKey ?? undefined);
     const ip = getRequestIp(req);
     const ipGeo = lookupIpGeo(ip);
     const hasGeoInput = Boolean(
@@ -382,18 +440,20 @@ router.post(
       }
     }
 
-    const decision = evaluateLaunchGate(
+    const { selected } = await resolveLaunchRegionDecision(
       {
-      lat: truncateCoord(hasGeoInput ? parsed.lat ?? null : storedLocation.lat ?? parsed.lat ?? null),
-      lng: truncateCoord(hasGeoInput ? parsed.lng ?? null : storedLocation.lng ?? parsed.lng ?? null),
-      accuracyMeters: parsed.accuracyMeters ?? null,
-      zip: hasGeoInput ? parsed.zip ?? null : storedLocation.zip ?? parsed.zip ?? null,
-      city: hasGeoInput ? parsed.city ?? null : storedLocation.city ?? parsed.city ?? null,
-      state: hasGeoInput ? parsed.state ?? null : storedLocation.state ?? parsed.state ?? null,
-      ipGeo,
-    },
-      buildLaunchGateConfigForRegion(region),
+        lat: truncateCoord(hasGeoInput ? parsed.lat ?? null : storedLocation.lat ?? parsed.lat ?? null),
+        lng: truncateCoord(hasGeoInput ? parsed.lng ?? null : storedLocation.lng ?? parsed.lng ?? null),
+        accuracyMeters: parsed.accuracyMeters ?? null,
+        zip: hasGeoInput ? parsed.zip ?? null : storedLocation.zip ?? parsed.zip ?? null,
+        city: hasGeoInput ? parsed.city ?? null : storedLocation.city ?? parsed.city ?? null,
+        state: hasGeoInput ? parsed.state ?? null : storedLocation.state ?? parsed.state ?? null,
+        ipGeo,
+      },
+      regionKey,
     );
+    const region = selected.region;
+    const decision = selected.decision;
     const decisionMode = hasRecentVerifiedPilot ? "IN_PILOT" : decision.mode;
 
     const inviteCode = normalizeInviteCode(parsed.inviteCode ?? null);
