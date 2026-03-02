@@ -1,11 +1,12 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { geoCheck, type LaunchGeoInput } from "../../api/launch";
+import { checkLaunchStatus, type LaunchGeoInput } from "../../api/launch";
 import { fetchIntakeStatus } from "../../api/intakeStatus";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
+import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 
 type GateView = "loading" | "eligible" | "ineligible" | "error";
@@ -112,6 +113,18 @@ export function LaunchGatePage() {
     }
     return "/dashboard";
   }, [location.search]);
+  const inviteCodeFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const invite = params.get("invite");
+    if (!invite) return null;
+    const trimmed = invite.trim();
+    return trimmed.length ? trimmed : null;
+  }, [location.search]);
+
+  useEffect(() => {
+    if (!inviteCodeFromQuery) return;
+    writeInviteToken(inviteCodeFromQuery);
+  }, [inviteCodeFromQuery]);
 
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
@@ -137,16 +150,22 @@ export function LaunchGatePage() {
         geoInput.state = intakeLocation.state;
       }
 
-    const decision = await geoCheck(geoInput);
+      const inviteCode = inviteCodeFromQuery ?? readInviteToken();
+      const decision = await checkLaunchStatus({
+        ...geoInput,
+        inviteCode,
+      });
       writeLaunchGateState({
         mode: decision.mode,
-        allowed: decision.allowed && decision.mode === "IN_PILOT",
+        allowed: decision.allowed,
         checkedAt: Date.now(),
         userId: sessionUserId,
-        reasonCodes: decision.reasonCodes,
+        reasonCodes: decision.reasonCodes ?? [],
         riskFlags: decision.riskFlags,
+        inviteTokenPresent: Boolean(inviteCode),
+        inviteRequired: decision.reason === "INVITE_REQUIRED",
       });
-      if (decision.allowed && decision.mode === "IN_PILOT") {
+      if (decision.allowed) {
         setZipError(null);
         setView("eligible");
         return;
@@ -155,7 +174,7 @@ export function LaunchGatePage() {
     } catch {
       setView("error");
     }
-  }, [sessionUserId, apiSession?.intake?.payload]);
+  }, [inviteCodeFromQuery, sessionUserId, apiSession?.intake?.payload]);
 
   const resolveContinueTarget = useCallback(async (target: string) => {
     if (!sessionUserId) {

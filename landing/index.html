@@ -66,6 +66,8 @@
     .brand-inner {
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
     }
 
     .brand-link {
@@ -85,6 +87,25 @@
       width: 150px;
       height: auto;
       display: block;
+    }
+
+    .header-login {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.55rem 1rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      background: #fff;
+      transition: 0.2s ease;
+    }
+
+    .header-login:hover {
+      border-color: #c7d2fe;
+      background: #f8fafc;
     }
 
     .container {
@@ -163,6 +184,17 @@
     .btn-secondary:hover {
       border-color: #d8c8ac;
       background: #fffaf0;
+    }
+
+    .btn-tertiary {
+      border-color: #c7d2fe;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+
+    .btn-tertiary:hover {
+      border-color: #a5b4fc;
+      background: #e0e7ff;
     }
 
     .microcopy {
@@ -248,6 +280,13 @@
       font-size: 0.84rem;
       text-align: center;
     }
+
+    @media (max-width: 640px) {
+      .brand-inner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
   </style>
 </head>
 <body>
@@ -271,6 +310,7 @@
           onerror="this.onerror=null;this.style.display='none';"
         />
       </a>
+      <a class="header-login" id="cta-login-header" href="#">Log in to my account</a>
     </div>
   </header>
 
@@ -288,6 +328,7 @@
           <div class="cta-row">
             <a class="btn btn-primary" id="cta-launch-gate" href="#">Check if I’m in the beta</a>
             <a class="btn btn-secondary" id="cta-waitlist" href="#">Join the waitlist</a>
+            <a class="btn btn-tertiary" id="cta-login-hero" href="#">Already have an account? Log in</a>
           </div>
           <p class="microcopy">No invite codes. Just a city rollout.</p>
         </div>
@@ -365,6 +406,8 @@
   <script>
     document.getElementById("cta-launch-gate").setAttribute("href", APP_ORIGIN + "/launch-gate");
     document.getElementById("cta-waitlist").setAttribute("href", APP_ORIGIN + "/waitlist");
+    document.getElementById("cta-login-header").setAttribute("href", APP_ORIGIN + "/login?callbackUrl=%2Fdashboard");
+    document.getElementById("cta-login-hero").setAttribute("href", APP_ORIGIN + "/login?callbackUrl=%2Fdashboard");
   </script>
 </body>
 </html>
