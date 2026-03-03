@@ -23,6 +23,7 @@ export type SessionUser = {
   id: string;
   email: string | null;
   emailVerifiedAt: string | null;
+  intakeComplete?: boolean;
   phone: string | null;
   phoneVerifiedAt: string | null;
   state: UserState;

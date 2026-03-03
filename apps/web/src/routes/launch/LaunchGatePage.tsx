@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { checkLaunchStatus, type LaunchGeoInput } from "../../api/launch";
+import { checkLaunchStatus, type LaunchGeoInput, type LaunchStatusDecision } from "../../api/launch";
 import { fetchIntakeStatus } from "../../api/intakeStatus";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
@@ -96,6 +96,7 @@ export function LaunchGatePage() {
   const [zipInput, setZipInput] = useState("");
   const [zipError, setZipError] = useState<string | null>(null);
   const [isZipChecking, setIsZipChecking] = useState(false);
+  const [lastDecision, setLastDecision] = useState<LaunchStatusDecision | null>(null);
 
   const callbackUrl = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -105,7 +106,7 @@ export function LaunchGatePage() {
     }
     return "/intake/account";
   }, [location.search]);
-  const loginCallbackUrl = useMemo(() => {
+  const existingAccountCallbackUrl = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const fromQuery = params.get("callbackUrl");
     if (fromQuery && fromQuery.startsWith("/")) {
@@ -128,6 +129,7 @@ export function LaunchGatePage() {
 
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
+    setLastDecision(null);
     try {
       const intakeLocation = pickIntakeLocation(apiSession?.intake?.payload);
       const normalizedZip = options.zip?.trim() ?? "";
@@ -155,6 +157,7 @@ export function LaunchGatePage() {
         ...geoInput,
         inviteCode,
       });
+      setLastDecision(decision);
       writeLaunchGateState({
         mode: decision.mode,
         allowed: decision.allowed,
@@ -210,8 +213,8 @@ export function LaunchGatePage() {
       navigate(destination, { replace: true });
       return;
     }
-    navigate(`/login?callbackUrl=${encodeURIComponent(loginCallbackUrl)}`, { replace: true });
-  }, [callbackUrl, loginCallbackUrl, navigate, resolveContinueTarget, sessionUserId]);
+    navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`, { replace: true });
+  }, [callbackUrl, navigate, resolveContinueTarget, sessionUserId]);
 
   const handleZipCheck = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -230,8 +233,8 @@ export function LaunchGatePage() {
   }, [runCheck, zipInput]);
 
   const showZipFallback = useMemo(() => (
-    view === "ineligible"
-  ), [view]);
+    view === "ineligible" && lastDecision?.recommendedNextStep === "REQUEST_GEO"
+  ), [lastDecision?.recommendedNextStep, view]);
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -241,9 +244,9 @@ export function LaunchGatePage() {
           <button
             type="button"
             className="text-sm font-semibold text-brand-700 underline underline-offset-2"
-            onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(loginCallbackUrl)}`)}
+            onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrl)}`)}
           >
-            Already have an account? Log in
+            Log in to existing account
           </button>
         </div>
 
@@ -267,8 +270,17 @@ export function LaunchGatePage() {
               className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
               onClick={handleContinue}
             >
-              {launchCopy.launchGate.eligible.primaryCta}
+              {sessionUserId ? launchCopy.launchGate.eligible.primaryCta : "Create account & start intake"}
             </button>
+            {!sessionUserId && (
+              <button
+                type="button"
+                className="w-fit text-sm font-semibold text-slate-600 underline"
+                onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrl)}`)}
+              >
+                Already have an account? Log in instead
+              </button>
+            )}
             <button
               type="button"
               className="w-fit text-sm font-semibold text-slate-600 underline"
@@ -286,8 +298,11 @@ export function LaunchGatePage() {
             {showZipFallback && (
               <form className="grid gap-2 rounded-xl border border-slate-200 p-4" onSubmit={handleZipCheck}>
                 <label className="text-sm font-medium text-slate-700" htmlFor="launch-gate-zip">
-                  Use ZIP instead
+                  Re-check with ZIP
                 </label>
+                <p className="text-xs text-slate-500">
+                  Use this if location permission is blocked on your device. ZIP alone does not override safety checks.
+                </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     id="launch-gate-zip"
@@ -309,6 +324,11 @@ export function LaunchGatePage() {
                 </div>
                 {zipError && <p className="text-xs text-rose-600">{zipError}</p>}
               </form>
+            )}
+            {!showZipFallback && (
+              <p className="text-xs text-slate-500">
+                If this looks wrong, retry with precise location enabled on your browser/device.
+              </p>
             )}
             <button
               type="button"

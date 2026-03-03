@@ -18,6 +18,7 @@ type SessionUser = {
   id: string;
   email: string | null;
   emailVerifiedAt: string | null;
+  intakeComplete: boolean;
   phone: string | null;
   phoneVerifiedAt: string | null;
   state: "UNVERIFIED" | "VERIFIED_ONBOARDING" | "PENDING_REVIEW" | "ACTIVE" | "NEEDS_CHANGES" | "SUSPENDED";
@@ -230,6 +231,7 @@ router.get(
       id: user.id,
       email: user.email,
       emailVerifiedAt: user.verifiedAt ? user.verifiedAt.toISOString() : null,
+      intakeComplete: Boolean(user.intakeComplete),
       phone: user.phoneNumber ?? user.phone ?? null,
       phoneVerifiedAt: user.phoneVerifiedAt ? user.phoneVerifiedAt.toISOString() : null,
       state: deriveState({

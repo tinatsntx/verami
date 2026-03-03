@@ -42,6 +42,7 @@ import { ConversationalIntakePage } from "./routes/intake/ConversationalIntakePa
 import { StakesPage } from "./routes/static/StakesPage";
 import { RequireAuth } from "./components/RequireAuth";
 import { RequireLaunchGate } from "./components/RequireLaunchGate";
+import { RequireIntakeComplete } from "./components/RequireIntakeComplete";
 import { LaunchGatePage } from "./routes/launch/LaunchGatePage";
 import { LaunchGuardPage } from "./routes/launch/LaunchGuardPage";
 import { WaitlistPage } from "./routes/launch/WaitlistPage";
@@ -66,17 +67,19 @@ export function App() {
             <Route path="/verify" element={<VerifyPage />} />
             <Route element={<RequireAuth />}>
               <Route element={<RequireLaunchGate />}>
-                <Route path="/dashboard" element={<DashboardLayout />}>
-                  <Route index element={<DashboardOverviewPage />} />
-                  <Route path="profile" element={<DashboardProfilePage />} />
-                  <Route path="messages" element={<DashboardMessagesPage />} />
-                  <Route path="matches" element={<DashboardMatchesPage />} />
-                  <Route path="stakes" element={<StakesPage />} />
-                  <Route path="verification" element={<DashboardVerificationPage />} />
-                  <Route path="payments" element={<DashboardPaymentsPage />} />
-                  <Route path="privacy" element={<DashboardPrivacyPage />} />
-                  <Route path="settings" element={<DashboardSettingsPage />} />
-                  <Route path="settings/credentials" element={<CredentialsPage />} />
+                <Route element={<RequireIntakeComplete />}>
+                  <Route path="/dashboard" element={<DashboardLayout />}>
+                    <Route index element={<DashboardOverviewPage />} />
+                    <Route path="profile" element={<DashboardProfilePage />} />
+                    <Route path="messages" element={<DashboardMessagesPage />} />
+                    <Route path="matches" element={<DashboardMatchesPage />} />
+                    <Route path="stakes" element={<StakesPage />} />
+                    <Route path="verification" element={<DashboardVerificationPage />} />
+                    <Route path="payments" element={<DashboardPaymentsPage />} />
+                    <Route path="privacy" element={<DashboardPrivacyPage />} />
+                    <Route path="settings" element={<DashboardSettingsPage />} />
+                    <Route path="settings/credentials" element={<CredentialsPage />} />
+                  </Route>
                 </Route>
                 <Route path="/intake" element={<IntakeLayout />}>
                   <Route index element={<Navigate to="account" replace />} />

@@ -166,30 +166,29 @@ export const evaluateLaunchGate = (
     const city = normalizeCity(input.city);
     const zipInPilot = zip ? isZipInPilot(zip, config) : false;
     const cityInPilot = city ? isCityInPilot(city, config) : false;
+    const ipInPilotCoarse = Boolean(
+      ipGeo?.latitude != null &&
+        ipGeo.longitude != null &&
+        isInPilotRadius(ipGeo.latitude, ipGeo.longitude, config),
+    );
     if (zipInPilot) {
-      reasonCodes.push(zipInPilot ? "ZIP_IN_PILOT_COARSE" : "ZIP_OUT_OF_PILOT_COARSE");
-      if (zipInPilot) {
+      reasonCodes.push("ZIP_IN_PILOT_COARSE");
+    }
+    if (cityInPilot) {
+      reasonCodes.push("CITY_IN_PILOT");
+    }
+    if (zipInPilot || cityInPilot) {
+      if (ipInPilotCoarse) {
         mode = "IN_PILOT";
+        reasonCodes.push("COARSE_SIGNALS_CONSISTENT");
+      } else {
+        mode = "UNKNOWN";
+        reasonCodes.push("COARSE_SIGNAL_NEEDS_GEO_CONFIRMATION");
       }
-    } else if (cityInPilot) {
-      mode = cityInPilot ? "IN_PILOT" : "OUT_OF_PILOT";
-      reasonCodes.push(cityInPilot ? "CITY_IN_PILOT" : "CITY_OUT_OF_PILOT");
     } else if (city) {
       reasonCodes.push("CITY_OUT_OF_PILOT");
     } else if (!hasGps) {
       reasonCodes.push("NO_GEO_PERMISSION");
-    }
-  }
-
-  if (mode === "OUT_OF_PILOT" && hasAccurateGps) {
-    const zip = normalizeZip(input.zip);
-    const city = normalizeCity(input.city);
-    const zipInPilot = Boolean(zip ? isZipInPilot(zip, config) : false);
-    const cityInPilot = Boolean(city ? isCityInPilot(city, config) : false);
-    if (zipInPilot || cityInPilot) {
-      mode = "IN_PILOT";
-      reasonCodes.push("ZIP_CITY_OVERRIDE_GPS_OUT_OF_PILOT");
-      riskFlags.push("GPS_IP_MISMATCH");
     }
   }
 

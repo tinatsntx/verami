@@ -4,7 +4,17 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { useAuthSession } from "../../hooks/useAuthSession";
-import { fetchIntakeStatus } from "../../api/intakeStatus";
+import { fetchSession } from "../../api/session";
+
+const INTAKE_START_PATH = "/intake/account";
+const DASHBOARD_PATH = "/dashboard";
+
+const isDashboardPath = (value: string): boolean => {
+  if (value === DASHBOARD_PATH) {
+    return true;
+  }
+  return value.startsWith(`${DASHBOARD_PATH}/`);
+};
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -21,19 +31,19 @@ export function LoginPage() {
     const params = new URLSearchParams(location.search);
     const raw = params.get("callbackUrl");
     if (!raw) {
-      return "/dashboard";
+      return INTAKE_START_PATH;
     }
-    return raw.startsWith("/") ? raw : "/dashboard";
+    return raw.startsWith("/") ? raw : INTAKE_START_PATH;
   }, [location.search]);
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
   const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
-  const emailCallbackUrl = useMemo(() => "/dashboard", []);
+  const emailCallbackUrl = useMemo(() => INTAKE_START_PATH, []);
   const sentFromQuery = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return params.get("sent") === "1";
   }, [location.search]);
   const isEmailFlow = emailEnabled && (emailStatus === "sent" || sentFromQuery);
-  const redirectTarget = isEmailFlow ? "/dashboard" : callbackUrl;
+  const redirectTarget = isEmailFlow ? INTAKE_START_PATH : callbackUrl;
 
   const resolveRedirectTarget = async (
     target: string,
@@ -42,21 +52,25 @@ export function LoginPage() {
     if (!user) {
       return target;
     }
-    if (!target.startsWith("/intake")) {
+    try {
+      const backendSession = await fetchSession();
+      const intakeComplete = Boolean(backendSession?.user?.intakeComplete || backendSession?.intake?.status === "SUBMITTED");
+
+      if (!intakeComplete && isDashboardPath(target)) {
+        return INTAKE_START_PATH;
+      }
+
+      if (intakeComplete && target.startsWith("/intake")) {
+        return DASHBOARD_PATH;
+      }
+
+      return target;
+    } catch {
+      if (isDashboardPath(target)) {
+        return INTAKE_START_PATH;
+      }
       return target;
     }
-    try {
-      const intakeStatus = await fetchIntakeStatus({
-        userId: user.id ?? null,
-        email: user.email ?? null,
-      });
-      if (intakeStatus.isComplete) {
-        return "/dashboard";
-      }
-    } catch {
-      // Fall through to target on fetch errors.
-    }
-    return target;
   };
 
   useEffect(() => {
