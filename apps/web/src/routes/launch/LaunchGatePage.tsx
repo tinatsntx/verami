@@ -9,12 +9,20 @@ import { useSession } from "../../hooks/useSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 
-type GateView = "loading" | "eligible" | "ineligible" | "error";
+type GateView = "loading" | "eligible" | "needs_geo" | "ineligible" | "error";
 type RunCheckOptions = { requestPreciseLocation?: boolean; zip?: string | null };
+type GeoPermissionState = "granted" | "prompt" | "denied" | "unavailable";
 
 const GEOLOCATION_TIMEOUT_MS = 12000;
 const GEOLOCATION_MAX_AGE_MS = 30000;
 const CITY_STATE_SEPARATOR = /,/;
+const GEO_REASON_COPY: Partial<Record<string, string>> = {
+  NO_GEO_PERMISSION: "Location permission is currently blocked or unavailable in your browser.",
+  LOW_ACCURACY_GPS: "We received location data but accuracy was too low to confirm pilot eligibility.",
+  IP_OUT_OF_PILOT_COARSE: "Network location looks outside DFW, but this can be wrong without precise GPS.",
+  COARSE_SIGNAL_NEEDS_GEO_CONFIRMATION: "We still need a precise location check to confirm Dallas access.",
+  IP_OUTSIDE_US_COARSE: "Your network appears outside the U.S., which can happen with relay/VPN routing.",
+};
 
 const getStringValue = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
@@ -93,6 +101,7 @@ export function LaunchGatePage() {
   const sessionUserId = session?.user?.id ?? null;
   const sessionUserEmail = session?.user?.email ?? null;
   const [view, setView] = useState<GateView>("loading");
+  const [geoPermission, setGeoPermission] = useState<GeoPermissionState>("unavailable");
   const [zipInput, setZipInput] = useState("");
   const [zipError, setZipError] = useState<string | null>(null);
   const [isZipChecking, setIsZipChecking] = useState(false);
@@ -126,6 +135,29 @@ export function LaunchGatePage() {
     if (!inviteCodeFromQuery) return;
     writeInviteToken(inviteCodeFromQuery);
   }, [inviteCodeFromQuery]);
+
+  useEffect(() => {
+    const permissionsApi = (typeof navigator !== "undefined" ? navigator.permissions : undefined) as
+      | { query?: (input: { name: PermissionName }) => Promise<{ state: PermissionState }> }
+      | undefined;
+    if (!permissionsApi?.query) {
+      setGeoPermission("unavailable");
+      return;
+    }
+
+    void permissionsApi
+      .query({ name: "geolocation" as PermissionName })
+      .then((result) => {
+        if (result.state === "granted" || result.state === "prompt" || result.state === "denied") {
+          setGeoPermission(result.state);
+          return;
+        }
+        setGeoPermission("unavailable");
+      })
+      .catch(() => {
+        setGeoPermission("unavailable");
+      });
+  }, []);
 
   const runCheck = useCallback(async (options: RunCheckOptions = {}) => {
     setView("loading");
@@ -173,7 +205,11 @@ export function LaunchGatePage() {
         setView("eligible");
         return;
       }
-      setView("ineligible");
+      if (decision.reason === "GEO_REQUIRED" || decision.recommendedNextStep === "REQUEST_GEO") {
+        setView("needs_geo");
+      } else {
+        setView("ineligible");
+      }
     } catch {
       setView("error");
     }
@@ -232,9 +268,12 @@ export function LaunchGatePage() {
     }
   }, [runCheck, zipInput]);
 
-  const showZipFallback = useMemo(() => (
-    view === "ineligible" && lastDecision?.recommendedNextStep === "REQUEST_GEO"
-  ), [lastDecision?.recommendedNextStep, view]);
+  const showZipFallback = useMemo(() => view === "needs_geo", [view]);
+  const geoReasonHints = useMemo(
+    () =>
+      Array.from(new Set((lastDecision?.reasonCodes ?? []).map((code) => GEO_REASON_COPY[code]).filter(Boolean))) as string[],
+    [lastDecision?.reasonCodes],
+  );
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -291,17 +330,46 @@ export function LaunchGatePage() {
           </>
         )}
 
-        {view === "ineligible" && (
+        {view === "needs_geo" && (
           <>
-            <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.launchGate.ineligible.title}</h1>
-            <p className="text-sm text-slate-600 sm:text-base">{launchCopy.launchGate.ineligible.body}</p>
+            <h1 className="text-3xl font-semibold text-slate-900">We need your precise location to confirm Dallas access.</h1>
+            <p className="text-sm text-slate-600 sm:text-base">
+              We could not verify pilot eligibility from network data alone. This does not mean you are out of area.
+            </p>
+            {geoPermission === "denied" ? (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Location permission is blocked. Allow location for <strong>intake.verami.app</strong> in your browser settings,
+                then tap retry.
+              </p>
+            ) : null}
+            {geoReasonHints.length ? (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600">
+                {geoReasonHints.map((hint) => (
+                  <li key={hint}>{hint}</li>
+                ))}
+              </ul>
+            ) : null}
+            <button
+              type="button"
+              className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
+              onClick={() => void runCheck({ requestPreciseLocation: true })}
+            >
+              Enable location and retry
+            </button>
+            <button
+              type="button"
+              className="w-fit text-sm font-semibold text-slate-600 underline"
+              onClick={() => navigate("/waitlist")}
+            >
+              Join waitlist instead
+            </button>
             {showZipFallback && (
               <form className="grid gap-2 rounded-xl border border-slate-200 p-4" onSubmit={handleZipCheck}>
                 <label className="text-sm font-medium text-slate-700" htmlFor="launch-gate-zip">
-                  Re-check with ZIP
+                  Re-check with ZIP (fallback)
                 </label>
                 <p className="text-xs text-slate-500">
-                  Use this if location permission is blocked on your device. ZIP alone does not override safety checks.
+                  ZIP helps only as a coarse fallback. It does not override safety checks.
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
@@ -325,11 +393,17 @@ export function LaunchGatePage() {
                 {zipError && <p className="text-xs text-rose-600">{zipError}</p>}
               </form>
             )}
-            {!showZipFallback && (
-              <p className="text-xs text-slate-500">
-                If this looks wrong, retry with precise location enabled on your browser/device.
-              </p>
-            )}
+            <p className="text-xs text-slate-500">If you already have an account, use the login link above.</p>
+          </>
+        )}
+
+        {view === "ineligible" && (
+          <>
+            <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.launchGate.ineligible.title}</h1>
+            <p className="text-sm text-slate-600 sm:text-base">{launchCopy.launchGate.ineligible.body}</p>
+            <p className="text-xs text-slate-500">
+              If this looks wrong, retry with precise location enabled on your browser/device.
+            </p>
             <button
               type="button"
               className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"

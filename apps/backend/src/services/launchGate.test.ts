@@ -46,4 +46,33 @@ describe("evaluateLaunchGate", () => {
     expect(decision.reasonCodes).toContain("GPS_OUT_OF_PILOT");
     expect(decision.reasonCodes).not.toContain("ZIP_CITY_OVERRIDE_GPS_OUT_OF_PILOT");
   });
+
+  it("does not treat coordinates without accuracy as confident GPS", () => {
+    const decision = evaluateLaunchGate({
+      lat: launchGateConfig.pilotCenterLat + 3,
+      lng: launchGateConfig.pilotCenterLng,
+      zip: "75201",
+    });
+
+    expect(decision.mode).toBe("UNKNOWN");
+    expect(decision.allowed).toBe(false);
+    expect(decision.reasonCodes).toContain("LOW_ACCURACY_GPS");
+  });
+
+  it("treats non-US IP as coarse signal requiring geo confirmation", () => {
+    const decision = evaluateLaunchGate({
+      ipGeo: {
+        ip: "203.0.113.99",
+        country: "CA",
+        region: "ON",
+        city: "Toronto",
+        latitude: 43.65,
+        longitude: -79.38,
+      },
+    });
+
+    expect(decision.mode).toBe("UNKNOWN");
+    expect(decision.allowed).toBe(false);
+    expect(decision.reasonCodes).toContain("IP_OUTSIDE_US_COARSE");
+  });
 });

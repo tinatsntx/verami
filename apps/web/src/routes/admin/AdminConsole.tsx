@@ -70,7 +70,26 @@ type UserSummary = {
   selfieUploadedAt: string | null;
   verificationLevel?: number | null;
   planStatus: string | null;
+  membershipStatus?: string | null;
+  membershipSource?: string | null;
+  membershipActiveUntil?: string | null;
   createdAt: string;
+};
+
+type MembershipTierOption = "FREE" | "MEMBER" | "FOUNDING";
+
+const ACTIVE_PLAN_STATUSES = new Set(["active_paid", "active_trial"]);
+
+const deriveUserTier = (user: UserSummary): MembershipTierOption => {
+  const hasCredit = Boolean(user.membershipActiveUntil && new Date(user.membershipActiveUntil) > new Date());
+  const hasActivePlan = ACTIVE_PLAN_STATUSES.has((user.planStatus ?? "inactive").toLowerCase());
+  if (!hasCredit && !hasActivePlan) {
+    return "FREE";
+  }
+  if ((user.membershipSource ?? "").toUpperCase() === "FOUNDING") {
+    return "FOUNDING";
+  }
+  return "MEMBER";
 };
 
 type PilotKpiMetrics = {
@@ -251,6 +270,9 @@ export const AdminConsole: React.FC = () => {
   const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
   const selfiePreviewRef = useRef<Record<string, string>>({});
   const [users, setUsers] = useState<UserSummary[]>([]);
+  const [planTierByUser, setPlanTierByUser] = useState<Record<string, MembershipTierOption>>({});
+  const [planMonthsByUser, setPlanMonthsByUser] = useState<Record<string, string>>({});
+  const [planBusyByUser, setPlanBusyByUser] = useState<Record<string, boolean>>({});
   const [userQuery, setUserQuery] = useState("");
   const [userState, setUserState] = useState<LoadState>("idle");
   const [userError, setUserError] = useState<string | null>(null);
@@ -739,6 +761,30 @@ export const AdminConsole: React.FC = () => {
   }, [tab, loadUsers]);
 
   useEffect(() => {
+    if (!users.length) {
+      return;
+    }
+    setPlanTierByUser((prev) => {
+      const next = { ...prev };
+      for (const user of users) {
+        if (!next[user.id]) {
+          next[user.id] = deriveUserTier(user);
+        }
+      }
+      return next;
+    });
+    setPlanMonthsByUser((prev) => {
+      const next = { ...prev };
+      for (const user of users) {
+        if (!next[user.id]) {
+          next[user.id] = "0";
+        }
+      }
+      return next;
+    });
+  }, [users]);
+
+  useEffect(() => {
     if (tab !== "pilot") {
       return;
     }
@@ -1029,6 +1075,41 @@ export const AdminConsole: React.FC = () => {
     [adminBase, clearLocalIntakeCaches, load, loadUsers, tab],
   );
 
+  const applyUserPlan = useCallback(
+    async (user: UserSummary) => {
+      const selectedTier = planTierByUser[user.id] ?? deriveUserTier(user);
+      const rawMonths = (planMonthsByUser[user.id] ?? "0").trim();
+      const months = Number.parseInt(rawMonths || "0", 10);
+      if (!Number.isFinite(months) || months < 0 || months > 24) {
+        setUserError("Complimentary months must be between 0 and 24.");
+        return;
+      }
+      setUserError(null);
+      setPlanBusyByUser((prev) => ({ ...prev, [user.id]: true }));
+      try {
+        const response = await requestAdmin(
+          `/users/${user.id}/plan`,
+          { method: "POST", body: { tier: selectedTier, complimentaryMonths: months } },
+          adminBase,
+        );
+        if (!adminBase) {
+          setAdminBase(response.base);
+        }
+        await loadUsers();
+        await load();
+      } catch (err) {
+        if (err instanceof HttpError) {
+          setUserError(`Plan update failed (${err.response.status}).`);
+        } else {
+          setUserError((err as Error).message);
+        }
+      } finally {
+        setPlanBusyByUser((prev) => ({ ...prev, [user.id]: false }));
+      }
+    },
+    [adminBase, load, loadUsers, planMonthsByUser, planTierByUser],
+  );
+
   const deleteByEmail = useCallback(async () => {
     const normalizedEmail = deleteEmail.trim().toLowerCase();
     if (!normalizedEmail) {
@@ -1242,6 +1323,10 @@ export const AdminConsole: React.FC = () => {
                 <strong>{u.email ?? "(no email)"}</strong>
                 <span className="muted">{u.id}</span>
                 {u.planStatus ? <span className="muted">Plan: {u.planStatus}</span> : null}
+                {u.membershipSource ? <span className="muted">Source: {u.membershipSource}</span> : null}
+                {u.membershipActiveUntil ? (
+                  <span className="muted">Premium until: {new Date(u.membershipActiveUntil).toLocaleDateString()}</span>
+                ) : null}
               </span>
               <span>{u.verified ? "Verified" : "Unverified"}</span>
               <span>
@@ -1254,6 +1339,37 @@ export const AdminConsole: React.FC = () => {
               </span>
               <span>{new Date(u.createdAt).toLocaleString()}</span>
               <span className="admin-actions">
+                <span className="admin-plan-controls">
+                  <select
+                    value={planTierByUser[u.id] ?? deriveUserTier(u)}
+                    onChange={(event) =>
+                      setPlanTierByUser((prev) => ({ ...prev, [u.id]: event.target.value as MembershipTierOption }))
+                    }
+                    disabled={Boolean(planBusyByUser[u.id])}
+                  >
+                    <option value="FREE">Free</option>
+                    <option value="MEMBER">Member</option>
+                    <option value="FOUNDING">Founding</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={24}
+                    value={planMonthsByUser[u.id] ?? "0"}
+                    onChange={(event) =>
+                      setPlanMonthsByUser((prev) => ({ ...prev, [u.id]: event.target.value.replace(/\D/g, "").slice(0, 2) || "0" }))
+                    }
+                    disabled={Boolean(planBusyByUser[u.id])}
+                    title="Complimentary months"
+                  />
+                  <button
+                    className="success"
+                    onClick={() => void applyUserPlan(u)}
+                    disabled={Boolean(planBusyByUser[u.id])}
+                  >
+                    {planBusyByUser[u.id] ? "Saving..." : "Apply plan"}
+                  </button>
+                </span>
                 <button onClick={() => void resetUser(u.id, u.email)}>Reset</button>
                 <button className="danger" onClick={() => void deleteUser(u.id, u.email)}>
                   Delete
@@ -1274,6 +1390,10 @@ export const AdminConsole: React.FC = () => {
       deleteUser,
       handleUserClear,
       handleUserSearch,
+      applyUserPlan,
+      planBusyByUser,
+      planMonthsByUser,
+      planTierByUser,
       resetUser,
       userError,
       userQuery,
@@ -1931,6 +2051,9 @@ export const AdminConsole: React.FC = () => {
     .muted { color: #6b7280; font-size: 0.85rem; }
     .admin-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
     .admin-actions button { border: 1px solid #e5e7eb; background: #f9fafb; padding: 0.25rem 0.6rem; border-radius: 8px; cursor: pointer; }
+    .admin-plan-controls { display: inline-flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+    .admin-plan-controls select, .admin-plan-controls input { border: 1px solid #d1d5db; border-radius: 8px; padding: 0.2rem 0.45rem; background: #fff; font-size: 0.8rem; }
+    .admin-plan-controls input { width: 4.25rem; }
     .admin-actions button.danger { border-color: #fecdd3; background: #fff1f2; color: #b91c1c; }
     .admin-actions button.success { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
     .admin-table__empty { color: #6b7280; padding: 0.5rem 0; }

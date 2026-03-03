@@ -44,6 +44,13 @@ const disputeUpdateSchema = z.object({
 const notesSchema = z.object({ notes: z.string().optional() });
 const reasonSchema = z.object({ reason: z.string().optional() });
 const emailSchema = z.object({ email: z.string().email() });
+const userPlanOverrideSchema = z
+  .object({
+    tier: z.enum(["FREE", "MEMBER", "FOUNDING"]),
+    complimentaryMonths: z.number().int().min(0).max(24).optional(),
+    notes: z.string().trim().max(240).optional().nullable(),
+  })
+  .strict();
 const regionParamSchema = z.object({ regionKey: z.string().min(1) });
 const launchModeSchema = z.object({
   mode: z.enum(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"]),
@@ -215,6 +222,9 @@ const ADMIN_MUTATION_USER_SELECT = {
   selfieReviewReason: true,
   selfieLastCheckedAt: true,
   planStatus: true,
+  membershipActiveUntil: true,
+  membershipStatus: true,
+  membershipSource: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
@@ -1090,6 +1100,9 @@ router.get("/users", async (req, res) => {
       selfieStatus: true,
       selfieUploadedAt: true,
       planStatus: true,
+      membershipActiveUntil: true,
+      membershipStatus: true,
+      membershipSource: true,
       createdAt: true,
       verificationStatus: {
         select: {
@@ -1114,6 +1127,89 @@ router.get("/users", async (req, res) => {
 
   res.json({ items });
 });
+
+router.post(
+  "/users/:id/plan",
+  validateResource({ params: idParamSchema, body: userPlanOverrideSchema }),
+  asyncHandler(async (req, res) => {
+    const userId = req.params.id;
+    const actor = (req as any).adminUser as string;
+    const payload = userPlanOverrideSchema.parse(req.body ?? {});
+    const complimentaryMonths = payload.complimentaryMonths ?? 0;
+
+    const before = await prisma.user.findUnique({ where: { id: userId }, select: ADMIN_MUTATION_USER_SELECT });
+    if (!before) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    let after = before;
+
+    if (payload.tier === "FREE") {
+      after = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          planStatus: "inactive",
+          membershipStatus: "INACTIVE",
+          membershipActiveUntil: null,
+          membershipSource: null,
+        },
+        select: ADMIN_MUTATION_USER_SELECT,
+      });
+    } else if (complimentaryMonths > 0) {
+      const source = payload.tier === "FOUNDING" ? "FOUNDING" : "REFERRAL";
+      const type = payload.tier === "FOUNDING" ? "FOUNDING" : "REFERRAL";
+      await applyMembershipCredit({
+        userId,
+        months: complimentaryMonths,
+        source,
+        type,
+        metadata: {
+          reason: "admin_plan_override",
+          tier: payload.tier,
+          grantedBy: actor,
+        },
+      });
+      after = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          planStatus: "inactive",
+          membershipStatus: "ACTIVE",
+          membershipSource: source,
+        },
+        select: ADMIN_MUTATION_USER_SELECT,
+      });
+    } else {
+      after = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          planStatus: "active_paid",
+          membershipStatus: "ACTIVE",
+          membershipActiveUntil: null,
+          membershipSource: payload.tier === "FOUNDING" ? "FOUNDING" : "PAYPAL",
+        },
+        select: ADMIN_MUTATION_USER_SELECT,
+      });
+    }
+
+    await writeAudit({
+      actor,
+      action: "user.plan_override",
+      entityType: "user",
+      entityId: userId,
+      before,
+      after,
+      notes: payload.notes ?? undefined,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        userId,
+        tier: payload.tier,
+        complimentaryMonths,
+      },
+    });
+
+    res.json({ ok: true, user: after });
+  }),
+);
 
 router.post(
   "/users/:id/reset",
