@@ -461,6 +461,44 @@ function isChemistryStorageError(reason: string): boolean {
   );
 }
 
+function buildPhoneAlreadyInUseError(): AppError {
+  const message = "That phone number is already in use.";
+  return new AppError(400, "VALIDATION_ERROR", message, {
+    reason: "phone_already_in_use",
+    fields: { phoneNumber: [message] },
+  });
+}
+
+async function ensurePhoneNotOwnedByAnotherUser(userId: string, phone: string): Promise<void> {
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      id: { not: userId },
+      OR: [
+        { phone },
+        {
+          AND: [{ phoneNumber: phone }, { phoneVerified: true }],
+        },
+      ],
+    },
+    select: { id: true },
+  });
+
+  if (existingUser) {
+    throw buildPhoneAlreadyInUseError();
+  }
+}
+
+function isPhoneUniqueConstraintError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const record = error as { code?: unknown; meta?: { target?: unknown } };
+  if (record.code === "P2002") {
+    return true;
+  }
+  return Array.isArray(record.meta?.target) && record.meta.target.includes("phone");
+}
+
 router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (req, res) => {
   const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
   const userId = req.user?.id;
@@ -474,6 +512,7 @@ router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (
       fields: { phoneNumber: ["Enter a valid phone number."] },
     });
   }
+  await ensurePhoneNotOwnedByAnotherUser(userId, normalized);
   await prisma.user.update({
     where: { id: userId },
     data: { phoneNumber: normalized, phoneVerified: false },
@@ -522,34 +561,61 @@ router.post("/phone/check", validateBody(phoneCheckSchema), asyncHandler(async (
     });
   }
   const verifiedAt = new Date();
-  await prisma.$transaction(async (tx) => {
-    const previous = await tx.user.findUnique({
-      where: { id: userId },
-      select: { phoneVerified: true, selfieStatus: true },
-    });
-
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        phoneNumber: normalized,
-        phoneVerified: true,
-        phoneVerifiedAt: verifiedAt,
-      },
-    });
-
-    if (previous && !previous.phoneVerified) {
-      await emitUserVerificationUpdated(tx, {
-        userId,
-        phoneVerified: true,
-        selfieStatus: previous.selfieStatus ?? null,
-        previous: {
-          phoneVerified: previous.phoneVerified,
-          selfieStatus: previous.selfieStatus ?? null,
+  try {
+    await prisma.$transaction(async (tx) => {
+      const existingUser = await tx.user.findFirst({
+        where: {
+          id: { not: userId },
+          OR: [
+            { phone: normalized },
+            {
+              AND: [{ phoneNumber: normalized }, { phoneVerified: true }],
+            },
+          ],
         },
-        source: "phone_check",
+        select: { id: true },
       });
+      if (existingUser) {
+        throw buildPhoneAlreadyInUseError();
+      }
+
+      const previous = await tx.user.findUnique({
+        where: { id: userId },
+        select: { phoneVerified: true, selfieStatus: true },
+      });
+
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          phone: normalized,
+          phoneNumber: normalized,
+          phoneVerified: true,
+          phoneVerifiedAt: verifiedAt,
+        },
+      });
+
+      if (previous && !previous.phoneVerified) {
+        await emitUserVerificationUpdated(tx, {
+          userId,
+          phoneVerified: true,
+          selfieStatus: previous.selfieStatus ?? null,
+          previous: {
+            phoneVerified: previous.phoneVerified,
+            selfieStatus: previous.selfieStatus ?? null,
+          },
+          source: "phone_check",
+        });
+      }
+    });
+  } catch (error) {
+    if (error instanceof AppError && error.details?.reason === "phone_already_in_use") {
+      throw error;
     }
-  });
+    if (isPhoneUniqueConstraintError(error)) {
+      throw buildPhoneAlreadyInUseError();
+    }
+    throw error;
+  }
   console.info("[identity] phone verified", { userId, phoneNumber: normalized });
   await maybeHandleAcceptedUser(userId);
   res.json({ ok: true, phoneVerified: true });

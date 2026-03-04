@@ -100,6 +100,17 @@ const phoneStartSchema = z.object({
   phoneNumber: z.string().min(6).max(32)
 });
 
+const isPhoneUniqueViolation = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const record = error as { code?: unknown; meta?: { target?: unknown } };
+  if (record.code === 'P2002' || record.code === '23505') {
+    return true;
+  }
+  return Array.isArray(record.meta?.target) && record.meta.target.includes('phone');
+};
+
 router.post('/phone/start', authenticate, requireAuth, async (req, res) => {
   try {
     const { phoneNumber } = phoneStartSchema.parse(req.body);
@@ -122,6 +133,10 @@ router.post('/phone/start', authenticate, requireAuth, async (req, res) => {
         smsProvider.type === 'mock' && env.NODE_ENV !== 'production' ? result.mockCode ?? null : undefined
     });
   } catch (error) {
+    if (isPhoneUniqueViolation(error)) {
+      res.status(400).json({ ok: false, error: 'phone_already_in_use' });
+      return;
+    }
     logger.error('Identity phone start failed', { error });
     res.status(500).json({ ok: false, error: 'phone_verification_failed' });
   }
@@ -156,6 +171,10 @@ router.post('/phone/check', authenticate, requireAuth, async (req, res) => {
 
     res.json({ ok: true, phoneVerified: true });
   } catch (error) {
+    if (isPhoneUniqueViolation(error)) {
+      res.status(400).json({ ok: false, phoneVerified: false, error: 'phone_already_in_use' });
+      return;
+    }
     logger.error('Identity phone check failed', { error });
     res.status(500).json({ ok: false, phoneVerified: false, error: 'phone_verification_failed' });
   }

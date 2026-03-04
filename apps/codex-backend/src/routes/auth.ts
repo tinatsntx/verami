@@ -35,6 +35,17 @@ const emailLimiter = createRateLimiter({
   message: 'Too many verification emails requested. Try again later.'
 });
 
+const isPhoneUniqueViolation = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const record = error as { code?: unknown; meta?: { target?: unknown } };
+  if (record.code === 'P2002' || record.code === '23505') {
+    return true;
+  }
+  return Array.isArray(record.meta?.target) && record.meta.target.includes('phone');
+};
+
 type SessionContext = {
   refreshToken: string;
   accessToken: string;
@@ -408,6 +419,10 @@ router.post('/verify-sms', authenticate, requireAuth, async (req, res, next) => 
       nextStep: computeNextStep(user.state)
     });
   } catch (error) {
+    if (isPhoneUniqueViolation(error)) {
+      next(createError(400, 'Phone number already in use'));
+      return;
+    }
     next(error);
   }
 });
