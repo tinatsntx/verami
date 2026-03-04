@@ -28,7 +28,9 @@ for (const s of subs) {
   try {
     const rows = await fetchSubreddit(s);
     all.push(...rows);
-  } catch {}
+  } catch {
+    // Ignore transient subreddit/network failures and continue scanning remaining sources.
+  }
 }
 
 const hits = all.filter(p => {

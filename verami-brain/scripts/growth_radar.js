@@ -24,7 +24,11 @@ async function pull(sub) {
 
 const all = [];
 for (const s of subs) {
-  try { all.push(...await pull(s)); } catch {}
+  try {
+    all.push(...await pull(s));
+  } catch {
+    // Ignore transient subreddit/network failures and continue scanning remaining sources.
+  }
 }
 
 const opportunities = all.filter(p => growthKeywords.some(k => p.title.toLowerCase().includes(k)));

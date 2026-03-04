@@ -75,9 +75,9 @@ function heuristicExtract(text) {
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const tasks = [];
 
-  const numbered = lines.filter(l => /^[-*]?\s*\d+[\).:-]/.test(l) || /^[-*]\s+/.test(l));
+  const numbered = lines.filter(l => /^[-*]?\s*\d+[).:-]/.test(l) || /^[-*]\s+/.test(l));
   for (const line of numbered.slice(0, 20)) {
-    const clean = line.replace(/^[-*]?\s*\d+[\).:-]?\s*/, '').replace(/^[-*]\s*/, '');
+    const clean = line.replace(/^[-*]?\s*\d+[).:-]?\s*/, '').replace(/^[-*]\s*/, '');
     if (clean.length < 12) continue;
     tasks.push({
       feature: clean.slice(0, 100),
