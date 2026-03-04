@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 
 import { validate } from "../middleware/validate";
 import { requestOtpForEmail, verifyOtpForEmail, hashIdentifier } from "../services/otpService";
@@ -8,13 +8,42 @@ import {
   verificationConsentSchema,
 } from "@duet/shared";
 import { prisma } from "../db/prisma";
+import { verifyTurnstileToken } from "../services/turnstile";
+import { AppError } from "../middleware/errors";
 
 export const router = Router();
+
+const TURNSTILE_ERROR_MESSAGE = "Complete the security check and try again.";
+
+function readTurnstileToken(req: Request): string | null {
+  const headerToken = req.get("x-turnstile-token");
+  if (typeof headerToken === "string" && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === "string" && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
+}
+
+async function requireTurnstile(req: Request): Promise<void> {
+  const result = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+  if (result.success) {
+    return;
+  }
+  throw new AppError(400, "VALIDATION_ERROR", TURNSTILE_ERROR_MESSAGE, {
+    reason: result.reason === "missing_token" ? "turnstile_required" : "turnstile_failed",
+    fields: { turnstileToken: [TURNSTILE_ERROR_MESSAGE] },
+    retryable: result.reason === "service_unavailable",
+  });
+}
 
 router.post("/request-otp", validate(requestOtpSchema), async (req, res) => {
   const { email } = req.body;
   const clientIp = req.ip ?? "unknown";
   try {
+    await requireTurnstile(req);
     const { code, expiresAt } = await requestOtpForEmail(email, clientIp);
 
     const payload: { ok: boolean; expiresAt: string; debugCode?: string } = {

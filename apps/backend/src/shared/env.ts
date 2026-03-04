@@ -44,6 +44,8 @@ type ExtraEnv = {
   SELFIE_BUCKET_ACCESS_KEY?: string;
   SELFIE_BUCKET_SECRET_KEY?: string;
   SELFIE_CAPTURE_BASE_URL?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   JWT_SECRET?: string;
   ALLOW_DEV_IMPERSONATION?: string;
   OTP_TEST_MODE?: string;
@@ -150,6 +152,8 @@ const runtimeEnv: BackendEnv = {
   SELFIE_BUCKET_ACCESS_KEY: readEnvValue("SELFIE_BUCKET_ACCESS_KEY"),
   SELFIE_BUCKET_SECRET_KEY: readEnvValue("SELFIE_BUCKET_SECRET_KEY"),
   SELFIE_CAPTURE_BASE_URL: readEnvValue("SELFIE_CAPTURE_BASE_URL"),
+  TURNSTILE_SITE_KEY: readEnvValue("TURNSTILE_SITE_KEY"),
+  TURNSTILE_SECRET_KEY: readEnvValue("TURNSTILE_SECRET_KEY"),
 };
 
 function isEmpty(value: unknown) {

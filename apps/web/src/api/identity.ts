@@ -84,6 +84,7 @@ type StartPhoneParams = {
   email: string;
   country?: string;
   preferLegacy?: boolean;
+  turnstileToken?: string | null;
 };
 
 type CheckPhoneParams = {
@@ -95,24 +96,43 @@ type CheckPhoneParams = {
 };
 
 export async function startPhoneVerification(params: StartPhoneParams) {
+  const init = params.turnstileToken
+    ? {
+        headers: {
+          "x-turnstile-token": params.turnstileToken,
+        },
+      }
+    : undefined;
   if (params.preferLegacy) {
-    return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", {
-      email: params.email,
-      phone: params.phoneNumber,
-      country: params.country,
-    });
-  }
-  try {
-    return await postJSON<{ ok: boolean; error?: string }>("/api/identity/phone/start", {
-      phoneNumber: params.phoneNumber,
-    });
-  } catch (error) {
-    if (error instanceof HttpError && error.response.status === 401) {
-      return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", {
+    return postJSON<{ ok: boolean; error?: string }>(
+      "/v1/verification/phone/start",
+      {
         email: params.email,
         phone: params.phoneNumber,
         country: params.country,
-      });
+      },
+      init,
+    );
+  }
+  try {
+    return await postJSON<{ ok: boolean; error?: string }>(
+      "/api/identity/phone/start",
+      {
+        phoneNumber: params.phoneNumber,
+      },
+      init,
+    );
+  } catch (error) {
+    if (error instanceof HttpError && error.response.status === 401) {
+      return postJSON<{ ok: boolean; error?: string }>(
+        "/v1/verification/phone/start",
+        {
+          email: params.email,
+          phone: params.phoneNumber,
+          country: params.country,
+        },
+        init,
+      );
     }
     throw error;
   }

@@ -18,6 +18,7 @@ import { getIdAgeCheckState, idAgeCheckFallbackEnabled } from "../services/idAge
 import { getIdAgeCheckProvider } from "../services/idAgeCheckProvider";
 import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
 import { deleteVerificationMedia, uploadIdAgeCheckMedia } from "../services/verificationMediaStorage";
+import { verifyTurnstileToken } from "../services/turnstile";
 import {
   evaluateSelfieAgeGate,
   getSelfieAgeGateState,
@@ -461,6 +462,20 @@ function isChemistryStorageError(reason: string): boolean {
   );
 }
 
+const TURNSTILE_ERROR_MESSAGE = "Complete the security check and try again.";
+
+function readTurnstileToken(req: Request): string | null {
+  const headerToken = req.get("x-turnstile-token");
+  if (typeof headerToken === "string" && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === "string" && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
+}
+
 function buildPhoneAlreadyInUseError(): AppError {
   const message = "That phone number is already in use.";
   return new AppError(400, "VALIDATION_ERROR", message, {
@@ -504,6 +519,14 @@ router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (
   const userId = req.user?.id;
   if (!userId) {
     throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+  if (!turnstile.success) {
+    throw new AppError(400, "VALIDATION_ERROR", TURNSTILE_ERROR_MESSAGE, {
+      reason: turnstile.reason === "missing_token" ? "turnstile_required" : "turnstile_failed",
+      fields: { turnstileToken: [TURNSTILE_ERROR_MESSAGE] },
+      retryable: turnstile.reason === "service_unavailable",
+    });
   }
   const normalized = normalizePhoneNumber(phoneNumber);
   if (!normalized) {

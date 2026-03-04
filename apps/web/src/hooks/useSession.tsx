@@ -37,7 +37,7 @@ type SessionContextValue = {
   session: SessionResponse | null;
   error: string | null;
   refresh: () => Promise<void>;
-  startEmail: (email: string) => Promise<void>;
+  startEmail: (email: string, turnstileToken?: string | null) => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   startSms: (phone: string) => Promise<StartSmsResponse>;
   verifySms: (phone: string, code: string) => Promise<void>;
@@ -108,10 +108,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  const startEmail = useCallback(async (email: string) => {
+  const startEmail = useCallback(async (email: string, turnstileToken?: string | null) => {
     setError(null);
     try {
-      await startEmailVerification(email);
+      await startEmailVerification(email, turnstileToken);
     } catch (err) {
       if (err instanceof HttpError) {
         let cooldownMs: number | null = null;

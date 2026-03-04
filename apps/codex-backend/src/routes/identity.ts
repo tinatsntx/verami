@@ -7,6 +7,7 @@ import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { smsProvider } from '../lib/sms';
 import { logger } from '../lib/logger';
+import { verifyTurnstileToken } from '../lib/turnstile';
 import { authenticate, requireAuth } from '../middleware/auth';
 import { enqueueSelfieAutoReview } from '../services/selfieAutoReview';
 
@@ -100,6 +101,18 @@ const phoneStartSchema = z.object({
   phoneNumber: z.string().min(6).max(32)
 });
 
+const readTurnstileToken = (req: Request): string | null => {
+  const headerToken = req.get('x-turnstile-token');
+  if (typeof headerToken === 'string' && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === 'string' && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
+};
+
 const isPhoneUniqueViolation = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') {
     return false;
@@ -113,6 +126,12 @@ const isPhoneUniqueViolation = (error: unknown): boolean => {
 
 router.post('/phone/start', authenticate, requireAuth, async (req, res) => {
   try {
+    const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+    if (!turnstile.success) {
+      res.status(400).json({ ok: false, error: 'turnstile_required' });
+      return;
+    }
+
     const { phoneNumber } = phoneStartSchema.parse(req.body);
     const normalized = normalizePhoneNumber(phoneNumber);
 

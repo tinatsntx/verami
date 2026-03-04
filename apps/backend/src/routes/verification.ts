@@ -17,6 +17,7 @@ import { prisma } from "../db/prisma";
 import { verificationProvider, type StoredStatus } from "../verify";
 import { buildVerificationLevel } from "../services/verificationLevel";
 import { isPhoneVerified } from "../services/phoneVerificationState";
+import { verifyTurnstileToken } from "../services/turnstile";
 import {
   startPhoneVerification,
   checkPhoneVerification,
@@ -30,6 +31,7 @@ router.use(optionalAuthMiddleware());
 
 const shouldDebug = (req: { get?: (header: string) => string | undefined }): boolean =>
   req.get?.("x-debug-phone") === "1";
+const TURNSTILE_ERROR_MESSAGE = "Complete the security check and try again.";
 
 const buildDebugPayload = (error: unknown) => {
   if (!error || typeof error !== "object") {
@@ -165,6 +167,14 @@ router.get("/status", asyncHandler(async (req, res) => {
 }));
 
 router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHandler(async (req, res) => {
+  const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+  if (!turnstile.success) {
+    throw new AppError(400, "VALIDATION_ERROR", TURNSTILE_ERROR_MESSAGE, {
+      reason: turnstile.reason === "missing_token" ? "turnstile_required" : "turnstile_failed",
+      fields: { turnstileToken: [TURNSTILE_ERROR_MESSAGE] },
+      retryable: turnstile.reason === "service_unavailable",
+    });
+  }
   try {
     const result = await startPhoneVerification(req.body as PhoneVerificationStartInput);
     res.json({ ok: true, result });
@@ -231,6 +241,18 @@ function normalizeStatus(input: unknown): StoredStatus | null {
     reference: typeof record.reference === "string" ? record.reference : null,
     redactedUrl: typeof record.redactedUrl === "string" ? record.redactedUrl : null,
   };
+}
+
+function readTurnstileToken(req: { get?: (header: string) => string | undefined; body?: unknown }): string | null {
+  const headerToken = req.get?.("x-turnstile-token");
+  if (typeof headerToken === "string" && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === "string" && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
 }
 
 function resolvePhoneErrorCode(error: unknown): string {

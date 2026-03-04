@@ -8,6 +8,7 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
+import { getTurnstileToken, isTurnstileConfigured } from "../../lib/turnstile";
 import { HttpError, IS_LEGACY_INTAKE } from "../../api/http";
 import {
   logRequestId,
@@ -414,7 +415,12 @@ export function AccountStep() {
     try {
       setSendingEmail(true);
       setHasRequestedEmail(true);
-      await startEmail(emailValue);
+      const turnstileToken = await getTurnstileToken("email_start");
+      if (isTurnstileConfigured() && !turnstileToken) {
+        showError("Please complete the security check and try again.");
+        return;
+      }
+      await startEmail(emailValue, turnstileToken);
       const cooldownMs = EMAIL_COOLDOWN_MS;
       setEmailCooldownExpiresAt(Date.now() + cooldownMs);
       setEmailCooldownRemainingMs(cooldownMs);
@@ -454,11 +460,17 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
+      const turnstileToken = await getTurnstileToken("phone_start");
+      if (isTurnstileConfigured() && !turnstileToken) {
+        showError("Please complete the security check and try again.");
+        return;
+      }
       await startPhoneVerification({
         phoneNumber: normalizedPhone,
         email: emailValue,
         country: phoneCountry,
         preferLegacy,
+        turnstileToken,
       });
       const cooldownMs = PHONE_COOLDOWN_MS;
       setPhoneCooldownExpiresAt(Date.now() + cooldownMs);

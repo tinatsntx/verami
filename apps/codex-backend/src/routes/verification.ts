@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { smsProvider } from '../lib/sms';
 import { logger } from '../lib/logger';
+import { verifyTurnstileToken } from '../lib/turnstile';
 import { env } from '../config/env';
 
 const router = Router();
@@ -169,6 +170,18 @@ const parseProxyErrorCode = (payload: unknown): string | null => {
   return typeof record.error === 'string' ? record.error : null;
 };
 
+const readTurnstileToken = (req: ExpressRequest): string | null => {
+  const headerToken = req.get('x-turnstile-token');
+  if (typeof headerToken === 'string' && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === 'string' && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
+};
+
 const shouldDebug = (req: ExpressRequest): boolean => req.get('x-debug-phone') === '1';
 
 const buildDebugPayload = (error: unknown, stage: string) => {
@@ -273,6 +286,12 @@ const updateUserPhone = async (userId: string, phone: string, verifiedAt: Date |
 router.post('/phone/start', async (req, res) => {
   let stage = 'parse';
   try {
+    const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+    if (!turnstile.success) {
+      res.status(400).json({ ok: false, error: 'turnstile_required' });
+      return;
+    }
+
     const parsed = phoneStartSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ ok: false, error: 'invalid_payload' });

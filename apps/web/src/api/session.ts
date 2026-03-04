@@ -84,13 +84,20 @@ export async function fetchSession(): Promise<SessionResponse | null> {
   }
 }
 
-export async function startEmailVerification(email: string): Promise<void> {
+export async function startEmailVerification(email: string, turnstileToken?: string | null): Promise<void> {
+  const init = turnstileToken
+    ? {
+        headers: {
+          "x-turnstile-token": turnstileToken,
+        },
+      }
+    : undefined;
   try {
-    await postJSON<void>("/auth/start-email", { email });
+    await postJSON<void>("/auth/start-email", { email }, init);
     return;
   } catch (error) {
     if (error instanceof HttpError && error.response.status === 404) {
-      await postJSON<void>("/api/auth/request-email", { email });
+      await postJSON<void>("/api/auth/request-email", { email }, init);
       return;
     }
     throw error;

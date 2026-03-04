@@ -46,7 +46,9 @@ const envSchema = z.object({
   PHONE_VERIFICATION_MOCK_CODE: z.string().optional(),
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
-  TWILIO_VERIFY_SERVICE_SID: z.string().optional()
+  TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional()
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

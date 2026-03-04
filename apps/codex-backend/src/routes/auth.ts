@@ -10,6 +10,7 @@ import { sendMagicLink } from '../lib/mailer';
 import { smsProvider } from '../lib/sms';
 import { env } from '../config/env';
 import { logger } from '../lib/logger';
+import { verifyTurnstileToken } from '../lib/turnstile';
 import {
   hashToken,
   compareToken,
@@ -34,6 +35,27 @@ const emailLimiter = createRateLimiter({
   },
   message: 'Too many verification emails requested. Try again later.'
 });
+
+const TURNSTILE_ERROR_MESSAGE = 'Complete the security check and try again.';
+
+const readTurnstileToken = (req: Request): string | null => {
+  const headerToken = req.get('x-turnstile-token');
+  if (typeof headerToken === 'string' && headerToken.trim().length > 0) {
+    return headerToken.trim();
+  }
+  const bodyToken = (req.body as { turnstileToken?: unknown } | undefined)?.turnstileToken;
+  if (typeof bodyToken === 'string' && bodyToken.trim().length > 0) {
+    return bodyToken.trim();
+  }
+  return null;
+};
+
+const enforceTurnstile = async (req: Request) => {
+  const result = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
+  if (!result.success) {
+    throw createError(400, TURNSTILE_ERROR_MESSAGE);
+  }
+};
 
 const isPhoneUniqueViolation = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') {
@@ -86,6 +108,7 @@ const startEmailSchema = z.object({
 
 router.post('/start-email', emailLimiter, async (req, res, next) => {
   try {
+    await enforceTurnstile(req);
     const { email } = startEmailSchema.parse(req.body);
     const normalizedEmail = email.toLowerCase().trim();
 
@@ -309,6 +332,7 @@ const phoneSchema = z.object({
 
 router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
   try {
+    await enforceTurnstile(req);
     const { phone } = phoneSchema.parse(req.body);
     const normalized = phone.replace(/\s+/g, '');
 
