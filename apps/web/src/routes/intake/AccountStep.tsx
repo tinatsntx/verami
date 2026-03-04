@@ -8,7 +8,7 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { ensureBackendToken, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
-import { getTurnstileToken, isTurnstileConfigured } from "../../lib/turnstile";
+import { getTurnstileToken } from "../../lib/turnstile";
 import { HttpError, IS_LEGACY_INTAKE } from "../../api/http";
 import {
   logRequestId,
@@ -127,6 +127,8 @@ export function AccountStep() {
   const [useDifferentEmail, setUseDifferentEmail] = useState(false);
   const [phoneVerifiedOverrideAt, setPhoneVerifiedOverrideAt] = useState<string | null>(null);
   const phoneStatusKeyRef = useRef<string | null>(null);
+  const phoneAutofillKeyRef = useRef<string | null>(null);
+  const phoneManuallyEditedRef = useRef(false);
 
   const currentIndex = intakeSteps.findIndex((step) => step.id === "account");
   const next = intakeSteps[currentIndex + 1];
@@ -224,16 +226,26 @@ export function AccountStep() {
   }, [authSession?.user?.email, emailValue, updateDraft]);
 
   useEffect(() => {
-    if (session?.user.phone) {
-      if (!phoneValue) {
-        updateDraft("account", { phone: session.user.phone });
-      }
-      const inferred = detectCountryFromPhone(session.user.phone);
+    const sessionPhone = session?.user.phone?.trim();
+    if (!sessionPhone) {
+      return;
+    }
+    const autofillKey = `${session?.user?.id ?? "unknown"}:${sessionPhone}`;
+    const canAutofillPhone =
+      !phoneManuallyEditedRef.current && !phoneValue && phoneAutofillKeyRef.current !== autofillKey;
+
+    if (canAutofillPhone) {
+      updateDraft("account", { phone: sessionPhone });
+      phoneAutofillKeyRef.current = autofillKey;
+    }
+
+    if (!phoneManuallyEditedRef.current) {
+      const inferred = detectCountryFromPhone(sessionPhone);
       if (inferred) {
         setPhoneCountry(inferred);
       }
     }
-  }, [session?.user.phone, phoneValue, updateDraft]);
+  }, [session?.user?.id, session?.user.phone, phoneValue, updateDraft]);
 
   useEffect(() => {
     if (emailVerified) {
@@ -302,7 +314,7 @@ export function AccountStep() {
           return;
         }
 
-        if (hasStatusPhone && !phoneValue) {
+        if (hasStatusPhone && !phoneValue && !phoneManuallyEditedRef.current) {
           updateDraft("account", { phone: statusPhone });
           const inferred = detectCountryFromPhone(statusPhone);
           if (inferred) {
@@ -394,6 +406,7 @@ export function AccountStep() {
 
   const handlePhoneChange = useCallback(
     (value: string) => {
+      phoneManuallyEditedRef.current = true;
       setPhoneSendError(null);
       const digits = value.replace(/\D+/g, "");
       if (!digits.length) {
@@ -430,10 +443,16 @@ export function AccountStep() {
     try {
       setSendingEmail(true);
       setHasRequestedEmail(true);
-      const turnstileToken = await getTurnstileToken("email_start");
-      if (isTurnstileConfigured() && !turnstileToken) {
-        showError("Please complete the security check and try again.");
-        return;
+      let turnstileToken: string | null = null;
+      try {
+        turnstileToken = await getTurnstileToken("email_start");
+      } catch (error) {
+        const turnstileMessage = readTurnstileClientError(error);
+        if (turnstileMessage) {
+          console.warn("Turnstile token unavailable for email_start; continuing without token", error);
+        } else {
+          throw error;
+        }
       }
       await startEmail(emailValue, turnstileToken);
       const cooldownMs = EMAIL_COOLDOWN_MS;
@@ -481,10 +500,16 @@ export function AccountStep() {
     }
     try {
       setSendingPhoneCode(true);
-      const turnstileToken = await getTurnstileToken("phone_start");
-      if (isTurnstileConfigured() && !turnstileToken) {
-        showError("Please complete the security check and try again.");
-        return;
+      let turnstileToken: string | null = null;
+      try {
+        turnstileToken = await getTurnstileToken("phone_start");
+      } catch (error) {
+        const turnstileMessage = readTurnstileClientError(error);
+        if (turnstileMessage) {
+          console.warn("Turnstile token unavailable for phone_start; continuing without token", error);
+        } else {
+          throw error;
+        }
       }
       await startPhoneVerification({
         phoneNumber: normalizedPhone,
