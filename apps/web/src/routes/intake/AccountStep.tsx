@@ -110,6 +110,7 @@ export function AccountStep() {
   const [phoneCooldownExpiresAt, setPhoneCooldownExpiresAt] = useState<number | null>(null);
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
+  const [phoneSendError, setPhoneSendError] = useState<string | null>(null);
   const [useDifferentEmail, setUseDifferentEmail] = useState(false);
   const [phoneVerifiedOverrideAt, setPhoneVerifiedOverrideAt] = useState<string | null>(null);
   const phoneStatusKeyRef = useRef<string | null>(null);
@@ -380,6 +381,7 @@ export function AccountStep() {
 
   const handlePhoneChange = useCallback(
     (value: string) => {
+      setPhoneSendError(null);
       const digits = value.replace(/\D+/g, "");
       if (!digits.length) {
         updateDraft("account", { phone: "" });
@@ -436,6 +438,7 @@ export function AccountStep() {
   }, [emailValue, showError, showInfo, startEmail]);
 
   const handleSendPhoneCode = useCallback(async () => {
+    setPhoneSendError(null);
     if (!draft.account.otpConsent) {
       showError("Please consent to receiving one-time passcodes before sending a code.");
       return;
@@ -477,18 +480,34 @@ export function AccountStep() {
       setPhoneCooldownRemainingMs(cooldownMs);
       showInfo("We texted you a 6-digit code.");
     } catch (error) {
-      const cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? PHONE_COOLDOWN_MS;
-      setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
-      setPhoneCooldownRemainingMs(cooldownMs);
+      let cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? null;
       if (error instanceof HttpError) {
+        const retryHeader = error.response.headers.get("Retry-After");
+        if (retryHeader) {
+          const retrySeconds = Number.parseInt(retryHeader, 10);
+          if (!Number.isNaN(retrySeconds) && retrySeconds > 0) {
+            cooldownMs = retrySeconds * 1000;
+          }
+        } else if (error.response.status === 429) {
+          cooldownMs = PHONE_COOLDOWN_MS;
+        }
         const envelope = await readErrorEnvelope(error);
         const fields = normalizeFieldErrors(envelope?.details?.fields as Record<string, unknown> | undefined);
         const requestId = resolveRequestId(error, envelope);
         logRequestId("intake-phone-start", requestId);
         const message = fields.phoneNumber ?? fields.phone ?? envelope?.message ?? "Could not send a code right now. Try again soon.";
+        setPhoneSendError(message);
         showError(message);
       } else {
+        setPhoneSendError("Could not send a code right now. Try again soon.");
         showError("Could not send a code right now. Try again soon.");
+      }
+      if (cooldownMs && cooldownMs > 0) {
+        setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
+        setPhoneCooldownRemainingMs(cooldownMs);
+      } else {
+        setPhoneCooldownExpiresAt(null);
+        setPhoneCooldownRemainingMs(0);
       }
     } finally {
       setSendingPhoneCode(false);
@@ -820,6 +839,11 @@ export function AccountStep() {
                   </span>
                 )}
               </div>
+              {phoneSendError && (
+                <p className="mt-2 text-xs font-semibold text-red-600" role="alert">
+                  {phoneSendError}
+                </p>
+              )}
               {phoneVerificationPending && (
                 <div className="mt-4 space-y-2">
                   <label htmlFor="phone-code" className="block text-xs font-medium text-slate-600">
