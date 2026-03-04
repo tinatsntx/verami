@@ -1,0 +1,45 @@
+# Verami Website v3 (Marketing, pilot-safe)
+
+This folder contains the polished v3 marketing package for `verami.app` and is intentionally isolated from pilot app flows.
+
+## Files
+
+- `index.html` – conversion-first homepage
+- `how-it-works.html`
+- `safety.html`
+- `faq.html`
+- `styles.css`
+- `app.js` – CTA routing to intake
+- `DECISION.md` – domain strategy
+
+## Pilot-safe guarantee
+
+All primary CTAs route to `https://intake.verami.app` only:
+- `/launch-gate`
+- `/waitlist`
+- `/login?callbackUrl=%2Fdashboard`
+
+No pilot backend or intake route logic is modified in this folder.
+
+## v3 differences vs v2
+
+1. **Visual direction:** lighter premium aesthetic (younger/modern feel) while preserving Verami brand accents.
+2. **Conversion hierarchy:** stronger hero message + clearer CTA priority and trust strip near top.
+3. **Positioning clarity:** sharper market comparison and objection-handling FAQ copy.
+4. **Flow polish:** cleaner spacing/typography rhythm and improved mobile readability.
+
+## QA checklist before go-live
+
+- [ ] Homepage loads and all nav links work
+- [ ] All CTA buttons resolve to `https://intake.verami.app/...`
+- [ ] Mobile checks at ~390px, tablet at ~760px, desktop at ~1024px+
+- [ ] Verify no mixed-content or missing asset errors
+- [ ] Confirm pilot app behavior unchanged after deploy
+
+## Rollout checklist (safe)
+
+1. Keep current production landing as backup.
+2. Deploy `site-v3` to staging/preview first.
+3. Run the QA checklist above.
+4. Promote `site-v3/index.html` to production root when approved.
+5. Monitor first 48h conversion + error signals.

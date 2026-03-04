@@ -1,413 +1,155 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Verami</title>
-  <link rel="icon" type="image/svg+xml" href="/verami_logo_mark.svg" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon_32.png" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/favicon_48.png" />
-  <link rel="shortcut icon" href="/favicon_32.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/verami_app_icon_1024.png" />
-  <meta name="theme-color" content="#4f46e5" />
-  <meta
-    name="description"
-    content="Serious dating, with a concierge. Public beta is live in Dallas–Fort Worth. Everywhere else: join the waitlist."
-  />
-  <script>
-    // Update this for production deployments (for example: https://intake.verami.app).
-    const APP_ORIGIN = "https://intake.verami.app";
-  </script>
-  <style>
-    :root {
-      --bg: #f3f4f6;
-      --surface: #ffffff;
-      --text: #1f2937;
-      --muted: #475569;
-      --accent: #4f46e5;
-      --accent-dark: #4338ca;
-      --accent-spark: #ff6b57;
-      --border: #e5e7eb;
-      --pill: #eef2ff;
-      --radius: 14px;
-      --max-width: 1040px;
-      --font-heading: "Poppins", "Inter", "Segoe UI", sans-serif;
-      --font-body: "Inter", "Segoe UI", sans-serif;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: var(--font-body);
-      color: var(--text);
-      background:
-        radial-gradient(circle at 8% 8%, rgba(79, 70, 229, 0.1), transparent 35%),
-        radial-gradient(circle at 92% 10%, rgba(255, 107, 87, 0.12), transparent 38%),
-        var(--bg);
-      line-height: 1.5;
-    }
-
-    a { color: inherit; text-decoration: none; }
-
-    .announcement {
-      text-align: center;
-      background: #312e81;
-      color: #eef2ff;
-      padding: 0.65rem 1rem;
-      font-size: 0.92rem;
-      letter-spacing: 0.01em;
-    }
-
-    .brand-header {
-      padding: 1rem 0 0;
-    }
-
-    .brand-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-    }
-
-    .brand-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.6rem;
-      text-decoration: none;
-    }
-
-    .brand-logo {
-      width: 44px;
-      height: 44px;
-      display: block;
-    }
-
-    .brand-wordmark {
-      width: 150px;
-      height: auto;
-      display: block;
-    }
-
-    .header-login {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 0.55rem 1rem;
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--text);
-      background: #fff;
-      transition: 0.2s ease;
-    }
-
-    .header-login:hover {
-      border-color: #c7d2fe;
-      background: #f8fafc;
-    }
-
-    .container {
-      max-width: var(--max-width);
-      margin: 0 auto;
-      padding: 0 1.25rem;
-    }
-
-    .hero {
-      padding: 3.5rem 0 2.75rem;
-    }
-
-    .hero-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 2rem;
-      box-shadow: 0 22px 55px rgba(35, 34, 31, 0.08);
-    }
-
-    h1 {
-      font-family: var(--font-heading);
-      font-size: clamp(2rem, 4.2vw, 3.2rem);
-      margin: 0 0 0.75rem;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-    }
-
-    .hero-subhead {
-      margin: 0 0 1.2rem;
-      max-width: 56rem;
-      color: var(--muted);
-      font-size: 1.05rem;
-    }
-
-    .hero-bullets {
-      margin: 0 0 1.35rem;
-      padding-left: 1.15rem;
-      color: var(--muted);
-      display: grid;
-      gap: 0.4rem;
-    }
-
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: center;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 999px;
-      padding: 0.8rem 1.25rem;
-      font-size: 0.95rem;
-      font-weight: 700;
-      transition: 0.2s ease;
-      border: 1px solid transparent;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .btn-primary:hover { background: var(--accent-dark); }
-
-    .btn-secondary {
-      border-color: var(--border);
-      background: #fff;
-      color: var(--text);
-    }
-
-    .btn-secondary:hover {
-      border-color: #d8c8ac;
-      background: #fffaf0;
-    }
-
-    .btn-tertiary {
-      border-color: #c7d2fe;
-      background: #eef2ff;
-      color: #3730a3;
-    }
-
-    .btn-tertiary:hover {
-      border-color: #a5b4fc;
-      background: #e0e7ff;
-    }
-
-    .microcopy {
-      margin: 0.85rem 0 0;
-      font-size: 0.86rem;
-      color: var(--muted);
-    }
-
-    section {
-      padding: 2.4rem 0;
-    }
-
-    .section-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 1.5rem;
-    }
-
-    h2 {
-      font-family: var(--font-heading);
-      margin: 0 0 0.75rem;
-      font-size: clamp(1.4rem, 2.8vw, 2rem);
-      letter-spacing: -0.01em;
-    }
-
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 0.85rem;
-      margin-top: 1rem;
-    }
-
-    .step {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: #fff;
-      padding: 1rem;
-    }
-
-    .step-title {
-      margin: 0 0 0.25rem;
-      font-size: 1rem;
-    }
-
-    .step-body {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    .why-body {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    .faq-list {
-      display: grid;
-      gap: 0.95rem;
-      margin-top: 1rem;
-    }
-
-    .faq-item {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: #fff;
-      padding: 1rem;
-    }
-
-    .faq-q {
-      margin: 0 0 0.2rem;
-      font-weight: 700;
-    }
-
-    .faq-a {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    footer {
-      padding: 2rem 0 2.5rem;
-      color: var(--muted);
-      font-size: 0.84rem;
-      text-align: center;
-    }
-
-    @media (max-width: 640px) {
-      .brand-inner {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-    }
-  </style>
+  <title>Verami | Serious dating, with a concierge</title>
+  <meta name="description" content="Verami is serious dating, with a concierge. Public beta live in Dallas–Fort Worth. Waitlist open nationwide." />
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon_32.png" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="announcement">Public Beta: Live in Dallas–Fort Worth. Waitlist open nationwide.</div>
-  <header class="brand-header">
-    <div class="container brand-inner">
-      <a class="brand-link" href="/" aria-label="Verami home">
-        <img
-          class="brand-logo"
-          src="/verami_mark_primary_500.png"
-          width="44"
-          height="44"
-          alt="Verami"
-        />
-        <img
-          class="brand-wordmark"
-          src="/verami_logo_horizontal.svg"
-          width="150"
-          height="36"
-          alt="Verami"
-          onerror="this.onerror=null;this.style.display='none';"
-        />
+  <div class="announce">Public Beta: Live in Dallas–Fort Worth · Waitlist open nationwide</div>
+
+  <nav class="nav">
+    <div class="shell nav-inner">
+      <a class="brand" href="./index.html" aria-label="Verami home">
+        <img class="mark" src="../verami_mark_primary_500.png" alt="Verami" />
+        <img class="word" src="../verami_logo_horizontal.svg" alt="Verami" />
       </a>
-      <a class="header-login" id="cta-login-header" href="#">Log in (existing account)</a>
+      <div class="nav-links">
+        <a href="./how-it-works.html">How it works</a>
+        <a href="./safety.html">Safety</a>
+        <a href="./faq.html">FAQ</a>
+      </div>
+      <a class="nav-cta" data-cta="login" href="#">Log in</a>
     </div>
-  </header>
+  </nav>
 
   <main>
     <section class="hero">
-      <div class="container">
-        <div class="hero-panel">
-          <h1>Serious dating, with a concierge.</h1>
-          <p class="hero-subhead">Verami is in public beta in Dallas–Fort Worth. If you’re outside DFW, join the waitlist and we’ll email you when we open your area.</p>
-          <ul class="hero-bullets">
-            <li>Guided intake that cuts through low-signal dating</li>
-            <li>Safety-first: phone + selfie verification</li>
-            <li>Concierge-style support to help you move from match → date</li>
+      <div class="shell hero-grid">
+        <div class="card">
+          <h1>Intentional dating, finally built for adults.</h1>
+          <p class="lead">Verami is serious dating, with a concierge. We help the right people meet faster, with less emotional noise and better real-world momentum.</p>
+          <ul class="bullets">
+            <li>Guided intake for values + compatibility signal</li>
+            <li>Phone + selfie verification to reduce fake profiles</li>
+            <li>Concierge support from intro to first date</li>
           </ul>
-          <div class="cta-row">
-            <a class="btn btn-primary" id="cta-launch-gate" href="#">Start sign-up (new account)</a>
-            <a class="btn btn-secondary" id="cta-waitlist" href="#">Join the waitlist</a>
-            <a class="btn btn-tertiary" id="cta-login-hero" href="#">I already have an account</a>
+          <div class="ctas">
+            <a class="btn primary" data-cta="launch" href="#">Start sign-up</a>
+            <a class="btn coral" data-cta="waitlist" href="#">Join waitlist</a>
+            <a class="btn ghost" data-cta="login" href="#">I already have an account</a>
           </div>
-          <p class="microcopy">New here? Start sign-up. Returning members should use log in.</p>
+          <div class="kpis">
+            <div class="kpi"><strong>DFW live now</strong><span>City-by-city quality rollout</span></div>
+            <div class="kpi"><strong>Safety-first</strong><span>Verification at onboarding</span></div>
+            <div class="kpi"><strong>Nationwide waitlist</strong><span>Early access by city</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="mock">
+            <div class="mock-head"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+            <div class="mock-body">
+              <span class="pill">Higher-signal introductions</span>
+              <h2 style="margin:0">Built for quality, not endless swiping</h2>
+              <p class="top" style="margin:0">Mainstream apps optimize for engagement loops. Verami optimizes for compatible dates and follow-through.</p>
+              <div class="quote">“I got fewer intros, but they were actually aligned. That’s exactly what I wanted.” — Early beta tester</div>
+              <div class="quote">“The concierge nudges moved us from chat to real plans way faster.” — Early beta tester</div>
+            </div>
+          </div>
+          <div class="ribbon"><strong>Who Verami is for:</strong> people done with low-effort swiping and ready for intentional connection.</div>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works">
-      <div class="container">
-        <div class="section-card">
-          <h2>How Verami works</h2>
-          <div class="steps">
-            <article class="step">
-              <h3 class="step-title">Tell us what you’re looking for</h3>
-              <p class="step-body">Guided intake helps us learn what actually matters to you.</p>
-            </article>
-            <article class="step">
-              <h3 class="step-title">Complete a quick safety check</h3>
-              <p class="step-body">Verify your phone and upload a selfie to help keep the community real.</p>
-            </article>
-            <article class="step">
-              <h3 class="step-title">Get matches you can act on</h3>
-              <p class="step-body">See curated matches and start conversations with intention.</p>
-            </article>
-          </div>
+    <section class="section">
+      <div class="shell">
+        <div class="trust-strip">
+          <div class="trust-item"><strong>Trust baseline</strong><br/>Phone + selfie verification</div>
+          <div class="trust-item"><strong>Intent filter</strong><br/>Guided intake before matching</div>
+          <div class="trust-item"><strong>Concierge support</strong><br/>From intro to date planning</div>
+          <div class="trust-item"><strong>Measured rollout</strong><br/>City-by-city quality control</div>
         </div>
       </div>
     </section>
 
-    <section id="why-dfw">
-      <div class="container">
-        <div class="section-card">
-          <h2>Why Dallas–Fort Worth first?</h2>
-          <p class="why-body">Verami is a city-by-city rollout. Starting local helps us keep match quality high, respond quickly to feedback, and build a safer community. If you’re outside DFW, join the waitlist—we’ll reach out when your area opens.</p>
+    <section class="section">
+      <div class="shell">
+        <h2>How Verami works</h2>
+        <p class="top">A higher-signal system inspired by what works in modern dating products — but built around intentional outcomes.</p>
+        <div class="grid-3">
+          <article class="step">
+            <h3>1) Guided intake</h3>
+            <p>We capture relationship goals, values, and communication style so compatibility starts earlier.</p>
+          </article>
+          <article class="step">
+            <h3>2) Safety baseline</h3>
+            <p>Phone + selfie verification helps improve trust and reduce fake-account friction.</p>
+          </article>
+          <article class="step">
+            <h3>3) Curated introductions</h3>
+            <p>You get fewer, better-aligned intros instead of high-volume swipe noise.</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <section id="faq">
-      <div class="container">
-        <div class="section-card">
-          <h2>FAQ</h2>
-          <div class="faq-list">
-            <article class="faq-item">
-              <p class="faq-q">Q: Is this invite-only?</p>
-              <p class="faq-a">A: No. Verami is public—but we’re activating cities in phases. Dallas–Fort Worth is live now, and everyone else can join the waitlist.</p>
-            </article>
-            <article class="faq-item">
-              <p class="faq-q">Q: I’m not in DFW. Can I still sign up?</p>
-              <p class="faq-a">A: Yes. Join the waitlist and we’ll email you as soon as we open your city.</p>
-            </article>
-            <article class="faq-item">
-              <p class="faq-q">Q: When will you open more cities?</p>
-              <p class="faq-a">A: As soon as we can maintain great match quality and a safe experience. Waitlist members hear first.</p>
-            </article>
-            <article class="faq-item">
-              <p class="faq-q">Q: Why verification?</p>
-              <p class="faq-a">A: Verification helps reduce fake accounts and improves trust. We use phone + selfie verification as part of our safety approach.</p>
-            </article>
-            <article class="faq-item">
-              <p class="faq-q">Q: Is Verami free?</p>
-              <p class="faq-a">A: During the beta, we’re focused on building the best experience. You’ll always know what’s free and what’s optional before you’re asked to pay.</p>
-            </article>
-          </div>
+    <section class="section">
+      <div class="shell card">
+        <h2>Where Verami fits in the market</h2>
+        <p class="top">Bumble, Hinge, and Match set user expectations for onboarding and brand polish. Verami’s edge is trust + intent + concierge execution.</p>
+        <table class="compare">
+          <thead><tr><th>Dimension</th><th>Mainstream apps</th><th>Verami</th></tr></thead>
+          <tbody>
+            <tr><td>Primary optimization</td><td>Engagement and volume</td><td>Date quality and follow-through</td></tr>
+            <tr><td>Onboarding signal depth</td><td>Light to medium</td><td>Guided intake with values-level context</td></tr>
+            <tr><td>Trust posture</td><td>Varies by platform</td><td>Verification-first baseline</td></tr>
+            <tr><td>Post-match support</td><td>Mostly self-serve</td><td>Concierge-style progression support</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section faq">
+      <div class="shell">
+        <h2>Questions people ask before joining</h2>
+        <details>
+          <summary>Is Verami invite-only?</summary>
+          <p>No. Verami is public beta in Dallas–Fort Worth. Outside DFW, you can join the waitlist today.</p>
+        </details>
+        <details>
+          <summary>Why city-by-city rollout?</summary>
+          <p>To protect quality and safety while we scale. We expand when support and match quality stay strong.</p>
+        </details>
+        <details>
+          <summary>Will I get spammed with low-quality matches?</summary>
+          <p>No. Verami prioritizes fit and intent over volume. Fewer intros, better alignment.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="shell card">
+        <h2>Ready to try Verami?</h2>
+        <p class="top">Start in DFW now, or lock your spot on the nationwide waitlist.</p>
+        <div class="ctas">
+          <a class="btn primary" data-cta="launch" href="#">Start sign-up</a>
+          <a class="btn coral" data-cta="waitlist" href="#">Join waitlist</a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer>
-    <div class="container">
-      By joining the waitlist, you agree to receive emails about Verami’s launch in your area. Unsubscribe anytime.
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <div>© <span id="year"></span> Verami</div>
+      <div class="badge-ok">● Serious dating, with a concierge.</div>
     </div>
   </footer>
 
-  <script>
-    document.getElementById("cta-launch-gate").setAttribute("href", APP_ORIGIN + "/launch-gate");
-    document.getElementById("cta-waitlist").setAttribute("href", APP_ORIGIN + "/waitlist");
-    document.getElementById("cta-login-header").setAttribute("href", APP_ORIGIN + "/login?callbackUrl=%2Fdashboard");
-    document.getElementById("cta-login-hero").setAttribute("href", APP_ORIGIN + "/login?callbackUrl=%2Fdashboard");
-  </script>
+  <script src="./app.js"></script>
 </body>
 </html>
