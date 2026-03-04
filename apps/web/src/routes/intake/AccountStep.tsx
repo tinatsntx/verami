@@ -65,6 +65,19 @@ function formatSeconds(seconds: number) {
   return remainingSeconds ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
 }
 
+function readTurnstileClientError(error: unknown): string | null {
+  if (error instanceof HttpError) {
+    return null;
+  }
+  const rawMessage =
+    typeof error === "string" ? error : error instanceof Error ? error.message : "";
+  const normalized = rawMessage.trim().toLowerCase();
+  if (!normalized.startsWith("turnstile")) {
+    return null;
+  }
+  return "Security check failed. Please disable blockers/VPN and try again.";
+}
+
 export function AccountStep() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -428,6 +441,11 @@ export function AccountStep() {
       setEmailCooldownRemainingMs(cooldownMs);
       showInfo("We sent a magic link to your email. Open it to continue.");
     } catch (error) {
+      const turnstileMessage = readTurnstileClientError(error);
+      if (turnstileMessage) {
+        showError(turnstileMessage);
+        return;
+      }
       const cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? EMAIL_COOLDOWN_MS;
       setEmailCooldownExpiresAt(Date.now() + cooldownMs);
       setEmailCooldownRemainingMs(cooldownMs);
@@ -480,6 +498,12 @@ export function AccountStep() {
       setPhoneCooldownRemainingMs(cooldownMs);
       showInfo("We texted you a 6-digit code.");
     } catch (error) {
+      const turnstileMessage = readTurnstileClientError(error);
+      if (turnstileMessage) {
+        setPhoneSendError(turnstileMessage);
+        showError(turnstileMessage);
+        return;
+      }
       let cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? null;
       if (error instanceof HttpError) {
         const retryHeader = error.response.headers.get("Retry-After");
