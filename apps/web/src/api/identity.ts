@@ -103,16 +103,13 @@ export async function startPhoneVerification(params: StartPhoneParams) {
         },
       }
     : undefined;
+  const legacyPayload = {
+    email: params.email,
+    phone: params.phoneNumber,
+    country: params.country,
+  };
   if (params.preferLegacy) {
-    return postJSON<{ ok: boolean; error?: string }>(
-      "/v1/verification/phone/start",
-      {
-        email: params.email,
-        phone: params.phoneNumber,
-        country: params.country,
-      },
-      init,
-    );
+    return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
   }
   try {
     return await postJSON<{ ok: boolean; error?: string }>(
@@ -123,32 +120,28 @@ export async function startPhoneVerification(params: StartPhoneParams) {
       init,
     );
   } catch (error) {
-    if (error instanceof HttpError && error.response.status === 401) {
-      return postJSON<{ ok: boolean; error?: string }>(
-        "/v1/verification/phone/start",
-        {
-          email: params.email,
-          phone: params.phoneNumber,
-          country: params.country,
-        },
-        init,
-      );
+    const shouldFallbackToLegacy =
+      !(error instanceof HttpError) ||
+      error.response.status === 401 ||
+      error.response.status === 404 ||
+      error.response.status === 405 ||
+      error.response.status >= 500;
+    if (shouldFallbackToLegacy) {
+      return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
     }
     throw error;
   }
 }
 
 export async function checkPhoneVerification(params: CheckPhoneParams) {
+  const legacyPayload = {
+    email: params.email,
+    phone: params.phoneNumber,
+    code: params.code,
+    country: params.country,
+  };
   if (params.preferLegacy) {
-    return postJSON<{ ok: boolean; result?: { status?: string } }>(
-      "/v1/verification/phone/check",
-      {
-        email: params.email,
-        phone: params.phoneNumber,
-        code: params.code,
-        country: params.country,
-      },
-    );
+    return postJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
   }
   try {
     return await postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", {
@@ -156,16 +149,14 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
       code: params.code,
     });
   } catch (error) {
-    if (error instanceof HttpError && error.response.status === 401) {
-      return postJSON<{ ok: boolean; result?: { status?: string } }>(
-        "/v1/verification/phone/check",
-        {
-          email: params.email,
-          phone: params.phoneNumber,
-          code: params.code,
-          country: params.country,
-        },
-      );
+    const shouldFallbackToLegacy =
+      !(error instanceof HttpError) ||
+      error.response.status === 401 ||
+      error.response.status === 404 ||
+      error.response.status === 405 ||
+      error.response.status >= 500;
+    if (shouldFallbackToLegacy) {
+      return postJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
     }
     throw error;
   }
