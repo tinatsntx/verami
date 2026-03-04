@@ -1,0 +1,17 @@
+{
+  "name": "verami-brain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Thread -> Task -> Repo Gap -> GitHub Issue pipeline for Verami",
+  "scripts": {
+    "thread-sync": "node scripts/run_brain.js",
+    "extract": "node scripts/extract_tasks.js",
+    "audit": "node scripts/repo_audit.js",
+    "issues": "node scripts/create_issues.js",
+    "roadmap": "node scripts/roadmap.js",
+    "idea-radar": "node scripts/idea_radar.js",
+    "growth-radar": "node scripts/growth_radar.js",
+    "cto-memo": "node scripts/cto_weekly_memo.js"
+  }
+}
