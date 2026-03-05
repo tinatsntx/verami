@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { readErrorEnvelope, resolveRequestId, logRequestId } from "../../api/errorEnvelope";
+import { HttpError } from "../../api/http";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { useSession } from "../../hooks/useSession";
@@ -323,6 +325,24 @@ export function MediaStep() {
       await startCamera();
     } catch (error) {
       console.error("facecheck attempt failed", error);
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        const requestId = resolveRequestId(error, envelope);
+        logRequestId("facecheck-attempt", requestId);
+        const reason = envelope?.details?.reason;
+        if (reason === "facecheck_ip_rate_limit") {
+          setFaceCheckError("This network has hit the live selfie retry limit. Please wait a bit and try again.");
+          return;
+        }
+        if (reason === "facecheck_attempt_limit") {
+          setFaceCheckError("You’ve used the current live selfie retry allowance. Please try again later.");
+          return;
+        }
+        if (typeof envelope?.message === "string" && envelope.message.trim().length > 0) {
+          setFaceCheckError(envelope.message.trim());
+          return;
+        }
+      }
       setFaceCheckError("We couldn’t start a live selfie check right now. Try again.");
     }
   }, [startCamera]);

@@ -369,11 +369,11 @@ type FaceCheckAttemptIpLimiterState = {
 const faceCheckAttemptIpLimiter = new Map<string, FaceCheckAttemptIpLimiterState>();
 
 function parseFaceCheckAttemptIpLimit(): { max: number; windowMs: number } {
-  const max = Number.parseInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_IP_PER_DAY ?? "10", 10);
-  const windowHours = Number.parseInt(process.env.FACE_CHECK_IP_WINDOW_HOURS ?? "24", 10);
+  const max = Number.parseInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_IP_PER_DAY ?? "24", 10);
+  const windowHours = Number.parseInt(process.env.FACE_CHECK_IP_WINDOW_HOURS ?? "6", 10);
   return {
-    max: Number.isFinite(max) && max > 0 ? max : 10,
-    windowMs: (Number.isFinite(windowHours) && windowHours > 0 ? windowHours : 24) * 60 * 60 * 1000,
+    max: Number.isFinite(max) && max > 0 ? max : 24,
+    windowMs: (Number.isFinite(windowHours) && windowHours > 0 ? windowHours : 6) * 60 * 60 * 1000,
   };
 }
 

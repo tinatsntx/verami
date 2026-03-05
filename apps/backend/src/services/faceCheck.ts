@@ -278,7 +278,7 @@ function parseMinYawDegrees(): number {
 }
 
 function parseMaxAttemptsPerDay(): number {
-  return clamp(parsePositiveInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_DAY, 4), 1, 20);
+  return clamp(parsePositiveInt(process.env.FACE_CHECK_MAX_ATTEMPTS_PER_DAY, 12), 1, 20);
 }
 
 function parseAttemptTtlMs(): number {

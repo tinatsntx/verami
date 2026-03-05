@@ -22,12 +22,12 @@ This feature set adds two optional trust/matching signals without paid biometric
 - `FACE_CHECK_MIN_YAW_DEG` (default `8`)
 - `FACE_CHECK_MATCH_THRESHOLD` (default `0.86`)
 - `FACE_CHECK_DUPLICATE_THRESHOLD` (default `0.95`)
-- `FACE_CHECK_MAX_ATTEMPTS_PER_DAY` (default `4`)
+- `FACE_CHECK_MAX_ATTEMPTS_PER_DAY` (default `12`)
 - `FACE_CHECK_ENABLE_DUPLICATE_SCAN=1|0` (default `1`)
 - `FACE_CHECK_STORE_RAW_IMAGES=1|0` (default `0`)
 - `FACE_CHECK_CONCURRENCY` (default `2`)
-- `FACE_CHECK_MAX_ATTEMPTS_PER_IP_PER_DAY` (default `10`)
-- `FACE_CHECK_IP_WINDOW_HOURS` (default `24`)
+- `FACE_CHECK_MAX_ATTEMPTS_PER_IP_PER_DAY` (default `24`)
+- `FACE_CHECK_IP_WINDOW_HOURS` (default `6`)
 - `ALLOW_FILE_PICKER_DEV=1|0` (default `0`; dev/test only)
 
 ### Chemistry
