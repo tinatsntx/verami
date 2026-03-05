@@ -114,7 +114,7 @@ export async function getTurnstileToken(action: string): Promise<string | null> 
       }
     };
 
-    turnstile.ready(() => {
+    const startRender = () => {
       widgetId = turnstile.render(container, {
         sitekey: TURNSTILE_SITE_KEY,
         action,
@@ -136,7 +136,21 @@ export async function getTurnstileToken(action: string): Promise<string | null> 
       timeoutId = window.setTimeout(() => {
         finish({ error: new Error("turnstile_timeout") });
       }, TURNSTILE_TOKEN_TIMEOUT_MS);
-    });
+    };
+
+    // Some browser/script setups reject turnstile.ready() when api.js is loaded with async/defer.
+    // We already await script onload, so render can start immediately in those cases.
+    if (typeof turnstile.ready === "function") {
+      try {
+        turnstile.ready(startRender);
+        return;
+      } catch {
+        startRender();
+        return;
+      }
+    }
+
+    startRender();
   });
 }
 
