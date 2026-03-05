@@ -130,6 +130,28 @@ const shouldAttachCsrf = (method?: string): boolean => {
   return UNSAFE_METHODS.has(normalized);
 };
 
+const PUBLIC_NO_AUTH_PREFIXES = ["/v1/verification/phone/"];
+
+const shouldAttachAuth = (path: string): boolean => {
+  for (const prefix of PUBLIC_NO_AUTH_PREFIXES) {
+    if (path.startsWith(prefix)) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const toPathname = (path: string): string => {
+  if (!/^https?:/i.test(path)) {
+    return path;
+  }
+  try {
+    return new URL(path).pathname;
+  } catch {
+    return path;
+  }
+};
+
 const fetchCsrfToken = async (base: string): Promise<string | null> => {
   try {
     const response = await fetch(`${base}/v1/csrf-token`, {
@@ -195,6 +217,7 @@ async function request<T>(path: string, init: RequestInit = {}, baseOverride?: s
   const hasBody = init.body !== undefined && init.body !== null;
   const method = (init.method ?? (hasBody ? "POST" : "GET")).toString().toUpperCase();
   const target = resolveRequestTarget(path, baseOverride);
+  const requestPath = toPathname(path);
 
   const execute = async (forceRefresh: boolean): Promise<Response> => {
     const headers: Record<string, string> = {
@@ -211,7 +234,7 @@ async function request<T>(path: string, init: RequestInit = {}, baseOverride?: s
       headers["Content-Type"] = "application/json";
     }
 
-    if (!headers.Authorization && target.base !== null) {
+    if (!headers.Authorization && target.base !== null && shouldAttachAuth(requestPath)) {
       const token = readBackendToken();
       if (token) {
         headers.Authorization = `Bearer ${token}`;
