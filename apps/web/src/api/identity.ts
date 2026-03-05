@@ -1,4 +1,4 @@
-import { HttpError, getJSON, getLegacyJSON, getPrimaryJSON, postFormData, postJSON } from "./http";
+import { HttpError, getJSON, getLegacyJSON, getPrimaryJSON, postFormData, postJSON, postLegacyJSON } from "./http";
 
 export type IdentityStatusResponse = {
   phoneVerified: boolean;
@@ -109,7 +109,7 @@ export async function startPhoneVerification(params: StartPhoneParams) {
     country: params.country,
   };
   if (params.preferLegacy) {
-    return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
+    return postLegacyJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
   }
   try {
     return await postJSON<{ ok: boolean; error?: string }>(
@@ -121,10 +121,13 @@ export async function startPhoneVerification(params: StartPhoneParams) {
     );
   } catch (error) {
     const shouldFallbackToLegacy =
-      error instanceof HttpError &&
-      (error.response.status === 404 || error.response.status === 405);
+      !(error instanceof HttpError) ||
+      error.response.status === 401 ||
+      error.response.status === 404 ||
+      error.response.status === 405 ||
+      error.response.status >= 500;
     if (shouldFallbackToLegacy) {
-      return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
+      return postLegacyJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
     }
     throw error;
   }
@@ -138,7 +141,7 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
     country: params.country,
   };
   if (params.preferLegacy) {
-    return postJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
+    return postLegacyJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
   }
   try {
     return await postJSON<{ ok: boolean; phoneVerified: boolean }>("/api/identity/phone/check", {
@@ -147,10 +150,13 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
     });
   } catch (error) {
     const shouldFallbackToLegacy =
-      error instanceof HttpError &&
-      (error.response.status === 404 || error.response.status === 405);
+      !(error instanceof HttpError) ||
+      error.response.status === 401 ||
+      error.response.status === 404 ||
+      error.response.status === 405 ||
+      error.response.status >= 500;
     if (shouldFallbackToLegacy) {
-      return postJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
+      return postLegacyJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
     }
     throw error;
   }
