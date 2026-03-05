@@ -122,8 +122,12 @@ export function createApp(): Express {
       "/v1/launch/geo-check",
       "/v1/launch/waitlist",
       "/v1/invites/validate",
+      "/v1/verification/phone/start",
+      "/v1/verification/phone/check",
       "/api/identity/selfie/upload",
       "/api/identity/id-age-check/upload",
+      "/api/identity/phone/start",
+      "/api/identity/phone/check",
       "/api/identity/chemistry/session",
       "/v1/idv/analyze",
     ]);

@@ -74,11 +74,20 @@ export function buildErrorEnvelope(req: Request, code: string, message: string, 
 
 export function errorHandler(logger: { error: (meta: any, msg?: string) => void }) {
   return (err: any, req: Request, res: Response, _next: NextFunction) => {
-    const status = err instanceof AppError ? err.statusCode : 500;
-    const code = err instanceof AppError ? err.code : "INTERNAL_ERROR";
-    const message = err instanceof AppError ? err.message : "Internal server error";
+    const isCsrfError = err?.code === "EBADCSRFTOKEN";
+    const status = err instanceof AppError ? err.statusCode : isCsrfError ? 403 : 500;
+    const code = err instanceof AppError ? err.code : isCsrfError ? "FORBIDDEN" : "INTERNAL_ERROR";
+    const message = err instanceof AppError
+      ? err.message
+      : isCsrfError
+        ? "Invalid security token"
+        : "Internal server error";
     const requestId = resolveRequestId(req);
-    const details = err instanceof AppError ? err.details : undefined;
+    const details = err instanceof AppError
+      ? err.details
+      : isCsrfError
+        ? { reason: "csrf_invalid" }
+        : undefined;
 
     logger.error(
       {
