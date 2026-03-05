@@ -338,6 +338,30 @@ export function isFaceCheckRequiredFor(scope: "matching" | "messaging", mode: Fa
   return mode === "required_for_messaging";
 }
 
+async function userHasFaceCheckReferenceImages(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      selfieUrl: true,
+      profile: {
+        select: {
+          photos: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    return false;
+  }
+
+  if (typeof user.selfieUrl === "string" && user.selfieUrl.trim().length > 0) {
+    return true;
+  }
+
+  return asStringArray(user.profile?.photos).length > 0;
+}
+
 export async function getFaceCheckState(userId: string): Promise<FaceCheckState> {
   const mode = getFaceCheckMode();
   if (mode === "off") {
@@ -427,13 +451,15 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
   stepNonces: Record<string, string>;
   expiresAt: string;
 }> {
-  const maxAttemptsPerDay = parseMaxAttemptsPerDay();
-  const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const attemptCount = await prisma.faceCheckAttempt.count({
-    where: { userId, createdAt: { gte: dayStart } },
-  });
-  if (attemptCount >= maxAttemptsPerDay) {
-    throw new Error("facecheck_attempt_limit");
+  if (await userHasFaceCheckReferenceImages(userId)) {
+    const maxAttemptsPerDay = parseMaxAttemptsPerDay();
+    const dayStart = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const attemptCount = await prisma.faceCheckAttempt.count({
+      where: { userId, createdAt: { gte: dayStart } },
+    });
+    if (attemptCount >= maxAttemptsPerDay) {
+      throw new Error("facecheck_attempt_limit");
+    }
   }
   const challengeSteps = buildLiveCaptureSteps();
   const stepNonces = buildStepNonces(challengeSteps);

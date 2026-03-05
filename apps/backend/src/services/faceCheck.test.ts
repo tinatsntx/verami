@@ -27,9 +27,12 @@ function buildDetection(noseX: number) {
 }
 
 describe("faceCheck processing", () => {
+  const faceCheckCountMock = vi.spyOn(prisma.faceCheckAttempt, "count");
+  const faceCheckCreateMock = vi.spyOn(prisma.faceCheckAttempt, "create");
   const faceCheckFindUniqueMock = vi.spyOn(prisma.faceCheckAttempt, "findUnique");
   const userFindManyMock = vi.spyOn(prisma.user, "findMany");
   const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+  const userUpdateMock = vi.spyOn(prisma.user, "update");
   const transactionMock = vi.spyOn(prisma, "$transaction");
   const downloadTrustMediaMock = vi.spyOn(trustMediaStorage, "downloadTrustMedia");
   const verifySelfieMock = vi.spyOn(selfieVerification, "verifySelfie");
@@ -46,9 +49,12 @@ describe("faceCheck processing", () => {
     process.env.FACE_CHECK_ENABLE_DUPLICATE_SCAN = "false";
     process.env.FACE_CHECK_STORE_RAW_IMAGES = "true";
 
+    faceCheckCountMock.mockReset();
+    faceCheckCreateMock.mockReset();
     faceCheckFindUniqueMock.mockReset();
     userFindManyMock.mockReset();
     userFindUniqueMock.mockReset();
+    userUpdateMock.mockReset();
     transactionMock.mockReset();
     downloadTrustMediaMock.mockReset();
     verifySelfieMock.mockReset();
@@ -60,6 +66,32 @@ describe("faceCheck processing", () => {
     userFindManyMock.mockResolvedValue([]);
     maybeHandleAcceptedUserMock.mockResolvedValue(undefined as never);
     emitUserVerificationUpdatedMock.mockResolvedValue(undefined as never);
+  });
+
+  it("does not enforce the daily retry cap for first-time users without reference photos", async () => {
+    faceCheckCountMock.mockResolvedValue(999 as never);
+    faceCheckCreateMock.mockResolvedValue({
+      id: attemptId,
+    } as never);
+    userFindUniqueMock.mockResolvedValueOnce({
+      selfieUrl: null,
+      profile: { photos: [] },
+    } as never);
+    userUpdateMock.mockResolvedValue(undefined as never);
+
+    const result = await faceCheck.createFaceCheckAttempt(userId);
+
+    expect(result.attemptId).toBe(attemptId);
+    expect(result.challengeSteps).toHaveLength(3);
+    expect(faceCheckCountMock).not.toHaveBeenCalled();
+    expect(userUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: userId },
+        data: expect.objectContaining({
+          faceCheckStatus: "pending",
+        }),
+      }),
+    );
   });
 
   it("passes a first-time face check without requiring a prior profile photo baseline", async () => {
