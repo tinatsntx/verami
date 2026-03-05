@@ -5,7 +5,9 @@ const TURNSTILE_TOKEN_TIMEOUT_MS = 12_000;
 type TurnstileOptions = {
   sitekey: string;
   action?: string;
-  size?: "invisible" | "normal" | "compact";
+  size?: "normal" | "compact" | "flexible";
+  appearance?: "always" | "execute" | "interaction-only";
+  execution?: "render" | "execute";
   callback?: (token: string) => void;
   "error-callback"?: () => void;
   "expired-callback"?: () => void;
@@ -118,7 +120,9 @@ export async function getTurnstileToken(action: string): Promise<string | null> 
       widgetId = turnstile.render(container, {
         sitekey: TURNSTILE_SITE_KEY,
         action,
-        size: "invisible",
+        size: "normal",
+        appearance: "execute",
+        execution: "execute",
         callback: (token) => finish({ token }),
         "error-callback": () => finish({ error: new Error("turnstile_failed") }),
         "expired-callback": () => finish({ error: new Error("turnstile_expired") }),
