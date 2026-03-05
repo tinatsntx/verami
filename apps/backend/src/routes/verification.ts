@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createHash } from "node:crypto";
 
 import { AppError, asyncHandler } from "../middleware/errors";
 import { optionalAuthMiddleware } from "../middleware/auth";
@@ -24,6 +25,11 @@ import {
   getPhoneVerificationStatus,
   resolveProvider as resolvePhoneProvider,
 } from "../services/phoneVerificationService";
+import {
+  consumePhoneStartRateLimit,
+  consumePhoneCheckRateLimit,
+  type PhoneRateLimitDimension,
+} from "../services/phoneVerificationGuard";
 
 export const router = Router();
 
@@ -167,6 +173,32 @@ router.get("/status", asyncHandler(async (req, res) => {
 }));
 
 router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHandler(async (req, res) => {
+  const payload = req.body as PhoneVerificationStartInput;
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const deviceId = readDeviceId(req);
+  const rateLimit = consumePhoneStartRateLimit({
+    ip: req.ip ?? "unknown",
+    device: deviceId,
+    email: normalizedEmail,
+    phone: payload.phone,
+  });
+  if (rateLimit.violation) {
+    logSignupVelocityEvent("phone_start_blocked", {
+      ip: req.ip ?? "unknown",
+      deviceId,
+      email: normalizedEmail,
+      phone: payload.phone,
+      dimension: rateLimit.violation.dimension,
+      count: rateLimit.violation.count,
+      limit: rateLimit.violation.limit,
+    });
+    throw new AppError(429, "TOO_MANY_REQUESTS", "Too many verification attempts. Please try again soon.", {
+      reason: "phone_rate_limited",
+      dimension: rateLimit.violation.dimension,
+      retryAfterSeconds: rateLimit.violation.retryAfterSeconds,
+    });
+  }
+
   const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
   if (!turnstile.success) {
     throw new AppError(400, "VALIDATION_ERROR", TURNSTILE_ERROR_MESSAGE, {
@@ -176,7 +208,15 @@ router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHan
     });
   }
   try {
-    const result = await startPhoneVerification(req.body as PhoneVerificationStartInput);
+    const result = await startPhoneVerification(payload);
+    if (rateLimit.shouldAlert) {
+      await recordSignupVelocitySignal(normalizedEmail, {
+        ip: req.ip ?? "unknown",
+        deviceId,
+        phone: payload.phone,
+        snapshot: rateLimit.snapshot,
+      });
+    }
     res.json({ ok: true, result });
   } catch (error: any) {
     throw mapPhoneError(error, req, "start");
@@ -184,8 +224,24 @@ router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHan
 }));
 
 router.post("/phone/check", validateBody(phoneVerificationCheckSchema), asyncHandler(async (req, res) => {
+  const payload = req.body as PhoneVerificationCheckInput;
+  const normalizedEmail = payload.email.trim().toLowerCase();
+  const deviceId = readDeviceId(req);
+  const rateLimit = consumePhoneCheckRateLimit({
+    ip: req.ip ?? "unknown",
+    device: deviceId,
+    email: normalizedEmail,
+    phone: payload.phone,
+  });
+  if (rateLimit.violation) {
+    throw new AppError(429, "TOO_MANY_REQUESTS", "Too many verification checks. Please try again soon.", {
+      reason: "phone_rate_limited",
+      dimension: rateLimit.violation.dimension,
+      retryAfterSeconds: rateLimit.violation.retryAfterSeconds,
+    });
+  }
   try {
-    const result = await checkPhoneVerification(req.body as PhoneVerificationCheckInput);
+    const result = await checkPhoneVerification(payload);
     res.json({ ok: true, result });
   } catch (error: any) {
     throw mapPhoneError(error, req, "check");
@@ -275,6 +331,7 @@ function resolvePhoneErrorCode(error: unknown): string {
 function mapPhoneError(error: unknown, req: { get?: (header: string) => string | undefined }, context: "start" | "check") {
   const code = resolvePhoneErrorCode(error);
   const debug = shouldDebug(req) ? buildDebugPayload(error) : null;
+  const retryAfterSeconds = readRetryAfterSeconds(error);
 
   if (code === "invalid_phone" || code === "phone_not_mobile") {
     return new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
@@ -315,6 +372,25 @@ function mapPhoneError(error: unknown, req: { get?: (header: string) => string |
     });
   }
 
+  if (
+    code === "phone_send_cooldown" ||
+    code === "phone_rate_limited" ||
+    code === "verification_code_locked" ||
+    code === "verification_attempts_exceeded"
+  ) {
+    const message =
+      code === "phone_send_cooldown"
+        ? "Please wait a bit before requesting another code."
+        : code === "verification_code_locked" || code === "verification_attempts_exceeded"
+          ? "Too many incorrect codes. Please wait and try again."
+          : "Too many attempts. Please try again soon.";
+    return new AppError(429, "TOO_MANY_REQUESTS", message, {
+      reason: code,
+      retryAfterSeconds: retryAfterSeconds ?? undefined,
+      ...(debug ? { debug } : {}),
+    });
+  }
+
   if (code.startsWith("twilio")) {
     return new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
       reason: code,
@@ -327,5 +403,119 @@ function mapPhoneError(error: unknown, req: { get?: (header: string) => string |
   return new AppError(500, "INTERNAL_ERROR", "Phone verification failed", {
     reason: code,
     ...(debug ? { debug } : {}),
+  });
+}
+
+function readRetryAfterSeconds(error: unknown): number | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+  const retryAfter = (error as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+  if (typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.ceil(retryAfter);
+  }
+  return null;
+}
+
+function readDeviceId(req: { get?: (header: string) => string | undefined }): string {
+  const candidates = [
+    req.get?.("x-device-id"),
+    req.get?.("x-client-fingerprint"),
+    req.get?.("x-client-id"),
+    req.get?.("user-agent"),
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      return candidate.trim().slice(0, 160);
+    }
+  }
+  return "unknown-device";
+}
+
+function hashValue(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, 16);
+}
+
+function logSignupVelocityEvent(
+  event: "phone_start_alert" | "phone_start_blocked",
+  details: {
+    ip: string;
+    deviceId: string;
+    email: string;
+    phone: string;
+    dimension: PhoneRateLimitDimension;
+    count: number;
+    limit: number;
+  },
+): void {
+  console.warn(
+    JSON.stringify({
+      event,
+      ipHash: hashValue(details.ip),
+      deviceHash: hashValue(details.deviceId),
+      emailHash: hashValue(details.email.toLowerCase()),
+      phoneHash: hashValue(details.phone),
+      dimension: details.dimension,
+      count: details.count,
+      limit: details.limit,
+    }),
+  );
+}
+
+async function recordSignupVelocitySignal(
+  email: string,
+  payload: {
+    ip: string;
+    deviceId: string;
+    phone: string;
+    snapshot: Record<PhoneRateLimitDimension, { count: number; limit: number }>;
+  },
+): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true },
+  });
+  if (!user) {
+    return;
+  }
+
+  const dimensions: PhoneRateLimitDimension[] = ["ip", "device", "email", "phone"];
+  let highestDimension: PhoneRateLimitDimension = "ip";
+  let highestRatio = -1;
+  for (const dimension of dimensions) {
+    const entry = payload.snapshot[dimension];
+    const ratio = entry.limit > 0 ? entry.count / entry.limit : 0;
+    if (ratio > highestRatio) {
+      highestRatio = ratio;
+      highestDimension = dimension;
+    }
+  }
+
+  await prisma.abuseSignal.create({
+    data: {
+      userId: user.id,
+      type: "signup_velocity",
+      metadata: {
+        source: "phone_verification_start",
+        ipHash: hashValue(payload.ip),
+        deviceHash: hashValue(payload.deviceId),
+        phoneHash: hashValue(payload.phone),
+        highestDimension,
+        highestRatio: Number(highestRatio.toFixed(4)),
+        snapshot: payload.snapshot,
+      },
+    },
+  });
+
+  const top = payload.snapshot[highestDimension];
+  logSignupVelocityEvent("phone_start_alert", {
+    ip: payload.ip,
+    deviceId: payload.deviceId,
+    email: normalizedEmail,
+    phone: payload.phone,
+    dimension: highestDimension,
+    count: top.count,
+    limit: top.limit,
   });
 }

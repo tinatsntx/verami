@@ -46,6 +46,20 @@ const provider =
 
 const isTwilio = provider === "twilio";
 
+const PHONE_SEND_COOLDOWN_MS = readPositiveInt("PHONE_VERIFICATION_SEND_COOLDOWN_MS", 45_000);
+const PHONE_DUPLICATE_WINDOW_MS = readPositiveInt("PHONE_VERIFICATION_DUPLICATE_WINDOW_MS", 24 * 60 * 60 * 1000);
+const PHONE_CHECK_WINDOW_MS = readPositiveInt("PHONE_VERIFICATION_CHECK_WINDOW_MS", 15 * 60 * 1000);
+const PHONE_CHECK_MAX_ATTEMPTS = readPositiveInt("PHONE_VERIFICATION_CHECK_MAX_ATTEMPTS", 6);
+const PHONE_CHECK_LOCK_MS = readPositiveInt("PHONE_VERIFICATION_CHECK_LOCK_MS", 15 * 60 * 1000);
+
+type CheckAttemptState = {
+  count: number;
+  resetAt: number;
+  lockUntil: number | null;
+};
+
+const checkAttemptBuckets = new Map<string, CheckAttemptState>();
+
 const COUNTRY_DIAL_CODES: Record<string, string> = {
   US: "1",
   CA: "1",
@@ -57,6 +71,79 @@ const COUNTRY_DIAL_CODES: Record<string, string> = {
   SG: "65",
   IN: "91",
 };
+
+function readPositiveInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return Math.floor(parsed);
+}
+
+function buildPhoneError(code: string, extras?: Record<string, unknown>) {
+  const error = new Error(code);
+  (error as any).code = code;
+  if (extras) {
+    Object.assign(error as any, extras);
+  }
+  return error;
+}
+
+function checkAttemptKey(email: string, phone: string): string {
+  return `${email}:${phone}`;
+}
+
+function assertCheckAttemptsAllowed(email: string, phone: string): void {
+  const key = checkAttemptKey(email, phone);
+  const now = Date.now();
+  const state = checkAttemptBuckets.get(key);
+  if (!state) {
+    return;
+  }
+  if (state.lockUntil && state.lockUntil > now) {
+    throw buildPhoneError("verification_code_locked", {
+      retryAfterSeconds: Math.max(1, Math.ceil((state.lockUntil - now) / 1000)),
+    });
+  }
+  if (state.lockUntil && state.lockUntil <= now) {
+    checkAttemptBuckets.delete(key);
+    return;
+  }
+  if (state.resetAt <= now) {
+    checkAttemptBuckets.delete(key);
+  }
+}
+
+function markFailedCheckAttempt(email: string, phone: string): { locked: boolean; retryAfterSeconds: number } {
+  const key = checkAttemptKey(email, phone);
+  const now = Date.now();
+  const existing = checkAttemptBuckets.get(key);
+
+  if (!existing || existing.resetAt <= now) {
+    checkAttemptBuckets.set(key, {
+      count: 1,
+      resetAt: now + PHONE_CHECK_WINDOW_MS,
+      lockUntil: null,
+    });
+    return { locked: false, retryAfterSeconds: 0 };
+  }
+
+  existing.count += 1;
+  if (existing.count >= PHONE_CHECK_MAX_ATTEMPTS) {
+    existing.lockUntil = now + PHONE_CHECK_LOCK_MS;
+    return {
+      locked: true,
+      retryAfterSeconds: Math.max(1, Math.ceil(PHONE_CHECK_LOCK_MS / 1000)),
+    };
+  }
+
+  return { locked: false, retryAfterSeconds: 0 };
+}
+
+function clearCheckAttempts(email: string, phone: string): void {
+  checkAttemptBuckets.delete(checkAttemptKey(email, phone));
+}
 
 export function resolveProvider() {
   return provider;
@@ -71,7 +158,29 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     where: { email: normalizedEmail },
     update: {},
     create: { email: normalizedEmail, verified: false },
+    include: {
+      phoneVerification: {
+        select: {
+          phone: true,
+          lastCodeSentAt: true,
+        },
+      },
+    },
   });
+
+  const nowMs = Date.now();
+  const lastCodeSentAt = user.phoneVerification?.lastCodeSentAt?.getTime() ?? null;
+  const isSamePhone = user.phoneVerification?.phone === normalizedPhone;
+  if (lastCodeSentAt && isSamePhone) {
+    const elapsedMs = nowMs - lastCodeSentAt;
+    if (elapsedMs >= 0 && elapsedMs < PHONE_SEND_COOLDOWN_MS) {
+      throw buildPhoneError("phone_send_cooldown", {
+        retryAfterSeconds: Math.max(1, Math.ceil((PHONE_SEND_COOLDOWN_MS - elapsedMs) / 1000)),
+      });
+    }
+  }
+
+  await assertPhoneNotUsedByAnotherAccount(user.id, normalizedPhone);
 
   if (!isTwilio) {
     const now = new Date();
@@ -193,6 +302,8 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
   const normalizedEmail = payload.email.trim().toLowerCase();
   const normalizedPhone = normalizePhone(payload.phone, payload.country);
 
+  assertCheckAttemptsAllowed(normalizedEmail, normalizedPhone);
+
   const user = await prisma.user.findUnique({
     where: { email: normalizedEmail },
     include: { phoneVerification: true },
@@ -212,9 +323,13 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
 
   if (!isTwilio) {
     if (payload.code !== MOCK_CODE) {
-      const error = new Error("verification_code_invalid");
-      (error as any).code = "verification_code_invalid";
-      throw error;
+      const failed = markFailedCheckAttempt(normalizedEmail, normalizedPhone);
+      if (failed.locked) {
+        throw buildPhoneError("verification_attempts_exceeded", {
+          retryAfterSeconds: failed.retryAfterSeconds,
+        });
+      }
+      throw buildPhoneError("verification_code_invalid");
     }
     const now = new Date();
     await prisma.$transaction([
@@ -238,6 +353,7 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
     ]);
 
     await maybeHandleAcceptedUser(user.id);
+    clearCheckAttempts(normalizedEmail, normalizedPhone);
 
     return {
       ok: true,
@@ -253,9 +369,13 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
   const verification = await checkVerification(normalizedPhone, payload.code);
 
   if (verification.status !== "approved") {
-    const error = new Error("verification_code_invalid");
-    (error as any).code = "verification_code_invalid";
-    throw error;
+    const failed = markFailedCheckAttempt(normalizedEmail, normalizedPhone);
+    if (failed.locked) {
+      throw buildPhoneError("verification_attempts_exceeded", {
+        retryAfterSeconds: failed.retryAfterSeconds,
+      });
+    }
+    throw buildPhoneError("verification_code_invalid");
   }
 
   const now = new Date();
@@ -290,6 +410,7 @@ export async function checkPhoneVerification(input: PhoneVerificationCheckInput)
   }
 
   await maybeHandleAcceptedUser(user.id);
+  clearCheckAttempts(normalizedEmail, normalizedPhone);
 
   return {
     ok: true,
@@ -328,6 +449,50 @@ export async function getPhoneVerificationStatus(email: string) {
     lastSentAt: user.phoneVerification.lastCodeSentAt,
     provider: provider,
   };
+}
+
+async function assertPhoneNotUsedByAnotherAccount(userId: string, normalizedPhone: string): Promise<void> {
+  const existingUser = await prisma.user.findFirst({
+    where: {
+      id: { not: userId },
+      OR: [
+        { phone: normalizedPhone },
+        {
+          AND: [
+            { phoneNumber: normalizedPhone },
+            { phoneVerified: true },
+          ],
+        },
+      ],
+    },
+    select: { id: true },
+  });
+
+  if (existingUser) {
+    throw buildPhoneError("phone_already_in_use");
+  }
+
+  const duplicateWindowStart = new Date(Date.now() - PHONE_DUPLICATE_WINDOW_MS);
+  const existingVerification = await prisma.phoneVerification.findFirst({
+    where: {
+      userId: { not: userId },
+      phone: normalizedPhone,
+      OR: [
+        { verifiedAt: { not: null } },
+        { lastCodeSentAt: { gte: duplicateWindowStart } },
+        { updatedAt: { gte: duplicateWindowStart } },
+      ],
+    },
+    select: { id: true },
+  });
+
+  if (existingVerification) {
+    throw buildPhoneError("phone_already_in_use");
+  }
+}
+
+export function resetPhoneVerificationAttemptGuards(): void {
+  checkAttemptBuckets.clear();
 }
 
 function normalizePhone(raw: string, country?: string) {
