@@ -447,12 +447,7 @@ export function AccountStep() {
       try {
         turnstileToken = await getTurnstileToken("email_start");
       } catch (error) {
-        const turnstileMessage = readTurnstileClientError(error);
-        if (turnstileMessage) {
-          console.warn("Turnstile token unavailable for email_start; continuing without token", error);
-        } else {
-          throw error;
-        }
+        console.warn("Turnstile token unavailable for email_start; continuing without token", error);
       }
       await startEmail(emailValue, turnstileToken);
       const cooldownMs = EMAIL_COOLDOWN_MS;
@@ -503,12 +498,7 @@ export function AccountStep() {
       try {
         turnstileToken = await getTurnstileToken("phone_start");
       } catch (error) {
-        const turnstileMessage = readTurnstileClientError(error);
-        if (turnstileMessage) {
-          console.warn("Turnstile token unavailable for phone_start; continuing without token", error);
-        } else {
-          throw error;
-        }
+        console.warn("Turnstile token unavailable for phone_start; continuing without token", error);
       }
       await startPhoneVerification({
         phoneNumber: normalizedPhone,
