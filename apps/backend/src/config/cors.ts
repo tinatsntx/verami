@@ -107,6 +107,7 @@ export function buildCorsOptions(): CorsOptions {
       "Content-Type",
       "X-CSRF-Token",
       "Authorization",
+      "X-Turnstile-Token",
       "X-Invite-Token",
       "X-Requested-With",
       "X-Admin-Token",

@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import cors from "cors";
 import request from "supertest";
 import express from "express";
@@ -34,5 +34,17 @@ describe("CORS config", () => {
       .get("/test")
       .set("Origin", "https://ok.com")
       .expect(200);
+  });
+
+  it("allows turnstile header in preflight", async () => {
+    const app = makeApp("https://intake.verami.app", "production");
+    const response = await request(app)
+      .options("/test")
+      .set("Origin", "https://intake.verami.app")
+      .set("Access-Control-Request-Method", "POST")
+      .set("Access-Control-Request-Headers", "content-type,x-turnstile-token")
+      .expect(204);
+
+    expect(response.headers["access-control-allow-headers"]).toContain("X-Turnstile-Token");
   });
 });
