@@ -605,10 +605,16 @@ async function buildStepInference(stepKey: string) {
   };
 }
 
-async function computeProfileMatchScore(challengeEmbedding: number[], userId: string): Promise<number> {
+async function resolveProfileMatchContext(
+  challengeEmbedding: number[],
+  userId: string,
+): Promise<{ score: number; hasReferenceImages: boolean }> {
   const profileBuffers = await loadProfileEmbeddingBuffers(userId);
   if (!profileBuffers.length) {
-    return 0;
+    return {
+      score: 0,
+      hasReferenceImages: false,
+    };
   }
 
   let maxScore = 0;
@@ -619,7 +625,11 @@ async function computeProfileMatchScore(challengeEmbedding: number[], userId: st
     }
     maxScore = Math.max(maxScore, cosineSimilarity(challengeEmbedding, profileEmbedding));
   }
-  return Number(maxScore.toFixed(3));
+
+  return {
+    score: Number(maxScore.toFixed(3)),
+    hasReferenceImages: true,
+  };
 }
 
 async function computeDuplicateRisk(challengeEmbedding: number[], userId: string): Promise<number> {
@@ -775,16 +785,17 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       .map((step) => inferenceByStep[step]?.embedding ?? [])
       .filter((embedding) => Array.isArray(embedding) && embedding.length > 0);
     const challengeEmbedding = averageEmbedding(challengeEmbeddings);
-    const profileMatchScore = challengeEmbedding.length
-      ? await computeProfileMatchScore(challengeEmbedding, attempt.userId)
-      : 0;
+    const profileMatch = challengeEmbedding.length
+      ? await resolveProfileMatchContext(challengeEmbedding, attempt.userId)
+      : { score: 0, hasReferenceImages: false };
+    const profileMatchScore = profileMatch.score;
     const duplicateRiskScore = challengeEmbedding.length
       ? await computeDuplicateRisk(challengeEmbedding, attempt.userId)
       : 0;
 
     const reasonCodes = [...liveness.reasonCodes];
     const matchThreshold = parseSimilarityThreshold();
-    if (profileMatchScore < matchThreshold) {
+    if (profileMatch.hasReferenceImages && profileMatchScore < matchThreshold) {
       reasonCodes.push("profile_face_match_low");
     }
     const duplicateThreshold = parseDuplicateThreshold();
