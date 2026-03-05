@@ -121,11 +121,8 @@ export async function startPhoneVerification(params: StartPhoneParams) {
     );
   } catch (error) {
     const shouldFallbackToLegacy =
-      !(error instanceof HttpError) ||
-      error.response.status === 401 ||
-      error.response.status === 404 ||
-      error.response.status === 405 ||
-      error.response.status >= 500;
+      error instanceof HttpError &&
+      (error.response.status === 404 || error.response.status === 405);
     if (shouldFallbackToLegacy) {
       return postJSON<{ ok: boolean; error?: string }>("/v1/verification/phone/start", legacyPayload, init);
     }
@@ -150,11 +147,8 @@ export async function checkPhoneVerification(params: CheckPhoneParams) {
     });
   } catch (error) {
     const shouldFallbackToLegacy =
-      !(error instanceof HttpError) ||
-      error.response.status === 401 ||
-      error.response.status === 404 ||
-      error.response.status === 405 ||
-      error.response.status >= 500;
+      error instanceof HttpError &&
+      (error.response.status === 404 || error.response.status === 405);
     if (shouldFallbackToLegacy) {
       return postJSON<{ ok: boolean; result?: { status?: string } }>("/v1/verification/phone/check", legacyPayload);
     }

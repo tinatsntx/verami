@@ -481,11 +481,10 @@ export function AccountStep() {
       return;
     }
     const token = await ensureBackendToken();
-    if (!token && !isAuthenticated) {
-      showError("Please sign in again before verifying your phone.");
+    if (!token) {
+      showError("Session expired. Please sign out and sign back in, then try again.");
       return;
     }
-    const preferLegacy = sessionStatus !== "authenticated" || !token;
     if (!emailVerified) {
       showError("Verify your email before sending a code.");
       return;
@@ -515,7 +514,6 @@ export function AccountStep() {
         phoneNumber: normalizedPhone,
         email: emailValue,
         country: phoneCountry,
-        preferLegacy,
         turnstileToken,
       });
       const cooldownMs = PHONE_COOLDOWN_MS;
@@ -548,8 +546,8 @@ export function AccountStep() {
         setPhoneSendError(message);
         showError(message);
       } else {
-        setPhoneSendError("Could not send a code right now. Try again soon.");
-        showError("Could not send a code right now. Try again soon.");
+        setPhoneSendError("Network error while sending code. Check blockers/VPN and try again.");
+        showError("Network error while sending code. Check blockers/VPN and try again.");
       }
       if (cooldownMs && cooldownMs > 0) {
         setPhoneCooldownExpiresAt(Date.now() + cooldownMs);
@@ -567,19 +565,16 @@ export function AccountStep() {
     emailVerified,
     normalizedPhone,
     phoneCountry,
-    isAuthenticated,
-    sessionStatus,
     showError,
     showInfo,
   ]);
 
   const handleVerifyPhoneCode = useCallback(async () => {
     const token = await ensureBackendToken();
-    if (!token && !isAuthenticated) {
-      showError("Please sign in again before verifying your phone.");
+    if (!token) {
+      showError("Session expired. Please sign out and sign back in, then try again.");
       return;
     }
-    const preferLegacy = sessionStatus !== "authenticated" || !token;
     if (!normalizedPhone) {
       showError("Enter your phone number before confirming the code.");
       return;
@@ -599,7 +594,6 @@ export function AccountStep() {
         code: phoneCode.trim(),
         email: emailValue,
         country: phoneCountry,
-        preferLegacy,
       });
       setPhoneVerifiedOverrideAt(new Date().toISOString());
       if (sessionStatus === "authenticated") {
@@ -626,7 +620,6 @@ export function AccountStep() {
     normalizedPhone,
     phoneCode,
     phoneCountry,
-    isAuthenticated,
     sessionStatus,
     refresh,
     showError,
