@@ -1,14 +1,15 @@
 import twilio from "twilio";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 
-import { getEnv, getOptionalEnv } from "../shared/env.js";
-
-const verifyMode = getEnv("VERIFY_MODE");
-const useMockVerify = verifyMode === "mock";
+import { getOptionalEnv } from "../shared/env.js";
 
 const accountSid = getOptionalEnv("TWILIO_ACCOUNT_SID");
 const authToken = getOptionalEnv("TWILIO_AUTH_TOKEN");
 const verifyServiceSid = getOptionalEnv("TWILIO_VERIFY_SERVICE_SID");
+const explicitPhoneProvider = String(process.env.PHONE_VERIFICATION_PROVIDER ?? "").trim().toLowerCase();
+const twilioConfigured = Boolean(accountSid && authToken && verifyServiceSid);
+const phoneProvider = explicitPhoneProvider || (twilioConfigured ? "twilio" : "mock");
+const useMockVerify = phoneProvider !== "twilio";
 
 const client = !useMockVerify && accountSid && authToken ? twilio(accountSid, authToken) : null;
 const MOCK_VALID_CODES = new Set(["000000", "123456"]);
