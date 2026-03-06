@@ -48,7 +48,7 @@ export function WizardNavigation({
             onClick={onSave}
             className="rounded-md border border-transparent bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           >
-            {saving ? "Saving…" : saveLabel}
+            {saving ? "Saving..." : saveLabel}
           </button>
         )}
       </div>
@@ -60,7 +60,7 @@ export function WizardNavigation({
             onClick={onNext}
             className={clsx(
               "rounded-md bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
-              disableNext && "cursor-not-allowed opacity-60",
+              disableNext && "cursor-not-allowed bg-slate-300 text-slate-500 shadow-none hover:bg-slate-300",
             )}
             disabled={disableNext || saving}
           >

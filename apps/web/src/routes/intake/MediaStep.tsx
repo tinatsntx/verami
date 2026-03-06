@@ -63,6 +63,53 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+function formatFaceCheckReason(reason: string | null | undefined): string | null {
+  const normalized = reason?.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  if (normalized.startsWith("face_count_invalid_")) {
+    return "We could not clearly isolate one face in one of the captures. Use brighter light and keep only your face in frame.";
+  }
+  if (normalized === "identity_inconsistent") {
+    return "The captures did not look consistent enough across steps. Keep the camera steady and your face centered for each step.";
+  }
+  if (normalized === "left_pose_change_too_small" || normalized === "right_pose_change_too_small") {
+    return "One of the head-turn steps was too subtle. Turn a bit farther when prompted.";
+  }
+  if (normalized === "up_pose_change_too_small" || normalized === "down_pose_change_too_small") {
+    return "One of the tilt steps was too subtle. Move a bit farther when prompted.";
+  }
+  if (normalized === "horizontal_pose_change_missing") {
+    return "We need a clearer left or right head-turn step.";
+  }
+  if (normalized === "too_dark") {
+    return "The capture was too dark. Try brighter front lighting.";
+  }
+  if (normalized === "too_bright") {
+    return "The capture was too bright. Reduce glare and use softer lighting.";
+  }
+  if (normalized === "low_contrast") {
+    return "The capture contrast was too low. Move to more even lighting.";
+  }
+  if (normalized === "blurry") {
+    return "The capture was blurry. Hold still and keep the camera steady.";
+  }
+  if (normalized === "resolution_too_low") {
+    return "The capture quality was too low. Make sure the camera has a clear view of your face.";
+  }
+  if (normalized === "duplicate_risk_high") {
+    return "We could not approve this check automatically. Please retry with a fresh live capture.";
+  }
+  if (normalized === "profile_face_match_low") {
+    return "The capture did not match your existing reference photos closely enough. Retry with your face centered and evenly lit.";
+  }
+  if (normalized === "facecheck_processing_error") {
+    return "We could not finish processing that check. Retry once with a fresh live capture.";
+  }
+  return normalized.replace(/_/g, " ");
+}
+
 export function MediaStep() {
   const navigate = useNavigate();
   const {
@@ -197,10 +244,9 @@ export function MediaStep() {
   const requiresIdAgeCheck = Boolean(ageGateEnabled && ageGate?.requiresIdAgeCheck && !idAgeCheckPassed);
   const faceCheck = identityStatus?.faceCheck;
   const faceCheckEnabled = Boolean(faceCheck?.enabled);
-  const faceCheckRequired =
-    faceCheck?.mode === "required_for_matching" || faceCheck?.mode === "required_for_messaging";
   const faceCheckStatus = faceCheck?.status ?? "not_started";
-  const faceCheckReady = !faceCheckEnabled || !faceCheckRequired || faceCheckStatus === "passed";
+  const faceCheckRequiredInIntake = faceCheckEnabled;
+  const faceCheckReady = !faceCheckRequiredInIntake || faceCheckStatus === "passed";
   const ageGateReady = !ageGateEnabled || ageGateBucket === "likely_adult" || idAgeCheckPassed;
   const canContinue = ageGateReady && faceCheckReady;
   const faceCheckCompletedCount = faceCheckSession?.completedSteps.length ?? 0;
@@ -209,6 +255,35 @@ export function MediaStep() {
     if (!faceCheckSession) return null;
     return faceCheckSession.steps.find((entry) => !faceCheckSession.completedSteps.includes(entry.step)) ?? null;
   }, [faceCheckSession]);
+
+  const faceCheckStatusLabel = useMemo(() => {
+    switch (faceCheckStatus) {
+      case "passed":
+        return "Approved";
+      case "pending":
+        return "Pending review";
+      case "needs_retry":
+        return "Needs retry";
+      case "failed":
+        return "Needs retry";
+      default:
+        return "Not started";
+    }
+  }, [faceCheckStatus]);
+
+  const faceCheckStatusClass = useMemo(() => {
+    switch (faceCheckStatus) {
+      case "passed":
+        return "bg-emerald-100 text-emerald-800";
+      case "pending":
+        return "bg-amber-100 text-amber-800";
+      case "needs_retry":
+      case "failed":
+        return "bg-red-100 text-red-700";
+      default:
+        return "bg-slate-200 text-slate-700";
+    }
+  }, [faceCheckStatus]);
 
   const formattedSelfieReason = useMemo(() => {
     if (!identityStatus?.selfieReviewReason) {
@@ -232,6 +307,8 @@ export function MediaStep() {
     }
     return identityStatus.selfieReviewReason.replace(/_/g, " ");
   }, [identityStatus?.selfieReviewReason]);
+
+  const formattedFaceCheckReason = useMemo(() => formatFaceCheckReason(faceCheck?.lastReason), [faceCheck?.lastReason]);
 
   const handleCreateSelfieSession = useCallback(async () => {
     if (!userId) {
@@ -303,7 +380,7 @@ export function MediaStep() {
       setCameraStream(media);
     } catch (error) {
       console.warn("camera start failed", error);
-      setCameraError("We couldn’t access your camera. Allow camera access and try again.");
+      setCameraError("We could not access your camera. Allow camera access and try again.");
     }
   }, []);
 
@@ -335,7 +412,7 @@ export function MediaStep() {
           return;
         }
         if (reason === "facecheck_attempt_limit") {
-          setFaceCheckError("You’ve used the current live selfie retry allowance. Please try again later.");
+          setFaceCheckError("You have used the current live selfie retry allowance. Please try again later.");
           return;
         }
         if (typeof envelope?.message === "string" && envelope.message.trim().length > 0) {
@@ -343,7 +420,7 @@ export function MediaStep() {
           return;
         }
       }
-      setFaceCheckError("We couldn’t start a live selfie check right now. Try again.");
+      setFaceCheckError("We could not start a live selfie check right now. Try again.");
     }
   }, [startCamera]);
 
@@ -428,13 +505,13 @@ export function MediaStep() {
         if (nextStatus === "passed") {
           setFaceCheckNotice("Selfie verification passed.");
         } else {
-          setFaceCheckError("We need one more live selfie check. Please retry.");
+          setFaceCheckError(formatFaceCheckReason(next?.faceCheck?.lastReason) ?? "We need one more live selfie check. Please retry.");
         }
         break;
       }
     } catch (error) {
       console.error("facecheck submit failed", error);
-      setFaceCheckError("We couldn’t submit this check right now. Try again.");
+      setFaceCheckError("We could not submit this check right now. Try again.");
     } finally {
       setSubmittingFaceCheck(false);
       stopMediaStream(cameraStream);
@@ -449,7 +526,7 @@ export function MediaStep() {
     if (!validateSection("media")) return;
     if (!canContinue) {
       setSelfieError(
-        faceCheckEnabled && faceCheckRequired && faceCheckStatus !== "passed"
+        faceCheckEnabled && faceCheckStatus !== "passed"
           ? "Please finish the live selfie verification to continue."
           : requiresIdAgeCheck
           ? "Please complete the ID age check before continuing."
@@ -551,11 +628,18 @@ export function MediaStep() {
               <li>Not shown on your profile</li>
             </ul>
           </div>
-          <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${selfieStatusClass}`}>
-            {selfieStatusLabel}
+          <span
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+              faceCheckEnabled ? faceCheckStatusClass : selfieStatusClass
+            }`}
+          >
+            {faceCheckEnabled ? faceCheckStatusLabel : selfieStatusLabel}
           </span>
         </div>
         <p className="text-xs text-slate-500">Good lighting, no sunglasses, face centered.</p>
+        {faceCheckEnabled && faceCheckStatus !== "passed" ? (
+          <p className="text-xs font-medium text-slate-600">This step is required before you can continue to Review &amp; Consent.</p>
+        ) : null}
         {statusError && <p className="text-sm text-amber-600">{statusError}</p>}
         {ageGateEnabled && ageGateBucket === "unsure" && !requiresIdAgeCheck && (
           <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -655,11 +739,16 @@ export function MediaStep() {
             Last review: {formattedSelfieReason}
           </p>
         )}
+        {faceCheckEnabled && (faceCheckStatus === "needs_retry" || faceCheckStatus === "failed") && formattedFaceCheckReason && (
+          <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            Last live check: {formattedFaceCheckReason}
+          </p>
+        )}
         {faceCheckEnabled ? (
           <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
             {faceCheckStatus === "passed" ? (
               <p className="text-sm text-emerald-700">
-                Selfie verification passed. You’re ready to continue.
+                Selfie verification passed. You're ready to continue.
               </p>
             ) : !faceCheckSession ? (
               <div className="flex flex-wrap items-center gap-3">
@@ -789,3 +878,4 @@ export function MediaStep() {
     </form>
   );
 }
+

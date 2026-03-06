@@ -16,6 +16,7 @@ import { intakeDraftStore } from "../services/intakeDraftStore";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getSelfieAgeGateState, isSelfieAgeGateEligible, selfieAgeGateEnabled } from "../services/selfieAgeGate";
 import { getIdAgeCheckState, idAgeCheckFallbackEnabled, isIdAgeCheckPassed } from "../services/idAgeCheck";
+import { faceCheckEnabled, getFaceCheckState } from "../services/faceCheck";
 
 export const router = Router();
 export type IntakeSubmitResult = {
@@ -56,6 +57,20 @@ export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<
       valuesMap: { select: { map: true } },
     },
   });
+  if (faceCheckEnabled()) {
+    if (!existing?.id) {
+      throw new AppError(403, "FORBIDDEN", "Live selfie check required before intake submission.", {
+        reason: "facecheck_required",
+      });
+    }
+    const faceCheckState = await getFaceCheckState(existing.id);
+    if (faceCheckState.status !== "passed") {
+      throw new AppError(403, "FORBIDDEN", "Live selfie check required before intake submission.", {
+        reason: "facecheck_required",
+        faceCheck: faceCheckState,
+      });
+    }
+  }
   if (selfieAgeGateEnabled()) {
     if (!existing?.id) {
       throw new AppError(403, "FORBIDDEN", "Selfie safety check required before intake submission.", {

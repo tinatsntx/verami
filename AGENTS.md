@@ -74,6 +74,7 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 - Targeted tests: `npm run test:backend`, `npm run test:e2e`, `npm run test --workspace packages/api`
 - Phone verification guardrail check: `npm run test --workspace apps/backend -- src/routes/phoneVerificationGuardrails.test.ts` (skips when `DATABASE_URL` is unset)
 - Face Check regression check: `npm run test:api --workspace apps/backend -- src/services/faceCheck.test.ts src/routes/identityFaceCheck.test.ts`
+- Intake face-check gate check: `npm run test --workspace apps/backend -- src/routes/intake.faceCheck.test.ts src/routes/intake.validation.test.ts`
 - Playwright deps: `npx playwright install --with-deps`
 - Sprint 0 Makefile helpers: `make install`, `make dev-api`, `make lint`, `make typecheck`, `make test`
 - Feature flag toggles (dev only): `npm run strict:on`, `npm run strict:off`
