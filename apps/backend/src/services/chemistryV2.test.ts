@@ -1,4 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const {
+  createResponseMock,
+  parseResponseJsonMock,
+  shouldUseStubMock,
+} = vi.hoisted(() => ({
+  createResponseMock: vi.fn(),
+  parseResponseJsonMock: vi.fn(),
+  shouldUseStubMock: vi.fn(() => true),
+}));
+
+vi.mock("../ai/responsesClient", () => ({
+  createResponse: createResponseMock,
+  parseResponseJson: parseResponseJsonMock,
+  shouldUseStub: shouldUseStubMock,
+}));
 
 import {
   buildChemistryProfilePhotoId,
@@ -8,6 +24,15 @@ import {
   parseChemistryConsentV2,
   sanitizeChemistryInsightsV2,
 } from "./chemistryV2";
+
+afterEach(() => {
+  createResponseMock.mockReset();
+  parseResponseJsonMock.mockReset();
+  shouldUseStubMock.mockReset();
+  shouldUseStubMock.mockReturnValue(true);
+  delete process.env.CHEMISTRY_V2_PROVIDER;
+  delete process.env.OPENAI_API_KEY;
+});
 
 describe("chemistry v2 helpers", () => {
   it("builds deterministic selectable profile photo ids and filters unsafe remotes", () => {
@@ -170,5 +195,125 @@ describe("chemistry v2 helpers", () => {
     expect(insights.styleTrendFit).toBeUndefined();
     expect(insights.premiumPolishCues).toBeUndefined();
     expect(insights.bodyPresentation).toBeUndefined();
+  });
+
+  it("uses the OpenAI chemistry provider when configured and applies authenticity penalty internally", async () => {
+    process.env.CHEMISTRY_V2_PROVIDER = "openai";
+    process.env.OPENAI_API_KEY = "test-key";
+    shouldUseStubMock.mockReturnValue(false);
+    createResponseMock.mockResolvedValue({ id: "resp_123" });
+    parseResponseJsonMock.mockReturnValue({
+      confidence: 0.86,
+      authenticity: {
+        suspectedHeavyFiltering: true,
+        confidencePenalty: 0.18,
+      },
+      visualAttraction: {
+        warmth: 73,
+        grooming: 76,
+        expressiveness: 68,
+        cameraPresence: 72,
+        notes: ["warm_expression", "clear_primary_face"],
+      },
+      styleTrendFit: {
+        aesthetics: ["polished", "fashion_forward"],
+        trendForwardScore: 66,
+        polishScore: 74,
+        venueSignals: ["city_social", "date_night"],
+      },
+      premiumPolishCues: {
+        premiumCueLevel: "high",
+        notes: ["elevated_presentation", "consistent_polish"],
+      },
+      bodyPresentation: {
+        enabled: true,
+        visible: true,
+        vibeTags: ["athletic"],
+      },
+    });
+
+    const insights = await generateChemistryInsightsV2({
+      modules: {
+        visualAttraction: true,
+        styleTrendFit: true,
+        premiumPolishCues: true,
+        bodyPresentation: false,
+      },
+      selectedPhotoIds: ["chem_a"],
+      photos: [
+        {
+          id: "chem_a",
+          sourceValue: "profile-photos/user-1/photo-a.jpg",
+          tags: ["concerts"],
+          blurry: false,
+          lowLight: false,
+          brightness: 118,
+          contrast: 25,
+          saturation: 48,
+          redMean: 124,
+          greenMean: 117,
+          blueMean: 111,
+          faceCoverage: 0.24,
+        },
+      ],
+      providerPhotos: [
+        {
+          id: "chem_a",
+          imageDataUrl: "data:image/jpeg;base64,ZmFrZQ==",
+          detail: "low",
+        },
+      ],
+    });
+
+    expect(createResponseMock).toHaveBeenCalledTimes(1);
+    expect(insights.provider).toBe("openai_visual_profile_v1");
+    expect(insights.authenticity.suspectedHeavyFiltering).toBe(true);
+    expect(insights.authenticity.confidencePenalty).toBe(0.18);
+    expect(insights.confidence).toBe(0.68);
+    expect(insights.bodyPresentation).toBeUndefined();
+    expect(insights.styleTrendFit?.aesthetics).toEqual(["polished", "fashion_forward"]);
+  });
+
+  it("falls back to the stub provider when the real chemistry provider errors", async () => {
+    process.env.CHEMISTRY_V2_PROVIDER = "openai";
+    process.env.OPENAI_API_KEY = "test-key";
+    shouldUseStubMock.mockReturnValue(false);
+    createResponseMock.mockRejectedValue(new Error("provider unavailable"));
+
+    const insights = await generateChemistryInsightsV2({
+      modules: {
+        visualAttraction: true,
+        styleTrendFit: false,
+        premiumPolishCues: false,
+        bodyPresentation: false,
+      },
+      selectedPhotoIds: ["chem_a"],
+      photos: [
+        {
+          id: "chem_a",
+          sourceValue: "profile-photos/user-1/photo-a.jpg",
+          tags: ["live_music"],
+          blurry: false,
+          lowLight: false,
+          brightness: 120,
+          contrast: 27,
+          saturation: 54,
+          redMean: 124,
+          greenMean: 116,
+          blueMean: 108,
+          faceCoverage: 0.24,
+        },
+      ],
+      providerPhotos: [
+        {
+          id: "chem_a",
+          imageDataUrl: "data:image/jpeg;base64,ZmFrZQ==",
+          detail: "low",
+        },
+      ],
+    });
+
+    expect(insights.provider).toBe("stub_visual_profile_v1");
+    expect(insights.visualAttraction).toBeTruthy();
   });
 });

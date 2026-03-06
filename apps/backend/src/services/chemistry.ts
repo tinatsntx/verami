@@ -7,6 +7,7 @@ import { prisma } from "../db/prisma";
 import { deleteTrustMedia, downloadTrustMedia, uploadChemistryMedia } from "./trustMediaStorage";
 import {
   analyzeChemistryV2Photo,
+  buildChemistryProviderImageDataUrl,
   buildDefaultChemistryConsentV2,
   buildChemistrySelectableProfilePhotos,
   buildChemistryV2SessionMetadata,
@@ -18,6 +19,7 @@ import {
   type ChemistryConsentV2,
   type ChemistrySelectableProfilePhoto,
   type ChemistryV2Modules,
+  type ChemistryV2ProviderPhotoInput,
   type ChemistryV2SessionMetadata,
   type ChemistryV2PhotoRef,
 } from "./chemistryV2";
@@ -664,10 +666,16 @@ async function processChemistryV2Session(userId: string, metadata: ChemistryV2Se
   const selectedPhotos = metadata.selectedPhotos.slice(0, chemistryMaxPhotos());
   const extractedTags: string[] = [];
   const analyses: Awaited<ReturnType<typeof analyzeChemistryV2Photo>>[] = [];
+  const providerPhotos: ChemistryV2ProviderPhotoInput[] = [];
 
   for (const photo of selectedPhotos) {
     try {
       const image = await downloadChemistrySourcePhotoBytes(photo.sourceValue);
+      providerPhotos.push({
+        id: photo.id,
+        imageDataUrl: await buildChemistryProviderImageDataUrl(image),
+        detail: "low",
+      });
       const tags = await extractTagsFromImage(image, {
         fileName: photo.sourceValue.split("/").pop() ?? undefined,
       });
@@ -720,6 +728,7 @@ async function processChemistryV2Session(userId: string, metadata: ChemistryV2Se
     modules: metadata.consent.modules,
     selectedPhotoIds: metadata.consent.selectedPhotoIds,
     photos: analyses,
+    providerPhotos,
   });
 
   await prisma.user.update({

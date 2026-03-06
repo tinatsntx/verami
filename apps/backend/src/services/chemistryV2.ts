@@ -4,6 +4,8 @@ import { isIP } from "net";
 import sharp from "sharp";
 import { z } from "zod";
 
+import { DEFAULTS } from "../config/defaults";
+import { createResponse, parseResponseJson, shouldUseStub } from "../ai/responsesClient";
 import { downloadProfilePhotoBytes, normalizeProfilePhotoStorageKey } from "./profilePhotoStorage";
 
 export const CHEMISTRY_V2_EXCLUSIONS = [
@@ -16,6 +18,11 @@ export const CHEMISTRY_V2_EXCLUSIONS = [
 const DEFAULT_CONFIDENCE = 0.42;
 const REMOTE_FETCH_TIMEOUT_MS = 10_000;
 const REMOTE_FETCH_MAX_BYTES = 12 * 1024 * 1024;
+const PROVIDER_IMAGE_MAX_DIMENSION = 1280;
+const PROVIDER_IMAGE_QUALITY = 72;
+const OPENAI_PROVIDER_NAME = "openai_visual_profile_v1";
+const STUB_PROVIDER_NAME = "stub_visual_profile_v1";
+const OPENAI_PROVIDER_MAX_IMAGES = 6;
 const bannedStringPatterns = [
   /race/i,
   /ethnic/i,
@@ -36,6 +43,54 @@ const bannedStringPatterns = [
 ];
 
 const remoteBlockedHosts = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+const CHEMISTRY_ALLOWED_AESTHETICS = [
+  "polished",
+  "minimalist",
+  "streetwear",
+  "classic",
+  "nightlife_ready",
+  "outdoorsy",
+  "fashion_forward",
+  "luxury_forward",
+  "creative",
+  "tailored",
+  "casual_clean",
+] as const;
+const CHEMISTRY_ALLOWED_VISUAL_NOTES = [
+  "clear_primary_face",
+  "consistent_lighting",
+  "clear_capture",
+  "energetic_color_story",
+  "direct_eye_contact",
+  "relaxed_presence",
+  "confident_posture",
+  "warm_expression",
+] as const;
+const CHEMISTRY_ALLOWED_VENUE_SIGNALS = [
+  "city_social",
+  "nightlife",
+  "outdoors",
+  "travel",
+  "brunch_ready",
+  "date_night",
+  "coffee_casual",
+  "weekend_active",
+] as const;
+const CHEMISTRY_ALLOWED_PREMIUM_NOTES = [
+  "elevated_presentation",
+  "consistent_polish",
+  "luxury_forward",
+  "tailored_details",
+  "detail_oriented",
+] as const;
+const CHEMISTRY_ALLOWED_BODY_VIBES = [
+  "athletic",
+  "outdoorsy",
+  "tailored",
+  "nightlife_ready",
+  "relaxed_fit",
+  "strong_presence",
+] as const;
 
 export type ChemistryV2Modules = {
   visualAttraction: boolean;
@@ -120,10 +175,76 @@ export type ChemistryV2PhotoAnalysis = {
   faceCoverage: number | null;
 };
 
+export type ChemistryV2ProviderPhotoInput = {
+  id: string;
+  imageDataUrl: string;
+  detail?: "low" | "high" | "auto";
+};
+
 export type ChemistryV2PairFit = {
   score: number;
   tokens: string[];
 };
+
+const chemistryProviderOutputSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["confidence", "authenticity"],
+  properties: {
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    authenticity: {
+      type: "object",
+      additionalProperties: false,
+      required: ["suspectedHeavyFiltering"],
+      properties: {
+        suspectedHeavyFiltering: { type: "boolean" },
+        confidencePenalty: { type: "number", minimum: 0, maximum: 0.35 },
+      },
+    },
+    visualAttraction: {
+      type: "object",
+      additionalProperties: false,
+      required: ["warmth", "grooming", "expressiveness", "cameraPresence", "notes"],
+      properties: {
+        warmth: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        grooming: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        expressiveness: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        cameraPresence: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        notes: { type: "array", items: { type: "string", enum: [...CHEMISTRY_ALLOWED_VISUAL_NOTES] }, maxItems: 8 },
+      },
+    },
+    styleTrendFit: {
+      type: "object",
+      additionalProperties: false,
+      required: ["aesthetics", "trendForwardScore", "polishScore", "venueSignals"],
+      properties: {
+        aesthetics: { type: "array", items: { type: "string", enum: [...CHEMISTRY_ALLOWED_AESTHETICS] }, maxItems: 8 },
+        trendForwardScore: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        polishScore: { type: ["number", "null"], minimum: 0, maximum: 100 },
+        venueSignals: { type: "array", items: { type: "string", enum: [...CHEMISTRY_ALLOWED_VENUE_SIGNALS] }, maxItems: 8 },
+      },
+    },
+    premiumPolishCues: {
+      type: "object",
+      additionalProperties: false,
+      required: ["premiumCueLevel", "notes"],
+      properties: {
+        premiumCueLevel: { type: "string", enum: ["low", "medium", "high", "unknown"] },
+        notes: { type: "array", items: { type: "string", enum: [...CHEMISTRY_ALLOWED_PREMIUM_NOTES] }, maxItems: 8 },
+      },
+    },
+    bodyPresentation: {
+      type: "object",
+      additionalProperties: false,
+      required: ["enabled", "visible", "vibeTags"],
+      properties: {
+        enabled: { type: "boolean" },
+        visible: { type: "boolean" },
+        vibeTags: { type: "array", items: { type: "string", enum: [...CHEMISTRY_ALLOWED_BODY_VIBES] }, maxItems: 8 },
+      },
+    },
+  },
+} as const;
 
 const modulesSchema = z
   .object({
@@ -212,6 +333,41 @@ export const DEFAULT_CHEMISTRY_V2_MODULES: ChemistryV2Modules = {
   premiumPolishCues: true,
   bodyPresentation: false,
 };
+
+function resolveChemistryV2Provider(): "auto" | "openai" | "stub" {
+  const raw = process.env.CHEMISTRY_V2_PROVIDER?.trim().toLowerCase();
+  if (raw === "openai" || raw === "stub" || raw === "auto") {
+    return raw;
+  }
+  return "auto";
+}
+
+function resolveChemistryV2Model(): string {
+  const configured = process.env.CHEMISTRY_V2_MODEL?.trim();
+  if (configured?.length) {
+    return configured;
+  }
+  return process.env.OPENAI_MODEL?.trim() || DEFAULTS.openAIModel || DEFAULTS.openAiModel || "gpt-5.2";
+}
+
+function chemistryV2ProviderMaxImages(): number {
+  const raw = Number.parseInt(process.env.CHEMISTRY_V2_PROVIDER_MAX_IMAGES ?? "", 10);
+  if (!Number.isFinite(raw)) {
+    return OPENAI_PROVIDER_MAX_IMAGES;
+  }
+  return clamp(raw, 1, 12);
+}
+
+function shouldUseOpenAIProvider(): boolean {
+  const provider = resolveChemistryV2Provider();
+  if (provider === "stub") {
+    return false;
+  }
+  if (provider === "openai") {
+    return true;
+  }
+  return !shouldUseStub();
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -471,6 +627,21 @@ export async function analyzeChemistryV2Photo(input: {
   };
 }
 
+export async function buildChemistryProviderImageDataUrl(image: Buffer): Promise<string> {
+  const optimized = await sharp(image, { failOnError: false })
+    .rotate()
+    .resize(PROVIDER_IMAGE_MAX_DIMENSION, PROVIDER_IMAGE_MAX_DIMENSION, {
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .jpeg({
+      quality: PROVIDER_IMAGE_QUALITY,
+      mozjpeg: true,
+    })
+    .toBuffer();
+  return `data:image/jpeg;base64,${optimized.toString("base64")}`;
+}
+
 function average(values: number[]): number | null {
   if (!values.length) {
     return null;
@@ -502,6 +673,92 @@ function collectUnique(values: string[][], max = 8): string[] {
     }
   }
   return output;
+}
+
+function mergeAuthenticitySignals(
+  heuristic: { suspectedHeavyFiltering: boolean; confidencePenalty?: number },
+  provider: { suspectedHeavyFiltering: boolean; confidencePenalty?: number } | null,
+): { suspectedHeavyFiltering: boolean; confidencePenalty?: number } {
+  const suspectedHeavyFiltering = Boolean(heuristic.suspectedHeavyFiltering || provider?.suspectedHeavyFiltering);
+  const confidencePenalty = clamp(
+    Math.max(heuristic.confidencePenalty ?? 0, provider?.confidencePenalty ?? 0),
+    0,
+    0.35,
+  );
+  if (!suspectedHeavyFiltering && confidencePenalty <= 0) {
+    return { suspectedHeavyFiltering: false };
+  }
+  return {
+    suspectedHeavyFiltering,
+    confidencePenalty: confidencePenalty > 0 ? round2(confidencePenalty) : undefined,
+  };
+}
+
+function applyModuleSelectionToInsights(
+  insights: ChemistryInsightsV2,
+  modules: ChemistryV2Modules,
+): ChemistryInsightsV2 {
+  const output: ChemistryInsightsV2 = {
+    ...insights,
+    authenticity: { ...insights.authenticity },
+    exclusions: [...insights.exclusions],
+  };
+  if (insights.visualAttraction) {
+    output.visualAttraction = {
+      ...insights.visualAttraction,
+      notes: [...insights.visualAttraction.notes],
+    };
+  }
+  if (insights.styleTrendFit) {
+    output.styleTrendFit = {
+      ...insights.styleTrendFit,
+      aesthetics: [...insights.styleTrendFit.aesthetics],
+      venueSignals: [...insights.styleTrendFit.venueSignals],
+    };
+  }
+  if (insights.premiumPolishCues) {
+    output.premiumPolishCues = {
+      ...insights.premiumPolishCues,
+      notes: [...insights.premiumPolishCues.notes],
+    };
+  }
+  if (insights.bodyPresentation) {
+    output.bodyPresentation = {
+      ...insights.bodyPresentation,
+      vibeTags: [...insights.bodyPresentation.vibeTags],
+    };
+  }
+
+  if (!modules.visualAttraction) {
+    delete output.visualAttraction;
+  }
+  if (!modules.styleTrendFit) {
+    delete output.styleTrendFit;
+  }
+  if (!modules.premiumPolishCues) {
+    delete output.premiumPolishCues;
+  }
+  if (!modules.bodyPresentation) {
+    delete output.bodyPresentation;
+  } else if (output.bodyPresentation) {
+    output.bodyPresentation.enabled = true;
+  }
+  return output;
+}
+
+function selectProviderPhotos(
+  analyses: ChemistryV2PhotoAnalysis[],
+  providerPhotos: ChemistryV2ProviderPhotoInput[],
+): ChemistryV2ProviderPhotoInput[] {
+  const scoreById = new Map(
+    analyses.map((photo) => [
+      photo.id,
+      (photo.blurry ? -2 : 0) + (photo.lowLight ? -1.5 : 0) + (photo.faceCoverage ?? 0) * 10 + photo.contrast / 25,
+    ]),
+  );
+  return [...providerPhotos]
+    .sort((left, right) => (scoreById.get(right.id) ?? 0) - (scoreById.get(left.id) ?? 0))
+    .slice(0, chemistryV2ProviderMaxImages());
 }
 
 function deriveAesthetics(photos: ChemistryV2PhotoAnalysis[]): string[] {
@@ -604,6 +861,138 @@ function inferHeavyFiltering(photos: ChemistryV2PhotoAnalysis[]): { suspectedHea
   };
 }
 
+function buildChemistryProviderInstructions(modules: ChemistryV2Modules): string {
+  const enabledModules = [
+    modules.visualAttraction ? "visual attraction cues" : null,
+    modules.styleTrendFit ? "style and trend fit" : null,
+    modules.premiumPolishCues ? "premium and polish cues" : null,
+    modules.bodyPresentation ? "body and physique presentation" : null,
+  ].filter((value): value is string => Boolean(value));
+
+  return [
+    "You analyze opted-in dating profile photos for an internal chemistry reranker.",
+    "Only output broad, non-sensitive visual/style cues for the enabled modules.",
+    `Enabled modules: ${enabledModules.join(", ") || "none"}. Omit any module section that is not enabled.`,
+    "Never infer or mention race, ethnicity, religion, disability, health, sexual orientation, exact age, exact body measurements, wealth, income, net worth, or exact clothing prices.",
+    "Never output identity-like guesses, clinical language, humiliation, or a hotness/attractiveness ranking.",
+    `Only use these aesthetics tags: ${CHEMISTRY_ALLOWED_AESTHETICS.join(", ")}.`,
+    `Only use these visual notes: ${CHEMISTRY_ALLOWED_VISUAL_NOTES.join(", ")}.`,
+    `Only use these venue signals: ${CHEMISTRY_ALLOWED_VENUE_SIGNALS.join(", ")}.`,
+    `Only use these premium notes: ${CHEMISTRY_ALLOWED_PREMIUM_NOTES.join(", ")}.`,
+    `Only use these body vibe tags when bodyPresentation is enabled: ${CHEMISTRY_ALLOWED_BODY_VIBES.join(", ")}.`,
+    "If evidence is weak, return null scores, unknown premium cue level, empty tag arrays, and lower confidence instead of guessing.",
+    "Use authenticity.suspectedHeavyFiltering only when the images appear heavily filtered or strongly beauty-processed. confidencePenalty should stay between 0 and 0.35.",
+    "Confidence should reflect usable evidence quality before any authenticity penalty is applied by the caller.",
+  ].join(" ");
+}
+
+function buildChemistryProviderInput(input: {
+  modules: ChemistryV2Modules;
+  photos: ChemistryV2ProviderPhotoInput[];
+  analyses: ChemistryV2PhotoAnalysis[];
+}) {
+  const qualitySummary = input.analyses
+    .map((photo, index) => {
+      const flags = [
+        photo.blurry ? "blurry" : null,
+        photo.lowLight ? "low_light" : null,
+        photo.faceCoverage != null ? `face_coverage=${photo.faceCoverage}` : null,
+      ].filter((value): value is string => Boolean(value));
+      return `Photo ${index + 1}: ${flags.join(", ") || "usable_quality"}.`;
+    })
+    .join("\n");
+
+  return [
+    {
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text:
+            "Analyze these opted-in profile photos for internal chemistry signals only. " +
+            "Return the structured output and keep all judgments broad, non-sensitive, and evidence-based.\n" +
+            qualitySummary,
+        },
+        ...input.photos.map((photo) => ({
+          type: "input_image" as const,
+          image_url: photo.imageDataUrl,
+          detail: photo.detail ?? "low",
+        })),
+      ],
+    },
+  ];
+}
+
+async function generateOpenAIChemistryInsights(input: {
+  modules: ChemistryV2Modules;
+  selectedPhotoIds: string[];
+  photos: ChemistryV2PhotoAnalysis[];
+  providerPhotos: ChemistryV2ProviderPhotoInput[];
+}): Promise<ChemistryInsightsV2 | null> {
+  const selectedProviderPhotos = selectProviderPhotos(input.photos, input.providerPhotos);
+  if (!selectedProviderPhotos.length) {
+    return null;
+  }
+
+  const heuristicAuthenticity = inferHeavyFiltering(input.photos);
+  const response = await createResponse({
+    tag: "chemistry_v2_visual_profile",
+    model: resolveChemistryV2Model(),
+    instructions: buildChemistryProviderInstructions(input.modules),
+    input: buildChemistryProviderInput({
+      modules: input.modules,
+      photos: selectedProviderPhotos,
+      analyses: input.photos.filter((photo) => selectedProviderPhotos.some((selected) => selected.id === photo.id)),
+    }),
+    jsonSchema: {
+      name: "chemistry_v2_visual_profile",
+      schema: chemistryProviderOutputSchema,
+      strict: true,
+    },
+    temperature: 0.1,
+    metadata: {
+      feature: "chemistry_v2",
+      provider: OPENAI_PROVIDER_NAME,
+    },
+  });
+
+  const parsed = parseResponseJson<Record<string, unknown>>(response);
+  if (!parsed) {
+    return null;
+  }
+
+  const mergedAuthenticity = mergeAuthenticitySignals(
+    heuristicAuthenticity,
+    parsed.authenticity && typeof parsed.authenticity === "object"
+      ? {
+          suspectedHeavyFiltering: Boolean((parsed.authenticity as Record<string, unknown>).suspectedHeavyFiltering),
+          confidencePenalty:
+            typeof (parsed.authenticity as Record<string, unknown>).confidencePenalty === "number"
+              ? ((parsed.authenticity as Record<string, unknown>).confidencePenalty as number)
+              : undefined,
+        }
+      : null,
+  );
+  const providerConfidence =
+    typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
+      ? clamp(parsed.confidence, 0, 1)
+      : DEFAULT_CONFIDENCE;
+
+  return applyModuleSelectionToInsights(
+    sanitizeChemistryInsightsV2({
+      ...parsed,
+      version: "v2",
+      provider: OPENAI_PROVIDER_NAME,
+      generatedAt: new Date().toISOString(),
+      selectedPhotoIds: input.selectedPhotoIds,
+      confidence: clamp(providerConfidence - (mergedAuthenticity.confidencePenalty ?? 0), 0.1, 0.98),
+      authenticity: mergedAuthenticity,
+      exclusions: [...CHEMISTRY_V2_EXCLUSIONS],
+    }),
+    input.modules,
+  );
+}
+
 function buildStubInsights(input: {
   modules: ChemistryV2Modules;
   selectedPhotoIds: string[];
@@ -637,7 +1026,7 @@ function buildStubInsights(input: {
 
   const insights: ChemistryInsightsV2 = {
     version: "v2",
-    provider: "stub_visual_profile_v1",
+    provider: STUB_PROVIDER_NAME,
     generatedAt: new Date().toISOString(),
     selectedPhotoIds: [...input.selectedPhotoIds],
     confidence: round2(baseConfidence),
@@ -688,14 +1077,33 @@ function buildStubInsights(input: {
     };
   }
 
-  return sanitizeChemistryInsightsV2(insights);
+  return applyModuleSelectionToInsights(sanitizeChemistryInsightsV2(insights), input.modules);
 }
 
 export async function generateChemistryInsightsV2(input: {
   modules: ChemistryV2Modules;
   selectedPhotoIds: string[];
   photos: ChemistryV2PhotoAnalysis[];
+  providerPhotos?: ChemistryV2ProviderPhotoInput[];
 }): Promise<ChemistryInsightsV2> {
+  if (shouldUseOpenAIProvider() && input.providerPhotos?.length) {
+    try {
+      const openaiInsights = await generateOpenAIChemistryInsights({
+        modules: input.modules,
+        selectedPhotoIds: input.selectedPhotoIds,
+        photos: input.photos,
+        providerPhotos: input.providerPhotos,
+      });
+      if (openaiInsights) {
+        return openaiInsights;
+      }
+    } catch (error) {
+      console.warn("[chemistry_v2] falling back to stub provider", {
+        provider: OPENAI_PROVIDER_NAME,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
   return buildStubInsights(input);
 }
 
@@ -706,7 +1114,7 @@ export function sanitizeChemistryInsightsV2(value: unknown): ChemistryInsightsV2
     provider:
       typeof record.provider === "string" && record.provider.trim().length > 0
         ? record.provider.trim().slice(0, 120)
-        : "stub_visual_profile_v1",
+        : STUB_PROVIDER_NAME,
     generatedAt:
       typeof record.generatedAt === "string" && record.generatedAt.trim().length > 0
         ? record.generatedAt
@@ -776,7 +1184,7 @@ export function sanitizeChemistryInsightsV2(value: unknown): ChemistryInsightsV2
     ? (parsed.data as ChemistryInsightsV2)
     : {
         version: "v2",
-        provider: "stub_visual_profile_v1",
+        provider: STUB_PROVIDER_NAME,
         generatedAt: new Date().toISOString(),
         selectedPhotoIds: [],
         confidence: DEFAULT_CONFIDENCE,
