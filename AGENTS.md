@@ -63,6 +63,8 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
   - run relevant verification commands,
   - commit with a clear message and `Verification:` block in the commit body,
   - push immediately to origin.
+- DB-backed backend suites require `DATABASE_URL`; do not point them at the live Render Postgres instance because the tests create, update, and delete real rows.
+- If local Postgres is unavailable, create or use a dedicated non-production Render Postgres instance for DB-backed verification before running mutating route tests.
 - Do not use destructive git operations (`git reset --hard`, force-push, or history rewriting).
 - Do not commit secrets or private environment values; only update examples/docs.
 
