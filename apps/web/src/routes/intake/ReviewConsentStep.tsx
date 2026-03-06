@@ -47,7 +47,7 @@ export function ReviewConsentStep() {
           {FEATURE_RCFA_ENABLED ? (
             <p className="text-sm text-brand-800">
               You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
-              is non-diagnostic and is required before matchmaking.
+              is non-diagnostic. After RCFA, Chemistry is recommended before you continue to membership and matches.
             </p>
           ) : (
             <p className="text-sm text-brand-800">
@@ -67,7 +67,7 @@ export function ReviewConsentStep() {
         {FEATURE_RCFA_ENABLED ? (
           <p className="text-sm text-brand-800">
             You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
-            is non-diagnostic and is required before matchmaking.
+            is non-diagnostic. After RCFA, Chemistry is recommended before you continue to membership and matches.
           </p>
         ) : (
           <p className="text-sm text-brand-800">

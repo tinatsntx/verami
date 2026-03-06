@@ -7,8 +7,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RcfaStep } from "../RcfaStep";
 import * as rcfaApi from "../../../api/rcfa";
 
+const navigateMock = vi.fn();
 const startRcfaMock = vi.spyOn(rcfaApi, "startRcfa");
 const submitRcfaMock = vi.spyOn(rcfaApi, "submitRcfa");
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: () => navigateMock,
+  };
+});
 
 function makeLikertItem(id: string, stem: string) {
   return {
@@ -24,6 +33,7 @@ describe("RcfaStep", () => {
   beforeEach(() => {
     startRcfaMock.mockReset();
     submitRcfaMock.mockReset();
+    navigateMock.mockReset();
   });
 
   it("offers a one-time recheck and revisits recent answers", async () => {
@@ -125,5 +135,34 @@ describe("RcfaStep", () => {
       expect(submitRcfaMock).toHaveBeenNthCalledWith(3, "session-1", "Q2", { value: 4 }, expect.any(Number));
       expect(submitRcfaMock).toHaveBeenNthCalledWith(4, "session-1", "Q1", { value: 4 }, expect.any(Number));
     });
+  });
+
+  it("hands completed RCFA flow off to Chemistry", async () => {
+    startRcfaMock.mockResolvedValue({
+      ok: true,
+      session: {
+        sessionId: "session-1",
+        form: "QUICK",
+        status: "COMPLETED",
+        item: null,
+        totalItems: 44,
+        answered: 44,
+        recheckSuggested: false,
+        completed: true,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <RcfaStep />
+      </MemoryRouter>,
+    );
+
+    const user = userEvent.setup();
+
+    await screen.findByText("Thanks - you're done.");
+    await user.click(screen.getByRole("button", { name: "Continue to Chemistry" }));
+
+    expect(navigateMock).toHaveBeenCalledWith("/intake/chemistry");
   });
 });

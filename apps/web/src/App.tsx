@@ -12,6 +12,7 @@ import { MediaStep } from "./routes/intake/MediaStep";
 import { PreferencesStep } from "./routes/intake/PreferencesStep";
 import { ReviewConsentStep } from "./routes/intake/ReviewConsentStep";
 import { RcfaStep } from "./routes/intake/RcfaStep";
+import { ChemistryStep } from "./routes/intake/ChemistryStep";
 import { ConciergeTurnPage } from "./routes/concierge/ConciergeTurnPage";
 import { VerifyPage } from "./routes/auth/VerifyPage";
 import { LoginPage } from "./routes/auth/LoginPage";
@@ -91,6 +92,7 @@ export function App() {
                   <Route path="media" element={<MediaStep />} />
                   <Route path="review" element={<ReviewConsentStep />} />
                   <Route path="rcfa" element={<RcfaStep />} />
+                  <Route path="chemistry" element={<ChemistryStep />} />
                   {useConversational && (
                     <Route path="conversational" element={<ConversationalIntakePage />} />
                   )}

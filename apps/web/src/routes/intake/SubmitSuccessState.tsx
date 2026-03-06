@@ -50,7 +50,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       </p>
       <p className="text-emerald-900">
         {FEATURE_RCFA_ENABLED
-          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. This is non-diagnostic. After that, you'll review membership options before matches."
+          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. After RCFA, Chemistry is the next intake step before membership options and matches."
           : "Next up is membership options, then your match results."}
       </p>
       {autoLaunchEnabled ? (

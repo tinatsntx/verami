@@ -8,4 +8,5 @@ export const intakeSteps: Step[] = [
   { id: "dealbreakers", title: "Deal-breakers", description: "Lifestyle & safety", path: "/intake/dealbreakers" },
   { id: "media", title: "Media", description: "Photos & identity", path: "/intake/media" },
   { id: "review", title: "Review & Consent", description: "Confirm & submit", path: "/intake/review" },
+  { id: "chemistry", title: "Chemistry", description: "Curated match drops", path: "/intake/chemistry" },
 ];

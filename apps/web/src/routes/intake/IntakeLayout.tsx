@@ -38,14 +38,14 @@ export function IntakeLayout() {
           stepId: step.id,
         });
       }
-    } else if (location.pathname.startsWith("/intake/rcfa")) {
-      // RCFA runs after Review submission; keep the final intake step highlighted.
-      setCurrentStep("review");
+    } else if (location.pathname.startsWith("/intake/rcfa") || location.pathname.startsWith("/intake/chemistry")) {
+      // Post-submit flow runs through RCFA, then Chemistry, before membership.
+      setCurrentStep("chemistry");
       if (userId || userEmail) {
         setLocalIntakeProgress({
           userId,
           email: userEmail,
-          stepId: "review",
+          stepId: "chemistry",
           isComplete: true,
         });
       }

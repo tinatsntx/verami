@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { startRcfa, submitRcfa, type RcfaClientItem } from "../../api/rcfa";
 import { WizardNavigation } from "../../components/WizardNavigation";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
-import { markMembershipGateRequired } from "../../lib/postIntakeFlow";
 
 const LIKERT_LABELS = ["Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"];
 const CHOICE_LABELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -181,12 +180,11 @@ export function RcfaStep() {
         <button
           type="button"
           onClick={() => {
-            markMembershipGateRequired();
-            navigate("/membership?next=%2Fresults");
+            navigate("/intake/chemistry");
           }}
           className="inline-flex items-center justify-center rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500"
         >
-          Continue to membership
+          Continue to Chemistry
         </button>
       </div>
     );
