@@ -48,6 +48,13 @@ const LEGACY_REQUIRED_STEPS: FaceCheckStep[] = ["front", "left", "right"];
 const LIVE_CAPTURE_STEP_POOL: FaceCheckStep[] = ["left", "right", "look_up", "look_down", "smile"];
 const HORIZONTAL_STEPS: FaceCheckStep[] = ["left", "right"];
 const EMBEDDING_VERSION = "facecheck-heuristic-v1";
+const HEURISTIC_POSE_REASON_CODES = new Set([
+  "left_pose_change_too_small",
+  "right_pose_change_too_small",
+  "up_pose_change_too_small",
+  "down_pose_change_too_small",
+  "horizontal_pose_change_missing",
+]);
 
 const truthyValues = new Set(["1", "true", "yes", "on"]);
 
@@ -310,6 +317,10 @@ function buildStepNonces(steps: FaceCheckStep[]): FaceCheckStepNonceMap {
     output[step] = randomBytes(12).toString("hex");
   }
   return output;
+}
+
+function shouldIgnoreHeuristicPoseReason(reason: string): boolean {
+  return HEURISTIC_POSE_REASON_CODES.has(reason);
 }
 
 export function getFaceCheckMode(): FaceCheckMode {
@@ -819,7 +830,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       ? await computeDuplicateRisk(challengeEmbedding, attempt.userId)
       : 0;
 
-    const reasonCodes = [...liveness.reasonCodes];
+    const reasonCodes = liveness.reasonCodes.filter((reason) => !shouldIgnoreHeuristicPoseReason(reason));
     const matchThreshold = parseSimilarityThreshold();
     if (profileMatch.hasReferenceImages && profileMatchScore < matchThreshold) {
       reasonCodes.push("profile_face_match_low");

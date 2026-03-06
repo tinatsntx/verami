@@ -155,4 +155,64 @@ describe("faceCheck processing", () => {
     );
     expect(maybeHandleAcceptedUserMock).not.toHaveBeenCalled();
   });
+
+  it("does not fail an intake face check on heuristic pose-only reasons", async () => {
+    faceCheckFindUniqueMock.mockResolvedValueOnce({
+      id: attemptId,
+      userId,
+      challengeSteps: ["front", "left", "smile"],
+      selfieKeys: {
+        front: "facecheck/front.jpg",
+        left: "facecheck/left.jpg",
+        smile: "facecheck/smile.jpg",
+      },
+      createdAt: new Date("2026-03-05T12:00:00.000Z"),
+      status: "pending",
+    } as never);
+    userFindUniqueMock.mockResolvedValueOnce({
+      selfieUrl: null,
+      profile: { photos: [] },
+    } as never);
+    downloadTrustMediaMock.mockResolvedValue(Buffer.from("image") as never);
+    verifySelfieMock.mockResolvedValue({
+      decision: "approve",
+      reason: "auto_approved",
+    } as never);
+    detectFaceAndLandmarksMock
+      .mockResolvedValueOnce(buildDetection(15) as never)
+      .mockResolvedValueOnce(buildDetection(15) as never)
+      .mockResolvedValueOnce(buildDetection(15) as never);
+    computeFaceEmbeddingMock
+      .mockResolvedValueOnce([1, 0, 0] as never)
+      .mockResolvedValueOnce([0.99, 0.03, 0] as never)
+      .mockResolvedValueOnce([0.98, 0.06, 0] as never);
+
+    const tx = {
+      faceCheckAttempt: {
+        update: vi.fn().mockResolvedValue(undefined),
+      },
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          selfieStatus: "none",
+          phoneVerified: false,
+        }),
+        update: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    transactionMock.mockImplementation(async (callback: any) => callback(tx) as never);
+
+    const result = await faceCheck.processFaceCheckAttempt(attemptId);
+
+    expect(result.status).toBe("passed");
+    expect(result.reasonCodes).toEqual([]);
+    expect(result.liveness.reasonCodes).toContain("left_pose_change_too_small");
+    expect(tx.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: userId },
+        data: expect.objectContaining({
+          faceCheckStatus: "passed",
+        }),
+      }),
+    );
+  });
 });
