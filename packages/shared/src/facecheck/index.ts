@@ -342,8 +342,8 @@ export function validateLivenessSteps(
     reasonCodes.push("identity_inconsistent");
   }
 
-  const yawLeftDelta = left ? round3(front.pose.yaw - left.pose.yaw) : 0;
-  const yawRightDelta = right ? round3(right.pose.yaw - front.pose.yaw) : 0;
+  const yawLeftDelta = left ? round3(Math.abs(front.pose.yaw - left.pose.yaw)) : 0;
+  const yawRightDelta = right ? round3(Math.abs(right.pose.yaw - front.pose.yaw)) : 0;
   const pitchUpDelta = lookUp ? round3(front.pose.pitch - lookUp.pose.pitch) : 0;
   const pitchDownDelta = lookDown ? round3(lookDown.pose.pitch - front.pose.pitch) : 0;
 

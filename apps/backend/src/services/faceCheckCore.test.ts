@@ -80,6 +80,42 @@ describe("facecheck core math", () => {
     expect(result.scores.identityMinSimilarity).toBeGreaterThanOrEqual(0.7);
   });
 
+  it("accepts horizontal head-turn movement even when yaw sign is inverted", () => {
+    const front = buildLandmarks(15);
+    const left = buildLandmarks(17);
+
+    const result = validateLivenessSteps(
+      {
+        front: {
+          detection: buildDetection(front),
+          embedding: [1, 0, 0],
+          pose: estimateHeadPose(front),
+        },
+        left: {
+          detection: buildDetection(left),
+          embedding: [0.99, 0.03, 0],
+          pose: estimateHeadPose(left),
+        },
+        look_up: null,
+        look_down: null,
+        right: null,
+        smile: {
+          detection: buildDetection(front),
+          embedding: [0.98, 0.05, 0],
+          pose: estimateHeadPose(front),
+        },
+      },
+      {
+        minYawDeltaDegrees: 6,
+        minIdentitySimilarity: 0.7,
+      },
+    );
+
+    expect(result.passed).toBe(true);
+    expect(result.reasonCodes).not.toContain("left_pose_change_too_small");
+    expect(result.scores.yawLeftDelta).toBeGreaterThanOrEqual(6);
+  });
+
   it("fails liveness when embeddings are inconsistent", () => {
     const front = buildLandmarks(15);
     const left = buildLandmarks(13);
