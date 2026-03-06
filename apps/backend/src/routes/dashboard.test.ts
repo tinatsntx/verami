@@ -410,7 +410,7 @@ describeDb("dashboard hub routes", () => {
       })
       .expect(400);
 
-    expect(response.body?.details?.fields?.bodyPresentationConfirmed?.[0]).toContain("requires separate consent");
+    expect(response.body?.error?.details?.fields?.bodyPresentationConfirmed?.[0]).toContain("requires separate consent");
   });
 
   it("includes chemistry v2 consent in dashboard state and clears it on delete", async () => {
