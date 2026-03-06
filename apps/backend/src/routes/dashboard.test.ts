@@ -55,11 +55,13 @@ describeDb("dashboard hub routes", () => {
       where: { userId },
       update: {
         displayName: "Casey",
+        photos: ["https://example.com/casey-1.jpg", "https://example.com/casey-2.jpg"] as any,
       },
       create: {
         userId,
         displayName: "Casey",
         birthdate: new Date("1995-01-01"),
+        photos: ["https://example.com/casey-1.jpg", "https://example.com/casey-2.jpg"] as any,
       },
     });
 
@@ -354,9 +356,25 @@ describeDb("dashboard hub routes", () => {
     process.env.CHEMISTRY_MOBILE_DEEP_LINK = "veramiapp://chemistry-scan";
     process.env.CHEMISTRY_MOBILE_WEB_LINK = "https://intake.verami.app/mobile/chemistry-scan";
 
+    const chemistryState = await request(app)
+      .get("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const selectedPhotoIds = chemistryState.body?.chemistry?.availablePhotos?.map((photo: { id: string }) => photo.id) ?? [];
+
     const response = await request(app)
       .post("/v1/me/chemistry/mobile-session")
       .set("Authorization", `Bearer ${token}`)
+      .send({
+        selectedPhotoIds,
+        modules: {
+          visualAttraction: true,
+          styleTrendFit: true,
+          premiumPolishCues: true,
+          bodyPresentation: false,
+        },
+      })
       .expect(201);
 
     expect(response.body?.ok).toBe(true);
@@ -366,5 +384,77 @@ describeDb("dashboard hub routes", () => {
     expect(response.body.mobileWebLink).toContain("token=");
     expect(response.body.mobileWebLink).toContain("open=");
     expect(response.body.mobileWebLink).toContain("api=");
+    expect(response.body?.consent?.version).toBe("v2");
+    expect(response.body?.consent?.selectedPhotoIds).toEqual(selectedPhotoIds);
+  });
+
+  it("requires extra consent before enabling body presentation chemistry", async () => {
+    const chemistryState = await request(app)
+      .get("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const selectedPhotoIds = chemistryState.body?.chemistry?.availablePhotos?.map((photo: { id: string }) => photo.id) ?? [];
+
+    const response = await request(app)
+      .post("/v1/me/chemistry/mobile-session")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        selectedPhotoIds,
+        modules: {
+          visualAttraction: true,
+          styleTrendFit: true,
+          premiumPolishCues: true,
+          bodyPresentation: true,
+        },
+      })
+      .expect(400);
+
+    expect(response.body?.details?.fields?.bodyPresentationConfirmed?.[0]).toContain("requires separate consent");
+  });
+
+  it("includes chemistry v2 consent in dashboard state and clears it on delete", async () => {
+    const chemistryState = await request(app)
+      .get("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const selectedPhotoIds = chemistryState.body?.chemistry?.availablePhotos?.map((photo: { id: string }) => photo.id) ?? [];
+
+    await request(app)
+      .post("/v1/me/chemistry/mobile-session")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        selectedPhotoIds,
+        modules: {
+          visualAttraction: true,
+          styleTrendFit: true,
+          premiumPolishCues: true,
+          bodyPresentation: false,
+        },
+      })
+      .expect(201);
+
+    const withConsent = await request(app)
+      .get("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(withConsent.body?.chemistry?.selectedPhotoIds).toEqual(selectedPhotoIds);
+    expect(withConsent.body?.chemistry?.modules?.visualAttraction).toBe(true);
+    expect(withConsent.body?.chemistry?.consentVersion).toBe("v2");
+
+    await request(app)
+      .delete("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    const resetState = await request(app)
+      .get("/v1/me/chemistry")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(resetState.body?.chemistry?.consentVersion).toBeNull();
+    expect(resetState.body?.chemistry?.selectedPhotoIds).toEqual(selectedPhotoIds);
   });
 });

@@ -182,6 +182,8 @@ model User {
   chemistryUpdatedAt      DateTime?    @map("chemistry_updated_at")
   chemistryEmbeddingJson  Json?        @map("chemistry_embedding_json")
   chemistryConsentAt      DateTime?    @map("chemistry_consent_at")
+  chemistryConsentJson    Json?        @map("chemistry_consent_json")
+  chemistryInsightsJson   Json?        @map("chemistry_insights_json")
   launchMode              String?      @map("launch_mode")
   launchCheckedAt         DateTime?    @map("launch_checked_at")
   launchRiskFlags         Json?        @map("launch_risk_flags")

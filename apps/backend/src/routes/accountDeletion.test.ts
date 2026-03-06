@@ -106,6 +106,46 @@ describeDb("account deletion routes", () => {
   });
 
   it("creates export jobs and allows download", async () => {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        chemistryConsentJson: {
+          enabled: true,
+          version: "v2",
+          capturedAt: "2026-03-05T12:00:00.000Z",
+          bodyConsentAt: null,
+          modules: {
+            visualAttraction: true,
+            styleTrendFit: true,
+            premiumPolishCues: true,
+            bodyPresentation: false,
+          },
+          selectedPhotoIds: ["chem_profile_1"],
+        },
+        chemistryInsightsJson: {
+          version: "v2",
+          provider: "stub_visual_profile_v1",
+          generatedAt: "2026-03-05T12:00:00.000Z",
+          selectedPhotoIds: ["chem_profile_1"],
+          confidence: 0.82,
+          authenticity: { suspectedHeavyFiltering: false },
+          visualAttraction: {
+            warmth: 71,
+            grooming: 74,
+            expressiveness: 69,
+            cameraPresence: 76,
+            notes: ["clear_capture"],
+          },
+          exclusions: [
+            "no_sensitive_traits",
+            "no_ethnicity_inference",
+            "no_exact_price_estimation",
+            "no_public_hotness_score",
+          ],
+        },
+      },
+    });
+
     const proofResponse = await request(app)
       .post("/v1/account/deletion-requests/reauth")
       .set("Authorization", `Bearer ${token}`)
@@ -138,5 +178,7 @@ describeDb("account deletion routes", () => {
 
     expect(downloadResponse.text).toContain("\"generatedAt\"");
     expect(downloadResponse.text).toContain(email);
+    expect(downloadResponse.text).toContain("\"chemistryConsentV2\"");
+    expect(downloadResponse.text).toContain("\"chemistryInsightsV2\"");
   });
 });

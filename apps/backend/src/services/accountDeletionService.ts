@@ -437,6 +437,8 @@ function buildExportPayload(input: {
     chemistryStatus: string;
     chemistryTags: string[];
     chemistryUpdatedAt: Date | null;
+    chemistryConsentJson: unknown;
+    chemistryInsightsJson: unknown;
   };
   profile: {
     displayName: string;
@@ -463,6 +465,8 @@ function buildExportPayload(input: {
       chemistryStatus: input.user.chemistryStatus,
       chemistryTags: input.user.chemistryTags,
       chemistryUpdatedAt: input.user.chemistryUpdatedAt?.toISOString() ?? null,
+      chemistryConsentV2: input.user.chemistryConsentJson ?? null,
+      chemistryInsightsV2: input.user.chemistryInsightsJson ?? null,
     },
     profile: input.profile
       ? {
@@ -494,6 +498,8 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       chemistryStatus: true,
       chemistryTags: true,
       chemistryUpdatedAt: true,
+      chemistryConsentJson: true,
+      chemistryInsightsJson: true,
       profile: {
         select: {
           displayName: true,

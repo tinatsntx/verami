@@ -2,6 +2,7 @@ import { Router, type Request } from "express";
 import multer from "multer";
 import { z } from "zod";
 
+import { chemistryV2Enabled } from "../config/flags";
 import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { isGodModeRequest } from "../services/godMode";
@@ -20,6 +21,7 @@ import {
   createChemistryScanSession,
   getChemistryState,
   resetChemistryArtifacts,
+  type ChemistrySessionCreateInput,
 } from "../services/chemistry";
 import { getFaceCheckState } from "../services/faceCheck";
 
@@ -60,6 +62,39 @@ const godModeTierSchema = z
     tier: z.enum(["FREE_CORE", "FOUNDING", "MEMBER"]),
   })
   .strict();
+
+const chemistryModuleSchema = z
+  .object({
+    visualAttraction: z.boolean(),
+    styleTrendFit: z.boolean(),
+    premiumPolishCues: z.boolean(),
+    bodyPresentation: z.boolean(),
+  })
+  .strict();
+
+const chemistrySessionCreateSchema = z
+  .object({
+    selectedPhotoIds: z.array(z.string().trim().min(1).max(128)).min(1).max(12),
+    modules: chemistryModuleSchema,
+    bodyPresentationConfirmed: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!Object.values(value.modules).some(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["modules"],
+        message: "Choose at least one Chemistry module.",
+      });
+    }
+    if (value.modules.bodyPresentation && value.bodyPresentationConfirmed !== true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["bodyPresentationConfirmed"],
+        message: "Body presentation requires separate consent.",
+      });
+    }
+  });
 
 const profilePhotoUpload = multer({
   storage: multer.memoryStorage(),
@@ -142,12 +177,18 @@ function parsePositiveInt(value: string | undefined): number | null {
 function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof getChemistryState>>) {
   return {
     enabled: state.enabled,
+    v2Enabled: chemistryV2Enabled(),
     status: state.status,
     updatedAt: state.updatedAt,
     photoCount: state.photoCount,
     maxPhotos: state.maxPhotos,
     consentAt: state.consentAt,
     hasInsights: state.hasInsights,
+    consentVersion: state.consentVersion,
+    modules: state.modules,
+    selectedPhotoIds: state.selectedPhotoIds,
+    bodyConsentAt: state.bodyConsentAt,
+    insightsVersion: state.insightsVersion,
   };
 }
 
@@ -310,6 +351,30 @@ async function resolvePhotoUrlsForResponse(values: string[], requestOrigin: stri
     deduped.push(entry);
   }
   return deduped;
+}
+
+async function resolveChemistryPhotoOptionsForResponse(
+  photos: Array<{ id: string; sourceValue: string }>,
+  requestOrigin: string | null,
+): Promise<Array<{ id: string; url: string }>> {
+  const resolved = await Promise.all(
+    photos.map(async (photo) => {
+      try {
+        const displayUrl = await resolveProfilePhotoDisplayUrl(photo.sourceValue);
+        if (!displayUrl || !displayUrl.trim().length) {
+          return null;
+        }
+        return {
+          id: photo.id,
+          url: ensureRenderablePhotoUrl(displayUrl, requestOrigin),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  return resolved.filter((photo): photo is { id: string; url: string } => Boolean(photo));
 }
 
 async function filterStoredPhotoKeysByResolvable(values: string[]): Promise<string[]> {
@@ -1805,6 +1870,8 @@ dashboardRouter.get(
     }
 
     const state = await getChemistryState(userId);
+    const requestOrigin = resolveRequestOrigin(req);
+    const availablePhotos = await resolveChemistryPhotoOptionsForResponse(state.availablePhotos, requestOrigin);
     const latestScanSession = chemistryEnabled()
       ? await prisma.chemistryScanSession.findFirst({
           where: { userId },
@@ -1825,6 +1892,7 @@ dashboardRouter.get(
       ok: true,
       chemistry: {
         ...serializeChemistryStateForDashboard(state),
+        availablePhotos,
         scan: latestScanSession
           ? {
               status: latestScanSession.status,
@@ -1862,7 +1930,42 @@ dashboardRouter.post(
       });
     }
 
-    const session = await createChemistryScanSession(userId);
+    let session: Awaited<ReturnType<typeof createChemistryScanSession>>;
+    try {
+      if (chemistryV2Enabled()) {
+        const parsed = chemistrySessionCreateSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          throw new AppError(400, "validation_error", "Update your Chemistry selections before starting scan.", {
+            reason: "invalid_chemistry_selection",
+            fields: parsed.error.flatten().fieldErrors,
+          });
+        }
+        session = await createChemistryScanSession(userId, parsed.data as ChemistrySessionCreateInput);
+      } else {
+        session = await createChemistryScanSession(userId);
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (reason === "chemistry_selected_photos_required") {
+        throw new AppError(400, "validation_error", "Choose at least one profile photo for Chemistry.", {
+          reason,
+          fields: { selectedPhotoIds: ["Choose at least one profile photo for Chemistry."] },
+        });
+      }
+      if (reason === "chemistry_modules_required") {
+        throw new AppError(400, "validation_error", "Choose at least one Chemistry module.", {
+          reason,
+          fields: { modules: ["Choose at least one Chemistry module."] },
+        });
+      }
+      if (reason === "chemistry_body_consent_required") {
+        throw new AppError(400, "validation_error", "Body presentation requires separate consent.", {
+          reason,
+          fields: { bodyPresentationConfirmed: ["Body presentation requires separate consent."] },
+        });
+      }
+      throw error;
+    }
     const links = buildChemistryScanLinks(req, session.token);
     res.status(201).json({
       ok: true,
@@ -1871,6 +1974,7 @@ dashboardRouter.post(
       mobileDeepLink: links.mobileDeepLink,
       mobileWebLink: links.mobileWebLink,
       sessionTtlMinutes: chemistryScanSessionTtlMinutes(),
+      consent: session.consent,
     });
   }),
 );

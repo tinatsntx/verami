@@ -74,3 +74,11 @@ export function rcfaMatchRankingEnabled(): boolean {
 export function rcfaExplanationsEnabled(): boolean {
   return getBool("FEATURE_RCFA_EXPLANATIONS_ENABLED", true);
 }
+
+export function chemistryV2Enabled(): boolean {
+  return getBool("FEATURE_CHEMISTRY_V2_ENABLED", true);
+}
+
+export function chemistryV2MatchRankingEnabled(): boolean {
+  return getBool("FEATURE_CHEMISTRY_V2_MATCH_RERANKING_ENABLED", false);
+}

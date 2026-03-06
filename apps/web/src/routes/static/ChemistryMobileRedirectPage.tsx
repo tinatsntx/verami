@@ -118,10 +118,32 @@ export function ChemistryMobileRedirectPage() {
   const [sessionState, setSessionState] = useState<ChemistrySessionState>("loading");
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
+  const [selectedPhotoCount, setSelectedPhotoCount] = useState(0);
+  const [sessionVersion, setSessionVersion] = useState<"v2" | null>(null);
+  const [sessionModules, setSessionModules] = useState<{
+    visualAttraction: boolean;
+    styleTrendFit: boolean;
+    premiumPolishCues: boolean;
+    bodyPresentation: boolean;
+  } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedModuleLabels = useMemo(() => {
+    if (!sessionModules) {
+      return [];
+    }
+    return [
+      sessionModules.visualAttraction ? "Visual attraction cues" : null,
+      sessionModules.styleTrendFit ? "Style and trend fit" : null,
+      sessionModules.premiumPolishCues ? "Premium and polish cues" : null,
+      sessionModules.bodyPresentation ? "Body and physique presentation" : null,
+    ].filter((value): value is string => typeof value === "string");
+  }, [sessionModules]);
+
+  const isChemistryV2Session = sessionVersion === "v2";
 
   useEffect(() => {
     let active = true;
@@ -138,6 +160,9 @@ export function ChemistryMobileRedirectPage() {
         if (!active) return;
         setExpiresAt(session.expiresAt);
         setUploadedCount(session.uploadedCount);
+        setSelectedPhotoCount(session.selectedPhotoCount);
+        setSessionVersion(session.version);
+        setSessionModules(session.modules);
         if (session.status === "active") {
           setSessionState("ready");
           return;
@@ -208,7 +233,7 @@ export function ChemistryMobileRedirectPage() {
     if (!token.length || sessionState !== "ready") {
       return;
     }
-    if (uploadedCount <= 0) {
+    if (!isChemistryV2Session && uploadedCount <= 0) {
       setError("Upload at least one photo before completing Chemistry scan.");
       return;
     }
@@ -219,8 +244,8 @@ export function ChemistryMobileRedirectPage() {
       await completeChemistryScanSession(
         {
           token,
-          scannedAssets: uploadedCount,
-          uploadedAssets: uploadedCount,
+          scannedAssets: isChemistryV2Session ? selectedPhotoCount : uploadedCount,
+          uploadedAssets: isChemistryV2Session ? 0 : uploadedCount,
         },
         { apiBaseUrl },
       );
@@ -240,7 +265,9 @@ export function ChemistryMobileRedirectPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">Verami Chemistry</p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-900">Chemistry web scan</h1>
         <p className="mt-2 text-sm text-slate-700">
-          Choose photos you want included in this scan. We use them to infer non-sensitive interest themes for better match drops.
+          {isChemistryV2Session
+            ? "This Chemistry v2 session uses the profile photos and modules you selected on dashboard to improve curated match drops."
+            : "Choose photos you want included in this scan. We use them to infer non-sensitive interest themes for better match drops."}
         </p>
 
         {sessionState === "loading" ? (
@@ -268,37 +295,78 @@ export function ChemistryMobileRedirectPage() {
         {sessionState === "ready" ? (
           <>
             {expiresAt ? <p className="mt-4 text-xs text-slate-500">Session expires: {formatDateTime(expiresAt)}</p> : null}
-            <p className="mt-1 text-xs text-slate-500">Uploaded so far: {uploadedCount}</p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-              multiple
-              className="hidden"
-              onChange={(event) => {
-                void handleBrowserFiles(event.target.files);
-                event.currentTarget.value = "";
-              }}
-            />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading || completing}
-                className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {uploading ? "Uploading..." : "Choose photos"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleComplete()}
-                disabled={uploading || completing || uploadedCount <= 0}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {completing ? "Submitting..." : "Complete Chemistry scan"}
-              </button>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">Accepted: JPG, PNG, WEBP, HEIC. Large files are auto-compressed.</p>
+            {isChemistryV2Session ? (
+              <>
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-sm font-semibold text-slate-900">Selected profile photos</p>
+                  <p className="mt-1 text-sm text-slate-700">
+                    {selectedPhotoCount} profile photo{selectedPhotoCount === 1 ? "" : "s"} selected for Chemistry.
+                  </p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Chemistry v2 only uses the profile photos you opted into on dashboard. Verification and selfie-review photos are never included.
+                  </p>
+                </div>
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-sm font-semibold text-slate-900">Selected modules</p>
+                  {selectedModuleLabels.length ? (
+                    <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                      {selectedModuleLabels.map((label) => (
+                        <li key={label}>- {label}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-600">No Chemistry modules were attached to this session.</p>
+                  )}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleComplete()}
+                    disabled={completing || selectedPhotoCount <= 0}
+                    className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {completing ? "Submitting..." : "Use selected profile photos"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  Need different photos or modules? Go back to dashboard profile and update your Chemistry selection there.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-xs text-slate-500">Uploaded so far: {uploadedCount}</p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                  multiple
+                  className="hidden"
+                  onChange={(event) => {
+                    void handleBrowserFiles(event.target.files);
+                    event.currentTarget.value = "";
+                  }}
+                />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading || completing}
+                    className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {uploading ? "Uploading..." : "Choose photos"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleComplete()}
+                    disabled={uploading || completing || uploadedCount <= 0}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {completing ? "Submitting..." : "Complete Chemistry scan"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">Accepted: JPG, PNG, WEBP, HEIC. Large files are auto-compressed.</p>
+              </>
+            )}
           </>
         ) : null}
 

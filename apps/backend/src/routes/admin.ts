@@ -348,6 +348,7 @@ async function deleteUserAssociations(client: any, userId: string, normalizedEma
   );
   await safeDeleteMany("faceCheckAttempt", () => client.faceCheckAttempt.deleteMany({ where: { userId } }));
   await safeDeleteMany("chemistryPhoto", () => client.chemistryPhoto.deleteMany({ where: { userId } }));
+  await safeDeleteMany("chemistryScanSession", () => client.chemistryScanSession.deleteMany({ where: { userId } }));
   await safeDeleteMany("verificationStatus", () => client.verificationStatus.deleteMany({ where: { userId } }));
   await safeDeleteMany("phoneVerification", () => client.phoneVerification.deleteMany({ where: { userId } }));
   await safeDeleteMany("profileEmbedding", () => client.profileEmbedding.deleteMany({ where: { userId } }));
@@ -467,6 +468,9 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
         chemistryTags: [],
         chemistryUpdatedAt: null,
         chemistryEmbeddingJson: Prisma.DbNull,
+        chemistryConsentAt: null,
+        chemistryConsentJson: Prisma.DbNull,
+        chemistryInsightsJson: Prisma.DbNull,
         isVerifiedToday: false,
         verificationRefreshedAt: null,
         stripeCustomerId: null,

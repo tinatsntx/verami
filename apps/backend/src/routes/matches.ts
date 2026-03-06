@@ -6,6 +6,7 @@ import { whyThisCouldWork, firstMessageOpeners, draftIntroPlan } from "../ai/ope
 import { DEFAULTS } from "../config/defaults";
 import {
   getMatchRankingExperimentKey,
+  chemistryV2MatchRankingEnabled,
   rcfaEnabled,
   rcfaExplanationsEnabled,
   rcfaMatchRankingEnabled
@@ -39,7 +40,8 @@ import {
 import { buildCompatibilityVector } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
-import { computeJaccard, chemistryDropCount } from "../services/chemistry";
+import { chemistryDropCount } from "../services/chemistry";
+import { buildChemistryMatchSignals } from "../services/chemistryMatch";
 
 export const router = Router();
 
@@ -454,15 +456,6 @@ function getChemistryTagList(
   return Array.from(new Set(all.filter((value) => value.length > 0)));
 }
 
-function findSharedTags(left: string[], right: string[]): string[] {
-  if (!left.length || !right.length) {
-    return [];
-  }
-  const rightSet = new Set(right);
-  const shared = left.filter((tag) => rightSet.has(tag));
-  return Array.from(new Set(shared)).slice(0, 4);
-}
-
 function buildMatchContext(source: MatchContextSource): MatchContext {
   const map = (source.valuesMap?.map ?? {}) as Record<string, unknown>;
   const ageMin = source.preferences?.ageMin;
@@ -634,6 +627,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       (seeker as any).chemistryTags,
       seeker.valuesMap?.map,
     );
+    const seekerChemistryInsights = (seeker as any).chemistryInsightsJson ?? null;
     const seekerTier = resolveMembershipTier({
       planStatus: seeker.planStatus,
       membershipActiveUntil: seeker.membershipActiveUntil,
@@ -710,6 +704,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             membershipActiveUntil: true,
             membershipSource: true,
             chemistryTags: true,
+            chemistryInsightsJson: true,
           },
         })
       : [];
@@ -737,15 +732,22 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           candidateStatus?.chemistryTags,
           { interests: entry.candidate.interests },
         );
-        const chemistrySimilarity = computeJaccard(seekerChemistryTags, candidateChemistryTags);
-        const chemistryBoost = chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * chemistrySimilarity : 0;
-        const sharedChemistryTags = findSharedTags(seekerChemistryTags, candidateChemistryTags);
+        const chemistrySignals = buildChemistryMatchSignals({
+          seekerTags: seekerChemistryTags,
+          candidateTags: candidateChemistryTags,
+          seekerInsights: seekerChemistryInsights,
+          candidateInsights: candidateStatus?.chemistryInsightsJson ?? null,
+          maxBoost: CHEMISTRY_MATCH_BOOST,
+          chemistryV2Enabled: chemistryV2MatchRankingEnabled(),
+        });
         return {
           ...entry,
-          baseAdjustedScore: entry.score + laneBoost + chemistryBoost,
+          baseAdjustedScore: entry.score + laneBoost + chemistrySignals.boost,
           candidateIsPaidLane,
-          chemistrySimilarity,
-          sharedChemistryTags,
+          chemistrySimilarity: chemistrySignals.similarity,
+          chemistryBoost: chemistrySignals.boost,
+          chemistrySource: chemistrySignals.source,
+          sharedChemistryTags: chemistrySignals.sharedTags,
         };
       });
 
@@ -953,6 +955,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         chemistry: {
           similarity: Number((entry.chemistrySimilarity ?? 0).toFixed(3)),
           sharedTags: sharedChemistryTags,
+          source: entry.chemistrySource ?? "none",
         },
         whyYoureSeeingThis,
         explanations: {},
@@ -963,12 +966,10 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             (
               entry.baseAdjustedScore -
               entry.score -
-              (entry.chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * entry.chemistrySimilarity : 0)
+              (entry.chemistryBoost ?? 0)
             ).toFixed(3),
           ),
-          chemistryBoost: Number(
-            (entry.chemistrySimilarity > 0 ? CHEMISTRY_MATCH_BOOST * entry.chemistrySimilarity : 0).toFixed(3),
-          ),
+          chemistryBoost: Number((entry.chemistryBoost ?? 0).toFixed(3)),
           rcfaBoost: Number((entry.rcfaBoost ?? 0).toFixed(3)),
         },
         chat,

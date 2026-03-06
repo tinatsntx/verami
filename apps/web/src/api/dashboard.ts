@@ -166,26 +166,56 @@ type DashboardProfilePhotosResponse = {
   tier: "FREE_CORE" | "FOUNDING" | "MEMBER";
 };
 
+export type DashboardChemistryModules = {
+  visualAttraction: boolean;
+  styleTrendFit: boolean;
+  premiumPolishCues: boolean;
+  bodyPresentation: boolean;
+};
+
+export type DashboardChemistryPhoto = {
+  id: string;
+  url: string;
+};
+
+export type DashboardChemistryConsent = {
+  enabled: boolean;
+  version: "v2";
+  capturedAt: string;
+  bodyConsentAt: string | null;
+  modules: DashboardChemistryModules;
+  selectedPhotoIds: string[];
+};
+
+export type DashboardChemistryState = {
+  enabled: boolean;
+  v2Enabled: boolean;
+  status: "off" | "pending" | "ready" | "error";
+  updatedAt: string | null;
+  photoCount: number;
+  maxPhotos: number;
+  consentAt: string | null;
+  hasInsights: boolean;
+  consentVersion: "v2" | null;
+  modules: DashboardChemistryModules;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: DashboardChemistryPhoto[];
+  insightsVersion: "v2" | null;
+  scan: {
+    status: string;
+    createdAt: string | null;
+    expiresAt: string | null;
+    uploadedCount: number;
+    mobileDeepLink: string | null;
+    mobileWebLink: string | null;
+    sessionTtlMinutes: number;
+  };
+};
+
 type DashboardChemistryResponse = {
   ok: true;
-  chemistry: {
-    enabled: boolean;
-    status: "off" | "pending" | "ready" | "error";
-    updatedAt: string | null;
-    photoCount: number;
-    maxPhotos: number;
-    consentAt: string | null;
-    hasInsights: boolean;
-    scan: {
-      status: string;
-      createdAt: string | null;
-      expiresAt: string | null;
-      uploadedCount: number;
-      mobileDeepLink: string | null;
-      mobileWebLink: string | null;
-      sessionTtlMinutes: number;
-    };
-  };
+  chemistry: DashboardChemistryState;
 };
 
 type ConciergeThreadResponse = {
@@ -351,7 +381,11 @@ export async function fetchDashboardChemistry() {
   return getMemberJSON<DashboardChemistryResponse>("/v1/me/chemistry");
 }
 
-export async function createDashboardChemistryMobileSession() {
+export async function createDashboardChemistryMobileSession(payload: {
+  selectedPhotoIds: string[];
+  modules: DashboardChemistryModules;
+  bodyPresentationConfirmed?: boolean;
+} | undefined) {
   return postMemberJSON<{
     ok: true;
     token: string;
@@ -359,7 +393,8 @@ export async function createDashboardChemistryMobileSession() {
     mobileDeepLink: string;
     mobileWebLink: string;
     sessionTtlMinutes: number;
-  }>("/v1/me/chemistry/mobile-session", {});
+    consent: DashboardChemistryConsent | null;
+  }>("/v1/me/chemistry/mobile-session", payload ?? {});
 }
 
 export async function resetDashboardChemistry() {

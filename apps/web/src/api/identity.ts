@@ -241,12 +241,28 @@ export async function getChemistryScanSessionStatus(
   status: "active" | "completed" | "expired";
   expiresAt: string;
   uploadedCount: number;
+  selectedPhotoCount: number;
+  modules: {
+    visualAttraction: boolean;
+    styleTrendFit: boolean;
+    premiumPolishCues: boolean;
+    bodyPresentation: boolean;
+  } | null;
+  version: "v2" | null;
 }> {
   return getJSON<{
     ok: true;
     status: "active" | "completed" | "expired";
     expiresAt: string;
     uploadedCount: number;
+    selectedPhotoCount: number;
+    modules: {
+      visualAttraction: boolean;
+      styleTrendFit: boolean;
+      premiumPolishCues: boolean;
+      bodyPresentation: boolean;
+    } | null;
+    version: "v2" | null;
   }>(buildChemistrySessionPath(token, "", options), { cache: "no-store" });
 }
 

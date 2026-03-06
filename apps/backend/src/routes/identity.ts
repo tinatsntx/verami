@@ -996,6 +996,9 @@ publicRouter.get(
         status: session.status,
         expiresAt: session.expiresAt,
         uploadedCount: session.uploadedCount,
+        selectedPhotoCount: session.selectedPhotoCount,
+        modules: session.modules,
+        version: session.version,
       });
     } catch (error: any) {
       const reason = error?.message ?? "chemistry_scan_session_invalid";
@@ -1053,6 +1056,14 @@ publicRouter.post(
       });
     } catch (error: any) {
       const reason = error?.message ?? "chemistry_upload_failed";
+      if (reason === "chemistry_selected_profile_photos_only") {
+        throw new AppError(
+          410,
+          "GONE",
+          "Chemistry v2 uses the profile photos you already selected on dashboard. No extra uploads are needed here.",
+          { reason },
+        );
+      }
       if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
         throw new AppError(404, "NOT_FOUND", "Chemistry scan session not found.", { reason });
       }

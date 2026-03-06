@@ -2,8 +2,25 @@ import { Prisma } from "@prisma/client";
 import { randomBytes } from "crypto";
 import sharp from "sharp";
 
+import { chemistryV2Enabled } from "../config/flags";
 import { prisma } from "../db/prisma";
 import { deleteTrustMedia, downloadTrustMedia, uploadChemistryMedia } from "./trustMediaStorage";
+import {
+  analyzeChemistryV2Photo,
+  buildDefaultChemistryConsentV2,
+  buildChemistrySelectableProfilePhotos,
+  buildChemistryV2SessionMetadata,
+  downloadChemistrySourcePhotoBytes,
+  generateChemistryInsightsV2,
+  parseChemistryConsentV2,
+  parseChemistryInsightsV2,
+  parseChemistryV2SessionMetadata,
+  type ChemistryConsentV2,
+  type ChemistrySelectableProfilePhoto,
+  type ChemistryV2Modules,
+  type ChemistryV2SessionMetadata,
+  type ChemistryV2PhotoRef,
+} from "./chemistryV2";
 import {
   buildChemistryProfile,
   CHEMISTRY_ALLOWED_TAGS,
@@ -48,6 +65,20 @@ export type ChemistryState = {
   maxPhotos: number;
   consentAt: string | null;
   hasInsights: boolean;
+  consentVersion: "v2" | null;
+  modules: ChemistryV2Modules;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: ChemistrySelectableProfilePhoto[];
+  insightsVersion: "v2" | null;
+  provider: string | null;
+  confidence: number | null;
+};
+
+export type ChemistrySessionCreateInput = {
+  modules: ChemistryV2Modules;
+  selectedPhotoIds: string[];
+  bodyPresentationConfirmed?: boolean;
 };
 
 type ChemistryScanSessionStatus = "active" | "completed" | "expired";
@@ -128,6 +159,14 @@ function asRecord(value: unknown): Record<string, unknown> {
     return {};
   }
   return value as Record<string, unknown>;
+}
+
+async function listChemistrySelectableProfilePhotosForUser(userId: string): Promise<ChemistrySelectableProfilePhoto[]> {
+  const profile = await prisma.profile.findUnique({
+    where: { userId },
+    select: { photos: true },
+  });
+  return buildChemistrySelectableProfilePhotos(profile?.photos ?? [], chemistryMaxPhotos());
 }
 
 function buildChemistryEmbeddingPayload(tags: string[], insights: ChemistryInsights): Prisma.InputJsonValue {
@@ -254,20 +293,30 @@ export function computeJaccard(left: string[], right: string[]): number {
 }
 
 export async function getChemistryState(userId: string): Promise<ChemistryState> {
+  const maxPhotos = chemistryMaxPhotos();
+  const disabledState: ChemistryState = {
+    enabled: false,
+    status: "off",
+    tags: [],
+    updatedAt: null,
+    photoCount: 0,
+    maxPhotos,
+    consentAt: null,
+    hasInsights: false,
+    consentVersion: null,
+    modules: buildDefaultChemistryConsentV2([]).modules,
+    selectedPhotoIds: [],
+    bodyConsentAt: null,
+    availablePhotos: [],
+    insightsVersion: null,
+    provider: null,
+    confidence: null,
+  };
   if (!chemistryEnabled()) {
-    return {
-      enabled: false,
-      status: "off",
-      tags: [],
-      updatedAt: null,
-      photoCount: 0,
-      maxPhotos: chemistryMaxPhotos(),
-      consentAt: null,
-      hasInsights: false,
-    };
+    return disabledState;
   }
   try {
-    const [user, photoCount] = await Promise.all([
+    const [user, legacyPhotoCount, availablePhotos] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -275,16 +324,25 @@ export async function getChemistryState(userId: string): Promise<ChemistryState>
           chemistryTags: true,
           chemistryUpdatedAt: true,
           chemistryConsentAt: true,
+          chemistryConsentJson: true,
+          chemistryInsightsJson: true,
           chemistryEmbeddingJson: true,
         },
       }),
       prisma.chemistryPhoto.count({
         where: { userId },
       }),
+      listChemistrySelectableProfilePhotosForUser(userId),
     ]);
 
+    const availablePhotoIds = availablePhotos.map((photo) => photo.id);
+    const defaultConsent = buildDefaultChemistryConsentV2(availablePhotoIds);
+    const consent = parseChemistryConsentV2(user?.chemistryConsentJson, availablePhotoIds) ?? defaultConsent;
+    const insights = parseChemistryInsightsV2(user?.chemistryInsightsJson);
     const embeddingRecord = asRecord(user?.chemistryEmbeddingJson);
-    const hasInsights = typeof embeddingRecord.insights === "object" && embeddingRecord.insights !== null;
+    const hasLegacyInsights = typeof embeddingRecord.insights === "object" && embeddingRecord.insights !== null;
+    const hasInsights = Boolean(insights) || hasLegacyInsights;
+    const photoCount = consent.selectedPhotoIds.length > 0 ? consent.selectedPhotoIds.length : legacyPhotoCount;
 
     return {
       enabled: true,
@@ -292,23 +350,26 @@ export async function getChemistryState(userId: string): Promise<ChemistryState>
       tags: normalizeTags(user?.chemistryTags ?? []),
       updatedAt: user?.chemistryUpdatedAt?.toISOString() ?? null,
       photoCount,
-      maxPhotos: chemistryMaxPhotos(),
+      maxPhotos,
       consentAt: user?.chemistryConsentAt?.toISOString() ?? null,
       hasInsights,
+      consentVersion: consent.enabled ? "v2" : null,
+      modules: consent.modules,
+      selectedPhotoIds: consent.selectedPhotoIds,
+      bodyConsentAt: consent.bodyConsentAt,
+      availablePhotos,
+      insightsVersion: insights?.version ?? null,
+      provider: insights?.provider ?? null,
+      confidence: insights?.confidence ?? null,
     };
   } catch (error) {
     if (!isMissingChemistryTableError(error)) {
       throw error;
     }
     return {
+      ...disabledState,
       enabled: true,
       status: "error",
-      tags: [],
-      updatedAt: null,
-      photoCount: 0,
-      maxPhotos: chemistryMaxPhotos(),
-      consentAt: null,
-      hasInsights: false,
     };
   }
 }
@@ -368,6 +429,8 @@ export async function updateChemistryTags(userId: string, tags: string[]): Promi
       chemistryStatus: chemistryEnabled() ? "ready" : "off",
       chemistryEmbeddingJson: buildChemistryEmbeddingPayload(normalized, insights),
       chemistryConsentAt: new Date(),
+      chemistryConsentJson: Prisma.JsonNull,
+      chemistryInsightsJson: Prisma.JsonNull,
     },
   });
   return normalized;
@@ -379,6 +442,7 @@ async function resolveChemistryScanSession(token: string): Promise<{
   status: ChemistryScanSessionStatus;
   uploadedCount: number;
   expiresAt: Date;
+  metadata: Prisma.JsonValue | null;
 }> {
   const session = await prisma.chemistryScanSession.findUnique({
     where: { token },
@@ -388,6 +452,7 @@ async function resolveChemistryScanSession(token: string): Promise<{
       status: true,
       uploadedCount: true,
       expiresAt: true,
+      metadata: true,
     },
   });
   if (!session) {
@@ -409,18 +474,59 @@ async function resolveChemistryScanSession(token: string): Promise<{
     status: ChemistryScanSessionStatus;
     uploadedCount: number;
     expiresAt: Date;
+    metadata: Prisma.JsonValue | null;
   };
 }
 
-export async function createChemistryScanSession(userId: string): Promise<{
+export async function createChemistryScanSession(
+  userId: string,
+  input?: ChemistrySessionCreateInput,
+): Promise<{
   token: string;
   expiresAt: string;
+  consent: ChemistryConsentV2 | null;
 }> {
   if (!chemistryEnabled()) {
     throw new Error("chemistry_disabled");
   }
   const token = randomBytes(20).toString("hex");
   const expiresAt = new Date(Date.now() + chemistryScanSessionTtlMinutes() * 60 * 1000);
+  let consent: ChemistryConsentV2 | null = null;
+  let sessionMetadata: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput = Prisma.JsonNull;
+
+  if (chemistryV2Enabled() && input) {
+    const availablePhotos = await listChemistrySelectableProfilePhotosForUser(userId);
+    const selectedPhotoMap = new Map<string, ChemistryV2PhotoRef>();
+    availablePhotos.forEach((photo) => {
+      selectedPhotoMap.set(photo.id, { id: photo.id, sourceValue: photo.sourceValue });
+    });
+    const selectedPhotos = input.selectedPhotoIds
+      .map((photoId) => selectedPhotoMap.get(photoId))
+      .filter((photo): photo is ChemistryV2PhotoRef => Boolean(photo));
+    if (!selectedPhotos.length) {
+      throw new Error("chemistry_selected_photos_required");
+    }
+    if (!Object.values(input.modules).some(Boolean)) {
+      throw new Error("chemistry_modules_required");
+    }
+    if (input.modules.bodyPresentation && !input.bodyPresentationConfirmed) {
+      throw new Error("chemistry_body_consent_required");
+    }
+    const capturedAt = new Date().toISOString();
+    consent = {
+      enabled: true,
+      version: "v2",
+      capturedAt,
+      bodyConsentAt: input.modules.bodyPresentation ? capturedAt : null,
+      modules: input.modules,
+      selectedPhotoIds: selectedPhotos.map((photo) => photo.id),
+    };
+    sessionMetadata = buildChemistryV2SessionMetadata({
+      consent,
+      selectedPhotos,
+    }) as Prisma.InputJsonValue;
+  }
+
   await prisma.chemistryScanSession.create({
     data: {
       userId,
@@ -428,7 +534,7 @@ export async function createChemistryScanSession(userId: string): Promise<{
       status: "active",
       expiresAt,
       uploadedCount: 0,
-      metadata: Prisma.JsonNull,
+      metadata: sessionMetadata,
     },
   });
   await prisma.user.update({
@@ -436,11 +542,13 @@ export async function createChemistryScanSession(userId: string): Promise<{
     data: {
       chemistryStatus: "pending",
       chemistryConsentAt: new Date(),
+      chemistryConsentJson: consent ? (consent as Prisma.InputJsonValue) : undefined,
     },
   });
   return {
     token,
     expiresAt: expiresAt.toISOString(),
+    consent,
   };
 }
 
@@ -449,13 +557,20 @@ export async function getChemistryScanSession(token: string): Promise<{
   expiresAt: string;
   status: string;
   uploadedCount: number;
+  selectedPhotoCount: number;
+  modules: ChemistryV2Modules | null;
+  version: "v2" | null;
 }> {
   const session = await resolveChemistryScanSession(token);
+  const metadata = parseChemistryV2SessionMetadata(session.metadata);
   return {
     userId: session.userId,
     expiresAt: session.expiresAt.toISOString(),
     status: session.status,
     uploadedCount: session.uploadedCount,
+    selectedPhotoCount: metadata?.selectedPhotos.length ?? session.uploadedCount,
+    modules: metadata?.consent.modules ?? null,
+    version: metadata?.version ?? null,
   };
 }
 
@@ -464,6 +579,9 @@ export async function addChemistryPhotoFromScanSession(token: string, file: Expr
   photoId: string;
 }> {
   const session = await resolveChemistryScanSession(token);
+  if (parseChemistryV2SessionMetadata(session.metadata)) {
+    throw new Error("chemistry_selected_profile_photos_only");
+  }
   if (session.uploadedCount >= chemistryScanUploadCap()) {
     throw new Error("chemistry_scan_upload_cap");
   }
@@ -482,12 +600,26 @@ export async function addChemistryPhotoFromScanSession(token: string, file: Expr
 
 export async function completeChemistryScanSession(token: string, metadata?: Record<string, unknown>): Promise<{ userId: string }> {
   const session = await resolveChemistryScanSession(token);
+  const sessionMetadata = parseChemistryV2SessionMetadata(session.metadata);
+  const mergedMetadata = sessionMetadata
+    ? ({
+        ...sessionMetadata,
+        scannedAssets:
+          typeof metadata?.scannedAssets === "number" && Number.isFinite(metadata.scannedAssets)
+            ? metadata.scannedAssets
+            : sessionMetadata.scannedAssets,
+        uploadedAssets:
+          typeof metadata?.uploadedAssets === "number" && Number.isFinite(metadata.uploadedAssets)
+            ? metadata.uploadedAssets
+            : sessionMetadata.uploadedAssets,
+      } satisfies Record<string, unknown>)
+    : ((metadata ?? Prisma.JsonNull) as unknown as Prisma.InputJsonValue);
   await prisma.chemistryScanSession.update({
     where: { id: session.id },
     data: {
       status: "completed",
       completedAt: new Date(),
-      metadata: (metadata ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+      metadata: mergedMetadata as Prisma.InputJsonValue,
     },
   });
   return { userId: session.userId };
@@ -518,14 +650,114 @@ export async function resetChemistryArtifacts(userId: string): Promise<void> {
         chemistryUpdatedAt: null,
         chemistryEmbeddingJson: Prisma.JsonNull,
         chemistryConsentAt: null,
+        chemistryConsentJson: Prisma.JsonNull,
+        chemistryInsightsJson: Prisma.JsonNull,
       },
     });
   });
 }
 
+async function processChemistryV2Session(userId: string, metadata: ChemistryV2SessionMetadata): Promise<{
+  tags: string[];
+  summary: string;
+}> {
+  const selectedPhotos = metadata.selectedPhotos.slice(0, chemistryMaxPhotos());
+  const extractedTags: string[] = [];
+  const analyses: Awaited<ReturnType<typeof analyzeChemistryV2Photo>>[] = [];
+
+  for (const photo of selectedPhotos) {
+    try {
+      const image = await downloadChemistrySourcePhotoBytes(photo.sourceValue);
+      const tags = await extractTagsFromImage(image, {
+        fileName: photo.sourceValue.split("/").pop() ?? undefined,
+      });
+      extractedTags.push(...tags);
+      analyses.push(
+        await analyzeChemistryV2Photo({
+          id: photo.id,
+          sourceValue: photo.sourceValue,
+          image,
+          tags,
+        }),
+      );
+    } catch (error) {
+      console.warn("[chemistry] failed to process selected profile photo", {
+        userId,
+        photoId: photo.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (!analyses.length) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        chemistryStatus: "error",
+      },
+    });
+    return {
+      tags: [],
+      summary: "Chemistry could not analyze the selected profile photos.",
+    };
+  }
+
+  const userContext = await prisma.valuesMap.findUnique({
+    where: { userId },
+    select: { map: true },
+  });
+  const map = (userContext?.map ?? {}) as Record<string, unknown>;
+  const contextLabels = [
+    ...normalizeTags(map.interests as unknown[]),
+    ...mapModelLabelsToTags(asStringArray(map.values)),
+  ];
+  const profile = buildChemistryProfile([...extractedTags, ...contextLabels], []);
+  const tags = normalizeTags(profile.tags).slice(0, 20);
+  const blurryCount = analyses.filter((photo) => photo.blurry).length;
+  const lowLightCount = analyses.filter((photo) => photo.lowLight).length;
+  const legacyInsights = extractInsightsFromTags(tags, analyses.length, blurryCount, lowLightCount);
+  const v2Insights = await generateChemistryInsightsV2({
+    modules: metadata.consent.modules,
+    selectedPhotoIds: metadata.consent.selectedPhotoIds,
+    photos: analyses,
+  });
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      chemistryStatus: "ready",
+      chemistryTags: tags,
+      chemistryUpdatedAt: new Date(),
+      chemistryEmbeddingJson: buildChemistryEmbeddingPayload(tags, legacyInsights),
+      chemistryConsentAt: new Date(metadata.consent.capturedAt),
+      chemistryConsentJson: metadata.consent as Prisma.InputJsonValue,
+      chemistryInsightsJson: v2Insights as Prisma.InputJsonValue,
+    },
+  });
+
+  return {
+    tags,
+    summary: profile.summary,
+  };
+}
+
 export async function processChemistryUploads(userId: string): Promise<{ tags: string[]; summary: string }> {
   if (!chemistryEnabled()) {
     return { tags: [], summary: "Chemistry is disabled." };
+  }
+  if (chemistryV2Enabled()) {
+    const latestSession = await prisma.chemistryScanSession.findFirst({
+      where: {
+        userId,
+        status: "completed",
+      },
+      orderBy: { createdAt: "desc" },
+      select: { metadata: true },
+    });
+    const sessionMetadata = parseChemistryV2SessionMetadata(latestSession?.metadata ?? null);
+    if (sessionMetadata) {
+      return processChemistryV2Session(userId, sessionMetadata);
+    }
   }
   const photos = await prisma.chemistryPhoto.findMany({
     where: { userId },
@@ -591,6 +823,8 @@ export async function processChemistryUploads(userId: string): Promise<{ tags: s
       chemistryUpdatedAt: new Date(),
       chemistryEmbeddingJson: buildChemistryEmbeddingPayload(tags, insights),
       chemistryConsentAt: new Date(),
+      chemistryConsentJson: Prisma.JsonNull,
+      chemistryInsightsJson: Prisma.JsonNull,
     },
   });
 
