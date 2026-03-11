@@ -799,6 +799,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         });
 
         rcfaCompatibilityMap = new Map();
+        const compatibilityCacheInserts = [];
         for (const candidateId of candidateIdsForRcfa) {
           const resultA = latestByUser.get(seeker.id);
           const resultB = latestByUser.get(candidateId);
@@ -830,15 +831,20 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             },
           );
           rcfaCompatibilityMap.set(candidateId, compatibility);
-          await prisma.rcfaCompatibilityCache.create({
-            data: {
-              userAId,
-              userBId,
-              version: cacheVersion,
-              vector: compatibility.vector as any,
-              foundational: compatibility.foundationalFit as any,
-              rankValue: compatibility.rankValue ?? null,
-            },
+          compatibilityCacheInserts.push({
+            userAId,
+            userBId,
+            version: cacheVersion,
+            vector: compatibility.vector as any,
+            foundational: compatibility.foundationalFit as any,
+            rankValue: compatibility.rankValue ?? null,
+          });
+        }
+
+        if (compatibilityCacheInserts.length > 0) {
+          await prisma.rcfaCompatibilityCache.createMany({
+            data: compatibilityCacheInserts,
+            skipDuplicates: true,
           });
         }
       } catch (error) {
