@@ -107,7 +107,7 @@ describe('IDV Types', () => {
 
   it('should allow implementing IdvProvider interface', async () => {
     const mockProvider: IdvProvider = {
-      analyze: async (captures: CaptureBundle): Promise<IdvResult> => {
+      analyze: async (_captures: CaptureBundle): Promise<IdvResult> => {
         return {
           scores: {
             document: 90,
