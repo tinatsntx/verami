@@ -138,7 +138,7 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
       },
     });
 
-    await Promise.allSettled(
+    const outcomes = await Promise.allSettled(
       eligible.map(async (event) => {
         try {
           await publish(event);
@@ -146,14 +146,13 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
             where: { id: event.id },
             data: { publishedAt: now, lastError: null },
           });
-          result.publishedCount += 1;
+          return true;
         } catch (error) {
           const errorMessage = formatError(error);
           await db.domainEvent.update({
             where: { id: event.id },
             data: { lastError: errorMessage },
           });
-          result.failedCount += 1;
           console.warn(
             JSON.stringify({
               event: "domain_events.publisher.failed",
@@ -165,11 +164,19 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
               error: errorMessage,
             }),
           );
-        } finally {
-          result.processedCount += 1;
+          throw error;
         }
       }),
     );
+
+    for (const outcome of outcomes) {
+      result.processedCount += 1;
+      if (outcome.status === "fulfilled") {
+        result.publishedCount += 1;
+      } else {
+        result.failedCount += 1;
+      }
+    }
 
     console.info(
       JSON.stringify({
