@@ -1,34 +1,7 @@
-import { expect, test, type Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
 
 import { mockAuthenticatedUser } from "./helpers/auth";
-
-const JSON_HEADERS = { "Content-Type": "application/json" } as const;
-const DEFAULT_ORIGIN = "http://127.0.0.1:5173";
-const API_HOST = "https://api.verami.app";
-const CORS_HEADERS = {
-  ...JSON_HEADERS,
-  "Access-Control-Allow-Origin": DEFAULT_ORIGIN,
-  "Access-Control-Allow-Credentials": "true",
-  "Access-Control-Allow-Headers": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
-  Vary: "Origin",
-} as const;
-
-function apiPath(pathPattern: string): RegExp {
-  return new RegExp(`^${API_HOST}${pathPattern}$`);
-}
-
-function fulfillPreflight(route: Route): boolean {
-  if (route.request().method() !== "OPTIONS") {
-    return false;
-  }
-  route.fulfill({
-    status: 204,
-    headers: CORS_HEADERS,
-    body: "",
-  });
-  return true;
-}
 
 test.describe("dashboard messages UI", () => {
   test("renders constrained outgoing bubbles and visible composer", async ({ page }) => {
