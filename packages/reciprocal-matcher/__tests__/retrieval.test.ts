@@ -13,9 +13,9 @@ describe("retrieval module", () => {
   describe("tokenize", () => {
     it("should return empty array for empty or nullish text", () => {
       expect(tokenize("")).toEqual([]);
-      // @ts-expect-error
+      // @ts-expect-error testing invalid input
       expect(tokenize(null)).toEqual([]);
-      // @ts-expect-error
+      // @ts-expect-error testing invalid input
       expect(tokenize(undefined)).toEqual([]);
     });
 
