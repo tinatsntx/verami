@@ -138,35 +138,38 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
       },
     });
 
-    for (const event of eligible) {
-      try {
-        await publish(event);
-        await db.domainEvent.update({
-          where: { id: event.id },
-          data: { publishedAt: now, lastError: null },
-        });
-        result.publishedCount += 1;
-      } catch (error) {
-        const errorMessage = formatError(error);
-        await db.domainEvent.update({
-          where: { id: event.id },
-          data: { lastError: errorMessage },
-        });
-        result.failedCount += 1;
-        console.warn(
-          JSON.stringify({
-            event: "domain_events.publisher.failed",
-            id: event.id,
-            type: event.type,
-            aggregateType: event.aggregateType,
-            aggregateId: event.aggregateId,
-            attempts: event.attempts + 1,
-            error: errorMessage,
-          }),
-        );
-      }
-      result.processedCount += 1;
-    }
+    await Promise.allSettled(
+      eligible.map(async (event) => {
+        try {
+          await publish(event);
+          await db.domainEvent.update({
+            where: { id: event.id },
+            data: { publishedAt: now, lastError: null },
+          });
+          result.publishedCount += 1;
+        } catch (error) {
+          const errorMessage = formatError(error);
+          await db.domainEvent.update({
+            where: { id: event.id },
+            data: { lastError: errorMessage },
+          });
+          result.failedCount += 1;
+          console.warn(
+            JSON.stringify({
+              event: "domain_events.publisher.failed",
+              id: event.id,
+              type: event.type,
+              aggregateType: event.aggregateType,
+              aggregateId: event.aggregateId,
+              attempts: event.attempts + 1,
+              error: errorMessage,
+            }),
+          );
+        } finally {
+          result.processedCount += 1;
+        }
+      }),
+    );
 
     console.info(
       JSON.stringify({
