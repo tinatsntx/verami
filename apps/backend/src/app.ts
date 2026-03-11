@@ -1,7 +1,6 @@
 import express, { Express } from "express";
 import type { Request, Response } from "express";
 import cookieParser from "cookie-parser";
-import helmet from "helmet";
 import csurf from "csurf";
 import cors from "cors";
 import path from "path";
@@ -70,9 +69,6 @@ export function createApp(): Express {
   });
   app.use(cors(corsOpts));
   app.options("*", cors(corsOpts));
-  if (isProduction) {
-    app.use(helmet());
-  }
 
   if (stripeEnabled) {
     app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
