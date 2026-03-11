@@ -1,33 +1,33 @@
 {
-    "name":  "@duet/shared",
-    "version":  "0.1.0",
-    "type":  "commonjs",
-    "private":  true,
-    "exports":  {
-                    ".":  {
-                              "types":  "./dist/index.d.ts",
-                              "default":  "./dist/index.js"
-                          },
-                    "./*":  {
-                                "types":  "./dist/*.d.ts",
-                                "default":  "./dist/*.js"
-                            }
-                },
-    "main":  "./dist/index.js",
-    "types":  "./dist/index.d.ts",
-    "files":  [
-                  "dist",
-                  "src"
-              ],
-    "dependencies":  {
-                         "sharp":  "^0.33.5",
-                         "zod":  "^3.23.8"
-                     },
-    "devDependencies":  {
-                            "typescript":  "^5.4.5"
-                        },
-    "scripts":  {
-                    "build":  "tsc -p tsconfig.json",
-                    "typecheck":  "tsc -p tsconfig.json --noEmit"
-                }
+    "name": "@duet/shared",
+    "version": "0.1.0",
+    "type": "commonjs",
+    "private": true,
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./*": {
+            "types": "./dist/*.d.ts",
+            "default": "./dist/*.js"
+        }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "files": [
+        "dist",
+        "src"
+    ],
+    "dependencies": {
+        "sharp": "^0.33.5",
+        "zod": "^3.23.8"
+    },
+    "devDependencies": {
+        "typescript": "^5.4.5"
+    },
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit"
+    }
 }
