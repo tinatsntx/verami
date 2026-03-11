@@ -38,6 +38,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Build packages
+        run: npm run build:packages
+
       - name: Type check
         run: npm run typecheck
 
