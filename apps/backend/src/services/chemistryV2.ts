@@ -7,6 +7,7 @@ import { z } from "zod";
 import { DEFAULTS } from "../config/defaults";
 import { createResponse, parseResponseJson, shouldUseStub } from "../ai/responsesClient";
 import { downloadProfilePhotoBytes, normalizeProfilePhotoStorageKey } from "./profilePhotoStorage";
+import { detectFaceAndLandmarks } from "@duet/shared";
 
 export const CHEMISTRY_V2_EXCLUSIONS = [
   "no_sensitive_traits",
@@ -602,8 +603,8 @@ export async function analyzeChemistryV2Photo(input: {
 
   let faceCoverage: number | null = null;
   try {
-    const shared = await import("@duet/shared");
-    const detection = await shared.detectFaceAndLandmarks(input.image);
+
+    const detection = await detectFaceAndLandmarks(input.image);
     if (detection?.box) {
       faceCoverage = Number((detection.box.width * detection.box.height).toFixed(3));
     }
