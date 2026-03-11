@@ -1,44 +1,4 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`Trait engine schema > matches the InferResult contract 1`] = `
-{
-  "properties": {
-    "insights": {
-      "items": "string",
-      "maxItems": 3,
-      "type": "array",
-    },
-    "summary": {
-      "maxLength": 160,
-      "optional": true,
-      "type": "string",
-    },
-    "traits": {
-      "description": "Map of normalized trait keys to deterministic scores",
-      "valueSchema": {
-        "properties": {
-          "confidence": "number",
-          "value": [
-            "string",
-            "number",
-            "boolean",
-          ],
-        },
-        "required": [
-          "value",
-          "confidence",
-        ],
-        "type": "object",
-      },
-    },
-  },
-  "required": [
-    "traits",
-    "insights",
-  ],
-  "type": "object",
-}
-`;
+// Jest Snapshot v1, https://goo.gl/fbAQLP
 
 exports[`Trait engine schema matches the InferResult contract 1`] = `
 {
