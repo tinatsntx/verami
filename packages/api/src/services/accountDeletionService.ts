@@ -465,12 +465,16 @@ export async function claimDueDeletionRequests(limit = 25) {
     take: limit
   });
 
+  const targetUserIds = Array.from(new Set(due.map((r) => r.userId)));
+  const targetUsers = await prisma.user.findMany({
+    where: { id: { in: targetUserIds } },
+    select: { id: true, deletionHold: true, deletionHoldReason: true, billingStatus: true }
+  });
+  const userLookup = new Map(targetUsers.map((u) => [u.id, u]));
+
   const claimed: string[] = [];
   for (const request of due) {
-    const targetUser = await prisma.user.findUnique({
-      where: { id: request.userId },
-      select: { deletionHold: true, deletionHoldReason: true, billingStatus: true }
-    });
+    const targetUser = userLookup.get(request.userId);
     if (!targetUser) {
       continue;
     }
