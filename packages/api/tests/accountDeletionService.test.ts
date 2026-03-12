@@ -29,10 +29,9 @@ describe("account deletion service", () => {
       { id: "req_1", userId: "user_a" },
       { id: "req_2", userId: "user_b" }
     ] as any);
-    vi.spyOn(prisma.user, "findMany").mockResolvedValue([
-      { id: "user_a", deletionHold: false, billingStatus: "paid" },
-      { id: "user_b", deletionHold: false, billingStatus: "paid" }
-    ] as any);
+    vi.spyOn(prisma.user, "findUnique")
+      .mockResolvedValueOnce({ deletionHold: false, billingStatus: "paid" } as any)
+      .mockResolvedValueOnce({ deletionHold: false, billingStatus: "paid" } as any);
     vi.spyOn(prisma.accountDeletionRequest, "updateMany").mockResolvedValue({ count: 1 } as any);
     vi.spyOn(prisma.deletionAuditLog, "findFirst").mockResolvedValue(null);
     vi.spyOn(prisma.deletionAuditLog, "create").mockResolvedValue({} as any);

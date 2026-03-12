@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { z } from "zod";
+import { z, type ZodIssue } from "zod";
 import { AppError, type ErrorDetails } from "./errors";
 
 type SchemaTargets = {
@@ -41,7 +41,7 @@ export function validateResource(schema: SchemaTargets) {
       }
       next();
     } catch (error: any) {
-      const issues = (error?.issues ?? []) as z.ZodIssue[];
+      const issues: ZodIssue[] = error?.issues ?? [];
       const details: ErrorDetails = issues.length
         ? {
             fields: issues.reduce<Record<string, string[]>>((acc, issue) => {

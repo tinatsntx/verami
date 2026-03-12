@@ -138,44 +138,34 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
       },
     });
 
-    const outcomes = await Promise.allSettled(
-      eligible.map(async (event) => {
-        try {
-          await publish(event);
-          await db.domainEvent.update({
-            where: { id: event.id },
-            data: { publishedAt: now, lastError: null },
-          });
-          return true;
-        } catch (error) {
-          const errorMessage = formatError(error);
-          await db.domainEvent.update({
-            where: { id: event.id },
-            data: { lastError: errorMessage },
-          });
-          console.warn(
-            JSON.stringify({
-              event: "domain_events.publisher.failed",
-              id: event.id,
-              type: event.type,
-              aggregateType: event.aggregateType,
-              aggregateId: event.aggregateId,
-              attempts: event.attempts + 1,
-              error: errorMessage,
-            }),
-          );
-          throw error;
-        }
-      }),
-    );
-
-    for (const outcome of outcomes) {
-      result.processedCount += 1;
-      if (outcome.status === "fulfilled") {
+    for (const event of eligible) {
+      try {
+        await publish(event);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { publishedAt: now, lastError: null },
+        });
         result.publishedCount += 1;
-      } else {
+      } catch (error) {
+        const errorMessage = formatError(error);
+        await db.domainEvent.update({
+          where: { id: event.id },
+          data: { lastError: errorMessage },
+        });
         result.failedCount += 1;
+        console.warn(
+          JSON.stringify({
+            event: "domain_events.publisher.failed",
+            id: event.id,
+            type: event.type,
+            aggregateType: event.aggregateType,
+            aggregateId: event.aggregateId,
+            attempts: event.attempts + 1,
+            error: errorMessage,
+          }),
+        );
       }
+      result.processedCount += 1;
     }
 
     console.info(

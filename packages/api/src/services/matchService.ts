@@ -222,29 +222,27 @@ export async function expireDueMatches(reference = new Date()) {
     }
   });
 
-  await Promise.all(
-    matches.map(async (match) => {
-      await prisma.match.update({
-        where: { id: match.id },
-        data: {
-          status: MatchStatus.expired,
-          conversation: match.conversation
-            ? {
-                update: {
-                  state: ConversationState.expired
-                }
+  for (const match of matches) {
+    await prisma.match.update({
+      where: { id: match.id },
+      data: {
+        status: MatchStatus.expired,
+        conversation: match.conversation
+          ? {
+              update: {
+                state: ConversationState.expired
               }
-            : undefined
-        }
-      });
-      await closeProxySessionsForMatch(match.id);
+            }
+          : undefined
+      }
+    });
+    await closeProxySessionsForMatch(match.id);
 
-      matchExpiredCounter.add(1);
-      publishEvent("match.expired", { matchId: match.id });
-      publishEvent("match_expired", { matchId: match.id });
-      recordMatchActivation("expired");
-    })
-  );
+    matchExpiredCounter.add(1);
+    publishEvent("match.expired", { matchId: match.id });
+    publishEvent("match_expired", { matchId: match.id });
+    recordMatchActivation("expired");
+  }
 }
 
 export async function enqueueExpiryJob(queue: Queue) {
