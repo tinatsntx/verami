@@ -69,6 +69,8 @@ export function createApp(): Express {
   });
   app.use(cors(corsOpts));
   app.options("*", cors(corsOpts));
+ jules-6302060505935835099-aa42dd44
+ main
   if (stripeEnabled) {
     app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
   }
