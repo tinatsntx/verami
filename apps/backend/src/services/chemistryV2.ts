@@ -602,7 +602,6 @@ export async function analyzeChemistryV2Photo(input: {
 
   let faceCoverage: number | null = null;
   try {
-    // @ts-expect-error - Dynamic import workspace module workaround
     const shared = await import("@duet/shared");
     const detection = await shared.detectFaceAndLandmarks(input.image);
     if (detection?.box) {
