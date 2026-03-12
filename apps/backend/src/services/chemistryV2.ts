@@ -602,7 +602,9 @@ export async function analyzeChemistryV2Photo(input: {
 
   let faceCoverage: number | null = null;
   try {
-    const shared = await import("@duet/shared");
+    const shared = require("@duet/shared") as {
+      detectFaceAndLandmarks: (image: Buffer) => Promise<{ box?: { width: number; height: number } } | null>;
+    };
     const detection = await shared.detectFaceAndLandmarks(input.image);
     if (detection?.box) {
       faceCoverage = Number((detection.box.width * detection.box.height).toFixed(3));
