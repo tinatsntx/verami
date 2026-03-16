@@ -306,6 +306,19 @@ export function DashboardProfilePage() {
         text,
         context: {
           source: "dashboard_profile_builder",
+          nextBestActions: summary?.nextBestActions?.slice(0, 3).map((action) => ({
+            key: action.key,
+            title: action.title,
+            detail: action.detail,
+            conciergeMode: action.conciergeMode,
+          })),
+          relationshipProfile: summary
+            ? {
+                band: summary.relationshipProfile.band,
+                overallScore: summary.relationshipProfile.overallScore,
+                summaryBullets: summary.relationshipProfile.summaryBullets.slice(0, 2),
+              }
+            : null,
           targetField: target,
           tones: ["warm", "playful", "direct"],
           quickEdit: {

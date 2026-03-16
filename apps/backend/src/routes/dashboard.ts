@@ -24,6 +24,7 @@ import {
   type ChemistrySessionCreateInput,
 } from "../services/chemistry";
 import { getFaceCheckState } from "../services/faceCheck";
+import { buildDashboardNextBestActions } from "../services/dashboardOperator";
 import { buildMatchOperatingMetricsForUser } from "../services/matchOperatingMetrics";
 import {
   buildRelationshipProfileSummary,
@@ -928,9 +929,10 @@ dashboardRouter.get(
     const profilePhotoValues = asProfilePhotos(user.profile?.photos);
     const profilePhotos = await resolvePhotoUrlsForResponse(profilePhotoValues, requestOrigin);
 
+    const hasBio = Boolean(user.profile?.bio && user.profile.bio.trim().length > 0);
     const profileReadinessPercent = computeProfileReadiness({
       displayName: user.profile?.displayName ?? null,
-      hasBio: Boolean(user.profile?.bio && user.profile.bio.trim().length > 0),
+      hasBio,
       hasLocation: Boolean(asString(valuesMap.city) || asString(valuesMap.state)),
       hasIntent: Boolean(snapshotSummary.relationshipIntent),
       hasInterestsOrValues: snapshotSummary.values.length > 0 || snapshotSummary.interests.length > 0,
@@ -1143,6 +1145,42 @@ dashboardRouter.get(
       },
       behavior: operatingMetrics.personal,
     });
+    const nextBestActions = buildDashboardNextBestActions({
+      intakeStatus,
+      profileReadinessPercent,
+      membershipTier: tierLabel,
+      profile: {
+        displayName: user.profile?.displayName ?? null,
+        hasBio,
+        photoCount: profilePhotos.length,
+        photoLimit,
+      },
+      snapshotSummary,
+      verification: {
+        phoneVerified,
+        selfieStatus,
+        faceCheckStatus: faceCheck.status,
+      },
+      rcfa: {
+        status: user.rcfaStatus,
+        interpretability: latestRcfa?.interpretability ?? null,
+        dataQualityScore: latestRcfa?.dataQualityScore ?? null,
+      },
+      chemistry: {
+        status: chemistry.status,
+        hasInsights: chemistry.hasInsights,
+      },
+      counts: {
+        unreadMessages: unreadMatchesCount,
+        newMatches: pendingMatchesCount,
+      },
+      matches: matchItems,
+      dateStakes: {
+        pendingCount: stakePendingCount,
+        activeCount: stakeActiveCount,
+      },
+      relationshipProfile,
+    });
 
     res.json({
       ok: true,
@@ -1159,6 +1197,7 @@ dashboardRouter.get(
         status: intakeStatus,
         lastUpdatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString(),
       },
+      nextBestActions,
       profileReadinessPercent,
       relationshipProfile,
       profile: {

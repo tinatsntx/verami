@@ -81,6 +81,51 @@ async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
   return "We couldn’t send your message.";
 }
 
+function buildOperatorContext(
+  summary: DashboardSummary | null,
+  selectedAction?: DashboardSummary["nextBestActions"][number] | null,
+): Record<string, unknown> | undefined {
+  if (!summary) {
+    return selectedAction
+      ? {
+          selectedAction: {
+            key: selectedAction.key,
+            title: selectedAction.title,
+            detail: selectedAction.detail,
+          },
+        }
+      : undefined;
+  }
+
+  return {
+    nextBestActions: summary.nextBestActions.slice(0, 3).map((action) => ({
+      key: action.key,
+      title: action.title,
+      detail: action.detail,
+      conciergeMode: action.conciergeMode,
+      ctaPath: action.ctaPath,
+    })),
+    selectedAction: selectedAction
+      ? {
+          key: selectedAction.key,
+          title: selectedAction.title,
+          detail: selectedAction.detail,
+        }
+      : null,
+    relationshipProfile: {
+      band: summary.relationshipProfile.band,
+      overallScore: summary.relationshipProfile.overallScore,
+      trustScore: summary.relationshipProfile.trustScore,
+      outcomeScore: summary.relationshipProfile.outcomeScore,
+      summaryBullets: summary.relationshipProfile.summaryBullets.slice(0, 2),
+    },
+    queue: {
+      unreadMessages: summary.counts.unreadMessages,
+      newMatches: summary.counts.newMatches,
+    },
+  };
+}
+
 export function DashboardMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -93,7 +138,7 @@ export function DashboardMessagesPage() {
   const [selectedMatchSending, setSelectedMatchSending] = useState(false);
   const [selectedMatchInput, setSelectedMatchInput] = useState("");
   const [conciergeInput, setConciergeInput] = useState("");
-  const [conciergeMode, setConciergeMode] = useState<"coach" | "comms" | "planner">("coach");
+  const [conciergeMode, setConciergeMode] = useState<"coach" | "comms" | "planner" | "profile">("coach");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [conciergeLocked, setConciergeLocked] = useState(false);
@@ -274,7 +319,11 @@ export function DashboardMessagesPage() {
     };
   }, [matchProfileCache, selectedMatchId]);
 
-  const sendConcierge = async (text: string, mode: "coach" | "comms" | "planner", context?: Record<string, unknown>) => {
+  const sendConcierge = async (
+    text: string,
+    mode: "coach" | "comms" | "planner" | "profile",
+    context?: Record<string, unknown>,
+  ) => {
     const trimmed = text.trim();
     if (!trimmed.length) return;
     if (conciergeLocked) {
@@ -296,7 +345,10 @@ export function DashboardMessagesPage() {
       const response = await sendConciergeMessage({
         text: trimmed,
         mode,
-        context,
+        context: {
+          ...(buildOperatorContext(summary) ?? {}),
+          ...(context ?? {}),
+        },
       });
       setThreadMessages((current) => [
         ...current.filter((message) => message.id !== localUserMessage.id),
@@ -649,18 +701,37 @@ export function DashboardMessagesPage() {
       <article className="rounded-2xl border border-slate-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-slate-900">Concierge controls</h2>
         <p className="text-xs text-slate-600">Drafts only. You choose what gets sent.</p>
+        {summary?.nextBestActions?.length ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Recommended next actions</p>
+            {summary.nextBestActions.slice(0, 3).map((action) => (
+              <button
+                key={action.key}
+                type="button"
+                onClick={() =>
+                  void sendConcierge(action.conciergePrompt, action.conciergeMode, buildOperatorContext(summary, action))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition hover:border-[var(--verami-color-primary)] hover:bg-white"
+              >
+                <p className="text-sm font-semibold text-slate-900">{action.title}</p>
+                <p className="mt-1 text-xs text-slate-600">{action.detail}</p>
+              </button>
+            ))}
+          </div>
+        ) : null}
         <label className="mt-3 block text-xs font-semibold text-slate-600" htmlFor="concierge-mode">
           Mode
         </label>
         <select
           id="concierge-mode"
           value={conciergeMode}
-          onChange={(event) => setConciergeMode(event.target.value as "coach" | "comms" | "planner")}
+          onChange={(event) => setConciergeMode(event.target.value as "coach" | "comms" | "planner" | "profile")}
           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-700"
         >
           <option value="coach">Coach</option>
           <option value="comms">Comms</option>
           <option value="planner">Planner</option>
+          <option value="profile">Profile</option>
         </select>
       </article>
       {conciergeLocked ? (

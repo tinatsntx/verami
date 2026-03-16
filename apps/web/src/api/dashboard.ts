@@ -25,6 +25,7 @@ export type DashboardSummary = {
     status: "not_started" | "in_progress" | "submitted";
     lastUpdatedAt: string | null;
   };
+  nextBestActions: DashboardNextBestAction[];
   profileReadinessPercent: number;
   relationshipProfile: {
     band: "FOUNDATION" | "GROWING" | "HIGH_SIGNAL";
@@ -176,6 +177,18 @@ export type DashboardSummary = {
     nextDropAt: string;
     tier: string;
   } | null;
+};
+
+export type DashboardNextBestAction = {
+  key: string;
+  category: "matching" | "verification" | "profile" | "assessment" | "planning" | "membership";
+  title: string;
+  detail: string;
+  ctaLabel: string;
+  ctaPath: string;
+  conciergeMode: "coach" | "comms" | "planner" | "profile";
+  conciergePrompt: string;
+  priority: number;
 };
 
 export type DashboardProfile = {

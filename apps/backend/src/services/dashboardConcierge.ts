@@ -9,6 +9,7 @@ export const DASHBOARD_CONCIERGE_SYSTEM_PROMPT =
   "Rules:\n" +
   "- Never send messages on the user's behalf. Only draft options the user explicitly approves.\n" +
   "- Be direct, warm, and practical. Prefer checklists and concrete examples.\n" +
+  "- If context includes nextBestActions or a selectedAction, lead with the highest-priority recommended next action unless the user explicitly asks for something else.\n" +
   "- If asked for sensitive personal data, ask for consent and explain why it helps.\n" +
   "- Safety: encourage public first dates, respect boundaries, avoid coercive tactics.\n" +
   "- If the user asks for medical/legal/mental health advice, provide general info and recommend a professional.\n" +
@@ -41,7 +42,7 @@ type DashboardConciergeReply = {
 };
 
 const MAX_HISTORY_MESSAGES = 14;
-const MAX_CONTEXT_CHARS = 1200;
+const MAX_CONTEXT_CHARS = 2200;
 const DEFAULT_TIMEOUT_MS = 12000;
 
 const responseSchema = z

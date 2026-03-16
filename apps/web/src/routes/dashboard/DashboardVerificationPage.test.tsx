@@ -56,6 +56,19 @@ describe("DashboardVerificationPage", () => {
       user: { id: "u1", name: "Test User", email: "test@example.com" },
       launchGate: { mode: null, checkedAt: null },
       intake: { status: "submitted", lastUpdatedAt: null },
+      nextBestActions: [
+        {
+          key: "complete_selfie",
+          category: "verification",
+          title: "Finish selfie verification",
+          detail: "Selfie approval strengthens your trust score.",
+          ctaLabel: "Finish verification",
+          ctaPath: "/dashboard/verification",
+          conciergeMode: "coach",
+          conciergePrompt: "Help me finish selfie verification.",
+          priority: 22,
+        },
+      ],
       profileReadinessPercent: 78,
       relationshipProfile: {
         band: "GROWING",

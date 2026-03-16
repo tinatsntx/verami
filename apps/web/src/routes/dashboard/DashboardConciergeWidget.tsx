@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { HttpError } from "../../api/http";
-import { fetchConciergeThread, fetchDashboardSummary, sendConciergeMessage } from "../../api/dashboard";
+import {
+  fetchConciergeThread,
+  fetchDashboardSummary,
+  sendConciergeMessage,
+  type DashboardSummary,
+} from "../../api/dashboard";
 
 type ConciergeMessage = {
   id: string;
@@ -12,8 +17,10 @@ type ConciergeMessage = {
 
 type QuickAction = {
   label: string;
-  mode: "coach" | "comms" | "planner";
+  mode: "coach" | "comms" | "planner" | "profile";
   prompt: string;
+  actionKey?: string;
+  detail?: string;
 };
 
 const quickActions: QuickAction[] = [
@@ -29,6 +36,7 @@ function shouldShowMembershipHint(error: unknown): boolean {
 
 export function DashboardConciergeWidget() {
   const [open, setOpen] = useState(false);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [messages, setMessages] = useState<ConciergeMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,6 +55,7 @@ export function DashboardConciergeWidget() {
     void fetchDashboardSummary()
       .then((summary) => {
         if (!active) return null;
+        setSummary(summary);
         if (summary.membership.tier === "FREE_CORE") {
           setMembershipLocked(true);
           setError("Concierge unlocks after membership is active.");
@@ -83,7 +92,52 @@ export function DashboardConciergeWidget() {
     [input, loading, membershipLocked],
   );
 
-  const runSend = async (text: string, mode: "coach" | "comms" | "planner") => {
+  const operatorQuickActions = useMemo<QuickAction[]>(() => {
+    const recommended = summary?.nextBestActions?.slice(0, 4) ?? [];
+    if (!recommended.length) {
+      return quickActions;
+    }
+    return recommended.map((action) => ({
+      label: action.title,
+      mode: action.conciergeMode,
+      prompt: action.conciergePrompt,
+      actionKey: action.key,
+      detail: action.detail,
+    }));
+  }, [summary]);
+
+  const baseContext = useMemo(() => {
+    if (!summary) {
+      return undefined;
+    }
+    return {
+      source: "dashboard_widget",
+      nextBestActions: summary.nextBestActions.slice(0, 3).map((action) => ({
+        key: action.key,
+        title: action.title,
+        detail: action.detail,
+        ctaPath: action.ctaPath,
+        conciergeMode: action.conciergeMode,
+      })),
+      relationshipProfile: {
+        band: summary.relationshipProfile.band,
+        overallScore: summary.relationshipProfile.overallScore,
+        trustScore: summary.relationshipProfile.trustScore,
+        outcomeScore: summary.relationshipProfile.outcomeScore,
+        summaryBullets: summary.relationshipProfile.summaryBullets.slice(0, 2),
+      },
+      queue: {
+        unreadMessages: summary.counts.unreadMessages,
+        newMatches: summary.counts.newMatches,
+      },
+    };
+  }, [summary]);
+
+  const runSend = async (
+    text: string,
+    mode: "coach" | "comms" | "planner" | "profile",
+    extraContext?: Record<string, unknown>,
+  ) => {
     if (membershipLocked) {
       setError("Concierge unlocks after membership is active.");
       return;
@@ -109,7 +163,14 @@ export function DashboardConciergeWidget() {
     setSuggestions([]);
 
     try {
-      const response = await sendConciergeMessage({ text: trimmed, mode });
+      const response = await sendConciergeMessage({
+        text: trimmed,
+        mode,
+        context: {
+          ...(baseContext ?? {}),
+          ...(extraContext ?? {}),
+        },
+      });
       setMessages((current) => {
         const withoutOptimistic = current.filter((entry) => entry.id !== optimisticId);
         return [
@@ -137,7 +198,13 @@ export function DashboardConciergeWidget() {
   };
 
   const handleQuickAction = (action: QuickAction) => {
-    void runSend(action.prompt, action.mode);
+    void runSend(action.prompt, action.mode, action.actionKey ? {
+      selectedAction: {
+        key: action.actionKey,
+        title: action.label,
+        detail: action.detail ?? null,
+      },
+    } : undefined);
   };
 
   return (
@@ -163,7 +230,7 @@ export function DashboardConciergeWidget() {
           </header>
 
           <div className="mb-2 flex flex-wrap gap-2">
-            {quickActions.map((action) => (
+            {operatorQuickActions.map((action) => (
               <button
                 key={action.label}
                 type="button"

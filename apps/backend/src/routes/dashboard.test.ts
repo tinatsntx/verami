@@ -194,6 +194,8 @@ describeDb("dashboard hub routes", () => {
     expect(response.body?.intake?.status).toBe("submitted");
     expect(response.body?.verification?.phoneVerified).toBe(true);
     expect(response.body?.relationshipProfile?.overallScore).toBeGreaterThan(0);
+    expect(Array.isArray(response.body?.nextBestActions)).toBe(true);
+    expect(response.body?.nextBestActions?.[0]?.key).toBe("reply_to_match");
     expect(response.body?.operatingMetrics?.personal?.userId).toBe(userId);
     expect(Array.isArray(response.body?.messages?.matches)).toBe(true);
   });

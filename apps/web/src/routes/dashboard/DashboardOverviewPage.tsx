@@ -3,14 +3,6 @@ import { Link } from "react-router-dom";
 
 import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
 
-type FocusItem = {
-  key: string;
-  title: string;
-  detail: string;
-  ctaLabel: string;
-  ctaPath: string;
-};
-
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
   const next = new Date(nextIso);
@@ -23,61 +15,6 @@ function toRelative(nextIso: string | null): string | null {
   if (hours < 24) return `${hours}h`;
   const days = Math.ceil(hours / 24);
   return `${days}d`;
-}
-
-function buildFocusItems(summary: DashboardSummary): FocusItem[] {
-  const items: FocusItem[] = [];
-  if (summary.intake.status !== "submitted") {
-    items.push({
-      key: "intake",
-      title: "Continue profile setup",
-      detail: "Finish intake to unlock better match quality.",
-      ctaLabel: "Continue profile setup",
-      ctaPath: "/intake/account",
-    });
-  }
-
-  if (!summary.verification.phoneVerified) {
-    items.push({
-      key: "phone",
-      title: "Verify phone",
-      detail: "Phone verification is required for account safety.",
-      ctaLabel: "Verify phone",
-      ctaPath: "/dashboard/verification",
-    });
-  }
-
-  if (summary.verification.selfieStatus !== "approved") {
-    items.push({
-      key: "selfie",
-      title: "Upload selfie",
-      detail: "Selfie verification helps keep the community 18+.",
-      ctaLabel: "Upload selfie",
-      ctaPath: "/dashboard/verification",
-    });
-  }
-
-  if (summary.counts.unreadMessages > 0) {
-    items.push({
-      key: "messages",
-      title: "Review new messages",
-      detail: `${summary.counts.unreadMessages} conversation${summary.counts.unreadMessages === 1 ? "" : "s"} need your reply.`,
-      ctaLabel: "Open messages",
-      ctaPath: "/dashboard/messages",
-    });
-  }
-
-  if (summary.membership.tier === "FREE_CORE") {
-    items.push({
-      key: "membership",
-      title: "Review member lanes",
-      detail: "Faster Match Drops are available in Member lanes.",
-      ctaLabel: "View membership",
-      ctaPath: "/dashboard/payments",
-    });
-  }
-
-  return items.slice(0, 3);
 }
 
 function readinessLabel(percent: number): string {
@@ -124,7 +61,7 @@ export function DashboardOverviewPage() {
     };
   }, []);
 
-  const focusItems = useMemo(() => (summary ? buildFocusItems(summary) : []), [summary]);
+  const focusItems = useMemo(() => summary?.nextBestActions.slice(0, 3) ?? [], [summary]);
 
   if (loading) {
     return (

@@ -17,6 +17,19 @@ describe("DashboardOverviewPage", () => {
       user: { id: "user-1", name: "Taylor", email: "taylor@example.com" },
       launchGate: { mode: "IN_PILOT", checkedAt: "2026-02-18T00:00:00.000Z" },
       intake: { status: "submitted", lastUpdatedAt: "2026-02-18T00:00:00.000Z" },
+      nextBestActions: [
+        {
+          key: "reply_to_match",
+          category: "matching",
+          title: "Reply to Alex",
+          detail: "A conversation is waiting on you.",
+          ctaLabel: "Open messages",
+          ctaPath: "/dashboard/messages",
+          conciergeMode: "comms",
+          conciergePrompt: "Help me reply to Alex.",
+          priority: 5,
+        },
+      ],
       profileReadinessPercent: 76,
       relationshipProfile: {
         band: "GROWING",
@@ -151,6 +164,7 @@ describe("DashboardOverviewPage", () => {
 
     expect(await screen.findByText("Your Verami Hub")).toBeInTheDocument();
     expect(screen.getByText("Today's Focus")).toBeInTheDocument();
+    expect(screen.getByText("Reply to Alex")).toBeInTheDocument();
     expect(screen.getByText("Profile readiness")).toBeInTheDocument();
     expect(screen.getByText("Relationship profile")).toBeInTheDocument();
     expect(screen.getByText("Membership & Date Stakes")).toBeInTheDocument();
