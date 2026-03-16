@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 import { Router } from "express";
 
 import { AppError, asyncHandler } from "../middleware/errors";

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 
+import { normalizeMatchRankingVariant } from "../services/matchRankingRollout";
 import { buildExplanations } from "./explanations";
 import { evaluateCandidates, rankCandidates, type CandidateSnapshot, type MatchContext } from "./matchingEngine";
 
@@ -104,7 +105,7 @@ const sparkRanker: Ranker = {
 };
 
 export function getRankerForVariant(variant: string): Ranker {
-  const normalized = variant.trim().toLowerCase();
+  const normalized = normalizeMatchRankingVariant(variant);
   if (normalized === "spark") return sparkRanker;
   if (normalized === "stability") return stabilityRanker;
   if (normalized === "holdout") return controlRanker;

@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { Prisma, type PilotKpiDaily, type RegionLaunchConfig } from "@prisma/client";
+import { Prisma, type PilotKpiDaily, type RegionLaunchConfig } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";

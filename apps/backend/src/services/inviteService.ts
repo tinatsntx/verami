@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 import { prisma } from "../db/prisma";
 
 export type InviteValidationResult = {

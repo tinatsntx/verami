@@ -1,6 +1,7 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "../prismaClient";
 
 import { getMatchRankingExperimentKey } from "../config/flags";
+import { isUuidLike } from "../lib/isUuidLike";
 import { recordExperimentOutcome, resolveExperimentContext } from "./experimentService";
 
 export async function recordMatchRankingOutcomeForUsers(params: {
@@ -11,7 +12,7 @@ export async function recordMatchRankingOutcomeForUsers(params: {
 }): Promise<void> {
   const uniqueUserIds = Array.from(
     new Set(
-      params.userIds.filter((value): value is string => typeof value === "string" && value.trim().length > 0),
+      params.userIds.filter((value): value is string => isUuidLike(value)),
     ),
   );
 

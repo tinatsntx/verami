@@ -1,4 +1,4 @@
-import { Prisma, type RcfaForm } from "@prisma/client";
+import { Prisma, type RcfaForm } from "../../prismaClient";
 import { prisma } from "../../db/prisma";
 import { loadParticipantView, loadScoringKey } from "./config";
 import type {

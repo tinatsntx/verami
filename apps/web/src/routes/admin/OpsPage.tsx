@@ -48,6 +48,48 @@ type MatchOpsMetrics = {
   trend: MatchOpsKpi[];
 };
 
+type MatchRankingAllocation = {
+  variant: string;
+  weight: number;
+  baseVariant: string;
+  rcfaRankingEnabled: boolean;
+};
+
+type MatchRankingRollout = {
+  key: string;
+  featureFlags: {
+    experimentsEnabled: boolean;
+    rcfaEnabled: boolean;
+    rcfaMatchRankingEnabled: boolean;
+    rcfaExplanationsEnabled: boolean;
+  };
+  canonicalBackend: {
+    service: string;
+    legacyService: string;
+  };
+  experiment: {
+    id: string;
+    key: string;
+    active: boolean;
+    startAt: string | null;
+    endAt: string | null;
+    allocation: MatchRankingAllocation[];
+  } | null;
+  assignments: Array<{
+    variant: string;
+    count: number;
+  }>;
+  exposures: Array<{
+    variant: string;
+    count: number;
+  }>;
+  outcomes: Array<{
+    variant: string;
+    type: string;
+    count: number;
+  }>;
+};
+
 type LoadState = "idle" | "loading" | "error";
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -64,6 +106,7 @@ export function OpsPage() {
   const [memberships, setMemberships] = useState<MembershipItem[]>([]);
   const [identity, setIdentity] = useState<IdentityItem[]>([]);
   const [matchOps, setMatchOps] = useState<MatchOpsMetrics | null>(null);
+  const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
   const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -72,16 +115,18 @@ export function OpsPage() {
     setState("loading");
     setError(null);
     try {
-      const [stakesResp, membershipResp, identityResp, matchOpsResp] = await Promise.all([
+      const [stakesResp, membershipResp, identityResp, matchOpsResp, rolloutResp] = await Promise.all([
         fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
         fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
         fetchJson<{ ok: true; metrics: MatchOpsMetrics }>("/api/admin/match-ops/metrics?limit=7"),
+        fetchJson<{ ok: true } & MatchRankingRollout>("/api/admin/experiments/match-ranking/rollout"),
       ]);
       setStakes(stakesResp.items);
       setMemberships(membershipResp.items);
       setIdentity(identityResp.items);
       setMatchOps(matchOpsResp.metrics);
+      setRankingRollout(rolloutResp);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -153,6 +198,27 @@ export function OpsPage() {
   );
 
   const latestMatchOps = matchOps?.latest ?? null;
+  const rolloutAllocationRows = useMemo(
+    () =>
+      (rankingRollout?.experiment?.allocation ?? []).map((entry) => {
+        const exposures = rankingRollout?.exposures.find((item) => item.variant === entry.variant)?.count ?? 0;
+        const successfulDates =
+          rankingRollout?.outcomes.find(
+            (item) => item.variant === entry.variant && item.type === "successful_date",
+          )?.count ?? 0;
+        return (
+          <tr key={entry.variant}>
+            <td>{entry.variant}</td>
+            <td>{entry.baseVariant}</td>
+            <td>{entry.rcfaRankingEnabled ? "RCFA on" : "RCFA off"}</td>
+            <td>{entry.weight}</td>
+            <td>{exposures}</td>
+            <td>{successfulDates}</td>
+          </tr>
+        );
+      }),
+    [rankingRollout],
+  );
 
   return (
     <div className="ops-shell">
@@ -229,6 +295,54 @@ export function OpsPage() {
                 </tr>
               </thead>
               <tbody>{matchTrendRows.length ? matchTrendRows : <tr><td colSpan={6}>No trend data yet.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Ranking rollout</h2>
+            <p className="muted">Experiment status, RCFA gating, and the canonical backend spine.</p>
+          </div>
+          <div className="ops-kpi-grid">
+            <div className="ops-kpi">
+              <span>Experiment key</span>
+              <strong>{rankingRollout?.key ?? "n/a"}</strong>
+            </div>
+            <div className="ops-kpi">
+              <span>Experiment active</span>
+              <strong>{rankingRollout?.experiment?.active ? "Yes" : "No"}</strong>
+            </div>
+            <div className="ops-kpi">
+              <span>RCFA ranking env flag</span>
+              <strong>{rankingRollout?.featureFlags.rcfaMatchRankingEnabled ? "On" : "Experiment only"}</strong>
+            </div>
+            <div className="ops-kpi">
+              <span>RCFA explanations</span>
+              <strong>{rankingRollout?.featureFlags.rcfaExplanationsEnabled ? "On" : "Off"}</strong>
+            </div>
+            <div className="ops-kpi">
+              <span>Canonical backend</span>
+              <strong>{rankingRollout?.canonicalBackend.service ?? "apps/backend"}</strong>
+            </div>
+            <div className="ops-kpi">
+              <span>Legacy surface</span>
+              <strong>{rankingRollout?.canonicalBackend.legacyService ?? "packages/api"}</strong>
+            </div>
+          </div>
+          <div className="ops-table-wrapper">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Variant</th>
+                  <th>Base ranker</th>
+                  <th>RCFA</th>
+                  <th>Weight</th>
+                  <th>Exposures</th>
+                  <th>Successful dates</th>
+                </tr>
+              </thead>
+              <tbody>{rolloutAllocationRows.length ? rolloutAllocationRows : <tr><td colSpan={6}>No rollout configured.</td></tr>}</tbody>
             </table>
           </div>
         </div>

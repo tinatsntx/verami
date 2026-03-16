@@ -9,6 +9,7 @@ import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
+process.env.EXPERIMENTS_ENABLED = "1";
 
 describeDb("admin match ops metrics", () => {
   const app = createApp();
@@ -17,6 +18,7 @@ describeDb("admin match ops metrics", () => {
   const userBId = "40000000-0000-0000-0000-000000000003";
   const token = jwt.sign({ sub: adminId, roles: ["admin"] }, JWT_SECRET);
   let matchId = "";
+  let experimentId = "";
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -109,9 +111,77 @@ describeDb("admin match ops metrics", () => {
         createdAt: now,
       },
     });
+
+    const experiment = await prisma.experiment.create({
+      data: {
+        key: "match_ranker_v1",
+        active: true,
+        allocation: [
+          { variant: "control", weight: 50 },
+          { variant: "stability_rcfa", weight: 50 },
+        ] as any,
+      },
+      select: { id: true },
+    });
+    experimentId = experiment.id;
+
+    await prisma.experimentAssignment.createMany({
+      data: [
+        {
+          experimentId,
+          userId: userAId,
+          variant: "stability_rcfa",
+          reason: "auto",
+        },
+        {
+          experimentId,
+          userId: userBId,
+          variant: "control",
+          reason: "auto",
+        },
+      ],
+    });
+
+    await prisma.experimentExposure.createMany({
+      data: [
+        {
+          experimentId,
+          userId: userAId,
+          variant: "stability_rcfa",
+          surface: "match_slate",
+        },
+        {
+          experimentId,
+          userId: userBId,
+          variant: "control",
+          surface: "match_slate",
+        },
+      ],
+    });
+
+    await prisma.experimentOutcome.createMany({
+      data: [
+        {
+          experimentId,
+          userId: userAId,
+          variant: "stability_rcfa",
+          type: "successful_date",
+        },
+        {
+          experimentId,
+          userId: userBId,
+          variant: "control",
+          type: "chat_open",
+        },
+      ],
+    });
   });
 
   afterAll(async () => {
+    await prisma.experimentOutcome.deleteMany({ where: { experimentId } });
+    await prisma.experimentExposure.deleteMany({ where: { experimentId } });
+    await prisma.experimentAssignment.deleteMany({ where: { experimentId } });
+    await prisma.experiment.deleteMany({ where: { id: experimentId } });
     await prisma.matchFeedback.deleteMany({ where: { matchId } });
     await prisma.dateStake.deleteMany({ where: { matchId } });
     await prisma.matchMessage.deleteMany({ where: { matchId } });
@@ -136,5 +206,32 @@ describeDb("admin match ops metrics", () => {
     expect(response.body?.metrics?.latest?.successfulDatesPer100VerifiedActiveUsers).not.toBeNull();
     expect(Array.isArray(response.body?.metrics?.trend)).toBe(true);
     expect(response.body?.metrics?.trend?.length).toBeGreaterThan(0);
+  });
+
+  it("returns match ranking rollout status and experiment breakouts", async () => {
+    const response = await request(app)
+      .get("/api/admin/experiments/match-ranking/rollout")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body?.ok).toBe(true);
+    expect(response.body?.key).toBe("match_ranker_v1");
+    expect(response.body?.featureFlags?.rcfaEnabled).toBe(true);
+    expect(response.body?.canonicalBackend?.service).toBe("apps/backend");
+    expect(response.body?.experiment?.allocation).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          variant: "stability_rcfa",
+          baseVariant: "stability",
+          rcfaRankingEnabled: true,
+        }),
+      ]),
+    );
+    expect(response.body?.assignments).toEqual(
+      expect.arrayContaining([expect.objectContaining({ variant: "stability_rcfa", count: 1 })]),
+    );
+    expect(response.body?.outcomes).toEqual(
+      expect.arrayContaining([expect.objectContaining({ variant: "stability_rcfa", type: "successful_date", count: 1 })]),
+    );
   });
 });

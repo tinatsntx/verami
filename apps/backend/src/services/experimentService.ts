@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "../prismaClient";
 
 import { experimentsEnabled } from "../config/flags";
 import { prisma } from "../db/prisma";

@@ -4,6 +4,7 @@ import { prisma } from "../db/prisma";
 import { recordUserActivity } from "./userActivity";
 
 describe("recordUserActivity", () => {
+  const TEST_USER_ID = "11111111-1111-4111-8111-111111111111";
   const activityCreateManyMock = vi.spyOn(prisma.userActivityDay, "createMany");
   const userUpdateManyMock = vi.spyOn(prisma.user, "updateMany");
 
@@ -26,7 +27,7 @@ describe("recordUserActivity", () => {
       ip: "127.0.0.1",
     } as any;
 
-    await expect(recordUserActivity("user-1", req)).resolves.toBeUndefined();
+    await expect(recordUserActivity(TEST_USER_ID, req)).resolves.toBeUndefined();
   });
 
   it("rethrows unexpected persistence errors", async () => {
@@ -37,6 +38,6 @@ describe("recordUserActivity", () => {
       ip: "127.0.0.1",
     } as any;
 
-    await expect(recordUserActivity("user-1", req)).rejects.toThrow("boom");
+    await expect(recordUserActivity(TEST_USER_ID, req)).rejects.toThrow("boom");
   });
 });

@@ -1,4 +1,4 @@
-import type { DomainEvent, PrismaClient } from "@prisma/client";
+import type { DomainEvent, PrismaClient } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 

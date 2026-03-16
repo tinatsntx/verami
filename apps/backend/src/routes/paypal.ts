@@ -1,5 +1,5 @@
 import { TRIAL_DAYS } from "@duet/shared";
-import type { MembershipSource } from "@prisma/client";
+import type { MembershipSource } from "../prismaClient";
 import { Router, type RequestHandler } from "express";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";

@@ -1,4 +1,4 @@
-import type { MembershipSource, Prisma, User } from "@prisma/client";
+import type { MembershipSource, Prisma, User } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 

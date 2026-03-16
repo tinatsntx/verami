@@ -1,4 +1,4 @@
-import type { MembershipSource } from "@prisma/client";
+import type { MembershipSource } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { ACTIVE_MEMBERSHIP_STATUSES, normalizeMembershipStatus } from "./membershipService";

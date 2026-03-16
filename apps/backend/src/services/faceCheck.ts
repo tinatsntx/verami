@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 import { randomBytes } from "crypto";
 
 import { prisma } from "../db/prisma";

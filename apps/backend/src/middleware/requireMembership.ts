@@ -1,5 +1,5 @@
 import type { RequestHandler } from "express";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { isGodModeRequest } from "../services/godMode";

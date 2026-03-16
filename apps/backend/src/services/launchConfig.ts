@@ -1,4 +1,4 @@
-import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "@prisma/client";
+import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "../prismaClient";
 
 import { launchGateConfig } from "../config/launchGate";
 import { prisma } from "../db/prisma";

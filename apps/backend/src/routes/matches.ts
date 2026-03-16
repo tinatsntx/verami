@@ -43,6 +43,8 @@ import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 import { chemistryDropCount } from "../services/chemistry";
 import { buildChemistryMatchSignals } from "../services/chemistryMatch";
+import { isUuidLike } from "../lib/isUuidLike";
+import { experimentVariantEnablesRcfaRanking } from "../services/matchRankingRollout";
 import {
   buildRelationshipProfileSummary,
   computeRelationshipProfileBoost,
@@ -252,8 +254,8 @@ function dedupeText(items: Array<string | null | undefined>): string[] {
   return values;
 }
 
-function computeRcfaBoost(compatibility: RcfaCompatibility | null): number {
-  if (!rcfaMatchRankingEnabled() || !compatibility?.eligibleForRanking || compatibility.rankValue == null) {
+function computeRcfaBoost(compatibility: RcfaCompatibility | null, rcfaRankingActive: boolean): number {
+  if (!rcfaRankingActive || !compatibility?.eligibleForRanking || compatibility.rankValue == null) {
     return 0;
   }
   const dimensions = Math.max(compatibility.vector.length, 1);
@@ -729,15 +731,18 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     const requestId = (req as any).requestId ?? null;
     const experimentKey = getMatchRankingExperimentKey();
     const experiment = await resolveExperimentContext({ userId: seeker.id, key: experimentKey, requestId });
+    const rcfaRankingActive =
+      rcfaEnabled() && (rcfaMatchRankingEnabled() || experimentVariantEnablesRcfaRanking(experiment.variant));
     const ranker = getRankerForVariant(experiment.variant);
     const rankerContext: RankerContext = { ...matchContext, userId: seeker.id };
     const ranked = await ranker.rank(snapshots, rankerContext, requestedLimit);
     const rankedItems = ranked.items.filter((entry) => entry.candidate.id !== seeker.id);
     const rankedCandidateIds = rankedItems.map((entry) => entry.candidate.id);
+    const queryableCandidateIds = rankedCandidateIds.filter((candidateId) => isUuidLike(candidateId));
 
-    const candidateStatuses = rankedCandidateIds.length
+    const candidateStatuses = queryableCandidateIds.length
       ? await prisma.user.findMany({
-          where: { id: { in: rankedCandidateIds } },
+          where: { id: { in: queryableCandidateIds } },
           select: {
             id: true,
             phoneVerified: true,
@@ -758,7 +763,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     candidateStatuses.forEach((candidate) => {
       candidateStatusMap.set(candidate.id, candidate);
     });
-    const candidateBehaviorMap = await getUserMatchBehaviorMetrics(rankedCandidateIds);
+    const candidateBehaviorMap = await getUserMatchBehaviorMetrics(queryableCandidateIds);
 
     const preRankedItems = rankedItems
       .map((entry) => {
@@ -797,7 +802,9 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         };
       });
 
-    const candidateIdsForRcfa = preRankedItems.map((entry) => entry.candidate.id);
+    const candidateIdsForRcfa = preRankedItems
+      .map((entry) => entry.candidate.id)
+      .filter((candidateId) => isUuidLike(candidateId));
 
     const candidatePhotoVerified = new Map<string, boolean>();
     const candidatePaidLane = new Map<string, boolean>();
@@ -821,7 +828,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         profileSummary: unknown;
       }
     >();
-    if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled()) && candidateIdsForRcfa.length) {
+    if (rcfaEnabled() && (rcfaRankingActive || rcfaExplanationsEnabled()) && candidateIdsForRcfa.length) {
       try {
         const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
           where: {
@@ -954,7 +961,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           },
         });
         const compatibility = rcfaCompatibilityMap?.get(entry.candidate.id) ?? null;
-        const rcfaBoost = computeRcfaBoost(compatibility);
+        const rcfaBoost = computeRcfaBoost(compatibility, rcfaRankingActive);
         const relationshipProfileBoost = computeRelationshipProfileBoost(
           candidateRelationshipProfile.overallScore,
           MATCH_RELATIONSHIP_PROFILE_MAX_BOOST,
@@ -970,6 +977,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
 
     const selectedRankedItems = boostedRankedItems.slice(0, cadence.slateSize);
     const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
+    const queryableSelectedCandidateIds = candidateIds.filter((candidateId) => isUuidLike(candidateId));
     await recordExperimentExposure({
       experimentId: experiment.experimentId,
       userId: seeker.id,
@@ -978,12 +986,12 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       requestId,
     });
 
-    const matches = candidateIds.length
+    const matches = queryableSelectedCandidateIds.length
       ? await prisma.match.findMany({
           where: {
             OR: [
-              { a: seeker.id, b: { in: candidateIds } },
-              { b: seeker.id, a: { in: candidateIds } },
+              { a: seeker.id, b: { in: queryableSelectedCandidateIds } },
+              { b: seeker.id, a: { in: queryableSelectedCandidateIds } },
             ],
           },
           include: {
@@ -1664,7 +1672,7 @@ router.post(
       });
     }
     await refreshProjectedMatchMetrics({
-      userIds: [match.a, match.b],
+      userIds: [match.a, match.b].filter((userId): userId is string => typeof userId === "string"),
       refreshSystem: true,
     });
 

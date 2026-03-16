@@ -6,5 +6,6 @@ node_modules
 dist
 dist-server
 build
+apps/backend/prisma/generated
 !**/.env.example
 temp_base_ConciergeChatPage.tsx

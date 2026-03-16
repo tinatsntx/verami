@@ -13,6 +13,7 @@ import { enqueueAccountDeletionJob, processAccountDeletionJob } from "./jobs/acc
 import { Worker } from "bullmq";
 import Redis from "ioredis";
 import { createLogger } from "./lib/logger";
+import { LEGACY_BACKEND_GUARDRAIL_MESSAGE } from "./routes/legacyRouteInventory";
 
 const logger = createLogger("verami-api");
 
@@ -48,6 +49,7 @@ async function bootstrap() {
 
   const app = createApp();
   app.listen(env.PORT, () => {
+    logger.warn({ canonicalBackend: "apps/backend" }, LEGACY_BACKEND_GUARDRAIL_MESSAGE);
     logger.info({ port: env.PORT }, "API listening");
   });
 }

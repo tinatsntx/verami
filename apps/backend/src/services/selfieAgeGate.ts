@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { idAgeCheckFallbackEnabled } from "./idAgeCheck";

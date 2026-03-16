@@ -1,4 +1,4 @@
-import type { User } from "@prisma/client";
+import type { User } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { getStripeClient } from "../shared/stripe";

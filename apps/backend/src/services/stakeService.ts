@@ -1,4 +1,4 @@
-import type { StakeIntent } from "@prisma/client";
+import type { StakeIntent } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 

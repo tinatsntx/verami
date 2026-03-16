@@ -1,4 +1,4 @@
-import type { DateStake } from "@prisma/client";
+import type { DateStake } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import { emitStakeStatusChanged } from "./domainEvents";
 

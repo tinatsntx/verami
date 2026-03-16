@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { computeRelationshipOutcomeScore, type RelationshipBehaviorSignals } from "./relationshipProfile";
@@ -695,6 +695,19 @@ async function readRecentProjectedSystemKpis(limit: number): Promise<MatchSystem
 
 async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetrics["system"]): Promise<void> {
   const day = startOfUtcDay(date);
+  const sanitizedMetrics = {
+    windowDays: coerceNumber(metrics.windowDays),
+    verifiedActiveUsers: coerceNumber(metrics.verifiedActiveUsers),
+    chatsOpened: coerceNumber(metrics.chatsOpened),
+    matchesWithFirstMessage: coerceNumber(metrics.matchesWithFirstMessage),
+    successfulDates: coerceNumber(metrics.successfulDates),
+    positiveFeedbackCount: coerceNumber(metrics.positiveFeedbackCount),
+    hardNoFeedbackCount: coerceNumber(metrics.hardNoFeedbackCount),
+    successfulDatesPer100VerifiedActiveUsers:
+      metrics.successfulDatesPer100VerifiedActiveUsers == null
+        ? null
+        : Number(metrics.successfulDatesPer100VerifiedActiveUsers),
+  };
   await safeExecuteProjection({
     tableHint: "match_system_kpi_daily",
     run: () =>
@@ -713,14 +726,14 @@ async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetri
         )
         VALUES (
           ${day}::date,
-          ${metrics.windowDays},
-          ${metrics.verifiedActiveUsers},
-          ${metrics.chatsOpened},
-          ${metrics.matchesWithFirstMessage},
-          ${metrics.successfulDates},
-          ${metrics.positiveFeedbackCount},
-          ${metrics.hardNoFeedbackCount},
-          ${metrics.successfulDatesPer100VerifiedActiveUsers},
+          ${sanitizedMetrics.windowDays},
+          ${sanitizedMetrics.verifiedActiveUsers},
+          ${sanitizedMetrics.chatsOpened},
+          ${sanitizedMetrics.matchesWithFirstMessage},
+          ${sanitizedMetrics.successfulDates},
+          ${sanitizedMetrics.positiveFeedbackCount},
+          ${sanitizedMetrics.hardNoFeedbackCount},
+          ${sanitizedMetrics.successfulDatesPer100VerifiedActiveUsers},
           NOW()
         )
         ON CONFLICT (date) DO UPDATE SET

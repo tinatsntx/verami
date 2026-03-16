@@ -9,7 +9,7 @@ import {
   type IntakeDraftInput,
   type IntakeSubmitInput,
 } from "../schemas/intake";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import { generateProfileStory } from "../ai/profileStory";
 import { intakeDraftStore } from "../services/intakeDraftStore";

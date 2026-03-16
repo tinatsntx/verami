@@ -27,6 +27,7 @@ import privacyRouter from "./routes/privacy";
 import accountDeletionRouter from "./routes/accountDeletion";
 import adminDeletionRouter from "./routes/adminDeletion";
 import { buildCorsOptions } from "./config/cors";
+import { LEGACY_BACKEND_GUARDRAIL_MESSAGE } from "./routes/legacyRouteInventory";
 
 const logger = createLogger("verami-api");
 
@@ -40,6 +41,12 @@ export function createApp() {
   app.use(express.json());
   app.use(redactRequestMiddleware);
   app.use(sloMiddleware);
+  app.use((_req, res, next) => {
+    res.setHeader("X-Verami-Canonical-Backend", "apps/backend");
+    res.setHeader("X-Verami-Legacy-Backend", "packages/api");
+    res.setHeader("X-Verami-Backend-Guardrail", LEGACY_BACKEND_GUARDRAIL_MESSAGE);
+    next();
+  });
 
   app.get("/", (_req, res) => res.status(200).send("Verami API OK"));
   app.get("/health", (_req, res) =>

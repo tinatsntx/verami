@@ -3,7 +3,7 @@ import type { RelationshipProfileSummary, SnapshotSummaryLike } from "./relation
 
 type MatchItemLike = {
   matchId: string;
-  partnerId: string;
+  partnerId: string | null;
   partnerName: string;
   status: string;
   introWindowClosed: boolean;

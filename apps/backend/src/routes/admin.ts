@@ -1,9 +1,16 @@
 import express from "express";
 import crypto from "crypto";
 import rateLimit from "express-rate-limit";
-import { Prisma, AdminVerifyStatus, AdminDisputeState, InviteSource, LaunchAccessMode } from "@prisma/client";
+import { Prisma, AdminVerifyStatus, AdminDisputeState, InviteSource, LaunchAccessMode } from "../prismaClient";
 import { z } from "zod";
 
+import {
+  experimentsEnabled,
+  getMatchRankingExperimentKey,
+  rcfaEnabled,
+  rcfaExplanationsEnabled,
+  rcfaMatchRankingEnabled,
+} from "../config/flags";
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfieBytes } from "../services/selfieStorage.js";
@@ -22,6 +29,7 @@ import {
 } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
+import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
@@ -808,6 +816,78 @@ router.post(
 
     res.json({ ok: true, experimentId: experiment.id, userId, variant: variant.trim() });
   })
+);
+
+router.get(
+  "/experiments/match-ranking/rollout",
+  asyncHandler(async (_req, res) => {
+    const key = getMatchRankingExperimentKey();
+    const experiment = await prisma.experiment.findUnique({ where: { key } });
+
+    const [assignmentCounts, exposureCounts, outcomeCounts] = experiment
+      ? await Promise.all([
+          prisma.experimentAssignment.groupBy({
+            by: ["variant"],
+            where: { experimentId: experiment.id },
+            _count: { _all: true },
+          }),
+          prisma.experimentExposure.groupBy({
+            by: ["variant"],
+            where: { experimentId: experiment.id },
+            _count: { _all: true },
+          }),
+          prisma.experimentOutcome.groupBy({
+            by: ["variant", "type"],
+            where: { experimentId: experiment.id },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], [], []];
+
+    res.json({
+      ok: true,
+      key,
+      featureFlags: {
+        experimentsEnabled: experimentsEnabled(),
+        rcfaEnabled: rcfaEnabled(),
+        rcfaMatchRankingEnabled: rcfaMatchRankingEnabled(),
+        rcfaExplanationsEnabled: rcfaExplanationsEnabled(),
+      },
+      canonicalBackend: {
+        service: "apps/backend",
+        legacyService: "packages/api",
+      },
+      experiment: experiment
+        ? {
+            id: experiment.id,
+            key: experiment.key,
+            active: experiment.active,
+            startAt: experiment.startAt?.toISOString() ?? null,
+            endAt: experiment.endAt?.toISOString() ?? null,
+            allocation: summarizeMatchRankingAllocation(experiment.allocation),
+          }
+        : null,
+      assignments: assignmentCounts
+        .map((entry) => ({
+          variant: entry.variant,
+          count: entry._count._all,
+        }))
+        .sort((left, right) => right.count - left.count || left.variant.localeCompare(right.variant)),
+      exposures: exposureCounts
+        .map((entry) => ({
+          variant: entry.variant,
+          count: entry._count._all,
+        }))
+        .sort((left, right) => right.count - left.count || left.variant.localeCompare(right.variant)),
+      outcomes: outcomeCounts
+        .map((entry) => ({
+          variant: entry.variant,
+          type: entry.type,
+          count: entry._count._all,
+        }))
+        .sort((left, right) => right.count - left.count || left.variant.localeCompare(right.variant)),
+    });
+  }),
 );
 
 // Selfies ---------------------------------------------------------------------

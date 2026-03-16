@@ -1,4 +1,4 @@
-import { Prisma, type CreditType, type MembershipSource, type Referral, type ReferralConfig, type User } from "@prisma/client";
+import { Prisma, type CreditType, type MembershipSource, type Referral, type ReferralConfig, type User } from "../prismaClient";
 
 import { launchGateConfig } from "../config/launchGate";
 import { prisma } from "../db/prisma";

@@ -1,7 +1,8 @@
 import type { Request } from "express";
-import { Prisma } from "@prisma/client";
+import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
+import { isUuidLike } from "../lib/isUuidLike";
 import { getRequestIp } from "./requestIp";
 
 const startOfUtcDay = (value = new Date()): Date => {
@@ -40,7 +41,7 @@ function isActivityStorageUnavailableError(error: unknown): boolean {
 }
 
 export async function recordUserActivity(userId: string, req: Request): Promise<void> {
-  if (!userId) return;
+  if (!userId || !isUuidLike(userId)) return;
 
   const activityDelegate = prisma.userActivityDay;
   const userDelegate = prisma.user;

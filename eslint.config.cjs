@@ -10,4 +10,11 @@ const compat = new FlatCompat({
 const legacyConfig = require("./.eslintrc.cjs");
 const { root: _root, ...config } = legacyConfig;
 
-module.exports = compat.config(config);
+module.exports = [
+  {
+    ignores: [
+      "apps/backend/prisma/generated/**",
+    ],
+  },
+  ...compat.config(config),
+];

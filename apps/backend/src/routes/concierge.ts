@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "../prismaClient";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
 import { randomUUID } from "crypto";
 import { prisma } from "../db/prisma";
