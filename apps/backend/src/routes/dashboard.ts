@@ -24,6 +24,11 @@ import {
   type ChemistrySessionCreateInput,
 } from "../services/chemistry";
 import { getFaceCheckState } from "../services/faceCheck";
+import { buildMatchOperatingMetricsForUser } from "../services/matchOperatingMetrics";
+import {
+  buildRelationshipProfileSummary,
+  extractRcfaHighlights,
+} from "../services/relationshipProfile";
 
 export const dashboardRouter = Router();
 
@@ -815,6 +820,10 @@ function isMissingMatchSlateTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ["matchslate", "match_slates"]);
 }
 
+function isMissingRcfaTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ["rcfa_assessment_results", "rcfaassessmentresult"]);
+}
+
 async function buildProfileResponse(params: {
   requestOrigin: string | null;
   email: string | null;
@@ -1085,10 +1094,55 @@ dashboardRouter.get(
       }
     }
 
-    const [faceCheck, chemistry] = await Promise.all([
+    let latestRcfa: {
+      interpretability: "INTERPRETABLE" | "CAUTION" | "NOT_INTERPRETABLE";
+      dataQualityScore: number;
+      profileSummary: unknown;
+    } | null = null;
+    try {
+      latestRcfa = await prisma.rcfaAssessmentResult.findFirst({
+        where: { userId },
+        orderBy: { completedAt: "desc" },
+        select: {
+          interpretability: true,
+          dataQualityScore: true,
+          profileSummary: true,
+        },
+      });
+    } catch (error) {
+      if (!isMissingRcfaTableError(error)) {
+        throw error;
+      }
+    }
+
+    const [faceCheck, chemistry, operatingMetrics] = await Promise.all([
       getFaceCheckState(userId),
       getChemistryState(userId),
+      buildMatchOperatingMetricsForUser(userId),
     ]);
+    const relationshipProfile = buildRelationshipProfileSummary({
+      profileReadinessPercent,
+      intakeStatus,
+      membershipTier: tierLabel,
+      snapshotSummary,
+      verification: {
+        phoneVerified,
+        selfieStatus,
+        faceCheckStatus: faceCheck.status,
+      },
+      chemistry: {
+        status: chemistry.status,
+        hasInsights: chemistry.hasInsights,
+        tagCount: Array.isArray(user.chemistryTags) ? user.chemistryTags.length : 0,
+      },
+      rcfa: {
+        status: user.rcfaStatus,
+        interpretability: latestRcfa?.interpretability ?? null,
+        dataQualityScore: latestRcfa?.dataQualityScore ?? null,
+        highlights: extractRcfaHighlights(latestRcfa?.profileSummary ?? null),
+      },
+      behavior: operatingMetrics.personal,
+    });
 
     res.json({
       ok: true,
@@ -1106,6 +1160,7 @@ dashboardRouter.get(
         lastUpdatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString(),
       },
       profileReadinessPercent,
+      relationshipProfile,
       profile: {
         snapshotSummary,
         photos: profilePhotos,
@@ -1139,6 +1194,7 @@ dashboardRouter.get(
         concierge: conciergePreview,
         matches: matchItems.slice(0, 5),
       },
+      operatingMetrics,
       matchDrop: matchSlate
         ? {
             generatedAt: matchSlate.generatedAt.toISOString(),

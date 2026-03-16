@@ -10,6 +10,7 @@ import {
   createDateStake,
   setDateStakeStatus
 } from "../services/dateStakeService.js";
+import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import { authorizeOrder, createHold, getApprovalLink, getOrder, voidAuthorization } from "../paypal/stakeClient.js";
 import { AppError } from "../middleware/errors.js";
 
@@ -255,6 +256,12 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
       authorizedAt: new Date(),
       updatedAt: new Date()
     });
+    await recordMatchRankingOutcomeForUsers({
+      userIds: [updated.initiatorId, updated.counterpartId],
+      type: "date_stake_authorized",
+      meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
+      requestId: (req as any).requestId ?? null,
+    });
     res.json({
       ok: true,
       stake: updated,
@@ -327,6 +334,14 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
     ruleOutcome,
     noShowUserId: noShowUserId ?? stake.noShowUserId ?? null
   });
+  if (ruleOutcome === "both_show") {
+    await recordMatchRankingOutcomeForUsers({
+      userIds: [updated.initiatorId, updated.counterpartId],
+      type: "successful_date",
+      meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
+      requestId: (req as any).requestId ?? null,
+    });
+  }
   res.json({ ok: true, stake: updated });
 });
 

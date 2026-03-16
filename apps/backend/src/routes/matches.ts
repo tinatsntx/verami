@@ -19,15 +19,16 @@ import { matchQuerySchema, type MatchQueryInput } from "../schemas/match";
 import { prisma } from "../db/prisma";
 import { loadCandidateSnapshots } from "../match/candidateRepository";
 import { getRankerForVariant, type RankerContext } from "../match/rankers";
-import type { MatchContext } from "../match/matchingEngine";
+import type { CandidateSnapshot, MatchContext } from "../match/matchingEngine";
 import { extractDomains, scoreSolicitation } from "../policy/solicitationScore";
 import { abuseGuardrailsEnabled } from "../services/abuseSignalService";
-import { emitMatchCreated, emitMessageReceived } from "../services/domainEvents";
+import { emitMatchChatOpened, emitMatchCreated, emitMessageReceived } from "../services/domainEvents";
 import {
   recordExperimentExposure,
-  recordExperimentOutcome,
   resolveExperimentContext
 } from "../services/experimentService";
+import { getUserMatchBehaviorMetrics } from "../services/matchOperatingMetrics";
+import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import {
   applySolicitationStrike,
   applyVisibilityThrottle,
@@ -42,6 +43,12 @@ import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 import { chemistryDropCount } from "../services/chemistry";
 import { buildChemistryMatchSignals } from "../services/chemistryMatch";
+import {
+  buildRelationshipProfileSummary,
+  computeRelationshipProfileBoost,
+  extractRcfaHighlights,
+  type SnapshotSummaryLike,
+} from "../services/relationshipProfile";
 
 export const router = Router();
 
@@ -95,6 +102,7 @@ const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_F
 const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
 const CHEMISTRY_MATCH_BOOST = parseFiniteNumber(process.env.CHEMISTRY_MATCH_BOOST, 10);
 const RCFA_MATCH_MAX_BOOST = parseFiniteNumber(process.env.RCFA_MATCH_MAX_BOOST, 12);
+const MATCH_RELATIONSHIP_PROFILE_MAX_BOOST = parseFiniteNumber(process.env.MATCH_RELATIONSHIP_PROFILE_MAX_BOOST, 8);
 const MATCH_CHAT_OPEN_WINDOW_HOURS = parsePositiveInt(process.env.MATCH_CHAT_OPEN_WINDOW_HOURS, 72);
 
 type MatchDropTier = "FREE_CORE" | "FOUNDING" | "MEMBER";
@@ -317,6 +325,39 @@ function buildAugmentedConflicts(args: {
       ? `Explicit preference mismatch: ${args.compatibility.foundationalFit.mismatches[0]}.`
       : null;
   return dedupeText([foundationalMismatch, ...args.conflicts, "No major conflicts identified from stored fields."]).slice(0, 4);
+}
+
+function buildCandidateSnapshotSummary(candidate: CandidateSnapshot): SnapshotSummaryLike {
+  const relationshipIntent = candidate.readyFor?.[0] ?? null;
+  return {
+    relationshipIntent,
+    ageRange: null,
+    distanceKm: null,
+    values: dedupeText(candidate.values),
+    interests: dedupeText(candidate.interests),
+    dealbreakers: dedupeText(candidate.dealbreakers ?? []),
+    politicsConsent: Boolean(candidate.politics?.consent),
+    politics:
+      candidate.politics?.consent && candidate.politics.leaning && candidate.politics.importance && candidate.politics.openness
+        ? {
+            leaning: candidate.politics.leaning,
+            importance: candidate.politics.importance,
+            openness: candidate.politics.openness,
+          }
+        : null,
+  };
+}
+
+function estimateCandidateReadinessPercent(candidate: CandidateSnapshot): number {
+  let score = 0;
+  if ((candidate.displayName ?? candidate.name).trim().length > 0) score += 20;
+  if ((candidate.city ?? "").trim().length > 0) score += 15;
+  if (typeof candidate.age === "number") score += 10;
+  if ((candidate.about ?? candidate.tagline ?? "").trim().length > 0) score += 15;
+  if ((candidate.readyFor ?? []).length > 0) score += 15;
+  if (candidate.values.length > 0) score += 15;
+  if (candidate.interests.length > 0) score += 10;
+  return Math.min(100, score);
 }
 
 function asNumber(value: unknown): number | null {
@@ -699,12 +740,16 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           where: { id: { in: rankedCandidateIds } },
           select: {
             id: true,
+            phoneVerified: true,
             selfieStatus: true,
+            faceCheckStatus: true,
             planStatus: true,
             membershipActiveUntil: true,
             membershipSource: true,
+            chemistryStatus: true,
             chemistryTags: true,
             chemistryInsightsJson: true,
+            rcfaStatus: true,
           },
         })
       : [];
@@ -713,6 +758,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     candidateStatuses.forEach((candidate) => {
       candidateStatusMap.set(candidate.id, candidate);
     });
+    const candidateBehaviorMap = await getUserMatchBehaviorMetrics(rankedCandidateIds);
 
     const preRankedItems = rankedItems
       .map((entry) => {
@@ -767,6 +813,14 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     }
 
     let rcfaCompatibilityMap: Map<string, ReturnType<typeof buildCompatibilityVector>> | null = null;
+    const latestRcfaByUser = new Map<
+      string,
+      {
+        interpretability: "INTERPRETABLE" | "CAUTION" | "NOT_INTERPRETABLE";
+        dataQualityScore: number;
+        profileSummary: unknown;
+      }
+    >();
     if (rcfaEnabled() && (rcfaMatchRankingEnabled() || rcfaExplanationsEnabled()) && candidateIdsForRcfa.length) {
       try {
         const rcfaResults = await prisma.rcfaAssessmentResult.findMany({
@@ -782,6 +836,13 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           if (!existing || existing.completedAt < result.completedAt) {
             latestByUser.set(result.userId, result);
           }
+        });
+        latestByUser.forEach((result, key) => {
+          latestRcfaByUser.set(key, {
+            interpretability: result.interpretability,
+            dataQualityScore: result.dataQualityScore,
+            profileSummary: result.profileSummary,
+          });
         });
 
         const cacheVersion = "rcfa_v1";
@@ -852,12 +913,57 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
 
     const boostedRankedItems = preRankedItems
       .map((entry) => {
+        const candidateStatus = candidateStatusMap.get(entry.candidate.id);
+        const candidateTier = candidateStatus
+          ? resolveMembershipTier({
+              planStatus: candidateStatus.planStatus ?? "inactive",
+              membershipActiveUntil: candidateStatus.membershipActiveUntil ?? null,
+              membershipSource: candidateStatus.membershipSource ?? null,
+              paypalPlanId: null,
+            })
+          : "FREE";
+        const candidateRcfa = latestRcfaByUser.get(entry.candidate.id);
+        const candidateRelationshipProfile = buildRelationshipProfileSummary({
+          profileReadinessPercent: estimateCandidateReadinessPercent(entry.candidate),
+          intakeStatus: "submitted",
+          membershipTier: mapMembershipTierToDropTier(candidateTier),
+          snapshotSummary: buildCandidateSnapshotSummary(entry.candidate),
+          verification: {
+            phoneVerified: candidateStatus?.phoneVerified ?? false,
+            selfieStatus: candidateStatus?.selfieStatus ?? "none",
+            faceCheckStatus: candidateStatus?.faceCheckStatus ?? null,
+          },
+          chemistry: {
+            status: candidateStatus?.chemistryStatus ?? "off",
+            hasInsights: Boolean(candidateStatus?.chemistryInsightsJson),
+            tagCount: getChemistryTagList(candidateStatus?.chemistryTags, { interests: entry.candidate.interests }).length,
+          },
+          rcfa: {
+            status: candidateStatus?.rcfaStatus ?? "NOT_STARTED",
+            interpretability: candidateRcfa?.interpretability ?? null,
+            dataQualityScore: candidateRcfa?.dataQualityScore ?? null,
+            highlights: extractRcfaHighlights(candidateRcfa?.profileSummary ?? null),
+          },
+          behavior: candidateBehaviorMap.get(entry.candidate.id) ?? {
+            activeDays30: 0,
+            chatsOpened30: 0,
+            messagesSent30: 0,
+            successfulDates90: 0,
+            noShowOrFailedDates90: 0,
+            reportsAgainst90: 0,
+          },
+        });
         const compatibility = rcfaCompatibilityMap?.get(entry.candidate.id) ?? null;
         const rcfaBoost = computeRcfaBoost(compatibility);
+        const relationshipProfileBoost = computeRelationshipProfileBoost(
+          candidateRelationshipProfile.overallScore,
+          MATCH_RELATIONSHIP_PROFILE_MAX_BOOST,
+        );
         return {
           ...entry,
           rcfaBoost,
-          adjustedScore: entry.baseAdjustedScore + rcfaBoost,
+          relationshipProfileBoost,
+          adjustedScore: entry.baseAdjustedScore + rcfaBoost + relationshipProfileBoost,
         };
       })
       .sort((left, right) => right.adjustedScore - left.adjustedScore);
@@ -971,6 +1077,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           ),
           chemistryBoost: Number((entry.chemistryBoost ?? 0).toFixed(3)),
           rcfaBoost: Number((entry.rcfaBoost ?? 0).toFixed(3)),
+          relationshipProfileBoost: Number((entry.relationshipProfileBoost ?? 0).toFixed(3)),
         },
         chat,
       };
@@ -1244,12 +1351,13 @@ router.post(
 
     if (openedNow) {
       const requestId = (req as any).requestId ?? null;
-      const experimentKey = getMatchRankingExperimentKey();
-      const experiment = await resolveExperimentContext({ userId: viewer.id, key: experimentKey, requestId });
-      await recordExperimentOutcome({
-        experimentId: experiment.experimentId,
-        userId: viewer.id,
-        variant: experiment.variant,
+      await emitMatchChatOpened(prisma, {
+        matchId: match.id,
+        userIds: [viewer.id, target.id],
+        openedAt: now.toISOString(),
+      });
+      await recordMatchRankingOutcomeForUsers({
+        userIds: [viewer.id, target.id],
         type: "chat_open",
         meta: { matchId: match.id },
         requestId,
@@ -1542,6 +1650,15 @@ router.post(
 
       return created;
     });
+
+    if (priorCount === 0) {
+      await recordMatchRankingOutcomeForUsers({
+        userIds: [match.a, match.b],
+        type: "first_message_sent",
+        meta: { matchId: match.id, messageId: message.id },
+        requestId: (req as any).requestId ?? null,
+      });
+    }
 
     res.json({
       ok: true,

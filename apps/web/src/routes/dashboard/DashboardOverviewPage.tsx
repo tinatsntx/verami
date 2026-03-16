@@ -87,6 +87,12 @@ function readinessLabel(percent: number): string {
   return "Not started";
 }
 
+function relationshipBandLabel(band: DashboardSummary["relationshipProfile"]["band"]): string {
+  if (band === "HIGH_SIGNAL") return "High signal";
+  if (band === "GROWING") return "Growing";
+  return "Foundation";
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -263,6 +269,67 @@ export function DashboardOverviewPage() {
             Message Concierge
           </Link>
         </article>
+      </section>
+
+      <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">Relationship profile</h2>
+            <p className="text-sm text-slate-600">
+              One view of the signals currently shaping your match quality and explanations.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              {relationshipBandLabel(summary.relationshipProfile.band)}
+            </span>
+            <span className="rounded-full bg-[var(--verami-color-primary)] px-3 py-1 text-xs font-semibold text-white">
+              Score {summary.relationshipProfile.overallScore}
+            </span>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Trust</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">{summary.relationshipProfile.trustScore}</p>
+            <p className="text-xs text-slate-600">
+              Phone {summary.relationshipProfile.verification.phoneVerified ? "verified" : "pending"} • Selfie{" "}
+              {summary.relationshipProfile.verification.selfieApproved ? "approved" : "pending"}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Momentum</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">{summary.relationshipProfile.outcomeScore}</p>
+            <p className="text-xs text-slate-600">
+              {summary.relationshipProfile.behavior.messagesSent30} messages in 30d •{" "}
+              {summary.relationshipProfile.behavior.successfulDates90} successful dates in 90d
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Signals</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">
+              RCFA {summary.relationshipProfile.rcfa.interpretability ?? "not ready"}
+            </p>
+            <p className="text-xs text-slate-600">
+              Chemistry {summary.relationshipProfile.chemistry.hasInsights ? "ready" : "pending"} • Intent{" "}
+              {summary.relationshipProfile.explicitSignals.relationshipIntent ?? "not set"}
+            </p>
+          </div>
+        </div>
+        <ul className="mt-4 space-y-2 text-sm text-slate-700">
+          {summary.relationshipProfile.summaryBullets.map((bullet) => (
+            <li key={bullet} className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+              {bullet}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-xs text-slate-500">
+          Match north-star:{" "}
+          {summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers != null
+            ? `${summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers} successful dates per 100 verified active users over ${summary.operatingMetrics.system.windowDays} days`
+            : `waiting for enough verified activity over ${summary.operatingMetrics.system.windowDays} days`}
+          .
+        </p>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">

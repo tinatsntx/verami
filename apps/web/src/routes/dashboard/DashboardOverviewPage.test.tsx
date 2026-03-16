@@ -18,6 +18,45 @@ describe("DashboardOverviewPage", () => {
       launchGate: { mode: "IN_PILOT", checkedAt: "2026-02-18T00:00:00.000Z" },
       intake: { status: "submitted", lastUpdatedAt: "2026-02-18T00:00:00.000Z" },
       profileReadinessPercent: 76,
+      relationshipProfile: {
+        band: "GROWING",
+        overallScore: 72,
+        trustScore: 68,
+        outcomeScore: 54,
+        explicitSignals: {
+          relationshipIntent: "long_term",
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 1,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: true,
+          faceCheckPassed: false,
+        },
+        chemistry: {
+          status: "pending",
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: "NOT_STARTED",
+          interpretability: null,
+          dataQualityScore: null,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 5,
+          chatsOpened30: 2,
+          messagesSent30: 6,
+          successfulDates90: 1,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 54,
+        },
+        summaryBullets: ["Intent is set to long term."],
+      },
       profile: {
         snapshotSummary: {
           relationshipIntent: "long_term",
@@ -75,6 +114,28 @@ describe("DashboardOverviewPage", () => {
           },
         ],
       },
+      operatingMetrics: {
+        personal: {
+          userId: "user-1",
+          activeDays30: 5,
+          chatsOpened30: 2,
+          messagesSent30: 6,
+          successfulDates90: 1,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 54,
+        },
+        system: {
+          windowDays: 28,
+          verifiedActiveUsers: 42,
+          chatsOpened: 30,
+          matchesWithFirstMessage: 24,
+          successfulDates: 12,
+          positiveFeedbackCount: 8,
+          hardNoFeedbackCount: 2,
+          successfulDatesPer100VerifiedActiveUsers: 28.57,
+        },
+      },
       matchDrop: {
         generatedAt: "2026-02-18T00:00:00.000Z",
         nextDropAt: "2026-02-19T00:00:00.000Z",
@@ -91,6 +152,7 @@ describe("DashboardOverviewPage", () => {
     expect(await screen.findByText("Your Verami Hub")).toBeInTheDocument();
     expect(screen.getByText("Today's Focus")).toBeInTheDocument();
     expect(screen.getByText("Profile readiness")).toBeInTheDocument();
+    expect(screen.getByText("Relationship profile")).toBeInTheDocument();
     expect(screen.getByText("Membership & Date Stakes")).toBeInTheDocument();
   });
 });

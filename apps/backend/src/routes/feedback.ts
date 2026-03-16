@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
 
-import { getMatchRankingExperimentKey } from "../config/flags";
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
-import { recordExperimentOutcome, resolveExperimentContext } from "../services/experimentService";
+import { emitMatchFeedbackRecorded } from "../services/domainEvents";
+import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 
 const feedbackSchema = z
   .object({
@@ -39,14 +39,15 @@ router.post("/feedback", validate(feedbackSchema), async (req, res) => {
     });
 
     if (user?.id) {
-      const experimentKey = getMatchRankingExperimentKey();
-      const experiment = await resolveExperimentContext({ userId: user.id, key: experimentKey, requestId });
-      await recordExperimentOutcome({
-        experimentId: experiment.experimentId,
+      await emitMatchFeedbackRecorded(prisma, {
+        matchId: payload.matchId,
         userId: user.id,
-        variant: experiment.variant,
+        action: payload.action,
+      });
+      await recordMatchRankingOutcomeForUsers({
+        userIds: [user.id],
         type: outcomeType[payload.action],
-        meta: { matchId: payload.matchId },
+        meta: { matchId: payload.matchId, action: payload.action },
         requestId,
       });
     }

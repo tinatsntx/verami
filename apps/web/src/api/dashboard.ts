@@ -26,6 +26,45 @@ export type DashboardSummary = {
     lastUpdatedAt: string | null;
   };
   profileReadinessPercent: number;
+  relationshipProfile: {
+    band: "FOUNDATION" | "GROWING" | "HIGH_SIGNAL";
+    overallScore: number;
+    trustScore: number;
+    outcomeScore: number;
+    explicitSignals: {
+      relationshipIntent: string | null;
+      valuesCount: number;
+      interestsCount: number;
+      dealbreakerCount: number;
+      politicsConsent: boolean;
+    };
+    verification: {
+      phoneVerified: boolean;
+      selfieApproved: boolean;
+      faceCheckPassed: boolean;
+    };
+    chemistry: {
+      status: string;
+      hasInsights: boolean;
+      tagCount: number;
+    };
+    rcfa: {
+      status: string;
+      interpretability: "INTERPRETABLE" | "CAUTION" | "NOT_INTERPRETABLE" | null;
+      dataQualityScore: number | null;
+      highlights: string[];
+    };
+    behavior: {
+      activeDays30: number;
+      chatsOpened30: number;
+      messagesSent30: number;
+      successfulDates90: number;
+      noShowOrFailedDates90: number;
+      reportsAgainst90: number;
+      outcomeScore: number;
+    };
+    summaryBullets: string[];
+  };
   profile: {
     snapshotSummary: {
       relationshipIntent: string | null;
@@ -109,6 +148,28 @@ export type DashboardSummary = {
         createdAt: string;
       } | null;
     }>;
+  };
+  operatingMetrics: {
+    personal: {
+      userId: string;
+      activeDays30: number;
+      chatsOpened30: number;
+      messagesSent30: number;
+      successfulDates90: number;
+      noShowOrFailedDates90: number;
+      reportsAgainst90: number;
+      outcomeScore: number;
+    };
+    system: {
+      windowDays: number;
+      verifiedActiveUsers: number;
+      chatsOpened: number;
+      matchesWithFirstMessage: number;
+      successfulDates: number;
+      positiveFeedbackCount: number;
+      hardNoFeedbackCount: number;
+      successfulDatesPer100VerifiedActiveUsers: number | null;
+    };
   };
   matchDrop: {
     generatedAt: string;

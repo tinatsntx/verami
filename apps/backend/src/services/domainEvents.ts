@@ -5,6 +5,8 @@ import { prisma } from "../db/prisma";
 export const DOMAIN_EVENT_TYPES = {
   userVerificationUpdated: "user.verification.updated",
   matchCreated: "match.created",
+  matchChatOpened: "match.chat.opened",
+  matchFeedbackRecorded: "match.feedback.recorded",
   messageReceived: "message.received",
   stakeStatusChanged: "stake.status.changed",
 } as const;
@@ -103,6 +105,30 @@ export async function emitMatchCreated(
   await recordDomainEvent(db, {
     type: DOMAIN_EVENT_TYPES.matchCreated,
     aggregateType: "match",
+    aggregateId: payload.matchId,
+    payload,
+  });
+}
+
+export async function emitMatchChatOpened(
+  db: DbClient,
+  payload: { matchId: string; userIds: string[]; openedAt: string },
+): Promise<void> {
+  await recordDomainEvent(db, {
+    type: DOMAIN_EVENT_TYPES.matchChatOpened,
+    aggregateType: "match",
+    aggregateId: payload.matchId,
+    payload,
+  });
+}
+
+export async function emitMatchFeedbackRecorded(
+  db: DbClient,
+  payload: { matchId: string; userId: string; action: string },
+): Promise<void> {
+  await recordDomainEvent(db, {
+    type: DOMAIN_EVENT_TYPES.matchFeedbackRecorded,
+    aggregateType: "match_feedback",
     aggregateId: payload.matchId,
     payload,
   });

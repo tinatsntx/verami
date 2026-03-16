@@ -51,6 +51,7 @@ export type MatchCardProps = {
       laneBoost?: number;
       chemistryBoost?: number;
       rcfaBoost?: number;
+      relationshipProfileBoost?: number;
     };
     explanations?: {
       personaNarrative?: string;
@@ -432,7 +433,7 @@ export function MatchCard({
             <section>
               <h4 className="text-sm font-semibold text-slate-800">Score components</h4>
               <p className="mt-1 text-xs text-slate-600">
-                Base {Math.round(item.scoreBreakdown.baseScore ?? 0)} • Lane +{Math.round(item.scoreBreakdown.laneBoost ?? 0)} • Chemistry +{Math.round(item.scoreBreakdown.chemistryBoost ?? 0)} • RCFA +{Math.round(item.scoreBreakdown.rcfaBoost ?? 0)}
+                Base {Math.round(item.scoreBreakdown.baseScore ?? 0)} • Lane +{Math.round(item.scoreBreakdown.laneBoost ?? 0)} • Chemistry +{Math.round(item.scoreBreakdown.chemistryBoost ?? 0)} • RCFA +{Math.round(item.scoreBreakdown.rcfaBoost ?? 0)} • Profile +{Math.round(item.scoreBreakdown.relationshipProfileBoost ?? 0)}
               </p>
             </section>
           ) : null}

@@ -57,6 +57,45 @@ describe("DashboardVerificationPage", () => {
       launchGate: { mode: null, checkedAt: null },
       intake: { status: "submitted", lastUpdatedAt: null },
       profileReadinessPercent: 78,
+      relationshipProfile: {
+        band: "GROWING",
+        overallScore: 64,
+        trustScore: 52,
+        outcomeScore: 40,
+        explicitSignals: {
+          relationshipIntent: "long_term",
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 0,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: false,
+          faceCheckPassed: false,
+        },
+        chemistry: {
+          status: "pending",
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: "NOT_STARTED",
+          interpretability: null,
+          dataQualityScore: null,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 3,
+          chatsOpened30: 1,
+          messagesSent30: 2,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 40,
+        },
+        summaryBullets: ["Verification and profile completion are the fastest ways to increase match quality."],
+      },
       profile: {
         snapshotSummary: {
           relationshipIntent: "long_term",
@@ -106,6 +145,28 @@ describe("DashboardVerificationPage", () => {
         concierge: null,
         matches: [],
       },
+      operatingMetrics: {
+        personal: {
+          userId: "u1",
+          activeDays30: 3,
+          chatsOpened30: 1,
+          messagesSent30: 2,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 40,
+        },
+        system: {
+          windowDays: 28,
+          verifiedActiveUsers: 10,
+          chatsOpened: 7,
+          matchesWithFirstMessage: 6,
+          successfulDates: 2,
+          positiveFeedbackCount: 1,
+          hardNoFeedbackCount: 1,
+          successfulDatesPer100VerifiedActiveUsers: 20,
+        },
+      },
       matchDrop: null,
     });
   });
@@ -121,4 +182,3 @@ describe("DashboardVerificationPage", () => {
     expect(screen.getByRole("button", { name: /Start live selfie check/i })).toBeInTheDocument();
   });
 });
-
