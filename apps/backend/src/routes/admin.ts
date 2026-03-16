@@ -24,6 +24,7 @@ import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
+import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildVerificationLevel } from "../services/verificationLevel";
 
 const router = express.Router();
@@ -118,6 +119,20 @@ const toInt = (value: string | undefined, fallback: number): number => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const toBool = (value: string | undefined, fallback = false): boolean => {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) {
+    return true;
+  }
+  if (["0", "false", "no", "off"].includes(normalized)) {
+    return false;
+  }
+  return fallback;
+};
+
 const normalizeEmail = (value?: string | null) => {
   if (!value) return null;
   return value.trim().toLowerCase();
@@ -128,6 +143,21 @@ const parseOptionalDate = (value?: string | null) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
+
+const serializeMatchSystemKpi = (
+  snapshot: Awaited<ReturnType<typeof getRecentMatchSystemKpiHistory>>[number],
+) => ({
+  date: snapshot.date.toISOString(),
+  computedAt: snapshot.computedAt.toISOString(),
+  windowDays: snapshot.windowDays,
+  verifiedActiveUsers: snapshot.verifiedActiveUsers,
+  chatsOpened: snapshot.chatsOpened,
+  matchesWithFirstMessage: snapshot.matchesWithFirstMessage,
+  successfulDates: snapshot.successfulDates,
+  positiveFeedbackCount: snapshot.positiveFeedbackCount,
+  hardNoFeedbackCount: snapshot.hardNoFeedbackCount,
+  successfulDatesPer100VerifiedActiveUsers: snapshot.successfulDatesPer100VerifiedActiveUsers,
+});
 
 const normalizeRegionKey = (value: string): string => {
   return value
@@ -1803,6 +1833,27 @@ router.post(
     });
 
     res.json({ ok: true, item: updated, reversalApplied });
+  }),
+);
+
+// Match ops -------------------------------------------------------------------
+router.get(
+  "/match-ops/metrics",
+  asyncHandler(async (req, res) => {
+    const limit = toInt(req.query.limit as string | undefined, 7);
+    const refresh = toBool(req.query.refresh as string | undefined, false);
+    const snapshots = refresh
+      ? await refreshRecentMatchSystemKpis(limit)
+      : await getRecentMatchSystemKpiHistory({ limit, ensureCoverage: true });
+    const latest = snapshots[0] ?? null;
+
+    res.json({
+      ok: true,
+      metrics: {
+        latest: latest ? serializeMatchSystemKpi(latest) : null,
+        trend: snapshots.map(serializeMatchSystemKpi),
+      },
+    });
   }),
 );
 

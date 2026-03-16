@@ -11,6 +11,7 @@ import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
 import { seedGodModeUsers } from "./services/godMode";
 import { processDueAccountDeletionRequests } from "./services/accountDeletionService";
+import { refreshRecentMatchSystemKpis } from "./services/matchOperatingMetrics";
 
 const app = createApp();
 
@@ -80,6 +81,27 @@ const scheduleReferralEvaluation = () => {
 };
 
 scheduleReferralEvaluation();
+
+const scheduleMatchMetricsRefresh = () => {
+  if (process.env.NODE_ENV === "test" || process.env.DISABLE_MATCH_METRICS_CRON === "1") {
+    return;
+  }
+
+  const intervalMs = Number(process.env.MATCH_METRICS_REFRESH_MS ?? 60 * 60 * 1000);
+
+  const run = async () => {
+    try {
+      await refreshRecentMatchSystemKpis(7);
+    } catch (error) {
+      console.error("[match-metrics] refresh failed", error);
+    }
+  };
+
+  void run();
+  setInterval(run, Number.isFinite(intervalMs) ? intervalMs : 60 * 60 * 1000);
+};
+
+scheduleMatchMetricsRefresh();
 
 const scheduleAccountDeletionProcessing = () => {
   if (process.env.NODE_ENV === "test" || process.env.DISABLE_ACCOUNT_DELETION_CRON === "1") {

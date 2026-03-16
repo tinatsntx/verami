@@ -30,6 +30,24 @@ type IdentityItem = {
   selfieUploadedAt: string | null;
 };
 
+type MatchOpsKpi = {
+  date: string;
+  computedAt: string;
+  windowDays: number;
+  verifiedActiveUsers: number;
+  chatsOpened: number;
+  matchesWithFirstMessage: number;
+  successfulDates: number;
+  positiveFeedbackCount: number;
+  hardNoFeedbackCount: number;
+  successfulDatesPer100VerifiedActiveUsers: number | null;
+};
+
+type MatchOpsMetrics = {
+  latest: MatchOpsKpi | null;
+  trend: MatchOpsKpi[];
+};
+
 type LoadState = "idle" | "loading" | "error";
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -45,6 +63,7 @@ export function OpsPage() {
   const [stakes, setStakes] = useState<StakeItem[]>([]);
   const [memberships, setMemberships] = useState<MembershipItem[]>([]);
   const [identity, setIdentity] = useState<IdentityItem[]>([]);
+  const [matchOps, setMatchOps] = useState<MatchOpsMetrics | null>(null);
   const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -53,14 +72,16 @@ export function OpsPage() {
     setState("loading");
     setError(null);
     try {
-      const [stakesResp, membershipResp, identityResp] = await Promise.all([
+      const [stakesResp, membershipResp, identityResp, matchOpsResp] = await Promise.all([
         fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
         fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
+        fetchJson<{ ok: true; metrics: MatchOpsMetrics }>("/api/admin/match-ops/metrics?limit=7"),
       ]);
       setStakes(stakesResp.items);
       setMemberships(membershipResp.items);
       setIdentity(identityResp.items);
+      setMatchOps(matchOpsResp.metrics);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -116,6 +137,23 @@ export function OpsPage() {
     [identity],
   );
 
+  const matchTrendRows = useMemo(
+    () =>
+      (matchOps?.trend ?? []).map((item) => (
+        <tr key={item.date}>
+          <td>{new Date(item.date).toLocaleDateString()}</td>
+          <td>{item.verifiedActiveUsers}</td>
+          <td>{item.chatsOpened}</td>
+          <td>{item.matchesWithFirstMessage}</td>
+          <td>{item.successfulDates}</td>
+          <td>{item.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? "n/a"}</td>
+        </tr>
+      )),
+    [matchOps],
+  );
+
+  const latestMatchOps = matchOps?.latest ?? null;
+
   return (
     <div className="ops-shell">
       <style>{opsStyles}</style>
@@ -143,6 +181,58 @@ export function OpsPage() {
       {error ? <div className="ops-error">Error: {error}</div> : null}
 
       <section className="ops-grid">
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Match operating system</h2>
+            <p className="muted">North-star and closed-loop conversion trend.</p>
+          </div>
+          {latestMatchOps ? (
+            <div className="ops-kpi-grid">
+              <div className="ops-kpi">
+                <span>Successful dates / 100 verified actives</span>
+                <strong>{latestMatchOps.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? "n/a"}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>Verified active users</span>
+                <strong>{latestMatchOps.verifiedActiveUsers}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>Chats opened</span>
+                <strong>{latestMatchOps.chatsOpened}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>First-message matches</span>
+                <strong>{latestMatchOps.matchesWithFirstMessage}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>Successful dates</span>
+                <strong>{latestMatchOps.successfulDates}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>Last refresh</span>
+                <strong>{new Date(latestMatchOps.computedAt).toLocaleString()}</strong>
+              </div>
+            </div>
+          ) : (
+            <p className="muted">No match KPI snapshot available yet.</p>
+          )}
+          <div className="ops-table-wrapper">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Verified actives</th>
+                  <th>Chats opened</th>
+                  <th>First messages</th>
+                  <th>Successful dates</th>
+                  <th>Dates / 100</th>
+                </tr>
+              </thead>
+              <tbody>{matchTrendRows.length ? matchTrendRows : <tr><td colSpan={6}>No trend data yet.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+
         <div className="ops-card">
           <div className="ops-card__header">
             <h2>Active stakes</h2>
@@ -225,8 +315,13 @@ const opsStyles = `
   .filter select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid #e5e7eb; }
   .ops-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
   .ops-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem; background: #fff; display: grid; gap: 0.75rem; }
+  .ops-card--wide { grid-column: 1 / -1; }
   .ops-card__header h2 { margin: 0; }
   .ops-card__header p { margin: 0; }
+  .ops-kpi-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .ops-kpi { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.75rem; display: grid; gap: 0.35rem; }
+  .ops-kpi span { color: #6b7280; font-size: 0.8rem; }
+  .ops-kpi strong { color: #111827; font-size: 1.25rem; }
   .ops-table-wrapper { overflow-x: auto; }
   .ops-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .ops-table th, .ops-table td { padding: 0.45rem 0.35rem; border-bottom: 1px solid #e5e7eb; text-align: left; }

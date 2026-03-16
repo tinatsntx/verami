@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
 import { emitMatchFeedbackRecorded } from "../services/domainEvents";
+import { refreshProjectedMatchMetrics } from "../services/matchOperatingMetrics";
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 
 const feedbackSchema = z
@@ -51,6 +52,7 @@ router.post("/feedback", validate(feedbackSchema), async (req, res) => {
         requestId,
       });
     }
+    await refreshProjectedMatchMetrics({ refreshSystem: true });
     res.json({ ok: true });
   } catch (error) {
     console.error("feedback_create_failed", error);

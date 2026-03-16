@@ -27,7 +27,7 @@ import {
   recordExperimentExposure,
   resolveExperimentContext
 } from "../services/experimentService";
-import { getUserMatchBehaviorMetrics } from "../services/matchOperatingMetrics";
+import { getUserMatchBehaviorMetrics, refreshProjectedMatchMetrics } from "../services/matchOperatingMetrics";
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import {
   applySolicitationStrike,
@@ -1362,6 +1362,10 @@ router.post(
         meta: { matchId: match.id },
         requestId,
       });
+      await refreshProjectedMatchMetrics({
+        userIds: [viewer.id, target.id],
+        refreshSystem: true,
+      });
     }
 
     const chat = buildChatState(match, viewer.id, { hasMessages, now });
@@ -1659,6 +1663,10 @@ router.post(
         requestId: (req as any).requestId ?? null,
       });
     }
+    await refreshProjectedMatchMetrics({
+      userIds: [match.a, match.b],
+      refreshSystem: true,
+    });
 
     res.json({
       ok: true,
