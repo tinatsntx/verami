@@ -203,7 +203,10 @@ describeDb("admin match ops metrics", () => {
     expect(response.body?.ok).toBe(true);
     expect(response.body?.metrics?.latest?.verifiedActiveUsers).toBeGreaterThanOrEqual(2);
     expect(response.body?.metrics?.latest?.successfulDates).toBeGreaterThanOrEqual(1);
+    expect(response.body?.metrics?.latest?.dateStakeAuthorizations).toBeGreaterThanOrEqual(1);
     expect(response.body?.metrics?.latest?.successfulDatesPer100VerifiedActiveUsers).not.toBeNull();
+    expect(Array.isArray(response.body?.metrics?.alerts)).toBe(true);
+    expect(response.body?.metrics?.derivedRates?.firstMessageRate).not.toBeNull();
     expect(Array.isArray(response.body?.metrics?.trend)).toBe(true);
     expect(response.body?.metrics?.trend?.length).toBeGreaterThan(0);
   });

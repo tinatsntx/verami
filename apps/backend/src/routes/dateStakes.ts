@@ -10,7 +10,6 @@ import {
   createDateStake,
   setDateStakeStatus
 } from "../services/dateStakeService.js";
-import { refreshProjectedMatchMetrics } from "../services/matchOperatingMetrics";
 import { recordMatchRankingOutcomeForUsers } from "../services/matchOutcomeTracking";
 import { authorizeOrder, createHold, getApprovalLink, getOrder, voidAuthorization } from "../paypal/stakeClient.js";
 import { AppError } from "../middleware/errors.js";
@@ -263,10 +262,6 @@ router.post("/:id/authorize-paypal", requireBasicIdentity(), async (req, res) =>
       meta: { stakeId: updated.id, matchId: updated.matchId, status: updated.status },
       requestId: (req as any).requestId ?? null,
     });
-    await refreshProjectedMatchMetrics({
-      userIds: [updated.initiatorId, updated.counterpartId],
-      refreshSystem: true,
-    });
     res.json({
       ok: true,
       stake: updated,
@@ -296,10 +291,6 @@ router.post("/:id/cancel", requireBasicIdentity(), async (req, res) => {
     }
   }
   const updated = await setDateStakeStatus(id, "failed", { ruleOutcome: grace ? "grace_cancel" : "cancelled" });
-  await refreshProjectedMatchMetrics({
-    userIds: [updated.initiatorId, updated.counterpartId],
-    refreshSystem: true,
-  });
   res.json({ ok: true, stake: updated });
 });
 
@@ -312,10 +303,6 @@ router.post("/:id/confirm-show", requireBasicIdentity(), async (req, res) => {
   const stake = await assertParticipant(id, userId);
   if (!stake) return res.status(404).json({ ok: false, error: "stake_not_found" });
   const updated = await setDateStakeStatus(id, "released_one", { releasedAt: new Date() });
-  await refreshProjectedMatchMetrics({
-    userIds: [updated.initiatorId, updated.counterpartId],
-    refreshSystem: true,
-  });
   res.json({ ok: true, stake: updated });
 });
 
@@ -355,10 +342,6 @@ router.post("/:id/complete", requireBasicIdentity(), async (req, res) => {
       requestId: (req as any).requestId ?? null,
     });
   }
-  await refreshProjectedMatchMetrics({
-    userIds: [updated.initiatorId, updated.counterpartId],
-    refreshSystem: true,
-  });
   res.json({ ok: true, stake: updated });
 });
 

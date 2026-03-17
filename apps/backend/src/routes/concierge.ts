@@ -21,6 +21,7 @@ import {
   dashboardConciergeModeSchema,
   generateDashboardConciergeReply,
 } from "../services/dashboardConcierge";
+import { buildConciergeOperatorContext } from "../services/conciergeOperatorContext";
 export const router = Router();
 
 type Session = {
@@ -203,6 +204,7 @@ const conciergeThreadMessageSchema = z
     text: z.string().trim().min(1).max(3000),
     mode: dashboardConciergeModeSchema.optional().default("coach"),
     context: z.record(z.unknown()).optional(),
+    selectedActionKey: z.string().trim().min(1).max(120).optional(),
   })
   .strict();
 
@@ -328,10 +330,28 @@ router.post("/message", validate(conciergeThreadMessageSchema), async (req, res)
       },
     });
 
+    let operatorContext: Record<string, unknown> | undefined;
+    try {
+      operatorContext = (
+        await buildConciergeOperatorContext({
+          userId,
+          selectedActionKey: payload.selectedActionKey ?? null,
+        })
+      ).context;
+    } catch (error) {
+      console.warn("concierge operator context unavailable", error);
+    }
+
     const assistant = await generateDashboardConciergeReply({
       mode,
       text,
-      context: context ?? undefined,
+      context:
+        operatorContext || context
+          ? {
+              ...(context ? { clientContext: context } : {}),
+              ...(operatorContext ?? {}),
+            }
+          : undefined,
       history: recent.map((entry) => ({
         role: entry.role === "assistant" ? "assistant" : "user",
         text: entry.text,

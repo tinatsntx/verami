@@ -14,6 +14,7 @@ export const LEGACY_ROUTE_FILE_ALLOWLIST = [
   "profiles.ts",
   "proxy.ts",
   "reports.ts",
+  "retiredMemberRoutes.ts",
   "verification.ts",
   "voiceCalls.ts",
   "webhooksTwilioSms.ts"

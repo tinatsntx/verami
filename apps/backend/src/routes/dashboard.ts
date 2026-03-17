@@ -24,12 +24,8 @@ import {
   type ChemistrySessionCreateInput,
 } from "../services/chemistry";
 import { getFaceCheckState } from "../services/faceCheck";
-import { buildDashboardNextBestActions } from "../services/dashboardOperator";
 import { buildMatchOperatingMetricsForUser } from "../services/matchOperatingMetrics";
-import {
-  buildRelationshipProfileSummary,
-  extractRcfaHighlights,
-} from "../services/relationshipProfile";
+import { buildMemberActionPlan } from "../services/memberActionPlan";
 
 export const dashboardRouter = Router();
 
@@ -1122,30 +1118,7 @@ dashboardRouter.get(
       getChemistryState(userId),
       buildMatchOperatingMetricsForUser(userId),
     ]);
-    const relationshipProfile = buildRelationshipProfileSummary({
-      profileReadinessPercent,
-      intakeStatus,
-      membershipTier: tierLabel,
-      snapshotSummary,
-      verification: {
-        phoneVerified,
-        selfieStatus,
-        faceCheckStatus: faceCheck.status,
-      },
-      chemistry: {
-        status: chemistry.status,
-        hasInsights: chemistry.hasInsights,
-        tagCount: Array.isArray(user.chemistryTags) ? user.chemistryTags.length : 0,
-      },
-      rcfa: {
-        status: user.rcfaStatus,
-        interpretability: latestRcfa?.interpretability ?? null,
-        dataQualityScore: latestRcfa?.dataQualityScore ?? null,
-        highlights: extractRcfaHighlights(latestRcfa?.profileSummary ?? null),
-      },
-      behavior: operatingMetrics.personal,
-    });
-    const nextBestActions = buildDashboardNextBestActions({
+    const actionPlan = buildMemberActionPlan({
       intakeStatus,
       profileReadinessPercent,
       membershipTier: tierLabel,
@@ -1169,6 +1142,7 @@ dashboardRouter.get(
       chemistry: {
         status: chemistry.status,
         hasInsights: chemistry.hasInsights,
+        tagCount: Array.isArray(user.chemistryTags) ? user.chemistryTags.length : 0,
       },
       counts: {
         unreadMessages: unreadMatchesCount,
@@ -1179,8 +1153,10 @@ dashboardRouter.get(
         pendingCount: stakePendingCount,
         activeCount: stakeActiveCount,
       },
-      relationshipProfile,
+      behavior: operatingMetrics.personal,
     });
+    const relationshipProfile = actionPlan.relationshipProfile;
+    const nextBestActions = actionPlan.nextBestActions;
 
     res.json({
       ok: true,

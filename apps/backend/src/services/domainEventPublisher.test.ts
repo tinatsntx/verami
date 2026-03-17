@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { publishBatch } from "./domainEventPublisher";
+import { domainEventPublisherEnabled, publishBatch } from "./domainEventPublisher";
 
 const buildEvent = (overrides: Record<string, unknown> = {}) => ({
   id: "event-1",
@@ -16,6 +16,12 @@ const buildEvent = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("domain event publisher", () => {
+  it("defaults the publisher worker to enabled unless explicitly disabled", () => {
+    expect(domainEventPublisherEnabled(undefined)).toBe(true);
+    expect(domainEventPublisherEnabled("1")).toBe(true);
+    expect(domainEventPublisherEnabled("0")).toBe(false);
+  });
+
   it("marks events as published on success", async () => {
     const now = new Date("2025-01-01T00:00:00Z");
     const db = {

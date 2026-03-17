@@ -81,51 +81,6 @@ async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
   return "We couldn’t send your message.";
 }
 
-function buildOperatorContext(
-  summary: DashboardSummary | null,
-  selectedAction?: DashboardSummary["nextBestActions"][number] | null,
-): Record<string, unknown> | undefined {
-  if (!summary) {
-    return selectedAction
-      ? {
-          selectedAction: {
-            key: selectedAction.key,
-            title: selectedAction.title,
-            detail: selectedAction.detail,
-          },
-        }
-      : undefined;
-  }
-
-  return {
-    nextBestActions: summary.nextBestActions.slice(0, 3).map((action) => ({
-      key: action.key,
-      title: action.title,
-      detail: action.detail,
-      conciergeMode: action.conciergeMode,
-      ctaPath: action.ctaPath,
-    })),
-    selectedAction: selectedAction
-      ? {
-          key: selectedAction.key,
-          title: selectedAction.title,
-          detail: selectedAction.detail,
-        }
-      : null,
-    relationshipProfile: {
-      band: summary.relationshipProfile.band,
-      overallScore: summary.relationshipProfile.overallScore,
-      trustScore: summary.relationshipProfile.trustScore,
-      outcomeScore: summary.relationshipProfile.outcomeScore,
-      summaryBullets: summary.relationshipProfile.summaryBullets.slice(0, 2),
-    },
-    queue: {
-      unreadMessages: summary.counts.unreadMessages,
-      newMatches: summary.counts.newMatches,
-    },
-  };
-}
-
 export function DashboardMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -322,7 +277,10 @@ export function DashboardMessagesPage() {
   const sendConcierge = async (
     text: string,
     mode: "coach" | "comms" | "planner" | "profile",
-    context?: Record<string, unknown>,
+    options?: {
+      context?: Record<string, unknown>;
+      selectedActionKey?: string;
+    },
   ) => {
     const trimmed = text.trim();
     if (!trimmed.length) return;
@@ -345,10 +303,8 @@ export function DashboardMessagesPage() {
       const response = await sendConciergeMessage({
         text: trimmed,
         mode,
-        context: {
-          ...(buildOperatorContext(summary) ?? {}),
-          ...(context ?? {}),
-        },
+        context: options?.context,
+        selectedActionKey: options?.selectedActionKey,
       });
       setThreadMessages((current) => [
         ...current.filter((message) => message.id !== localUserMessage.id),
@@ -709,7 +665,9 @@ export function DashboardMessagesPage() {
                 key={action.key}
                 type="button"
                 onClick={() =>
-                  void sendConcierge(action.conciergePrompt, action.conciergeMode, buildOperatorContext(summary, action))
+                  void sendConcierge(action.conciergePrompt, action.conciergeMode, {
+                    selectedActionKey: action.key,
+                  })
                 }
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition hover:border-[var(--verami-color-primary)] hover:bg-white"
               >

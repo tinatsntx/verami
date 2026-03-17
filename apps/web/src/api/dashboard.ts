@@ -492,6 +492,7 @@ export async function sendConciergeMessage(payload: {
   text: string;
   mode?: "coach" | "comms" | "planner" | "profile";
   context?: Record<string, unknown>;
+  selectedActionKey?: string;
 }) {
   const path = "/v1/concierge/message";
   try {

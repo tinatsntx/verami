@@ -24,7 +24,9 @@ describe("OpsPage", () => {
                     verifiedActiveUsers: 42,
                     chatsOpened: 30,
                     matchesWithFirstMessage: 24,
+                    dateStakeAuthorizations: 16,
                     successfulDates: 12,
+                    noShowOrFailedDates: 3,
                     positiveFeedbackCount: 8,
                     hardNoFeedbackCount: 2,
                     successfulDatesPer100VerifiedActiveUsers: 28.57,
@@ -37,10 +39,42 @@ describe("OpsPage", () => {
                       verifiedActiveUsers: 42,
                       chatsOpened: 30,
                       matchesWithFirstMessage: 24,
+                      dateStakeAuthorizations: 16,
                       successfulDates: 12,
+                      noShowOrFailedDates: 3,
                       positiveFeedbackCount: 8,
                       hardNoFeedbackCount: 2,
                       successfulDatesPer100VerifiedActiveUsers: 28.57,
+                    },
+                  ],
+                  derivedRates: {
+                    chatOpenRatePer100VerifiedActiveUsers: 71.43,
+                    firstMessageRate: 80,
+                    successfulDateRate: 75,
+                    noShowRate: 20,
+                  },
+                  alerts: [
+                    {
+                      key: "chat_open_rate",
+                      title: "Chat open rate / 100 verified actives",
+                      status: "healthy",
+                      value: 71.43,
+                      unit: "percent",
+                      direction: "below",
+                      watchThreshold: 25,
+                      alertThreshold: 10,
+                      summary: "Chat open rate / 100 verified actives is inside the healthy band.",
+                    },
+                    {
+                      key: "no_show_rate",
+                      title: "No-show rate",
+                      status: "watch",
+                      value: 20,
+                      unit: "percent",
+                      direction: "above",
+                      watchThreshold: 20,
+                      alertThreshold: 35,
+                      summary: "No-show rate is above the watch threshold and needs attention.",
                     },
                   ],
                 },
@@ -118,6 +152,8 @@ describe("OpsPage", () => {
     expect(screen.getByText("Canonical backend")).toBeInTheDocument();
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
     expect(screen.getByText("Successful dates / 100 verified actives")).toBeInTheDocument();
+    expect(screen.getByText("Date stake authorizations")).toBeInTheDocument();
+    expect(screen.getByText("No-show rate")).toBeInTheDocument();
     expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();

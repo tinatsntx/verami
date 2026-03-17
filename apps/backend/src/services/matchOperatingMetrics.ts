@@ -15,7 +15,9 @@ export type MatchOperatingMetrics = {
     verifiedActiveUsers: number;
     chatsOpened: number;
     matchesWithFirstMessage: number;
+    dateStakeAuthorizations: number;
     successfulDates: number;
+    noShowOrFailedDates: number;
     positiveFeedbackCount: number;
     hardNoFeedbackCount: number;
     successfulDatesPer100VerifiedActiveUsers: number | null;
@@ -35,6 +37,8 @@ const PERSONAL_ACTIVITY_WINDOW_DAYS = 30;
 const PERSONAL_OUTCOME_WINDOW_DAYS = 90;
 const SYSTEM_WINDOW_DAYS = 28;
 const DEFAULT_SYSTEM_HISTORY_DAYS = 7;
+const DEFAULT_USER_PROJECTION_LOOKBACK_DAYS = 90;
+const DEFAULT_USER_PROJECTION_LIMIT = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const USER_METRICS_STALE_MS = 6 * 60 * 60 * 1000;
 const SYSTEM_METRICS_STALE_MS = 60 * 60 * 1000;
@@ -107,15 +111,23 @@ function warnMissingProjection(tableName: string): void {
   console.warn(`[match-operating-metrics] projection table unavailable: ${tableName}`);
 }
 
+function isProjectionTableUnavailable(tableName: string): boolean {
+  return missingProjectionWarnings.has(tableName);
+}
+
 async function safeFindMany<T>(params: {
   tableHint: string;
   run: () => Promise<T>;
   fallback: T;
+  warnOnMissing?: boolean;
 }): Promise<T> {
   try {
     return await params.run();
   } catch (error) {
     if (isMissingTableError(error, params.tableHint)) {
+      if (params.warnOnMissing) {
+        warnMissingProjection(params.tableHint);
+      }
       return params.fallback;
     }
     throw error;
@@ -125,11 +137,13 @@ async function safeFindMany<T>(params: {
 async function safeCount(params: {
   tableHint: string;
   run: () => Promise<number>;
+  warnOnMissing?: boolean;
 }): Promise<number> {
   return safeFindMany({
     tableHint: params.tableHint,
     run: params.run,
     fallback: 0,
+    warnOnMissing: params.warnOnMissing,
   });
 }
 
@@ -339,8 +353,16 @@ async function computeUserMatchBehaviorMetricsLive(userIds: string[]): Promise<M
 async function computeSystemMetricsLive(asOf = new Date()): Promise<MatchOperatingMetrics["system"]> {
   const systemSince = daysAgoFrom(asOf, SYSTEM_WINDOW_DAYS);
 
-  const [verifiedActiveRows, chatsOpened, firstMessageRows, successfulDates, positiveFeedbackCount, hardNoFeedbackCount] =
-    await Promise.all([
+  const [
+    verifiedActiveRows,
+    chatsOpened,
+    firstMessageRows,
+    dateStakeAuthorizations,
+    successfulDates,
+    noShowOrFailedDates,
+    positiveFeedbackCount,
+    hardNoFeedbackCount,
+  ] = await Promise.all([
       safeFindMany({
         tableHint: "user_activity_days",
         run: () =>
@@ -386,8 +408,20 @@ async function computeSystemMetricsLive(asOf = new Date()): Promise<MatchOperati
             },
             select: { matchId: true },
             distinct: ["matchId"],
-          }),
+        }),
         fallback: [],
+      }),
+      safeCount({
+        tableHint: "date_stakes",
+        run: () =>
+          prisma.dateStake.count({
+            where: {
+              authorizedAt: {
+                gte: systemSince,
+                lte: asOf,
+              },
+            },
+          }),
       }),
       safeCount({
         tableHint: "date_stakes",
@@ -415,6 +449,30 @@ async function computeSystemMetricsLive(asOf = new Date()): Promise<MatchOperati
                   },
                 },
               ],
+            },
+          }),
+      }),
+      safeCount({
+        tableHint: "date_stakes",
+        run: () =>
+          prisma.dateStake.count({
+            where: {
+              OR: [
+                {
+                  status: {
+                    in: ["released_one", "failed"],
+                  },
+                },
+                {
+                  ruleOutcome: {
+                    in: ["one_show", "grace_cancel", "cancelled"],
+                  },
+                },
+              ],
+              updatedAt: {
+                gte: systemSince,
+                lte: asOf,
+              },
             },
           }),
       }),
@@ -455,7 +513,9 @@ async function computeSystemMetricsLive(asOf = new Date()): Promise<MatchOperati
     verifiedActiveUsers,
     chatsOpened,
     matchesWithFirstMessage: firstMessageRows.length,
+    dateStakeAuthorizations,
     successfulDates,
+    noShowOrFailedDates,
     positiveFeedbackCount,
     hardNoFeedbackCount,
     successfulDatesPer100VerifiedActiveUsers,
@@ -471,6 +531,7 @@ async function readProjectedUserMetrics(userIds: string[]): Promise<Map<string, 
 
   const rows = await safeFindMany({
     tableHint: "user_match_metrics",
+    warnOnMissing: true,
     run: () =>
       prisma.$queryRaw<
         Array<{
@@ -568,6 +629,7 @@ async function readProjectedSystemKpiForDate(date: Date): Promise<MatchSystemKpi
   const day = startOfUtcDay(date);
   const rows = await safeFindMany({
     tableHint: "match_system_kpi_daily",
+    warnOnMissing: true,
     run: () =>
       prisma.$queryRaw<
         Array<{
@@ -576,7 +638,9 @@ async function readProjectedSystemKpiForDate(date: Date): Promise<MatchSystemKpi
           verifiedActiveUsers: unknown;
           chatsOpened: unknown;
           matchesWithFirstMessage: unknown;
+          dateStakeAuthorizations: unknown;
           successfulDates: unknown;
+          noShowOrFailedDates: unknown;
           positiveFeedbackCount: unknown;
           hardNoFeedbackCount: unknown;
           successfulDatesPer100VerifiedActiveUsers: unknown;
@@ -589,7 +653,9 @@ async function readProjectedSystemKpiForDate(date: Date): Promise<MatchSystemKpi
           verified_active_users AS "verifiedActiveUsers",
           chats_opened AS "chatsOpened",
           matches_with_first_message AS "matchesWithFirstMessage",
+          date_stake_authorizations AS "dateStakeAuthorizations",
           successful_dates AS "successfulDates",
+          no_show_or_failed_dates AS "noShowOrFailedDates",
           positive_feedback_count AS "positiveFeedbackCount",
           hard_no_feedback_count AS "hardNoFeedbackCount",
           successful_dates_per_100_verified_active_users AS "successfulDatesPer100VerifiedActiveUsers",
@@ -619,7 +685,9 @@ async function readProjectedSystemKpiForDate(date: Date): Promise<MatchSystemKpi
     verifiedActiveUsers: Math.round(coerceNumber(row.verifiedActiveUsers)),
     chatsOpened: Math.round(coerceNumber(row.chatsOpened)),
     matchesWithFirstMessage: Math.round(coerceNumber(row.matchesWithFirstMessage)),
+    dateStakeAuthorizations: Math.round(coerceNumber(row.dateStakeAuthorizations)),
     successfulDates: Math.round(coerceNumber(row.successfulDates)),
+    noShowOrFailedDates: Math.round(coerceNumber(row.noShowOrFailedDates)),
     positiveFeedbackCount: Math.round(coerceNumber(row.positiveFeedbackCount)),
     hardNoFeedbackCount: Math.round(coerceNumber(row.hardNoFeedbackCount)),
     successfulDatesPer100VerifiedActiveUsers:
@@ -633,6 +701,7 @@ async function readRecentProjectedSystemKpis(limit: number): Promise<MatchSystem
   const normalizedLimit = Math.max(1, Math.min(limit, 31));
   const rows = await safeFindMany({
     tableHint: "match_system_kpi_daily",
+    warnOnMissing: true,
     run: () =>
       prisma.$queryRaw<
         Array<{
@@ -641,7 +710,9 @@ async function readRecentProjectedSystemKpis(limit: number): Promise<MatchSystem
           verifiedActiveUsers: unknown;
           chatsOpened: unknown;
           matchesWithFirstMessage: unknown;
+          dateStakeAuthorizations: unknown;
           successfulDates: unknown;
+          noShowOrFailedDates: unknown;
           positiveFeedbackCount: unknown;
           hardNoFeedbackCount: unknown;
           successfulDatesPer100VerifiedActiveUsers: unknown;
@@ -654,7 +725,9 @@ async function readRecentProjectedSystemKpis(limit: number): Promise<MatchSystem
           verified_active_users AS "verifiedActiveUsers",
           chats_opened AS "chatsOpened",
           matches_with_first_message AS "matchesWithFirstMessage",
+          date_stake_authorizations AS "dateStakeAuthorizations",
           successful_dates AS "successfulDates",
+          no_show_or_failed_dates AS "noShowOrFailedDates",
           positive_feedback_count AS "positiveFeedbackCount",
           hard_no_feedback_count AS "hardNoFeedbackCount",
           successful_dates_per_100_verified_active_users AS "successfulDatesPer100VerifiedActiveUsers",
@@ -681,7 +754,9 @@ async function readRecentProjectedSystemKpis(limit: number): Promise<MatchSystem
         verifiedActiveUsers: Math.round(coerceNumber(row.verifiedActiveUsers)),
         chatsOpened: Math.round(coerceNumber(row.chatsOpened)),
         matchesWithFirstMessage: Math.round(coerceNumber(row.matchesWithFirstMessage)),
+        dateStakeAuthorizations: Math.round(coerceNumber(row.dateStakeAuthorizations)),
         successfulDates: Math.round(coerceNumber(row.successfulDates)),
+        noShowOrFailedDates: Math.round(coerceNumber(row.noShowOrFailedDates)),
         positiveFeedbackCount: Math.round(coerceNumber(row.positiveFeedbackCount)),
         hardNoFeedbackCount: Math.round(coerceNumber(row.hardNoFeedbackCount)),
         successfulDatesPer100VerifiedActiveUsers:
@@ -700,7 +775,9 @@ async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetri
     verifiedActiveUsers: coerceNumber(metrics.verifiedActiveUsers),
     chatsOpened: coerceNumber(metrics.chatsOpened),
     matchesWithFirstMessage: coerceNumber(metrics.matchesWithFirstMessage),
+    dateStakeAuthorizations: coerceNumber(metrics.dateStakeAuthorizations),
     successfulDates: coerceNumber(metrics.successfulDates),
+    noShowOrFailedDates: coerceNumber(metrics.noShowOrFailedDates),
     positiveFeedbackCount: coerceNumber(metrics.positiveFeedbackCount),
     hardNoFeedbackCount: coerceNumber(metrics.hardNoFeedbackCount),
     successfulDatesPer100VerifiedActiveUsers:
@@ -718,7 +795,9 @@ async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetri
           verified_active_users,
           chats_opened,
           matches_with_first_message,
+          date_stake_authorizations,
           successful_dates,
+          no_show_or_failed_dates,
           positive_feedback_count,
           hard_no_feedback_count,
           successful_dates_per_100_verified_active_users,
@@ -730,7 +809,9 @@ async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetri
           ${sanitizedMetrics.verifiedActiveUsers},
           ${sanitizedMetrics.chatsOpened},
           ${sanitizedMetrics.matchesWithFirstMessage},
+          ${sanitizedMetrics.dateStakeAuthorizations},
           ${sanitizedMetrics.successfulDates},
+          ${sanitizedMetrics.noShowOrFailedDates},
           ${sanitizedMetrics.positiveFeedbackCount},
           ${sanitizedMetrics.hardNoFeedbackCount},
           ${sanitizedMetrics.successfulDatesPer100VerifiedActiveUsers},
@@ -741,7 +822,9 @@ async function upsertProjectedSystemKpi(date: Date, metrics: MatchOperatingMetri
           verified_active_users = EXCLUDED.verified_active_users,
           chats_opened = EXCLUDED.chats_opened,
           matches_with_first_message = EXCLUDED.matches_with_first_message,
+          date_stake_authorizations = EXCLUDED.date_stake_authorizations,
           successful_dates = EXCLUDED.successful_dates,
+          no_show_or_failed_dates = EXCLUDED.no_show_or_failed_dates,
           positive_feedback_count = EXCLUDED.positive_feedback_count,
           hard_no_feedback_count = EXCLUDED.hard_no_feedback_count,
           successful_dates_per_100_verified_active_users = EXCLUDED.successful_dates_per_100_verified_active_users,
@@ -782,12 +865,97 @@ export async function refreshRecentMatchSystemKpis(days = DEFAULT_SYSTEM_HISTORY
     : refreshed.sort((left, right) => right.date.getTime() - left.date.getTime());
 }
 
+export async function refreshRecentUserMatchMetricProjections(options?: {
+  lookbackDays?: number;
+  limit?: number;
+}): Promise<string[]> {
+  const lookbackDays = Math.max(1, Math.min(options?.lookbackDays ?? DEFAULT_USER_PROJECTION_LOOKBACK_DAYS, 180));
+  const limit = Math.max(1, Math.min(options?.limit ?? DEFAULT_USER_PROJECTION_LIMIT, 5000));
+  const since = daysAgo(lookbackDays);
+
+  const [activityRows, messageRows, reportRows, stakeRows, matchRows] = await Promise.all([
+    safeFindMany({
+      tableHint: "user_activity_days",
+      run: () =>
+        prisma.userActivityDay.findMany({
+          where: { day: { gte: since } },
+          select: { userId: true },
+          distinct: ["userId"],
+          take: limit,
+        }),
+      fallback: [] as Array<{ userId: string }>,
+    }),
+    safeFindMany({
+      tableHint: "match_messages",
+      run: () =>
+        prisma.matchMessage.findMany({
+          where: { createdAt: { gte: since } },
+          select: { senderId: true },
+          distinct: ["senderId"],
+          take: limit,
+        }),
+      fallback: [] as Array<{ senderId: string }>,
+    }),
+    safeFindMany({
+      tableHint: "reports",
+      run: () =>
+        prisma.report.findMany({
+          where: { createdAt: { gte: since } },
+          select: { reported: true },
+          distinct: ["reported"],
+          take: limit,
+        }),
+      fallback: [] as Array<{ reported: string | null }>,
+    }),
+    safeFindMany({
+      tableHint: "date_stakes",
+      run: () =>
+        prisma.dateStake.findMany({
+          where: { updatedAt: { gte: since } },
+          select: { initiatorId: true, counterpartId: true },
+          take: limit,
+        }),
+      fallback: [] as Array<{ initiatorId: string; counterpartId: string }>,
+    }),
+    safeFindMany({
+      tableHint: "matches",
+      run: () =>
+        prisma.match.findMany({
+          where: { chatOpenedAt: { gte: since } },
+          select: { a: true, b: true },
+          take: limit,
+        }),
+      fallback: [] as Array<{ a: string | null; b: string | null }>,
+    }),
+  ]);
+
+  const userIds = uniqueUserIds(
+    [
+      ...activityRows.map((row) => row.userId),
+      ...messageRows.map((row) => row.senderId),
+      ...reportRows.map((row) => row.reported ?? ""),
+      ...stakeRows.flatMap((row) => [row.initiatorId, row.counterpartId]),
+      ...matchRows.flatMap((row) => [row.a ?? "", row.b ?? ""]),
+    ].slice(0, limit * 4),
+  ).slice(0, limit);
+
+  if (!userIds.length) {
+    return [];
+  }
+
+  await refreshUserMatchBehaviorMetrics(userIds);
+  return userIds;
+}
+
 export async function getRecentMatchSystemKpiHistory(options?: {
   limit?: number;
   ensureCoverage?: boolean;
 }): Promise<MatchSystemKpiDailySnapshot[]> {
   const limit = Math.max(1, Math.min(options?.limit ?? DEFAULT_SYSTEM_HISTORY_DAYS, 31));
   let snapshots = await readRecentProjectedSystemKpis(limit);
+  if (isProjectionTableUnavailable("match_system_kpi_daily")) {
+    return refreshRecentMatchSystemKpis(limit);
+  }
   const needsCoverage = options?.ensureCoverage === true && snapshots.length < limit;
   const latestIsStale = snapshots[0] ? isStale(snapshots[0].computedAt, SYSTEM_METRICS_STALE_MS) : true;
   if (needsCoverage || latestIsStale) {
@@ -822,14 +990,22 @@ export async function getUserMatchBehaviorMetrics(userIds: string[]): Promise<Ma
     return metrics;
   }
 
+  if (isProjectionTableUnavailable("user_match_metrics")) {
+    return computeUserMatchBehaviorMetricsLive(ids);
+  }
+
   const projected = await readProjectedUserMetrics(ids);
   const staleOrMissingIds: string[] = [];
 
   ids.forEach((userId) => {
     const snapshot = projected.get(userId);
-    if (!snapshot || isStale(snapshot.computedAt, USER_METRICS_STALE_MS)) {
+    if (!snapshot) {
       staleOrMissingIds.push(userId);
       return;
+    }
+
+    if (isStale(snapshot.computedAt, USER_METRICS_STALE_MS)) {
+      staleOrMissingIds.push(userId);
     }
 
     metrics.set(userId, {
@@ -845,9 +1021,8 @@ export async function getUserMatchBehaviorMetrics(userIds: string[]): Promise<Ma
   });
 
   if (staleOrMissingIds.length) {
-    const refreshed = await refreshUserMatchBehaviorMetrics(staleOrMissingIds);
-    refreshed.forEach((metric, userId) => {
-      metrics.set(userId, metric);
+    void refreshUserMatchBehaviorMetrics(staleOrMissingIds).catch((error) => {
+      console.warn("[match-operating-metrics] async user projection repair failed", error);
     });
   }
 
@@ -856,29 +1031,72 @@ export async function getUserMatchBehaviorMetrics(userIds: string[]): Promise<Ma
 
 async function getSystemMetricsSnapshot(): Promise<MatchOperatingMetrics["system"]> {
   const projected = await readProjectedSystemKpiForDate(new Date());
-  if (projected && !isStale(projected.computedAt, SYSTEM_METRICS_STALE_MS)) {
+  if (projected) {
+    if (isStale(projected.computedAt, SYSTEM_METRICS_STALE_MS)) {
+      void refreshMatchSystemKpiSnapshot().catch((error) => {
+        console.warn("[match-operating-metrics] async system projection repair failed", error);
+      });
+    }
     return {
       windowDays: projected.windowDays,
       verifiedActiveUsers: projected.verifiedActiveUsers,
       chatsOpened: projected.chatsOpened,
       matchesWithFirstMessage: projected.matchesWithFirstMessage,
+      dateStakeAuthorizations: projected.dateStakeAuthorizations,
       successfulDates: projected.successfulDates,
+      noShowOrFailedDates: projected.noShowOrFailedDates,
       positiveFeedbackCount: projected.positiveFeedbackCount,
       hardNoFeedbackCount: projected.hardNoFeedbackCount,
       successfulDatesPer100VerifiedActiveUsers: projected.successfulDatesPer100VerifiedActiveUsers,
     };
   }
 
-  const refreshed = await refreshMatchSystemKpiSnapshot();
+  if (isProjectionTableUnavailable("match_system_kpi_daily")) {
+    const refreshed = await refreshMatchSystemKpiSnapshot();
+    return {
+      windowDays: refreshed.windowDays,
+      verifiedActiveUsers: refreshed.verifiedActiveUsers,
+      chatsOpened: refreshed.chatsOpened,
+      matchesWithFirstMessage: refreshed.matchesWithFirstMessage,
+      dateStakeAuthorizations: refreshed.dateStakeAuthorizations,
+      successfulDates: refreshed.successfulDates,
+      noShowOrFailedDates: refreshed.noShowOrFailedDates,
+      positiveFeedbackCount: refreshed.positiveFeedbackCount,
+      hardNoFeedbackCount: refreshed.hardNoFeedbackCount,
+      successfulDatesPer100VerifiedActiveUsers: refreshed.successfulDatesPer100VerifiedActiveUsers,
+    };
+  }
+
+  const latestProjected = (await readRecentProjectedSystemKpis(1))[0] ?? null;
+  if (latestProjected) {
+    void refreshMatchSystemKpiSnapshot().catch((error) => {
+      console.warn("[match-operating-metrics] async system projection bootstrap failed", error);
+    });
+    return {
+      windowDays: latestProjected.windowDays,
+      verifiedActiveUsers: latestProjected.verifiedActiveUsers,
+      chatsOpened: latestProjected.chatsOpened,
+      matchesWithFirstMessage: latestProjected.matchesWithFirstMessage,
+      dateStakeAuthorizations: latestProjected.dateStakeAuthorizations,
+      successfulDates: latestProjected.successfulDates,
+      noShowOrFailedDates: latestProjected.noShowOrFailedDates,
+      positiveFeedbackCount: latestProjected.positiveFeedbackCount,
+      hardNoFeedbackCount: latestProjected.hardNoFeedbackCount,
+      successfulDatesPer100VerifiedActiveUsers: latestProjected.successfulDatesPer100VerifiedActiveUsers,
+    };
+  }
+
   return {
-    windowDays: refreshed.windowDays,
-    verifiedActiveUsers: refreshed.verifiedActiveUsers,
-    chatsOpened: refreshed.chatsOpened,
-    matchesWithFirstMessage: refreshed.matchesWithFirstMessage,
-    successfulDates: refreshed.successfulDates,
-    positiveFeedbackCount: refreshed.positiveFeedbackCount,
-    hardNoFeedbackCount: refreshed.hardNoFeedbackCount,
-    successfulDatesPer100VerifiedActiveUsers: refreshed.successfulDatesPer100VerifiedActiveUsers,
+    windowDays: SYSTEM_WINDOW_DAYS,
+    verifiedActiveUsers: 0,
+    chatsOpened: 0,
+    matchesWithFirstMessage: 0,
+    dateStakeAuthorizations: 0,
+    successfulDates: 0,
+    noShowOrFailedDates: 0,
+    positiveFeedbackCount: 0,
+    hardNoFeedbackCount: 0,
+    successfulDatesPer100VerifiedActiveUsers: null,
   };
 }
 

@@ -1,6 +1,7 @@
 import type { DomainEvent, PrismaClient } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
+import { projectMatchMetricsEvent } from "./matchMetricsProjector";
 
 const LOCK_KEY = BigInt("7429180351");
 const DEFAULT_INTERVAL_MS = 5000;
@@ -70,6 +71,7 @@ async function releaseLock(db: PrismaClient): Promise<void> {
 }
 
 async function defaultPublish(event: DomainEvent): Promise<void> {
+  await projectMatchMetricsEvent(event, { db: prisma });
   console.info(
     JSON.stringify({
       event: "domain_event.published",
@@ -198,8 +200,12 @@ export async function publishBatch(options: PublishBatchOptions = {}): Promise<P
   }
 }
 
+export function domainEventPublisherEnabled(envValue = process.env.EVENTS_PUBLISHER_ENABLED): boolean {
+  return envValue !== "0";
+}
+
 export function startDomainEventPublisher(): void {
-  if (process.env.EVENTS_PUBLISHER_ENABLED !== "1") {
+  if (!domainEventPublisherEnabled()) {
     console.info(JSON.stringify({ event: "domain_events.publisher.disabled" }));
     return;
   }

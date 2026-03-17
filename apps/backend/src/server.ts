@@ -11,7 +11,10 @@ import { maybeAutoPromoteRegion, refreshPilotKpis } from "./services/pilotKpi";
 import { evaluatePendingReferrals } from "./services/referralProgram";
 import { seedGodModeUsers } from "./services/godMode";
 import { processDueAccountDeletionRequests } from "./services/accountDeletionService";
-import { refreshRecentMatchSystemKpis } from "./services/matchOperatingMetrics";
+import {
+  refreshRecentMatchSystemKpis,
+  refreshRecentUserMatchMetricProjections,
+} from "./services/matchOperatingMetrics";
 
 const app = createApp();
 
@@ -88,10 +91,18 @@ const scheduleMatchMetricsRefresh = () => {
   }
 
   const intervalMs = Number(process.env.MATCH_METRICS_REFRESH_MS ?? 60 * 60 * 1000);
+  const userLookbackDays = Number(process.env.MATCH_METRICS_USER_LOOKBACK_DAYS ?? 90);
+  const userLimit = Number(process.env.MATCH_METRICS_USER_PROJECTION_LIMIT ?? 500);
 
   const run = async () => {
     try {
-      await refreshRecentMatchSystemKpis(7);
+      await Promise.all([
+        refreshRecentMatchSystemKpis(7),
+        refreshRecentUserMatchMetricProjections({
+          lookbackDays: Number.isFinite(userLookbackDays) ? userLookbackDays : 90,
+          limit: Number.isFinite(userLimit) ? userLimit : 500,
+        }),
+      ]);
     } catch (error) {
       console.error("[match-metrics] refresh failed", error);
     }

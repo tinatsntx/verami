@@ -37,15 +37,36 @@ type MatchOpsKpi = {
   verifiedActiveUsers: number;
   chatsOpened: number;
   matchesWithFirstMessage: number;
+  dateStakeAuthorizations: number;
   successfulDates: number;
+  noShowOrFailedDates: number;
   positiveFeedbackCount: number;
   hardNoFeedbackCount: number;
   successfulDatesPer100VerifiedActiveUsers: number | null;
 };
 
+type MatchOpsAlert = {
+  key: string;
+  title: string;
+  status: "healthy" | "watch" | "alert" | "insufficient_data";
+  value: number | null;
+  unit: "percent";
+  direction: "below" | "above";
+  watchThreshold: number;
+  alertThreshold: number;
+  summary: string;
+};
+
 type MatchOpsMetrics = {
   latest: MatchOpsKpi | null;
   trend: MatchOpsKpi[];
+  derivedRates: {
+    chatOpenRatePer100VerifiedActiveUsers: number | null;
+    firstMessageRate: number | null;
+    successfulDateRate: number | null;
+    noShowRate: number | null;
+  };
+  alerts: MatchOpsAlert[];
 };
 
 type MatchRankingAllocation = {
@@ -190,7 +211,9 @@ export function OpsPage() {
           <td>{item.verifiedActiveUsers}</td>
           <td>{item.chatsOpened}</td>
           <td>{item.matchesWithFirstMessage}</td>
+          <td>{item.dateStakeAuthorizations}</td>
           <td>{item.successfulDates}</td>
+          <td>{item.noShowOrFailedDates}</td>
           <td>{item.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? "n/a"}</td>
         </tr>
       )),
@@ -198,6 +221,7 @@ export function OpsPage() {
   );
 
   const latestMatchOps = matchOps?.latest ?? null;
+  const matchOpsAlerts = useMemo(() => matchOps?.alerts ?? [], [matchOps]);
   const rolloutAllocationRows = useMemo(
     () =>
       (rankingRollout?.experiment?.allocation ?? []).map((entry) => {
@@ -218,6 +242,18 @@ export function OpsPage() {
         );
       }),
     [rankingRollout],
+  );
+
+  const matchOpsAlertCards = useMemo(
+    () =>
+      matchOpsAlerts.map((alert) => (
+        <div key={alert.key} className={`ops-kpi ops-kpi--${alert.status}`}>
+          <span>{alert.title}</span>
+          <strong>{alert.value == null ? "n/a" : `${alert.value.toFixed(2)}%`}</strong>
+          <small>{alert.summary}</small>
+        </div>
+      )),
+    [matchOpsAlerts],
   );
 
   return (
@@ -271,8 +307,16 @@ export function OpsPage() {
                 <strong>{latestMatchOps.matchesWithFirstMessage}</strong>
               </div>
               <div className="ops-kpi">
+                <span>Date stake authorizations</span>
+                <strong>{latestMatchOps.dateStakeAuthorizations}</strong>
+              </div>
+              <div className="ops-kpi">
                 <span>Successful dates</span>
                 <strong>{latestMatchOps.successfulDates}</strong>
+              </div>
+              <div className="ops-kpi">
+                <span>No-show or failed dates</span>
+                <strong>{latestMatchOps.noShowOrFailedDates}</strong>
               </div>
               <div className="ops-kpi">
                 <span>Last refresh</span>
@@ -282,6 +326,7 @@ export function OpsPage() {
           ) : (
             <p className="muted">No match KPI snapshot available yet.</p>
           )}
+          {matchOpsAlertCards.length ? <div className="ops-kpi-grid">{matchOpsAlertCards}</div> : null}
           <div className="ops-table-wrapper">
             <table className="ops-table">
               <thead>
@@ -290,11 +335,13 @@ export function OpsPage() {
                   <th>Verified actives</th>
                   <th>Chats opened</th>
                   <th>First messages</th>
+                  <th>Stake auths</th>
                   <th>Successful dates</th>
+                  <th>No-shows</th>
                   <th>Dates / 100</th>
                 </tr>
               </thead>
-              <tbody>{matchTrendRows.length ? matchTrendRows : <tr><td colSpan={6}>No trend data yet.</td></tr>}</tbody>
+              <tbody>{matchTrendRows.length ? matchTrendRows : <tr><td colSpan={8}>No trend data yet.</td></tr>}</tbody>
             </table>
           </div>
         </div>
@@ -436,6 +483,11 @@ const opsStyles = `
   .ops-kpi { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.75rem; display: grid; gap: 0.35rem; }
   .ops-kpi span { color: #6b7280; font-size: 0.8rem; }
   .ops-kpi strong { color: #111827; font-size: 1.25rem; }
+  .ops-kpi small { color: #475569; line-height: 1.35; }
+  .ops-kpi--alert { border-color: #fca5a5; background: #fff1f2; }
+  .ops-kpi--watch { border-color: #fcd34d; background: #fffbeb; }
+  .ops-kpi--healthy { border-color: #86efac; background: #f0fdf4; }
+  .ops-kpi--insufficient_data { border-color: #cbd5e1; background: #f8fafc; }
   .ops-table-wrapper { overflow-x: auto; }
   .ops-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .ops-table th, .ops-table td { padding: 0.45rem 0.35rem; border-bottom: 1px solid #e5e7eb; text-align: left; }

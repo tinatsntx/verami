@@ -33,6 +33,7 @@ import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
+import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
 
 const router = express.Router();
@@ -161,7 +162,9 @@ const serializeMatchSystemKpi = (
   verifiedActiveUsers: snapshot.verifiedActiveUsers,
   chatsOpened: snapshot.chatsOpened,
   matchesWithFirstMessage: snapshot.matchesWithFirstMessage,
+  dateStakeAuthorizations: snapshot.dateStakeAuthorizations,
   successfulDates: snapshot.successfulDates,
+  noShowOrFailedDates: snapshot.noShowOrFailedDates,
   positiveFeedbackCount: snapshot.positiveFeedbackCount,
   hardNoFeedbackCount: snapshot.hardNoFeedbackCount,
   successfulDatesPer100VerifiedActiveUsers: snapshot.successfulDatesPer100VerifiedActiveUsers,
@@ -1926,12 +1929,15 @@ router.get(
       ? await refreshRecentMatchSystemKpis(limit)
       : await getRecentMatchSystemKpiHistory({ limit, ensureCoverage: true });
     const latest = snapshots[0] ?? null;
+    const alerts = buildMatchOpsAlerts(latest);
 
     res.json({
       ok: true,
       metrics: {
         latest: latest ? serializeMatchSystemKpi(latest) : null,
         trend: snapshots.map(serializeMatchSystemKpi),
+        derivedRates: alerts.derivedRates,
+        alerts: alerts.alerts,
       },
     });
   }),

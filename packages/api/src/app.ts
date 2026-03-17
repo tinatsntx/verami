@@ -28,6 +28,7 @@ import accountDeletionRouter from "./routes/accountDeletion";
 import adminDeletionRouter from "./routes/adminDeletion";
 import { buildCorsOptions } from "./config/cors";
 import { LEGACY_BACKEND_GUARDRAIL_MESSAGE } from "./routes/legacyRouteInventory";
+import { registerRetiredMemberRouteGuards } from "./routes/retiredMemberRoutes";
 
 const logger = createLogger("verami-api");
 
@@ -69,6 +70,8 @@ export function createApp() {
       .status(200)
       .send('<Response><Say voice="alice">Hello from Verami!</Say></Response>');
   });
+
+  registerRetiredMemberRouteGuards(app);
 
   app.use("/health", healthRouter as unknown as express.RequestHandler);
   app.use("/flags", flagsRouter as unknown as express.RequestHandler);
