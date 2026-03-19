@@ -253,22 +253,46 @@ export function DashboardProfilePage() {
     () => Object.values(chemistryModules).some(Boolean),
     [chemistryModules],
   );
-  const selectedChemistryPhotoIdSet = useMemo(
-    () => new Set(selectedChemistryPhotoIds),
-    [selectedChemistryPhotoIds],
+  const chemistryAvailablePhotoIds = useMemo(
+    () => chemistry?.availablePhotos.map((photo) => photo.id) ?? [],
+    [chemistry],
   );
+  const selectedChemistryPhotoIdsForCurrentPhotos = useMemo(() => {
+    const availablePhotoIdSet = new Set(chemistryAvailablePhotoIds);
+    return selectedChemistryPhotoIds.filter((photoId) => availablePhotoIdSet.has(photoId));
+  }, [chemistryAvailablePhotoIds, selectedChemistryPhotoIds]);
+  const selectedChemistryPhotoIdSet = useMemo(
+    () => new Set(selectedChemistryPhotoIdsForCurrentPhotos),
+    [selectedChemistryPhotoIdsForCurrentPhotos],
+  );
+  const chemistrySelectionBadgeLabel = useMemo(() => {
+    if (!chemistry?.v2Enabled) {
+      return null;
+    }
+    if (!chemistry.availablePhotos.length) {
+      return "No profile photos";
+    }
+    return `${selectedChemistryPhotoIdsForCurrentPhotos.length}/${chemistry.availablePhotos.length} selected`;
+  }, [chemistry, selectedChemistryPhotoIdsForCurrentPhotos.length]);
+  const chemistrySelectedPhotoCount = selectedChemistryPhotoIdsForCurrentPhotos.length;
+  const chemistryCanShowActiveInsights = chemistry?.status === "ready" && chemistry.hasInsights;
   const chemistryCanStart =
     chemistry?.v2Enabled
-      ? Boolean(chemistry.availablePhotos.length) && selectedChemistryPhotoIds.length > 0 && chemistryHasSelectedModules && !chemistryBusy
+      ? Boolean(chemistry.availablePhotos.length) &&
+        chemistrySelectedPhotoCount > 0 &&
+        chemistryHasSelectedModules &&
+        !chemistryBusy
       : Boolean(chemistry?.enabled) && !chemistryBusy;
 
   useEffect(() => {
     if (!chemistry) {
       return;
     }
+    const availablePhotoIdSet = new Set(chemistry.availablePhotos.map((photo) => photo.id));
+    const selectedPhotoIds = chemistry.selectedPhotoIds.filter((photoId) => availablePhotoIdSet.has(photoId));
     setChemistryModules({ ...chemistry.modules });
     setSelectedChemistryPhotoIds(
-      chemistry.selectedPhotoIds.length ? [...chemistry.selectedPhotoIds] : chemistry.availablePhotos.map((photo) => photo.id),
+      selectedPhotoIds.length ? selectedPhotoIds : chemistry.availablePhotos.map((photo) => photo.id),
     );
     setBodyConsentConfirmed(Boolean(chemistry.bodyConsentAt));
   }, [chemistry]);
@@ -439,7 +463,7 @@ export function DashboardProfilePage() {
       const session = await createDashboardChemistryMobileSession(
         chemistry?.v2Enabled
           ? {
-              selectedPhotoIds: selectedChemistryPhotoIds,
+              selectedPhotoIds: selectedChemistryPhotoIdsForCurrentPhotos,
               modules: chemistryModules,
               bodyPresentationConfirmed:
                 chemistryModules.bodyPresentation && (bodyConsentConfirmed || Boolean(chemistry?.bodyConsentAt)),
@@ -475,6 +499,34 @@ export function DashboardProfilePage() {
     setChemistryNotice(null);
     try {
       await resetDashboardChemistry();
+      const nextSelectedPhotoIds = chemistry?.availablePhotos.map((photo) => photo.id) ?? [];
+      setSelectedChemistryPhotoIds(nextSelectedPhotoIds);
+      setBodyConsentConfirmed(false);
+      setChemistry((current) =>
+        current
+          ? {
+              ...current,
+              status: "off",
+              updatedAt: null,
+              photoCount: nextSelectedPhotoIds.length,
+              consentAt: null,
+              hasInsights: false,
+              consentVersion: null,
+              selectedPhotoIds: nextSelectedPhotoIds,
+              bodyConsentAt: null,
+              insightsVersion: null,
+              scan: {
+                ...current.scan,
+                status: "not_started",
+                createdAt: null,
+                expiresAt: null,
+                uploadedCount: 0,
+                mobileDeepLink: null,
+                mobileWebLink: null,
+              },
+            }
+          : current,
+      );
       setChemistrySessionLink(null);
       setChemistryNotice("Chemistry data deleted.");
       await refreshChemistry();
@@ -857,9 +909,11 @@ export function DashboardProfilePage() {
                       Only the profile photos checked here can be used for Chemistry v2. Mobile continuation preserves this selection.
                     </p>
                   </div>
-                  <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-                    {selectedChemistryPhotoIds.length}/{chemistry.availablePhotos.length || chemistry.maxPhotos} selected
-                  </span>
+                  {chemistrySelectionBadgeLabel ? (
+                    <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                      {chemistrySelectionBadgeLabel}
+                    </span>
+                  ) : null}
                 </div>
                 {chemistry.availablePhotos.length ? (
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -929,7 +983,7 @@ export function DashboardProfilePage() {
           {chemistry.v2Enabled && !chemistry.availablePhotos.length ? (
             <p className="mt-2 text-sm text-slate-500">Chemistry becomes available after you add profile photos above.</p>
           ) : null}
-          {chemistry.v2Enabled && chemistry.availablePhotos.length > 0 && !selectedChemistryPhotoIds.length ? (
+          {chemistry.v2Enabled && chemistry.availablePhotos.length > 0 && !chemistrySelectedPhotoCount ? (
             <p className="mt-2 text-sm text-slate-500">Choose at least one profile photo for Chemistry before starting scan.</p>
           ) : null}
           {chemistry.v2Enabled && chemistry.availablePhotos.length > 0 && !chemistryHasSelectedModules ? (
@@ -969,10 +1023,10 @@ export function DashboardProfilePage() {
             <p>Consent captured: {formatDateTime(chemistry.consentAt)}</p>
             <p>Last updated: {formatDateTime(chemistry.updatedAt)}</p>
             {chemistry.v2Enabled ? <p>Selected modules: {formatChemistryModuleList(chemistryModules)}</p> : null}
-            {chemistry.v2Enabled ? <p>Selected profile photos: {selectedChemistryPhotoIds.length}</p> : null}
+            {chemistry.v2Enabled ? <p>Selected profile photos: {chemistrySelectedPhotoCount}</p> : null}
             {chemistry.v2Enabled ? <p>Body consent captured: {formatDateTime(chemistry.bodyConsentAt)}</p> : null}
           </div>
-          {chemistry.hasInsights ? (
+          {chemistryCanShowActiveInsights ? (
             <p className="mt-2 text-sm text-emerald-700">
               Chemistry insights are active and can softly rerank curated match drops when confidence is high enough.
             </p>
