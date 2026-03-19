@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   createDashboardChemistryMobileSession,
   fetchDashboardChemistry,
+  resetDashboardChemistry,
   type DashboardChemistryModules,
   type DashboardChemistryState,
 } from "../../api/dashboard";
@@ -108,8 +109,26 @@ export function ChemistryStep() {
   const selectedPhotoIdSet = useMemo(() => new Set(selectedPhotoIds), [selectedPhotoIds]);
   const chemistryAvailable = chemistry?.enabled ?? false;
   const chemistryHasPhotos = Boolean(chemistry?.availablePhotos.length);
+  const selectedAvailablePhotoIds = useMemo(() => {
+    if (!chemistry) {
+      return [];
+    }
+    const availablePhotoIdSet = new Set(chemistry.availablePhotos.map((photo) => photo.id));
+    return selectedPhotoIds.filter((photoId) => availablePhotoIdSet.has(photoId));
+  }, [chemistry, selectedPhotoIds]);
+  const chemistrySelectedCount = chemistryHasPhotos ? selectedAvailablePhotoIds.length : chemistry?.selectedPhotoIds.length ?? 0;
+  const chemistrySelectionSummaryLabel = chemistryHasPhotos
+    ? `${selectedAvailablePhotoIds.length}/${chemistry?.availablePhotos.length ?? 0} selected`
+    : chemistrySelectedCount > 0
+    ? `${chemistrySelectedCount} previously selected`
+    : "0 selected";
   const chemistryReadyForContinue = Boolean(
     chemistrySessionLink || chemistry?.hasInsights || chemistry?.status === "pending" || chemistry?.status === "ready",
+  );
+  const chemistryCanReset = Boolean(
+    chemistryAvailable &&
+      chemistry &&
+      (chemistry.hasInsights || chemistry.status === "pending" || chemistry.status === "ready" || chemistry.consentAt),
   );
   const canStartChemistry =
     chemistryAvailable && chemistryHasPhotos && selectedPhotoIds.length > 0 && !chemistryBusy;
@@ -117,6 +136,10 @@ export function ChemistryStep() {
   const goToMembership = useCallback(() => {
     markMembershipGateRequired();
     navigate("/membership?next=%2Fresults");
+  }, [navigate]);
+
+  const goToProfile = useCallback(() => {
+    navigate("/dashboard/profile");
   }, [navigate]);
 
   const handlePhotoToggle = (photoId: string) => {
@@ -181,6 +204,31 @@ export function ChemistryStep() {
     loadChemistry,
     selectedPhotoIds,
   ]);
+
+  const handleResetChemistry = useCallback(async () => {
+    if (!chemistryCanReset) {
+      return;
+    }
+    const confirmed = window.confirm("Delete your current Chemistry insights and start over?");
+    if (!confirmed) {
+      return;
+    }
+    setChemistryBusy(true);
+    setChemistryError(null);
+    setChemistryNotice(null);
+    setChemistrySessionLink(null);
+    try {
+      await resetDashboardChemistry();
+      await loadChemistry();
+      setChemistryNotice("Chemistry reset. Choose profile photos and start again whenever you're ready.");
+    } catch (error) {
+      console.error("intake chemistry reset failed", error);
+      const envelope = await readErrorEnvelope(error);
+      setChemistryError(envelope?.message ?? "We couldn't reset Chemistry right now. Try again in a moment.");
+    } finally {
+      setChemistryBusy(false);
+    }
+  }, [chemistryCanReset, loadChemistry]);
 
   const handleNext = () => {
     if (chemistryReadyForContinue || !chemistryAvailable) {
@@ -261,7 +309,7 @@ export function ChemistryStep() {
                 </p>
               </div>
               <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-                {selectedPhotoIds.length}/{chemistry.availablePhotos.length} selected
+                {chemistrySelectionSummaryLabel}
               </span>
             </div>
             {chemistry.availablePhotos.length ? (
@@ -298,10 +346,13 @@ export function ChemistryStep() {
                 })}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">
-                No profile photos are available for Chemistry yet. You can skip this for now and add Chemistry later
-                from Profile.
-              </p>
+              <div className="mt-3">
+                <p className="text-sm text-slate-500">
+                  {chemistrySelectedCount > 0
+                    ? "Your previous Chemistry photo selection isn't available to edit here right now. Manage profile photos or reset Chemistry to start over."
+                    : "No profile photos are available for Chemistry yet. You can skip this for now and add Chemistry later from Profile."}
+                </p>
+              </div>
             )}
           </section>
         </>
@@ -347,6 +398,27 @@ export function ChemistryStep() {
         <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           Chemistry insights are active and can now help softly rerank curated match drops.
         </p>
+      ) : null}
+      {chemistryAvailable && (chemistryCanReset || !chemistryHasPhotos) ? (
+        <div className="flex flex-wrap gap-2">
+          {chemistryCanReset ? (
+            <button
+              type="button"
+              onClick={() => void handleResetChemistry()}
+              disabled={chemistryBusy}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {chemistryBusy ? "Resetting..." : "Redo Chemistry"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={goToProfile}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-brand-400 hover:text-brand-700"
+          >
+            Manage in Profile
+          </button>
+        </div>
       ) : null}
       {chemistryNotice ? <p className="text-sm text-emerald-700">{chemistryNotice}</p> : null}
       {chemistryError ? <p className="text-sm text-rose-600">{chemistryError}</p> : null}
