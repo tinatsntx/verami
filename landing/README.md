@@ -32,6 +32,7 @@ No pilot backend or intake route logic is modified in this folder.
 
 - [ ] Homepage loads and all nav links work
 - [ ] All CTA buttons resolve to `https://intake.verami.app/...`
+- [ ] `/articles/` plus each `/articles/<slug>/` route returns HTTP 200 with working logos/CSS/nav
 - [ ] Mobile checks at ~390px, tablet at ~760px, desktop at ~1024px+
 - [ ] Verify no mixed-content or missing asset errors
 - [ ] Confirm pilot app behavior unchanged after deploy
