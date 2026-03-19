@@ -17,6 +17,11 @@ import {
 } from "../../api/identity";
 import { QRCodeSVG } from "qrcode.react";
 import { intakeSteps } from "../../config/intakeSteps";
+import {
+  faceCheckResolvedForAttempt,
+  mergeIdentityStatusForActiveFaceCheck,
+  withPendingFaceCheckAttempt,
+} from "../../utils/faceCheckState";
 
 type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
 
@@ -144,19 +149,62 @@ export function MediaStep() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const identityStatusRef = useRef<IdentityStatusResponse | null>(null);
+  const identityRequestIdRef = useRef(0);
+  const activeFaceCheckAttemptIdRef = useRef<string | null>(null);
+
+  const commitIdentityStatus = useCallback((next: IdentityStatusResponse | null) => {
+    identityStatusRef.current = next;
+    setIdentityStatus(next);
+  }, []);
+
+  const applyFetchedIdentityStatus = useCallback(
+    (next: IdentityStatusResponse, requestId?: number): IdentityStatusResponse | null => {
+      if (typeof requestId === "number" && requestId !== identityRequestIdRef.current) {
+        return null;
+      }
+      const merged = mergeIdentityStatusForActiveFaceCheck(
+        identityStatusRef.current,
+        next,
+        activeFaceCheckAttemptIdRef.current,
+      );
+      commitIdentityStatus(merged);
+      if (faceCheckResolvedForAttempt(merged.faceCheck, activeFaceCheckAttemptIdRef.current)) {
+        activeFaceCheckAttemptIdRef.current = null;
+      }
+      return merged;
+    },
+    [commitIdentityStatus],
+  );
+
+  const markFaceCheckPending = useCallback(
+    (attemptId: string) => {
+      activeFaceCheckAttemptIdRef.current = attemptId;
+      const next = withPendingFaceCheckAttempt(identityStatusRef.current, attemptId);
+      if (next) {
+        commitIdentityStatus(next);
+      }
+    },
+    [commitIdentityStatus],
+  );
 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
     const loadStatus = async () => {
+      const requestId = identityRequestIdRef.current + 1;
+      identityRequestIdRef.current = requestId;
       try {
         const data = await fetchIdentityStatus(userId);
         if (!cancelled) {
-          setIdentityStatus(data);
+          const applied = applyFetchedIdentityStatus(data, requestId);
+          if (!applied) {
+            return;
+          }
           setStatusError(null);
         }
       } catch {
-        if (!cancelled) {
+        if (!cancelled && requestId === identityRequestIdRef.current) {
           setStatusError("Unable to refresh selfie status. We'll keep trying in the background.");
         }
       }
@@ -167,7 +215,7 @@ export function MediaStep() {
       cancelled = true;
       window.clearInterval(intervalId);
     };
-  }, [userId]);
+  }, [applyFetchedIdentityStatus, userId]);
 
   useEffect(() => {
     if (identityStatus?.selfieStatus === "approved") {
@@ -352,15 +400,20 @@ export function MediaStep() {
 
   const refreshIdentity = useCallback(async () => {
     if (!userId) return null;
+    const requestId = identityRequestIdRef.current + 1;
+    identityRequestIdRef.current = requestId;
     try {
       const data = await fetchIdentityStatus(userId);
-      setIdentityStatus(data);
-      return data;
+      const applied = applyFetchedIdentityStatus(data, requestId);
+      if (applied) {
+        setStatusError(null);
+      }
+      return applied;
     } catch (error) {
       console.error("identity refresh failed", error);
       return null;
     }
-  }, [userId]);
+  }, [applyFetchedIdentityStatus, userId]);
 
   const startCamera = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -399,6 +452,7 @@ export function MediaStep() {
         })),
         completedSteps: [],
       });
+      markFaceCheckPending(response.attemptId);
       await startCamera();
     } catch (error) {
       console.error("facecheck attempt failed", error);
@@ -422,7 +476,7 @@ export function MediaStep() {
       }
       setFaceCheckError("We could not start a live selfie check right now. Try again.");
     }
-  }, [startCamera]);
+  }, [markFaceCheckPending, startCamera]);
 
   const captureFrameBlob = useCallback(async (): Promise<Blob> => {
     const video = videoRef.current;
@@ -493,21 +547,28 @@ export function MediaStep() {
     setFaceCheckError(null);
     setFaceCheckNotice(null);
     try {
-      await submitFaceCheckAttempt(faceCheckSession.attemptId);
+      const attemptId = faceCheckSession.attemptId;
+      await submitFaceCheckAttempt(attemptId);
+      markFaceCheckPending(attemptId);
       setFaceCheckNotice("Selfie verification submitted. Processing now.");
+      let resolved = false;
       for (let attempt = 0; attempt < 12; attempt += 1) {
         const next = await refreshIdentity();
-        const nextStatus = next?.faceCheck?.status;
-        if (!nextStatus || nextStatus === "pending") {
+        const nextFaceCheck = next?.faceCheck;
+        if (!nextFaceCheck?.enabled || nextFaceCheck.latestAttemptId !== attemptId || nextFaceCheck.status === "pending") {
           await sleep(2500);
           continue;
         }
-        if (nextStatus === "passed") {
+        resolved = true;
+        if (nextFaceCheck.status === "passed") {
           setFaceCheckNotice("Selfie verification passed.");
         } else {
-          setFaceCheckError(formatFaceCheckReason(next?.faceCheck?.lastReason) ?? "We need one more live selfie check. Please retry.");
+          setFaceCheckError(formatFaceCheckReason(nextFaceCheck.lastReason) ?? "We need one more live selfie check. Please retry.");
         }
         break;
+      }
+      if (!resolved) {
+        setFaceCheckNotice("Selfie verification is still processing. We'll keep refreshing the status.");
       }
     } catch (error) {
       console.error("facecheck submit failed", error);
@@ -519,7 +580,7 @@ export function MediaStep() {
       setFaceCheckSession(null);
       await refreshIdentity();
     }
-  }, [cameraStream, faceCheckSession, refreshIdentity]);
+  }, [cameraStream, faceCheckSession, markFaceCheckPending, refreshIdentity]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

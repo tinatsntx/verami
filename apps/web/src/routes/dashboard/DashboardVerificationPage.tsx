@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -9,6 +9,11 @@ import {
   type IdentityStatusResponse,
 } from "../../api/identity";
 import { fetchDashboardSummary } from "../../api/dashboard";
+import {
+  faceCheckResolvedForAttempt,
+  mergeIdentityStatusForActiveFaceCheck,
+  withPendingFaceCheckAttempt,
+} from "../../utils/faceCheckState";
 
 type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
 
@@ -75,21 +80,57 @@ export function DashboardVerificationPage() {
   const [devSubmitting, setDevSubmitting] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const statusRef = useRef<IdentityStatusResponse | null>(null);
+  const statusRequestIdRef = useRef(0);
+  const activeFaceCheckAttemptIdRef = useRef<string | null>(null);
+
+  const commitStatus = useCallback((next: IdentityStatusResponse | null) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
+
+  const applyFetchedStatus = useCallback(
+    (next: IdentityStatusResponse, requestId?: number): IdentityStatusResponse | null => {
+      if (typeof requestId === "number" && requestId !== statusRequestIdRef.current) {
+        return null;
+      }
+      const merged = mergeIdentityStatusForActiveFaceCheck(statusRef.current, next, activeFaceCheckAttemptIdRef.current);
+      commitStatus(merged);
+      if (faceCheckResolvedForAttempt(merged.faceCheck, activeFaceCheckAttemptIdRef.current)) {
+        activeFaceCheckAttemptIdRef.current = null;
+      }
+      return merged;
+    },
+    [commitStatus],
+  );
+
+  const markFaceCheckPending = useCallback(
+    (attemptId: string) => {
+      activeFaceCheckAttemptIdRef.current = attemptId;
+      const next = withPendingFaceCheckAttempt(statusRef.current, attemptId);
+      if (next) {
+        commitStatus(next);
+      }
+    },
+    [commitStatus],
+  );
 
   useEffect(() => {
     let active = true;
+    const requestId = statusRequestIdRef.current + 1;
+    statusRequestIdRef.current = requestId;
     setLoading(true);
     setError(null);
     void Promise.allSettled([fetchIdentityStatus("me"), fetchDashboardSummary()])
       .then(([identityResult, dashboardResult]) => {
-        if (!active) {
+        if (!active || requestId !== statusRequestIdRef.current) {
           return;
         }
         if (identityResult.status === "fulfilled") {
-          setStatus(identityResult.value);
+          applyFetchedStatus(identityResult.value, requestId);
         } else {
           console.error("verification status fetch failed", identityResult.reason);
-          setStatus(null);
+          commitStatus(null);
         }
 
         if (dashboardResult.status === "fulfilled") {
@@ -112,7 +153,7 @@ export function DashboardVerificationPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyFetchedStatus, commitStatus]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -143,10 +184,11 @@ export function DashboardVerificationPage() {
   }, [faceCheckSession]);
 
   const refreshStatus = async () => {
+    const requestId = statusRequestIdRef.current + 1;
+    statusRequestIdRef.current = requestId;
     try {
       const next = await fetchIdentityStatus("me");
-      setStatus(next);
-      return next;
+      return applyFetchedStatus(next, requestId);
     } catch (refreshError) {
       console.error("verification refresh failed", refreshError);
       return null;
@@ -192,6 +234,7 @@ export function DashboardVerificationPage() {
         steps,
         completedSteps: [],
       });
+      markFaceCheckPending(response.attemptId);
       await startCamera();
     } catch (sessionError) {
       console.error("facecheck attempt failed", sessionError);
@@ -258,15 +301,15 @@ export function DashboardVerificationPage() {
     }
   };
 
-  const pollFaceCheckProcessing = async () => {
+  const pollFaceCheckProcessing = async (attemptId: string) => {
     for (let attempt = 0; attempt < 12; attempt += 1) {
       const nextStatus = await refreshStatus();
-      const state = nextStatus?.faceCheck?.status;
-      if (!state || state === "pending") {
+      const faceCheck = nextStatus?.faceCheck;
+      if (!faceCheck?.enabled || faceCheck.latestAttemptId !== attemptId || faceCheck.status === "pending") {
         await sleep(2500);
         continue;
       }
-      return state;
+      return faceCheck.status;
     }
     return null;
   };
@@ -281,13 +324,17 @@ export function DashboardVerificationPage() {
     setFaceCheckError(null);
     setFaceCheckNotice(null);
     try {
-      await submitFaceCheckAttempt(faceCheckSession.attemptId);
+      const attemptId = faceCheckSession.attemptId;
+      await submitFaceCheckAttempt(attemptId);
+      markFaceCheckPending(attemptId);
       setFaceCheckNotice("Selfie verification submitted. Processing now.");
-      const resultStatus = await pollFaceCheckProcessing();
+      const resultStatus = await pollFaceCheckProcessing(attemptId);
       if (resultStatus === "passed") {
         setFaceCheckNotice("Selfie verification passed.");
       } else if (resultStatus === "needs_retry" || resultStatus === "failed") {
         setFaceCheckError("We need one more live selfie check. Please retry.");
+      } else {
+        setFaceCheckNotice("Selfie verification is still processing. We'll keep refreshing the status.");
       }
     } catch (submitError) {
       console.error("facecheck submit failed", submitError);
@@ -319,7 +366,8 @@ export function DashboardVerificationPage() {
         });
       }
       await submitFaceCheckAttempt(faceCheckSession.attemptId);
-      await pollFaceCheckProcessing();
+      markFaceCheckPending(faceCheckSession.attemptId);
+      await pollFaceCheckProcessing(faceCheckSession.attemptId);
       setFaceCheckNotice("Dev upload submitted.");
     } catch (devError) {
       console.error("dev facecheck fallback failed", devError);
