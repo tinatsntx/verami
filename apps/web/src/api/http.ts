@@ -5,8 +5,6 @@ import { readInviteToken } from "../lib/inviteStorage";
 const DEFAULT_PROD_API = "https://api.verami.app";
 // Legacy backend that powers the intake flow.
 export const LEGACY_INTAKE_API = "https://duet-concierge.onrender.com";
-// Legacy member API that still serves account/referral endpoints.
-const DEFAULT_MEMBER_API = "https://duet-api.onrender.com";
 
 const normalizeBase = (value?: string | null): string => {
   if (typeof value !== "string") {
@@ -26,12 +24,7 @@ const normalizeBase = (value?: string | null): string => {
   return `https://${normalized}`;
 };
 
-const detectProductionHostBase = (): string => {
-  if (typeof window === "undefined") {
-    return "";
-  }
-  const host = window.location.hostname;
-  const preferLegacyIntake = String(import.meta.env.VITE_USE_LEGACY_INTAKE_API ?? "").toLowerCase() === "true";
+function detectProductionHostBaseForHost(host: string, preferLegacyIntake: boolean): string {
   if (host === "intake.verami.app") {
     return preferLegacyIntake ? LEGACY_INTAKE_API : DEFAULT_PROD_API;
   }
@@ -42,37 +35,56 @@ const detectProductionHostBase = (): string => {
     return LEGACY_INTAKE_API;
   }
   return "";
+}
+
+type ApiBaseResolutionInput = {
+  explicitPrimary?: string | null;
+  explicitMember?: string | null;
+  host?: string | null;
+  preferLegacyIntake?: boolean;
 };
 
-const resolvedPrimaryBase = (() => {
-  const hostOverride = detectProductionHostBase();
-  const explicitPrimary = normalizeBase(import.meta.env.VITE_API_BASE_URL);
-  if (explicitPrimary) {
-    return explicitPrimary;
-  }
+type ApiBaseResolution = {
+  api: string;
+  isLegacyIntake: boolean;
+  primaryApi: string;
+  memberApi: string;
+};
 
-  if (hostOverride) {
-    return hostOverride;
-  }
+export function resolveApiBases({
+  explicitPrimary,
+  explicitMember,
+  host,
+  preferLegacyIntake = false,
+}: ApiBaseResolutionInput = {}): ApiBaseResolution {
+  const normalizedPrimary = normalizeBase(explicitPrimary);
+  const normalizedMember = normalizeBase(explicitMember);
+  const resolvedHost = typeof host === "string" ? host.trim().toLowerCase() : "";
+  const hostOverride = resolvedHost.length ? detectProductionHostBaseForHost(resolvedHost, preferLegacyIntake) : "";
 
-  return DEFAULT_PROD_API;
-})();
+  const api = normalizedPrimary || hostOverride || DEFAULT_PROD_API;
+  const isLegacyIntake = api === LEGACY_INTAKE_API;
 
-export const API = resolvedPrimaryBase;
-export const IS_LEGACY_INTAKE = API === LEGACY_INTAKE_API;
-export const PRIMARY_API = IS_LEGACY_INTAKE ? DEFAULT_PROD_API : API;
-const resolvedMemberBase = (() => {
-  const explicitMember = normalizeBase(import.meta.env.VITE_MEMBER_API_BASE_URL);
-  if (explicitMember) {
-    return explicitMember;
-  }
-  if (IS_LEGACY_INTAKE) {
-    return DEFAULT_MEMBER_API;
-  }
-  return API;
-})();
+  return {
+    api,
+    isLegacyIntake,
+    primaryApi: isLegacyIntake ? DEFAULT_PROD_API : api,
+    memberApi: normalizedMember || api,
+  };
+}
 
-export const MEMBER_API = resolvedMemberBase;
+const resolvedBases = resolveApiBases({
+  explicitPrimary: import.meta.env.VITE_API_BASE_URL,
+  explicitMember: import.meta.env.VITE_MEMBER_API_BASE_URL,
+  host: typeof window === "undefined" ? "" : window.location.hostname,
+  preferLegacyIntake: String(import.meta.env.VITE_USE_LEGACY_INTAKE_API ?? "").toLowerCase() === "true",
+});
+
+export const API = resolvedBases.api;
+export const IS_LEGACY_INTAKE = resolvedBases.isLegacyIntake;
+export const PRIMARY_API = resolvedBases.primaryApi;
+
+export const MEMBER_API = resolvedBases.memberApi;
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_CACHE_TTL_MS = 10 * 60 * 1000;
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
