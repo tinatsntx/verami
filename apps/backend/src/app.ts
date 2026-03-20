@@ -47,6 +47,11 @@ import { accountDeletionRouter } from "./routes/accountDeletion";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
+function hasBearerAuthorization(req: Request): boolean {
+  const authorization = req.headers.authorization;
+  return typeof authorization === "string" && /^Bearer\s+\S+/i.test(authorization);
+}
+
 export function createApp(): Express {
   const app = express();
   const nodeEnv = process.env.NODE_ENV;
@@ -132,6 +137,7 @@ export function createApp(): Express {
       const normalizedPath = normalizePath(req.path);
       if (
         csrfExemptPaths.has(normalizedPath) ||
+        hasBearerAuthorization(req) ||
         normalizedPath.startsWith("/api/identity/chemistry/session/")
       ) {
         return next();
