@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { fileURLToPath } from 'url';
 import { writeJson, PATHS, nowIso } from './_lib.js';
 
 function run(label, file) {
@@ -14,11 +15,13 @@ function run(label, file) {
   };
 }
 
+const scriptPath = rel => fileURLToPath(new URL(rel, import.meta.url));
+
 const steps = [
-  run('extract', new URL('./extract_tasks.js', import.meta.url).pathname),
-  run('audit', new URL('./repo_audit.js', import.meta.url).pathname),
-  run('issues', new URL('./create_issues.js', import.meta.url).pathname),
-  run('roadmap', new URL('./roadmap.js', import.meta.url).pathname)
+  run('extract', scriptPath('./extract_tasks.js')),
+  run('audit', scriptPath('./repo_audit.js')),
+  run('issues', scriptPath('./create_issues.js')),
+  run('roadmap', scriptPath('./roadmap.js'))
 ];
 
 const ok = steps.every(s => s.exitCode === 0);

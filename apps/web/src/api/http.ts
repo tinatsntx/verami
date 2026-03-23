@@ -1,4 +1,4 @@
-import { clearBackendToken, getSession } from "../lib/authClient";
+import { clearBackendToken, ensureBackendToken, getSession } from "../lib/authClient";
 import { readInviteToken } from "../lib/inviteStorage";
 
 // Default production API host for the main app.
@@ -247,7 +247,7 @@ async function request<T>(path: string, init: RequestInit = {}, baseOverride?: s
     }
 
     if (!headers.Authorization && target.base !== null && shouldAttachAuth(requestPath)) {
-      const token = readBackendToken();
+      const token = await ensureBackendToken();
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
@@ -260,7 +260,9 @@ async function request<T>(path: string, init: RequestInit = {}, baseOverride?: s
       }
     }
 
-    await maybeAttachCsrf(headers, target.base, method, forceRefresh);
+    if (!headers.Authorization) {
+      await maybeAttachCsrf(headers, target.base, method, forceRefresh);
+    }
 
     return fetch(target.url, {
       credentials: "include",
