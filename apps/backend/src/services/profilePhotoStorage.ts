@@ -5,6 +5,7 @@ import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from 
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 import { getOptionalEnv } from "../shared/env.js";
+import { resolveS3BucketFromUrl, resolveS3EndpointFromUrl, resolveS3RegionFromUrl } from "./s3Endpoint";
 
 export const PROFILE_PHOTO_KEY_PREFIX = "profile-photos/";
 export const PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX = "/uploads/profile-photos";
@@ -17,55 +18,8 @@ let s3Client: S3Client | null = null;
 
 type S3Credentials = { accessKeyId: string; secretAccessKey: string };
 
-function resolveS3BucketFromUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    const host = url.hostname.toLowerCase();
-    const hostParts = host.split(".");
-    if (hostParts.length >= 3 && hostParts[1] === "s3") {
-      return hostParts[0] || null;
-    }
-    if (hostParts[0] === "s3") {
-      const pathParts = url.pathname.split("/").filter(Boolean);
-      if (pathParts.length > 0) {
-        return pathParts[0];
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function resolveS3Bucket(): string | null {
   return getOptionalEnv("SELFIE_S3_BUCKET") ?? resolveS3BucketFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ?? null;
-}
-
-function resolveS3RegionFromUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    const hostParts = url.hostname.toLowerCase().split(".");
-    const firstLabel = hostParts[0] ?? "";
-    const dashedS3Match = firstLabel.match(/^s3[.-](.+)$/);
-    if (dashedS3Match?.[1]) {
-      return dashedS3Match[1];
-    }
-    const s3Index = hostParts.indexOf("s3");
-    if (s3Index >= 0 && hostParts.length > s3Index + 1) {
-      const candidate = hostParts[s3Index + 1];
-      if (candidate && candidate !== "amazonaws" && candidate !== "dualstack") {
-        return candidate;
-      }
-    }
-    if (hostParts[0] === "s3" && hostParts.length > 1 && hostParts[1] !== "amazonaws") {
-      return hostParts[1];
-    }
-  } catch {
-    return null;
-  }
-  return null;
 }
 
 function resolveS3Region(): string {
@@ -89,12 +43,21 @@ function resolveS3Credentials(): S3Credentials | null {
   return { accessKeyId, secretAccessKey };
 }
 
+function resolveS3Endpoint(): string | null {
+  const explicitEndpoint = getOptionalEnv("SELFIE_S3_ENDPOINT") ?? getOptionalEnv("SELFIE_BUCKET_ENDPOINT");
+  if (explicitEndpoint) {
+    return explicitEndpoint;
+  }
+  return resolveS3EndpointFromUrl(getOptionalEnv("SELFIE_BUCKET_URL"), resolveS3Bucket());
+}
+
 function getS3Client(): S3Client {
   if (!s3Client) {
     const credentials = resolveS3Credentials();
     s3Client = new S3Client({
       region: resolveS3Region(),
       credentials: credentials ?? undefined,
+      endpoint: resolveS3Endpoint() ?? undefined,
     });
   }
   return s3Client;
