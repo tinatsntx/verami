@@ -36,9 +36,17 @@ import {
   chemistryEnabled,
   completeChemistryScanSession,
   getChemistryScanSession,
+  type ChemistrySessionCreateInput,
+  updateChemistryScanSessionSelection,
 } from "../services/chemistry";
 import { enqueueChemistryProcessing } from "../services/chemistryQueue";
 import { enqueueFaceCheckAttempt } from "../services/faceCheckQueue";
+import {
+  PROFILE_PHOTO_KEY_PREFIX,
+  PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX,
+  normalizeProfilePhotoStorageKey,
+  resolveProfilePhotoDisplayUrl,
+} from "../services/profilePhotoStorage";
 import { uploadFaceCheckMedia } from "../services/trustMediaStorage";
 
 const router = Router();
@@ -193,6 +201,113 @@ async function normalizeChemistryUploadFile(file: Express.Multer.File): Promise<
       fields: { file: ["Choose JPG, PNG, or WEBP photos."] },
     });
   }
+}
+
+function resolveRequestOrigin(req: Request): string | null {
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || req.get("host")?.trim();
+  if (!host) {
+    return null;
+  }
+  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const protocol = forwardedProto || req.protocol || "https";
+  return `${protocol}://${host}`;
+}
+
+function normalizeProfilePhotoPath(key: string): string {
+  const relative = key
+    .replace(PROFILE_PHOTO_KEY_PREFIX, "")
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relative}`;
+}
+
+function ensureRenderablePhotoUrl(value: string, requestOrigin: string | null): string {
+  const trimmed = value.trim();
+  if (!trimmed.length) {
+    return trimmed;
+  }
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("//")) {
+    return `https:${trimmed}`;
+  }
+
+  let pathValue = trimmed.startsWith("/") ? trimmed : null;
+  const key = normalizeProfilePhotoStorageKey(trimmed);
+  if (key) {
+    pathValue = normalizeProfilePhotoPath(key);
+  }
+
+  if (pathValue?.startsWith("/") && requestOrigin) {
+    return `${requestOrigin}${pathValue}`;
+  }
+  return pathValue ?? trimmed;
+}
+
+async function resolveChemistryPhotoOptionsForResponse(
+  photos: Array<{ id: string; sourceValue: string }>,
+  requestOrigin: string | null,
+): Promise<Array<{ id: string; url: string }>> {
+  const resolved = await Promise.all(
+    photos.map(async (photo) => {
+      try {
+        const displayUrl = await resolveProfilePhotoDisplayUrl(photo.sourceValue);
+        if (!displayUrl || !displayUrl.trim().length) {
+          return null;
+        }
+        return {
+          id: photo.id,
+          url: ensureRenderablePhotoUrl(displayUrl, requestOrigin),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  return resolved.filter((photo): photo is { id: string; url: string } => Boolean(photo));
+}
+
+async function buildChemistryScanSessionResponse(
+  req: Request,
+  session: Awaited<ReturnType<typeof getChemistryScanSession>>,
+): Promise<{
+  ok: true;
+  status: string;
+  expiresAt: string;
+  uploadedCount: number;
+  selectedPhotoCount: number;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: Array<{ id: string; url: string }>;
+  modules: {
+    visualAttraction: boolean;
+    styleTrendFit: boolean;
+    premiumPolishCues: boolean;
+    bodyPresentation: boolean;
+  } | null;
+  version: "v2" | null;
+}> {
+  const requestOrigin = resolveRequestOrigin(req);
+  const availablePhotos = await resolveChemistryPhotoOptionsForResponse(session.availablePhotos, requestOrigin);
+  const availablePhotoIdSet = new Set(availablePhotos.map((photo) => photo.id));
+  const selectedPhotoIds = session.selectedPhotoIds.filter((photoId) => availablePhotoIdSet.has(photoId));
+
+  return {
+    ok: true,
+    status: session.status,
+    expiresAt: session.expiresAt,
+    uploadedCount: session.uploadedCount,
+    selectedPhotoCount: selectedPhotoIds.length,
+    selectedPhotoIds,
+    bodyConsentAt: session.bodyConsentAt,
+    availablePhotos,
+    modules: session.modules,
+    version: session.version,
+  };
 }
 
 function parseOrigins(raw: string | undefined): string[] {
@@ -360,6 +475,37 @@ const chemistryScanCompleteSchema = z
     uploadedAssets: z.coerce.number().int().min(0).max(300).optional(),
   })
   .strict();
+
+const chemistryScanSelectionSchema = z
+  .object({
+    selectedPhotoIds: z.array(z.string().trim().min(1).max(128)).min(1).max(12),
+    modules: z
+      .object({
+        visualAttraction: z.boolean(),
+        styleTrendFit: z.boolean(),
+        premiumPolishCues: z.boolean(),
+        bodyPresentation: z.boolean(),
+      })
+      .strict(),
+    bodyPresentationConfirmed: z.boolean().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!Object.values(value.modules).some(Boolean)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["modules"],
+        message: "Choose at least one Chemistry module.",
+      });
+    }
+    if (value.modules.bodyPresentation && value.bodyPresentationConfirmed !== true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["bodyPresentationConfirmed"],
+        message: "Body presentation requires separate consent.",
+      });
+    }
+  });
 
 type FaceCheckAttemptIpLimiterState = {
   startedAt: number;
@@ -991,15 +1137,7 @@ publicRouter.get(
     const token = (req.params as { token: string }).token;
     try {
       const session = await getChemistryScanSession(token);
-      res.json({
-        ok: true,
-        status: session.status,
-        expiresAt: session.expiresAt,
-        uploadedCount: session.uploadedCount,
-        selectedPhotoCount: session.selectedPhotoCount,
-        modules: session.modules,
-        version: session.version,
-      });
+      res.json(await buildChemistryScanSessionResponse(req, session));
     } catch (error: any) {
       const reason = error?.message ?? "chemistry_scan_session_invalid";
       if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
@@ -1016,6 +1154,78 @@ publicRouter.get(
       }
       throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again.", {
         reason: "chemistry_session_lookup_failed",
+        retryable: true,
+      });
+    }
+  }),
+);
+
+publicRouter.patch(
+  "/chemistry/session/:token",
+  validateParams(chemistryScanSessionParamSchema),
+  asyncHandler(async (req, res) => {
+    if (!chemistryEnabled()) {
+      throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is not enabled right now.", {
+        reason: "chemistry_disabled",
+      });
+    }
+
+    const parsed = chemistryScanSelectionSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      throw new AppError(400, "VALIDATION_ERROR", "Update your Chemistry selections before continuing.", {
+        reason: "invalid_chemistry_selection",
+        fields: parsed.error.flatten().fieldErrors,
+      });
+    }
+
+    const token = (req.params as { token: string }).token;
+    try {
+      const session = await updateChemistryScanSessionSelection(token, parsed.data as ChemistrySessionCreateInput);
+      res.json(await buildChemistryScanSessionResponse(req, session));
+    } catch (error: any) {
+      const reason = error?.message ?? "chemistry_session_update_failed";
+      if (reason === "chemistry_scan_session_not_found" || reason === "chemistry_scan_session_closed") {
+        throw new AppError(404, "NOT_FOUND", "Chemistry scan session not found.", { reason });
+      }
+      if (reason === "chemistry_scan_session_expired") {
+        throw new AppError(410, "GONE", "Chemistry scan session expired. Start again from dashboard.", { reason });
+      }
+      if (reason === "chemistry_scan_session_profile_selection_unavailable") {
+        throw new AppError(410, "GONE", "This Chemistry link does not support changing selected profile photos.", {
+          reason,
+        });
+      }
+      if (reason === "chemistry_selected_photos_required") {
+        throw new AppError(400, "VALIDATION_ERROR", "Choose at least one profile photo for Chemistry.", {
+          reason,
+          fields: { selectedPhotoIds: ["Choose at least one profile photo for Chemistry."] },
+        });
+      }
+      if (reason === "chemistry_modules_required") {
+        throw new AppError(400, "VALIDATION_ERROR", "Choose at least one Chemistry module.", {
+          reason,
+          fields: { modules: ["Choose at least one Chemistry module."] },
+        });
+      }
+      if (reason === "chemistry_body_consent_required") {
+        throw new AppError(400, "VALIDATION_ERROR", "Body presentation requires separate consent.", {
+          reason,
+          fields: { bodyPresentationConfirmed: ["Body presentation requires separate consent."] },
+        });
+      }
+      if (isChemistrySchemaError(error)) {
+        throw new AppError(503, "CHEMISTRY_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again later.", {
+          reason: "chemistry_schema_unavailable",
+          retryable: true,
+        });
+      }
+      console.error("[identity] chemistry selection update failed", {
+        reason,
+        code: error?.code ?? null,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Chemistry is temporarily unavailable. Please try again.", {
+        reason: "chemistry_selection_update_unavailable",
         retryable: true,
       });
     }

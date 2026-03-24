@@ -85,6 +85,12 @@ export type ChemistrySessionCreateInput = {
 
 type ChemistryScanSessionStatus = "active" | "completed" | "expired";
 
+type ResolvedChemistryV2Selection = {
+  consent: ChemistryConsentV2;
+  selectedPhotos: ChemistryV2PhotoRef[];
+  availablePhotos: ChemistrySelectableProfilePhoto[];
+};
+
 const truthyValues = new Set(["1", "true", "yes", "on"]);
 const allowedTagsSet = new Set<string>(CHEMISTRY_ALLOWED_TAGS);
 const sensitivePattern = /(race|ethnic|relig|politic|health|diagnos|orientation|gender|age|attractiveness)/i;
@@ -480,6 +486,114 @@ async function resolveChemistryScanSession(token: string): Promise<{
   };
 }
 
+async function resolveChemistryV2Selection(
+  userId: string,
+  input: ChemistrySessionCreateInput,
+  currentMetadata?: ChemistryV2SessionMetadata | null,
+): Promise<ResolvedChemistryV2Selection> {
+  const availablePhotos = await listChemistrySelectableProfilePhotosForUser(userId);
+  const selectedPhotoMap = new Map<string, ChemistryV2PhotoRef>();
+  availablePhotos.forEach((photo) => {
+    selectedPhotoMap.set(photo.id, { id: photo.id, sourceValue: photo.sourceValue });
+  });
+  const selectedPhotos = input.selectedPhotoIds
+    .map((photoId) => selectedPhotoMap.get(photoId))
+    .filter((photo): photo is ChemistryV2PhotoRef => Boolean(photo));
+  if (!selectedPhotos.length) {
+    throw new Error("chemistry_selected_photos_required");
+  }
+  if (!Object.values(input.modules).some(Boolean)) {
+    throw new Error("chemistry_modules_required");
+  }
+
+  const bodyConsentAt = input.modules.bodyPresentation
+    ? currentMetadata?.consent.bodyConsentAt ?? (input.bodyPresentationConfirmed ? new Date().toISOString() : null)
+    : null;
+  if (input.modules.bodyPresentation && !bodyConsentAt) {
+    throw new Error("chemistry_body_consent_required");
+  }
+
+  return {
+    consent: {
+      enabled: true,
+      version: "v2",
+      capturedAt: new Date().toISOString(),
+      bodyConsentAt,
+      modules: input.modules,
+      selectedPhotoIds: selectedPhotos.map((photo) => photo.id),
+    },
+    selectedPhotos,
+    availablePhotos,
+  };
+}
+
+function buildChemistryV2SessionMetadataWithExistingState(input: {
+  consent: ChemistryConsentV2;
+  selectedPhotos: ChemistryV2PhotoRef[];
+  currentMetadata?: ChemistryV2SessionMetadata | null;
+}): ChemistryV2SessionMetadata {
+  return {
+    ...buildChemistryV2SessionMetadata({
+      consent: input.consent,
+      selectedPhotos: input.selectedPhotos,
+    }),
+    scannedAssets: input.currentMetadata?.scannedAssets,
+    uploadedAssets: input.currentMetadata?.uploadedAssets,
+  };
+}
+
+async function buildChemistryScanSessionResponse(session: {
+  userId: string;
+  expiresAt: Date;
+  status: ChemistryScanSessionStatus;
+  uploadedCount: number;
+  metadata: Prisma.JsonValue | null;
+}): Promise<{
+  userId: string;
+  expiresAt: string;
+  status: string;
+  uploadedCount: number;
+  selectedPhotoCount: number;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: ChemistrySelectableProfilePhoto[];
+  modules: ChemistryV2Modules | null;
+  version: "v2" | null;
+}> {
+  const metadata = parseChemistryV2SessionMetadata(session.metadata);
+  if (!metadata) {
+    return {
+      userId: session.userId,
+      expiresAt: session.expiresAt.toISOString(),
+      status: session.status,
+      uploadedCount: session.uploadedCount,
+      selectedPhotoCount: session.uploadedCount,
+      selectedPhotoIds: [],
+      bodyConsentAt: null,
+      availablePhotos: [],
+      modules: null,
+      version: null,
+    };
+  }
+
+  const availablePhotos = await listChemistrySelectableProfilePhotosForUser(session.userId);
+  const availablePhotoIds = new Set(availablePhotos.map((photo) => photo.id));
+  const selectedPhotoIds = metadata.consent.selectedPhotoIds.filter((photoId) => availablePhotoIds.has(photoId));
+
+  return {
+    userId: session.userId,
+    expiresAt: session.expiresAt.toISOString(),
+    status: session.status,
+    uploadedCount: session.uploadedCount,
+    selectedPhotoCount: selectedPhotoIds.length,
+    selectedPhotoIds,
+    bodyConsentAt: metadata.consent.bodyConsentAt,
+    availablePhotos,
+    modules: metadata.consent.modules,
+    version: metadata.version,
+  };
+}
+
 export async function createChemistryScanSession(
   userId: string,
   input?: ChemistrySessionCreateInput,
@@ -497,35 +611,11 @@ export async function createChemistryScanSession(
   let sessionMetadata: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput = Prisma.JsonNull;
 
   if (chemistryV2Enabled() && input) {
-    const availablePhotos = await listChemistrySelectableProfilePhotosForUser(userId);
-    const selectedPhotoMap = new Map<string, ChemistryV2PhotoRef>();
-    availablePhotos.forEach((photo) => {
-      selectedPhotoMap.set(photo.id, { id: photo.id, sourceValue: photo.sourceValue });
-    });
-    const selectedPhotos = input.selectedPhotoIds
-      .map((photoId) => selectedPhotoMap.get(photoId))
-      .filter((photo): photo is ChemistryV2PhotoRef => Boolean(photo));
-    if (!selectedPhotos.length) {
-      throw new Error("chemistry_selected_photos_required");
-    }
-    if (!Object.values(input.modules).some(Boolean)) {
-      throw new Error("chemistry_modules_required");
-    }
-    if (input.modules.bodyPresentation && !input.bodyPresentationConfirmed) {
-      throw new Error("chemistry_body_consent_required");
-    }
-    const capturedAt = new Date().toISOString();
-    consent = {
-      enabled: true,
-      version: "v2",
-      capturedAt,
-      bodyConsentAt: input.modules.bodyPresentation ? capturedAt : null,
-      modules: input.modules,
-      selectedPhotoIds: selectedPhotos.map((photo) => photo.id),
-    };
-    sessionMetadata = buildChemistryV2SessionMetadata({
+    const selection = await resolveChemistryV2Selection(userId, input);
+    consent = selection.consent;
+    sessionMetadata = buildChemistryV2SessionMetadataWithExistingState({
       consent,
-      selectedPhotos,
+      selectedPhotos: selection.selectedPhotos,
     }) as Prisma.InputJsonValue;
   }
 
@@ -560,20 +650,65 @@ export async function getChemistryScanSession(token: string): Promise<{
   status: string;
   uploadedCount: number;
   selectedPhotoCount: number;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: ChemistrySelectableProfilePhoto[];
   modules: ChemistryV2Modules | null;
   version: "v2" | null;
 }> {
   const session = await resolveChemistryScanSession(token);
-  const metadata = parseChemistryV2SessionMetadata(session.metadata);
-  return {
-    userId: session.userId,
-    expiresAt: session.expiresAt.toISOString(),
-    status: session.status,
-    uploadedCount: session.uploadedCount,
-    selectedPhotoCount: metadata?.selectedPhotos.length ?? session.uploadedCount,
-    modules: metadata?.consent.modules ?? null,
-    version: metadata?.version ?? null,
-  };
+  return buildChemistryScanSessionResponse(session);
+}
+
+export async function updateChemistryScanSessionSelection(
+  token: string,
+  input: ChemistrySessionCreateInput,
+): Promise<{
+  userId: string;
+  expiresAt: string;
+  status: string;
+  uploadedCount: number;
+  selectedPhotoCount: number;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: ChemistrySelectableProfilePhoto[];
+  modules: ChemistryV2Modules | null;
+  version: "v2" | null;
+}> {
+  const session = await resolveChemistryScanSession(token);
+  const currentMetadata = parseChemistryV2SessionMetadata(session.metadata);
+  if (!currentMetadata) {
+    throw new Error("chemistry_scan_session_profile_selection_unavailable");
+  }
+
+  const selection = await resolveChemistryV2Selection(session.userId, input, currentMetadata);
+  const nextMetadata = buildChemistryV2SessionMetadataWithExistingState({
+    consent: selection.consent,
+    selectedPhotos: selection.selectedPhotos,
+    currentMetadata,
+  });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.chemistryScanSession.update({
+      where: { id: session.id },
+      data: {
+        metadata: nextMetadata as Prisma.InputJsonValue,
+      },
+    });
+    await tx.user.update({
+      where: { id: session.userId },
+      data: {
+        chemistryStatus: "pending",
+        chemistryConsentAt: new Date(selection.consent.capturedAt),
+        chemistryConsentJson: selection.consent as Prisma.InputJsonValue,
+      },
+    });
+  });
+
+  return buildChemistryScanSessionResponse({
+    ...session,
+    metadata: nextMetadata as Prisma.JsonValue,
+  });
 }
 
 export async function addChemistryPhotoFromScanSession(token: string, file: Express.Multer.File): Promise<{

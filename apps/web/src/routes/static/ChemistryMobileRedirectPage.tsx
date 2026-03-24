@@ -5,6 +5,10 @@ import { readErrorEnvelope } from "../../api/errorEnvelope";
 import {
   completeChemistryScanSession,
   getChemistryScanSessionStatus,
+  type ChemistryScanSessionStatusResponse,
+  type ChemistrySessionModules,
+  type ChemistrySessionPhotoOption,
+  updateChemistryScanSessionSelection,
   uploadChemistryScanPhoto,
 } from "../../api/identity";
 import { HttpError } from "../../api/http";
@@ -21,6 +25,38 @@ const ACCEPTED_BROWSER_MIME = new Set([
   "image/heif",
 ]);
 const ACCEPTED_UPLOAD_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
+const DEFAULT_CHEMISTRY_MODULES: ChemistrySessionModules = {
+  visualAttraction: true,
+  styleTrendFit: true,
+  premiumPolishCues: true,
+  bodyPresentation: false,
+};
+const CHEMISTRY_MODULE_OPTIONS: Array<{
+  key: keyof ChemistrySessionModules;
+  title: string;
+  helper: string;
+}> = [
+  {
+    key: "visualAttraction",
+    title: "Visual attraction cues",
+    helper: "Face, grooming, presence, and overall photo energy.",
+  },
+  {
+    key: "styleTrendFit",
+    title: "Style and trend fit",
+    helper: "Aesthetic, fashion-forwardness, polish, and vibe.",
+  },
+  {
+    key: "premiumPolishCues",
+    title: "Premium and polish cues",
+    helper: "Broad style polish only. Never exact clothing prices.",
+  },
+  {
+    key: "bodyPresentation",
+    title: "Body and physique presentation",
+    helper: "Separate consent. Used only for chemistry matching, never as a public score.",
+  },
+];
 
 function formatDateTime(value: string): string {
   const parsed = new Date(value);
@@ -118,19 +154,26 @@ export function ChemistryMobileRedirectPage() {
   const [sessionState, setSessionState] = useState<ChemistrySessionState>("loading");
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
-  const [selectedPhotoCount, setSelectedPhotoCount] = useState(0);
   const [sessionVersion, setSessionVersion] = useState<"v2" | null>(null);
-  const [sessionModules, setSessionModules] = useState<{
-    visualAttraction: boolean;
-    styleTrendFit: boolean;
-    premiumPolishCues: boolean;
-    bodyPresentation: boolean;
-  } | null>(null);
+  const [sessionModules, setSessionModules] = useState<ChemistrySessionModules | null>(null);
+  const [availablePhotos, setAvailablePhotos] = useState<ChemistrySessionPhotoOption[]>([]);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<string[]>([]);
+  const [bodyConsentAt, setBodyConsentAt] = useState<string | null>(null);
+  const [bodyConsentConfirmed, setBodyConsentConfirmed] = useState(false);
+  const [showBodyConsentModal, setShowBodyConsentModal] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [savingSelection, setSavingSelection] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const availablePhotoIdSet = useMemo(() => new Set(availablePhotos.map((photo) => photo.id)), [availablePhotos]);
+  const selectedPhotoIdsForCurrentPhotos = useMemo(
+    () => selectedPhotoIds.filter((photoId) => availablePhotoIdSet.has(photoId)),
+    [availablePhotoIdSet, selectedPhotoIds],
+  );
+  const selectedPhotoCount = selectedPhotoIdsForCurrentPhotos.length;
+  const selectedPhotoIdSet = useMemo(() => new Set(selectedPhotoIdsForCurrentPhotos), [selectedPhotoIdsForCurrentPhotos]);
   const selectedModuleLabels = useMemo(() => {
     if (!sessionModules) {
       return [];
@@ -142,8 +185,23 @@ export function ChemistryMobileRedirectPage() {
       sessionModules.bodyPresentation ? "Body and physique presentation" : null,
     ].filter((value): value is string => typeof value === "string");
   }, [sessionModules]);
+  const chemistryHasSelectedModules = useMemo(
+    () => (sessionModules ? Object.values(sessionModules).some(Boolean) : false),
+    [sessionModules],
+  );
 
   const isChemistryV2Session = sessionVersion === "v2";
+
+  const applySession = (session: ChemistryScanSessionStatusResponse) => {
+    setExpiresAt(session.expiresAt);
+    setUploadedCount(session.uploadedCount);
+    setSessionVersion(session.version);
+    setSessionModules(session.version === "v2" ? session.modules ?? DEFAULT_CHEMISTRY_MODULES : null);
+    setAvailablePhotos(session.availablePhotos);
+    setSelectedPhotoIds(session.selectedPhotoIds);
+    setBodyConsentAt(session.bodyConsentAt);
+    setBodyConsentConfirmed(Boolean(session.bodyConsentAt));
+  };
 
   useEffect(() => {
     let active = true;
@@ -158,11 +216,7 @@ export function ChemistryMobileRedirectPage() {
     void getChemistryScanSessionStatus(token, { apiBaseUrl })
       .then((session) => {
         if (!active) return;
-        setExpiresAt(session.expiresAt);
-        setUploadedCount(session.uploadedCount);
-        setSelectedPhotoCount(session.selectedPhotoCount);
-        setSessionVersion(session.version);
-        setSessionModules(session.modules);
+        applySession(session);
         if (session.status === "active") {
           setSessionState("ready");
           return;
@@ -229,6 +283,88 @@ export function ChemistryMobileRedirectPage() {
     setUploading(false);
   };
 
+  const handleChemistryPhotoToggle = (photoId: string) => {
+    setSelectedPhotoIds((current) =>
+      current.includes(photoId) ? current.filter((value) => value !== photoId) : [...current, photoId],
+    );
+  };
+
+  const handleChemistryModuleToggle = (key: keyof ChemistrySessionModules, checked: boolean) => {
+    if (!sessionModules) {
+      return;
+    }
+    if (key === "bodyPresentation") {
+      if (checked) {
+        if (bodyConsentConfirmed || bodyConsentAt) {
+          setSessionModules((current) => (current ? { ...current, bodyPresentation: true } : current));
+          return;
+        }
+        setShowBodyConsentModal(true);
+        return;
+      }
+      setSessionModules((current) => (current ? { ...current, bodyPresentation: false } : current));
+      return;
+    }
+
+    setSessionModules((current) => (current ? { ...current, [key]: checked } : current));
+  };
+
+  const confirmBodyPresentationConsent = () => {
+    setBodyConsentConfirmed(true);
+    setShowBodyConsentModal(false);
+    setSessionModules((current) => (current ? { ...current, bodyPresentation: true } : current));
+  };
+
+  const persistChemistrySelection = async (showSuccessNotice: boolean, manageBusy = true) => {
+    if (!token.length || sessionState !== "ready" || !isChemistryV2Session || !sessionModules) {
+      return null;
+    }
+    if (!selectedPhotoIdsForCurrentPhotos.length) {
+      setError("Choose at least one profile photo for Chemistry.");
+      return null;
+    }
+    if (!chemistryHasSelectedModules) {
+      setError("Choose at least one Chemistry module.");
+      return null;
+    }
+
+    const bodyPresentationConfirmed = sessionModules.bodyPresentation && (bodyConsentConfirmed || Boolean(bodyConsentAt));
+    if (sessionModules.bodyPresentation && !bodyPresentationConfirmed) {
+      setError("Body presentation requires separate consent.");
+      return null;
+    }
+
+    if (manageBusy) {
+      setSavingSelection(true);
+    }
+    setNotice(null);
+    setError(null);
+    try {
+      const session = await updateChemistryScanSessionSelection(
+        {
+          token,
+          selectedPhotoIds: selectedPhotoIdsForCurrentPhotos,
+          modules: sessionModules,
+          bodyPresentationConfirmed,
+        },
+        { apiBaseUrl },
+      );
+      applySession(session);
+      if (showSuccessNotice) {
+        setNotice("Chemistry selection updated.");
+      }
+      return session;
+    } catch (err) {
+      const envelope = await readErrorEnvelope(err);
+      setError(envelope?.message ?? "Couldn't update Chemistry selection right now.");
+      return null;
+    } finally {
+      if (manageBusy) {
+        setSavingSelection(false);
+      }
+    }
+  };
+
   const handleComplete = async () => {
     if (!token.length || sessionState !== "ready") {
       return;
@@ -241,11 +377,21 @@ export function ChemistryMobileRedirectPage() {
     setNotice(null);
     setError(null);
     try {
+      let scannedAssets = uploadedCount;
+      let uploadedAssets = uploadedCount;
+      if (isChemistryV2Session) {
+        const updatedSession = await persistChemistrySelection(false, false);
+        if (!updatedSession) {
+          return;
+        }
+        scannedAssets = updatedSession.selectedPhotoIds.length;
+        uploadedAssets = 0;
+      }
       await completeChemistryScanSession(
         {
           token,
-          scannedAssets: isChemistryV2Session ? selectedPhotoCount : uploadedCount,
-          uploadedAssets: isChemistryV2Session ? 0 : uploadedCount,
+          scannedAssets,
+          uploadedAssets,
         },
         { apiBaseUrl },
       );
@@ -258,6 +404,8 @@ export function ChemistryMobileRedirectPage() {
       setCompleting(false);
     }
   };
+
+  const busy = uploading || savingSelection || completing;
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-10">
@@ -298,38 +446,113 @@ export function ChemistryMobileRedirectPage() {
             {isChemistryV2Session ? (
               <>
                 <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-sm font-semibold text-slate-900">Selected profile photos</p>
-                  <p className="mt-1 text-sm text-slate-700">
-                    {selectedPhotoCount} profile photo{selectedPhotoCount === 1 ? "" : "s"} selected for Chemistry.
-                  </p>
-                  <p className="mt-2 text-xs text-slate-500">
-                    Chemistry v2 only uses the profile photos you opted into on dashboard. Verification and selfie-review photos are never included.
-                  </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Choose Chemistry modules</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Chemistry stays additive and only soft-reranks curated drops when confidence is high enough.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                      {chemistryHasSelectedModules ? "Modules selected" : "Choose modules"}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid gap-3">
+                    {CHEMISTRY_MODULE_OPTIONS.map((option) => {
+                      const checked = sessionModules?.[option.key] ?? false;
+                      return (
+                        <label
+                          key={option.key}
+                          className={`rounded-2xl border p-3 transition ${
+                            checked
+                              ? "border-[var(--verami-color-primary)] bg-[rgba(79,70,229,0.06)]"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(event) => handleChemistryModuleToggle(option.key, event.target.checked)}
+                              className="mt-1 h-4 w-4 rounded border-slate-300 text-[var(--verami-color-primary)] focus:ring-[var(--verami-color-primary)]"
+                            />
+                            <div>
+                              <p className="text-sm font-semibold text-slate-900">{option.title}</p>
+                              <p className="mt-1 text-xs text-slate-500">{option.helper}</p>
+                            </div>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-sm font-semibold text-slate-900">Selected modules</p>
-                  {selectedModuleLabels.length ? (
-                    <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                      {selectedModuleLabels.map((label) => (
-                        <li key={label}>- {label}</li>
-                      ))}
-                    </ul>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Select profile photos for Chemistry</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Only the profile photos checked here can be used for Chemistry. Verification and selfie-review photos are never included.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
+                      {selectedPhotoCount}/{availablePhotos.length} selected
+                    </span>
+                  </div>
+                  {availablePhotos.length ? (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {availablePhotos.map((photo, index) => {
+                        const selected = selectedPhotoIdSet.has(photo.id);
+                        return (
+                          <label
+                            key={photo.id}
+                            className={`rounded-2xl border p-2 transition ${
+                              selected
+                                ? "border-[var(--verami-color-primary)] bg-[rgba(79,70,229,0.06)]"
+                                : "border-slate-200 bg-white"
+                            }`}
+                          >
+                            <div className="aspect-[4/5] overflow-hidden rounded-xl bg-slate-100">
+                              <img src={photo.url} alt={`Chemistry option ${index + 1}`} className="h-full w-full object-cover" />
+                            </div>
+                            <div className="mt-2 flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={selected}
+                                onChange={() => handleChemistryPhotoToggle(photo.id)}
+                                className="h-4 w-4 rounded border-slate-300 text-[var(--verami-color-primary)] focus:ring-[var(--verami-color-primary)]"
+                              />
+                              <span className="text-xs font-semibold text-slate-700">
+                                {selected ? "Selected for Chemistry" : "Exclude from Chemistry"}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
                   ) : (
-                    <p className="mt-1 text-sm text-slate-600">No Chemistry modules were attached to this session.</p>
+                    <p className="mt-3 text-sm text-slate-500">No current profile photos are available for Chemistry in this session.</p>
                   )}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
+                    onClick={() => void persistChemistrySelection(true)}
+                    disabled={busy || !availablePhotos.length}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {savingSelection ? "Saving..." : "Save Chemistry selection"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void handleComplete()}
-                    disabled={completing || selectedPhotoCount <= 0}
+                    disabled={busy || !availablePhotos.length || selectedPhotoCount <= 0 || !chemistryHasSelectedModules}
                     className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {completing ? "Submitting..." : "Use selected profile photos"}
                   </button>
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
-                  Need different photos or modules? Go back to dashboard profile and update your Chemistry selection there.
+                  Selected modules: {selectedModuleLabels.length ? selectedModuleLabels.join(", ") : "None selected"}.
                 </p>
               </>
             ) : (
@@ -350,7 +573,7 @@ export function ChemistryMobileRedirectPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading || completing}
+                    disabled={busy}
                     className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {uploading ? "Uploading..." : "Choose photos"}
@@ -358,7 +581,7 @@ export function ChemistryMobileRedirectPage() {
                   <button
                     type="button"
                     onClick={() => void handleComplete()}
-                    disabled={uploading || completing || uploadedCount <= 0}
+                    disabled={busy || uploadedCount <= 0}
                     className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {completing ? "Submitting..." : "Complete Chemistry scan"}
@@ -382,6 +605,39 @@ export function ChemistryMobileRedirectPage() {
           Back to profile
         </Link>
       </section>
+      {showBodyConsentModal && isChemistryV2Session ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="chemistry-body-consent-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <h3 id="chemistry-body-consent-title" className="text-lg font-semibold text-slate-900">
+              Confirm body and physique presentation consent
+            </h3>
+            <p className="mt-2 text-sm text-slate-700">
+              Body and physique presentation is more sensitive. If you opt in, Verami may use your selected profile photos to estimate broad presentation cues for chemistry matching. We do not infer sensitive traits, health, ethnicity, or exact measurements. This is optional and can be deleted anytime.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                onClick={() => setShowBodyConsentModal(false)}
+              >
+                Keep off
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-95"
+                onClick={confirmBodyPresentationConsent}
+              >
+                I consent
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

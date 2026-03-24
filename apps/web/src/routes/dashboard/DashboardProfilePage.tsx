@@ -480,6 +480,10 @@ export function DashboardProfilePage() {
           ? "Chemistry v2 session created. Continue on your phone."
           : "Chemistry session created. Continue on your phone.",
       );
+      if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+        window.location.assign(session.mobileWebLink);
+        return;
+      }
       await refreshChemistry();
     } catch (err) {
       const envelope = await readErrorEnvelope(err);

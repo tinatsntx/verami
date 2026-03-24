@@ -1,4 +1,4 @@
-import { HttpError, getJSON, getLegacyJSON, getPrimaryJSON, postFormData, postJSON, postLegacyJSON } from "./http";
+import { HttpError, getJSON, getLegacyJSON, getPrimaryJSON, patchJSON, postFormData, postJSON, postLegacyJSON } from "./http";
 
 export type IdentityStatusResponse = {
   phoneVerified: boolean;
@@ -38,6 +38,31 @@ export type IdentityStatusResponse = {
 
 type ChemistryApiOptions = {
   apiBaseUrl?: string | null;
+};
+
+export type ChemistrySessionModules = {
+  visualAttraction: boolean;
+  styleTrendFit: boolean;
+  premiumPolishCues: boolean;
+  bodyPresentation: boolean;
+};
+
+export type ChemistrySessionPhotoOption = {
+  id: string;
+  url: string;
+};
+
+export type ChemistryScanSessionStatusResponse = {
+  ok: true;
+  status: "active" | "completed" | "expired";
+  expiresAt: string;
+  uploadedCount: number;
+  selectedPhotoCount: number;
+  selectedPhotoIds: string[];
+  bodyConsentAt: string | null;
+  availablePhotos: ChemistrySessionPhotoOption[];
+  modules: ChemistrySessionModules | null;
+  version: "v2" | null;
 };
 
 function buildChemistrySessionPath(token: string, suffix = "", options?: ChemistryApiOptions): string {
@@ -236,34 +261,24 @@ export async function getSelfieSessionStatus(token: string): Promise<{ ok: boole
 export async function getChemistryScanSessionStatus(
   token: string,
   options?: ChemistryApiOptions,
-): Promise<{
-  ok: true;
-  status: "active" | "completed" | "expired";
-  expiresAt: string;
-  uploadedCount: number;
-  selectedPhotoCount: number;
-  modules: {
-    visualAttraction: boolean;
-    styleTrendFit: boolean;
-    premiumPolishCues: boolean;
-    bodyPresentation: boolean;
-  } | null;
-  version: "v2" | null;
-}> {
-  return getJSON<{
-    ok: true;
-    status: "active" | "completed" | "expired";
-    expiresAt: string;
-    uploadedCount: number;
-    selectedPhotoCount: number;
-    modules: {
-      visualAttraction: boolean;
-      styleTrendFit: boolean;
-      premiumPolishCues: boolean;
-      bodyPresentation: boolean;
-    } | null;
-    version: "v2" | null;
-  }>(buildChemistrySessionPath(token, "", options), { cache: "no-store" });
+): Promise<ChemistryScanSessionStatusResponse> {
+  return getJSON<ChemistryScanSessionStatusResponse>(buildChemistrySessionPath(token, "", options), { cache: "no-store" });
+}
+
+export async function updateChemistryScanSessionSelection(
+  payload: {
+    token: string;
+    selectedPhotoIds: string[];
+    modules: ChemistrySessionModules;
+    bodyPresentationConfirmed?: boolean;
+  },
+  options?: ChemistryApiOptions,
+): Promise<ChemistryScanSessionStatusResponse> {
+  return patchJSON<ChemistryScanSessionStatusResponse>(buildChemistrySessionPath(payload.token, "", options), {
+    selectedPhotoIds: payload.selectedPhotoIds,
+    modules: payload.modules,
+    bodyPresentationConfirmed: payload.bodyPresentationConfirmed,
+  });
 }
 
 export async function uploadChemistryScanPhoto(
