@@ -1,3 +1,7 @@
+import type { S3ClientConfig } from "@aws-sdk/client-s3";
+
+export type S3Credentials = { accessKeyId: string; secretAccessKey: string };
+
 export function resolveS3BucketFromUrl(raw?: string | null): string | null {
   if (!raw) return null;
   try {
@@ -58,4 +62,36 @@ export function resolveS3EndpointFromUrl(raw?: string | null, bucketOverride?: s
   } catch {
     return null;
   }
+}
+
+type ResolveS3ClientOptionsInput = {
+  bucketUrl?: string | null;
+  bucket?: string | null;
+  region?: string | null;
+  endpoint?: string | null;
+  credentials?: S3Credentials | null;
+  awsRegion?: string | null;
+  awsDefaultRegion?: string | null;
+};
+
+export function resolveS3ClientOptions({
+  bucketUrl,
+  bucket,
+  region,
+  endpoint,
+  credentials,
+  awsRegion,
+  awsDefaultRegion,
+}: ResolveS3ClientOptionsInput): Pick<S3ClientConfig, "credentials" | "endpoint" | "followRegionRedirects" | "region"> {
+  const resolvedBucket = bucket ?? resolveS3BucketFromUrl(bucketUrl) ?? null;
+  const resolvedEndpoint = endpoint ?? resolveS3EndpointFromUrl(bucketUrl, resolvedBucket) ?? undefined;
+  const resolvedRegion =
+    resolveS3RegionFromUrl(bucketUrl) ?? region ?? awsRegion ?? awsDefaultRegion ?? "us-east-1";
+
+  return {
+    region: resolvedRegion,
+    credentials: credentials ?? undefined,
+    endpoint: resolvedEndpoint,
+    followRegionRedirects: true,
+  };
 }

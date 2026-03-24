@@ -5,35 +5,18 @@ import path from "path";
 import { randomUUID } from "crypto";
 
 import { getOptionalEnv } from "../shared/env.js";
+import {
+  resolveS3BucketFromUrl,
+  resolveS3ClientOptions,
+  resolveS3RegionFromUrl,
+  type S3Credentials,
+} from "./s3Endpoint";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads", "selfies");
 const configuredStorageProvider =
   (getOptionalEnv("SELFIE_STORAGE_PROVIDER") ?? "local").toLowerCase() === "s3" ? "s3" : "local";
 
 let s3Client: S3Client | null = null;
-
-type S3Credentials = { accessKeyId: string; secretAccessKey: string };
-
-const resolveS3BucketFromUrl = (raw?: string | null): string | null => {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw);
-    const host = url.hostname.toLowerCase();
-    const hostParts = host.split(".");
-    if (hostParts.length >= 3 && hostParts[1] === "s3") {
-      return hostParts[0] || null;
-    }
-    if (hostParts[0] === "s3") {
-      const pathParts = url.pathname.split("/").filter(Boolean);
-      if (pathParts.length > 0) {
-        return pathParts[0];
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-};
 
 const resolveS3Bucket = (): string | null => {
   return (
@@ -57,6 +40,7 @@ const resolveStorageProvider = (): "s3" | "local" => {
 
 const resolveS3Region = (): string => {
   return (
+    resolveS3RegionFromUrl(getOptionalEnv("SELFIE_BUCKET_URL")) ??
     getOptionalEnv("SELFIE_S3_REGION") ??
     getOptionalEnv("SELFIE_BUCKET_REGION") ??
     process.env.AWS_REGION ??
@@ -78,12 +62,18 @@ const resolveS3Credentials = (): S3Credentials | null => {
 
 function getS3Client(): S3Client {
   if (!s3Client) {
-    const region = resolveS3Region();
-    const credentials = resolveS3Credentials();
-    s3Client = new S3Client({
-      region,
-      credentials: credentials ?? undefined,
-    });
+    const bucketUrl = getOptionalEnv("SELFIE_BUCKET_URL");
+    s3Client = new S3Client(
+      resolveS3ClientOptions({
+        bucketUrl,
+        bucket: resolveS3Bucket(),
+        region: getOptionalEnv("SELFIE_S3_REGION") ?? getOptionalEnv("SELFIE_BUCKET_REGION"),
+        endpoint: getOptionalEnv("SELFIE_S3_ENDPOINT") ?? getOptionalEnv("SELFIE_BUCKET_ENDPOINT"),
+        credentials: resolveS3Credentials(),
+        awsRegion: process.env.AWS_REGION,
+        awsDefaultRegion: process.env.AWS_DEFAULT_REGION,
+      }),
+    );
   }
   return s3Client;
 }
