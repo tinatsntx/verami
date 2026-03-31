@@ -1,18 +1,23 @@
 # Verami CTO Weekly Memo
 
-Generated: Mon Mar 23 2026 07:15:34 GMT-0500 (Central Daylight Time)
+Generated: Mon Mar 30 2026 07:50:13 GMT-0500 (Central Daylight Time)
 
 ## Snapshot
-- Total tasks: 103
-- Implemented: 90
-- In Progress: 10
-- Planned: 3
-- Generated at: 2026-03-23T12:15:34.726Z
+- Total tasks: 181
+- Implemented: 156
+- In Progress: 14
+- Planned: 11
+- Generated at: 2026-03-30T12:50:13.224Z
 
 ## Top backlog (highest priority)
 - [Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm (medium)
 - [Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm (medium)
 - [Tired of matching with fakes](https://reddit.com/r/Bumble/comments/1s0ady2/tired_of_matching_with_f (medium)
+- [Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to d (medium)
+- [A self fulfilling prophecy, folks! 😄😭. He unmatched me. "Is Selena Gomez a self fulfilling prophe (medium)
+- [Algorithmic Gaslighting: A Formal Legal Template to Fight AI Safety Pivots That Cause Psychological (medium)
+- [Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to d (medium)
+- [A self fulfilling prophecy, folks! 😄😭. He unmatched me. "Is Selena Gomez a self fulfilling prophe (medium)
 
 ## In progress focus
 - Ingest ChatGPT threads, Notion notes, Codex prompts, GitHub issues, markdown notes (medium)
@@ -26,13 +31,13 @@ Generated: Mon Mar 23 2026 07:15:34 GMT-0500 (Central Daylight Time)
 - [Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm (medium)
 - [Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm (medium)
 - [Tired of matching with fakes](https://reddit.com/r/Bumble/comments/1s0ady2/tired_of_matching_with_f (medium)
-- Ingest ChatGPT threads, Notion notes, Codex prompts, GitHub issues, markdown notes (medium)
-- Task extraction (medium)
+- [Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to d (medium)
+- [A self fulfilling prophecy, folks! 😄😭. He unmatched me. "Is Selena Gomez a self fulfilling prophe (medium)
 
 ## Risks
-- Open loops with no issue link: 13
+- Open loops with no issue link: 25
 - Security-category tasks pending: 0
-- Stale planned tasks (>7 days old): 0
+- Stale planned tasks (>7 days old): 13
 
 ## This week recommendations
 1. Close 2 highest-priority planned tasks before adding new feature scope.

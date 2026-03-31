@@ -17,7 +17,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 154,
-      "audited_at": "2026-03-23T12:14:15.400Z"
+      "audited_at": "2026-03-31T12:38:52.836Z"
     }
   },
   {
@@ -38,7 +38,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 55,
-      "audited_at": "2026-03-23T12:14:15.414Z"
+      "audited_at": "2026-03-31T12:38:52.850Z"
     }
   },
   {
@@ -58,8 +58,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 241,
-      "audited_at": "2026-03-23T12:14:15.427Z"
+      "keyword_hit_files": 242,
+      "audited_at": "2026-03-31T12:38:52.865Z"
     }
   },
   {
@@ -79,8 +79,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 81,
-      "audited_at": "2026-03-23T12:14:15.438Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-03-31T12:38:52.877Z"
     }
   },
   {
@@ -100,8 +100,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 235,
-      "audited_at": "2026-03-23T12:14:15.451Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-03-31T12:38:52.889Z"
     }
   },
   {
@@ -122,7 +122,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 36,
-      "audited_at": "2026-03-23T12:14:15.458Z"
+      "audited_at": "2026-03-31T12:38:52.897Z"
     }
   },
   {
@@ -143,7 +143,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 11,
-      "audited_at": "2026-03-23T12:14:15.496Z"
+      "audited_at": "2026-03-31T12:38:52.935Z"
     }
   },
   {
@@ -163,8 +163,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 590,
-      "audited_at": "2026-03-23T12:14:15.516Z"
+      "keyword_hit_files": 593,
+      "audited_at": "2026-03-31T12:38:52.956Z"
     }
   },
   {
@@ -185,7 +185,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 6,
-      "audited_at": "2026-03-23T12:14:15.521Z"
+      "audited_at": "2026-03-31T12:38:52.960Z"
     }
   },
   {
@@ -205,8 +205,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 177,
-      "audited_at": "2026-03-23T12:14:15.537Z"
+      "keyword_hit_files": 179,
+      "audited_at": "2026-03-31T12:38:52.976Z"
     }
   },
   {
@@ -227,7 +227,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 68,
-      "audited_at": "2026-03-23T12:14:15.554Z"
+      "audited_at": "2026-03-31T12:38:52.993Z"
     }
   },
   {
@@ -248,7 +248,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 138,
-      "audited_at": "2026-03-23T12:14:15.562Z"
+      "audited_at": "2026-03-31T12:38:53.001Z"
     }
   },
   {
@@ -269,7 +269,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:15.588Z"
+      "audited_at": "2026-03-31T12:38:53.029Z"
     }
   },
   {
@@ -290,7 +290,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 98,
-      "audited_at": "2026-03-23T12:14:15.594Z"
+      "audited_at": "2026-03-31T12:38:53.036Z"
     }
   },
   {
@@ -311,7 +311,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 82,
-      "audited_at": "2026-03-23T12:14:15.616Z"
+      "audited_at": "2026-03-31T12:38:53.059Z"
     }
   },
   {
@@ -331,8 +331,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 72,
-      "audited_at": "2026-03-23T12:14:15.627Z"
+      "keyword_hit_files": 74,
+      "audited_at": "2026-03-31T12:38:53.071Z"
     }
   },
   {
@@ -352,8 +352,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 86,
-      "audited_at": "2026-03-23T12:14:15.652Z"
+      "keyword_hit_files": 87,
+      "audited_at": "2026-03-31T12:38:53.096Z"
     }
   },
   {
@@ -373,8 +373,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 121,
-      "audited_at": "2026-03-23T12:14:15.655Z"
+      "keyword_hit_files": 125,
+      "audited_at": "2026-03-31T12:38:53.098Z"
     }
   },
   {
@@ -395,7 +395,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 199,
-      "audited_at": "2026-03-23T12:14:15.675Z"
+      "audited_at": "2026-03-31T12:38:53.120Z"
     }
   },
   {
@@ -416,7 +416,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 22,
-      "audited_at": "2026-03-23T12:14:15.699Z"
+      "audited_at": "2026-03-31T12:38:53.145Z"
     }
   },
   {
@@ -437,7 +437,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 21,
-      "audited_at": "2026-03-23T12:14:15.723Z"
+      "audited_at": "2026-03-31T12:38:53.171Z"
     }
   },
   {
@@ -458,7 +458,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 37,
-      "audited_at": "2026-03-23T12:14:15.750Z"
+      "audited_at": "2026-03-31T12:38:53.199Z"
     }
   },
   {
@@ -479,7 +479,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-03-23T12:14:15.789Z"
+      "audited_at": "2026-03-31T12:38:53.234Z"
     }
   },
   {
@@ -500,7 +500,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 24,
-      "audited_at": "2026-03-23T12:14:15.825Z"
+      "audited_at": "2026-03-31T12:38:53.267Z"
     }
   },
   {
@@ -521,7 +521,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:15.837Z"
+      "audited_at": "2026-03-31T12:38:53.279Z"
     }
   },
   {
@@ -541,8 +541,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:15.851Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:53.293Z"
     }
   },
   {
@@ -563,7 +563,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:15.860Z"
+      "audited_at": "2026-03-31T12:38:53.302Z"
     }
   },
   {
@@ -584,7 +584,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 28,
-      "audited_at": "2026-03-23T12:14:15.891Z"
+      "audited_at": "2026-03-31T12:38:53.334Z"
     }
   },
   {
@@ -605,7 +605,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 26,
-      "audited_at": "2026-03-23T12:14:15.922Z"
+      "audited_at": "2026-03-31T12:38:53.366Z"
     }
   },
   {
@@ -626,7 +626,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-03-23T12:14:15.951Z"
+      "audited_at": "2026-03-31T12:38:53.396Z"
     }
   },
   {
@@ -646,8 +646,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 163,
-      "audited_at": "2026-03-23T12:14:15.968Z"
+      "keyword_hit_files": 165,
+      "audited_at": "2026-03-31T12:38:53.414Z"
     }
   },
   {
@@ -667,8 +667,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 340,
-      "audited_at": "2026-03-23T12:14:15.988Z"
+      "keyword_hit_files": 341,
+      "audited_at": "2026-03-31T12:38:53.434Z"
     }
   },
   {
@@ -689,7 +689,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 16,
-      "audited_at": "2026-03-23T12:14:16.023Z"
+      "audited_at": "2026-03-31T12:38:53.472Z"
     }
   },
   {
@@ -710,7 +710,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 37,
-      "audited_at": "2026-03-23T12:14:16.050Z"
+      "audited_at": "2026-03-31T12:38:53.500Z"
     }
   },
   {
@@ -731,7 +731,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-03-23T12:14:16.084Z"
+      "audited_at": "2026-03-31T12:38:53.541Z"
     }
   },
   {
@@ -752,7 +752,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 24,
-      "audited_at": "2026-03-23T12:14:16.116Z"
+      "audited_at": "2026-03-31T12:38:53.584Z"
     }
   },
   {
@@ -773,7 +773,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:16.127Z"
+      "audited_at": "2026-03-31T12:38:53.606Z"
     }
   },
   {
@@ -793,8 +793,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:16.141Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:53.630Z"
     }
   },
   {
@@ -815,7 +815,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:16.150Z"
+      "audited_at": "2026-03-31T12:38:53.641Z"
     }
   },
   {
@@ -836,7 +836,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 28,
-      "audited_at": "2026-03-23T12:14:16.181Z"
+      "audited_at": "2026-03-31T12:38:53.676Z"
     }
   },
   {
@@ -857,7 +857,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-03-23T12:14:16.209Z"
+      "audited_at": "2026-03-31T12:38:53.706Z"
     }
   },
   {
@@ -877,8 +877,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 163,
-      "audited_at": "2026-03-23T12:14:16.227Z"
+      "keyword_hit_files": 165,
+      "audited_at": "2026-03-31T12:38:53.725Z"
     }
   },
   {
@@ -899,7 +899,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 16,
-      "audited_at": "2026-03-23T12:14:16.262Z"
+      "audited_at": "2026-03-31T12:38:53.761Z"
     }
   },
   {
@@ -920,7 +920,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 21,
-      "audited_at": "2026-03-23T12:14:16.291Z"
+      "audited_at": "2026-03-31T12:38:53.791Z"
     }
   },
   {
@@ -941,7 +941,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 29,
-      "audited_at": "2026-03-23T12:14:16.327Z"
+      "audited_at": "2026-03-31T12:38:53.828Z"
     }
   },
   {
@@ -962,7 +962,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 29,
-      "audited_at": "2026-03-23T12:14:16.365Z"
+      "audited_at": "2026-03-31T12:38:53.871Z"
     }
   },
   {
@@ -983,7 +983,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:16.376Z"
+      "audited_at": "2026-03-31T12:38:53.884Z"
     }
   },
   {
@@ -1003,8 +1003,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:16.389Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:53.898Z"
     }
   },
   {
@@ -1025,7 +1025,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:16.398Z"
+      "audited_at": "2026-03-31T12:38:53.907Z"
     }
   },
   {
@@ -1045,8 +1045,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 24,
-      "audited_at": "2026-03-23T12:14:16.424Z"
+      "keyword_hit_files": 25,
+      "audited_at": "2026-03-31T12:38:53.935Z"
     }
   },
   {
@@ -1067,7 +1067,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 35,
-      "audited_at": "2026-03-23T12:14:16.461Z"
+      "audited_at": "2026-03-31T12:38:53.975Z"
     }
   },
   {
@@ -1088,7 +1088,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 125,
-      "audited_at": "2026-03-23T12:14:16.491Z"
+      "audited_at": "2026-03-31T12:38:54.009Z"
     }
   },
   {
@@ -1108,8 +1108,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 19,
-      "audited_at": "2026-03-23T12:14:16.520Z"
+      "keyword_hit_files": 20,
+      "audited_at": "2026-03-31T12:38:54.041Z"
     }
   },
   {
@@ -1129,8 +1129,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 79,
-      "audited_at": "2026-03-23T12:14:16.551Z"
+      "keyword_hit_files": 80,
+      "audited_at": "2026-03-31T12:38:54.075Z"
     }
   },
   {
@@ -1151,7 +1151,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 20,
-      "audited_at": "2026-03-23T12:14:16.576Z"
+      "audited_at": "2026-03-31T12:38:54.101Z"
     }
   },
   {
@@ -1172,7 +1172,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 29,
-      "audited_at": "2026-03-23T12:14:16.609Z"
+      "audited_at": "2026-03-31T12:38:54.140Z"
     }
   },
   {
@@ -1193,7 +1193,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:16.621Z"
+      "audited_at": "2026-03-31T12:38:54.152Z"
     }
   },
   {
@@ -1213,8 +1213,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:16.634Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:54.168Z"
     }
   },
   {
@@ -1235,7 +1235,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:16.644Z"
+      "audited_at": "2026-03-31T12:38:54.178Z"
     }
   },
   {
@@ -1256,7 +1256,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 23,
-      "audited_at": "2026-03-23T12:14:16.670Z"
+      "audited_at": "2026-03-31T12:38:54.207Z"
     }
   },
   {
@@ -1276,8 +1276,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 52,
-      "audited_at": "2026-03-23T12:14:16.697Z"
+      "keyword_hit_files": 53,
+      "audited_at": "2026-03-31T12:38:54.236Z"
     }
   },
   {
@@ -1298,7 +1298,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 139,
-      "audited_at": "2026-03-23T12:14:16.720Z"
+      "audited_at": "2026-03-31T12:38:54.261Z"
     }
   },
   {
@@ -1319,7 +1319,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 7,
-      "audited_at": "2026-03-23T12:14:16.746Z"
+      "audited_at": "2026-03-31T12:38:54.289Z"
     }
   },
   {
@@ -1340,7 +1340,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 27,
-      "audited_at": "2026-03-23T12:14:16.769Z"
+      "audited_at": "2026-03-31T12:38:54.316Z"
     }
   },
   {
@@ -1361,7 +1361,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 43,
-      "audited_at": "2026-03-23T12:14:16.796Z"
+      "audited_at": "2026-03-31T12:38:54.346Z"
     }
   },
   {
@@ -1381,8 +1381,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-03-23T12:14:16.830Z"
+      "keyword_hit_files": 46,
+      "audited_at": "2026-03-31T12:38:54.383Z"
     }
   },
   {
@@ -1403,7 +1403,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 13,
-      "audited_at": "2026-03-23T12:14:16.856Z"
+      "audited_at": "2026-03-31T12:38:54.412Z"
     }
   },
   {
@@ -1424,7 +1424,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 17,
-      "audited_at": "2026-03-23T12:14:16.886Z"
+      "audited_at": "2026-03-31T12:38:54.445Z"
     }
   },
   {
@@ -1445,7 +1445,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 34,
-      "audited_at": "2026-03-23T12:14:16.911Z"
+      "audited_at": "2026-03-31T12:38:54.472Z"
     }
   },
   {
@@ -1466,7 +1466,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 15,
-      "audited_at": "2026-03-23T12:14:16.934Z"
+      "audited_at": "2026-03-31T12:38:54.498Z"
     }
   },
   {
@@ -1487,7 +1487,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 6,
-      "audited_at": "2026-03-23T12:14:16.964Z"
+      "audited_at": "2026-03-31T12:38:54.530Z"
     }
   },
   {
@@ -1508,7 +1508,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-03-23T12:14:16.994Z"
+      "audited_at": "2026-03-31T12:38:54.564Z"
     }
   },
   {
@@ -1529,7 +1529,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 25,
-      "audited_at": "2026-03-23T12:14:17.027Z"
+      "audited_at": "2026-03-31T12:38:54.600Z"
     }
   },
   {
@@ -1550,7 +1550,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:17.038Z"
+      "audited_at": "2026-03-31T12:38:54.612Z"
     }
   },
   {
@@ -1570,8 +1570,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:17.051Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:54.626Z"
     }
   },
   {
@@ -1592,7 +1592,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:17.060Z"
+      "audited_at": "2026-03-31T12:38:54.636Z"
     }
   },
   {
@@ -1613,7 +1613,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 68,
-      "audited_at": "2026-03-23T12:14:17.087Z"
+      "audited_at": "2026-03-31T12:38:54.665Z"
     }
   },
   {
@@ -1634,7 +1634,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 46,
-      "audited_at": "2026-03-23T12:14:17.122Z"
+      "audited_at": "2026-03-31T12:38:54.704Z"
     }
   },
   {
@@ -1655,7 +1655,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 19,
-      "audited_at": "2026-03-23T12:14:17.144Z"
+      "audited_at": "2026-03-31T12:38:54.727Z"
     }
   },
   {
@@ -1676,7 +1676,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 33,
-      "audited_at": "2026-03-23T12:14:17.178Z"
+      "audited_at": "2026-03-31T12:38:54.764Z"
     }
   },
   {
@@ -1697,7 +1697,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 140,
-      "audited_at": "2026-03-23T12:14:17.203Z"
+      "audited_at": "2026-03-31T12:38:54.791Z"
     }
   },
   {
@@ -1718,7 +1718,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 45,
-      "audited_at": "2026-03-23T12:14:17.236Z"
+      "audited_at": "2026-03-31T12:38:54.826Z"
     }
   },
   {
@@ -1739,7 +1739,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-03-23T12:14:17.266Z"
+      "audited_at": "2026-03-31T12:38:54.858Z"
     }
   },
   {
@@ -1760,7 +1760,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 10,
-      "audited_at": "2026-03-23T12:14:17.299Z"
+      "audited_at": "2026-03-31T12:38:54.893Z"
     }
   },
   {
@@ -1781,7 +1781,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-03-23T12:14:17.331Z"
+      "audited_at": "2026-03-31T12:38:54.926Z"
     }
   },
   {
@@ -1802,7 +1802,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 13,
-      "audited_at": "2026-03-23T12:14:17.356Z"
+      "audited_at": "2026-03-31T12:38:54.956Z"
     }
   },
   {
@@ -1823,7 +1823,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 13,
-      "audited_at": "2026-03-23T12:14:17.384Z"
+      "audited_at": "2026-03-31T12:38:54.984Z"
     }
   },
   {
@@ -1844,7 +1844,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 39,
-      "audited_at": "2026-03-23T12:14:17.409Z"
+      "audited_at": "2026-03-31T12:38:55.010Z"
     }
   },
   {
@@ -1865,7 +1865,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 17,
-      "audited_at": "2026-03-23T12:14:17.441Z"
+      "audited_at": "2026-03-31T12:38:55.043Z"
     }
   },
   {
@@ -1886,7 +1886,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 34,
-      "audited_at": "2026-03-23T12:14:17.467Z"
+      "audited_at": "2026-03-31T12:38:55.071Z"
     }
   },
   {
@@ -1906,8 +1906,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 69,
-      "audited_at": "2026-03-23T12:14:17.485Z"
+      "keyword_hit_files": 70,
+      "audited_at": "2026-03-31T12:38:55.091Z"
     }
   },
   {
@@ -1928,7 +1928,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 15,
-      "audited_at": "2026-03-23T12:14:17.511Z"
+      "audited_at": "2026-03-31T12:38:55.118Z"
     }
   },
   {
@@ -1949,7 +1949,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 6,
-      "audited_at": "2026-03-23T12:14:17.542Z"
+      "audited_at": "2026-03-31T12:38:55.150Z"
     }
   },
   {
@@ -1970,7 +1970,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 146,
-      "audited_at": "2026-03-23T12:14:17.553Z"
+      "audited_at": "2026-03-31T12:38:55.162Z"
     }
   },
   {
@@ -1990,8 +1990,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 194,
-      "audited_at": "2026-03-23T12:14:17.567Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:55.178Z"
     }
   },
   {
@@ -2012,7 +2012,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 129,
-      "audited_at": "2026-03-23T12:14:17.576Z"
+      "audited_at": "2026-03-31T12:38:55.189Z"
     }
   },
   {
@@ -2033,7 +2033,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 68,
-      "audited_at": "2026-03-23T12:14:17.602Z"
+      "audited_at": "2026-03-31T12:38:55.217Z"
     }
   },
   {
@@ -2054,7 +2054,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 46,
-      "audited_at": "2026-03-23T12:14:17.639Z"
+      "audited_at": "2026-03-31T12:38:55.255Z"
     }
   },
   {
@@ -2075,7 +2075,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 69,
-      "audited_at": "2026-03-23T12:14:17.679Z"
+      "audited_at": "2026-03-31T12:38:55.297Z"
     }
   },
   {
@@ -2096,7 +2096,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 26,
-      "audited_at": "2026-03-23T12:14:17.711Z"
+      "audited_at": "2026-03-31T12:38:55.369Z"
     }
   },
   {
@@ -2117,7 +2117,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 33,
-      "audited_at": "2026-03-23T12:14:17.746Z"
+      "audited_at": "2026-03-31T12:38:55.574Z"
     }
   },
   {
@@ -2138,7 +2138,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 45,
-      "audited_at": "2026-03-23T12:14:17.781Z"
+      "audited_at": "2026-03-31T12:38:55.697Z"
     }
   },
   {
@@ -2159,7 +2159,1960 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 113,
-      "audited_at": "2026-03-23T12:14:17.818Z"
+      "audited_at": "2026-03-31T12:38:55.791Z"
+    }
+  },
+  {
+    "id": "fe94f8d6209bd5262295",
+    "feature": "[Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to d",
+    "description": "[Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to do a test launch. Felt ballsy so I risked $100 per trade. In just 9 minutes of testing it won 24 straight trades. I made over $2200. Had to turn it off quick just so I could process lmao](https://reddit.com/r/vibecoding/comments/1s1v7px/started_building_an_ai_trader_from_scratch_2_days/) — r/vibecoding (score 112, comments 223)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:55.888Z"
+    }
+  },
+  {
+    "id": "722f2c4d01c9c2a45479",
+    "feature": "[controversial take: the default supabase auth email is costing you users](https://reddit.com/r/vibe",
+    "description": "[controversial take: the default supabase auth email is costing you users](https://reddit.com/r/vibecoding/comments/1s2b6y0/controversial_take_the_default_supabase_auth/) — r/vibecoding (score 2, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 165,
+      "audited_at": "2026-03-31T12:38:55.984Z"
+    }
+  },
+  {
+    "id": "a53c336115baffdf5972",
+    "feature": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity proble",
+    "description": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity problem](https://reddit.com/r/startups/comments/1s2cxxl/i_will_not_promote_hot_take_most_startups_do_not/) — r/startups (score 2, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 21,
+      "audited_at": "2026-03-31T12:38:56.063Z"
+    }
+  },
+  {
+    "id": "aa64baff9a81547e4bc9",
+    "feature": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](htt",
+    "description": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](https://reddit.com/r/startups/comments/1s2b3nr/i_get_signups_from_creator_promos_but_no/) — r/startups (score 2, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-03-31T12:38:56.125Z"
+    }
+  },
+  {
+    "id": "00db8d7dad2d7f3d4c9f",
+    "feature": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com",
+    "description": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com/r/startups/comments/1s294xm/built_a_simple_idea_using_psychology_someone/) — r/startups (score 2, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:38:56.216Z"
+    }
+  },
+  {
+    "id": "fe5fbb45b948a5cfa7cb",
+    "feature": "[[I will not promote] Got 26 users in 30 days building free SaaS - growth stalling and I don’t know",
+    "description": "[[I will not promote] Got 26 users in 30 days building free SaaS - growth stalling and I don’t know why](https://reddit.com/r/startups/comments/1s173f4/i_will_not_promote_got_26_users_in_30_days/) — r/startups (score 8, comments 45)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 39,
+      "audited_at": "2026-03-31T12:38:56.278Z"
+    }
+  },
+  {
+    "id": "ae280914f16c5d1c1f67",
+    "feature": "[Crowdfunded $20K, shipped a top charting app, ran out of money before I could add a buy button. 5 y",
+    "description": "[Crowdfunded $20K, shipped a top charting app, ran out of money before I could add a buy button. 5 years later I have 17K users but almost no revenue](https://reddit.com/r/Entrepreneur/comments/1s0yxr9/crowdfunded_20k_shipped_a_top_charting_app_ran/) — r/entrepreneur (score 91, comments 95)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 70,
+      "audited_at": "2026-03-31T12:38:56.318Z"
+    }
+  },
+  {
+    "id": "488935d464044e6cb6f6",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:38:56.346Z"
+    }
+  },
+  {
+    "id": "2e3eba19d1e64b44647a",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:56.379Z"
+    }
+  },
+  {
+    "id": "541b57b5ddc3b06c1a4a",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "08a41cd274e89d22",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.990Z",
+    "updated_at": "2026-03-24T13:50:34.990Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:38:56.398Z"
+    }
+  },
+  {
+    "id": "09261a16a106b2642b0b",
+    "feature": "[Can you review my profile? Nooo match lol. 29m](https://reddit.com/r/Tinder/comments/1s1jpkh/can_yo",
+    "description": "[Can you review my profile? Nooo match lol. 29m](https://reddit.com/r/Tinder/comments/1s1jpkh/can_you_review_my_profile_nooo_match_lol_29m/) — r/Tinder (score 2221, comments 831)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 74,
+      "audited_at": "2026-03-31T12:38:56.498Z"
+    }
+  },
+  {
+    "id": "906ec95b16152ed13803",
+    "feature": "[Why do guys match if they’re going to be rude/ don’t find you attractive?](https://reddit.com/r/Tin",
+    "description": "[Why do guys match if they’re going to be rude/ don’t find you attractive?](https://reddit.com/r/Tinder/comments/1s27o8l/why_do_guys_match_if_theyre_going_to_be_rude_dont/) — r/Tinder (score 88, comments 59)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 47,
+      "audited_at": "2026-03-31T12:38:56.566Z"
+    }
+  },
+  {
+    "id": "c6b982819f9e90abc07b",
+    "feature": "[Enough matches and various conversations that lead to a yes then fade or drop after the date ask. I",
+    "description": "[Enough matches and various conversations that lead to a yes then fade or drop after the date ask. I’m getting no dates? What am i doing wrong?](https://reddit.com/r/Tinder/comments/1s26ljh/enough_matches_and_various_conversations_that/) — r/Tinder (score 3, comments 10)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 82,
+      "audited_at": "2026-03-31T12:38:56.635Z"
+    }
+  },
+  {
+    "id": "30c4bbd11395ad010c9f",
+    "feature": "[A self fulfilling prophecy, folks! 😄😭. He unmatched me. \"Is Selena Gomez a self fulfilling prophe",
+    "description": "[A self fulfilling prophecy, folks! 😄😭. He unmatched me. \"Is Selena Gomez a self fulfilling prophecy??\"](https://reddit.com/r/Tinder/comments/1s29urr/a_self_fulfilling_prophecy_folks_he_unmatched_me/) — r/Tinder (score 0, comments 38)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:56.690Z"
+    }
+  },
+  {
+    "id": "d0319d85903861fc9f63",
+    "feature": "[Any tips to get more matches?](https://reddit.com/r/Tinder/comments/1s1qp8y/any_tips_to_get_more_ma",
+    "description": "[Any tips to get more matches?](https://reddit.com/r/Tinder/comments/1s1qp8y/any_tips_to_get_more_matches/) — r/Tinder (score 0, comments 28)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 12,
+      "audited_at": "2026-03-31T12:38:56.763Z"
+    }
+  },
+  {
+    "id": "1063e6c54ab15aff1e78",
+    "feature": "[New to Tinder, been on about a month. Took ~2 weeks to hit 99+ likes. But now I only get around 2–3",
+    "description": "[New to Tinder, been on about a month. Took ~2 weeks to hit 99+ likes. But now I only get around 2–3 likes a day and 2–5 matches (I swipe pretty generously). I know girls get thousands but what would be considered low, medium, and high likes for a guy?](https://reddit.com/r/Tinder/comments/1s27klw/new_to_tinder_been_on_about_a_month_took_2_weeks/) — r/Tinder (score 0, comments 5)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 24,
+      "audited_at": "2026-03-31T12:38:56.846Z"
+    }
+  },
+  {
+    "id": "4ff67489fe8b31a57541",
+    "feature": "[is this ghosting, or did the conversation just reach a natural end? (Need advice!)](https://reddit.",
+    "description": "[is this ghosting, or did the conversation just reach a natural end? (Need advice!)](https://reddit.com/r/Bumble/comments/1s20g3y/is_this_ghosting_or_did_the_conversation_just/) — r/Bumble (score 1, comments 13)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 46,
+      "audited_at": "2026-03-31T12:38:56.917Z"
+    }
+  },
+  {
+    "id": "84f72230f677bacbbb74",
+    "feature": "[Help with messaging](https://reddit.com/r/Bumble/comments/1s1uf7t/help_with_messaging/) — r/Bumble",
+    "description": "[Help with messaging](https://reddit.com/r/Bumble/comments/1s1uf7t/help_with_messaging/) — r/Bumble (score 1, comments 12)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 42,
+      "audited_at": "2026-03-31T12:38:56.976Z"
+    }
+  },
+  {
+    "id": "4eeba4140a1e2502040a",
+    "feature": "[My bf 32M has a bumble match that expired 6 months after he told me 27F it was deleted because](htt",
+    "description": "[My bf 32M has a bumble match that expired 6 months after he told me 27F it was deleted because](https://reddit.com/r/Bumble/comments/1s1va08/my_bf_32m_has_a_bumble_match_that_expired_6/) — r/Bumble (score 1, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 136,
+      "audited_at": "2026-03-31T12:38:57.035Z"
+    }
+  },
+  {
+    "id": "0acf46c316f1cf28d5be",
+    "feature": "[Algorithmic Gaslighting: A Formal Legal Template to Fight AI Safety Pivots That Cause Psychological",
+    "description": "[Algorithmic Gaslighting: A Formal Legal Template to Fight AI Safety Pivots That Cause Psychological Harm](https://reddit.com/r/artificial/comments/1s28l37/algorithmic_gaslighting_a_formal_legal_template/) — r/Artificial (score 3, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "8742c973ca584263",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T13:50:34.992Z",
+    "updated_at": "2026-03-24T13:50:34.992Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 2,
+      "audited_at": "2026-03-31T12:38:57.104Z"
+    }
+  },
+  {
+    "id": "670d08ed56155a30a01a",
+    "feature": "[Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to d",
+    "description": "[Started building an AI trader from scratch 2 days ago. Spent all night tweaking it and decided to do a test launch. Felt ballsy so I risked $100 per trade. In just 9 minutes of testing it won 24 straight trades. I made over $2200. Had to turn it off quick just so I could process lmao](https://reddit.com/r/vibecoding/comments/1s1v7px/started_building_an_ai_trader_from_scratch_2_days/) — r/vibecoding (score 127, comments 252)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:57.193Z"
+    }
+  },
+  {
+    "id": "21e0c53de2591e743717",
+    "feature": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity proble",
+    "description": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity problem](https://reddit.com/r/startups/comments/1s2cxxl/i_will_not_promote_hot_take_most_startups_do_not/) — r/startups (score 8, comments 13)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 21,
+      "audited_at": "2026-03-31T12:38:57.266Z"
+    }
+  },
+  {
+    "id": "f59d417dca533346ac69",
+    "feature": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](htt",
+    "description": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](https://reddit.com/r/startups/comments/1s2b3nr/i_get_signups_from_creator_promos_but_no/) — r/startups (score 4, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-03-31T12:38:57.319Z"
+    }
+  },
+  {
+    "id": "3f2d79eedd496f0d6497",
+    "feature": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com",
+    "description": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com/r/startups/comments/1s294xm/built_a_simple_idea_using_psychology_someone/) — r/startups (score 3, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:38:57.392Z"
+    }
+  },
+  {
+    "id": "0863cc4c9eb5c53365d7",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:38:57.417Z"
+    }
+  },
+  {
+    "id": "68df59015166c0766e5f",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.895Z",
+    "updated_at": "2026-03-24T20:09:49.895Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:57.449Z"
+    }
+  },
+  {
+    "id": "b42260e6039653820c8b",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-growth-radar.md",
+    "source_thread_id": "9f9cc793b76f44e9",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.896Z",
+    "updated_at": "2026-03-24T20:09:49.896Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:38:57.469Z"
+    }
+  },
+  {
+    "id": "6f4839681f602ddd6f9e",
+    "feature": "[Why do guys match if they’re going to be rude/ don’t find you attractive?](https://reddit.com/r/Tin",
+    "description": "[Why do guys match if they’re going to be rude/ don’t find you attractive?](https://reddit.com/r/Tinder/comments/1s27o8l/why_do_guys_match_if_theyre_going_to_be_rude_dont/) — r/Tinder (score 235, comments 114)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 47,
+      "audited_at": "2026-03-31T12:38:57.524Z"
+    }
+  },
+  {
+    "id": "40317e3bf42761e95a0d",
+    "feature": "[Enough matches and various conversations that lead to a yes then fade or drop after the date ask. I",
+    "description": "[Enough matches and various conversations that lead to a yes then fade or drop after the date ask. I’m getting no dates? What am i doing wrong?](https://reddit.com/r/Tinder/comments/1s26ljh/enough_matches_and_various_conversations_that/) — r/Tinder (score 0, comments 13)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 82,
+      "audited_at": "2026-03-31T12:38:57.590Z"
+    }
+  },
+  {
+    "id": "a401810caadec6d14cea",
+    "feature": "[A self fulfilling prophecy, folks! 😄😭. He unmatched me. \"Is Selena Gomez a self fulfilling prophe",
+    "description": "[A self fulfilling prophecy, folks! 😄😭. He unmatched me. \"Is Selena Gomez a self fulfilling prophecy??\"](https://reddit.com/r/Tinder/comments/1s29urr/a_self_fulfilling_prophecy_folks_he_unmatched_me/) — r/Tinder (score 0, comments 45)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:57.650Z"
+    }
+  },
+  {
+    "id": "34004c91087c40421ce7",
+    "feature": "[New to Tinder, been on about a month. Took ~2 weeks to hit 99+ likes. But now I only get around 2–3",
+    "description": "[New to Tinder, been on about a month. Took ~2 weeks to hit 99+ likes. But now I only get around 2–3 likes a day and 2–5 matches (I swipe pretty generously). I know girls get thousands but what would be considered low, medium, and high likes for a guy?](https://reddit.com/r/Tinder/comments/1s27klw/new_to_tinder_been_on_about_a_month_took_2_weeks/) — r/Tinder (score 0, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 24,
+      "audited_at": "2026-03-31T12:38:57.742Z"
+    }
+  },
+  {
+    "id": "f051bd6481cce8463d56",
+    "feature": "[is this ghosting, or did the conversation just reach a natural end? (Need advice!)](https://reddit.",
+    "description": "[is this ghosting, or did the conversation just reach a natural end? (Need advice!)](https://reddit.com/r/Bumble/comments/1s20g3y/is_this_ghosting_or_did_the_conversation_just/) — r/Bumble (score 1, comments 27)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 46,
+      "audited_at": "2026-03-31T12:38:57.812Z"
+    }
+  },
+  {
+    "id": "5d014b8bdeeea8e20120",
+    "feature": "[Help with messaging](https://reddit.com/r/Bumble/comments/1s1uf7t/help_with_messaging/) — r/Bumble",
+    "description": "[Help with messaging](https://reddit.com/r/Bumble/comments/1s1uf7t/help_with_messaging/) — r/Bumble (score 3, comments 15)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 42,
+      "audited_at": "2026-03-31T12:38:57.869Z"
+    }
+  },
+  {
+    "id": "9094cefb5210fc57a5d0",
+    "feature": "[Matched with someone on an anonymous dating app and realized he might be my friend's bf](https://re",
+    "description": "[Matched with someone on an anonymous dating app and realized he might be my friend's bf](https://reddit.com/r/OnlineDating/comments/1s2f6g1/matched_with_someone_on_an_anonymous_dating_app/) — r/OnlineDating (score 2, comments 5)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 37,
+      "audited_at": "2026-03-31T12:38:57.928Z"
+    }
+  },
+  {
+    "id": "801da758576ec9a8b223",
+    "feature": "[Question: Building a safety product for an invisible problem. How do you position something people",
+    "description": "[Question: Building a safety product for an invisible problem. How do you position something people don't know they need until they do? (I will not promote)](https://reddit.com/r/startups/comments/1s2ma1w/question_building_a_safety_product_for_an/) — r/startups (score 1, comments 0)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 17,
+      "audited_at": "2026-03-31T12:38:58.004Z"
+    }
+  },
+  {
+    "id": "174f9900e1683557344d",
+    "feature": "[I mapped how Reddit actually talks about AI safety: 6,374 posts, 23 clusters, some surprising patte",
+    "description": "[I mapped how Reddit actually talks about AI safety: 6,374 posts, 23 clusters, some surprising patterns](https://reddit.com/r/artificial/comments/1s2g23a/i_mapped_how_reddit_actually_talks_about_ai/) — r/Artificial (score 2, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-24-idea-radar.md",
+    "source_thread_id": "00a8ce27bdfa2410",
+    "github_issue_url": null,
+    "created_at": "2026-03-24T20:09:49.899Z",
+    "updated_at": "2026-03-24T20:09:49.899Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 28,
+      "audited_at": "2026-03-31T12:38:58.114Z"
+    }
+  },
+  {
+    "id": "cbc563494964cbe967d5",
+    "feature": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity proble",
+    "description": "[(I will not promote) Hot take most startups do not have a growth problem they have a clarity problem](https://reddit.com/r/startups/comments/1s2cxxl/i_will_not_promote_hot_take_most_startups_do_not/) — r/startups (score 18, comments 31)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.351Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 21,
+      "audited_at": "2026-03-31T12:38:58.192Z"
+    }
+  },
+  {
+    "id": "9ec3537fa3c34aa47e1f",
+    "feature": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com",
+    "description": "[Built a simple idea using psychology… someone actually paid- i will not promote](https://reddit.com/r/startups/comments/1s294xm/built_a_simple_idea_using_psychology_someone/) — r/startups (score 7, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:38:58.293Z"
+    }
+  },
+  {
+    "id": "5aab3433107051aef333",
+    "feature": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](htt",
+    "description": "[I get signups from creator promos… but no retention. What am I doing wrong? I will not promote](https://reddit.com/r/startups/comments/1s2b3nr/i_get_signups_from_creator_promos_but_no/) — r/startups (score 3, comments 12)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-03-31T12:38:58.353Z"
+    }
+  },
+  {
+    "id": "38301449ed5ce5f6c03e",
+    "feature": "[my saas has 2,500 users in latin america. here's what building for an 'unsexy' market actually look",
+    "description": "[my saas has 2,500 users in latin america. here's what building for an 'unsexy' market actually looks like.](https://reddit.com/r/Entrepreneur/comments/1s2qk4e/my_saas_has_2500_users_in_latin_america_heres/) — r/entrepreneur (score 120, comments 69)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 38,
+      "audited_at": "2026-03-31T12:38:58.448Z"
+    }
+  },
+  {
+    "id": "df23717d9f152bad806f",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:38:58.476Z"
+    }
+  },
+  {
+    "id": "6f93db4f48767f415c74",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:58.516Z"
+    }
+  },
+  {
+    "id": "d5d14c41ccc520d716be",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-growth-radar.md",
+    "source_thread_id": "69a765f1a9da28ef",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.352Z",
+    "updated_at": "2026-03-25T12:27:18.352Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:38:58.539Z"
+    }
+  },
+  {
+    "id": "c5bb59ce9b937f76e193",
+    "feature": "[Did I match with someone completely insane?](https://reddit.com/r/Tinder/comments/1s30cr3/did_i_mat",
+    "description": "[Did I match with someone completely insane?](https://reddit.com/r/Tinder/comments/1s30cr3/did_i_match_with_someone_completely_insane/) — r/Tinder (score 465, comments 127)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:38:58.640Z"
+    }
+  },
+  {
+    "id": "15caf8a7a6b80adad5f7",
+    "feature": "[“If girls don’t want to start a conversation, why do they match?”](https://reddit.com/r/Bumble/comm",
+    "description": "[“If girls don’t want to start a conversation, why do they match?”](https://reddit.com/r/Bumble/comments/1s3848m/if_girls_dont_want_to_start_a_conversation_why_do/) — r/Bumble (score 8, comments 14)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 155,
+      "audited_at": "2026-03-31T12:38:58.709Z"
+    }
+  },
+  {
+    "id": "d363f0c28654bc79afce",
+    "feature": "[Strange pattern with matches near South Campus Delhi](https://reddit.com/r/Bumble/comments/1s2rdkf/",
+    "description": "[Strange pattern with matches near South Campus Delhi](https://reddit.com/r/Bumble/comments/1s2rdkf/strange_pattern_with_matches_near_south_campus/) — r/Bumble (score 0, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 11,
+      "audited_at": "2026-03-31T12:38:58.826Z"
+    }
+  },
+  {
+    "id": "cf431aac3a2fb8f8e027",
+    "feature": "[Matched with someone on an anonymous dating app and realized he might be my friend's bf](https://re",
+    "description": "[Matched with someone on an anonymous dating app and realized he might be my friend's bf](https://reddit.com/r/OnlineDating/comments/1s2f6g1/matched_with_someone_on_an_anonymous_dating_app/) — r/OnlineDating (score 1, comments 27)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 37,
+      "audited_at": "2026-03-31T12:38:58.888Z"
+    }
+  },
+  {
+    "id": "3304bb9603f95c9c9629",
+    "feature": "[Question: Building a safety product for an invisible problem. How do you position something people",
+    "description": "[Question: Building a safety product for an invisible problem. How do you position something people don't know they need until they do? (I will not promote)](https://reddit.com/r/startups/comments/1s2ma1w/question_building_a_safety_product_for_an/) — r/startups (score 2, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 17,
+      "audited_at": "2026-03-31T12:38:58.966Z"
+    }
+  },
+  {
+    "id": "1fc20b013e46aa0628c1",
+    "feature": "[I mapped how Reddit actually talks about AI safety: 6,374 posts, 23 clusters, some surprising patte",
+    "description": "[I mapped how Reddit actually talks about AI safety: 6,374 posts, 23 clusters, some surprising patterns](https://reddit.com/r/artificial/comments/1s2g23a/i_mapped_how_reddit_actually_talks_about_ai/) — r/Artificial (score 7, comments 12)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-25-idea-radar.md",
+    "source_thread_id": "580efa5a7c0c3252",
+    "github_issue_url": null,
+    "created_at": "2026-03-25T12:27:18.353Z",
+    "updated_at": "2026-03-25T12:27:18.353Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 28,
+      "audited_at": "2026-03-31T12:38:59.075Z"
+    }
+  },
+  {
+    "id": "1c45916988cf7dae4aae",
+    "feature": "[The pre launch Marketing, i will not promote](https://reddit.com/r/startups/comments/1s46ahx/the_pr",
+    "description": "[The pre launch Marketing, i will not promote](https://reddit.com/r/startups/comments/1s46ahx/the_pre_launch_marketing_i_will_not_promote/) — r/startups (score 3, comments 13)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.833Z",
+    "updated_at": "2026-03-27T13:05:46.833Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 9,
+      "audited_at": "2026-03-31T12:38:59.168Z"
+    }
+  },
+  {
+    "id": "4f5a99be27864dd21f35",
+    "feature": "[what I wish I knew before starting an AI agent subscription business - I will not promote](https://",
+    "description": "[what I wish I knew before starting an AI agent subscription business - I will not promote](https://reddit.com/r/startups/comments/1s3p4la/what_i_wish_i_knew_before_starting_an_ai_agent/) — r/startups (score 4, comments 22)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 35,
+      "audited_at": "2026-03-31T12:38:59.225Z"
+    }
+  },
+  {
+    "id": "556ebed1f13ef504f027",
+    "feature": "[Launched 12 months ago to crickets. Reflections of Year 1.](https://reddit.com/r/Entrepreneur/comme",
+    "description": "[Launched 12 months ago to crickets. Reflections of Year 1.](https://reddit.com/r/Entrepreneur/comments/1s3pjvt/launched_12_months_ago_to_crickets_reflections_of/) — r/entrepreneur (score 42, comments 42)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:59.299Z"
+    }
+  },
+  {
+    "id": "75aca0404c3225a55dc8",
+    "feature": "[Subscription Scam](https://reddit.com/r/Bumble/comments/1s4l4xq/subscription_scam/) — r/Bumble (sco",
+    "description": "[Subscription Scam](https://reddit.com/r/Bumble/comments/1s4l4xq/subscription_scam/) — r/Bumble (score 4, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 21,
+      "audited_at": "2026-03-31T12:38:59.369Z"
+    }
+  },
+  {
+    "id": "d80059f69a380dfa6e02",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:38:59.406Z"
+    }
+  },
+  {
+    "id": "4fe2368e55e3b0998655",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:38:59.444Z"
+    }
+  },
+  {
+    "id": "1340724936a5f35c61b8",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-growth-radar.md",
+    "source_thread_id": "7752ea70fd111733",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.834Z",
+    "updated_at": "2026-03-27T13:05:46.834Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:38:59.469Z"
+    }
+  },
+  {
+    "id": "25c7a00ca1ae0c4c8196",
+    "feature": "[girls- do you guys genuinely think ghosting is okay?](https://reddit.com/r/dating/comments/1s4s4tq/",
+    "description": "[girls- do you guys genuinely think ghosting is okay?](https://reddit.com/r/dating/comments/1s4s4tq/girls_do_you_guys_genuinely_think_ghosting_is_okay/) — r/dating (score 0, comments 63)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-idea-radar.md",
+    "source_thread_id": "a79fe09fcbab2ea9",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.836Z",
+    "updated_at": "2026-03-27T13:05:46.836Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 9,
+      "audited_at": "2026-03-31T12:38:59.575Z"
+    }
+  },
+  {
+    "id": "affa0563e769515d1c78",
+    "feature": "[What length of time is unacceptable to not conversate with a new match ?](https://reddit.com/r/Tind",
+    "description": "[What length of time is unacceptable to not conversate with a new match ?](https://reddit.com/r/Tinder/comments/1s502mr/what_length_of_time_is_unacceptable_to_not/) — r/Tinder (score 1, comments 12)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-idea-radar.md",
+    "source_thread_id": "a79fe09fcbab2ea9",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.836Z",
+    "updated_at": "2026-03-27T13:05:46.836Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 150,
+      "audited_at": "2026-03-31T12:38:59.641Z"
+    }
+  },
+  {
+    "id": "94348b4157ab70c83a29",
+    "feature": "[What is this? Made a match and saw this in the chat before any message was sent. It’s the anthem on",
+    "description": "[What is this? Made a match and saw this in the chat before any message was sent. It’s the anthem on my profile?](https://reddit.com/r/Tinder/comments/1s52emb/what_is_this_made_a_match_and_saw_this_in_the/) — r/Tinder (score 0, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-idea-radar.md",
+    "source_thread_id": "a79fe09fcbab2ea9",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.836Z",
+    "updated_at": "2026-03-27T13:05:46.836Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 326,
+      "audited_at": "2026-03-31T12:38:59.693Z"
+    }
+  },
+  {
+    "id": "9ec1c24a0e9c2d67b155",
+    "feature": "[Subscription Scam](https://reddit.com/r/Bumble/comments/1s4l4xq/subscription_scam/) — r/Bumble (sco",
+    "description": "[Subscription Scam](https://reddit.com/r/Bumble/comments/1s4l4xq/subscription_scam/) — r/Bumble (score 4, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-27-idea-radar.md",
+    "source_thread_id": "a79fe09fcbab2ea9",
+    "github_issue_url": null,
+    "created_at": "2026-03-27T13:05:46.836Z",
+    "updated_at": "2026-03-27T13:05:46.836Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 21,
+      "audited_at": "2026-03-31T12:38:59.765Z"
+    }
+  },
+  {
+    "id": "44408018cd7ffdcccf10",
+    "feature": "[Fear and uncertainty in final phase of launching product (geopolitics) - i will not promote](https:",
+    "description": "[Fear and uncertainty in final phase of launching product (geopolitics) - i will not promote](https://reddit.com/r/startups/comments/1s7jtt4/fear_and_uncertainty_in_final_phase_of_launching/) — r/startups (score 2, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:38:59.827Z"
+    }
+  },
+  {
+    "id": "e1bd878c4ab5802b2048",
+    "feature": "[Built an AI tool with 50+ beta users but no idea how to monetize. What would you do? (I will not pr",
+    "description": "[Built an AI tool with 50+ beta users but no idea how to monetize. What would you do? (I will not promote)](https://reddit.com/r/startups/comments/1s6r47r/built_an_ai_tool_with_50_beta_users_but_no_idea/) — r/startups (score 0, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 50,
+      "audited_at": "2026-03-31T12:38:59.882Z"
+    }
+  },
+  {
+    "id": "0b684f4338b859a4cdbf",
+    "feature": "[The best inflation indicator is the influencer scene in Florida](https://reddit.com/r/Entrepreneur/",
+    "description": "[The best inflation indicator is the influencer scene in Florida](https://reddit.com/r/Entrepreneur/comments/1s64hr7/the_best_inflation_indicator_is_the_influencer/) — r/entrepreneur (score 421, comments 94)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:38:59.964Z"
+    }
+  },
+  {
+    "id": "f3c748b278d7d14c38d0",
+    "feature": "[Does the paid version of bumble do anything differently from the free one?](https://reddit.com/r/Bu",
+    "description": "[Does the paid version of bumble do anything differently from the free one?](https://reddit.com/r/Bumble/comments/1s7ekvk/does_the_paid_version_of_bumble_do_anything/) — r/Bumble (score 0, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 32,
+      "audited_at": "2026-03-31T12:39:00.033Z"
+    }
+  },
+  {
+    "id": "066d2927edef42f365d4",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:39:00.063Z"
+    }
+  },
+  {
+    "id": "050488b164c3f1097081",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:39:00.098Z"
+    }
+  },
+  {
+    "id": "97c5b484cf61330941aa",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-growth-radar.md",
+    "source_thread_id": "c02d4bed5e16f599",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.762Z",
+    "updated_at": "2026-03-30T12:48:53.762Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:39:00.116Z"
+    }
+  },
+  {
+    "id": "fafecbaf2064afd83f45",
+    "feature": "[I saw a profile that says “likes you” but when I swiped right it didn’t match us.](https://reddit.c",
+    "description": "[I saw a profile that says “likes you” but when I swiped right it didn’t match us.](https://reddit.com/r/Tinder/comments/1s73sad/i_saw_a_profile_that_says_likes_you_but_when_i/) — r/Tinder (score 633, comments 103)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 124,
+      "audited_at": "2026-03-31T12:39:00.209Z"
+    }
+  },
+  {
+    "id": "4282f58a86908b051fdd",
+    "feature": "[I previously made a profile and got zero matches. No I have updated it with new photos and edited t",
+    "description": "[I previously made a profile and got zero matches. No I have updated it with new photos and edited to profile again. What do you think? Can you notice anything that should still be removed changed or added?](https://reddit.com/r/Tinder/comments/1s716a4/i_previously_made_a_profile_and_got_zero_matches/) — r/Tinder (score 13, comments 61)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 165,
+      "audited_at": "2026-03-31T12:39:00.277Z"
+    }
+  },
+  {
+    "id": "9254562e6f8c21e2e1e6",
+    "feature": "[M20 profile review | I live in rural northern Spain so not a lot of matches except when I go to a b",
+    "description": "[M20 profile review | I live in rural northern Spain so not a lot of matches except when I go to a big town](https://reddit.com/r/Tinder/comments/1s7bsx1/m20_profile_review_i_live_in_rural_northern_spain/) — r/Tinder (score 4, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 90,
+      "audited_at": "2026-03-31T12:39:00.369Z"
+    }
+  },
+  {
+    "id": "6df462b2c46ae877946f",
+    "feature": "[Tinder tricks me to stay in the payed version  ? tinder match me with these kind of profiles that a",
+    "description": "[Tinder tricks me to stay in the payed version  ? tinder match me with these kind of profiles that are clearly fake just to keep me hooked ? i swipe right with the first one by mistake and i matched so  i had to swipe right on all of these profiles just to make sure](https://reddit.com/r/Tinder/comments/1s7nv5v/tinder_tricks_me_to_stay_in_the_payed_version/) — r/Tinder (score 0, comments 6)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 54,
+      "audited_at": "2026-03-31T12:39:00.515Z"
+    }
+  },
+  {
+    "id": "72ccc237c0682f0f3f19",
+    "feature": "[What issues keep women from finding a good match?](https://reddit.com/r/Bumble/comments/1s7egfx/wha",
+    "description": "[What issues keep women from finding a good match?](https://reddit.com/r/Bumble/comments/1s7egfx/what_issues_keep_women_from_finding_a_good_match/) — r/Bumble (score 18, comments 84)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 63,
+      "audited_at": "2026-03-31T12:39:00.687Z"
+    }
+  },
+  {
+    "id": "a1e67f813c6540a28bf2",
+    "feature": "[Help (20M) 3 weeks 10 matches](https://reddit.com/r/Bumble/comments/1s7kz55/help_20m_3_weeks_10_mat",
+    "description": "[Help (20M) 3 weeks 10 matches](https://reddit.com/r/Bumble/comments/1s7kz55/help_20m_3_weeks_10_matches/) — r/Bumble (score 0, comments 10)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 17,
+      "audited_at": "2026-03-31T12:39:00.781Z"
+    }
+  },
+  {
+    "id": "d740f203ac778c465778",
+    "feature": "[Dating App Safety Perception Survey](https://reddit.com/r/Bumble/comments/1s75zq6/dating_app_safety",
+    "description": "[Dating App Safety Perception Survey](https://reddit.com/r/Bumble/comments/1s75zq6/dating_app_safety_perception_survey/) — r/Bumble (score 0, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 8,
+      "audited_at": "2026-03-31T12:39:00.877Z"
+    }
+  },
+  {
+    "id": "0ae4d5848e88df470cd0",
+    "feature": "[how do you deal with app burnout?](https://reddit.com/r/hingeapp/comments/1s71q62/how_do_you_deal_w",
+    "description": "[how do you deal with app burnout?](https://reddit.com/r/hingeapp/comments/1s71q62/how_do_you_deal_with_app_burnout/) — r/HingeApp (score 24, comments 39)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 17,
+      "audited_at": "2026-03-31T12:39:00.947Z"
+    }
+  },
+  {
+    "id": "e0b6eb3221adda1c715c",
+    "feature": "[Matched with someone who had so many similar interests and great convos only to get ghosted](https:",
+    "description": "[Matched with someone who had so many similar interests and great convos only to get ghosted](https://reddit.com/r/hingeapp/comments/1s7j32y/matched_with_someone_who_had_so_many_similar/) — r/HingeApp (score 6, comments 28)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 46,
+      "audited_at": "2026-03-31T12:39:01.026Z"
+    }
+  },
+  {
+    "id": "bfb1d3121ca35fc73d92",
+    "feature": "[No matches on new hinge profile? Is this normal?](https://reddit.com/r/OnlineDating/comments/1s6w1m",
+    "description": "[No matches on new hinge profile? Is this normal?](https://reddit.com/r/OnlineDating/comments/1s6w1mu/no_matches_on_new_hinge_profile_is_this_normal/) — r/OnlineDating (score 1, comments 28)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 52,
+      "audited_at": "2026-03-31T12:39:01.103Z"
+    }
+  },
+  {
+    "id": "0d95489563927bf1d09c",
+    "feature": "[Nicolas Carlini (67.2k citations on Google Scholar) says Claude is a better security researcher tha",
+    "description": "[Nicolas Carlini (67.2k citations on Google Scholar) says Claude is a better security researcher than him, made $3.7 million from exploiting smart contracts, and found vulnerabilities in Linux and Ghost](https://reddit.com/r/artificial/comments/1s738xf/nicolas_carlini_672k_citations_on_google_scholar/) — r/Artificial (score 61, comments 20)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-30-idea-radar.md",
+    "source_thread_id": "75d34344beb1251b",
+    "github_issue_url": null,
+    "created_at": "2026-03-30T12:48:53.763Z",
+    "updated_at": "2026-03-30T12:48:53.763Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 2,
+      "audited_at": "2026-03-31T12:39:01.188Z"
+    }
+  },
+  {
+    "id": "07d808f1e58eabd1010c",
+    "feature": "[Anthropic, the \"SaaS Pricing Trick\" is killing your most loyal users. $100/mo for 20 minutes of wor",
+    "description": "[Anthropic, the \"SaaS Pricing Trick\" is killing your most loyal users. $100/mo for 20 minutes of work?](https://reddit.com/r/vibecoding/comments/1s80mux/anthropic_the_saas_pricing_trick_is_killing_your/) — r/vibecoding (score 37, comments 73)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.281Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 6,
+      "audited_at": "2026-03-31T12:39:01.275Z"
+    }
+  },
+  {
+    "id": "76cfe2d264af30c76730",
+    "feature": "[Fear and uncertainty in final phase of launching product (geopolitics) - i will not promote](https:",
+    "description": "[Fear and uncertainty in final phase of launching product (geopolitics) - i will not promote](https://reddit.com/r/startups/comments/1s7jtt4/fear_and_uncertainty_in_final_phase_of_launching/) — r/startups (score 4, comments 24)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-03-31T12:39:01.336Z"
+    }
+  },
+  {
+    "id": "9ab74d1f4d5ea19ab7a1",
+    "feature": "[Launched a unique twist on construction tool rental](https://reddit.com/r/Entrepreneur/comments/1s8",
+    "description": "[Launched a unique twist on construction tool rental](https://reddit.com/r/Entrepreneur/comments/1s82ubi/launched_a_unique_twist_on_construction_tool/) — r/entrepreneur (score 7, comments 28)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 12,
+      "audited_at": "2026-03-31T12:39:01.433Z"
+    }
+  },
+  {
+    "id": "35eb865647957d3d518b",
+    "feature": "[Valuation NEEDED - 1 Year, 4 Month Old, Organic Shopify Brand Selling Viral Ai Plants with $122k+ R",
+    "description": "[Valuation NEEDED - 1 Year, 4 Month Old, Organic Shopify Brand Selling Viral Ai Plants with $122k+ Revenue And $49k+ Profit. Automated Brand With Consistent Sales.](https://reddit.com/r/Entrepreneur/comments/1s7tvpm/valuation_needed_1_year_4_month_old_organic/) — r/entrepreneur (score 0, comments 14)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-03-31T12:39:01.512Z"
+    }
+  },
+  {
+    "id": "29b93f4d9899e3a8e188",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 146,
+      "audited_at": "2026-03-31T12:39:01.541Z"
+    }
+  },
+  {
+    "id": "e56e5ee242c8337cdc74",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 196,
+      "audited_at": "2026-03-31T12:39:01.579Z"
+    }
+  },
+  {
+    "id": "7de01588b732727edfa0",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-growth-radar.md",
+    "source_thread_id": "fc3f87851b45ce26",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.282Z",
+    "updated_at": "2026-03-31T12:38:52.282Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 129,
+      "audited_at": "2026-03-31T12:39:01.604Z"
+    }
+  },
+  {
+    "id": "333dd102ea7a4c612acc",
+    "feature": "[Swiping right on these does not award me a match. Wtf](https://reddit.com/r/Tinder/comments/1s840ok",
+    "description": "[Swiping right on these does not award me a match. Wtf](https://reddit.com/r/Tinder/comments/1s840ok/swiping_right_on_these_does_not_award_me_a_match/) — r/Tinder (score 1, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 47,
+      "audited_at": "2026-03-31T12:39:01.719Z"
+    }
+  },
+  {
+    "id": "525f909cf75d3dcc1859",
+    "feature": "[When open the “recommended” notifications, it opens the profile and it says “likes you” but when I",
+    "description": "[When open the “recommended” notifications, it opens the profile and it says “likes you” but when I swipe right it’s not a match? wtf.](https://reddit.com/r/Tinder/comments/1s870xy/when_open_the_recommended_notifications_it_opens/) — r/Tinder (score 0, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 200,
+      "audited_at": "2026-03-31T12:39:01.787Z"
+    }
+  },
+  {
+    "id": "834e10ea156b072598e1",
+    "feature": "[Hi folks, not getting any matches with my profile. What needs to be improved?](https://reddit.com/r",
+    "description": "[Hi folks, not getting any matches with my profile. What needs to be improved?](https://reddit.com/r/Bumble/comments/1s84ks6/hi_folks_not_getting_any_matches_with_my_profile/) — r/Bumble (score 0, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 58,
+      "audited_at": "2026-03-31T12:39:01.865Z"
+    }
+  },
+  {
+    "id": "c76b21810d0a3377d5a8",
+    "feature": "[Currently 8 matches. No likes. What can I improve](https://reddit.com/r/hingeapp/comments/1s82cfg/c",
+    "description": "[Currently 8 matches. No likes. What can I improve](https://reddit.com/r/hingeapp/comments/1s82cfg/currently_8_matches_no_likes_what_can_i_improve/) — r/HingeApp (score 1, comments 19)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 25,
+      "audited_at": "2026-03-31T12:39:01.959Z"
+    }
+  },
+  {
+    "id": "4260eb6e356424a4c437",
+    "feature": "[Am I insane for being suspicious my gf F24 messaging on Hinge? me(26M)](https://reddit.com/r/hingea",
+    "description": "[Am I insane for being suspicious my gf F24 messaging on Hinge? me(26M)](https://reddit.com/r/hingeapp/comments/1s86zkz/am_i_insane_for_being_suspicious_my_gf_f24/) — r/HingeApp (score 0, comments 29)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-03-31T12:39:02.021Z"
+    }
+  },
+  {
+    "id": "cf4aec6854b74604779d",
+    "feature": "[Matched with neighbour/family friend!](https://reddit.com/r/OnlineDating/comments/1s81d3p/matched_w",
+    "description": "[Matched with neighbour/family friend!](https://reddit.com/r/OnlineDating/comments/1s81d3p/matched_with_neighbourfamily_friend/) — r/OnlineDating (score 3, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 8,
+      "audited_at": "2026-03-31T12:39:02.107Z"
+    }
+  },
+  {
+    "id": "00e0c92bea27bdd3e101",
+    "feature": "[Newsom signs executive order requiring AI companies to have safety, privacy guardrails](https://red",
+    "description": "[Newsom signs executive order requiring AI companies to have safety, privacy guardrails](https://reddit.com/r/artificial/comments/1s8ge2h/newsom_signs_executive_order_requiring_ai/) — r/Artificial (score 9, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-03-31T12:39:02.202Z"
+    }
+  },
+  {
+    "id": "419f6d0cf02d771daa45",
+    "feature": "[The state of AI safety in four fake graphs](https://reddit.com/r/artificial/comments/1s7xlir/the_st",
+    "description": "[The state of AI safety in four fake graphs](https://reddit.com/r/artificial/comments/1s7xlir/the_state_of_ai_safety_in_four_fake_graphs/) — r/Artificial (score 3, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-03-31-idea-radar.md",
+    "source_thread_id": "7ba14c9b57d94211",
+    "github_issue_url": null,
+    "created_at": "2026-03-31T12:38:52.283Z",
+    "updated_at": "2026-03-31T12:38:52.283Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 14,
+      "audited_at": "2026-03-31T12:39:02.303Z"
     }
   }
 ]
