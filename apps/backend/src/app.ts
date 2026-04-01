@@ -25,6 +25,7 @@ import { router as geo } from "./routes/geo";
 import { router as launch } from "./routes/launch";
 import { router as matches } from "./routes/matches";
 import { router as verification } from "./routes/verification";
+import { router as verify } from "./routes/verify";
 import { router as idv } from "./routes/idv";
 import { router as credentials, publicRouter as credentialsPublic } from "./routes/credentials";
 import { router as stakes } from "./routes/stakes";
@@ -44,6 +45,8 @@ import { reportsRouter } from "./routes/reports";
 import { router as safetySignals } from "./routes/safetySignals";
 import { router as rcfa } from "./routes/rcfa";
 import { accountDeletionRouter } from "./routes/accountDeletion";
+import { router as photos } from "./routes/photos";
+import { router as calendar } from "./routes/calendar";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -192,6 +195,9 @@ export function createApp(): Express {
   app.use("/onboarding", onboarding);
   app.use("/v1/onboarding", onboarding);
   app.use("/v1/invites", invites);
+  app.use("/v1/verify", verify);
+  app.use("/v1/photos", photos);
+  app.use("/v1/calendar", calendar);
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", intake);
   app.use("/v1/geo", geo);
