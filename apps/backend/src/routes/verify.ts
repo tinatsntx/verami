@@ -1,5 +1,6 @@
 import { Router } from "express";
 import express from "express";
+import { randomBytes } from "crypto";
 import { prisma } from "../db/prisma";
 import Stripe from "stripe";
 
@@ -42,7 +43,7 @@ router.post("/start", async (req, res) => {
       return res.json({ ok: true, mode: "stripe", client_secret: session.client_secret });
     }
 
-    const token = Math.random().toString(36).slice(2);
+    const token = randomBytes(16).toString("hex");
     TOKENS.set(token, email);
     const completeUrl = `/v1/verify/mock/complete?token=${token}`;
     return res.json({ ok: true, mode: "mock", token, completeUrl });

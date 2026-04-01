@@ -1,9 +1,6 @@
 import "dotenv/config";
 
 import { createApp } from "./app";
-import { router as verify } from "./routes/verify";
-import { router as photos } from "./routes/photos";
-import { router as calendar } from "./routes/calendar";
 import { mountEmailRoutes } from "./server/authEmail";
 import { getRegionLaunchConfig } from "./services/launchConfig";
 import { startDomainEventPublisher } from "./services/domainEventPublisher";
@@ -21,10 +18,6 @@ const app = createApp();
 void seedGodModeUsers().catch((error) => {
   console.error("[god-mode] failed to seed test accounts", error);
 });
-
-app.use("/v1/verify", verify);
-app.use("/v1/photos", photos);
-app.use("/v1/calendar", calendar);
 
 mountEmailRoutes(app);
 
