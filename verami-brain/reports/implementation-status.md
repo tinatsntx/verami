@@ -1,6 +1,6 @@
 # Verami Implementation Status
 
-Generated: Tue Mar 31 2026 07:39:02 GMT-0500 (Central Daylight Time)
+Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 
 | Feature | Priority | Workflow status | Repo audit | GitHub issue | Source thread |
 | --- | --- | --- | --- | --- | --- |
@@ -200,3 +200,21 @@ Generated: Tue Mar 31 2026 07:39:02 GMT-0500 (Central Daylight Time)
 | [Matched with neighbour/family friend!](https://reddit.com/r/OnlineDating/comments/1s81d3p/matched_w | medium | planned | partial | none | 2026-03-31-idea-radar.md |
 | [Newsom signs executive order requiring AI companies to have safety, privacy guardrails](https://red | medium | planned | implemented | none | 2026-03-31-idea-radar.md |
 | [The state of AI safety in four fake graphs](https://reddit.com/r/artificial/comments/1s7xlir/the_st | medium | planned | implemented | none | 2026-03-31-idea-radar.md |
+| [Launching vibe coded SaaS on product hunt now - willing to support your launch too in exchange for | medium | planned | implemented | none | 2026-04-01-growth-radar.md |
+| [What tools are you using to find and engage with potential users? I WILL NOT PROMOTE](https://reddi | medium | planned | implemented | none | 2026-04-01-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-01-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-01-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-01-growth-radar.md |
+| [Is this a bad first message? They ghosted me...](https://reddit.com/r/Tinder/comments/1s8tfca/is_th | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Amount of ppl i had to unmatch because they either start it with telling me they're horny or like i | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Been having issues getting matches to load; already logged out/deleted/restarted everything but sti | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Tinder says I have 10 matches to search but only shows me 4 profiles. I've uninstalled, logged out | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Swiped right and no match. WTF tinder? Never seen Likes You thing before, and apparently isn’t even | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Profile review. 33m. First time being single after a 17 year marriage. Ex is out there sleeping wit | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Why do almost all of the men I match with let the match expire after I respond to their opening mov | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [PSA If you snooze, your account is NOT paused as anyone you previously liked can still view your pr | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [I made bumble again after 3 years, no likes or matches](https://reddit.com/r/Bumble/comments/1s913s | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Ghosted after asking them out](https://reddit.com/r/Bumble/comments/1s90woz/ghosted_after_asking_th | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Possibly ghosted](https://reddit.com/r/Bumble/comments/1s8x8s2/possibly_ghosted/) — r/Bumble (score | medium | planned | not_implemented | none | 2026-04-01-idea-radar.md |
+| [Used to have tons of matches back in December. Now barely getting any.](https://reddit.com/r/Bumble | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Guy(29M)who ghosted me(29F) over a year ago rematched with me asking to start over](https://reddit. | medium | planned | implemented | none | 2026-04-01-idea-radar.md |

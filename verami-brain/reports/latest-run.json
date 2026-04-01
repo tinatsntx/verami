@@ -1,33 +1,33 @@
 {
   "ok": true,
-  "ranAt": "2026-03-31T12:39:02.451Z",
+  "ranAt": "2026-04-01T12:14:31.824Z",
   "steps": [
     {
       "label": "extract",
       "exitCode": 0,
-      "durationMs": 54,
-      "stdout": "extract: processed_files=2 tasks_added=15 total_tasks=196",
+      "durationMs": 51,
+      "stdout": "extract: processed_files=2 tasks_added=18 total_tasks=214",
       "stderr": ""
     },
     {
       "label": "audit",
       "exitCode": 0,
-      "durationMs": 10054,
-      "stdout": "audit: files_indexed=1046 tasks=196",
+      "durationMs": 11854,
+      "stdout": "audit: files_indexed=1046 tasks=214",
       "stderr": ""
     },
     {
       "label": "issues",
       "exitCode": 0,
-      "durationMs": 52,
+      "durationMs": 48,
       "stdout": "issues: skipped (missing GITHUB_TOKEN/GITHUB_OWNER/GITHUB_REPO)",
       "stderr": ""
     },
     {
       "label": "roadmap",
       "exitCode": 0,
-      "durationMs": 51,
-      "stdout": "roadmap: total=196 implemented=168 in_progress=16 planned=12",
+      "durationMs": 50,
+      "stdout": "roadmap: total=214 implemented=185 in_progress=16 planned=13",
       "stderr": ""
     }
   ]

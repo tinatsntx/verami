@@ -1,6 +1,6 @@
 # Verami Product Roadmap
 
-Generated: Tue Mar 31 2026 07:39:02 GMT-0500 (Central Daylight Time)
+Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 
 ## Implemented
 - **captures ideas from chat threads/docs** (medium)
@@ -171,6 +171,23 @@ Generated: Tue Mar 31 2026 07:39:02 GMT-0500 (Central Daylight Time)
 - **[Am I insane for being suspicious my gf F24 messaging on Hinge? me(26M)](https://reddit.com/r/hingea** (medium)
 - **[Newsom signs executive order requiring AI companies to have safety, privacy guardrails](https://red** (medium)
 - **[The state of AI safety in four fake graphs](https://reddit.com/r/artificial/comments/1s7xlir/the_st** (medium)
+- **[Launching vibe coded SaaS on product hunt now - willing to support your launch too in exchange for** (medium)
+- **[What tools are you using to find and engage with potential users? I WILL NOT PROMOTE](https://reddi** (medium)
+- **Mark top 3 as potential marketing experiments** (medium)
+- **Convert top 2 to GitHub issues with label `growth`** (medium)
+- **Add to weekly roadmap review** (medium)
+- **[Is this a bad first message? They ghosted me...](https://reddit.com/r/Tinder/comments/1s8tfca/is_th** (medium)
+- **[Amount of ppl i had to unmatch because they either start it with telling me they're horny or like i** (medium)
+- **[Been having issues getting matches to load; already logged out/deleted/restarted everything but sti** (medium)
+- **[Tinder says I have 10 matches to search but only shows me 4 profiles. I've uninstalled, logged out** (medium)
+- **[Swiped right and no match. WTF tinder? Never seen Likes You thing before, and apparently isn’t even** (medium)
+- **[Profile review. 33m. First time being single after a 17 year marriage. Ex is out there sleeping wit** (medium)
+- **[Why do almost all of the men I match with let the match expire after I respond to their opening mov** (medium)
+- **[PSA If you snooze, your account is NOT paused as anyone you previously liked can still view your pr** (medium)
+- **[I made bumble again after 3 years, no likes or matches](https://reddit.com/r/Bumble/comments/1s913s** (medium)
+- **[Ghosted after asking them out](https://reddit.com/r/Bumble/comments/1s90woz/ghosted_after_asking_th** (medium)
+- **[Used to have tons of matches back in December. Now barely getting any.](https://reddit.com/r/Bumble** (medium)
+- **[Guy(29M)who ghosted me(29F) over a year ago rematched with me asking to start over](https://reddit.** (medium)
 
 ## In Progress
 - **Ingest ChatGPT threads, Notion notes, Codex prompts, GitHub issues, markdown notes** (medium)
@@ -203,12 +220,13 @@ Generated: Tue Mar 31 2026 07:39:02 GMT-0500 (Central Daylight Time)
 - **[The best inflation indicator is the influencer scene in Florida](https://reddit.com/r/Entrepreneur/** (medium)
 - **[Nicolas Carlini (67.2k citations on Google Scholar) says Claude is a better security researcher tha** (medium)
 - **[Valuation NEEDED - 1 Year, 4 Month Old, Organic Shopify Brand Selling Viral Ai Plants with $122k+ R** (medium)
+- **[Possibly ghosted](https://reddit.com/r/Bumble/comments/1s8x8s2/possibly_ghosted/) — r/Bumble (score** (medium)
 
 ---
 
 ### Snapshot
-- Total tasks: 196
-- Implemented: 168
+- Total tasks: 214
+- Implemented: 185
 - In Progress: 16
-- Planned: 12
-- Updated at: 2026-03-31T12:39:02.444Z
+- Planned: 13
+- Updated at: 2026-04-01T12:14:31.815Z
