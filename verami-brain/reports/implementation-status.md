@@ -1,6 +1,6 @@
 # Verami Implementation Status
 
-Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
+Generated: Fri Apr 03 2026 07:36:21 GMT-0500 (Central Daylight Time)
 
 | Feature | Priority | Workflow status | Repo audit | GitHub issue | Source thread |
 | --- | --- | --- | --- | --- | --- |
@@ -218,3 +218,37 @@ Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 | [Possibly ghosted](https://reddit.com/r/Bumble/comments/1s8x8s2/possibly_ghosted/) — r/Bumble (score | medium | planned | not_implemented | none | 2026-04-01-idea-radar.md |
 | [Used to have tons of matches back in December. Now barely getting any.](https://reddit.com/r/Bumble | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
 | [Guy(29M)who ghosted me(29F) over a year ago rematched with me asking to start over](https://reddit. | medium | planned | implemented | none | 2026-04-01-idea-radar.md |
+| [Managing Stress Before First Launch (I will not promote)](https://reddit.com/r/startups/comments/1s | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| [How do you find users for your niche? (i will not promote)](https://reddit.com/r/startups/comments/ | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| [The closer I get to launching, the more I want to hide (i will not promote)](https://reddit.com/r/s | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| [What tools are you using to find and engage with potential users? I WILL NOT PROMOTE](https://reddi | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| [A year ago I quit my 9–5 and posted here and went viral. Today I’m back with an update.](https://re | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-02-growth-radar.md |
+| [safety vs attraction](https://reddit.com/r/dating/comments/1sa6pgl/safety_vs_attraction/) — r/datin | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [I am trying to make the competitor to dating apps, matching on who you are as a person instead of j | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [I’ve been swiping for ages, have started getting this when I open the app, despite no matches? Why? | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [Tinder now lets you give feedback when unmatching, including "poor communication"](https://reddit.c | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [I could really use some advice, I don’t get many matches and i’d love some critiques :)](https://re | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [I think most people misunderstand why their matches don’t turn into anything....](https://reddit.co | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [Deleting matches after bumble moves them to old chats?](https://reddit.com/r/Bumble/comments/1s9uk7 | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [Subscription Ripoff](https://reddit.com/r/Bumble/comments/1s9mu1j/subscription_ripoff/) — r/Bumble | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [What do I need to do differently to keep women from ghosting me?](https://reddit.com/r/hingeapp/com | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [What do I need to do differently to keep people from ghosting me?](https://reddit.com/r/OnlineDatin | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [I keep wishing there was a "knowledge base for product thinking" so I prototyped one - trying to fi | medium | planned | implemented | none | 2026-04-02-idea-radar.md |
+| [Finally I got my first paid customer for saas which i built with only 1$ dollar](https://reddit.com | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| [How do I get users for a new social video app? (I will not promote)](https://reddit.com/r/startups/ | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| [Advice on getting users? I will not promote](https://reddit.com/r/startups/comments/1say441/advice_ | medium | planned | partial | none | 2026-04-03-growth-radar.md |
+| [Managing Stress Before First Launch (I will not promote)](https://reddit.com/r/startups/comments/1s | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| [How do you find users for your niche? (i will not promote)](https://reddit.com/r/startups/comments/ | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| [A year ago I quit my 9–5 and posted here and went viral. Today I’m back with an update.](https://re | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-03-growth-radar.md |
+| [Glitch or ghost?](https://reddit.com/r/dating/comments/1sajs8w/glitch_or_ghost/) — r/dating (score | medium | planned | partial | none | 2026-04-03-idea-radar.md |
+| [Profile review. Occasional likes but no matches.](https://reddit.com/r/Tinder/comments/1sau2fk/prof | medium | planned | implemented | none | 2026-04-03-idea-radar.md |
+| [Tinder says failled to load your matches?](https://reddit.com/r/Tinder/comments/1sb46s1/tinder_says | medium | planned | implemented | none | 2026-04-03-idea-radar.md |
+| [Match but no covo](https://reddit.com/r/Bumble/comments/1sbaoea/match_but_no_covo/) — r/Bumble (sco | medium | planned | implemented | none | 2026-04-03-idea-radar.md |
+| [I believed the app randomly unmatched me](https://reddit.com/r/hingeapp/comments/1sai4rk/i_believed | medium | planned | not_implemented | none | 2026-04-03-idea-radar.md |
+| [Any clue how to disable "meet cute match" on Facebook dateing?](https://reddit.com/r/OnlineDating/c | medium | planned | implemented | none | 2026-04-03-idea-radar.md |

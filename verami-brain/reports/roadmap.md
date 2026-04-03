@@ -1,6 +1,6 @@
 # Verami Product Roadmap
 
-Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
+Generated: Fri Apr 03 2026 07:36:21 GMT-0500 (Central Daylight Time)
 
 ## Implemented
 - **captures ideas from chat threads/docs** (medium)
@@ -188,6 +188,37 @@ Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 - **[Ghosted after asking them out](https://reddit.com/r/Bumble/comments/1s90woz/ghosted_after_asking_th** (medium)
 - **[Used to have tons of matches back in December. Now barely getting any.](https://reddit.com/r/Bumble** (medium)
 - **[Guy(29M)who ghosted me(29F) over a year ago rematched with me asking to start over](https://reddit.** (medium)
+- **[Managing Stress Before First Launch (I will not promote)](https://reddit.com/r/startups/comments/1s** (medium)
+- **[How do you find users for your niche? (i will not promote)](https://reddit.com/r/startups/comments/** (medium)
+- **[The closer I get to launching, the more I want to hide (i will not promote)](https://reddit.com/r/s** (medium)
+- **[What tools are you using to find and engage with potential users? I WILL NOT PROMOTE](https://reddi** (medium)
+- **[A year ago I quit my 9–5 and posted here and went viral. Today I’m back with an update.](https://re** (medium)
+- **Mark top 3 as potential marketing experiments** (medium)
+- **Convert top 2 to GitHub issues with label `growth`** (medium)
+- **Add to weekly roadmap review** (medium)
+- **[safety vs attraction](https://reddit.com/r/dating/comments/1sa6pgl/safety_vs_attraction/) — r/datin** (medium)
+- **[I am trying to make the competitor to dating apps, matching on who you are as a person instead of j** (medium)
+- **[I’ve been swiping for ages, have started getting this when I open the app, despite no matches? Why?** (medium)
+- **[Tinder now lets you give feedback when unmatching, including "poor communication"](https://reddit.c** (medium)
+- **[I could really use some advice, I don’t get many matches and i’d love some critiques :)](https://re** (medium)
+- **[I think most people misunderstand why their matches don’t turn into anything....](https://reddit.co** (medium)
+- **[Deleting matches after bumble moves them to old chats?](https://reddit.com/r/Bumble/comments/1s9uk7** (medium)
+- **[Subscription Ripoff](https://reddit.com/r/Bumble/comments/1s9mu1j/subscription_ripoff/) — r/Bumble** (medium)
+- **[What do I need to do differently to keep women from ghosting me?](https://reddit.com/r/hingeapp/com** (medium)
+- **[What do I need to do differently to keep people from ghosting me?](https://reddit.com/r/OnlineDatin** (medium)
+- **[I keep wishing there was a "knowledge base for product thinking" so I prototyped one - trying to fi** (medium)
+- **[Finally I got my first paid customer for saas which i built with only 1$ dollar](https://reddit.com** (medium)
+- **[How do I get users for a new social video app? (I will not promote)](https://reddit.com/r/startups/** (medium)
+- **[Managing Stress Before First Launch (I will not promote)](https://reddit.com/r/startups/comments/1s** (medium)
+- **[How do you find users for your niche? (i will not promote)](https://reddit.com/r/startups/comments/** (medium)
+- **[A year ago I quit my 9–5 and posted here and went viral. Today I’m back with an update.](https://re** (medium)
+- **Mark top 3 as potential marketing experiments** (medium)
+- **Convert top 2 to GitHub issues with label `growth`** (medium)
+- **Add to weekly roadmap review** (medium)
+- **[Profile review. Occasional likes but no matches.](https://reddit.com/r/Tinder/comments/1sau2fk/prof** (medium)
+- **[Tinder says failled to load your matches?](https://reddit.com/r/Tinder/comments/1sb46s1/tinder_says** (medium)
+- **[Match but no covo](https://reddit.com/r/Bumble/comments/1sbaoea/match_but_no_covo/) — r/Bumble (sco** (medium)
+- **[Any clue how to disable "meet cute match" on Facebook dateing?](https://reddit.com/r/OnlineDating/c** (medium)
 
 ## In Progress
 - **Ingest ChatGPT threads, Notion notes, Codex prompts, GitHub issues, markdown notes** (medium)
@@ -206,6 +237,8 @@ Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 - **[Dating App Safety Perception Survey](https://reddit.com/r/Bumble/comments/1s75zq6/dating_app_safety** (medium)
 - **[Anthropic, the "SaaS Pricing Trick" is killing your most loyal users. $100/mo for 20 minutes of wor** (medium)
 - **[Matched with neighbour/family friend!](https://reddit.com/r/OnlineDating/comments/1s81d3p/matched_w** (medium)
+- **[Advice on getting users? I will not promote](https://reddit.com/r/startups/comments/1say441/advice_** (medium)
+- **[Glitch or ghost?](https://reddit.com/r/dating/comments/1sajs8w/glitch_or_ghost/) — r/dating (score** (medium)
 
 ## Planned
 - **[Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm** (medium)
@@ -221,12 +254,13 @@ Generated: Wed Apr 01 2026 07:14:31 GMT-0500 (Central Daylight Time)
 - **[Nicolas Carlini (67.2k citations on Google Scholar) says Claude is a better security researcher tha** (medium)
 - **[Valuation NEEDED - 1 Year, 4 Month Old, Organic Shopify Brand Selling Viral Ai Plants with $122k+ R** (medium)
 - **[Possibly ghosted](https://reddit.com/r/Bumble/comments/1s8x8s2/possibly_ghosted/) — r/Bumble (score** (medium)
+- **[I believed the app randomly unmatched me](https://reddit.com/r/hingeapp/comments/1sai4rk/i_believed** (medium)
 
 ---
 
 ### Snapshot
-- Total tasks: 214
-- Implemented: 185
-- In Progress: 16
-- Planned: 13
-- Updated at: 2026-04-01T12:14:31.815Z
+- Total tasks: 248
+- Implemented: 216
+- In Progress: 18
+- Planned: 14
+- Updated at: 2026-04-03T12:36:21.553Z
