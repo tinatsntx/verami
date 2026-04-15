@@ -29,21 +29,31 @@ export function shuffleWithSeed<T>(items: T[], seed: number): T[] {
 
 export function ensureSpacing(order: string[], pairs: Array<{ a: string; b: string }>, minGap: number): string[] {
   const working = [...order];
-  pairs.forEach(({ a, b }) => {
-    let idxA = working.indexOf(a);
-    let idxB = working.indexOf(b);
-    if (idxA === -1 || idxB === -1) {
-      return;
+  const maxPasses = Math.max(1, working.length * Math.max(1, pairs.length));
+
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    let changed = false;
+    pairs.forEach(({ a, b }) => {
+      let idxA = working.indexOf(a);
+      let idxB = working.indexOf(b);
+      if (idxA === -1 || idxB === -1) {
+        return;
+      }
+      if (idxA > idxB) {
+        [idxA, idxB] = [idxB, idxA];
+      }
+      if (idxB - idxA >= minGap) {
+        return;
+      }
+      const target = Math.min(working.length - 1, idxA + minGap);
+      const [moved] = working.splice(idxB, 1);
+      working.splice(target, 0, moved);
+      changed = true;
+    });
+    if (!changed) {
+      break;
     }
-    if (idxA > idxB) {
-      [idxA, idxB] = [idxB, idxA];
-    }
-    if (idxB - idxA >= minGap) {
-      return;
-    }
-    const target = Math.min(working.length - 1, idxA + minGap);
-    const [moved] = working.splice(idxB, 1);
-    working.splice(target, 0, moved);
-  });
+  }
+
   return working;
 }

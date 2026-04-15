@@ -230,12 +230,16 @@ function mapUseStatusFromInterpretability(
   return "ELIGIBLE";
 }
 
-function shouldSuggestRecheck(validity: RcfaValidityReport): boolean {
+function shouldSuggestInAssessmentRecheck(validity: RcfaValidityReport): boolean {
   const flagIds = new Set(validity.flags.map((flag) => flag.id));
   if (flagIds.has("attention_checks") || flagIds.has("inconsistency")) {
     return true;
   }
   return flagIds.has("speeding") && flagIds.has("straight_lining");
+}
+
+function shouldSuggestCompletedRecheck(validity: RcfaValidityReport): boolean {
+  return validity.interpretability !== "INTERPRETABLE" || validity.flags.length > 0;
 }
 
 function expectedItemCount(form: RcfaFormName): number {
@@ -280,7 +284,7 @@ function buildCompletedSessionResponse(params: {
     item: null,
     totalItems: params.totalItems,
     answered: params.answered,
-    recheckSuggested: params.validity ? shouldSuggestRecheck(params.validity) : false,
+    recheckSuggested: params.validity ? shouldSuggestCompletedRecheck(params.validity) : false,
     completed: true,
   };
 
@@ -323,7 +327,11 @@ function startRcfaSessionInMemory(
 
   if (!session || session.status !== "IN_PROGRESS") {
     const existingResult = memoryResultsByUser.get(userId);
-    if (existingResult && existingResult.form === form) {
+    if (
+      existingResult &&
+      existingResult.form === form &&
+      existingResult.interpretability === "INTERPRETABLE"
+    ) {
       const completedSession = memorySessionsById.get(existingResult.sessionId) ?? null;
       return buildCompletedSessionResponse({
         sessionId: existingResult.sessionId,
@@ -391,9 +399,7 @@ async function submitRcfaResponseInMemory(
       item: null,
       totalItems: session.totalItems,
       answered: session.responses.length,
-      recheckSuggested: Boolean(
-        result?.validityReport.flags.some((flag) => flag.id === "attention_checks" || flag.id === "inconsistency"),
-      ),
+      recheckSuggested: result ? shouldSuggestCompletedRecheck(result.validityReport) : false,
       completed: true,
       profileSummary: result?.profileSummary,
       validity: result?.validityReport,
@@ -473,7 +479,7 @@ async function submitRcfaResponseInMemory(
       item: null,
       totalItems: session.totalItems,
       answered: session.responses.length,
-      recheckSuggested: shouldSuggestRecheck(validity),
+      recheckSuggested: shouldSuggestCompletedRecheck(validity),
       completed: true,
       profileSummary,
       validity,
@@ -488,7 +494,7 @@ async function submitRcfaResponseInMemory(
     item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
     totalItems: session.totalItems,
     answered: session.responses.length,
-    recheckSuggested: shouldSuggestRecheck(partialValidity),
+    recheckSuggested: shouldSuggestInAssessmentRecheck(partialValidity),
     completed: false,
   };
 }
@@ -532,19 +538,21 @@ export async function startRcfaSession(
       if (latestResult) {
         const completedSession = latestResult.session;
         const validity = parseValidityReport(latestResult.validityReport);
-        const profileSummary = parseProfileSummary(latestResult.profileSummary);
-        return buildCompletedSessionResponse({
-          sessionId: latestResult.sessionId,
-          form,
-          totalItems: completedSession?.totalItems ?? expectedItemCount(form),
-          answered:
-            completedSession?.responseCount ??
-            completedSession?.responses.length ??
-            completedSession?.totalItems ??
-            expectedItemCount(form),
-          validity,
-          profileSummary,
-        });
+        if (latestResult.interpretability === "INTERPRETABLE") {
+          const profileSummary = parseProfileSummary(latestResult.profileSummary);
+          return buildCompletedSessionResponse({
+            sessionId: latestResult.sessionId,
+            form,
+            totalItems: completedSession?.totalItems ?? expectedItemCount(form),
+            answered:
+              completedSession?.responseCount ??
+              completedSession?.responses.length ??
+              completedSession?.totalItems ??
+              expectedItemCount(form),
+            validity,
+            profileSummary,
+          });
+        }
       }
 
       const seed = hashSeed(`${userId}:${form}:${Date.now()}`);
@@ -724,7 +732,7 @@ export async function submitRcfaResponse(
         item: null,
         totalItems: updated.totalItems,
         answered: updated.responses.length,
-        recheckSuggested: shouldSuggestRecheck(validity),
+        recheckSuggested: shouldSuggestCompletedRecheck(validity),
         completed: true,
         profileSummary,
         validity,
@@ -739,7 +747,7 @@ export async function submitRcfaResponse(
       item: nextItem ? toClientItem(nextItem, participantView.option_sets ?? {}) : null,
       totalItems: updated.totalItems,
       answered: updated.responses.length,
-      recheckSuggested: shouldSuggestRecheck(partialValidity),
+      recheckSuggested: shouldSuggestInAssessmentRecheck(partialValidity),
       completed: false,
     };
   } catch (error) {

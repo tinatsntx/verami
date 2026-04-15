@@ -174,7 +174,7 @@ export function RcfaStep() {
         <p>Your answers help improve matching quality. We never treat this as a diagnosis.</p>
         {recheckSuggested && (
           <p className="text-sm text-emerald-700">
-            A couple answers didn't match earlier responses. You can retake later to improve accuracy.
+            Some answers may reduce interpretability. You can retake later to improve accuracy.
           </p>
         )}
         <button

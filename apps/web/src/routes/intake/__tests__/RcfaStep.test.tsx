@@ -165,4 +165,28 @@ describe("RcfaStep", () => {
 
     expect(navigateMock).toHaveBeenCalledWith("/intake/chemistry");
   });
+
+  it("shows neutral retake guidance when a completed session suggests a recheck", async () => {
+    startRcfaMock.mockResolvedValue({
+      ok: true,
+      session: {
+        sessionId: "session-1",
+        form: "QUICK",
+        status: "COMPLETED",
+        item: null,
+        totalItems: 44,
+        answered: 44,
+        recheckSuggested: true,
+        completed: true,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <RcfaStep />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Some answers may reduce interpretability. You can retake later to improve accuracy.");
+  });
 });

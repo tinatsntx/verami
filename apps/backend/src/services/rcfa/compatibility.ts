@@ -7,6 +7,8 @@ type ProfileRecord = {
   validity: RcfaValidityReport;
 };
 
+type PreferenceInput = string | string[];
+
 function scoreToStatus(diff: number): RcfaCompatibilityResult["vector"][number]["status"] {
   if (Number.isNaN(diff)) return "UNKNOWN";
   if (diff <= 0.4) return "STRONG";
@@ -32,31 +34,60 @@ function makeExplanation(label: string, status: RcfaCompatibilityResult["vector"
 
 function normalizePreference(value: string | null | undefined): string {
   if (!value) return "";
-  return value.toLowerCase();
+  return value
+    .normalize("NFKD")
+    .replace(/[’‘‛]/g, "'")
+    .replace(/[‐‑‒–—―−]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
 
-function isKidsWant(value: string): boolean {
-  return value.includes("want kids") || value.includes("want more");
+function readPreferenceValue(
+  preferences: Record<string, string | null>,
+  input: PreferenceInput,
+): string {
+  const keys = Array.isArray(input) ? input : [input];
+  for (const key of keys) {
+    const value = preferences[key];
+    if (typeof value === "string" && value.trim()) {
+      return normalizePreference(value);
+    }
+  }
+  return "";
 }
 
-function isKidsDontWant(value: string): boolean {
-  return value.includes("don't want kids");
+function getKidsPreference(value: string): "want" | "dont_want" | "neutral" | null {
+  if (!value || value.includes("prefer not to say")) return null;
+  if (value.includes("don't want kids")) return "dont_want";
+  if (value.includes("want kids") || value.includes("want more")) return "want";
+  return "neutral";
 }
 
-function isMonogamy(value: string): boolean {
-  return value.includes("monogamy");
+function getRelationshipStructure(value: string): "monogamy" | "non_monogamy" | "exploring" | null {
+  if (!value || value.includes("prefer not to say")) return null;
+  if (value.includes("prefer monogamy")) return "monogamy";
+  if (value.includes("consensual non-monogamy")) return "non_monogamy";
+  return "exploring";
 }
 
-function isNonMonogamy(value: string): boolean {
-  return value.includes("non-monogamy");
+function getRelationshipGoal(value: string): "casual" | "committed" | "exploring" | "flexible" | null {
+  if (!value || value.includes("prefer not to say")) return null;
+  if (value.includes("depending on the connection") || value.startsWith("open to ")) return "flexible";
+  if (value.includes("committed") || value.includes("long-term")) return "committed";
+  if (value.includes("casual")) return "casual";
+  return "exploring";
 }
 
-function isCasual(value: string): boolean {
-  return value.includes("casual");
-}
-
-function isCommitted(value: string): boolean {
-  return value.includes("committed") || value.includes("long-term");
+function comparePreferenceInput(
+  preferencesA: Record<string, string | null>,
+  preferencesB: Record<string, string | null>,
+  input: PreferenceInput,
+): "match" | "diff" | null {
+  const valueA = readPreferenceValue(preferencesA, input);
+  const valueB = readPreferenceValue(preferencesB, input);
+  if (!valueA || !valueB) return null;
+  return valueA === valueB ? "match" : "diff";
 }
 
 export function buildCompatibilityVector(
@@ -74,39 +105,55 @@ export function buildCompatibilityVector(
   const prefA = profileA.preferenceProfile ?? {};
   const prefB = profileB.preferenceProfile ?? {};
 
-  const kidsA = normalizePreference(prefA.children_preference as string);
-  const kidsB = normalizePreference(prefB.children_preference as string);
-  if ((isKidsWant(kidsA) && isKidsDontWant(kidsB)) || (isKidsWant(kidsB) && isKidsDontWant(kidsA))) {
+  const kidsA = getKidsPreference(readPreferenceValue(prefA, ["kids_preference", "children_preference"]));
+  const kidsB = getKidsPreference(readPreferenceValue(prefB, ["kids_preference", "children_preference"]));
+  if ((kidsA === "want" && kidsB === "dont_want") || (kidsB === "want" && kidsA === "dont_want")) {
     mismatches.push("Kids preference mismatch");
   }
 
-  const structureA = normalizePreference(prefA.relationship_structure as string);
-  const structureB = normalizePreference(prefB.relationship_structure as string);
-  if ((isMonogamy(structureA) && isNonMonogamy(structureB)) || (isMonogamy(structureB) && isNonMonogamy(structureA))) {
+  const structureA = getRelationshipStructure(readPreferenceValue(prefA, "relationship_structure"));
+  const structureB = getRelationshipStructure(readPreferenceValue(prefB, "relationship_structure"));
+  if (
+    (structureA === "monogamy" && structureB === "non_monogamy") ||
+    (structureB === "monogamy" && structureA === "non_monogamy")
+  ) {
     mismatches.push("Relationship structure mismatch");
   }
 
-  const goalA = normalizePreference(prefA.relationship_goal as string);
-  const goalB = normalizePreference(prefB.relationship_goal as string);
-  if ((isCasual(goalA) && isCommitted(goalB)) || (isCasual(goalB) && isCommitted(goalA))) {
+  const goalA = getRelationshipGoal(readPreferenceValue(prefA, "relationship_goal"));
+  const goalB = getRelationshipGoal(readPreferenceValue(prefB, "relationship_goal"));
+  if ((goalA === "casual" && goalB === "committed") || (goalB === "casual" && goalA === "committed")) {
     mismatches.push("Relationship goal mismatch");
   }
 
   const foundationalDimensions = [
-    { id: "direction_pacing", label: "Direction & pacing", inputs: ["relationship_goal", "relationship_timeline", "future_talk_timing"] },
+    {
+      id: "direction_pacing",
+      label: "Direction & pacing",
+      inputs: ["relationship_goal", ["exclusivity_timeline", "relationship_timeline"], "future_talk_timing"] as PreferenceInput[],
+    },
     { id: "structure_exclusivity", label: "Structure & exclusivity", inputs: ["relationship_structure", "relationship_goal"] },
-    { id: "family_plans", label: "Family plans", inputs: ["children_preference"] },
-    { id: "lifestyle_rhythm", label: "Lifestyle & communication rhythm", inputs: ["living_arrangement_preference", "social_energy_preference", "communication_frequency_preference", "long_distance_openness", "future_talk_timing"] },
+    { id: "family_plans", label: "Family plans", inputs: [["kids_preference", "children_preference"]] as PreferenceInput[] },
+    {
+      id: "lifestyle_rhythm",
+      label: "Lifestyle & communication rhythm",
+      inputs: [
+        ["cohabitation_preference", "living_arrangement_preference"],
+        ["social_rhythm_preference", "social_energy_preference"],
+        "communication_frequency_preference",
+        "long_distance_openness",
+        "future_talk_timing",
+      ] as PreferenceInput[],
+    },
   ];
 
   foundationalDimensions.forEach((dimension) => {
     const statuses: string[] = [];
-    dimension.inputs.forEach((key) => {
-      const a = normalizePreference((prefA as Record<string, string | null>)[key]);
-      const b = normalizePreference((prefB as Record<string, string | null>)[key]);
-      if (!a || !b) return;
-      if (a === b) statuses.push("match");
-      else statuses.push("diff");
+    dimension.inputs.forEach((input) => {
+      const status = comparePreferenceInput(prefA, prefB, input);
+      if (status) {
+        statuses.push(status);
+      }
     });
     const diffCount = statuses.filter((value) => value === "diff").length;
     const status: RcfaCompatibilityResult["vector"][number]["status"] =
