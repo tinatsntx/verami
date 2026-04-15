@@ -1,6 +1,6 @@
 import { createLogger } from "../lib/logger";
 import { getRedis } from "../lib/redis";
-import { defaultQueue } from "../lib/queues";
+import { getDefaultQueue } from "../lib/queues";
 
 const storageLogger = createLogger("storage-purge");
 const searchLogger = createLogger("search-purge");
@@ -59,6 +59,7 @@ export async function purgeCachesAndQueues(userId: string) {
   const queueStates = ["waiting", "delayed", "waiting-children", "paused"] as const;
   let queueRemoved = 0;
   try {
+    const defaultQueue = getDefaultQueue();
     const jobs = await defaultQueue.getJobs(queueStates as any);
     for (const job of jobs) {
       const jobUserId = job?.data?.userId ?? job?.data?.userID;

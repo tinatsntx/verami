@@ -4,7 +4,7 @@ import { authMiddleware } from "../middleware/auth";
 import { requireFlag } from "../middleware/requireFlag";
 import { SmsConciergeError, sendConciergeMessage } from "../services/conciergeSmsService";
 import { enqueueSmsSendJob } from "../jobs/smsSendJob";
-import { defaultQueue } from "../lib/queues";
+import { getDefaultQueue } from "../lib/queues";
 import { prisma } from "../lib/prisma";
 import { smsOptInCounter, smsOptOutCounter } from "../analytics/metrics";
 import { rateLimit } from "../middleware/rateLimit";
@@ -43,7 +43,7 @@ router.post("/concierge/sms/send", async (req, res, next) => {
       res.json({ id: result.sid, channel: "sms" });
       return;
     }
-    await enqueueSmsSendJob(defaultQueue, payload, result.delayMs);
+    await enqueueSmsSendJob(getDefaultQueue(), payload, result.delayMs);
     res.status(202).json({ queued: true, reason: result.reason });
   } catch (error) {
     if (error instanceof SmsConciergeError) {

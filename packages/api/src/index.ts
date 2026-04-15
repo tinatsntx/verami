@@ -3,7 +3,7 @@ import { createApp } from "./app";
 import { startTelemetry } from "./telemetry/otel";
 import { prisma } from "./lib/prisma";
 import { getRedis } from "./lib/redis";
-import { defaultQueue } from "./lib/queues";
+import { getDefaultQueue } from "./lib/queues";
 import { enqueueExpiryJob, processExpiryJob } from "./services/matchService";
 import { enqueueVerificationTtlJob, processVerificationTtlJob } from "./jobs/verificationTtlJob";
 import { enqueueProxySessionJob, processProxySessionJob } from "./jobs/proxySessionJob";
@@ -21,6 +21,7 @@ async function bootstrap() {
   await startTelemetry();
   await prisma.$connect();
   const redisClient = getRedis();
+  const defaultQueue = getDefaultQueue();
   await redisClient.connect();
   await defaultQueue.waitUntilReady();
   await enqueueExpiryJob(defaultQueue);

@@ -1,5 +1,5 @@
 import type { Queue } from "bullmq";
-import { defaultQueue } from "../lib/queues";
+import { getDefaultQueue } from "../lib/queues";
 import { sendConciergeMessage, type ConciergeSmsPayload } from "../services/conciergeSmsService";
 import { createLogger } from "../lib/logger";
 
@@ -21,7 +21,7 @@ export async function processSmsSendJob(name: string, data: ConciergeSmsPayload)
     if (result.kind === "sent") {
       return { id: result.sid, channel: "sms" };
     }
-    await enqueueSmsSendJob(defaultQueue, data, result.delayMs);
+    await enqueueSmsSendJob(getDefaultQueue(), data, result.delayMs);
     return { queued: true, reason: result.reason };
   } catch (error) {
     logger.error({ err: error, userId: data.userId, templateKey: data.templateKey }, "SMS job failed");

@@ -1,6 +1,6 @@
 import type { Queue } from "bullmq";
 import { createLogger } from "../lib/logger";
-import { defaultQueue } from "../lib/queues";
+import { getDefaultQueue } from "../lib/queues";
 import { claimDueDeletionRequests, runAccountDeletionEraser } from "../services/accountDeletionService";
 
 const SCHEDULER_JOB = "accountDeletion:scheduler";
@@ -36,6 +36,7 @@ export async function processAccountDeletionJob(jobName: string, data?: { reques
 async function runScheduler() {
   try {
     const claimed = await claimDueDeletionRequests();
+    const defaultQueue = getDefaultQueue();
     await Promise.all(
       claimed.map((requestId) =>
         defaultQueue.add(

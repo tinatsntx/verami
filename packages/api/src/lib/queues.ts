@@ -1,8 +1,13 @@
 import { Queue } from "bullmq";
 import { getRedis } from "./redis";
 
-const connection = getRedis();
+let defaultQueue: Queue | null = null;
 
-export const defaultQueue = new Queue("verami-default", {
-  connection
-});
+export function getDefaultQueue(): Queue {
+  if (!defaultQueue) {
+    defaultQueue = new Queue("verami-default", {
+      connection: getRedis()
+    });
+  }
+  return defaultQueue;
+}
