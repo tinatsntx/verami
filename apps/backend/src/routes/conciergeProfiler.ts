@@ -39,9 +39,9 @@ import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
 const DEBUG_ENABLED = process.env.CONCIERGE_DEBUG === "1";
 const PROFILER_ENABLED = process.env.PROFILER_ENABLED !== "false";
-const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? "development";
+const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? (NODE_ENV === "production" ? "" : "dev-only-insecure");
 const SHOULD_SEED_FALLBACK = NODE_ENV !== "production";
 const KM_TO_MILES = 0.621371;
 const MIN_QUESTIONS_FOR_SUBMIT = 4;

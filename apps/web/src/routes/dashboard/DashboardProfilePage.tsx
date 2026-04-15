@@ -973,7 +973,7 @@ export function DashboardProfilePage() {
               disabled={!chemistryCanStart}
               className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {chemistryBusy ? "Starting..." : "Start web scan"}
+              {chemistryBusy ? "Starting..." : "Start Chemistry on phone"}
             </button>
             <button
               type="button"
@@ -1016,7 +1016,9 @@ export function DashboardProfilePage() {
                     Open mobile scan link
                   </a>
                 </div>
-                <p className="text-xs text-slate-500">Native app auto-scan: coming soon.</p>
+                <p className="text-xs text-slate-500">
+                  Chemistry continues in your phone browser today. Native-app handoff is not required.
+                </p>
                 <p className="text-xs text-slate-500">Session expires: {formatDateTime(chemistryExpiresAt)}</p>
               </div>
             </div>

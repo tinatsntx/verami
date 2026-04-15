@@ -134,7 +134,7 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
             "Priority matching lane",
             "Up to 6 profile photos",
             "Founding badge",
-            "Concierge tools (coming soon)",
+            "Priority concierge review",
           ]}
           tier="FOUNDING_VERIFIED"
           trialDays={normalizeTrialDays(founding.trialDays)}
@@ -158,7 +158,7 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
             "Highest priority matching lane",
             "Up to 9 profile photos",
             "Member badge",
-            "Concierge tools (coming soon)",
+            "Priority concierge review",
           ]}
           tier="VERIFIED"
           trialDays={normalizeTrialDays(verified.trialDays)}

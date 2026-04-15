@@ -204,10 +204,12 @@ export function domainEventPublisherEnabled(envValue = process.env.EVENTS_PUBLIS
   return envValue !== "0";
 }
 
-export function startDomainEventPublisher(): void {
+export function startDomainEventPublisher(): { stop: () => void } {
   if (!domainEventPublisherEnabled()) {
     console.info(JSON.stringify({ event: "domain_events.publisher.disabled" }));
-    return;
+    return {
+      stop: () => undefined,
+    };
   }
 
   const intervalMs = parseNumberEnv("EVENTS_PUBLISHER_INTERVAL_MS", DEFAULT_INTERVAL_MS, 1000, 300_000);
@@ -226,5 +228,9 @@ export function startDomainEventPublisher(): void {
   };
 
   void tick();
-  setInterval(tick, intervalMs);
+  const timer = setInterval(tick, intervalMs);
+
+  return {
+    stop: () => clearInterval(timer),
+  };
 }

@@ -24,6 +24,4 @@ export function registerCoreMiddleware(app: Express): void {
   app.use(requestContext());
   app.use(express.json({ limit: "1mb" }));
   app.use(express.urlencoded({ extended: true }));
-
-  // TODO: add request logging, csrf, and validation middleware.
 }

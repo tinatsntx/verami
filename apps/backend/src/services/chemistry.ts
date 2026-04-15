@@ -257,6 +257,9 @@ async function inferPhotoQuality(image: Buffer): Promise<{ blurry: boolean; lowL
 }
 
 export function chemistryMode(): ChemistryMode {
+  if (typeof process.env.CHEMISTRY_ENABLED === "string" && !parseBoolean(process.env.CHEMISTRY_ENABLED, false)) {
+    return "off";
+  }
   return (process.env.CHEMISTRY_MODE ?? "").trim().toLowerCase() === "on" ? "on" : "off";
 }
 

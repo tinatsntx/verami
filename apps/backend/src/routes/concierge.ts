@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import type { Prisma } from "../prismaClient";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
@@ -23,6 +24,25 @@ import {
 } from "../services/dashboardConcierge";
 import { buildConciergeOperatorContext } from "../services/conciergeOperatorContext";
 export const router = Router();
+
+const memberScopedKey = (req: { user?: { id?: string }; ip?: string | undefined }) =>
+  req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip ?? "unknown");
+
+const conciergeMessageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => memberScopedKey(req as { user?: { id?: string }; ip?: string | undefined }),
+}) as unknown as RequestHandler;
+
+const conciergeIntakeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => memberScopedKey(req as { user?: { id?: string }; ip?: string | undefined }),
+}) as unknown as RequestHandler;
 
 type Session = {
   messages: Msg[];
@@ -298,7 +318,7 @@ router.get("/thread", validate(conciergeThreadQuerySchema, "query"), async (req,
   }
 });
 
-router.post("/message", validate(conciergeThreadMessageSchema), async (req, res) => {
+router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessageSchema), async (req, res) => {
   const userId = req.user?.id;
   if (!userId) {
     res.status(401).json({ ok: false, error: "unauthorized" });
@@ -416,7 +436,7 @@ router.post("/intake/draft", validate(conciergeDraftSaveSchema), (req, res) => {
   res.json({ ok: true, updatedAt });
 });
 
-router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, res) => {
+router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
     const {
       name: providedName,
@@ -516,7 +536,7 @@ router.post("/intake/start", validate(conciergeIntakeStartSchema), async (req, r
   }
 });
 
-router.post("/intake/reply", validate(conciergeIntakeReplySchema), async (req, res) => {
+router.post("/intake/reply", conciergeIntakeLimiter, validate(conciergeIntakeReplySchema), async (req, res) => {
   try {
     const { sessionId, text: rawText, directive, context } =
       req.body as ConciergeIntakeReplyInput;
@@ -565,7 +585,7 @@ router.post("/intake/reply", validate(conciergeIntakeReplySchema), async (req, r
   }
 });
 
-router.post("/intake/complete", validate(conciergeIntakeCompleteSchema), async (req, res) => {
+router.post("/intake/complete", conciergeIntakeLimiter, validate(conciergeIntakeCompleteSchema), async (req, res) => {
   try {
     const { sessionId, email: providedEmail } = req.body as ConciergeIntakeCompleteInput;
     const session = SESSIONS.get(sessionId);

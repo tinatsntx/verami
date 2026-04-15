@@ -3312,7 +3312,7 @@ export function ConciergeChatPage() {
                             'Day and time TBD'}
                         </p>
                         <p className="text-sm text-slate-500">
-                          {locationSummary || 'Details coming soon'}
+                          {locationSummary || 'Details pending'}
                         </p>
                         {plan.notes ? (
                           <p className="mt-2 rounded-lg bg-white px-3 py-2 text-sm text-slate-600">
@@ -3662,7 +3662,7 @@ export function ConciergeChatPage() {
                     ? [intro.plan.vibe, intro.plan.area]
                         .map((value) => (value ?? '').toString().trim())
                         .filter((value) => value.length > 0)
-                        .join(' • ') || 'Details coming soon'
+                      .join(' • ') || 'Details pending'
                     : '';
                   const chat = suggestion.chat ?? null;
                   const chatMessages = chatMessagesById[suggestion.id] ?? [];

@@ -1,10 +1,21 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { authMiddleware } from "../middleware/auth";
 import { validate } from "../middleware/validate";
 
 const router = Router();
+const reportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const request = req as { user?: { id?: string }; ip?: string | undefined };
+    return request.user?.id ? `user:${request.user.id}` : ipKeyGenerator(request.ip ?? "unknown");
+  },
+}) as unknown as RequestHandler;
 
 const reportSchema = z
   .object({
@@ -15,7 +26,7 @@ const reportSchema = z
   })
   .strict();
 
-router.post("/", authMiddleware(), validate(reportSchema), async (req, res) => {
+router.post("/", reportLimiter, authMiddleware(), validate(reportSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof reportSchema>;
   const reporterId = req.user!.id;
 

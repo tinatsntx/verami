@@ -4,6 +4,14 @@ AI-first dating app with an **AI concierge** front door and escrow-backed date s
 
 > Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**, **Trial length: `TRIAL_DAYS = 7` (from `@duet/shared`)**. Override via environment variables validated by `@duet/config`.
 
+## Canonical backend
+
+The canonical production member backend is `apps/backend`.
+
+- Add new member product routes there.
+- Treat `packages/api` as legacy-only unless a route family is explicitly documented otherwise.
+- See [docs/production/canonical-backend.md](docs/production/canonical-backend.md) and [docs/production/route-ownership.md](docs/production/route-ownership.md).
+
 ## Quick Start
 
 ### Prerequisites
@@ -40,10 +48,22 @@ PAYPAL_WEBHOOK_ID=...
 ```
 Optional dev helper: set `ALLOW_DEV_IMPERSONATION=true` (non-production only) to keep header-based user spoofing for local/manual testing. Production always requires Bearer JWT.
 Admin endpoints require a JWT with `roles` including `admin`; optionally set `ALLOW_DEV_ADMIN_BASIC=true` in non-production to keep legacy Basic auth for local tooling.
+Production startup now fails closed if either of those bypass flags is enabled.
 Abuse guardrails (optional rollout):
 - `ABUSE_GUARDRAILS_ENABLED=1`
 - `JOB_SOLICITATION_COOLDOWN_THRESHOLD=3`
 - `JOB_SOLICITATION_COOLDOWN_SECONDS=86400`
+
+Trust/assessment rollout flags:
+- `FEATURE_RCFA_ENABLED`
+- `FEATURE_RCFA_MATCH_RANKING_ENABLED`
+- `FEATURE_RCFA_EXPLANATIONS_ENABLED`
+- `ID_AGE_CHECK_ENABLED`
+- `SELFIE_AGE_GATE_ENABLED`
+- `FACE_CHECK_ENABLED`
+- `CHEMISTRY_ENABLED`
+
+Stub-backed ID-age and selfie-age features are blocked in production by default. Override only intentionally with `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true`.
 
 ### CORS (fail closed)
 - Configure `ALLOWED_ORIGINS` as a comma-separated list (no spaces) of allowed browser origins.
@@ -80,10 +100,16 @@ Frontend routes:
 # Terminal 1 - backend API
 npm run dev:backend
 
-# Terminal 2 - web intake wizard
+# Terminal 2 - backend worker (domain event publisher)
+npm run dev:backend:worker
+
+# Terminal 3 - backend cron runner (scheduled business jobs)
+npm run dev:backend:cron
+
+# Terminal 4 - web intake wizard
 npm run dev --workspace apps/web
 
-# Terminal 3 (optional) - mobile client (Expo)
+# Terminal 5 (optional) - mobile client (Expo)
 npm run dev:mobile
 ```
 Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to this origin. Expo opens the project dashboard for simulators or Expo Go.
@@ -106,6 +132,8 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 - `npm run typecheck`
 - Start Postgres (`cd infra && docker compose up -d`) and set `DATABASE_URL`, then run `npm run db:migrate` + `npm run test`
 - `npm run build`
+- `npm run test --workspace apps/backend -- --runInBand` or the targeted workspace suite you changed
+- `npm run test:e2e`
 - Verify health endpoints and a basic intake flow in production
 
 ## Sprint 0 (Verami Platform) Quickstart
@@ -152,7 +180,7 @@ npm run test:e2e
 - To view logs locally, start the service (`npm run dev:backend` or `npm run dev:api`) and exercise endpoints; structured lines will appear in the terminal.
 
 ### Render blueprint
-Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisions the API + web services with the same `sk_test`/`pk_test` keys from `.env.example`. Apply it with `render blueprint apply infra/render/render.yaml` and hit `/health/stripe` to verify Render surfaced the env vars.
+Sprint 0 ships a Render blueprint under `infra/render/render.yaml`. The canonical HTTP service remains `duet-api`, with separate worker and cron services for background processing. Apply it with `render blueprint apply infra/render/render.yaml` and verify `/health` plus the background services after sync.
 
 ### Membership checkout (PayPal)
 - Payments provider flag: set `PAYMENTS_PROVIDER=paypal` (default). Stripe is legacy and not mounted unless explicitly enabled.
@@ -203,6 +231,9 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml` that provisio
 - [Security Review Checklist](docs/SECURITY_REVIEW_CHECKLIST.md)
 - [Rollout Plan](docs/LAUNCH_PLAN.md)
 - [Face Check + Chemistry](docs/FACECHECK_CHEMISTRY.md)
+- [Canonical Backend](docs/production/canonical-backend.md)
+- [Route Ownership](docs/production/route-ownership.md)
+- [Ship Log](docs/production/ship-log.md)
 
 ## Current Status
 - ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)

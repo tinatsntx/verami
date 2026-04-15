@@ -645,7 +645,7 @@ export function MediaStep() {
               Add
             </button>
           </div>
-          <p className="text-xs text-slate-500">Drag-and-drop coming soon. For now share a private link (Google Drive, Dropbox, etc.).</p>
+          <p className="text-xs text-slate-500">Use a private link for now (Google Drive, Dropbox, etc.).</p>
           {photoError && (
             <p className="text-sm text-red-600" role="alert">
               {photoError}

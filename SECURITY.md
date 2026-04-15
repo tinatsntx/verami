@@ -1,32 +1,63 @@
 # Security Overview
 
-## Authentication & Verification
-- Email OTP endpoints (`/v1/auth/request-otp`, `/v1/auth/verify-otp`) hash codes (`sha256`) before storage in `OtpToken`
-  and enforce max attempts per token. Codes are returned in responses only for non-production builds to support local
-  testing.
-- Consent endpoint (`/v1/auth/consent`) records matchmaking/verification toggles on the Profile record, ensuring
-  document verification is blocked until consent is granted.
-- Document verification calls a mock adapter under `/v1/verification/document/start`. The adapter interface lives in
-  `src/verify/providers`, enabling a real provider drop-in without touching route contracts.
+## Canonical production backend
+- The canonical member-product backend is `apps/backend`.
+- `packages/api` is legacy-only and should not be treated as the source of truth for member auth, verification, RCFA, matching, or dashboard behavior.
 
-## Request Validation & Error Handling
-- Every route passes through `validate` middleware to coerce/validate payloads with shared Zod schemas. Unknown fields are
-  rejected (`.strict()`), and per-field messages bubble back to clients.
-- Express `registerCoreMiddleware` currently applies JSON parsing and CORS. `helmet`, rate limiting, request logging,
-  and CSRF protections are TODOs noted in `registerCoreMiddleware.ts`.
+## Authentication and admin access
+- Bearer JWT is the production auth path.
+- Admin routes require a JWT carrying the `admin` role.
+- Non-production helpers still exist for local tooling:
+  - `ALLOW_DEV_IMPERSONATION`
+  - `ALLOW_DEV_ADMIN_BASIC`
+- Production startup now fails closed if either helper is enabled.
 
-## Data Protection
-- Prisma models extend `profiles` with explicit consent flags and add `verification_status` for minimal status storage:
-  provider, status, reference, and optional redacted URL only. No raw ID media is persisted.
-- Intake drafts are currently stored in-memory for rapid iteration; migrating to the database will follow once migrations
-  are wired to avoid data loss between restarts.
+## Runtime safety assertions
+Production startup blocks on:
+- dev bypass flags enabled
+- weak or missing `JWT_SECRET` / `JWT_ACCESS_SECRET`
+- weak or missing `EMAIL_JWT_SECRET`
+- weak or missing `CONCIERGE_STATE_SECRET` when the concierge profiler is enabled
+- missing `ALLOWED_ORIGINS` / `FRONTEND_ORIGIN`
+- missing webhook secrets for enabled payment or identity paths
+- stub-backed ID-age or selfie-age features enabled without an explicit override
 
-## Secrets & Configuration
-- Typed environment loading lives in `@duet/config`. Required keys (OpenAI, Stripe, database) must be provided before the
-  server boots. Web app expects `VITE_API_BASE_URL` to target the API origin.
+## Request protection
+- `registerCoreMiddleware` applies:
+  - `helmet` in production
+  - coarse global rate limiting
+  - stricter route-level throttles for report submission, concierge generation, membership checkout, admin mutations, and phone verification
+  - structured request logging
+  - request context
+  - JSON/urlencoded parsing
+- CSRF protection is enforced for cookie-authenticated unsafe requests in production (or when `ENABLE_CSRF=true`), with explicit exemptions for upload/webhook-style flows and Bearer-token requests.
+- CORS fails closed in production when no allowlist is configured.
 
-## Pending Hardening Tasks
-- Add rate limiting middleware (OTP endpoints first), structured request logging, and CSRF protection for state-changing
-  routes.
-- Replace the mock verification provider with a real vendor behind the same interface and store audit logs of decisions.
-- Persist intake drafts and verification events in the database with migrations + tests.
+## Verification and trust features
+- Phone verification is rate-limited and backed by Twilio or mock/test modes depending environment.
+- Selfie review, selfie-age gating, and ID-age fallback are intentionally treated as separate capabilities.
+- Stub-backed ID-age and selfie-age features are blocked in production by default unless `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true` is set deliberately.
+- Feature flags available for staged rollout:
+  - `ID_AGE_CHECK_ENABLED`
+  - `SELFIE_AGE_GATE_ENABLED`
+  - `FACE_CHECK_ENABLED`
+  - `CHEMISTRY_ENABLED`
+  - `FEATURE_RCFA_ENABLED`
+  - `FEATURE_RCFA_MATCH_RANKING_ENABLED`
+  - `FEATURE_RCFA_EXPLANATIONS_ENABLED`
+
+## Sensitive data handling
+- RCFA scoring keys remain server-side under `config/rcfa/rcfa_v1/`.
+- Participant-facing RCFA administration does not expose construct names per item.
+- Matching uses compatibility vectors and explicit preference mismatches, not a single deterministic score.
+- Verification media is uploaded to storage, processed, and cleaned up with best-effort deletion paths instead of being retained indefinitely in the database.
+
+## Logging and observability
+- Request logs include correlation context such as `requestId`.
+- Domain events are published out of process through a dedicated worker entrypoint.
+- Scheduled business jobs now run via a dedicated cron entrypoint instead of the HTTP server path.
+
+## Current limitations
+- ID-age fallback remains a stub integration and should not be represented as vendor-backed verification.
+- Selfie-age gating is heuristic-only and should not be represented as definitive age verification.
+- `packages/api` still exists in-repo for legacy-only transitional traffic and should not be treated as the member-product source of truth.
