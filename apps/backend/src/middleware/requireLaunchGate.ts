@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
@@ -179,7 +179,7 @@ const normalizeMode = (value: string | null | undefined): LaunchMode | null => {
   return null;
 };
 
-export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRegionKey) => {
+export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRegionKey): RequestHandler => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
       process.env.NODE_ENV !== "production";
@@ -329,9 +329,9 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
   });
 };
 
-export const requireLaunchGate = () => requireLaunchAccess();
+export const requireLaunchGate = (): RequestHandler => requireLaunchAccess();
 
-export const requireRcfaComplete = () => {
+export const requireRcfaComplete = (): RequestHandler => {
   if (!rcfaEnabled()) {
     return (_req: Request, _res: Response, next: NextFunction) => {
       next();
@@ -384,7 +384,7 @@ export const requireRcfaComplete = () => {
   });
 };
 
-export const requireHighTrust = () => {
+export const requireHighTrust = (): RequestHandler => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
       process.env.NODE_ENV !== "production";
