@@ -23,66 +23,81 @@ async function main() {
 
   try {
     await page.goto(`${webBaseUrl}/launch-gate`, { waitUntil: "networkidle" });
+    const eligibleHeading = page.getByRole("heading", { name: /dallas.?fort worth beta|you.?re in/i });
+    const needsGeoHeading = page.getByRole("heading", { name: /precise location.*dallas access/i });
+    const ineligibleHeading = page.getByRole("heading", { name: /not live in your area yet/i });
+    const loginCta = page.getByRole("button", { name: /log in to existing account|log in instead/i });
+    const zipFallbackInput = page.getByRole("textbox", { name: /re-check with zip/i });
+    const zipFallbackButton = page.getByRole("button", { name: /check zip/i });
+
     await Promise.race([
-      page.getByRole("heading", { name: /you.?re in/i }).waitFor(),
-      page.getByRole("heading", { name: /confirm your area/i }).waitFor(),
+      eligibleHeading.waitFor(),
+      needsGeoHeading.waitFor(),
+      ineligibleHeading.waitFor(),
     ]);
 
-    const betaHeading = page.getByRole("heading", { name: /you.?re in/i });
-    const confirmAreaHeading = page.getByRole("heading", { name: /confirm your area/i });
-    const betaVisible = await betaHeading.isVisible().catch(() => false);
-    const confirmAreaVisible = await confirmAreaHeading.isVisible().catch(() => false);
+    let readyState = "unknown";
+    let zipFallbackUsed = false;
 
-    let finalUrl = page.url();
-    let googleVisible = false;
-    let emailVisible = false;
-    let betaCtasVisible = false;
+    const eligibleVisible = await eligibleHeading.isVisible().catch(() => false);
+    const needsGeoVisible = await needsGeoHeading.isVisible().catch(() => false);
+    const ineligibleVisible = await ineligibleHeading.isVisible().catch(() => false);
 
-    if (betaVisible) {
-      const createAccountButton = page.getByRole("button", { name: /create account/i });
-      const loginButton = page.getByRole("button", { name: /log in instead/i });
-      const createAccountVisible = await createAccountButton.isVisible().catch(() => false);
-      const loginVisible = await loginButton.isVisible().catch(() => false);
-      betaCtasVisible = createAccountVisible && loginVisible;
-      assert(
-        betaCtasVisible,
-        "[live-ui] Expected both create-account and login CTAs to be visible on the beta launch gate.",
-      );
-    } else if (confirmAreaVisible) {
-      await page.getByRole("button", { name: /use zip instead/i }).click();
-
-      const zipInput = page.getByRole("textbox", { name: /zip code/i });
-      await zipInput.fill(zipCode);
-
-      await Promise.all([
-        page.waitForURL(/\/login(\?|$)/),
-        page.getByRole("button", { name: /check zip/i }).click(),
-      ]);
-
-      await page.getByRole("heading", { name: /log into your account/i }).waitFor();
-
-      const googleButton = page.getByRole("button", { name: /continue with google/i });
-      const emailButton = page.getByRole("button", { name: /send magic link/i });
-
-      googleVisible = await googleButton.isVisible().catch(() => false);
-      emailVisible = await emailButton.isVisible().catch(() => false);
+    if (eligibleVisible) {
+      readyState = "eligible";
+    } else if (needsGeoVisible) {
+      readyState = "needs_geo";
+      zipFallbackUsed = true;
 
       assert(
-        googleVisible || emailVisible,
-        "[live-ui] Expected at least one login provider CTA to be visible on /login.",
+        await zipFallbackInput.isVisible().catch(() => false),
+        "[live-ui] Expected ZIP fallback input to be visible in the needs-geo state.",
       );
-      finalUrl = page.url();
+      assert(
+        await zipFallbackButton.isVisible().catch(() => false),
+        "[live-ui] Expected ZIP fallback submit button to be visible in the needs-geo state.",
+      );
+
+      await zipFallbackInput.fill(zipCode);
+      await zipFallbackButton.click();
+      await page.waitForLoadState("networkidle");
+    } else if (ineligibleVisible) {
+      throw new Error("[live-ui] Launch gate stayed in the out-of-pilot state before ZIP fallback.");
     } else {
       throw new Error("[live-ui] Launch gate did not reach a recognized ready state.");
     }
 
+    const loginVisible = await loginCta.isVisible().catch(() => false);
+    assert(loginVisible, "[live-ui] Expected a login CTA to be visible on the launch gate.");
+
+    await Promise.all([
+      page.waitForURL(/\/login(\?|$)/),
+      loginCta.click(),
+    ]);
+
+    const googleButton = page.getByRole("button", { name: /continue with google/i });
+    const emailButton = page.getByRole("button", { name: /send magic link/i });
+    const authHeading = page.getByRole("heading", { name: /log into your account/i });
+
+    await Promise.race([
+      authHeading.waitFor(),
+      googleButton.waitFor(),
+      emailButton.waitFor(),
+    ]);
+
+    const googleVisible = await googleButton.isVisible().catch(() => false);
+    const emailVisible = await emailButton.isVisible().catch(() => false);
+    assert(
+      googleVisible || emailVisible,
+      "[live-ui] Expected at least one login provider CTA to be visible on /login.",
+    );
+
     console.log("[live-ui] PASS");
     console.log(` - launch gate URL: ${webBaseUrl}/launch-gate`);
     console.log(` - pilot zip: ${zipCode}`);
-    console.log(` - final URL: ${finalUrl}`);
-    console.log(` - beta state visible: ${betaVisible}`);
-    console.log(` - confirm-area state visible: ${confirmAreaVisible}`);
-    console.log(` - beta CTAs visible: ${betaCtasVisible}`);
+    console.log(` - initial ready state: ${readyState}`);
+    console.log(` - zip fallback used: ${zipFallbackUsed}`);
+    console.log(` - final URL: ${page.url()}`);
     console.log(` - providers visible: google=${googleVisible}, email=${emailVisible}`);
   } finally {
     await browser.close();
