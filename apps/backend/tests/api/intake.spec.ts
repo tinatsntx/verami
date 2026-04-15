@@ -1,4 +1,5 @@
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../src/app";
@@ -8,6 +9,9 @@ import * as selfieAgeGateService from "../../src/services/selfieAgeGate";
 import * as idAgeCheckService from "../../src/services/idAgeCheck";
 
 const app = createApp();
+const JWT_SECRET = "test-jwt-secret";
+process.env.JWT_SECRET = JWT_SECRET;
+const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
 const userUpsertMock = vi.spyOn(prisma.user, "upsert");
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
@@ -181,11 +185,13 @@ describe("verification document flow", () => {
   it("rejects document verification when consent is missing", async () => {
     userFindUniqueMock.mockResolvedValue({
       id: "user-403",
+      email: "noconset@example.com",
       profile: { consentVerification: false },
     } as any);
 
     const res = await request(app)
       .post("/v1/verification/document/start")
+      .set("Authorization", `Bearer ${tokenFor("user-403")}`)
       .send({ email: "noconset@example.com", documentType: "passport" })
       .expect(403);
 

@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { prisma } from "../db/prisma";
@@ -19,6 +20,8 @@ describeDb("phone verification guardrails", () => {
   let app: Express;
   let resetPhoneVerificationGuards: () => void;
   let resetPhoneVerificationAttemptGuards: () => void;
+  const userIds = new Map(TEST_EMAILS.map((email, index) => [email, `22000000-0000-0000-0000-${(index + 1).toString().padStart(12, "0")}`]));
+  const tokenFor = (email: string) => jwt.sign({ sub: userIds.get(email) }, process.env.JWT_SECRET!);
 
   beforeAll(async () => {
     process.env.JWT_SECRET = "test-jwt-secret";
@@ -60,6 +63,13 @@ describeDb("phone verification guardrails", () => {
         email: { in: TEST_EMAILS },
       },
     });
+    await prisma.user.createMany({
+      data: TEST_EMAILS.map((email) => ({
+        id: userIds.get(email)!,
+        email,
+        verified: true,
+      })),
+    });
   });
 
   afterAll(async () => {
@@ -90,6 +100,7 @@ describeDb("phone verification guardrails", () => {
     for (let i = 0; i < 6; i++) {
       await request(app)
         .post("/v1/verification/phone/start")
+        .set("Authorization", `Bearer ${tokenFor(email)}`)
         .send({
           email,
           phone: `+12125550${(100 + i).toString()}`,
@@ -100,6 +111,7 @@ describeDb("phone verification guardrails", () => {
 
     const limited = await request(app)
       .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor(email)}`)
       .send({
         email,
         phone: "+12125550999",
@@ -117,11 +129,13 @@ describeDb("phone verification guardrails", () => {
 
     await request(app)
       .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor(email)}`)
       .send({ email, phone, country: "US" })
       .expect(200);
 
     const cooledDown = await request(app)
       .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor(email)}`)
       .send({ email, phone, country: "US" })
       .expect(429);
 
@@ -130,9 +144,9 @@ describeDb("phone verification guardrails", () => {
 
   it("blocks duplicate-account phone reuse heuristics", async () => {
     const phone = "+12125550112";
-    await prisma.user.create({
+    await prisma.user.update({
+      where: { email: "phone-owner@example.com" },
       data: {
-        email: "phone-owner@example.com",
         phone,
         phoneNumber: phone,
         phoneVerified: true,
@@ -142,6 +156,7 @@ describeDb("phone verification guardrails", () => {
 
     const res = await request(app)
       .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor("phone-duplicate@example.com")}`)
       .send({
         email: "phone-duplicate@example.com",
         phone,
@@ -158,6 +173,7 @@ describeDb("phone verification guardrails", () => {
 
     await request(app)
       .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor(email)}`)
       .send({ email, phone, country: "US" })
       .expect(200);
 
@@ -165,6 +181,7 @@ describeDb("phone verification guardrails", () => {
       const expectedStatus = i < 5 ? 400 : 429;
       const response = await request(app)
         .post("/v1/verification/phone/check")
+        .set("Authorization", `Bearer ${tokenFor(email)}`)
         .send({
           email,
           phone,
@@ -182,6 +199,7 @@ describeDb("phone verification guardrails", () => {
 
     const locked = await request(app)
       .post("/v1/verification/phone/check")
+      .set("Authorization", `Bearer ${tokenFor(email)}`)
       .send({
         email,
         phone,
@@ -198,6 +216,7 @@ describeDb("phone verification guardrails", () => {
     for (let i = 0; i < 4; i++) {
       await request(app)
         .post("/v1/verification/phone/start")
+        .set("Authorization", `Bearer ${tokenFor(email)}`)
         .send({
           email,
           phone: `+12125550${(200 + i).toString()}`,
@@ -219,5 +238,19 @@ describeDb("phone verification guardrails", () => {
       },
     });
     expect(signals.length).toBeGreaterThan(0);
+  });
+
+  it("rejects attempts to verify another user's phone state", async () => {
+    const res = await request(app)
+      .post("/v1/verification/phone/start")
+      .set("Authorization", `Bearer ${tokenFor("phone-owner@example.com")}`)
+      .send({
+        email: "phone-duplicate@example.com",
+        phone: "+12125550991",
+        country: "US",
+      })
+      .expect(403);
+
+    expect(res.body?.error?.details?.reason).toBe("verification_email_mismatch");
   });
 });

@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { prisma } from "../db/prisma";
 import { AppError } from "../middleware/errors";
 import { isMembershipActive } from "./membershipService";
+import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
@@ -65,12 +66,7 @@ function getGracePeriodHours(): number {
 }
 
 function reauthSecret(): string {
-  return (
-    process.env.ACCOUNT_DELETION_REAUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    process.env.JWT_ACCESS_SECRET ||
-    "verami-account-deletion-dev-secret"
-  );
+  return readStableRuntimeSecret("ACCOUNT_DELETION_REAUTH_SECRET", ["JWT_SECRET", "JWT_ACCESS_SECRET"]);
 }
 
 function signProof(userId: string, timestamp: number): string {

@@ -1,5 +1,12 @@
 import { vi } from "vitest";
 
+process.env.NODE_ENV ??= "test";
+process.env.JWT_SECRETS ??= "test-jwt-secret";
+process.env.TURN_STATIC_SECRET ??= "test-turn-static-secret";
+process.env.RTC_SIGNALING_SECRET ??= "test-rtc-signaling-secret";
+process.env.REAUTH_SECRET ??= "test-reauth-secret";
+process.env.CSRF_SECRET ??= "test-csrf-secret";
+
 const makeModel = () => ({
   findFirst: vi.fn(),
   findUnique: vi.fn(),

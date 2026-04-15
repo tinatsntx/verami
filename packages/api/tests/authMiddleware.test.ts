@@ -22,7 +22,7 @@ describe("authMiddleware", () => {
 
   test("accepts valid token", async () => {
     vi.spyOn(sessionRegistry, "ensureSessionActive").mockResolvedValueOnce(undefined);
-    const token = jwt.sign({ sub: "user-1" }, env.JWT_SECRETS[0] ?? "changeme");
+    const token = jwt.sign({ sub: "user-1" }, env.JWT_SECRETS[0]);
     const req = { headers: { authorization: `Bearer ${token}` }, ip: "127.0.0.2" } as unknown as Request;
     const res = mockResponse();
     const nextSpy = { called: false };
@@ -37,7 +37,7 @@ describe("authMiddleware", () => {
 
   test("rejects revoked session", async () => {
     vi.spyOn(sessionRegistry, "ensureSessionActive").mockRejectedValueOnce(new Error("SESSION_REVOKED"));
-    const token = jwt.sign({ sub: "user-2" }, env.JWT_SECRETS[0] ?? "changeme");
+    const token = jwt.sign({ sub: "user-2" }, env.JWT_SECRETS[0]);
     const req = { headers: { authorization: `Bearer ${token}` }, ip: "127.0.0.3" } as unknown as Request;
     const res = mockResponse();
     authMiddleware(req, res, () => undefined);

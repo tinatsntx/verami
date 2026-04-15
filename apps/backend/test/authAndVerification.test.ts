@@ -91,14 +91,23 @@ describe("verification routes", () => {
     startCheckMock.mockReset();
   });
 
+  it("requires auth before starting document verification", async () => {
+    await request(app)
+      .post("/v1/verification/document/start")
+      .send({ email: "user@example.com", documentType: "passport" })
+      .expect(401);
+  });
+
   it("rejects verification start when consent missing", async () => {
     userFindUniqueMock.mockResolvedValue({
       id: "user-1",
+      email: "user@example.com",
       profile: { consentVerification: false },
     } as any);
 
     const res = await request(app)
       .post("/v1/verification/document/start")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
       .send({ email: "user@example.com", documentType: "passport" })
       .expect(403);
 
@@ -109,6 +118,7 @@ describe("verification routes", () => {
   it("stores verification result when consented", async () => {
     userFindUniqueMock.mockResolvedValue({
       id: "user-1",
+      email: "user@example.com",
       profile: { consentVerification: true },
     } as any);
 
@@ -120,6 +130,7 @@ describe("verification routes", () => {
 
     const res = await request(app)
       .post("/v1/verification/document/start")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
       .send({ email: "user@example.com", documentType: "passport" })
       .expect(200);
 
@@ -130,10 +141,35 @@ describe("verification routes", () => {
     expect(res.body.result.status).toBe("approved");
   });
 
-  it("returns null status when no record exists", async () => {
-    verificationFindFirstMock.mockResolvedValue(null);
+  it("rejects document verification requests for another email", async () => {
+    userFindUniqueMock.mockResolvedValue({
+      id: "user-1",
+      email: "owner@example.com",
+      profile: { consentVerification: true },
+    } as any);
 
-    const res = await request(app).get("/v1/verification/status").query({ email: "user@example.com" }).expect(200);
+    const res = await request(app)
+      .post("/v1/verification/document/start")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
+      .send({ email: "victim@example.com", documentType: "passport" })
+      .expect(403);
+
+    expect(res.body.error.details?.reason).toBe("verification_email_mismatch");
+    expect(startCheckMock).not.toHaveBeenCalled();
+  });
+
+  it("returns null status when no record exists", async () => {
+    userFindUniqueMock.mockResolvedValue({
+      id: "user-1",
+      email: "user@example.com",
+      profile: { consentVerification: true },
+    } as any);
+
+    const res = await request(app)
+      .get("/v1/verification/status")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
+      .query({ email: "user@example.com" })
+      .expect(200);
 
     expect(res.body).toEqual({ ok: true, status: null });
   });

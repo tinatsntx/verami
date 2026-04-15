@@ -142,7 +142,7 @@ const shouldAttachCsrf = (method?: string): boolean => {
   return UNSAFE_METHODS.has(normalized);
 };
 
-const PUBLIC_NO_AUTH_PREFIXES = ["/v1/verification/phone/"];
+const PUBLIC_NO_AUTH_PREFIXES: string[] = [];
 
 const shouldAttachAuth = (path: string): boolean => {
   for (const prefix of PUBLIC_NO_AUTH_PREFIXES) {

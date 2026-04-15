@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import crypto from "node:crypto";
-import WebSocket from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 import pino from "pino";
 import { env } from "./config/env";
 
@@ -64,7 +64,7 @@ function removeConnection(connection: Connection) {
 }
 
 export function startSignalingServer(server: Server) {
-  const wss = new WebSocket.Server({
+  const wss = new WebSocketServer({
     server,
     path: "/signaling"
   });

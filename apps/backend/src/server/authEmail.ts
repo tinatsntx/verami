@@ -4,13 +4,18 @@ import sg from "@sendgrid/mail";
 import rateLimit from "express-rate-limit";
 
 import { prisma } from "../db/prisma";
+import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 
 sg.setApiKey(process.env.SENDGRID_API_KEY || "");
 
 const MAIL_FROM = process.env.MAIL_FROM || process.env.SENDGRID_SINGLE_SENDER || "no-reply@verami.app";
 const MAIL_REPLY_TO = process.env.MAIL_REPLY_TO || "support@verami.app";
-const EMAIL_JWT_SECRET = process.env.EMAIL_JWT_SECRET || "dev-secret";
-const VERIFY_BASE_URL = process.env.VERIFY_BASE_URL || "https://www.verami.app";
+const EMAIL_JWT_SECRET = readStableRuntimeSecret("EMAIL_JWT_SECRET");
+const VERIFY_BASE_URL =
+  process.env.VERIFY_BASE_URL ||
+  process.env.APP_URL ||
+  process.env.FRONTEND_ORIGIN ||
+  "https://www.verami.app";
 const EMAIL_COOLDOWN_MS = 2 * 60 * 1000; // two minutes
 
 const verifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 }) as unknown as express.RequestHandler;
@@ -62,15 +67,7 @@ function buildAllowlist(): Set<string> {
   return allowlist;
 }
 
-function resolveVerifyBaseUrl(req: Request): string {
-  const envBase = process.env.VERIFY_BASE_URL;
-  if (envBase) {
-    return normalizeBaseUrl(envBase);
-  }
-  const host = req.get("host");
-  if (host) {
-    return normalizeBaseUrl(`${req.protocol}://${host}`);
-  }
+export function resolveVerifyBaseUrl(_req: Request): string {
   return normalizeBaseUrl(VERIFY_BASE_URL);
 }
 
@@ -156,33 +153,35 @@ function remainingCooldownMs(lastSentAt: Date | null | undefined, now: Date) {
 }
 
 export function mountEmailRoutes(app: express.Express) {
-  app.get("/api/_debug/ping-email", async (req, res) => {
-    const testTo = String(req.query.to || "").trim();
-    if (!testTo) {
-      return res.status(400).json({ error: "to required ?to=you@example.com" });
-    }
+  if ((process.env.NODE_ENV ?? "development") !== "production") {
+    app.get("/api/_debug/ping-email", async (req, res) => {
+      const testTo = String(req.query.to || "").trim();
+      if (!testTo) {
+        return res.status(400).json({ error: "to required ?to=you@example.com" });
+      }
 
-    try {
-      await sg.send({
-        to: testTo,
-        from: MAIL_FROM,
-        replyTo: MAIL_REPLY_TO,
-        subject: "Verami debug email",
-        html: "<p>This is a test from /api/_debug/ping-email</p>",
-        trackingSettings: {
-          clickTracking: {
-            enable: false,
-            enableText: false,
+      try {
+        await sg.send({
+          to: testTo,
+          from: MAIL_FROM,
+          replyTo: MAIL_REPLY_TO,
+          subject: "Verami debug email",
+          html: "<p>This is a test from /api/_debug/ping-email</p>",
+          trackingSettings: {
+            clickTracking: {
+              enable: false,
+              enableText: false,
+            },
           },
-        },
-      });
-      return res.json({ ok: true, to: testTo, from: MAIL_FROM });
-    } catch (err) {
-      const detail = (err as any)?.response?.body || err;
-      console.error("DEBUG SEND ERROR", detail);
-      return res.status(500).json({ error: "send_failed", detail });
-    }
-  });
+        });
+        return res.json({ ok: true, to: testTo, from: MAIL_FROM });
+      } catch (err) {
+        const detail = (err as any)?.response?.body || err;
+        console.error("DEBUG SEND ERROR", detail);
+        return res.status(500).json({ error: "send_failed", detail });
+      }
+    });
+  }
 
   // Issue initial verification email
   app.post("/api/auth/request-email", verifyLimiter, jsonBody, async (req, res) => {

@@ -34,12 +34,13 @@ import {
 } from "@duet/reciprocal-matcher";
 import { runProfilerTurn, type TurnInput } from "../lib/profilerRuntime";
 import { createPipelineLogger } from "../lib/pipelineDiagnostics";
+import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
 const DEBUG_ENABLED = process.env.CONCIERGE_DEBUG === "1";
 const PROFILER_ENABLED = process.env.PROFILER_ENABLED !== "false";
-const STATE_SECRET = process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
+const STATE_SECRET = readStableRuntimeSecret("CONCIERGE_STATE_SECRET");
 const TOKEN_TTL_SECONDS = 60 * 60 * 2;
 const NODE_ENV = process.env.NODE_ENV ?? "development";
 const SHOULD_SEED_FALLBACK = NODE_ENV !== "production";

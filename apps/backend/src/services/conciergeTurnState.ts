@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import type { ProfileState } from "@duet/conversational-profiler";
 
+import { readStableRuntimeSecret } from "../config/runtimeSecrets";
+
 type TurnStateEnvelope = {
   userId: string;
   sessionId: string;
@@ -14,7 +16,7 @@ export type DecodeTurnStateResult =
   | { ok: false; error: "expired" | "invalid" | "user_mismatch" };
 
 function readStateSecret(): string {
-  return process.env.CONCIERGE_STATE_SECRET ?? "dev-only-insecure";
+  return readStableRuntimeSecret("CONCIERGE_STATE_SECRET");
 }
 
 function readTokenTtlSeconds(): number {

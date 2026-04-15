@@ -61,10 +61,8 @@ router.post("/document/start", validateBody(verificationStartSchema), asyncHandl
   const { email, documentType } = req.body as VerificationStartInput;
   const normalizedEmail = email.toLowerCase();
 
-  const user = await ensureVerificationConsent(normalizedEmail);
-  if (!user) {
-    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
-  }
+  const user = await requireAuthenticatedVerificationUser(req);
+  ensureEmailMatchesAuthenticatedUser(user.email, normalizedEmail);
 
   if (!user.profile?.consentVerification) {
     throw new AppError(403, "FORBIDDEN", "Verification consent required", {
@@ -74,12 +72,12 @@ router.post("/document/start", validateBody(verificationStartSchema), asyncHandl
 
   let startResult: unknown = null;
   if (typeof verificationProvider.startCheck === "function") {
-    startResult = await verificationProvider.startCheck({ email: normalizedEmail, documentType });
+    startResult = await verificationProvider.startCheck({ email: user.email, documentType });
   }
 
   const fetchedStatus =
     typeof verificationProvider.getStatus === "function"
-      ? await verificationProvider.getStatus(normalizedEmail)
+      ? await verificationProvider.getStatus(user.email)
       : null;
 
   const normalizedResult = normalizeStatus(startResult);
@@ -107,10 +105,8 @@ router.get("/status", asyncHandler(async (req, res) => {
     }
 
     const normalizedEmail = validation.data.email.toLowerCase();
-    const user = await ensureVerificationConsent(normalizedEmail);
-    if (!user) {
-      return res.json({ ok: true, status: null });
-    }
+    const user = await requireAuthenticatedVerificationUser(req);
+    ensureEmailMatchesAuthenticatedUser(user.email, normalizedEmail);
 
     if (!user.profile?.consentVerification) {
       throw new AppError(403, "FORBIDDEN", "Verification consent required", {
@@ -120,7 +116,7 @@ router.get("/status", asyncHandler(async (req, res) => {
 
     const providerStatus =
       typeof verificationProvider.getStatus === "function"
-        ? await verificationProvider.getStatus(normalizedEmail)
+        ? await verificationProvider.getStatus(user.email)
         : null;
 
     if (providerStatus) {
@@ -174,19 +170,21 @@ router.get("/status", asyncHandler(async (req, res) => {
 
 router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHandler(async (req, res) => {
   const payload = req.body as PhoneVerificationStartInput;
+  const user = await requireAuthenticatedVerificationUser(req);
   const normalizedEmail = payload.email.trim().toLowerCase();
+  ensureEmailMatchesAuthenticatedUser(user.email, normalizedEmail);
   const deviceId = readDeviceId(req);
   const rateLimit = consumePhoneStartRateLimit({
     ip: req.ip ?? "unknown",
     device: deviceId,
-    email: normalizedEmail,
+    email: user.email,
     phone: payload.phone,
   });
   if (rateLimit.violation) {
     logSignupVelocityEvent("phone_start_blocked", {
       ip: req.ip ?? "unknown",
       deviceId,
-      email: normalizedEmail,
+      email: user.email,
       phone: payload.phone,
       dimension: rateLimit.violation.dimension,
       count: rateLimit.violation.count,
@@ -208,9 +206,12 @@ router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHan
     });
   }
   try {
-    const result = await startPhoneVerification(payload);
+    const result = await startPhoneVerification({
+      ...payload,
+      email: user.email,
+    });
     if (rateLimit.shouldAlert) {
-      await recordSignupVelocitySignal(normalizedEmail, {
+      await recordSignupVelocitySignal(user.email, {
         ip: req.ip ?? "unknown",
         deviceId,
         phone: payload.phone,
@@ -225,12 +226,14 @@ router.post("/phone/start", validateBody(phoneVerificationStartSchema), asyncHan
 
 router.post("/phone/check", validateBody(phoneVerificationCheckSchema), asyncHandler(async (req, res) => {
   const payload = req.body as PhoneVerificationCheckInput;
+  const user = await requireAuthenticatedVerificationUser(req);
   const normalizedEmail = payload.email.trim().toLowerCase();
+  ensureEmailMatchesAuthenticatedUser(user.email, normalizedEmail);
   const deviceId = readDeviceId(req);
   const rateLimit = consumePhoneCheckRateLimit({
     ip: req.ip ?? "unknown",
     device: deviceId,
-    email: normalizedEmail,
+    email: user.email,
     phone: payload.phone,
   });
   if (rateLimit.violation) {
@@ -241,7 +244,10 @@ router.post("/phone/check", validateBody(phoneVerificationCheckSchema), asyncHan
     });
   }
   try {
-    const result = await checkPhoneVerification(payload);
+    const result = await checkPhoneVerification({
+      ...payload,
+      email: user.email,
+    });
     res.json({ ok: true, result });
   } catch (error: any) {
     throw mapPhoneError(error, req, "check");
@@ -250,7 +256,9 @@ router.post("/phone/check", validateBody(phoneVerificationCheckSchema), asyncHan
 
 router.get("/phone/status", validateQuery(phoneVerificationStatusQuerySchema), asyncHandler(async (req, res) => {
   const { email } = req.query as { email: string };
-  const status = await getPhoneVerificationStatus(email);
+  const user = await requireAuthenticatedVerificationUser(req);
+  ensureEmailMatchesAuthenticatedUser(user.email, email.trim().toLowerCase());
+  const status = await getPhoneVerificationStatus(user.email);
   res.json({
     ok: true,
     status,
@@ -258,10 +266,27 @@ router.get("/phone/status", validateQuery(phoneVerificationStatusQuerySchema), a
   });
 }));
 
-async function ensureVerificationConsent(email: string) {
-  return prisma.user.findUnique({
-    where: { email },
+async function requireAuthenticatedVerificationUser(req: { user?: { id?: string | null } }) {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
     include: { profile: true },
+  });
+  if (!user) {
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
+  }
+  return user;
+}
+
+function ensureEmailMatchesAuthenticatedUser(userEmail: string, requestedEmail: string): void {
+  if (userEmail.trim().toLowerCase() === requestedEmail.trim().toLowerCase()) {
+    return;
+  }
+  throw new AppError(403, "FORBIDDEN", "Verification request does not match the authenticated account", {
+    reason: "verification_email_mismatch",
   });
 }
 

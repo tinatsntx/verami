@@ -1,5 +1,54 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
+
+const runtimeEnv = process.env.NODE_ENV ?? "development";
+const generatedSecrets = new Map<string, string>();
+const warnedSecrets = new Set<string>();
+
+function readConfiguredValue(name: string): string | null {
+  const value = process.env[name];
+  if (typeof value !== "string") {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length ? trimmed : null;
+}
+
+function readStableSecret(name: string): string {
+  const configured = readConfiguredValue(name);
+  if (configured) {
+    return configured;
+  }
+
+  if (runtimeEnv === "production") {
+    throw new Error(`${name} must be configured in production`);
+  }
+
+  const existing = generatedSecrets.get(name);
+  if (existing) {
+    return existing;
+  }
+
+  if (!warnedSecrets.has(name)) {
+    warnedSecrets.add(name);
+    console.warn(`[security] ${name} is not configured; using an ephemeral ${runtimeEnv} secret`);
+  }
+
+  const generated = randomBytes(32).toString("hex");
+  generatedSecrets.set(name, generated);
+  return generated;
+}
+
+const envInput = {
+  ...process.env,
+  JWT_SECRETS: process.env.JWT_SECRETS ?? readStableSecret("JWT_SECRETS"),
+  TURN_STATIC_SECRET: process.env.TURN_STATIC_SECRET ?? readStableSecret("TURN_STATIC_SECRET"),
+  RTC_SIGNALING_SECRET: process.env.RTC_SIGNALING_SECRET ?? readStableSecret("RTC_SIGNALING_SECRET"),
+  REAUTH_SECRET: process.env.REAUTH_SECRET ?? readStableSecret("REAUTH_SECRET"),
+  CSRF_SECRET: process.env.CSRF_SECRET ?? readStableSecret("CSRF_SECRET"),
+  ENABLE_SWAGGER_UI: process.env.ENABLE_SWAGGER_UI ?? (runtimeEnv === "production" ? "false" : "true"),
+};
 
 const EnvSchema = z.object({
   PORT: z.coerce.number().default(4000),
@@ -12,7 +61,6 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().default("redis://localhost:6379"),
   JWT_SECRETS: z
     .string()
-    .default("changeme")
     .transform((value) => value.split(",").map((secret) => secret.trim()).filter(Boolean)),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().optional(),
   ENABLE_SWAGGER_UI: z
@@ -39,9 +87,9 @@ const EnvSchema = z.object({
         .map((uri) => uri.trim())
         .filter(Boolean)
     ),
-  TURN_STATIC_SECRET: z.string().default("dev-turn-secret"),
+  TURN_STATIC_SECRET: z.string(),
   TURN_CREDENTIAL_TTL: z.coerce.number().default(3600),
-  RTC_SIGNALING_SECRET: z.string().default("rtc-signaling-secret"),
+  RTC_SIGNALING_SECRET: z.string(),
   RTC_SIGNALING_URL: z.string().url().default("ws://localhost:4200/signaling"),
   MAX_CALL_DURATION_SECONDS: z.coerce.number().default(3600),
   TWILIO_ACCOUNT_SID: z.string().default("AC_TEST"),
@@ -65,8 +113,8 @@ const EnvSchema = z.object({
   RATE_LIMIT_MESSAGING_PER_MINUTE: z.coerce.number().min(1).default(8),
   RATE_LIMIT_CALLS_PER_MINUTE: z.coerce.number().min(1).default(4),
   RECENT_REAUTH_MAX_AGE_SECONDS: z.coerce.number().min(60).default(600),
-  REAUTH_SECRET: z.string().min(12).default("dev-reauth-secret"),
-  CSRF_SECRET: z.string().min(12).default("dev-csrf-secret"),
+  REAUTH_SECRET: z.string().min(12),
+  CSRF_SECRET: z.string().min(12),
   ACCOUNT_DELETION_GRACE_PERIOD_HOURS: z.coerce.number().min(0).default(336),
   ACCOUNT_DELETION_KILL_SWITCH: z.string().optional(),
   ACCOUNT_DELETION_FORCE_TOKEN: z.string().optional(),
@@ -107,4 +155,4 @@ const EnvSchema = z.object({
   SLO_TARGET: z.coerce.number().min(0.9).max(0.999).default(0.995)
 });
 
-export const env = EnvSchema.parse(process.env);
+export const env = EnvSchema.parse(envInput);

@@ -18,13 +18,13 @@ const messagingLimiter = rateLimit({
 });
 
 const sendSchema = z.object({
-  userId: z.string(),
+  userId: z.string().optional(),
   templateKey: z.string(),
   params: z.record(z.string(), z.string()).optional()
 });
 
 const optSchema = z.object({
-  userId: z.string(),
+  userId: z.string().optional(),
   channel: z.literal("sms"),
   phone: z.string().optional(),
   timezone: z.string().optional(),
@@ -35,15 +35,27 @@ const optSchema = z.object({
 router.use(authMiddleware, requireFlag("sms_concierge_v1"));
 router.use(messagingLimiter);
 
+function requireAuthorizedUserId(req: { user?: { sub?: string } }, requestedUserId?: string): string {
+  const authenticatedUserId = req.user?.sub;
+  if (!authenticatedUserId) {
+    throw new SmsConciergeError("UNAUTHORIZED", "Authentication required", 401);
+  }
+  if (requestedUserId && requestedUserId !== authenticatedUserId) {
+    throw new SmsConciergeError("FORBIDDEN", "Cannot act on another user", 403);
+  }
+  return authenticatedUserId;
+}
+
 router.post("/concierge/sms/send", async (req, res, next) => {
   try {
     const payload = sendSchema.parse(req.body);
-    const result = await sendConciergeMessage(payload);
+    const userId = requireAuthorizedUserId(req, payload.userId);
+    const result = await sendConciergeMessage({ ...payload, userId });
     if (result.kind === "sent") {
       res.json({ id: result.sid, channel: "sms" });
       return;
     }
-    await enqueueSmsSendJob(getDefaultQueue(), payload, result.delayMs);
+    await enqueueSmsSendJob(getDefaultQueue(), { ...payload, userId }, result.delayMs);
     res.status(202).json({ queued: true, reason: result.reason });
   } catch (error) {
     if (error instanceof SmsConciergeError) {
@@ -94,9 +106,10 @@ async function ensureContactRow(userId: string, phone?: string | null, timezone?
 router.post("/concierge/optin", async (req, res, next) => {
   try {
     const payload = optSchema.parse(req.body);
-    const contact = await ensureContactRow(payload.userId, payload.phone, payload.timezone, payload.locale);
+    const userId = requireAuthorizedUserId(req, payload.userId);
+    const contact = await ensureContactRow(userId, payload.phone, payload.timezone, payload.locale);
     await prisma.conciergeOptIn.upsert({
-      where: { userId: payload.userId },
+      where: { userId },
       update: {
         channel: payload.channel,
         status: "opted_in",
@@ -105,7 +118,7 @@ router.post("/concierge/optin", async (req, res, next) => {
         ts: new Date()
       },
       create: {
-        userId: payload.userId,
+        userId,
         channel: payload.channel,
         status: "opted_in",
         locale: payload.locale ?? contact.locale,
@@ -126,15 +139,16 @@ router.post("/concierge/optin", async (req, res, next) => {
 router.post("/concierge/optout", async (req, res, next) => {
   try {
     const payload = optSchema.parse(req.body);
+    const userId = requireAuthorizedUserId(req, payload.userId);
     await prisma.userContactPref.upsert({
-      where: { userId: payload.userId },
+      where: { userId },
       update: {
         smsOptIn: false,
         timezone: payload.timezone ?? undefined,
         locale: payload.locale ?? undefined
       },
       create: {
-        userId: payload.userId,
+        userId,
         e164: payload.phone ?? null,
         smsOptIn: false,
         preferredOrder: [],
@@ -143,7 +157,7 @@ router.post("/concierge/optout", async (req, res, next) => {
       }
     });
     await prisma.conciergeOptIn.upsert({
-      where: { userId: payload.userId },
+      where: { userId },
       update: {
         channel: payload.channel,
         status: "opted_out",
@@ -152,7 +166,7 @@ router.post("/concierge/optout", async (req, res, next) => {
         ts: new Date()
       },
       create: {
-        userId: payload.userId,
+        userId,
         channel: payload.channel,
         status: "opted_out",
         locale: payload.locale,

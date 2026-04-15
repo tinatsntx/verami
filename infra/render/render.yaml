@@ -5,7 +5,7 @@ services:
     plan: starter
     region: oregon
     rootDir: .
-    buildCommand: npm install && npm run build --workspace apps/backend
+    buildCommand: npm ci && npm run build --workspace apps/backend
     startCommand: npm run start --workspace apps/backend
     envVars:
       - key: NODE_VERSION
