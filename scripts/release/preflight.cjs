@@ -2,7 +2,14 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+
+const {
+  getCommitSha,
+  getToolchainStatus,
+  getWorktreeStatus,
+  loadRepoProofRecord,
+  readString,
+} = require("./shared.cjs");
 
 const DEFAULT_API_URL = "https://duet-concierge.onrender.com";
 const DEFAULT_WEB_URL = "https://verami-intake-web-node.onrender.com";
@@ -22,11 +29,14 @@ const MANUAL_CHECK_KEYS = [
   "launchModeAuditTrail",
 ];
 
-const DRILL_KEYS = [
+const REQUIRED_DRILL_KEYS = [
   "verification_vendor_outage",
   "report_spike",
   "waitlist_only_mode",
   "worker_cron_stopped",
+];
+
+const OPTIONAL_DRILL_KEYS = [
   "mistaken_invite_flood",
   "purge_backlog",
 ];
@@ -89,10 +99,6 @@ function readJsonFile(filePath, label) {
   } catch {
     throw new Error(`${label} is not valid JSON (${absolutePath}).`);
   }
-}
-
-function readString(value) {
-  return typeof value === "string" && value.trim().length ? value.trim() : null;
 }
 
 function readBoolean(value, fallback = false) {
@@ -221,7 +227,7 @@ function validateDrills(rawValue, defaults) {
   }
 
   const normalized = items.map((item) => normalizeDrillRecord(item, defaults));
-  for (const drillKey of DRILL_KEYS) {
+  for (const drillKey of REQUIRED_DRILL_KEYS) {
     if (!normalized.some((item) => item.drillKey === drillKey)) {
       failures.push(`drills.${drillKey} is missing from the drill evidence set.`);
     }
@@ -237,64 +243,45 @@ function summarizeFailures(failures) {
   return failures.length ? failures.join(" ") : "ok";
 }
 
-function parseMajorVersion(value) {
-  if (!value) {
-    return null;
-  }
-  const match = String(value).match(/(\d+)/);
-  return match ? Number.parseInt(match[1], 10) : null;
-}
-
-function readPackageJson() {
-  const packageJsonPath = path.join(process.cwd(), "package.json");
-  if (!fs.existsSync(packageJsonPath)) {
-    return {};
-  }
-  return JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
-}
-
-function getActualNpmVersion() {
-  const result = spawnSync("npm", ["--version"], {
-    cwd: process.cwd(),
-    encoding: "utf8",
-  });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
-function getToolchainStatus() {
-  const packageJson = readPackageJson();
-  const requiredNodeText =
-    readTextFileIfExists(path.join(process.cwd(), ".nvmrc")) ??
-    readTextFileIfExists(path.join(process.cwd(), ".node-version")) ??
-    readString(packageJson.engines?.node);
-  const requiredNpmText = readString(packageJson.engines?.npm);
-  const actualNode = process.version.replace(/^v/, "");
-  const actualNpm = getActualNpmVersion();
+function validateRepoProof(currentCommitSha) {
+  const { artifactPath, record } = loadRepoProofRecord();
+  const relativeArtifactPath = path.relative(process.cwd(), artifactPath).replace(/\\/g, "/");
   const failures = [];
-  const warnings = [];
 
-  const requiredNodeMajor = parseMajorVersion(requiredNodeText);
-  const requiredNpmMajor = parseMajorVersion(requiredNpmText);
-  const actualNodeMajor = parseMajorVersion(actualNode);
-  const actualNpmMajor = parseMajorVersion(actualNpm);
+  if (!record) {
+    failures.push(`Repo-proof artifact not found at ${relativeArtifactPath}. Run npm run release:repo-proof first.`);
+    return {
+      failures,
+      record: null,
+      artifactPath: relativeArtifactPath,
+    };
+  }
 
-  if (requiredNodeMajor != null && actualNodeMajor !== requiredNodeMajor) {
-    failures.push(`Unsupported Node.js version ${actualNode}; expected ${requiredNodeText}.`);
+  if (!record.passed) {
+    failures.push("Repo-proof did not pass on the current release SHA.");
   }
-  if (requiredNpmMajor != null && actualNpmMajor !== requiredNpmMajor) {
-    failures.push(`Unsupported npm version ${actualNpm ?? "unknown"}; expected ${requiredNpmText}.`);
+  if (record.commitSha !== currentCommitSha) {
+    failures.push(`Repo-proof commit SHA ${record.commitSha ?? "unknown"} does not match current HEAD ${currentCommitSha}.`);
   }
-  if (requiredNodeText && actualNodeMajor === requiredNodeMajor && actualNode !== requiredNodeText) {
-    warnings.push(`Node.js ${actualNode} is supported but differs from the repo default ${requiredNodeText}.`);
+
+  const requiredCommands = ["npm run lint", "npm run typecheck", "npm run test", "npm run build"];
+  for (const commandName of requiredCommands) {
+    const command = Array.isArray(record.commands)
+      ? record.commands.find((item) => item && item.name === commandName)
+      : null;
+    if (!command) {
+      failures.push(`Repo-proof is missing ${commandName}.`);
+      continue;
+    }
+    if (command.status !== "passed") {
+      failures.push(`Repo-proof command did not pass: ${commandName}.`);
+    }
   }
 
   return {
-    requiredNode: requiredNodeText,
-    requiredNpm: requiredNpmText,
-    actualNode,
-    actualNpm,
     failures,
-    warnings,
+    record,
+    artifactPath: relativeArtifactPath,
   };
 }
 
@@ -370,6 +357,7 @@ async function resolveDrillEvidence(input) {
 
 async function runPreflight() {
   const executedAt = new Date().toISOString();
+  const currentCommitSha = getCommitSha();
   const apiUrl = (process.env.VERAMI_API_URL || DEFAULT_API_URL).replace(/\/+$/, "");
   const webUrl = (process.env.VERAMI_WEB_URL || DEFAULT_WEB_URL).replace(/\/+$/, "");
   const environmentLabel = (process.env.RELEASE_SIGNOFF_ENV_LABEL || "").trim();
@@ -406,7 +394,11 @@ async function runPreflight() {
   }
 
   const toolchain = getToolchainStatus();
+  const worktree = getWorktreeStatus();
+  const repoProof = validateRepoProof(currentCommitSha);
   failures.push(...toolchain.failures);
+  failures.push(...worktree.failures);
+  failures.push(...repoProof.failures);
   warnings.push(...toolchain.warnings);
 
   const safeLiveTestingConfirmed = process.env.RELEASE_SIGNOFF_CONFIRM_LIVE === ACK_LIVE;
@@ -530,6 +522,7 @@ async function runPreflight() {
   return {
     ok: failures.length === 0,
     executedAt,
+    commitSha: currentCommitSha,
     apiUrl,
     webUrl,
     environmentLabel,
@@ -547,12 +540,37 @@ async function runPreflight() {
       actualNode: toolchain.actualNode,
       actualNpm: toolchain.actualNpm,
     },
+    worktree: {
+      clean: worktree.clean,
+      dirtyPaths: worktree.dirtyPaths,
+      allowedDirtyPaths: worktree.allowedDirtyPaths,
+      unauthorizedDirtyPaths: worktree.unauthorizedDirtyPaths,
+    },
+    repoProof: repoProof.record
+      ? {
+          command: repoProof.record.command ?? "npm run release:repo-proof",
+          artifactPath: repoProof.artifactPath,
+          commitSha: repoProof.record.commitSha ?? null,
+          recordedAt: repoProof.record.recordedAt ?? null,
+          passed: Boolean(repoProof.record.passed),
+          commands: Array.isArray(repoProof.record.commands) ? repoProof.record.commands : [],
+        }
+      : {
+          command: "npm run release:repo-proof",
+          artifactPath: repoProof.artifactPath,
+          commitSha: null,
+          recordedAt: null,
+          passed: false,
+          commands: [],
+        },
     attestationSource: attestationEvidence.source,
     attestationFile: attestationEvidence.path,
     drillSource: drillEvidence.source,
     drillEvidenceFile: drillEvidence.path,
     attestationCapture: attestationEvidence.item,
     drills: drillEvidence.drills,
+    requiredDrillKeys: REQUIRED_DRILL_KEYS,
+    optionalDrillKeys: OPTIONAL_DRILL_KEYS,
     pilotHealth: pilotHealth?.body ?? null,
     latestHealthCapture,
     summary: summarizeFailures(failures),

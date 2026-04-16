@@ -1,43 +1,40 @@
-# Pilot Go / No-Go / Rollback
+# Pilot Go / No-Go / Freeze
 
-Use this with `/admin/ops`, the latest persisted release evidence bundle, and the latest 72-hour watch snapshot.
+Use this with `/admin/ops`, the latest persisted release evidence bundle, and the current watch snapshot.
 
 ## Real go criteria
 
 Only use `pilot_go` when all are true:
 
+- `npm run release:repo-proof` passed on the current release commit
 - `npm run release:preflight:live` passed
 - `npm run release:go-no-go` completed with recommendation `pilot_go`
-- required command lane passed, including `npm run release:live:required`
 - named operator and approver attestation are present and backend-captured
 - every manual live check is attested `passed`
-- protected worker health is visible, fresh, and not red
-- protected cron health is visible, fresh, and not red
-- protected readiness snapshot is not red
-- every required drill is recorded, completed, and inside the recency window
-- admin audit persistence succeeded
-- `/admin/ops` shows the cohort activation gate as allowed
+- protected worker and cron health are fresh and not red
+- protected live health capture commit SHA matches the release commit
+- required live suites, live smoke, and live UI smoke all passed
+- required Phase 2.8 drills are completed and inside the recency window
+- `/admin/ops` shows `activationGate.allowed=true`
 
 ## Restricted go
 
-Use `pilot_go_with_restrictions` only when the signoff output says so and the cohort remains tightly controlled. Default restrictions:
+Use `pilot_go_with_restrictions` only when the signoff output says so and the cohort remains intentionally small. Default restrictions:
 
 - `invite_only_small_cohort`
-- invite batch cap of 10 to 25
-- no automatic expansion
-- explicit human approval before batch 2
+- explicit manual approval before any cohort expansion
 - same-day freeze path already rehearsed
-- Day 0, 24-hour, and 72-hour watch reviews assigned to named owners
+- named owners for each 72-hour watch checkpoint
 
-## No-go triggers
+## No-go / freeze triggers
 
-Use `no_go` when any of these are true:
+Use `no_go` or freeze immediately when any of these are true:
 
+- repo-proof fails or was not recorded on the current commit
 - preflight fails
-- latest signoff is missing or stale
 - latest signoff recommendation is not `pilot_go`
 - latest attestation is missing or file-sourced
-- latest protected live health capture is missing or stale
+- latest protected live health capture is missing, stale, red, or on a different commit
 - worker or cron health is red or unavailable
 - required live suites did not run cleanly
 - any manual attestation item is missing or failed
@@ -55,39 +52,30 @@ Do not activate the first invite cohort unless `/api/admin/pilot/health` shows:
 - `readiness.recommendation=pilot_go`
 - no activation blockers in `cohort.activationGate.blockers`
 
-The generic admin controls reject escalation into the first cohort. Activation must go through the explicit Phase 2.7 workflow and confirmation text. Invite campaign creation is also blocked until the gate is clear.
+Activation must go through the explicit first-cohort route and confirmation text. If `release:go-no-go` returns anything except a real `pilot_go`, stay blocked.
 
-## Watch mode expectations
+## 72-hour watch checkpoints
 
-For the first 72 hours after activation, review:
+If the first cohort is activated, review and record at:
 
-- onboarding starts and completions
-- verification starts and completions
-- reports created and escalated
-- moderation open cases and SLA breaches
-- privacy export and deletion requests
-- worker backlog and heartbeat freshness
-- cron freshness
-- invite redeemed rate
-- signoff freshness
-- current pilot mode
+- T+1h
+- T+6h
+- T+24h
+- T+48h
+- T+72h
 
-Minimum review points:
+At each checkpoint, record:
 
-- Day 0
-- 24 hours
-- 72 hours
-
-## Abort and freeze triggers
-
-Freeze the cohort immediately when any abort threshold is crossed. At minimum:
-
-- worker backlog crosses the configured alert threshold
-- reports escalated in 24 hours cross the alert threshold
-- moderation SLA breaches cross the alert threshold
-- privacy backlog crosses the alert threshold
-- worker or cron freshness regresses to red
-- signoff freshness regresses beyond the allowed window
+- worker / cron health
+- queue and backlog health
+- launch gate pass / fail counts
+- verification funnel health
+- moderation case volume and SLA
+- privacy export / deletion job health
+- report submission health
+- concierge and match core flow health
+- active freeze status
+- incidents opened since the prior checkpoint
 
 ## Containment actions
 
@@ -95,21 +83,13 @@ Freeze the cohort immediately when any abort threshold is crossed. At minimum:
 
 1. Open `/admin/ops`.
 2. Use the explicit freeze control with target `waitlist_only`.
-3. Verify `/admin/ops` shows the new effective mode and updated cohort event.
+3. Verify `/admin/ops` shows the new effective mode and cohort event.
 
 ### Freeze new admissions
 
 1. Open `/admin/ops`.
 2. Use the explicit freeze control with target `pilot_paused`.
-2. Confirm new admissions and invite redemption are closed.
-3. Keep existing member support surfaces available unless a broader incident requires more containment.
-
-### Stop new invites but keep the active cohort running
-
-1. Open `/admin`.
-2. Keep the region in an invite cohort mode.
-3. Set `invitesPaused=true`.
-4. Confirm the launch audit shows the change.
+3. Confirm new admissions and invite redemption are closed.
 
 ### Manual-review-only trust fallback
 
@@ -120,5 +100,5 @@ Freeze the cohort immediately when any abort threshold is crossed. At minimum:
 ### Revert deploy
 
 1. Roll back backend, worker, cron, and web to the last known-good deploy.
-2. Re-run the live smoke commands.
+2. Re-run repo-proof, preflight, and the live smoke commands.
 3. Record the rollback in the next signoff artifact.

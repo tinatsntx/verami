@@ -245,7 +245,7 @@ const releaseLiveEvidenceSchema = z
   .strict();
 const releaseSignoffSchema = z
   .object({
-    schemaVersion: z.literal("phase_2_7"),
+    schemaVersion: z.enum(["phase_2_7", "phase_2_8"]),
     reviewer: z.string().trim().min(1).max(120),
     environmentLabel: z.string().trim().min(1).max(120),
     environmentTag: z.string().trim().min(1).max(120),
@@ -326,6 +326,37 @@ const releaseSignoffSchema = z
             actualNpm: z.string().trim().max(60).nullable().optional(),
           })
           .strict(),
+        worktree: z
+          .object({
+            clean: z.boolean(),
+            dirtyPaths: z.array(z.string().trim().min(1).max(1000)).max(100),
+            allowedDirtyPaths: z.array(z.string().trim().min(1).max(1000)).max(100),
+            unauthorizedDirtyPaths: z.array(z.string().trim().min(1).max(1000)).max(100),
+          })
+          .strict()
+          .optional(),
+        repoProof: z
+          .object({
+            command: z.string().trim().min(1).max(200),
+            artifactPath: z.string().trim().max(1000).nullable().optional(),
+            commitSha: z.string().trim().max(120).nullable().optional(),
+            recordedAt: z.string().datetime().nullable().optional(),
+            passed: z.boolean(),
+            commands: z
+              .array(
+                z
+                  .object({
+                    name: z.string().trim().min(1).max(120),
+                    status: releaseCheckStatusSchema,
+                    output: z.string().max(10_000).nullable().optional(),
+                    required: z.boolean().optional(),
+                  })
+                  .strict(),
+              )
+              .max(20),
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
     recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),

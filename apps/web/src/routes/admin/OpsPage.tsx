@@ -314,7 +314,7 @@ type ReleaseCohortEventRecord = {
 };
 
 type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8";
   reviewer: string;
   environmentLabel: string;
   environmentTag?: string | null;
@@ -396,6 +396,25 @@ type ReleaseSignoffRecord = {
       requiredNpm: string | null;
       actualNode: string | null;
       actualNpm: string | null;
+    };
+    worktree?: {
+      clean: boolean;
+      dirtyPaths: string[];
+      allowedDirtyPaths: string[];
+      unauthorizedDirtyPaths: string[];
+    };
+    repoProof?: {
+      command: string;
+      artifactPath: string | null;
+      commitSha: string | null;
+      recordedAt: string | null;
+      passed: boolean;
+      commands: Array<{
+        name: string;
+        status: "passed" | "failed" | "skipped" | "not_run";
+        output: string | null;
+        required: boolean;
+      }>;
     };
   };
   recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";

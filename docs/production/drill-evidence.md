@@ -1,6 +1,6 @@
 # Drill Evidence Ledger
 
-Phase 2.7 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
+Phase 2.8 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
 
 - `/admin/ops` via the drill evidence form
 - admin audit via `POST /api/admin/release/drills`
@@ -9,10 +9,15 @@ Phase 2.7 requires real drill evidence, not a checklist that lives only in docs.
 
 ## Required drills
 
+Fresh completed evidence is required for:
+
 - verification vendor outage
 - report spike
 - waitlist-only mode
 - worker / cron stopped
+
+Optional only when relevant to the actual environment:
+
 - mistaken invite flood
 - purge backlog
 
@@ -35,20 +40,19 @@ Each drill record must include:
 - `followUpNotes`
 - `recordedAt`
 
-## Operator ledger
+## Deliverable detail
 
-| Drill | Status | Operator | Reviewer | Trigger method | Observed state | Action taken | Recovery confirmed | Evidence |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Verification vendor outage | Pending |  |  |  |  |  |  |  |
-| Report spike | Pending |  |  |  |  |  |  |  |
-| Waitlist-only mode | Pending |  |  |  |  |  |  |  |
-| Worker / cron stopped | Pending |  |  |  |  |  |  |  |
-| Mistaken invite flood | Pending |  |  |  |  |  |  |  |
-| Purge backlog | Pending |  |  |  |  |  |  |  |
+Each required drill should also make the following obvious to an operator reading the record:
+
+- who ran it
+- expected behavior
+- observed behavior
+- outcome: pass, fail, or follow-up required
+- rollback or cleanup steps performed
 
 ## Evidence expectations
 
-Every drill should link to at least one concrete artifact from the actual environment:
+Every required drill should link to concrete evidence from the actual environment:
 
 - admin audit row
 - `/admin/ops` screenshot

@@ -8,9 +8,9 @@ import {
 } from "./releaseSignoff";
 
 describe("parseReleaseSignoffRecord", () => {
-  it("normalizes a phase 2.7 persisted audit payload into a release signoff record", () => {
+  it("normalizes a phase 2.8 persisted audit payload into a release signoff record", () => {
     const parsed = parseReleaseSignoffRecord({
-      schemaVersion: "phase_2_7",
+      schemaVersion: "phase_2_8",
       reviewer: "codex",
       environmentLabel: "staging",
       environmentTag: "staging-live",
@@ -74,8 +74,8 @@ describe("parseReleaseSignoffRecord", () => {
         launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
       },
       requiredDrills: {
-        totalRequired: 6,
-        completed: 6,
+        totalRequired: 4,
+        completed: 4,
         failed: 0,
         missing: [],
         stale: [],
@@ -95,6 +95,25 @@ describe("parseReleaseSignoffRecord", () => {
           actualNode: "20.19.0",
           actualNpm: "10.8.0",
         },
+        worktree: {
+          clean: true,
+          dirtyPaths: ["docs/release-signoff/2026-04-16-phase-2-8.json"],
+          allowedDirtyPaths: ["docs/release-signoff/2026-04-16-phase-2-8.json"],
+          unauthorizedDirtyPaths: [],
+        },
+        repoProof: {
+          command: "npm run release:repo-proof",
+          artifactPath: "docs/release-signoff/2026-04-16-phase-2-8-repo-proof.json",
+          commitSha: "4191981",
+          recordedAt: "2026-04-16T10:45:00.000Z",
+          passed: true,
+          commands: [
+            { name: "npm run lint", status: "passed", output: "ok", required: true },
+            { name: "npm run typecheck", status: "passed", output: "ok", required: true },
+            { name: "npm run test", status: "passed", output: "ok", required: true },
+            { name: "npm run build", status: "passed", output: "ok", required: true },
+          ],
+        },
       },
       recommendation: "pilot_go_with_restrictions",
       summary: "Keep the cohort capped while backlog clears.",
@@ -107,13 +126,13 @@ describe("parseReleaseSignoffRecord", () => {
         healthCaptureEnvironmentTag: "staging-live",
         drillSource: "backend_capture",
         requiredDrillMaxAgeHours: 168,
-        bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-7.json",
+        bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-8.json",
       },
       recordedAt: "2026-04-16T12:00:00.000Z",
     });
 
     expect(parsed).toMatchObject({
-      schemaVersion: "phase_2_7",
+      schemaVersion: "phase_2_8",
       reviewer: "codex",
       environmentLabel: "staging",
       environmentTag: "staging-live",
@@ -133,6 +152,8 @@ describe("parseReleaseSignoffRecord", () => {
     expect(parsed?.attestation.operatorRole).toBe("Launch operator");
     expect(parsed?.attestation.goNoGoCriteriaAcknowledged).toBe(true);
     expect(parsed?.preflight.toolchain.requiredNode).toBe("20.19.0");
+    expect(parsed?.preflight.repoProof?.passed).toBe(true);
+    expect(parsed?.preflight.worktree?.clean).toBe(true);
   });
 
   it("falls back gracefully when older signoff payloads are missing phase 2.7 fields", () => {
@@ -161,7 +182,7 @@ describe("parseReleaseSignoffRecord", () => {
 
   it("flags blocker conditions that should prevent cohort activation", () => {
     const parsed = parseReleaseSignoffRecord({
-      schemaVersion: "phase_2_7",
+      schemaVersion: "phase_2_8",
       reviewer: "codex",
       environmentLabel: "staging",
       environmentTag: "staging-live",
@@ -223,7 +244,7 @@ describe("parseReleaseSignoffRecord", () => {
         launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
       },
       requiredDrills: {
-        totalRequired: 6,
+        totalRequired: 4,
         completed: 4,
         failed: 1,
         missing: ["worker_cron_stopped"],
@@ -243,6 +264,20 @@ describe("parseReleaseSignoffRecord", () => {
           requiredNpm: "10.x",
           actualNode: "20.19.0",
           actualNpm: "10.8.0",
+        },
+        worktree: {
+          clean: false,
+          dirtyPaths: ["README.md"],
+          allowedDirtyPaths: [],
+          unauthorizedDirtyPaths: ["README.md"],
+        },
+        repoProof: {
+          command: "npm run release:repo-proof",
+          artifactPath: "docs/release-signoff/2026-04-16-phase-2-8-repo-proof.json",
+          commitSha: "differentsha",
+          recordedAt: "2026-04-15T10:40:00.000Z",
+          passed: false,
+          commands: [{ name: "npm run lint", status: "failed", output: "boom", required: true }],
         },
       },
       recommendation: "no_go",
@@ -269,6 +304,8 @@ describe("parseReleaseSignoffRecord", () => {
     expect(blockers.join(" ")).toContain("Protected worker health is red");
     expect(blockers.join(" ")).toContain("Required drills are missing evidence");
     expect(blockers.join(" ")).toContain("stale");
+    expect(blockers.join(" ")).toContain("Repo-proof");
+    expect(blockers.join(" ")).toContain("dirty worktree");
   });
 });
 

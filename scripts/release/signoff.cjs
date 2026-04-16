@@ -4,20 +4,18 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const cwd = process.cwd();
-const phaseDate = new Date().toISOString().slice(0, 10);
-const markdownOutputFile =
-  process.env.RELEASE_SIGNOFF_OUTPUT ||
-  path.join(cwd, "docs", "release-signoff", `${phaseDate}-phase-2-7.md`);
-const jsonOutputFile =
-  process.env.RELEASE_SIGNOFF_JSON_OUTPUT ||
-  path.join(cwd, "docs", "release-signoff", `${phaseDate}-phase-2-7.json`);
+const {
+  cwd,
+  getCommitSha,
+  getPhase28Paths,
+  readString,
+  runShellCommand,
+  writeJsonFile,
+} = require("./shared.cjs");
 
-const commandSpecs = [
-  "npm run lint",
-  "npm run typecheck",
-  "npm run test",
-  "npm run build",
+const { markdownOutputFile, jsonOutputFile, repoProofOutputFile } = getPhase28Paths();
+
+const liveCommandSpecs = [
   "npm run test:e2e",
   "npm run release:live:required",
   "npm run release:smoke:live",
@@ -45,64 +43,146 @@ const drillDefinitions = {
   purge_backlog: "Purge backlog",
 };
 
-function getCommitSha() {
-  const result = spawnSync("git", ["rev-parse", "HEAD"], {
-    cwd,
-    encoding: "utf8",
-  });
-  return result.status === 0 ? result.stdout.trim() : "unknown";
-}
+const requiredPhase28DrillKeys = [
+  "verification_vendor_outage",
+  "report_spike",
+  "waitlist_only_mode",
+  "worker_cron_stopped",
+];
 
-function runCommand(command) {
-  const result = spawnSync(command, {
+function runJsonScript(scriptName) {
+  const result = spawnSync(process.execPath, [path.join("scripts", "release", scriptName), "--json"], {
     cwd,
-    shell: true,
     encoding: "utf8",
     maxBuffer: 1024 * 1024 * 20,
     env: process.env,
   });
-  const output = `${result.stdout || ""}${result.stderr || ""}`.trim();
+  const raw = `${result.stdout || ""}${result.stderr || ""}`.trim();
+
+  try {
+    return {
+      status: result.status ?? 1,
+      parsed: JSON.parse(raw || "{}"),
+      raw,
+    };
+  } catch {
+    return {
+      status: result.status ?? 1,
+      parsed: {
+        ok: false,
+        failures: [`${scriptName} returned non-JSON output. ${raw.slice(-2000)}`.trim()],
+      },
+      raw,
+    };
+  }
+}
+
+function getDefaultManualChecks() {
+  return Object.keys(manualCheckDefinitions).reduce((acc, key) => {
+    acc[key] = {
+      status: "not_run",
+      notes: null,
+      evidenceLinks: [],
+    };
+    return acc;
+  }, {});
+}
+
+function getDefaultAttestation(expectedLaunchMode, recordedAt) {
+  return {
+    operatorName: "unknown",
+    operatorRole: null,
+    approverName: "unknown",
+    approverRole: null,
+    startedAt: recordedAt,
+    endedAt: recordedAt,
+    correctUrlsConfirmed: false,
+    correctLaunchModeConfirmed: false,
+    goNoGoCriteriaAcknowledged: false,
+    expectedLaunchMode: expectedLaunchMode || "unknown",
+    observedLaunchMode: null,
+    notes: null,
+    evidenceLinks: [],
+  };
+}
+
+function getDefaultProtectedHealth(reasons) {
+  const readinessReasons = Array.isArray(reasons) && reasons.length ? reasons : ["Protected live health capture is missing."];
+  return {
+    readinessStatus: "red",
+    readinessRecommendation: "no_go",
+    readinessReasons,
+    worker: {
+      status: "red",
+      notes: readinessReasons.join(" "),
+      summary: "No protected live worker health capture is attached to this signoff.",
+      lastHeartbeatAt: null,
+      lastProcessedJobAt: null,
+      backlogCount: 0,
+      failedCount: 0,
+      oldestBacklogAgeMinutes: null,
+    },
+    cron: {
+      status: "red",
+      notes: readinessReasons.join(" "),
+      summary: "No protected live cron health capture is attached to this signoff.",
+      tasks: [],
+    },
+  };
+}
+
+function getDefaultRequiredDrills(drills) {
+  return {
+    totalRequired: requiredPhase28DrillKeys.length,
+    completed: 0,
+    failed: 0,
+    missing: [...requiredPhase28DrillKeys],
+    stale: [],
+    items: Array.isArray(drills) ? drills : [],
+  };
+}
+
+function buildWorkerHealth(healthCapture) {
+  return {
+    status: healthCapture.protectedHealth.worker.status,
+    notes: healthCapture.protectedHealth.worker.notes,
+    lastHeartbeatAt: healthCapture.protectedHealth.worker.lastHeartbeatAt,
+    lastProcessedJobAt: healthCapture.protectedHealth.worker.lastProcessedJobAt,
+    backlogCount: healthCapture.protectedHealth.worker.backlogCount,
+    failedCount: healthCapture.protectedHealth.worker.failedCount,
+  };
+}
+
+function buildCronHealth(healthCapture) {
+  const tasks = Array.isArray(healthCapture.protectedHealth.cron.tasks)
+    ? healthCapture.protectedHealth.cron.tasks
+    : [];
+
+  return {
+    status: healthCapture.protectedHealth.cron.status,
+    notes: healthCapture.protectedHealth.cron.notes,
+    staleTaskCount: tasks.filter((task) => task.status !== "green").length,
+    taskCount: tasks.length,
+  };
+}
+
+function runCommand(command) {
+  const result = runShellCommand(command);
   return {
     name: command,
     status: result.status === 0 ? "passed" : "failed",
-    output: output.slice(-9000) || null,
+    output: result.output,
     required: true,
   };
 }
 
-function runPreflight() {
-  const result = spawnSync(process.execPath, [path.join("scripts", "release", "preflight.cjs"), "--json"], {
-    cwd,
-    encoding: "utf8",
-    maxBuffer: 1024 * 1024 * 20,
-    env: process.env,
-  });
-
-  const raw = result.stdout || result.stderr || "";
-  let parsed = null;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error(`Preflight returned non-JSON output.\n${raw}`);
-  }
-
-  if (result.status !== 0 || !parsed.ok) {
-    throw new Error(`Preflight failed. ${(parsed.failures || []).join(" ")}`);
-  }
-
-  return parsed;
-}
-
-function listRequiredCommandFailures(commands) {
-  return commands
-    .filter((command) => command.required && command.status !== "passed")
-    .map((command) => `Required command did not pass: ${command.name}.`);
-}
-
-function listManualFailures(manualChecks) {
-  return Object.keys(manualCheckDefinitions)
-    .filter((key) => manualChecks[key]?.status !== "passed")
-    .map((key) => `${manualCheckDefinitions[key]} is not attested as passed.`);
+function notRunCommand(command, reason) {
+  return {
+    name: command,
+    status: "not_run",
+    output: reason,
+    required: true,
+  };
 }
 
 function getRequiredDrillMaxAgeHours() {
@@ -135,12 +215,11 @@ function summarizeDrills(drills, nowIso) {
     }
   }
 
-  const items = Object.keys(drillDefinitions)
-    .map((key) => latestByKey.get(key))
-    .filter(Boolean);
-  const missing = Object.keys(drillDefinitions).filter((key) => latestByKey.get(key)?.status !== "completed");
+  const items = [...latestByKey.values()];
+  const missing = requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status !== "completed");
   const maxAgeHours = getRequiredDrillMaxAgeHours();
   const stale = items
+    .filter((item) => requiredPhase28DrillKeys.includes(item.drillKey))
     .filter((item) => item.status === "completed")
     .filter((item) => {
       const age = hoursBetween(item.completedAt || item.recordedAt, nowIso);
@@ -149,37 +228,25 @@ function summarizeDrills(drills, nowIso) {
     .map((item) => item.drillKey);
 
   return {
-    totalRequired: Object.keys(drillDefinitions).length,
-    completed: items.filter((item) => item.status === "completed").length,
-    failed: items.filter((item) => item.status === "failed").length,
+    totalRequired: requiredPhase28DrillKeys.length,
+    completed: requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status === "completed").length,
+    failed: requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status === "failed").length,
     missing,
     stale,
     items,
   };
 }
 
-function buildWorkerHealth(healthCapture) {
-  return {
-    status: healthCapture.protectedHealth.worker.status,
-    notes: healthCapture.protectedHealth.worker.notes,
-    lastHeartbeatAt: healthCapture.protectedHealth.worker.lastHeartbeatAt,
-    lastProcessedJobAt: healthCapture.protectedHealth.worker.lastProcessedJobAt,
-    backlogCount: healthCapture.protectedHealth.worker.backlogCount,
-    failedCount: healthCapture.protectedHealth.worker.failedCount,
-  };
+function listRequiredCommandFailures(commands) {
+  return commands
+    .filter((command) => command.required && command.status !== "passed")
+    .map((command) => `Required command did not pass: ${command.name}.`);
 }
 
-function buildCronHealth(healthCapture) {
-  const tasks = Array.isArray(healthCapture.protectedHealth.cron.tasks)
-    ? healthCapture.protectedHealth.cron.tasks
-    : [];
-
-  return {
-    status: healthCapture.protectedHealth.cron.status,
-    notes: healthCapture.protectedHealth.cron.notes,
-    staleTaskCount: tasks.filter((task) => task.status !== "green").length,
-    taskCount: tasks.length,
-  };
+function listManualFailures(manualChecks) {
+  return Object.keys(manualCheckDefinitions)
+    .filter((key) => manualChecks[key]?.status !== "passed")
+    .map((key) => `${manualCheckDefinitions[key]} is not attested as passed.`);
 }
 
 async function postJson(url, token, payload) {
@@ -218,6 +285,7 @@ async function persistAttestation(apiUrl, token, preflight) {
   if (!preflight.attestationCapture) {
     return {
       persisted: false,
+      attempted: false,
       source: preflight.attestationSource,
       item: null,
       reason: "Preflight did not return an attestation payload.",
@@ -227,6 +295,7 @@ async function persistAttestation(apiUrl, token, preflight) {
   if (preflight.attestationSource === "backend_capture") {
     return {
       persisted: true,
+      attempted: false,
       source: "backend_capture",
       item: preflight.attestationCapture,
       reason: null,
@@ -237,6 +306,7 @@ async function persistAttestation(apiUrl, token, preflight) {
     const response = await postJson(`${apiUrl}/api/admin/release/attestation`, token, preflight.attestationCapture);
     return {
       persisted: true,
+      attempted: true,
       source: "file",
       item: response.item,
       reason: null,
@@ -244,6 +314,7 @@ async function persistAttestation(apiUrl, token, preflight) {
   } catch (error) {
     return {
       persisted: false,
+      attempted: true,
       source: "file",
       item: preflight.attestationCapture,
       reason: error instanceof Error ? error.message : String(error),
@@ -255,6 +326,7 @@ async function persistDrills(apiUrl, token, preflight) {
   if (preflight.drillSource === "backend_capture") {
     return {
       persisted: true,
+      attempted: false,
       source: "backend_capture",
       failures: [],
       items: normalizeDrills(preflight.drills),
@@ -272,6 +344,7 @@ async function persistDrills(apiUrl, token, preflight) {
 
   return {
     persisted: failures.length === 0,
+    attempted: true,
     source: "file",
     failures,
     items: normalizeDrills(preflight.drills),
@@ -292,10 +365,11 @@ async function captureProtectedHealth(apiUrl, token, preflight, recordedAt) {
 async function persistSignoff(apiUrl, token, payload) {
   try {
     const response = await postJson(`${apiUrl}/api/admin/release/signoff`, token, payload);
-    return { persisted: true, reason: null, item: response.item };
+    return { persisted: true, attempted: true, reason: null, item: response.item };
   } catch (error) {
     return {
       persisted: false,
+      attempted: true,
       reason: error instanceof Error ? error.message : String(error),
       item: null,
     };
@@ -303,11 +377,25 @@ async function persistSignoff(apiUrl, token, payload) {
 }
 
 function buildRecommendation(input) {
-  const blockers = [
-    ...listRequiredCommandFailures(input.commands),
-    ...listManualFailures(input.manualChecks),
-  ];
+  const blockers = [];
   const warnings = [];
+
+  if (!input.preflight.ok) {
+    blockers.push(...(input.preflight.failures || []));
+  }
+  if (!input.preflight.repoProof?.passed) {
+    blockers.push("Repo-proof did not pass on the current release SHA.");
+  }
+  if (input.preflight.repoProof?.commitSha && input.preflight.repoProof.commitSha !== input.commitSha) {
+    blockers.push(
+      `Repo-proof commit SHA ${input.preflight.repoProof.commitSha} does not match signoff commit ${input.commitSha}.`,
+    );
+  }
+  if (input.preflight.worktree && input.preflight.worktree.clean === false) {
+    blockers.push("Worktree was dirty outside the approved release evidence outputs.");
+  }
+  blockers.push(...listRequiredCommandFailures(input.commands));
+  blockers.push(...listManualFailures(input.manualChecks));
 
   if (!input.attestation.correctUrlsConfirmed) {
     blockers.push("Attestation does not confirm the correct URLs were used.");
@@ -324,6 +412,9 @@ function buildRecommendation(input) {
   if (input.liveEvidence.drillSource !== "backend_capture") {
     blockers.push("Drill evidence was provided from a file instead of backend-captured records.");
   }
+  if (!input.liveEvidence.healthCaptureRecordedAt) {
+    blockers.push("Protected live health capture is missing.");
+  }
   if (input.workerHealth.status === "red") {
     blockers.push("Protected worker health is red.");
   } else if (input.workerHealth.status === "yellow") {
@@ -339,11 +430,16 @@ function buildRecommendation(input) {
   } else if (input.protectedHealth.readinessStatus === "yellow") {
     warnings.push("Protected readiness snapshot is yellow.");
   }
-  if (input.healthCapture.pilotReadiness.recommendation !== "pilot_go") {
+  if (input.healthCapture?.pilotReadiness?.recommendation !== "pilot_go") {
     blockers.push("Protected live health capture does not recommend go.");
   }
-  if (input.healthCapture.pilotReadiness.freezeRecommended) {
+  if (input.healthCapture?.pilotReadiness?.freezeRecommended) {
     blockers.push("Current watch thresholds recommend freeze instead of activation.");
+  }
+  if (input.healthCapture?.backendHealth?.commitSha && input.healthCapture.backendHealth.commitSha !== input.commitSha) {
+    blockers.push(
+      `Protected live health capture commit SHA ${input.healthCapture.backendHealth.commitSha} does not match ${input.commitSha}.`,
+    );
   }
   if (input.drillSummary.missing.length) {
     blockers.push(
@@ -362,13 +458,13 @@ function buildRecommendation(input) {
   if (input.drillSummary.failed > 0) {
     blockers.push("At least one required drill is marked failed.");
   }
-  if (!input.attestationPersist.persisted) {
+  if (!input.attestationPersist.persisted && input.attestationPersist.attempted) {
     blockers.push(`Attestation persistence failed: ${input.attestationPersist.reason}`);
   }
-  if (!input.drillPersist.persisted) {
+  if (!input.drillPersist.persisted && input.drillPersist.attempted) {
     blockers.push(`Drill persistence failed: ${input.drillPersist.failures.join(" ")}`);
   }
-  if (!input.signoffPersist.persisted) {
+  if (!input.signoffPersist.persisted && input.signoffPersist.attempted) {
     blockers.push(`Signoff persistence failed: ${input.signoffPersist.reason}`);
   }
 
@@ -393,190 +489,349 @@ function buildRecommendation(input) {
   };
 }
 
-function buildMarkdown(payload, evidenceBundle, decisions, persistence) {
-  const commandLines = payload.commands.map((command) => `- ${command.name}: ${command.status}`).join("\n");
-  const manualLines = Object.entries(payload.manualChecks)
-    .map(([key, value]) => {
-      const notes = value.notes ? ` (${value.notes})` : "";
-      const evidence = value.evidenceLinks.length ? ` evidence: ${value.evidenceLinks.join(", ")}` : "";
-      return `- ${manualCheckDefinitions[key]}: ${value.status}${notes}${evidence}`;
-    })
-    .join("\n");
-  const drillLines = payload.requiredDrills.items
-    .map(
-      (item) =>
-        `- ${drillDefinitions[item.drillKey]}: ${item.status} · operator ${item.operatorName} · completed ${item.completedAt || item.recordedAt} · ${item.evidenceLinks.join(", ") || "no evidence links"}`,
-    )
-    .join("\n");
-  const cronTaskLines = payload.protectedHealth.cron.tasks
-    .map(
-      (task) =>
-        `- ${task.label}: ${task.status} · last success ${task.lastSuccessAt || "n/a"} · backlog ${task.backlogCount} · errors ${task.errorCount}`,
-    )
-    .join("\n");
+function buildBlockerLedger(blockers, context) {
+  return blockers.map((blocker) => {
+    const lower = blocker.toLowerCase();
+    if (lower.includes("node.js") || lower.includes("npm version")) {
+      return {
+        blocker,
+        owner: "release operator",
+        severity: "critical",
+        evidence: [
+          `node=${context.preflight.toolchain?.actualNode || "unknown"}`,
+          `npm=${context.preflight.toolchain?.actualNpm || "unknown"}`,
+        ],
+        nextAction: "Re-run the release lane on the supported Node 20.x / npm 10.x toolchain.",
+      };
+    }
+    if (lower.includes("repo-proof") || lower.includes("worktree")) {
+      return {
+        blocker,
+        owner: "release operator",
+        severity: "critical",
+        evidence: [context.preflight.repoProof?.artifactPath || "docs/release-signoff/<date>-phase-2-8-repo-proof.json"],
+        nextAction: "Run npm run release:repo-proof on the current commit from a clean worktree before live signoff.",
+      };
+    }
+    if (lower.includes("attestation") || lower.includes("manual")) {
+      return {
+        blocker,
+        owner: "launch operator",
+        severity: "critical",
+        evidence: ["Named operator/approver attestation captured in /admin/ops"],
+        nextAction: "Capture or correct the live attestation and manual checks in /admin/ops, then re-run go/no-go.",
+      };
+    }
+    if (lower.includes("drill")) {
+      return {
+        blocker,
+        owner: "launch operator",
+        severity: "critical",
+        evidence: ["Backend drill records or drill JSON evidence"],
+        nextAction: "Complete the required Phase 2.8 drills, attach evidence, and ensure the records are fresh.",
+      };
+    }
+    if (lower.includes("health capture") || lower.includes("worker") || lower.includes("cron") || lower.includes("readiness")) {
+      return {
+        blocker,
+        owner: "launch operator",
+        severity: "critical",
+        evidence: ["Protected /api/admin/pilot/health snapshot and release health capture"],
+        nextAction: "Capture fresh protected live health on the release commit and resolve any red readiness conditions.",
+      };
+    }
+    if (lower.includes("required command")) {
+      return {
+        blocker,
+        owner: "release operator",
+        severity: "critical",
+        evidence: ["Live command output in the Phase 2.8 signoff artifact"],
+        nextAction: "Fix the failing verification command and re-run the official release lane from repo-proof onward.",
+      };
+    }
+    if (lower.includes("signoff persistence") || lower.includes("attestation persistence") || lower.includes("drill persistence")) {
+      return {
+        blocker,
+        owner: "backend admin",
+        severity: "high",
+        evidence: ["Admin audit persistence result in the Phase 2.8 artifact"],
+        nextAction: "Restore admin write access or token validity, then re-run the affected persistence step.",
+      };
+    }
+    if (lower.includes("release_signoff_") || lower.includes("database_url")) {
+      return {
+        blocker,
+        owner: "release operator",
+        severity: "critical",
+        evidence: ["Release environment variable inventory"],
+        nextAction: "Export the required safe-environment variables and confirmations, then re-run preflight.",
+      };
+    }
+    return {
+      blocker,
+      owner: "release operator",
+      severity: "critical",
+      evidence: ["Phase 2.8 signoff artifact"],
+      nextAction: "Resolve the blocker and repeat the live signoff lane from repo-proof.",
+    };
+  });
+}
 
-  return `# Release Sign-Off Record (${payload.recordedAt.slice(0, 10)})
+function buildMarkdown(artifact) {
+  const signoff = artifact.signoff;
+  const blockerLines = artifact.decision.blockerLedger.length
+    ? artifact.decision.blockerLedger
+        .map(
+          (item) =>
+            `- ${item.blocker}\n  owner: ${item.owner} · severity: ${item.severity} · evidence: ${item.evidence.join(", ")} · next: ${item.nextAction}`,
+        )
+        .join("\n")
+    : "- none";
+  const repoProofLines = artifact.repoProof.commands
+    .map((command) => `- ${command.name}: ${command.status}`)
+    .join("\n");
+  const liveCommandLines = artifact.liveCommands
+    .map((command) => `- ${command.name}: ${command.status}`)
+    .join("\n");
+  const persistedLines = [
+    `- repo-proof artifact: ${artifact.repoProof.artifactPath}`,
+    `- phase artifact markdown: ${path.relative(cwd, markdownOutputFile).replace(/\\/g, "/")}`,
+    `- phase artifact json: ${path.relative(cwd, jsonOutputFile).replace(/\\/g, "/")}`,
+    `- backend attestation: ${artifact.persistence.attestation.persisted ? "yes" : "no"}`,
+    `- backend drills: ${artifact.persistence.drills.persisted ? "yes" : "no"}`,
+    `- backend signoff: ${artifact.persistence.signoff.persisted ? "yes" : "no"}`,
+  ].join("\n");
+
+  return `# Release Sign-Off Record (${artifact.generatedAt.slice(0, 10)})
 
 ## Phase
 
-- Phase: 2.7 live go / no-go and first cohort watch
-- Recommendation: ${payload.recommendation}
-- Environment: ${payload.environmentLabel} (${payload.environmentTag})
-- Region: ${payload.liveEvidence.healthCaptureEnvironmentTag || payload.preflight.environmentTag}
+- Phase: 2.8 live launch execution + first cohort GO/FREEZE
+- Launch state: ${artifact.launchState}
+- Recommendation: ${artifact.decision.recommendation}
+- Commit: ${artifact.commitSha}
+- Environment: ${signoff.environmentLabel} (${signoff.environmentTag || "unknown"})
 
-## Toolchain And Preflight
+## Repo-Proof
 
-- Node.js required: ${payload.preflight.toolchain.requiredNode || "unknown"}
-- Node.js actual: ${payload.preflight.toolchain.actualNode || "unknown"}
-- npm required: ${payload.preflight.toolchain.requiredNpm || "unknown"}
-- npm actual: ${payload.preflight.toolchain.actualNpm || "unknown"}
-- Expected launch mode: ${payload.preflight.expectedLaunchMode}
-- Safe live testing confirmed: ${payload.preflight.safeLiveTestingConfirmed ? "yes" : "no"}
-- Safe non-production database confirmed: ${payload.preflight.safeDatabaseConfirmed ? "yes" : "no"}
-- Required environment: ${payload.preflight.requiredEnvironment.join(", ")}
-- Preflight warnings: ${payload.preflight.warnings.length ? payload.preflight.warnings.join(" ") : "none"}
+- Passed: ${artifact.repoProof.passed ? "yes" : "no"}
+- Recorded at: ${artifact.repoProof.recordedAt || "n/a"}
+- Toolchain: node ${artifact.repoProof.toolchain.actualNode || "unknown"} / npm ${artifact.repoProof.toolchain.actualNpm || "unknown"}
+- Artifact: ${artifact.repoProof.artifactPath}
 
-## Attestation
+${repoProofLines || "- no commands recorded"}
 
-- Operator: ${payload.attestation.operatorName}${payload.attestation.operatorRole ? ` (${payload.attestation.operatorRole})` : ""}
-- Approver: ${payload.attestation.approverName}${payload.attestation.approverRole ? ` (${payload.attestation.approverRole})` : ""}
-- Started: ${payload.attestation.startedAt}
-- Ended: ${payload.attestation.endedAt}
-- Correct URLs confirmed: ${payload.attestation.correctUrlsConfirmed ? "yes" : "no"}
-- Correct launch mode confirmed: ${payload.attestation.correctLaunchModeConfirmed ? "yes" : "no"}
-- Go / no-go acknowledged: ${payload.attestation.goNoGoCriteriaAcknowledged ? "yes" : "no"}
-- Expected launch mode: ${payload.attestation.expectedLaunchMode}
-- Observed launch mode: ${payload.attestation.observedLaunchMode || "n/a"}
-- Notes: ${payload.attestation.notes || "n/a"}
-- Evidence links: ${payload.attestation.evidenceLinks.join(", ") || "none"}
-- Evidence source: ${payload.liveEvidence.attestationSource}
-- Recorded at: ${payload.liveEvidence.attestationRecordedAt || "n/a"}
+## Preflight
 
-## Command Results
+- Passed: ${artifact.preflight.ok ? "yes" : "no"}
+- Expected launch mode: ${signoff.preflight.expectedLaunchMode}
+- Required environment: ${signoff.preflight.requiredEnvironment.join(", ") || "none recorded"}
+- Worktree clean: ${signoff.preflight.worktree?.clean ? "yes" : "no"}
+- Preflight summary: ${artifact.preflight.summary || "n/a"}
 
-${commandLines}
+## Live Lane
 
-## Manual Checks
+${liveCommandLines || "- no live commands recorded"}
 
-${manualLines}
+## Evidence Persisted
 
-## Protected Health Capture
+${persistedLines}
 
-- Captured at: ${payload.liveEvidence.healthCaptureRecordedAt || "n/a"}
-- Fresh until: ${payload.liveEvidence.healthCaptureFreshUntil || "n/a"}
-- Readiness snapshot: ${payload.protectedHealth.readinessStatus} (${payload.protectedHealth.readinessRecommendation})
-- Readiness reasons: ${payload.protectedHealth.readinessReasons.join(" ") || "none"}
-- Worker: ${payload.workerHealth.status} · backlog ${payload.workerHealth.backlogCount} · failed ${payload.workerHealth.failedCount} · heartbeat ${payload.workerHealth.lastHeartbeatAt || "n/a"}
-- Cron: ${payload.cronHealth.status} · stale tasks ${payload.cronHealth.staleTaskCount} / ${payload.cronHealth.taskCount}
+## First Cohort
 
-${cronTaskLines || "- No cron tasks returned."}
+- Activated: ${artifact.activation.activated ? "yes" : "no"}
+- Watch started: ${artifact.watch.started ? "yes" : "no"}
+- Required checkpoints: ${artifact.watch.requiredCheckpoints.join(", ")}
 
-## Drill Evidence
+## Blocker Ledger
 
-- Evidence source: ${payload.liveEvidence.drillSource}
-- Completed: ${payload.requiredDrills.completed}/${payload.requiredDrills.totalRequired}
-- Failed: ${payload.requiredDrills.failed}
-- Missing: ${payload.requiredDrills.missing.map((key) => drillDefinitions[key]).join(", ") || "none"}
-- Stale: ${payload.requiredDrills.stale.map((key) => drillDefinitions[key]).join(", ") || "none"}
+${blockerLines}
 
-${drillLines || "- No drill evidence recorded."}
+## Human Follow-Up
 
-## Backend Evidence Bundle
-
-- JSON artifact: ${payload.liveEvidence.bundleJsonPath || "n/a"}
-- Latest activation event: ${evidenceBundle?.latestActivation?.recordedAt || "none"}
-- Latest freeze event: ${evidenceBundle?.latestFreeze?.recordedAt || "none"}
-- Activation gate allowed: ${evidenceBundle?.activationGate?.allowed ? "yes" : "no"}
-- Activation blockers: ${evidenceBundle?.activationGate?.blockers?.join(" ") || "none"}
-
-## Persistence
-
-- Attestation persisted: ${persistence.attestation.persisted ? "yes" : `no (${persistence.attestation.reason})`}
-- Drills persisted: ${persistence.drills.persisted ? "yes" : `no (${persistence.drills.failures.join(" ")})`}
-- Signoff persisted: ${persistence.signoff.persisted ? "yes" : `no (${persistence.signoff.reason})`}
-
-## Summary
-
-${payload.summary || "No summary provided."}
-
-## Decision Inputs
-
-- Blockers: ${decisions.blockers.join(" ") || "none"}
-- Warnings: ${decisions.warnings.join(" ") || "none"}
+${artifact.humanFollowUp.length ? artifact.humanFollowUp.map((item) => `- ${item}`).join("\n") : "- none"}
 `;
 }
 
-async function main() {
-  const preflight = runPreflight();
-  const apiUrl = preflight.apiUrl;
-  const webUrl = preflight.webUrl;
-  const adminToken = process.env.RELEASE_SIGNOFF_ADMIN_TOKEN;
-  const recordedAt = new Date().toISOString();
+function buildFallbackPreflight(run, commitSha) {
+  return {
+    ok: false,
+    failures: Array.isArray(run.parsed?.failures) ? run.parsed.failures : ["Preflight did not produce a valid result."],
+    warnings: [],
+    summary: Array.isArray(run.parsed?.failures) ? run.parsed.failures.join(" ") : "Preflight failed.",
+    commitSha,
+    executedAt: new Date().toISOString(),
+    environmentLabel: "unknown",
+    environmentTag: "unknown",
+    expectedLaunchMode: "unknown",
+    requiredEnvironment: [],
+    safeLiveTestingConfirmed: false,
+    safeDatabaseConfirmed: false,
+    toolchain: run.parsed?.toolchain || {
+      requiredNode: null,
+      requiredNpm: null,
+      actualNode: process.version.replace(/^v/, ""),
+      actualNpm: null,
+    },
+    worktree: run.parsed?.worktree || {
+      clean: false,
+      dirtyPaths: [],
+      allowedDirtyPaths: [],
+      unauthorizedDirtyPaths: [],
+    },
+    repoProof: run.parsed?.repoProof || {
+      command: "npm run release:repo-proof",
+      artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
+      commitSha: null,
+      recordedAt: null,
+      passed: false,
+      commands: [],
+    },
+    attestationSource: "backend_capture",
+    drillSource: "backend_capture",
+    attestationCapture: null,
+    drills: [],
+    regionKey: "unknown",
+    apiUrl: (process.env.VERAMI_API_URL || "https://duet-concierge.onrender.com").replace(/\/+$/, ""),
+    webUrl: (process.env.VERAMI_WEB_URL || "https://verami-intake-web-node.onrender.com").replace(/\/+$/, ""),
+  };
+}
 
-  const commands = commandSpecs.map(runCommand);
-  const attestationPersist = await persistAttestation(apiUrl, adminToken, preflight);
-  const drillPersist = await persistDrills(apiUrl, adminToken, preflight);
-  const healthCapture = await captureProtectedHealth(apiUrl, adminToken, preflight, recordedAt);
-  const drillSummary = summarizeDrills(drillPersist.items, recordedAt);
-  const attestationCapture = attestationPersist.item ?? preflight.attestationCapture;
-  const attestation = attestationCapture?.attestation ?? {
-    operatorName: "unknown",
-    operatorRole: null,
-    approverName: "unknown",
-    approverRole: null,
-    startedAt: recordedAt,
-    endedAt: recordedAt,
-    correctUrlsConfirmed: false,
-    correctLaunchModeConfirmed: false,
-    goNoGoCriteriaAcknowledged: false,
-    expectedLaunchMode: preflight.expectedLaunchMode || "unknown",
-    observedLaunchMode: null,
-    notes: null,
-    evidenceLinks: [],
+async function main() {
+  const generatedAt = new Date().toISOString();
+  const commitSha = getCommitSha();
+  runJsonScript("repo-proof.cjs");
+  const preflightRun = runJsonScript("preflight.cjs");
+  const preflight =
+    preflightRun.parsed && typeof preflightRun.parsed === "object" && "ok" in preflightRun.parsed
+      ? preflightRun.parsed
+      : buildFallbackPreflight(preflightRun, commitSha);
+  const recordedAt = new Date().toISOString();
+  const attestationCapture = preflight.attestationCapture;
+  const attestation = attestationCapture?.attestation ?? getDefaultAttestation(preflight.expectedLaunchMode, recordedAt);
+  const manualChecks = attestationCapture?.manualChecks ?? getDefaultManualChecks();
+  const defaultProtectedHealth = getDefaultProtectedHealth(preflight.failures);
+  const defaultDrills = getDefaultRequiredDrills(preflight.drills);
+  const defaultWorkerHealth = {
+    status: defaultProtectedHealth.worker.status,
+    notes: defaultProtectedHealth.worker.notes,
+    lastHeartbeatAt: defaultProtectedHealth.worker.lastHeartbeatAt,
+    lastProcessedJobAt: defaultProtectedHealth.worker.lastProcessedJobAt,
+    backlogCount: defaultProtectedHealth.worker.backlogCount,
+    failedCount: defaultProtectedHealth.worker.failedCount,
   };
-  const manualChecks = attestationCapture?.manualChecks ?? {};
-  const bundleJsonRelativePath = path.relative(cwd, jsonOutputFile).replace(/\\/g, "/");
+  const defaultCronHealth = {
+    status: defaultProtectedHealth.cron.status,
+    notes: defaultProtectedHealth.cron.notes,
+    staleTaskCount: 0,
+    taskCount: 0,
+  };
+  const blockedReason = preflight.failures?.join(" ") || "Preflight failed before the live command lane started.";
+  let commands = liveCommandSpecs.map((command) => notRunCommand(command, blockedReason));
+  let attestationPersist = {
+    persisted: false,
+    attempted: false,
+    source: preflight.attestationSource,
+    item: attestationCapture ?? null,
+    reason: "Not attempted because preflight failed.",
+  };
+  let drillPersist = {
+    persisted: false,
+    attempted: false,
+    source: preflight.drillSource,
+    failures: preflight.ok ? [] : ["Not attempted because preflight failed."],
+    items: normalizeDrills(preflight.drills),
+  };
+  let healthCapture = null;
+  let drillSummary = defaultDrills;
+  let protectedHealth = defaultProtectedHealth;
+  let workerHealth = defaultWorkerHealth;
+  let cronHealth = defaultCronHealth;
+  let signoffPersist = {
+    persisted: false,
+    attempted: false,
+    reason: "Not attempted because preflight failed.",
+    item: null,
+  };
+
+  if (preflight.ok) {
+    commands = liveCommandSpecs.map(runCommand);
+    attestationPersist = await persistAttestation(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
+    drillPersist = await persistDrills(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
+    healthCapture = await captureProtectedHealth(
+      preflight.apiUrl,
+      process.env.RELEASE_SIGNOFF_ADMIN_TOKEN,
+      preflight,
+      recordedAt,
+    );
+    drillSummary = summarizeDrills(drillPersist.items, recordedAt);
+    protectedHealth = healthCapture?.protectedHealth ?? defaultProtectedHealth;
+    workerHealth = healthCapture ? buildWorkerHealth(healthCapture) : defaultWorkerHealth;
+    cronHealth = healthCapture ? buildCronHealth(healthCapture) : defaultCronHealth;
+  }
+
   const liveEvidence = {
-    attestationSource: preflight.attestationSource,
+    attestationSource: preflight.attestationSource || "backend_capture",
     attestationRecordedAt: attestationCapture?.recordedAt || null,
-    healthCaptureRecordedAt: healthCapture.capturedAt,
-    healthCaptureFreshUntil: new Date(
-      new Date(healthCapture.capturedAt).getTime() + healthCapture.freshnessWindowMinutes * 60 * 1000,
-    ).toISOString(),
+    healthCaptureRecordedAt: healthCapture?.capturedAt || null,
+    healthCaptureFreshUntil:
+      healthCapture?.capturedAt && healthCapture?.freshnessWindowMinutes
+        ? new Date(new Date(healthCapture.capturedAt).getTime() + healthCapture.freshnessWindowMinutes * 60 * 1000).toISOString()
+        : null,
     healthCaptureActor: readString(process.env.RELEASE_SIGNOFF_HEALTH_CAPTURE_ACTOR),
-    healthCaptureEnvironmentTag: healthCapture.environmentTag,
-    drillSource: preflight.drillSource,
+    healthCaptureEnvironmentTag: healthCapture?.environmentTag || null,
+    drillSource: preflight.drillSource || "backend_capture",
     requiredDrillMaxAgeHours: getRequiredDrillMaxAgeHours(),
-    bundleJsonPath: bundleJsonRelativePath,
+    bundleJsonPath: path.relative(cwd, jsonOutputFile).replace(/\\/g, "/"),
   };
+
   const payload = {
-    schemaVersion: "phase_2_7",
+    schemaVersion: "phase_2_8",
     reviewer: process.env.RELEASE_SIGNOFF_REVIEWER || attestation.approverName || process.env.USERNAME || "unknown",
-    environmentLabel: preflight.environmentLabel,
-    environmentTag: preflight.environmentTag,
-    commitSha: getCommitSha(),
-    apiUrl,
-    webUrl,
+    environmentLabel: preflight.environmentLabel || "unknown",
+    environmentTag: preflight.environmentTag || "unknown",
+    commitSha,
+    apiUrl: preflight.apiUrl,
+    webUrl: preflight.webUrl,
     migrationVersion:
       process.env.RELEASE_SIGNOFF_MIGRATION_VERSION ||
       preflight.pilotHealth?.item?.operations?.smoke?.latest?.migrationVersion ||
       "unknown",
     attestation,
-    workerHealth: buildWorkerHealth(healthCapture),
-    cronHealth: buildCronHealth(healthCapture),
-    protectedHealth: healthCapture.protectedHealth,
+    workerHealth,
+    cronHealth,
+    protectedHealth,
     commands,
     manualChecks,
     requiredDrills: drillSummary,
     preflight: {
-      executedAt: preflight.executedAt,
-      environmentTag: preflight.environmentTag,
-      expectedLaunchMode: preflight.expectedLaunchMode,
-      safeLiveTestingConfirmed: preflight.safeLiveTestingConfirmed,
-      safeDatabaseConfirmed: preflight.safeDatabaseConfirmed,
-      requiredEnvironment: preflight.requiredEnvironment,
-      warnings: preflight.warnings,
-      toolchain: preflight.toolchain,
+      executedAt: preflight.executedAt || generatedAt,
+      environmentTag: preflight.environmentTag || "unknown",
+      expectedLaunchMode: preflight.expectedLaunchMode || "unknown",
+      safeLiveTestingConfirmed: Boolean(preflight.safeLiveTestingConfirmed),
+      safeDatabaseConfirmed: Boolean(preflight.safeDatabaseConfirmed),
+      requiredEnvironment: Array.isArray(preflight.requiredEnvironment) ? preflight.requiredEnvironment : [],
+      warnings: Array.isArray(preflight.warnings) ? preflight.warnings : [],
+      toolchain: preflight.toolchain || {
+        requiredNode: null,
+        requiredNpm: null,
+        actualNode: null,
+        actualNpm: null,
+      },
+      worktree: preflight.worktree || {
+        clean: false,
+        dirtyPaths: [],
+        allowedDirtyPaths: [],
+        unauthorizedDirtyPaths: [],
+      },
+      repoProof: preflight.repoProof || {
+        command: "npm run release:repo-proof",
+        artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
+        commitSha: null,
+        recordedAt: null,
+        passed: false,
+        commands: [],
+      },
     },
     recommendation: "no_go",
     summary: null,
@@ -584,34 +839,15 @@ async function main() {
     recordedAt,
   };
 
-  const provisionalDecision = buildRecommendation({
+  let decision = buildRecommendation({
+    commitSha,
+    preflight,
     commands,
     manualChecks,
     attestation,
-    workerHealth: payload.workerHealth,
-    cronHealth: payload.cronHealth,
-    protectedHealth: payload.protectedHealth,
-    healthCapture,
-    drillSummary,
-    liveEvidence,
-    attestationPersist,
-    drillPersist,
-    signoffPersist: { persisted: true, reason: null },
-  });
-  payload.recommendation = provisionalDecision.recommendation;
-  payload.summary =
-    provisionalDecision.blockers.join(" ") ||
-    provisionalDecision.warnings.join(" ") ||
-    "All required live evidence is present.";
-
-  const signoffPersist = await persistSignoff(apiUrl, adminToken, payload);
-  const finalDecision = buildRecommendation({
-    commands,
-    manualChecks,
-    attestation,
-    workerHealth: payload.workerHealth,
-    cronHealth: payload.cronHealth,
-    protectedHealth: payload.protectedHealth,
+    workerHealth,
+    cronHealth,
+    protectedHealth,
     healthCapture,
     drillSummary,
     liveEvidence,
@@ -619,54 +855,119 @@ async function main() {
     drillPersist,
     signoffPersist,
   });
-  payload.recommendation = finalDecision.recommendation;
-  payload.summary =
-    finalDecision.blockers.join(" ") ||
-    finalDecision.warnings.join(" ") ||
-    "All required live evidence is present.";
+  payload.recommendation = decision.recommendation;
+  payload.summary = decision.blockers.join(" ") || decision.warnings.join(" ") || "All required live evidence is present.";
+
+  if (preflight.ok) {
+    signoffPersist = await persistSignoff(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, payload);
+    decision = buildRecommendation({
+      commitSha,
+      preflight,
+      commands,
+      manualChecks,
+      attestation,
+      workerHealth,
+      cronHealth,
+      protectedHealth,
+      healthCapture,
+      drillSummary,
+      liveEvidence,
+      attestationPersist,
+      drillPersist,
+      signoffPersist,
+    });
+    payload.recommendation = decision.recommendation;
+    payload.summary =
+      decision.blockers.join(" ") || decision.warnings.join(" ") || "All required live evidence is present.";
+  }
 
   let evidenceBundle = null;
-  try {
-    evidenceBundle = (await getJson(`${apiUrl}/api/admin/release/evidence`, adminToken)).item ?? null;
-  } catch (error) {
+  if (preflight.ok) {
+    try {
+      evidenceBundle = (await getJson(`${preflight.apiUrl}/api/admin/release/evidence`, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN)).item ?? null;
+    } catch (error) {
+      evidenceBundle = {
+        generatedAt,
+        activationGate: {
+          allowed: false,
+          blockers: [error instanceof Error ? error.message : String(error)],
+        },
+      };
+    }
+  } else {
     evidenceBundle = {
-      generatedAt: recordedAt,
+      generatedAt,
       activationGate: {
         allowed: false,
-        blockers: [error instanceof Error ? error.message : String(error)],
+        blockers: [...decision.blockers],
       },
     };
   }
 
   const artifact = {
-    generatedAt: recordedAt,
+    generatedAt,
+    phase: "2.8",
+    commitSha,
+    launchState: decision.recommendation === "pilot_go" ? "GO" : "NO_GO/FREEZE",
+    repoProof: {
+      passed: Boolean(preflight.repoProof?.passed),
+      recordedAt: preflight.repoProof?.recordedAt || null,
+      commitSha: preflight.repoProof?.commitSha || null,
+      artifactPath: preflight.repoProof?.artifactPath || path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
+      toolchain: payload.preflight.toolchain,
+      commands: Array.isArray(preflight.repoProof?.commands) ? preflight.repoProof.commands : [],
+    },
+    preflight,
+    liveCommands: commands,
     signoff: payload,
     persistence: {
       attestation: attestationPersist,
       drills: drillPersist,
       signoff: signoffPersist,
     },
-    decision: finalDecision,
+    decision: {
+      recommendation: decision.recommendation,
+      blockers: decision.blockers,
+      warnings: decision.warnings,
+      blockerLedger: buildBlockerLedger(decision.blockers, { preflight: payload.preflight }),
+    },
+    activation: {
+      activated: false,
+      attempted: false,
+      event: null,
+      blockers: evidenceBundle?.activationGate?.blockers || decision.blockers,
+    },
+    watch: {
+      started: false,
+      requiredCheckpoints: ["T+1h", "T+6h", "T+24h", "T+48h", "T+72h"],
+    },
     evidenceBundle,
+    humanFollowUp:
+      decision.recommendation === "pilot_go"
+        ? [
+            "Run npm run release:activate:first-cohort with the explicit activation confirmation in the safe environment.",
+            "Begin the 72-hour watch and record T+1h, T+6h, T+24h, T+48h, and T+72h checkpoints.",
+          ]
+        : [
+            "Re-run the release lane from npm run release:repo-proof on a supported Node 20.x / npm 10.x toolchain.",
+            "Capture named human attestation, protected live health, and the required Phase 2.8 drills in /admin/ops.",
+            "Re-run npm run release:preflight:live and npm run release:go-no-go from the safe environment after the blockers are cleared.",
+          ],
   };
-  const markdown = buildMarkdown(payload, evidenceBundle, finalDecision, artifact.persistence);
+
+  const markdown = buildMarkdown(artifact);
 
   fs.mkdirSync(path.dirname(markdownOutputFile), { recursive: true });
-  fs.mkdirSync(path.dirname(jsonOutputFile), { recursive: true });
   fs.writeFileSync(markdownOutputFile, markdown);
-  fs.writeFileSync(jsonOutputFile, JSON.stringify(artifact, null, 2));
+  writeJsonFile(jsonOutputFile, artifact);
 
   console.log(`[release-signoff] wrote ${markdownOutputFile}`);
   console.log(`[release-signoff] wrote ${jsonOutputFile}`);
   console.log(`[release-signoff] recommendation=${payload.recommendation}`);
 
-  if (payload.recommendation === "no_go") {
+  if (payload.recommendation !== "pilot_go") {
     process.exit(1);
   }
-}
-
-function readString(value) {
-  return typeof value === "string" && value.trim().length ? value.trim() : null;
 }
 
 main().catch((error) => {

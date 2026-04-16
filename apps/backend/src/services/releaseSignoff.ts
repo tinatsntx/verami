@@ -28,11 +28,19 @@ export const requiredPilotDrillDefinitions = {
   report_spike: "Report spike",
   waitlist_only_mode: "Waitlist-only mode",
   worker_cron_stopped: "Worker / cron stopped",
+} as const;
+
+export const optionalPilotDrillDefinitions = {
   mistaken_invite_flood: "Mistaken invite flood",
   purge_backlog: "Purge backlog",
 } as const;
 
-export type PilotDrillKey = keyof typeof requiredPilotDrillDefinitions;
+export const allPilotDrillDefinitions = {
+  ...requiredPilotDrillDefinitions,
+  ...optionalPilotDrillDefinitions,
+} as const;
+
+export type PilotDrillKey = keyof typeof allPilotDrillDefinitions;
 
 export type ReleaseCommandResult = {
   name: string;
@@ -184,6 +192,20 @@ export type ReleasePreflightRecord = {
     actualNode: string | null;
     actualNpm: string | null;
   };
+  worktree?: {
+    clean: boolean;
+    dirtyPaths: string[];
+    allowedDirtyPaths: string[];
+    unauthorizedDirtyPaths: string[];
+  };
+  repoProof?: {
+    command: string;
+    artifactPath: string | null;
+    commitSha: string | null;
+    recordedAt: string | null;
+    passed: boolean;
+    commands: ReleaseCommandResult[];
+  };
 };
 
 export type ReleaseLiveEvidence = {
@@ -199,7 +221,7 @@ export type ReleaseLiveEvidence = {
 };
 
 export type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8";
   reviewer: string;
   environmentLabel: string;
   environmentTag: string | null;
@@ -274,6 +296,7 @@ export type ReleaseEvidenceBundle = {
 const DEFAULT_RECORD_DATE = new Date(0).toISOString();
 const requiredManualCheckKeys = Object.keys(releaseManualCheckDefinitions) as ReleaseManualCheckKey[];
 const requiredPilotDrillKeys = Object.keys(requiredPilotDrillDefinitions) as PilotDrillKey[];
+const allPilotDrillKeys = Object.keys(allPilotDrillDefinitions) as PilotDrillKey[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -489,7 +512,7 @@ function readPilotDrill(value: unknown): PilotDrillRecord | null {
   }
 
   const drillKey = readString(value.drillKey) as PilotDrillKey | null;
-  if (!drillKey || !requiredPilotDrillKeys.includes(drillKey)) {
+  if (!drillKey || !allPilotDrillKeys.includes(drillKey)) {
     return null;
   }
 
@@ -543,6 +566,8 @@ function readRequiredDrills(value: unknown): PilotDrillSummary {
 function readPreflight(value: unknown): ReleasePreflightRecord {
   const record = isRecord(value) ? value : {};
   const toolchain = isRecord(record.toolchain) ? record.toolchain : {};
+  const worktree = isRecord(record.worktree) ? record.worktree : {};
+  const repoProof = isRecord(record.repoProof) ? record.repoProof : {};
 
   return {
     executedAt: readString(record.executedAt) ?? DEFAULT_RECORD_DATE,
@@ -557,6 +582,20 @@ function readPreflight(value: unknown): ReleasePreflightRecord {
       requiredNpm: readString(toolchain.requiredNpm),
       actualNode: readString(toolchain.actualNode),
       actualNpm: readString(toolchain.actualNpm),
+    },
+    worktree: {
+      clean: readBoolean(worktree.clean),
+      dirtyPaths: readStringArray(worktree.dirtyPaths),
+      allowedDirtyPaths: readStringArray(worktree.allowedDirtyPaths),
+      unauthorizedDirtyPaths: readStringArray(worktree.unauthorizedDirtyPaths),
+    },
+    repoProof: {
+      command: readString(repoProof.command) ?? "npm run release:repo-proof",
+      artifactPath: readString(repoProof.artifactPath),
+      commitSha: readString(repoProof.commitSha),
+      recordedAt: readString(repoProof.recordedAt),
+      passed: readBoolean(repoProof.passed),
+      commands: readCommands(repoProof.commands),
     },
   };
 }
@@ -672,7 +711,12 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
   const cronTasks = protectedHealth.cron.tasks;
 
   return {
-    schemaVersion: value.schemaVersion === "phase_2_7" ? "phase_2_7" : "phase_2_6",
+    schemaVersion:
+      value.schemaVersion === "phase_2_8"
+        ? "phase_2_8"
+        : value.schemaVersion === "phase_2_7"
+          ? "phase_2_7"
+          : "phase_2_6",
     reviewer: readString(value.reviewer) ?? "unknown",
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
     environmentTag: readString(value.environmentTag),
@@ -837,6 +881,21 @@ export function listReleaseSignoffBlockers(
   }
   if (record.requiredDrills.failed > 0) {
     blockers.push("At least one recorded drill failed.");
+  }
+  if (record.schemaVersion === "phase_2_8") {
+    if (!record.preflight.repoProof) {
+      blockers.push("Release signoff is missing repo-proof metadata.");
+    } else {
+      if (!record.preflight.repoProof.passed) {
+        blockers.push("Repo-proof did not pass for this release signoff.");
+      }
+      if (record.preflight.repoProof.commitSha !== record.commitSha) {
+        blockers.push("Repo-proof was not recorded on the same commit as the release signoff.");
+      }
+    }
+    if (record.preflight.worktree && !record.preflight.worktree.clean) {
+      blockers.push("Release signoff was recorded from a dirty worktree.");
+    }
   }
 
   const ageHours = hoursBetween(record.recordedAt, nowIso);
@@ -1045,7 +1104,7 @@ export async function getLatestPilotDrillSummary(nowIso = new Date().toISOString
 
   for (const record of records) {
     const entityId = record.entityId as PilotDrillKey;
-    if (latestByKey.has(entityId) || !requiredPilotDrillKeys.includes(entityId)) {
+    if (latestByKey.has(entityId) || !allPilotDrillKeys.includes(entityId)) {
       continue;
     }
 
@@ -1065,7 +1124,7 @@ export async function getLatestPilotDrillSummary(nowIso = new Date().toISOString
     latestByKey.set(entityId, parsed);
   }
 
-  const items = requiredPilotDrillKeys
+  const items = allPilotDrillKeys
     .map((key) => latestByKey.get(key))
     .filter((item): item is PilotDrillRecord => item != null);
   const missing = requiredPilotDrillKeys.filter((key) => latestByKey.get(key)?.status !== "completed");
@@ -1152,8 +1211,8 @@ export async function getFirstCohortActivationGate(
     };
   }
 
-  if (latestSignoff.schemaVersion !== "phase_2_7") {
-    blockers.push("Latest signoff does not meet the Phase 2.7 live evidence requirements.");
+  if (latestSignoff.schemaVersion !== "phase_2_8") {
+    blockers.push("Latest signoff does not meet the Phase 2.8 live evidence requirements.");
   }
   if (latestSignoff.recommendation !== "pilot_go") {
     blockers.push("Latest signoff is not a real go.");
@@ -1197,6 +1256,9 @@ export async function getFirstCohortActivationGate(
     }
     if (!latestHealthCapture.backendHealth.ok || !latestHealthCapture.backendHealth.readiness) {
       blockers.push("Backend health capture is not ready.");
+    }
+    if (latestHealthCapture.backendHealth.commitSha && latestHealthCapture.backendHealth.commitSha !== latestSignoff.commitSha) {
+      blockers.push("Protected live health capture was recorded on a different backend commit.");
     }
     if (latestHealthCapture.protectedHealth.readinessStatus === "red") {
       blockers.push("Protected live health capture is red.");
