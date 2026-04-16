@@ -202,6 +202,7 @@ jobs:
 
       - name: Go / no-go
         if: always()
+        continue-on-error: true
         run: npm run release:go-no-go
 
       - name: Decide whether activation is allowed
@@ -265,3 +266,23 @@ jobs:
             .release-artifacts
             .release-inputs
           include-hidden-files: true
+
+      - name: Enforce authoritative outcome
+        if: always()
+        shell: bash
+        run: |
+          authoritative_outcome="${{ steps.decision.outputs.authoritative_outcome }}"
+          recommendation="${{ steps.decision.outputs.recommendation }}"
+          if [[ -z "${authoritative_outcome}" || "${authoritative_outcome}" == "missing" || "${authoritative_outcome}" == "unknown" ]]; then
+            echo "Managed release lane did not produce an authoritative outcome." >&2
+            exit 1
+          fi
+          if [[ "${authoritative_outcome}" == "pilot_go" ]]; then
+            exit 0
+          fi
+          if [[ "${{ inputs.dry_run }}" == "true" && "${authoritative_outcome}" == "awaiting_operator_dispatch" ]]; then
+            echo "Dry-run proved the managed release path and is waiting on protected operator inputs."
+            exit 0
+          fi
+          echo "Managed release lane ended in ${authoritative_outcome} (${recommendation})." >&2
+          exit 1
