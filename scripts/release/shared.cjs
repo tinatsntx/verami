@@ -4,7 +4,7 @@ const { spawnSync } = require("node:child_process");
 
 const cwd = process.cwd();
 const phaseDate = new Date().toISOString().slice(0, 10);
-const releasePhase = "2.9";
+const releasePhase = "2.10";
 
 function readString(value) {
   return typeof value === "string" && value.trim().length ? value.trim() : null;
@@ -115,10 +115,18 @@ function getReleasePaths() {
     process.env.RELEASE_DOCTOR_OUTPUT || path.join(artifactsDir, `${phasePrefix}-doctor.json`);
   const adminAuthOutputFile =
     process.env.RELEASE_ADMIN_AUTH_OUTPUT || path.join(artifactsDir, `${phasePrefix}-admin-auth.json`);
+  const attestationValidationOutputFile =
+    process.env.RELEASE_ATTESTATION_VALIDATION_OUTPUT ||
+    path.join(artifactsDir, `${phasePrefix}-attestation-validation.json`);
+  const drillsValidationOutputFile =
+    process.env.RELEASE_DRILLS_VALIDATION_OUTPUT ||
+    path.join(artifactsDir, `${phasePrefix}-drills-validation.json`);
   const liveRequiredOutputFile =
     process.env.RELEASE_LIVE_REQUIRED_OUTPUT || path.join(artifactsDir, `${phasePrefix}-live-required.json`);
   const watchOutputFile =
     process.env.RELEASE_WATCH_OUTPUT || path.join(artifactsDir, `${phasePrefix}-watch.json`);
+  const workflowMetadataOutputFile =
+    process.env.RELEASE_WORKFLOW_METADATA_OUTPUT || path.join(artifactsDir, `${phasePrefix}-workflow-metadata.json`);
 
   return {
     releasePhase,
@@ -130,8 +138,11 @@ function getReleasePaths() {
     preflightOutputFile,
     doctorOutputFile,
     adminAuthOutputFile,
+    attestationValidationOutputFile,
+    drillsValidationOutputFile,
     liveRequiredOutputFile,
     watchOutputFile,
+    workflowMetadataOutputFile,
   };
 }
 
@@ -174,8 +185,11 @@ function getAllowedDirtyPaths(extraAllowedPaths = []) {
     preflightOutputFile,
     doctorOutputFile,
     adminAuthOutputFile,
+    attestationValidationOutputFile,
+    drillsValidationOutputFile,
     liveRequiredOutputFile,
     watchOutputFile,
+    workflowMetadataOutputFile,
   } = getReleasePaths();
   return [
     markdownOutputFile,
@@ -184,8 +198,11 @@ function getAllowedDirtyPaths(extraAllowedPaths = []) {
     preflightOutputFile,
     doctorOutputFile,
     adminAuthOutputFile,
+    attestationValidationOutputFile,
+    drillsValidationOutputFile,
     liveRequiredOutputFile,
     watchOutputFile,
+    workflowMetadataOutputFile,
     readString(process.env.RELEASE_SIGNOFF_ATTESTATION_FILE),
     readString(process.env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE),
     ...extraAllowedPaths,

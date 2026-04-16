@@ -3,13 +3,13 @@ const path = require("node:path");
 
 const { cwd, getCommitSha, normalizeRepoPath, readString } = require("./shared.cjs");
 
-const PHASE_LABEL = "2.9";
-const PHASE_NUMBER = "2-9";
-const PHASE_SCHEMA_VERSION = "phase_2_9";
-const REPO_PROOF_SCHEMA_VERSION = "phase_2_9_repo_proof";
-const ATTESTATION_SCHEMA_VERSION = "phase_2_9_attestation";
-const HEALTH_CAPTURE_SCHEMA_VERSION = "phase_2_9_health_capture";
-const COHORT_EVENT_SCHEMA_VERSION = "phase_2_9_cohort_event";
+const PHASE_LABEL = "2.10";
+const PHASE_NUMBER = "2-10";
+const PHASE_SCHEMA_VERSION = "phase_2_10";
+const REPO_PROOF_SCHEMA_VERSION = "phase_2_10_repo_proof";
+const ATTESTATION_SCHEMA_VERSION = "phase_2_10_attestation";
+const HEALTH_CAPTURE_SCHEMA_VERSION = "phase_2_10_health_capture";
+const COHORT_EVENT_SCHEMA_VERSION = "phase_2_10_cohort_event";
 const DEFAULT_API_URL = "https://duet-concierge.onrender.com";
 const DEFAULT_WEB_URL = "https://verami-intake-web-node.onrender.com";
 const ACK_LIVE = "live_signoff_acknowledged";
