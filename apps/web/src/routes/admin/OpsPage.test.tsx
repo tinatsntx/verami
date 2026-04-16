@@ -130,6 +130,269 @@ describe("OpsPage", () => {
           );
         }
 
+        if (url.includes("/api/admin/release/evidence")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                item: {
+                  generatedAt: "2026-03-16T12:05:00.000Z",
+                  latestSignoff: {
+                    schemaVersion: "phase_2_7",
+                    reviewer: "codex",
+                    environmentLabel: "staging",
+                    environmentTag: "staging-live",
+                    commitSha: "4191981",
+                    apiUrl: "https://api.verami.app",
+                    webUrl: "https://intake.verami.app",
+                    migrationVersion: "202604161200_phase2_7",
+                    attestation: {
+                      operatorName: "ops-admin",
+                      operatorRole: "Launch operator",
+                      approverName: "launch-reviewer",
+                      approverRole: "Approver",
+                      startedAt: "2026-03-16T11:00:00.000Z",
+                      endedAt: "2026-03-16T12:00:00.000Z",
+                      correctUrlsConfirmed: true,
+                      correctLaunchModeConfirmed: true,
+                      goNoGoCriteriaAcknowledged: true,
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      observedLaunchMode: "invite_only_small_cohort",
+                      notes: "Manual checks completed against staging.",
+                      evidenceLinks: ["https://example.com/signoff"],
+                    },
+                    workerHealth: {
+                      status: "green",
+                      notes: null,
+                      lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                      lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                      backlogCount: 0,
+                      failedCount: 0,
+                    },
+                    cronHealth: { status: "green", notes: null, staleTaskCount: 0, taskCount: 2 },
+                    protectedHealth: {
+                      readinessStatus: "green",
+                      readinessRecommendation: "pilot_go",
+                      readinessReasons: [],
+                      worker: {
+                        status: "green",
+                        notes: null,
+                        summary: "Worker health is inside the healthy band.",
+                        lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                        lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                        backlogCount: 0,
+                        failedCount: 0,
+                        oldestBacklogAgeMinutes: null,
+                      },
+                      cron: {
+                        status: "green",
+                        notes: null,
+                        summary: "Cron health is healthy.",
+                        tasks: [],
+                      },
+                    },
+                    commands: [
+                      { name: "npm run release:live:required", status: "passed", output: "pass", required: true },
+                      { name: "npm run release:smoke:live", status: "passed", output: "pass", required: true },
+                    ],
+                    manualChecks: {
+                      memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
+                      inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
+                      verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
+                      privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
+                      privacyDeletion: { status: "passed", notes: "queued successfully", evidenceLinks: [] },
+                      reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
+                      adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                      workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                      launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                    },
+                    requiredDrills: {
+                      totalRequired: 6,
+                      completed: 6,
+                      failed: 0,
+                      missing: [],
+                      stale: [],
+                      items: [],
+                    },
+                    preflight: {
+                      executedAt: "2026-03-16T10:55:00.000Z",
+                      environmentTag: "staging-live",
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      safeLiveTestingConfirmed: true,
+                      safeDatabaseConfirmed: true,
+                      requiredEnvironment: ["VERAMI_API_URL", "RELEASE_SIGNOFF_ADMIN_TOKEN"],
+                      warnings: [],
+                      toolchain: {
+                        requiredNode: "20.19.0",
+                        requiredNpm: "10.x",
+                        actualNode: "20.19.0",
+                        actualNpm: "10.8.0",
+                      },
+                    },
+                    recommendation: "pilot_go",
+                    summary: "Ready for first cohort activation.",
+                    liveEvidence: {
+                      attestationSource: "backend_capture",
+                      attestationRecordedAt: "2026-03-16T11:31:00.000Z",
+                      healthCaptureRecordedAt: "2026-03-16T11:32:00.000Z",
+                      healthCaptureFreshUntil: "2026-03-16T11:52:00.000Z",
+                      healthCaptureActor: "admin-test",
+                      healthCaptureEnvironmentTag: "staging-live",
+                      drillSource: "backend_capture",
+                      requiredDrillMaxAgeHours: 168,
+                      bundleJsonPath: "docs/release-signoff/2026-03-16-phase-2-7.json",
+                    },
+                    recordedAt: "2026-03-16T12:00:00.000Z",
+                  },
+                  latestAttestation: {
+                    schemaVersion: "phase_2_7_attestation",
+                    environmentLabel: "staging",
+                    environmentTag: "staging-live",
+                    recordedAt: "2026-03-16T11:31:00.000Z",
+                    attestation: {
+                      operatorName: "ops-admin",
+                      operatorRole: "Launch operator",
+                      approverName: "launch-reviewer",
+                      approverRole: "Approver",
+                      startedAt: "2026-03-16T11:00:00.000Z",
+                      endedAt: "2026-03-16T12:00:00.000Z",
+                      correctUrlsConfirmed: true,
+                      correctLaunchModeConfirmed: true,
+                      goNoGoCriteriaAcknowledged: true,
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      observedLaunchMode: "invite_only_small_cohort",
+                      notes: "Manual checks completed against staging.",
+                      evidenceLinks: ["https://example.com/signoff"],
+                    },
+                    manualChecks: {
+                      memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
+                      inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
+                      verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
+                      privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
+                      privacyDeletion: { status: "passed", notes: null, evidenceLinks: [] },
+                      reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
+                      adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                      workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                      launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                    },
+                  },
+                  latestHealthCapture: {
+                    schemaVersion: "phase_2_7_health_capture",
+                    environmentLabel: "staging",
+                    environmentTag: "staging-live",
+                    regionKey: "dfw",
+                    capturedAt: "2026-03-16T11:32:00.000Z",
+                    freshnessWindowMinutes: 20,
+                    backendHealth: {
+                      ok: true,
+                      service: "duet-backend",
+                      readiness: true,
+                      commitSha: "4191981",
+                      checkedAt: "2026-03-16T11:32:00.000Z",
+                    },
+                    protectedHealth: {
+                      readinessStatus: "green",
+                      readinessRecommendation: "pilot_go",
+                      readinessReasons: [],
+                      worker: {
+                        status: "green",
+                        notes: null,
+                        summary: "Worker health is inside the healthy band.",
+                        lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                        lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                        backlogCount: 0,
+                        failedCount: 0,
+                        oldestBacklogAgeMinutes: null,
+                      },
+                      cron: {
+                        status: "green",
+                        notes: null,
+                        summary: "Cron health is healthy.",
+                        tasks: [],
+                      },
+                    },
+                    pilotReadiness: {
+                      status: "green",
+                      recommendation: "pilot_go",
+                      reasons: [],
+                      effectiveMode: "invite_only_small_cohort",
+                      effectiveLabel: "Invite only · small cohort",
+                      workerStatus: "healthy",
+                      cronStatus: "healthy",
+                      workerBacklogCount: 0,
+                      cronTaskCount: 2,
+                      moderationOpenCases: 7,
+                      reportsEscalated24h: 1,
+                      privacyBacklogCount: 4,
+                      watchWindow: "day_0",
+                      freezeRecommended: false,
+                    },
+                    notes: null,
+                  },
+                  drillSummary: {
+                    totalRequired: 6,
+                    completed: 6,
+                    failed: 0,
+                    missing: [],
+                    stale: [],
+                    items: [
+                      {
+                        drillKey: "report_spike",
+                        status: "completed",
+                        environmentLabel: "staging",
+                        operatorName: "ops-admin",
+                        reviewerName: "launch-reviewer",
+                        startedAt: "2026-03-16T11:35:00.000Z",
+                        completedAt: "2026-03-16T11:40:00.000Z",
+                        triggerMethod: "seeded spike",
+                        observedState: "Queue depth increased",
+                        actionTaken: "opened moderation queue and raised staffing",
+                        recoveryConfirmed: "queue returned to healthy",
+                        evidenceLinks: ["https://example.com/drill/report-spike"],
+                        followUpNotes: null,
+                        recordedAt: "2026-03-16T11:40:00.000Z",
+                      },
+                    ],
+                  },
+                  latestActivation: {
+                    schemaVersion: "phase_2_7_cohort_event",
+                    eventType: "activation",
+                    environmentLabel: "staging",
+                    regionKey: "dfw",
+                    effectiveModeBefore: "waitlist_only",
+                    effectiveModeAfter: "invite_only_small_cohort",
+                    cohortSizeCap: 25,
+                    confirmationToken: "ACTIVATE FIRST COHORT DFW",
+                    reason: "Launch coverage staffed.",
+                    linkedSignoffCommitSha: "4191981",
+                    linkedSignoffRecordedAt: "2026-03-16T12:00:00.000Z",
+                    linkedHealthCaptureAt: "2026-03-16T11:32:00.000Z",
+                    recordedAt: "2026-03-16T11:45:00.000Z",
+                  },
+                  latestFreeze: null,
+                  activationGate: {
+                    allowed: true,
+                    blockers: [],
+                    staleAfterHours: 24,
+                    healthFreshnessMinutes: 20,
+                    requiredDrillMaxAgeHours: 168,
+                    latestSignoff: null,
+                    latestHealthCapture: null,
+                    drillSummary: {
+                      totalRequired: 6,
+                      completed: 6,
+                      failed: 0,
+                      missing: [],
+                      stale: [],
+                      items: [],
+                    },
+                  },
+                },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+
         if (url.includes("/api/admin/pilot/health")) {
           return Promise.resolve(
             new Response(
@@ -578,6 +841,7 @@ describe("OpsPage", () => {
     render(<OpsPage />);
 
     expect(await screen.findByText("Match operating system")).toBeInTheDocument();
+    expect(screen.getByText("Release evidence controls")).toBeInTheDocument();
     expect(screen.getByText("Launch readiness")).toBeInTheDocument();
     expect(screen.getByText("Release signoff and background jobs")).toBeInTheDocument();
     expect(screen.getByText("Cohort activation and drills")).toBeInTheDocument();
@@ -599,8 +863,11 @@ describe("OpsPage", () => {
     expect(screen.getByText("Invites sent")).toBeInTheDocument();
     expect(screen.getAllByText("ops-admin").length).toBeGreaterThan(0);
     expect(screen.getByText("DFW Cohort Batch 1")).toBeInTheDocument();
-    expect(screen.getByText("Report spike")).toBeInTheDocument();
+    expect(screen.getAllByText("Report spike").length).toBeGreaterThan(0);
     expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
+    expect(screen.getByText("Capture attestation")).toBeInTheDocument();
+    expect(screen.getByText("Capture live health now")).toBeInTheDocument();
+    expect(screen.getByText("Export evidence JSON")).toBeInTheDocument();
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();
     expect(screen.getByText("Identity")).toBeInTheDocument();

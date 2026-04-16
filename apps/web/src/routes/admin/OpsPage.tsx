@@ -185,26 +185,144 @@ type CronTaskHealth = {
   summary: string;
 };
 
+type ReleaseManualCheck = {
+  status: "passed" | "failed" | "skipped" | "not_run";
+  notes: string | null;
+  evidenceLinks: string[];
+};
+
+type PilotDrillRecord = {
+  drillKey: string;
+  status: "completed" | "failed" | "pending";
+  environmentLabel: string;
+  operatorName: string;
+  reviewerName: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  triggerMethod: string;
+  observedState: string;
+  actionTaken: string;
+  recoveryConfirmed: string;
+  evidenceLinks: string[];
+  followUpNotes: string | null;
+  recordedAt: string;
+};
+
+type ReleaseAttestationRecord = {
+  operatorName: string;
+  operatorRole: string | null;
+  approverName: string;
+  approverRole: string | null;
+  startedAt: string;
+  endedAt: string;
+  correctUrlsConfirmed: boolean;
+  correctLaunchModeConfirmed: boolean;
+  goNoGoCriteriaAcknowledged: boolean;
+  expectedLaunchMode: string;
+  observedLaunchMode: string | null;
+  notes: string | null;
+  evidenceLinks: string[];
+};
+
+type ReleaseAttestationCaptureRecord = {
+  schemaVersion: "phase_2_7_attestation";
+  environmentLabel: string;
+  environmentTag: string;
+  recordedAt: string;
+  attestation: ReleaseAttestationRecord;
+  manualChecks: Record<string, ReleaseManualCheck>;
+};
+
+type ReleaseHealthCaptureRecord = {
+  schemaVersion: "phase_2_7_health_capture";
+  environmentLabel: string;
+  environmentTag: string;
+  regionKey: string;
+  capturedAt: string;
+  freshnessWindowMinutes: number;
+  backendHealth: {
+    ok: boolean;
+    service: string;
+    readiness: boolean;
+    commitSha: string | null;
+    checkedAt: string;
+  };
+  protectedHealth: {
+    readinessStatus: ReadinessStatus;
+    readinessRecommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    readinessReasons: string[];
+    worker: {
+      status: ReadinessStatus;
+      notes: string | null;
+      summary: string | null;
+      lastHeartbeatAt: string | null;
+      lastProcessedJobAt: string | null;
+      backlogCount: number;
+      failedCount: number;
+      oldestBacklogAgeMinutes: number | null;
+    };
+    cron: {
+      status: ReadinessStatus;
+      notes: string | null;
+      summary: string | null;
+      tasks: Array<{
+        key: string;
+        label: string;
+        status: ReadinessStatus;
+        lastSuccessAt: string | null;
+        lastAttemptAt: string | null;
+        backlogCount: number;
+        errorCount: number;
+        staleMinutes: number | null;
+        summary: string | null;
+      }>;
+    };
+  };
+  pilotReadiness: {
+    status: ReadinessStatus;
+    recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    reasons: string[];
+    effectiveMode: string;
+    effectiveLabel: string;
+    workerStatus: string;
+    cronStatus: string;
+    workerBacklogCount: number;
+    cronTaskCount: number;
+    moderationOpenCases: number;
+    reportsEscalated24h: number;
+    privacyBacklogCount: number;
+    watchWindow: string;
+    freezeRecommended: boolean;
+  };
+  notes: string | null;
+};
+
+type ReleaseCohortEventRecord = {
+  schemaVersion: "phase_2_7_cohort_event";
+  eventType: "activation" | "freeze";
+  environmentLabel: string;
+  regionKey: string;
+  effectiveModeBefore: string;
+  effectiveModeAfter: string;
+  cohortSizeCap: number | null;
+  confirmationToken: string;
+  reason: string | null;
+  linkedSignoffCommitSha: string | null;
+  linkedSignoffRecordedAt: string | null;
+  linkedHealthCaptureAt: string | null;
+  recordedAt: string;
+};
+
 type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6";
+  schemaVersion: "phase_2_6" | "phase_2_7";
   reviewer: string;
   environmentLabel: string;
+  environmentTag?: string | null;
   commitSha: string;
   apiUrl: string;
   webUrl: string;
   migrationVersion: string;
-  attestation: {
-    operatorName: string;
-    approverName: string;
-    startedAt: string;
-    endedAt: string;
-    correctUrlsConfirmed: boolean;
-    correctLaunchModeConfirmed: boolean;
-    expectedLaunchMode: string;
-    observedLaunchMode: string | null;
-    notes: string | null;
-    evidenceLinks: string[];
-  };
+  attestation: ReleaseAttestationRecord;
   workerHealth: {
     status: ReadinessStatus;
     notes: string | null;
@@ -256,36 +374,14 @@ type ReleaseSignoffRecord = {
     output: string | null;
     required: boolean;
   }>;
-  manualChecks: {
-    memberLoginLaunchGate: { status: string; notes: string | null; evidenceLinks: string[] };
-    inviteWaitlistPath: { status: string; notes: string | null; evidenceLinks: string[] };
-    verificationStatusSurface: { status: string; notes: string | null; evidenceLinks: string[] };
-    privacyExport: { status: string; notes: string | null; evidenceLinks: string[] };
-    privacyDeletion: { status: string; notes: string | null; evidenceLinks: string[] };
-    reportToModerationCase: { status: string; notes: string | null; evidenceLinks: string[] };
-    adminOpsVisibility: { status: string; notes: string | null; evidenceLinks: string[] };
-    workerCronHealthVisibility: { status: string; notes: string | null; evidenceLinks: string[] };
-    launchModeAuditTrail: { status: string; notes: string | null; evidenceLinks: string[] };
-  };
+  manualChecks: Record<string, ReleaseManualCheck>;
   requiredDrills: {
     totalRequired: number;
     completed: number;
     failed: number;
     missing: string[];
-    items: Array<{
-      drillKey: string;
-      status: "completed" | "failed" | "pending";
-      environmentLabel: string;
-      operatorName: string;
-      reviewerName: string;
-      triggerMethod: string;
-      observedState: string;
-      actionTaken: string;
-      recoveryConfirmed: string;
-      evidenceLinks: string[];
-      followUpNotes: string | null;
-      recordedAt: string;
-    }>;
+    stale?: string[];
+    items: PilotDrillRecord[];
   };
   preflight: {
     executedAt: string;
@@ -295,10 +391,61 @@ type ReleaseSignoffRecord = {
     safeDatabaseConfirmed: boolean;
     requiredEnvironment: string[];
     warnings: string[];
+    toolchain?: {
+      requiredNode: string | null;
+      requiredNpm: string | null;
+      actualNode: string | null;
+      actualNpm: string | null;
+    };
   };
   recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
   summary: string | null;
+  liveEvidence?: {
+    attestationSource: "backend_capture" | "file";
+    attestationRecordedAt: string | null;
+    healthCaptureRecordedAt: string | null;
+    healthCaptureFreshUntil: string | null;
+    healthCaptureActor: string | null;
+    healthCaptureEnvironmentTag: string | null;
+    drillSource: "backend_capture" | "file";
+    requiredDrillMaxAgeHours: number;
+    bundleJsonPath: string | null;
+  } | null;
   recordedAt: string;
+};
+
+type ReleaseEvidenceBundle = {
+  generatedAt: string;
+  latestSignoff: ReleaseSignoffRecord | null;
+  latestAttestation: ReleaseAttestationCaptureRecord | null;
+  latestHealthCapture: ReleaseHealthCaptureRecord | null;
+  drillSummary: {
+    totalRequired: number;
+    completed: number;
+    failed: number;
+    missing: string[];
+    stale: string[];
+    items: PilotDrillRecord[];
+  };
+  latestActivation: ReleaseCohortEventRecord | null;
+  latestFreeze: ReleaseCohortEventRecord | null;
+  activationGate: {
+    allowed: boolean;
+    blockers: string[];
+    staleAfterHours: number;
+    healthFreshnessMinutes: number;
+    requiredDrillMaxAgeHours: number;
+    latestSignoff: ReleaseSignoffRecord | null;
+    latestHealthCapture: ReleaseHealthCaptureRecord | null;
+    drillSummary: {
+      totalRequired: number;
+      completed: number;
+      failed: number;
+      missing: string[];
+      stale: string[];
+      items: PilotDrillRecord[];
+    };
+  };
 };
 
 type PilotHealthSnapshot = {
@@ -356,26 +503,17 @@ type PilotHealthSnapshot = {
       allowed: boolean;
       blockers: string[];
       staleAfterHours: number;
+      healthFreshnessMinutes?: number;
+      requiredDrillMaxAgeHours?: number;
       latestSignoff: ReleaseSignoffRecord | null;
+      latestHealthCapture?: ReleaseHealthCaptureRecord | null;
       drillSummary: {
         totalRequired: number;
         completed: number;
         failed: number;
         missing: string[];
-        items: Array<{
-          drillKey: string;
-          status: "completed" | "failed" | "pending";
-          environmentLabel: string;
-          operatorName: string;
-          reviewerName: string;
-          triggerMethod: string;
-          observedState: string;
-          actionTaken: string;
-          recoveryConfirmed: string;
-          evidenceLinks: string[];
-          followUpNotes: string | null;
-          recordedAt: string;
-        }>;
+        stale?: string[];
+        items: PilotDrillRecord[];
       };
     };
     recentBatches: Array<{
@@ -520,6 +658,42 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
+function isoToLocalInput(value: string | null): string {
+  if (!value) {
+    return "";
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getDate()).padStart(2, "0");
+  const hours = String(parsed.getHours()).padStart(2, "0");
+  const minutes = String(parsed.getMinutes()).padStart(2, "0");
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+}
+
+function localInputToIso(value: string): string {
+  return value ? new Date(value).toISOString() : new Date().toISOString();
+}
+
 function readinessTone(status: ReadinessStatus): "healthy" | "watch" | "alert" {
   if (status === "green") return "healthy";
   if (status === "yellow") return "watch";
@@ -551,6 +725,16 @@ const drillLabels: Record<string, string> = {
   purge_backlog: "Purge backlog",
 };
 
+const manualCheckKeys = Object.keys(releaseManualCheckLabels);
+const drillKeys = Object.keys(drillLabels);
+
+function defaultManualCheckSelections() {
+  return manualCheckKeys.reduce<Record<string, boolean>>((acc, key) => {
+    acc[key] = false;
+    return acc;
+  }, {});
+}
+
 export function OpsPage() {
   const [stakes, setStakes] = useState<StakeItem[]>([]);
   const [memberships, setMemberships] = useState<MembershipItem[]>([]);
@@ -558,21 +742,72 @@ export function OpsPage() {
   const [matchOps, setMatchOps] = useState<MatchOpsMetrics | null>(null);
   const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
   const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
+  const [releaseEvidence, setReleaseEvidence] = useState<ReleaseEvidenceBundle | null>(null);
   const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [actionState, setActionState] = useState<"idle" | "working" | "error" | "success">("idle");
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [attestationForm, setAttestationForm] = useState({
+    environmentLabel: "staging",
+    environmentTag: "staging-live",
+    operatorName: "",
+    operatorRole: "",
+    approverName: "",
+    approverRole: "",
+    startedAt: "",
+    endedAt: "",
+    expectedLaunchMode: "invite_only_small_cohort",
+    observedLaunchMode: "",
+    notes: "",
+    evidenceLinksCsv: "",
+    correctUrlsConfirmed: false,
+    correctLaunchModeConfirmed: false,
+    goNoGoCriteriaAcknowledged: false,
+    manualChecks: defaultManualCheckSelections(),
+  });
+  const [healthCaptureNotes, setHealthCaptureNotes] = useState("");
+  const [drillForm, setDrillForm] = useState({
+    drillKey: drillKeys[0] ?? "verification_vendor_outage",
+    status: "completed" as "completed" | "failed" | "pending",
+    environmentLabel: "staging",
+    operatorName: "",
+    reviewerName: "",
+    startedAt: "",
+    completedAt: "",
+    triggerMethod: "",
+    observedState: "",
+    actionTaken: "",
+    recoveryConfirmed: "",
+    evidenceLinksCsv: "",
+    followUpNotes: "",
+  });
+  const [activationReason, setActivationReason] = useState("");
+  const [activationConfirmation, setActivationConfirmation] = useState("");
+  const [freezeReason, setFreezeReason] = useState("");
+  const [freezeConfirmation, setFreezeConfirmation] = useState("");
+  const [freezeTargetMode, setFreezeTargetMode] = useState<"waitlist_only" | "pilot_paused">("waitlist_only");
 
   const load = async () => {
     setState("loading");
     setError(null);
     try {
-      const [stakesResp, membershipResp, identityResp, matchOpsResp, rolloutResp, pilotHealthResp] = await Promise.all([
+      const [
+        stakesResp,
+        membershipResp,
+        identityResp,
+        matchOpsResp,
+        rolloutResp,
+        pilotHealthResp,
+        releaseEvidenceResp,
+      ] = await Promise.all([
         fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
         fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
         fetchJson<{ ok: true; metrics: MatchOpsMetrics }>("/api/admin/match-ops/metrics?limit=7"),
         fetchJson<{ ok: true } & MatchRankingRollout>("/api/admin/experiments/match-ranking/rollout"),
         fetchJson<{ item: PilotHealthSnapshot }>("/api/admin/pilot/health"),
+        fetchJson<{ item: ReleaseEvidenceBundle }>("/api/admin/release/evidence"),
       ]);
       setStakes(stakesResp.items);
       setMemberships(membershipResp.items);
@@ -580,6 +815,7 @@ export function OpsPage() {
       setMatchOps(matchOpsResp.metrics);
       setRankingRollout(rolloutResp);
       setPilotHealth(pilotHealthResp.item);
+      setReleaseEvidence(releaseEvidenceResp.item);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -592,6 +828,61 @@ export function OpsPage() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identityFilter]);
+
+  useEffect(() => {
+    if (!pilotHealth) {
+      return;
+    }
+
+    const latestAttestation = releaseEvidence?.latestAttestation;
+    const latestSignoff = releaseEvidence?.latestSignoff;
+    const expectedLaunchMode =
+      latestAttestation?.attestation.expectedLaunchMode ??
+      latestSignoff?.attestation.expectedLaunchMode ??
+      pilotHealth.launch.effectiveMode;
+    const observedLaunchMode =
+      latestAttestation?.attestation.observedLaunchMode ??
+      latestSignoff?.attestation.observedLaunchMode ??
+      pilotHealth.region.effectiveMode;
+    const manualChecksSource = latestAttestation?.manualChecks ?? latestSignoff?.manualChecks ?? {};
+
+    setAttestationForm((current) => ({
+      ...current,
+      environmentLabel: latestAttestation?.environmentLabel ?? latestSignoff?.environmentLabel ?? current.environmentLabel,
+      environmentTag:
+        latestAttestation?.environmentTag ??
+        latestSignoff?.environmentTag ??
+        current.environmentTag,
+      operatorName: latestAttestation?.attestation.operatorName ?? current.operatorName,
+      operatorRole: latestAttestation?.attestation.operatorRole ?? current.operatorRole,
+      approverName: latestAttestation?.attestation.approverName ?? current.approverName,
+      approverRole: latestAttestation?.attestation.approverRole ?? current.approverRole,
+      startedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.startedAt) : current.startedAt,
+      endedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.endedAt) : current.endedAt,
+      expectedLaunchMode,
+      observedLaunchMode: observedLaunchMode ?? "",
+      notes: latestAttestation?.attestation.notes ?? current.notes,
+      evidenceLinksCsv:
+        latestAttestation?.attestation.evidenceLinks.join(", ") ?? current.evidenceLinksCsv,
+      correctUrlsConfirmed:
+        latestAttestation?.attestation.correctUrlsConfirmed ?? current.correctUrlsConfirmed,
+      correctLaunchModeConfirmed:
+        latestAttestation?.attestation.correctLaunchModeConfirmed ?? current.correctLaunchModeConfirmed,
+      goNoGoCriteriaAcknowledged:
+        latestAttestation?.attestation.goNoGoCriteriaAcknowledged ?? current.goNoGoCriteriaAcknowledged,
+      manualChecks: manualCheckKeys.reduce<Record<string, boolean>>((acc, key) => {
+        acc[key] = manualChecksSource[key]?.status === "passed";
+        return acc;
+      }, defaultManualCheckSelections()),
+    }));
+
+    setDrillForm((current) => ({
+      ...current,
+      environmentLabel: latestAttestation?.environmentLabel ?? latestSignoff?.environmentLabel ?? current.environmentLabel,
+      operatorName: latestAttestation?.attestation.operatorName ?? current.operatorName,
+      reviewerName: latestAttestation?.attestation.approverName ?? current.reviewerName,
+    }));
+  }, [pilotHealth, releaseEvidence]);
 
   const stakesRows = useMemo(
     () =>
@@ -734,12 +1025,14 @@ export function OpsPage() {
   );
 
   const manualCheckRows = useMemo(() => {
-    const latest = pilotHealth?.operations.smoke.latest;
+    const latest = releaseEvidence?.latestAttestation ?? releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest;
     if (!latest) {
       return [];
     }
 
-    return Object.entries(latest.manualChecks).map(([key, value]) => (
+    const manualChecks = "manualChecks" in latest ? latest.manualChecks : {};
+
+    return Object.entries(manualChecks).map(([key, value]) => (
       <tr key={key}>
         <td>{releaseManualCheckLabels[key] ?? key}</td>
         <td>{value.status}</td>
@@ -747,20 +1040,20 @@ export function OpsPage() {
         <td>{value.evidenceLinks.length ? value.evidenceLinks.join(", ") : "—"}</td>
       </tr>
     ));
-  }, [pilotHealth]);
+  }, [pilotHealth, releaseEvidence]);
 
   const drillRows = useMemo(
     () =>
-      (pilotHealth?.cohort.activationGate.drillSummary.items ?? []).map((item) => (
+      ((releaseEvidence?.drillSummary.items ?? pilotHealth?.cohort.activationGate.drillSummary.items) || []).map((item) => (
         <tr key={item.drillKey}>
           <td>{drillLabels[item.drillKey] ?? item.drillKey}</td>
           <td>{item.status}</td>
           <td>{item.operatorName}</td>
-          <td>{new Date(item.recordedAt).toLocaleString()}</td>
+          <td>{new Date(item.completedAt ?? item.recordedAt).toLocaleString()}</td>
           <td>{item.evidenceLinks.length ? item.evidenceLinks.join(", ") : "—"}</td>
         </tr>
       )),
-    [pilotHealth],
+    [pilotHealth, releaseEvidence],
   );
 
   const cohortBatchRows = useMemo(
@@ -855,6 +1148,144 @@ export function OpsPage() {
     [pilotHealth],
   );
 
+  const latestSignoff = releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest ?? null;
+  const latestAttestation = releaseEvidence?.latestAttestation ?? null;
+  const latestHealthCapture = releaseEvidence?.latestHealthCapture ?? null;
+  const activationGate = releaseEvidence?.activationGate ?? pilotHealth?.cohort.activationGate ?? null;
+  const drillSummary = releaseEvidence?.drillSummary ?? activationGate?.drillSummary ?? null;
+  const activationConfirmationToken = pilotHealth
+    ? `ACTIVATE FIRST COHORT ${pilotHealth.region.regionKey.toUpperCase()}`
+    : "ACTIVATE FIRST COHORT";
+  const freezeConfirmationToken = pilotHealth
+    ? `FREEZE PILOT ${pilotHealth.region.regionKey.toUpperCase()}`
+    : "FREEZE PILOT";
+
+  const runAction = async (work: () => Promise<void>, successMessage: string) => {
+    setActionState("working");
+    setActionMessage(null);
+    try {
+      await work();
+      await load();
+      setActionState("success");
+      setActionMessage(successMessage);
+    } catch (err) {
+      console.error(err);
+      setActionState("error");
+      setActionMessage((err as Error).message);
+    }
+  };
+
+  const saveAttestation = () =>
+    runAction(async () => {
+      await postJson<{ ok: true; item: ReleaseAttestationCaptureRecord }>("/api/admin/release/attestation", {
+        environmentLabel: attestationForm.environmentLabel,
+        environmentTag: attestationForm.environmentTag,
+        attestation: {
+          operatorName: attestationForm.operatorName,
+          operatorRole: attestationForm.operatorRole || null,
+          approverName: attestationForm.approverName,
+          approverRole: attestationForm.approverRole || null,
+          startedAt: localInputToIso(attestationForm.startedAt),
+          endedAt: localInputToIso(attestationForm.endedAt),
+          correctUrlsConfirmed: attestationForm.correctUrlsConfirmed,
+          correctLaunchModeConfirmed: attestationForm.correctLaunchModeConfirmed,
+          goNoGoCriteriaAcknowledged: attestationForm.goNoGoCriteriaAcknowledged,
+          expectedLaunchMode: attestationForm.expectedLaunchMode,
+          observedLaunchMode: attestationForm.observedLaunchMode || null,
+          notes: attestationForm.notes || null,
+          evidenceLinks: attestationForm.evidenceLinksCsv
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean),
+        },
+        manualChecks: manualCheckKeys.reduce<Record<string, ReleaseManualCheck>>((acc, key) => {
+          acc[key] = {
+            status: attestationForm.manualChecks[key] ? "passed" : "not_run",
+            notes: null,
+            evidenceLinks: [],
+          };
+          return acc;
+        }, {}),
+      });
+    }, "Attestation captured.");
+
+  const captureHealth = () =>
+    runAction(async () => {
+      if (!pilotHealth) {
+        throw new Error("Pilot health is not loaded.");
+      }
+      await postJson<{ ok: true; item: ReleaseHealthCaptureRecord }>("/api/admin/release/health/capture", {
+        environmentLabel: attestationForm.environmentLabel,
+        environmentTag: attestationForm.environmentTag,
+        regionKey: pilotHealth.region.regionKey,
+        notes: healthCaptureNotes || null,
+      });
+    }, "Protected live health captured.");
+
+  const recordDrill = () =>
+    runAction(async () => {
+      await postJson<{ ok: true; item: PilotDrillRecord }>("/api/admin/release/drills", {
+        drillKey: drillForm.drillKey,
+        status: drillForm.status,
+        environmentLabel: drillForm.environmentLabel,
+        operatorName: drillForm.operatorName,
+        reviewerName: drillForm.reviewerName,
+        startedAt: drillForm.startedAt ? localInputToIso(drillForm.startedAt) : null,
+        completedAt: drillForm.completedAt ? localInputToIso(drillForm.completedAt) : null,
+        triggerMethod: drillForm.triggerMethod,
+        observedState: drillForm.observedState,
+        actionTaken: drillForm.actionTaken,
+        recoveryConfirmed: drillForm.recoveryConfirmed,
+        evidenceLinks: drillForm.evidenceLinksCsv
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+        followUpNotes: drillForm.followUpNotes || null,
+        recordedAt: new Date().toISOString(),
+      });
+    }, "Drill evidence recorded.");
+
+  const activateFirstCohort = () =>
+    runAction(async () => {
+      if (!pilotHealth) {
+        throw new Error("Pilot health is not loaded.");
+      }
+      await postJson<{ ok: true }>(
+        `/api/admin/pilot/${pilotHealth.region.regionKey}/activate-first-cohort`,
+        {
+          confirmationText: activationConfirmation,
+          reason: activationReason || null,
+        },
+      );
+    }, "First cohort activated.");
+
+  const freezePilot = () =>
+    runAction(async () => {
+      if (!pilotHealth) {
+        throw new Error("Pilot health is not loaded.");
+      }
+      await postJson<{ ok: true }>(`/api/admin/pilot/${pilotHealth.region.regionKey}/freeze`, {
+        confirmationText: freezeConfirmation,
+        reason: freezeReason,
+        targetMode: freezeTargetMode,
+      });
+    }, "Pilot freeze recorded.");
+
+  const exportEvidence = () => {
+    if (!releaseEvidence) {
+      return;
+    }
+    const blob = new Blob([JSON.stringify(releaseEvidence, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `release-evidence-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="ops-shell">
       <style>{opsStyles}</style>
@@ -882,6 +1313,405 @@ export function OpsPage() {
       {error ? <div className="ops-error">Error: {error}</div> : null}
 
       <section className="ops-grid">
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Release evidence controls</h2>
+            <p className="muted">Capture attestation, protected health, drill evidence, and explicit activation or freeze events without hand-authored JSON.</p>
+          </div>
+          {actionMessage ? (
+            <div className={`ops-note ops-note--${actionState === "error" ? "alert" : actionState === "success" ? "healthy" : "watch"}`}>
+              {actionMessage}
+            </div>
+          ) : null}
+          <div className="ops-note">
+            Latest attestation {latestAttestation ? new Date(latestAttestation.recordedAt).toLocaleString() : "none"} · latest health capture {latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "none"}
+          </div>
+          <div className="ops-form-grid">
+            <div className="ops-form-panel">
+              <h3>Attestation</h3>
+              <div className="ops-form">
+                <label>
+                  Environment label
+                  <input
+                    value={attestationForm.environmentLabel}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, environmentLabel: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Environment tag
+                  <input
+                    value={attestationForm.environmentTag}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, environmentTag: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Operator
+                  <input
+                    value={attestationForm.operatorName}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, operatorName: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Operator role
+                  <input
+                    value={attestationForm.operatorRole}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, operatorRole: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Approver
+                  <input
+                    value={attestationForm.approverName}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, approverName: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Approver role
+                  <input
+                    value={attestationForm.approverRole}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, approverRole: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Started at
+                  <input
+                    type="datetime-local"
+                    value={attestationForm.startedAt}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, startedAt: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Ended at
+                  <input
+                    type="datetime-local"
+                    value={attestationForm.endedAt}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, endedAt: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Expected launch mode
+                  <input
+                    value={attestationForm.expectedLaunchMode}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, expectedLaunchMode: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Observed launch mode
+                  <input
+                    value={attestationForm.observedLaunchMode}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, observedLaunchMode: event.target.value }))
+                    }
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Evidence links
+                  <input
+                    value={attestationForm.evidenceLinksCsv}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, evidenceLinksCsv: event.target.value }))
+                    }
+                    placeholder="Comma-separated URLs"
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Notes
+                  <textarea
+                    value={attestationForm.notes}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, notes: event.target.value }))
+                    }
+                    rows={3}
+                  />
+                </label>
+                <div className="ops-checklist ops-form-full">
+                  {manualCheckKeys.map((key) => (
+                    <label key={key} className="ops-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={attestationForm.manualChecks[key]}
+                        onChange={(event) =>
+                          setAttestationForm((current) => ({
+                            ...current,
+                            manualChecks: {
+                              ...current.manualChecks,
+                              [key]: event.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <span>{releaseManualCheckLabels[key]}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="ops-checklist ops-form-full">
+                  <label className="ops-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={attestationForm.correctUrlsConfirmed}
+                      onChange={(event) =>
+                        setAttestationForm((current) => ({ ...current, correctUrlsConfirmed: event.target.checked }))
+                      }
+                    />
+                    <span>Correct URLs confirmed</span>
+                  </label>
+                  <label className="ops-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={attestationForm.correctLaunchModeConfirmed}
+                      onChange={(event) =>
+                        setAttestationForm((current) => ({
+                          ...current,
+                          correctLaunchModeConfirmed: event.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Correct launch mode confirmed</span>
+                  </label>
+                  <label className="ops-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={attestationForm.goNoGoCriteriaAcknowledged}
+                      onChange={(event) =>
+                        setAttestationForm((current) => ({
+                          ...current,
+                          goNoGoCriteriaAcknowledged: event.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Go / no-go criteria acknowledged</span>
+                  </label>
+                </div>
+                <button onClick={() => void saveAttestation()} disabled={actionState === "working"}>
+                  Capture attestation
+                </button>
+              </div>
+            </div>
+
+            <div className="ops-form-panel">
+              <h3>Health, drills, and controls</h3>
+              <div className="ops-form">
+                <label className="ops-form-full">
+                  Protected health notes
+                  <textarea
+                    value={healthCaptureNotes}
+                    onChange={(event) => setHealthCaptureNotes(event.target.value)}
+                    rows={2}
+                  />
+                </label>
+                <button onClick={() => void captureHealth()} disabled={actionState === "working"}>
+                  Capture live health now
+                </button>
+                <label>
+                  Drill
+                  <select
+                    value={drillForm.drillKey}
+                    onChange={(event) => setDrillForm((current) => ({ ...current, drillKey: event.target.value }))}
+                  >
+                    {drillKeys.map((key) => (
+                      <option key={key} value={key}>
+                        {drillLabels[key]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Drill status
+                  <select
+                    value={drillForm.status}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({
+                        ...current,
+                        status: event.target.value as "completed" | "failed" | "pending",
+                      }))
+                    }
+                  >
+                    <option value="completed">Completed</option>
+                    <option value="failed">Failed</option>
+                    <option value="pending">Pending</option>
+                  </select>
+                </label>
+                <label>
+                  Operator
+                  <input
+                    value={drillForm.operatorName}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, operatorName: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Reviewer
+                  <input
+                    value={drillForm.reviewerName}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, reviewerName: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Started at
+                  <input
+                    type="datetime-local"
+                    value={drillForm.startedAt}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, startedAt: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Completed at
+                  <input
+                    type="datetime-local"
+                    value={drillForm.completedAt}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, completedAt: event.target.value }))
+                    }
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Trigger method
+                  <textarea
+                    value={drillForm.triggerMethod}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, triggerMethod: event.target.value }))
+                    }
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Observed state
+                  <textarea
+                    value={drillForm.observedState}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, observedState: event.target.value }))
+                    }
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Action taken
+                  <textarea
+                    value={drillForm.actionTaken}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, actionTaken: event.target.value }))
+                    }
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Recovery confirmed
+                  <textarea
+                    value={drillForm.recoveryConfirmed}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, recoveryConfirmed: event.target.value }))
+                    }
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Drill evidence links
+                  <input
+                    value={drillForm.evidenceLinksCsv}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, evidenceLinksCsv: event.target.value }))
+                    }
+                    placeholder="Comma-separated URLs"
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Follow-up notes
+                  <textarea
+                    value={drillForm.followUpNotes}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, followUpNotes: event.target.value }))
+                    }
+                    rows={2}
+                  />
+                </label>
+                <button onClick={() => void recordDrill()} disabled={actionState === "working"}>
+                  Record drill evidence
+                </button>
+
+                <div className="ops-divider" />
+
+                <label className="ops-form-full">
+                  Activation reason
+                  <textarea
+                    value={activationReason}
+                    onChange={(event) => setActivationReason(event.target.value)}
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Activation confirmation
+                  <input
+                    value={activationConfirmation}
+                    onChange={(event) => setActivationConfirmation(event.target.value)}
+                    placeholder={activationConfirmationToken}
+                  />
+                </label>
+                <button onClick={() => void activateFirstCohort()} disabled={actionState === "working"}>
+                  Activate first cohort
+                </button>
+
+                <label>
+                  Freeze target
+                  <select
+                    value={freezeTargetMode}
+                    onChange={(event) =>
+                      setFreezeTargetMode(event.target.value as "waitlist_only" | "pilot_paused")
+                    }
+                  >
+                    <option value="waitlist_only">Waitlist only</option>
+                    <option value="pilot_paused">Pilot paused</option>
+                  </select>
+                </label>
+                <label className="ops-form-full">
+                  Freeze reason
+                  <textarea
+                    value={freezeReason}
+                    onChange={(event) => setFreezeReason(event.target.value)}
+                    rows={2}
+                  />
+                </label>
+                <label className="ops-form-full">
+                  Freeze confirmation
+                  <input
+                    value={freezeConfirmation}
+                    onChange={(event) => setFreezeConfirmation(event.target.value)}
+                    placeholder={freezeConfirmationToken}
+                  />
+                </label>
+                <button onClick={() => void freezePilot()} disabled={actionState === "working"}>
+                  Freeze / rollback pilot
+                </button>
+                <button onClick={exportEvidence} disabled={!releaseEvidence}>
+                  Export evidence JSON
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Launch readiness</h2>
@@ -937,9 +1767,9 @@ export function OpsPage() {
                   Fallback message: {pilotHealth.region.fallbackMessage}
                 </div>
               ) : null}
-              {!pilotHealth.cohort.activationGate.allowed ? (
+              {activationGate && !activationGate.allowed ? (
                 <div className="ops-note ops-note--alert">
-                  Cohort activation is blocked: {pilotHealth.cohort.activationGate.blockers.join(" ")}
+                  Cohort activation is blocked: {activationGate.blockers.join(" ")}
                 </div>
               ) : null}
               {pilotHealth.launch.activationStartedAt ? (
@@ -975,13 +1805,22 @@ export function OpsPage() {
                 </div>
                 <div className={`ops-kpi ops-kpi--${readinessTone(pilotHealth.operations.smoke.status)}`}>
                   <span>Latest signoff</span>
-                  <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "missing"}</strong>
-                  <small>{pilotHealth.operations.smoke.latest?.reviewer ? `${pilotHealth.operations.smoke.latest.reviewer} · ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No live signoff on record"}</small>
+                  <strong>{latestSignoff?.recommendation.replaceAll("_", " ") ?? "missing"}</strong>
+                  <small>{latestSignoff?.reviewer ? `${latestSignoff.reviewer} · ${new Date(latestSignoff.recordedAt).toLocaleString()}` : "No live signoff on record"}</small>
                 </div>
                 <div className="ops-kpi">
                   <span>Worker backlog</span>
                   <strong>{pilotHealth.operations.worker.unpublishedCount}</strong>
                   <small>{pilotHealth.operations.worker.failedCount} failed · oldest {pilotHealth.operations.worker.oldestUnpublishedAgeMinutes ?? "n/a"} min</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Latest health capture</span>
+                  <strong>{latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "missing"}</strong>
+                  <small>
+                    {latestHealthCapture
+                      ? `${latestHealthCapture.freshnessWindowMinutes} min freshness · ${latestHealthCapture.pilotReadiness.recommendation.replaceAll("_", " ")}`
+                      : "No protected live health capture on record"}
+                  </small>
                 </div>
               </div>
               <div className="ops-table-wrapper">
@@ -999,14 +1838,19 @@ export function OpsPage() {
                   <tbody>{cronRows.length ? cronRows : <tr><td colSpan={6}>No cron health yet.</td></tr>}</tbody>
                 </table>
               </div>
-              {pilotHealth.operations.smoke.latest ? (
+              {latestSignoff ? (
                 <>
                   <div className="ops-note">
-                    Signoff commit {pilotHealth.operations.smoke.latest.commitSha} · migration {pilotHealth.operations.smoke.latest.migrationVersion} · {pilotHealth.operations.smoke.latest.environmentLabel}
+                    Signoff commit {latestSignoff.commitSha} · migration {latestSignoff.migrationVersion} · {latestSignoff.environmentLabel}
                   </div>
                   <div className="ops-note">
-                    Attested by {pilotHealth.operations.smoke.latest.attestation.operatorName} · approved by {pilotHealth.operations.smoke.latest.attestation.approverName} · expected {pilotHealth.operations.smoke.latest.attestation.expectedLaunchMode} · observed {pilotHealth.operations.smoke.latest.attestation.observedLaunchMode ?? "n/a"}
+                    Attested by {latestSignoff.attestation.operatorName} · approved by {latestSignoff.attestation.approverName} · expected {latestSignoff.attestation.expectedLaunchMode} · observed {latestSignoff.attestation.observedLaunchMode ?? "n/a"}
                   </div>
+                  {latestSignoff.liveEvidence ? (
+                    <div className="ops-note">
+                      Evidence source {latestSignoff.liveEvidence.attestationSource} / {latestSignoff.liveEvidence.drillSource} · health capture {latestSignoff.liveEvidence.healthCaptureRecordedAt ? new Date(latestSignoff.liveEvidence.healthCaptureRecordedAt).toLocaleString() : "missing"}
+                    </div>
+                  ) : null}
                   <div className="ops-table-wrapper">
                     <table className="ops-table">
                       <thead>
@@ -1035,24 +1879,29 @@ export function OpsPage() {
           </div>
           {pilotHealth ? (
             <>
-              <div className={`ops-note ops-note--${pilotHealth.cohort.activationGate.allowed ? "healthy" : "alert"}`}>
-                <strong>{pilotHealth.cohort.activationGate.allowed ? "Cohort activation allowed" : "Cohort activation blocked"}</strong>
+                <div className={`ops-note ops-note--${pilotHealth.cohort.activationGate.allowed ? "healthy" : "alert"}`}>
+                <strong>{activationGate?.allowed ? "Cohort activation allowed" : "Cohort activation blocked"}</strong>
                 <div>
-                  {pilotHealth.cohort.activationGate.allowed
+                  {activationGate?.allowed
                     ? `Batch limit ${pilotHealth.cohort.maxBatchInvites} · target cohort ${pilotHealth.cohort.currentTargetSize}`
-                    : pilotHealth.cohort.activationGate.blockers.join(" ")}
+                    : activationGate?.blockers.join(" ")}
                 </div>
               </div>
               <div className="ops-kpi-grid">
                 <div className="ops-kpi">
                   <span>Required drills</span>
-                  <strong>{pilotHealth.cohort.activationGate.drillSummary.completed}/{pilotHealth.cohort.activationGate.drillSummary.totalRequired}</strong>
-                  <small>{pilotHealth.cohort.activationGate.drillSummary.failed} failed · {pilotHealth.cohort.activationGate.drillSummary.missing.length} missing</small>
+                  <strong>{drillSummary?.completed ?? 0}/{drillSummary?.totalRequired ?? 0}</strong>
+                  <small>{drillSummary?.failed ?? 0} failed · {drillSummary?.missing.length ?? 0} missing · {drillSummary?.stale?.length ?? 0} stale</small>
                 </div>
                 <div className="ops-kpi">
                   <span>Invite batch limit</span>
                   <strong>{pilotHealth.cohort.maxBatchInvites}</strong>
                   <small>Current cohort target {pilotHealth.cohort.currentTargetSize}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Gate freshness</span>
+                  <strong>{activationGate?.healthFreshnessMinutes ?? "n/a"} min</strong>
+                  <small>Signoff stale after {activationGate?.staleAfterHours ?? "n/a"}h · drills {activationGate?.requiredDrillMaxAgeHours ?? "n/a"}h</small>
                 </div>
                 <div className="ops-kpi">
                   <span>Recent invite batches</span>
@@ -1111,6 +1960,9 @@ export function OpsPage() {
               </div>
               <div className="ops-note">
                 Owners: launch {pilotHealth.watchMode.ownerFields.launchOwner ?? "unassigned"} · moderation {pilotHealth.watchMode.ownerFields.moderationOwner ?? "unassigned"} · privacy {pilotHealth.watchMode.ownerFields.privacyOwner ?? "unassigned"}
+              </div>
+              <div className="ops-note">
+                Latest activation {releaseEvidence?.latestActivation ? new Date(releaseEvidence.latestActivation.recordedAt).toLocaleString() : "none"} · latest freeze {releaseEvidence?.latestFreeze ? new Date(releaseEvidence.latestFreeze.recordedAt).toLocaleString() : "none"}
               </div>
               {watchAbortCards.length ? <div className="ops-kpi-grid">{watchAbortCards}</div> : null}
             </>
@@ -1423,6 +2275,8 @@ const opsStyles = `
   .muted { color: #6b7280; }
   .ops-actions { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
   .ops-actions button { padding: 0.55rem 0.9rem; border-radius: 8px; border: 1px solid #e5e7eb; background: #111827; color: #fff; cursor: pointer; }
+  .ops-card button { padding: 0.55rem 0.9rem; border-radius: 8px; border: 1px solid #d1d5db; background: #111827; color: #fff; cursor: pointer; }
+  .ops-card button:disabled, .ops-actions button:disabled { opacity: 0.65; cursor: not-allowed; }
   .filter { display: grid; gap: 0.25rem; font-size: 0.9rem; color: #111827; }
   .filter select { padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid #e5e7eb; }
   .ops-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
@@ -1443,6 +2297,18 @@ const opsStyles = `
   .ops-note--alert { border-color: #fca5a5; background: #fff1f2; color: #9f1239; }
   .ops-note--watch { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
   .ops-note--healthy { border-color: #86efac; background: #f0fdf4; color: #166534; }
+  .ops-form-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .ops-form-panel { border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.85rem; display: grid; gap: 0.75rem; }
+  .ops-form-panel h3 { margin: 0; }
+  .ops-form { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .ops-form label { display: grid; gap: 0.3rem; font-size: 0.85rem; color: #374151; }
+  .ops-form input, .ops-form textarea, .ops-form select { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 0.45rem 0.55rem; font: inherit; }
+  .ops-form textarea { resize: vertical; }
+  .ops-form-full { grid-column: 1 / -1; }
+  .ops-checklist { display: grid; gap: 0.4rem; }
+  .ops-checkbox { display: flex !important; align-items: center; gap: 0.5rem; }
+  .ops-checkbox input { width: auto; }
+  .ops-divider { grid-column: 1 / -1; height: 1px; background: #e5e7eb; margin: 0.25rem 0; }
   .ops-table-wrapper { overflow-x: auto; }
   .ops-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .ops-table th, .ops-table td { padding: 0.45rem 0.35rem; border-bottom: 1px solid #e5e7eb; text-align: left; }

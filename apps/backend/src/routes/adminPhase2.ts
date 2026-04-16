@@ -25,11 +25,21 @@ import {
 } from "../services/pilotHealth";
 import {
   getFirstCohortActivationGate,
+  getLatestReleaseAttestationCaptureRecord,
+  getLatestReleaseEvidenceBundle,
+  getLatestReleaseHealthCaptureRecord,
   getLatestReleaseSignoffRecord,
   getLatestPilotDrillSummary,
+  getReleaseHealthFreshnessMinutes,
   recordPilotDrillEvidence,
+  recordReleaseAttestationCapture,
+  recordReleaseCohortEvent,
+  recordReleaseHealthCapture,
   recordReleaseSignoff,
   type PilotDrillRecord,
+  type ReleaseAttestationCaptureRecord,
+  type ReleaseCohortEventRecord,
+  type ReleaseHealthCaptureRecord,
   type ReleaseSignoffRecord,
 } from "../services/releaseSignoff";
 import { getRetentionHealthSnapshot } from "../services/retentionOps";
@@ -159,15 +169,40 @@ const releaseProtectedHealthSchema = z
 const releaseAttestationSchema = z
   .object({
     operatorName: z.string().trim().min(1).max(120),
+    operatorRole: z.string().trim().max(120).nullable().optional(),
     approverName: z.string().trim().min(1).max(120),
+    approverRole: z.string().trim().max(120).nullable().optional(),
     startedAt: z.string().datetime(),
     endedAt: z.string().datetime(),
     correctUrlsConfirmed: z.boolean(),
     correctLaunchModeConfirmed: z.boolean(),
+    goNoGoCriteriaAcknowledged: z.boolean(),
     expectedLaunchMode: z.string().trim().min(1).max(120),
     observedLaunchMode: z.string().trim().max(120).nullable().optional(),
     notes: z.string().trim().max(4000).nullable().optional(),
     evidenceLinks: z.array(z.string().trim().min(1).max(1000)).max(20).optional(),
+  })
+  .strict();
+const releaseAttestationCaptureSchema = z
+  .object({
+    schemaVersion: z.literal("phase_2_7_attestation").optional(),
+    environmentLabel: z.string().trim().min(1).max(120),
+    environmentTag: z.string().trim().min(1).max(120),
+    recordedAt: z.string().datetime().optional(),
+    attestation: releaseAttestationSchema,
+    manualChecks: z
+      .object({
+        memberLoginLaunchGate: releaseManualCheckSchema,
+        inviteWaitlistPath: releaseManualCheckSchema,
+        verificationStatusSurface: releaseManualCheckSchema,
+        privacyExport: releaseManualCheckSchema,
+        privacyDeletion: releaseManualCheckSchema,
+        reportToModerationCase: releaseManualCheckSchema,
+        adminOpsVisibility: releaseManualCheckSchema,
+        workerCronHealthVisibility: releaseManualCheckSchema,
+        launchModeAuditTrail: releaseManualCheckSchema,
+      })
+      .strict(),
   })
   .strict();
 const requiredDrillRecordSchema = z
@@ -184,6 +219,8 @@ const requiredDrillRecordSchema = z
     environmentLabel: z.string().trim().min(1).max(120),
     operatorName: z.string().trim().min(1).max(120),
     reviewerName: z.string().trim().min(1).max(120),
+    startedAt: z.string().datetime().nullable().optional(),
+    completedAt: z.string().datetime().nullable().optional(),
     triggerMethod: z.string().trim().min(1).max(1000),
     observedState: z.string().trim().min(1).max(2000),
     actionTaken: z.string().trim().min(1).max(2000),
@@ -193,11 +230,25 @@ const requiredDrillRecordSchema = z
     recordedAt: z.string().datetime(),
   })
   .strict();
+const releaseLiveEvidenceSchema = z
+  .object({
+    attestationSource: z.enum(["backend_capture", "file"]),
+    attestationRecordedAt: z.string().datetime().nullable().optional(),
+    healthCaptureRecordedAt: z.string().datetime().nullable().optional(),
+    healthCaptureFreshUntil: z.string().datetime().nullable().optional(),
+    healthCaptureActor: z.string().trim().max(120).nullable().optional(),
+    healthCaptureEnvironmentTag: z.string().trim().max(120).nullable().optional(),
+    drillSource: z.enum(["backend_capture", "file"]),
+    requiredDrillMaxAgeHours: z.number().int().positive(),
+    bundleJsonPath: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
 const releaseSignoffSchema = z
   .object({
-    schemaVersion: z.literal("phase_2_6"),
+    schemaVersion: z.literal("phase_2_7"),
     reviewer: z.string().trim().min(1).max(120),
     environmentLabel: z.string().trim().min(1).max(120),
+    environmentTag: z.string().trim().min(1).max(120),
     commitSha: z.string().trim().min(7).max(120),
     apiUrl: z.string().trim().url(),
     webUrl: z.string().trim().url(),
@@ -254,6 +305,7 @@ const releaseSignoffSchema = z
         completed: z.number().int().min(0),
         failed: z.number().int().min(0),
         missing: z.array(requiredDrillRecordSchema.shape.drillKey).max(20),
+        stale: z.array(requiredDrillRecordSchema.shape.drillKey).max(20),
         items: z.array(requiredDrillRecordSchema).max(20),
       })
       .strict(),
@@ -266,11 +318,42 @@ const releaseSignoffSchema = z
         safeDatabaseConfirmed: z.boolean(),
         requiredEnvironment: z.array(z.string().trim().min(1).max(240)).max(50),
         warnings: z.array(z.string().trim().min(1).max(500)).max(50),
+        toolchain: z
+          .object({
+            requiredNode: z.string().trim().max(60).nullable().optional(),
+            requiredNpm: z.string().trim().max(60).nullable().optional(),
+            actualNode: z.string().trim().max(60).nullable().optional(),
+            actualNpm: z.string().trim().max(60).nullable().optional(),
+          })
+          .strict(),
       })
       .strict(),
     recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
     summary: z.string().trim().max(4000).nullable().optional(),
+    liveEvidence: releaseLiveEvidenceSchema.nullable().optional(),
     recordedAt: z.string().datetime(),
+  })
+  .strict();
+const releaseHealthCaptureRequestSchema = z
+  .object({
+    environmentLabel: z.string().trim().min(1).max(120),
+    environmentTag: z.string().trim().min(1).max(120),
+    regionKey: z.string().trim().min(1).max(120),
+    notes: z.string().trim().max(2000).nullable().optional(),
+    capturedAt: z.string().datetime().optional(),
+  })
+  .strict();
+const activateFirstCohortSchema = z
+  .object({
+    confirmationText: z.string().trim().min(1).max(120),
+    reason: z.string().trim().max(2000).nullable().optional(),
+  })
+  .strict();
+const freezePilotSchema = z
+  .object({
+    confirmationText: z.string().trim().min(1).max(120),
+    reason: z.string().trim().min(3).max(2000),
+    targetMode: z.enum(["waitlist_only", "pilot_paused"]).optional(),
   })
   .strict();
 
@@ -303,6 +386,51 @@ function pilotModeRank(mode: string): number {
 
 function requiresActivationGate(beforeMode: string, afterMode: string): boolean {
   return pilotModeRank(afterMode) >= pilotModeRank("invite_only_small_cohort") && pilotModeRank(afterMode) > pilotModeRank(beforeMode);
+}
+
+function toReleaseHealthStatus(value: string): "green" | "yellow" | "red" {
+  if (value === "green" || value === "healthy") {
+    return "green";
+  }
+  if (value === "yellow" || value === "watch") {
+    return "yellow";
+  }
+  return "red";
+}
+
+function joinReasons(reasons: string[]): string | null {
+  const filtered = reasons.map((reason) => reason.trim()).filter(Boolean);
+  return filtered.length ? filtered.join(" | ") : null;
+}
+
+function normalizeManualCheck(check: {
+  status?: "passed" | "failed" | "skipped" | "not_run";
+  notes?: string | null;
+  evidenceLinks?: string[];
+}) {
+  return {
+    status: check.status ?? "not_run",
+    notes: check.notes ?? null,
+    evidenceLinks: check.evidenceLinks ?? [],
+  };
+}
+
+function backendCommitSha(): string | null {
+  return (
+    process.env.RENDER_GIT_COMMIT ??
+    process.env.VERCEL_GIT_COMMIT_SHA ??
+    process.env.COMMIT_SHA ??
+    process.env.GIT_COMMIT_SHA ??
+    null
+  );
+}
+
+function activationConfirmationToken(regionKey: string): string {
+  return `ACTIVATE FIRST COHORT ${regionKey.toUpperCase()}`;
+}
+
+function freezeConfirmationToken(regionKey: string): string {
+  return `FREEZE PILOT ${regionKey.toUpperCase()}`;
 }
 
 async function writeAdminAudit(input: {
@@ -480,6 +608,172 @@ router.get(
 );
 
 router.get(
+  "/release/attestation/latest",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: await getLatestReleaseAttestationCaptureRecord(),
+    });
+  }),
+);
+
+router.post(
+  "/release/attestation",
+  validateResource({ body: releaseAttestationCaptureSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = releaseAttestationCaptureSchema.parse(req.body ?? {});
+    const item: ReleaseAttestationCaptureRecord = {
+      schemaVersion: "phase_2_7_attestation",
+      environmentLabel: payload.environmentLabel,
+      environmentTag: payload.environmentTag,
+      recordedAt: payload.recordedAt ?? new Date().toISOString(),
+      attestation: {
+        operatorName: payload.attestation.operatorName,
+        operatorRole: payload.attestation.operatorRole ?? null,
+        approverName: payload.attestation.approverName,
+        approverRole: payload.attestation.approverRole ?? null,
+        startedAt: payload.attestation.startedAt,
+        endedAt: payload.attestation.endedAt,
+        correctUrlsConfirmed: payload.attestation.correctUrlsConfirmed,
+        correctLaunchModeConfirmed: payload.attestation.correctLaunchModeConfirmed,
+        goNoGoCriteriaAcknowledged: payload.attestation.goNoGoCriteriaAcknowledged,
+        expectedLaunchMode: payload.attestation.expectedLaunchMode,
+        observedLaunchMode: payload.attestation.observedLaunchMode ?? null,
+        notes: payload.attestation.notes ?? null,
+        evidenceLinks: payload.attestation.evidenceLinks ?? [],
+      },
+      manualChecks: {
+        memberLoginLaunchGate: normalizeManualCheck(payload.manualChecks.memberLoginLaunchGate),
+        inviteWaitlistPath: normalizeManualCheck(payload.manualChecks.inviteWaitlistPath),
+        verificationStatusSurface: normalizeManualCheck(payload.manualChecks.verificationStatusSurface),
+        privacyExport: normalizeManualCheck(payload.manualChecks.privacyExport),
+        privacyDeletion: normalizeManualCheck(payload.manualChecks.privacyDeletion),
+        reportToModerationCase: normalizeManualCheck(payload.manualChecks.reportToModerationCase),
+        adminOpsVisibility: normalizeManualCheck(payload.manualChecks.adminOpsVisibility),
+        workerCronHealthVisibility: normalizeManualCheck(payload.manualChecks.workerCronHealthVisibility),
+        launchModeAuditTrail: normalizeManualCheck(payload.manualChecks.launchModeAuditTrail),
+      },
+    };
+
+    await recordReleaseAttestationCapture({
+      actor: adminActor(req),
+      payload: item,
+      requestId: requestId(req),
+    });
+
+    res.json({
+      ok: true,
+      item,
+    });
+  }),
+);
+
+router.get(
+  "/release/health/latest",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: await getLatestReleaseHealthCaptureRecord(),
+    });
+  }),
+);
+
+router.post(
+  "/release/health/capture",
+  validateResource({ body: releaseHealthCaptureRequestSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = releaseHealthCaptureRequestSchema.parse(req.body ?? {});
+    const region = await getRegionLaunchConfig(payload.regionKey);
+    const snapshot = await getPilotHealthSnapshot(region);
+    const capturedAt = payload.capturedAt ?? new Date().toISOString();
+    const item: ReleaseHealthCaptureRecord = {
+      schemaVersion: "phase_2_7_health_capture",
+      environmentLabel: payload.environmentLabel,
+      environmentTag: payload.environmentTag,
+      regionKey: region.regionKey,
+      capturedAt,
+      freshnessWindowMinutes: getReleaseHealthFreshnessMinutes(),
+      backendHealth: {
+        ok: true,
+        service: "duet-backend",
+        readiness: true,
+        commitSha: backendCommitSha(),
+        checkedAt: capturedAt,
+      },
+      protectedHealth: {
+        readinessStatus: snapshot.readiness.status,
+        readinessRecommendation: snapshot.readiness.recommendation,
+        readinessReasons: snapshot.readiness.reasons,
+        worker: {
+          status: toReleaseHealthStatus(snapshot.operations.worker.status),
+          notes: joinReasons(snapshot.operations.worker.reasons),
+          summary: snapshot.operations.worker.summary,
+          lastHeartbeatAt: snapshot.operations.worker.lastHeartbeatAt,
+          lastProcessedJobAt: snapshot.operations.worker.lastProcessedJobAt,
+          backlogCount: snapshot.operations.worker.unpublishedCount,
+          failedCount: snapshot.operations.worker.failedCount,
+          oldestBacklogAgeMinutes: snapshot.operations.worker.oldestUnpublishedAgeMinutes,
+        },
+        cron: {
+          status: toReleaseHealthStatus(snapshot.operations.cron.status),
+          notes: joinReasons(snapshot.operations.cron.reasons),
+          summary: snapshot.operations.cron.summary,
+          tasks: snapshot.operations.cron.tasks.map((task) => ({
+            key: task.key,
+            label: task.label,
+            status: toReleaseHealthStatus(task.status),
+            lastSuccessAt: task.lastSuccessAt,
+            lastAttemptAt: task.lastAttemptAt,
+            backlogCount: task.backlogCount,
+            errorCount: task.errorCount,
+            staleMinutes: task.staleMinutes,
+            summary: task.summary,
+          })),
+        },
+      },
+      pilotReadiness: {
+        status: snapshot.readiness.status,
+        recommendation: snapshot.readiness.recommendation,
+        reasons: snapshot.readiness.reasons,
+        effectiveMode: snapshot.region.effectiveMode,
+        effectiveLabel: snapshot.region.effectiveLabel,
+        workerStatus: snapshot.operations.worker.status,
+        cronStatus: snapshot.operations.cron.status,
+        workerBacklogCount: snapshot.operations.worker.unpublishedCount,
+        cronTaskCount: snapshot.operations.cron.tasks.length,
+        moderationOpenCases: snapshot.moderation.openCases,
+        reportsEscalated24h: snapshot.moderation.reportsEscalated24h,
+        privacyBacklogCount:
+          snapshot.privacy.dueCounts.pendingDeletionRequests +
+          snapshot.privacy.dueCounts.blockedDeletionRequests +
+          snapshot.privacy.dueCounts.exportsDue,
+        watchWindow: snapshot.watchMode.currentWindow,
+        freezeRecommended: snapshot.watchMode.freezeRecommended,
+      },
+      notes: payload.notes ?? null,
+    };
+
+    await recordReleaseHealthCapture({
+      actor: adminActor(req),
+      payload: item,
+      requestId: requestId(req),
+    });
+
+    res.json({
+      ok: true,
+      item,
+    });
+  }),
+);
+
+router.get(
+  "/release/evidence",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: await getLatestReleaseEvidenceBundle(),
+    });
+  }),
+);
+
+router.get(
   "/release/signoff/latest",
   asyncHandler(async (_req, res) => {
     res.json({
@@ -532,6 +826,216 @@ router.post(
 );
 
 router.post(
+  "/pilot/:regionKey/activate-first-cohort",
+  validateResource({ params: regionParamSchema, body: activateFirstCohortSchema }),
+  asyncHandler(async (req, res) => {
+    const { regionKey } = regionParamSchema.parse(req.params);
+    const payload = activateFirstCohortSchema.parse(req.body ?? {});
+    const expectedConfirmation = activationConfirmationToken(regionKey);
+
+    if (payload.confirmationText !== expectedConfirmation) {
+      return res.status(400).json({
+        error: "pilot_activation_confirmation_required",
+        expectedConfirmation,
+      });
+    }
+
+    const actor = adminActor(req);
+    const region = await getRegionLaunchConfig(regionKey);
+    const [activeMembers, newMembersToday, gate] = await Promise.all([
+      getPilotActiveMemberCount(region.regionKey),
+      getPilotNewMemberCountToday(region.regionKey),
+      getFirstCohortActivationGate(),
+    ]);
+    const beforeLaunch = summarizePilotLaunchState(region, { activeMembers, newMembersToday });
+
+    if (!gate.allowed) {
+      return res.status(409).json({
+        error: "pilot_activation_blocked",
+        blockers: gate.blockers,
+        latestSignoff: gate.latestSignoff,
+        latestHealthCapture: gate.latestHealthCapture,
+        drills: gate.drillSummary,
+      });
+    }
+
+    const preset = buildLaunchControlPreset(region, "invite_only_small_cohort");
+    const updated = await prisma.regionLaunchConfig.update({
+      where: { regionKey: region.regionKey },
+      data: {
+        mode: preset.mode,
+        regionEnabled: preset.regionEnabled,
+        admitsPaused: preset.admitsPaused,
+        invitesPaused: preset.invitesPaused,
+        newMemberDailyCap: preset.newMemberDailyCap,
+        activeMemberCap: preset.activeMemberCap,
+        fallbackMessage: preset.fallbackMessage,
+        updatedByAdminId: actor,
+      },
+    });
+    const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
+    const recordedAt = new Date().toISOString();
+    const event: ReleaseCohortEventRecord = {
+      schemaVersion: "phase_2_7_cohort_event",
+      eventType: "activation",
+      environmentLabel: gate.latestSignoff?.environmentLabel ?? region.name,
+      regionKey: region.regionKey,
+      effectiveModeBefore: beforeLaunch.effectiveMode,
+      effectiveModeAfter: afterLaunch.effectiveMode,
+      cohortSizeCap: updated.activeMemberCap ?? null,
+      confirmationToken: expectedConfirmation,
+      reason: payload.reason ?? null,
+      linkedSignoffCommitSha: gate.latestSignoff?.commitSha ?? null,
+      linkedSignoffRecordedAt: gate.latestSignoff?.recordedAt ?? null,
+      linkedHealthCaptureAt: gate.latestHealthCapture?.capturedAt ?? null,
+      recordedAt,
+    };
+
+    await Promise.all([
+      recordReleaseCohortEvent({
+        actor,
+        payload: event,
+        requestId: requestId(req),
+      }),
+      writeAdminAudit({
+        actor,
+        action: "launch.controls.update",
+        entityType: "region_launch_config",
+        entityId: updated.regionKey,
+        before: region,
+        after: {
+          ...updated,
+          effectiveMode: afterLaunch.effectiveMode,
+          effectiveLabel: afterLaunch.label,
+        },
+        notes:
+          [
+            requestId(req),
+            "preset=invite_only_small_cohort",
+            `before=${beforeLaunch.effectiveMode}`,
+            `after=${afterLaunch.effectiveMode}`,
+            `confirmation=${expectedConfirmation}`,
+          ]
+            .filter(Boolean)
+            .join(" | "),
+      }),
+    ]);
+
+    res.json({
+      ok: true,
+      item: {
+        ...updated,
+        effectiveMode: afterLaunch.effectiveMode,
+        effectiveLabel: afterLaunch.label,
+      },
+      event,
+    });
+  }),
+);
+
+router.post(
+  "/pilot/:regionKey/freeze",
+  validateResource({ params: regionParamSchema, body: freezePilotSchema }),
+  asyncHandler(async (req, res) => {
+    const { regionKey } = regionParamSchema.parse(req.params);
+    const payload = freezePilotSchema.parse(req.body ?? {});
+    const expectedConfirmation = freezeConfirmationToken(regionKey);
+
+    if (payload.confirmationText !== expectedConfirmation) {
+      return res.status(400).json({
+        error: "pilot_freeze_confirmation_required",
+        expectedConfirmation,
+      });
+    }
+
+    const actor = adminActor(req);
+    const region = await getRegionLaunchConfig(regionKey);
+    const [activeMembers, newMembersToday, latestSignoff, latestHealthCapture] = await Promise.all([
+      getPilotActiveMemberCount(region.regionKey),
+      getPilotNewMemberCountToday(region.regionKey),
+      getLatestReleaseSignoffRecord(),
+      getLatestReleaseHealthCaptureRecord(),
+    ]);
+    const beforeLaunch = summarizePilotLaunchState(region, { activeMembers, newMembersToday });
+    const preset = buildLaunchControlPreset(
+      region,
+      payload.targetMode === "pilot_paused" ? "pilot_paused" : "waitlist_only",
+    );
+    const updated = await prisma.regionLaunchConfig.update({
+      where: { regionKey: region.regionKey },
+      data: {
+        mode: preset.mode,
+        regionEnabled: preset.regionEnabled,
+        admitsPaused: preset.admitsPaused,
+        invitesPaused: preset.invitesPaused,
+        newMemberDailyCap: preset.newMemberDailyCap,
+        activeMemberCap: preset.activeMemberCap,
+        fallbackMessage: preset.fallbackMessage,
+        updatedByAdminId: actor,
+      },
+    });
+    const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
+    const recordedAt = new Date().toISOString();
+    const event: ReleaseCohortEventRecord = {
+      schemaVersion: "phase_2_7_cohort_event",
+      eventType: "freeze",
+      environmentLabel: latestSignoff?.environmentLabel ?? region.name,
+      regionKey: region.regionKey,
+      effectiveModeBefore: beforeLaunch.effectiveMode,
+      effectiveModeAfter: afterLaunch.effectiveMode,
+      cohortSizeCap: updated.activeMemberCap ?? null,
+      confirmationToken: expectedConfirmation,
+      reason: payload.reason,
+      linkedSignoffCommitSha: latestSignoff?.commitSha ?? null,
+      linkedSignoffRecordedAt: latestSignoff?.recordedAt ?? null,
+      linkedHealthCaptureAt: latestHealthCapture?.capturedAt ?? null,
+      recordedAt,
+    };
+
+    await Promise.all([
+      recordReleaseCohortEvent({
+        actor,
+        payload: event,
+        requestId: requestId(req),
+      }),
+      writeAdminAudit({
+        actor,
+        action: "launch.controls.update",
+        entityType: "region_launch_config",
+        entityId: updated.regionKey,
+        before: region,
+        after: {
+          ...updated,
+          effectiveMode: afterLaunch.effectiveMode,
+          effectiveLabel: afterLaunch.label,
+        },
+        notes:
+          [
+            requestId(req),
+            `preset=${payload.targetMode ?? "waitlist_only"}`,
+            `before=${beforeLaunch.effectiveMode}`,
+            `after=${afterLaunch.effectiveMode}`,
+            `confirmation=${expectedConfirmation}`,
+            `reason=${payload.reason}`,
+          ]
+            .filter(Boolean)
+            .join(" | "),
+      }),
+    ]);
+
+    res.json({
+      ok: true,
+      item: {
+        ...updated,
+        effectiveMode: afterLaunch.effectiveMode,
+        effectiveLabel: afterLaunch.label,
+      },
+      event,
+    });
+  }),
+);
+
+router.post(
   "/pilot/:regionKey/controls",
   validateResource({ params: regionParamSchema, body: pilotControlsSchema }),
   asyncHandler(async (req, res) => {
@@ -573,9 +1077,19 @@ router.post(
           error: "pilot_activation_blocked",
           blockers: gate.blockers,
           latestSignoff: gate.latestSignoff,
+          latestHealthCapture: gate.latestHealthCapture,
           drills: gate.drillSummary,
         });
       }
+
+      return res.status(409).json({
+        error: "pilot_activation_requires_explicit_route",
+        message: "Use the explicit activate-first-cohort workflow so the confirmation text and event record are captured.",
+        expectedConfirmation: activationConfirmationToken(regionKey),
+        latestSignoff: gate.latestSignoff,
+        latestHealthCapture: gate.latestHealthCapture,
+        drills: gate.drillSummary,
+      });
     }
 
     const updated = await prisma.regionLaunchConfig.update({

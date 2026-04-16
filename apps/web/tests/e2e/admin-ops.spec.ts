@@ -100,6 +100,219 @@ test.describe("Admin ops health", () => {
         }),
       });
     });
+    await page.route("**/api/admin/release/evidence", (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          item: {
+            generatedAt: new Date().toISOString(),
+            latestSignoff: {
+              schemaVersion: "phase_2_7",
+              reviewer: "codex",
+              environmentLabel: "staging",
+              environmentTag: "staging-live",
+              commitSha: "abc1234",
+              apiUrl: "https://api.verami.app",
+              webUrl: "https://verami.app",
+              migrationVersion: "20260416_phase_2_7",
+              attestation: {
+                operatorName: "ops-admin",
+                operatorRole: "Launch operator",
+                approverName: "launch-reviewer",
+                approverRole: "Approver",
+                startedAt: new Date().toISOString(),
+                endedAt: new Date().toISOString(),
+                correctUrlsConfirmed: true,
+                correctLaunchModeConfirmed: true,
+                goNoGoCriteriaAcknowledged: true,
+                expectedLaunchMode: "invite_only_small_cohort",
+                observedLaunchMode: "invite_only_small_cohort",
+                notes: "Manual checks completed.",
+                evidenceLinks: ["https://example.com/signoff"],
+              },
+              workerHealth: {
+                status: "green",
+                notes: null,
+                lastHeartbeatAt: new Date().toISOString(),
+                lastProcessedJobAt: new Date().toISOString(),
+                backlogCount: 0,
+                failedCount: 0,
+              },
+              cronHealth: { status: "green", notes: null, staleTaskCount: 0, taskCount: 1 },
+              protectedHealth: {
+                readinessStatus: "green",
+                readinessRecommendation: "pilot_go",
+                readinessReasons: [],
+                worker: {
+                  status: "green",
+                  notes: null,
+                  summary: "Background worker is publishing evidence and privacy jobs on time.",
+                  lastHeartbeatAt: new Date().toISOString(),
+                  lastProcessedJobAt: new Date().toISOString(),
+                  backlogCount: 0,
+                  failedCount: 0,
+                  oldestBacklogAgeMinutes: null,
+                },
+                cron: {
+                  status: "green",
+                  notes: null,
+                  summary: "Cron tasks are current.",
+                  tasks: [],
+                },
+              },
+              commands: [{ name: "npm run lint", status: "passed", output: "ok", required: true }],
+              manualChecks: {
+                memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
+                inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
+                verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
+                privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
+                privacyDeletion: { status: "passed", notes: null, evidenceLinks: [] },
+                reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
+                adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+              },
+              requiredDrills: {
+                totalRequired: 6,
+                completed: 1,
+                failed: 0,
+                missing: [],
+                stale: [],
+                items: [],
+              },
+              preflight: {
+                executedAt: new Date().toISOString(),
+                environmentTag: "staging-live",
+                expectedLaunchMode: "invite_only_small_cohort",
+                safeLiveTestingConfirmed: true,
+                safeDatabaseConfirmed: true,
+                requiredEnvironment: ["VERAMI_API_URL"],
+                warnings: [],
+                toolchain: {
+                  requiredNode: "20.19.0",
+                  requiredNpm: "10.x",
+                  actualNode: "20.19.0",
+                  actualNpm: "10.8.0",
+                },
+              },
+              recommendation: "pilot_go",
+              summary: "All automated checks passed.",
+              liveEvidence: {
+                attestationSource: "backend_capture",
+                attestationRecordedAt: new Date().toISOString(),
+                healthCaptureRecordedAt: new Date().toISOString(),
+                healthCaptureFreshUntil: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+                healthCaptureActor: "admin-user-1",
+                healthCaptureEnvironmentTag: "staging-live",
+                drillSource: "backend_capture",
+                requiredDrillMaxAgeHours: 168,
+                bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-7.json",
+              },
+              recordedAt: new Date().toISOString(),
+            },
+            latestAttestation: null,
+            latestHealthCapture: {
+              schemaVersion: "phase_2_7_health_capture",
+              environmentLabel: "staging",
+              environmentTag: "staging-live",
+              regionKey: "dfw",
+              capturedAt: new Date().toISOString(),
+              freshnessWindowMinutes: 20,
+              backendHealth: {
+                ok: true,
+                service: "duet-backend",
+                readiness: true,
+                commitSha: "abc1234",
+                checkedAt: new Date().toISOString(),
+              },
+              protectedHealth: {
+                readinessStatus: "green",
+                readinessRecommendation: "pilot_go",
+                readinessReasons: [],
+                worker: {
+                  status: "green",
+                  notes: null,
+                  summary: "Background worker is publishing evidence and privacy jobs on time.",
+                  lastHeartbeatAt: new Date().toISOString(),
+                  lastProcessedJobAt: new Date().toISOString(),
+                  backlogCount: 0,
+                  failedCount: 0,
+                  oldestBacklogAgeMinutes: null,
+                },
+                cron: {
+                  status: "green",
+                  notes: null,
+                  summary: "Cron tasks are current.",
+                  tasks: [],
+                },
+              },
+              pilotReadiness: {
+                status: "green",
+                recommendation: "pilot_go",
+                reasons: [],
+                effectiveMode: "invite_only_small_cohort",
+                effectiveLabel: "Invite only · small cohort",
+                workerStatus: "healthy",
+                cronStatus: "healthy",
+                workerBacklogCount: 0,
+                cronTaskCount: 1,
+                moderationOpenCases: 2,
+                reportsEscalated24h: 1,
+                privacyBacklogCount: 2,
+                watchWindow: "day_0",
+                freezeRecommended: false,
+              },
+              notes: null,
+            },
+            drillSummary: {
+              totalRequired: 6,
+              completed: 1,
+              failed: 0,
+              missing: [],
+              stale: [],
+              items: [
+                {
+                  drillKey: "report_spike",
+                  status: "completed",
+                  environmentLabel: "staging",
+                  operatorName: "ops-admin",
+                  reviewerName: "launch-reviewer",
+                  startedAt: new Date().toISOString(),
+                  completedAt: new Date().toISOString(),
+                  triggerMethod: "seeded spike",
+                  observedState: "Queue depth increased",
+                  actionTaken: "triaged queue",
+                  recoveryConfirmed: "queue normalized",
+                  evidenceLinks: ["https://example.com/drill/report-spike"],
+                  followUpNotes: null,
+                  recordedAt: new Date().toISOString(),
+                },
+              ],
+            },
+            latestActivation: null,
+            latestFreeze: null,
+            activationGate: {
+              allowed: true,
+              blockers: [],
+              staleAfterHours: 24,
+              healthFreshnessMinutes: 20,
+              requiredDrillMaxAgeHours: 168,
+              latestSignoff: null,
+              latestHealthCapture: null,
+              drillSummary: {
+                totalRequired: 6,
+                completed: 1,
+                failed: 0,
+                missing: [],
+                stale: [],
+                items: [],
+              },
+            },
+          },
+        }),
+      });
+    });
     await page.route("**/api/admin/pilot/health", (route) => {
       route.fulfill({
         status: 200,
@@ -505,6 +718,7 @@ test.describe("Admin ops health", () => {
     await page.goto("/admin/ops");
 
     await expect(page.getByRole("heading", { name: "Pilot support dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Release evidence controls" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Launch readiness" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Release signoff and background jobs" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Cohort activation and drills" })).toBeVisible();
@@ -516,5 +730,6 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Dallas-Fort Worth")).toBeVisible();
     await expect(page.getByText("Phone verification")).toBeVisible();
     await expect(page.getByText("Concierge load")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Capture attestation" })).toBeVisible();
   });
 });

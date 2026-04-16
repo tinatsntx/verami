@@ -2,6 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 
 const DEFAULT_API_URL = "https://duet-concierge.onrender.com";
 const DEFAULT_WEB_URL = "https://verami-intake-web-node.onrender.com";
@@ -66,6 +67,14 @@ async function fetchJson(url, options = {}) {
   }
 }
 
+function readTextFileIfExists(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return null;
+  }
+  const value = fs.readFileSync(filePath, "utf8").trim();
+  return value.length ? value : null;
+}
+
 function readJsonFile(filePath, label) {
   if (!filePath || !filePath.trim()) {
     throw new Error(`${label} is required.`);
@@ -77,75 +86,286 @@ function readJsonFile(filePath, label) {
   const raw = fs.readFileSync(absolutePath, "utf8");
   try {
     return { absolutePath, data: JSON.parse(raw) };
-  } catch (error) {
+  } catch {
     throw new Error(`${label} is not valid JSON (${absolutePath}).`);
   }
 }
 
-function ensureString(value, fieldName, failures) {
-  if (typeof value !== "string" || !value.trim()) {
-    failures.push(`${fieldName} is required.`);
-    return null;
-  }
-  return value.trim();
+function readString(value) {
+  return typeof value === "string" && value.trim().length ? value.trim() : null;
 }
 
-function ensureBoolean(value, fieldName, failures) {
-  if (typeof value !== "boolean") {
-    failures.push(`${fieldName} must be true or false.`);
-    return null;
-  }
-  return value;
+function readBoolean(value, fallback = false) {
+  return typeof value === "boolean" ? value : fallback;
 }
 
-function validateAttestation(input) {
-  const failures = [];
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return { failures: ["Attestation payload must be a JSON object."], attestation: null };
+function normalizeEvidenceLinks(value) {
+  if (!Array.isArray(value)) {
+    return [];
   }
+  return value.map(readString).filter(Boolean);
+}
 
-  const manualChecks = input.manualChecks && typeof input.manualChecks === "object" ? input.manualChecks : {};
-  for (const key of MANUAL_CHECK_KEYS) {
-    if (!manualChecks[key] || typeof manualChecks[key] !== "object") {
-      failures.push(`manualChecks.${key} is required in the attestation file.`);
-    }
-  }
-
-  ensureString(input.operatorName, "attestation.operatorName", failures);
-  ensureString(input.approverName, "attestation.approverName", failures);
-  ensureString(input.startedAt, "attestation.startedAt", failures);
-  ensureString(input.endedAt, "attestation.endedAt", failures);
-  ensureBoolean(input.correctUrlsConfirmed, "attestation.correctUrlsConfirmed", failures);
-  ensureBoolean(input.correctLaunchModeConfirmed, "attestation.correctLaunchModeConfirmed", failures);
-  ensureString(input.expectedLaunchMode, "attestation.expectedLaunchMode", failures);
-
+function normalizeManualCheck(value) {
+  const record = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   return {
-    failures,
-    attestation: input,
+    status: readString(record.status) ?? "not_run",
+    notes: readString(record.notes),
+    evidenceLinks: normalizeEvidenceLinks(record.evidenceLinks),
   };
 }
 
-function validateDrills(input) {
-  const failures = [];
-  const items = Array.isArray(input) ? input : Array.isArray(input?.items) ? input.items : null;
-  if (!items) {
-    return { failures: ["Drill evidence file must be an array or an object with an items array."], drills: [] };
+function normalizeAttestationCapture(input, defaults) {
+  const wrapper = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  const attestation =
+    wrapper.attestation && typeof wrapper.attestation === "object" && !Array.isArray(wrapper.attestation)
+      ? wrapper.attestation
+      : wrapper;
+  const manualChecks =
+    wrapper.manualChecks && typeof wrapper.manualChecks === "object" && !Array.isArray(wrapper.manualChecks)
+      ? wrapper.manualChecks
+      : attestation.manualChecks && typeof attestation.manualChecks === "object" && !Array.isArray(attestation.manualChecks)
+        ? attestation.manualChecks
+        : {};
+
+  const normalizedManualChecks = {};
+  for (const key of MANUAL_CHECK_KEYS) {
+    normalizedManualChecks[key] = normalizeManualCheck(manualChecks[key]);
   }
 
+  return {
+    schemaVersion: "phase_2_7_attestation",
+    environmentLabel: readString(wrapper.environmentLabel) ?? defaults.environmentLabel ?? "unknown",
+    environmentTag: readString(wrapper.environmentTag) ?? defaults.environmentTag ?? "unknown",
+    recordedAt: readString(wrapper.recordedAt) ?? defaults.recordedAt,
+    attestation: {
+      operatorName: readString(attestation.operatorName) ?? "unknown",
+      operatorRole: readString(attestation.operatorRole),
+      approverName: readString(attestation.approverName) ?? "unknown",
+      approverRole: readString(attestation.approverRole),
+      startedAt: readString(attestation.startedAt) ?? defaults.recordedAt,
+      endedAt: readString(attestation.endedAt) ?? defaults.recordedAt,
+      correctUrlsConfirmed: readBoolean(attestation.correctUrlsConfirmed),
+      correctLaunchModeConfirmed: readBoolean(attestation.correctLaunchModeConfirmed),
+      goNoGoCriteriaAcknowledged: readBoolean(attestation.goNoGoCriteriaAcknowledged),
+      expectedLaunchMode: readString(attestation.expectedLaunchMode) ?? "unknown",
+      observedLaunchMode: readString(attestation.observedLaunchMode),
+      notes: readString(attestation.notes),
+      evidenceLinks: normalizeEvidenceLinks(attestation.evidenceLinks),
+    },
+    manualChecks: normalizedManualChecks,
+  };
+}
+
+function validateAttestationCapture(attestationCapture) {
+  const failures = [];
+
+  if (attestationCapture.attestation.operatorName === "unknown") {
+    failures.push("Attestation must include operatorName.");
+  }
+  if (attestationCapture.attestation.approverName === "unknown") {
+    failures.push("Attestation must include approverName.");
+  }
+  if (attestationCapture.attestation.expectedLaunchMode === "unknown") {
+    failures.push("Attestation must include expectedLaunchMode.");
+  }
+  if (!attestationCapture.attestation.startedAt) {
+    failures.push("Attestation must include startedAt.");
+  }
+  if (!attestationCapture.attestation.endedAt) {
+    failures.push("Attestation must include endedAt.");
+  }
+
+  for (const key of MANUAL_CHECK_KEYS) {
+    if (!attestationCapture.manualChecks[key]) {
+      failures.push(`manualChecks.${key} is required.`);
+    }
+  }
+
+  return failures;
+}
+
+function normalizeDrillRecord(input, defaults) {
+  const record = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  return {
+    drillKey: readString(record.drillKey) ?? "unknown",
+    status: readString(record.status) ?? "pending",
+    environmentLabel: readString(record.environmentLabel) ?? defaults.environmentLabel ?? "unknown",
+    operatorName: readString(record.operatorName) ?? "unknown",
+    reviewerName: readString(record.reviewerName) ?? "unknown",
+    startedAt: readString(record.startedAt) ?? readString(record.recordedAt) ?? defaults.recordedAt,
+    completedAt: readString(record.completedAt) ?? readString(record.recordedAt) ?? defaults.recordedAt,
+    triggerMethod: readString(record.triggerMethod) ?? "unknown",
+    observedState: readString(record.observedState) ?? "unknown",
+    actionTaken: readString(record.actionTaken) ?? "unknown",
+    recoveryConfirmed: readString(record.recoveryConfirmed) ?? "unknown",
+    evidenceLinks: normalizeEvidenceLinks(record.evidenceLinks),
+    followUpNotes: readString(record.followUpNotes),
+    recordedAt: readString(record.recordedAt) ?? defaults.recordedAt,
+  };
+}
+
+function validateDrills(rawValue, defaults) {
+  const failures = [];
+  const items = Array.isArray(rawValue)
+    ? rawValue
+    : Array.isArray(rawValue?.items)
+      ? rawValue.items
+      : null;
+
+  if (!items) {
+    return {
+      failures: ["Drill evidence must be an array or an object with an items array."],
+      drills: [],
+    };
+  }
+
+  const normalized = items.map((item) => normalizeDrillRecord(item, defaults));
   for (const drillKey of DRILL_KEYS) {
-    if (!items.some((item) => item && item.drillKey === drillKey)) {
-      failures.push(`drills.${drillKey} is missing from the drill evidence file.`);
+    if (!normalized.some((item) => item.drillKey === drillKey)) {
+      failures.push(`drills.${drillKey} is missing from the drill evidence set.`);
     }
   }
 
   return {
     failures,
-    drills: items,
+    drills: normalized,
   };
 }
 
 function summarizeFailures(failures) {
   return failures.length ? failures.join(" ") : "ok";
+}
+
+function parseMajorVersion(value) {
+  if (!value) {
+    return null;
+  }
+  const match = String(value).match(/(\d+)/);
+  return match ? Number.parseInt(match[1], 10) : null;
+}
+
+function readPackageJson() {
+  const packageJsonPath = path.join(process.cwd(), "package.json");
+  if (!fs.existsSync(packageJsonPath)) {
+    return {};
+  }
+  return JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
+}
+
+function getActualNpmVersion() {
+  const result = spawnSync("npm", ["--version"], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+  });
+  return result.status === 0 ? result.stdout.trim() : null;
+}
+
+function getToolchainStatus() {
+  const packageJson = readPackageJson();
+  const requiredNodeText =
+    readTextFileIfExists(path.join(process.cwd(), ".nvmrc")) ??
+    readTextFileIfExists(path.join(process.cwd(), ".node-version")) ??
+    readString(packageJson.engines?.node);
+  const requiredNpmText = readString(packageJson.engines?.npm);
+  const actualNode = process.version.replace(/^v/, "");
+  const actualNpm = getActualNpmVersion();
+  const failures = [];
+  const warnings = [];
+
+  const requiredNodeMajor = parseMajorVersion(requiredNodeText);
+  const requiredNpmMajor = parseMajorVersion(requiredNpmText);
+  const actualNodeMajor = parseMajorVersion(actualNode);
+  const actualNpmMajor = parseMajorVersion(actualNpm);
+
+  if (requiredNodeMajor != null && actualNodeMajor !== requiredNodeMajor) {
+    failures.push(`Unsupported Node.js version ${actualNode}; expected ${requiredNodeText}.`);
+  }
+  if (requiredNpmMajor != null && actualNpmMajor !== requiredNpmMajor) {
+    failures.push(`Unsupported npm version ${actualNpm ?? "unknown"}; expected ${requiredNpmText}.`);
+  }
+  if (requiredNodeText && actualNodeMajor === requiredNodeMajor && actualNode !== requiredNodeText) {
+    warnings.push(`Node.js ${actualNode} is supported but differs from the repo default ${requiredNodeText}.`);
+  }
+
+  return {
+    requiredNode: requiredNodeText,
+    requiredNpm: requiredNpmText,
+    actualNode,
+    actualNpm,
+    failures,
+    warnings,
+  };
+}
+
+async function fetchOptionalEvidence(url, adminToken) {
+  const result = await fetchJson(url, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${adminToken}`,
+    },
+  });
+
+  if (!result.response.ok) {
+    throw new Error(`Protected evidence request failed (${result.response.status}) at ${url}.`);
+  }
+  return result.body?.item ?? null;
+}
+
+async function resolveAttestationEvidence(input) {
+  if (input.attestationFilePath) {
+    const file = readJsonFile(input.attestationFilePath, "RELEASE_SIGNOFF_ATTESTATION_FILE");
+    const attestationCapture = normalizeAttestationCapture(file.data, input.defaults);
+    return {
+      source: "file",
+      path: file.absolutePath,
+      item: attestationCapture,
+      failures: validateAttestationCapture(attestationCapture),
+    };
+  }
+
+  const item = await fetchOptionalEvidence(`${input.apiUrl}/api/admin/release/attestation/latest`, input.adminToken);
+  if (!item) {
+    return {
+      source: "backend_capture",
+      path: null,
+      item: null,
+      failures: ["No captured attestation exists in /api/admin/release/attestation/latest."],
+    };
+  }
+
+  const attestationCapture = normalizeAttestationCapture(item, input.defaults);
+  return {
+    source: "backend_capture",
+    path: null,
+    item: attestationCapture,
+    failures: validateAttestationCapture(attestationCapture),
+  };
+}
+
+async function resolveDrillEvidence(input) {
+  if (input.drillFilePath) {
+    const file = readJsonFile(input.drillFilePath, "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE");
+    const normalized = validateDrills(file.data, input.defaults);
+    return {
+      source: "file",
+      path: file.absolutePath,
+      drills: normalized.drills,
+      failures: normalized.failures,
+    };
+  }
+
+  const item = await fetchOptionalEvidence(`${input.apiUrl}/api/admin/release/drills`, input.adminToken);
+  const normalized = validateDrills(item ?? { items: [] }, input.defaults);
+  if (!item?.items?.length) {
+    normalized.failures.unshift("No captured drill evidence exists in /api/admin/release/drills.");
+  }
+  return {
+    source: "backend_capture",
+    path: null,
+    drills: normalized.drills,
+    failures: normalized.failures,
+  };
 }
 
 async function runPreflight() {
@@ -156,8 +376,8 @@ async function runPreflight() {
   const environmentTag = (process.env.RELEASE_SIGNOFF_ENV_TAG || environmentLabel || "unknown").trim();
   const expectedLaunchMode = (process.env.RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE || "").trim();
   const adminToken = (process.env.RELEASE_SIGNOFF_ADMIN_TOKEN || "").trim();
-  const attestationPath = process.env.RELEASE_SIGNOFF_ATTESTATION_FILE || "";
-  const drillEvidencePath = process.env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE || "";
+  const attestationFilePath = process.env.RELEASE_SIGNOFF_ATTESTATION_FILE || "";
+  const drillFilePath = process.env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE || "";
   const failures = [];
   const warnings = [];
   const requiredEnvironment = [
@@ -167,31 +387,33 @@ async function runPreflight() {
     "RELEASE_SIGNOFF_ENV_LABEL",
     "RELEASE_SIGNOFF_ENV_TAG",
     "RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE",
-    "RELEASE_SIGNOFF_ATTESTATION_FILE",
-    "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE",
     "RELEASE_SIGNOFF_CONFIRM_LIVE",
     "RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE",
     "DATABASE_URL",
   ];
 
-  ensureString(environmentLabel, "RELEASE_SIGNOFF_ENV_LABEL", failures);
-  ensureString(environmentTag, "RELEASE_SIGNOFF_ENV_TAG", failures);
-  ensureString(expectedLaunchMode, "RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE", failures);
-  ensureString(adminToken, "RELEASE_SIGNOFF_ADMIN_TOKEN", failures);
+  if (!environmentLabel) {
+    failures.push("RELEASE_SIGNOFF_ENV_LABEL is required.");
+  }
+  if (!environmentTag) {
+    failures.push("RELEASE_SIGNOFF_ENV_TAG is required.");
+  }
+  if (!expectedLaunchMode) {
+    failures.push("RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE is required.");
+  }
+  if (!adminToken) {
+    failures.push("RELEASE_SIGNOFF_ADMIN_TOKEN is required.");
+  }
 
-  const attestationFile = readJsonFile(attestationPath, "RELEASE_SIGNOFF_ATTESTATION_FILE");
-  const drillFile = readJsonFile(drillEvidencePath, "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE");
-  const attestationResult = validateAttestation(attestationFile.data);
-  const drillResult = validateDrills(drillFile.data);
-  failures.push(...attestationResult.failures, ...drillResult.failures);
+  const toolchain = getToolchainStatus();
+  failures.push(...toolchain.failures);
+  warnings.push(...toolchain.warnings);
 
   const safeLiveTestingConfirmed = process.env.RELEASE_SIGNOFF_CONFIRM_LIVE === ACK_LIVE;
   const safeDatabaseConfirmed = process.env.RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE === ACK_DB;
 
   if (!safeLiveTestingConfirmed) {
-    failures.push(
-      `RELEASE_SIGNOFF_CONFIRM_LIVE must equal "${ACK_LIVE}" before live signoff can run.`,
-    );
+    failures.push(`RELEASE_SIGNOFF_CONFIRM_LIVE must equal "${ACK_LIVE}" before live signoff can run.`);
   }
   if (!safeDatabaseConfirmed) {
     failures.push(
@@ -204,7 +426,8 @@ async function runPreflight() {
 
   let apiHealth = null;
   let webHealth = null;
-  let protectedHealth = null;
+  let pilotHealth = null;
+  let latestHealthCapture = null;
 
   try {
     apiHealth = await fetchJson(`${apiUrl}/health/meta`, {
@@ -229,26 +452,74 @@ async function runPreflight() {
   }
 
   try {
-    protectedHealth = await fetchJson(`${apiUrl}/api/admin/pilot/health`, {
+    pilotHealth = await fetchJson(`${apiUrl}/api/admin/pilot/health`, {
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${adminToken}`,
       },
     });
-    if (!protectedHealth.response.ok) {
-      failures.push(
-        `Protected pilot health check failed (${protectedHealth.response.status}) at ${apiUrl}/api/admin/pilot/health.`,
-      );
-    } else {
-      const worker = protectedHealth.body?.item?.operations?.worker;
-      const cron = protectedHealth.body?.item?.operations?.cron;
-      if (!worker || !cron) {
-        failures.push("Protected pilot health response is missing worker / cron evidence.");
-      }
+    if (!pilotHealth.response.ok) {
+      failures.push(`Protected pilot health check failed (${pilotHealth.response.status}) at ${apiUrl}/api/admin/pilot/health.`);
+    } else if (!pilotHealth.body?.item?.operations?.worker || !pilotHealth.body?.item?.operations?.cron) {
+      failures.push("Protected pilot health response is missing worker / cron evidence.");
     }
   } catch (error) {
     failures.push(`Protected pilot health check failed: ${error instanceof Error ? error.message : String(error)}`);
   }
+
+  try {
+    latestHealthCapture = await fetchOptionalEvidence(`${apiUrl}/api/admin/release/health/latest`, adminToken);
+  } catch (error) {
+    warnings.push(error instanceof Error ? error.message : String(error));
+  }
+
+  const defaults = {
+    environmentLabel,
+    environmentTag,
+    recordedAt: executedAt,
+  };
+
+  let attestationEvidence = {
+    source: "backend_capture",
+    path: null,
+    item: null,
+    failures: [],
+  };
+  let drillEvidence = {
+    source: "backend_capture",
+    path: null,
+    drills: [],
+    failures: [],
+  };
+
+  try {
+    attestationEvidence = await resolveAttestationEvidence({
+      apiUrl,
+      adminToken,
+      attestationFilePath,
+      defaults,
+    });
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
+  }
+
+  try {
+    drillEvidence = await resolveDrillEvidence({
+      apiUrl,
+      adminToken,
+      drillFilePath,
+      defaults,
+    });
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
+  }
+
+  failures.push(...attestationEvidence.failures, ...drillEvidence.failures);
+
+  const regionKey =
+    readString(process.env.RELEASE_SIGNOFF_REGION_KEY) ??
+    readString(pilotHealth?.body?.item?.region?.regionKey) ??
+    "unknown";
 
   if (process.env.DATABASE_URL && !/localhost|127\.0\.0\.1|test|qa|stage|staging|dev|nonprod|sandbox/i.test(process.env.DATABASE_URL)) {
     warnings.push(
@@ -264,16 +535,26 @@ async function runPreflight() {
     environmentLabel,
     environmentTag,
     expectedLaunchMode,
+    regionKey,
     requiredEnvironment,
     warnings,
     failures,
     safeLiveTestingConfirmed,
     safeDatabaseConfirmed,
-    attestationFile: attestationFile.absolutePath,
-    drillEvidenceFile: drillFile.absolutePath,
-    attestation: attestationResult.attestation,
-    drills: drillResult.drills,
-    pilotHealth: protectedHealth?.body ?? null,
+    toolchain: {
+      requiredNode: toolchain.requiredNode,
+      requiredNpm: toolchain.requiredNpm,
+      actualNode: toolchain.actualNode,
+      actualNpm: toolchain.actualNpm,
+    },
+    attestationSource: attestationEvidence.source,
+    attestationFile: attestationEvidence.path,
+    drillSource: drillEvidence.source,
+    drillEvidenceFile: drillEvidence.path,
+    attestationCapture: attestationEvidence.item,
+    drills: drillEvidence.drills,
+    pilotHealth: pilotHealth?.body ?? null,
+    latestHealthCapture,
     summary: summarizeFailures(failures),
   };
 }
@@ -288,8 +569,16 @@ async function main() {
       console.log(`[release-preflight] ${result.ok ? "PASS" : "FAIL"}`);
       console.log(` - environment=${result.environmentLabel}`);
       console.log(` - expectedLaunchMode=${result.expectedLaunchMode}`);
-      console.log(` - attestation=${result.attestationFile}`);
-      console.log(` - drills=${result.drillEvidenceFile}`);
+      console.log(` - regionKey=${result.regionKey}`);
+      console.log(` - toolchain=node ${result.toolchain.actualNode} npm ${result.toolchain.actualNpm}`);
+      console.log(` - attestationSource=${result.attestationSource}`);
+      console.log(` - drillSource=${result.drillSource}`);
+      if (result.attestationFile) {
+        console.log(` - attestationFile=${result.attestationFile}`);
+      }
+      if (result.drillEvidenceFile) {
+        console.log(` - drillEvidenceFile=${result.drillEvidenceFile}`);
+      }
       for (const warning of result.warnings) {
         console.log(` - warning: ${warning}`);
       }

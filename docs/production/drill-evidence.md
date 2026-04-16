@@ -1,9 +1,10 @@
 # Drill Evidence Ledger
 
-Phase 2.6 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
+Phase 2.7 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
 
-- the structured drill evidence JSON passed to live signoff
+- `/admin/ops` via the drill evidence form
 - admin audit via `POST /api/admin/release/drills`
+- the release evidence JSON bundle
 - the human-readable release artifact in `docs/release-signoff/`
 
 ## Required drills
@@ -24,6 +25,8 @@ Each drill record must include:
 - `environmentLabel`
 - `operatorName`
 - `reviewerName`
+- `startedAt`
+- `completedAt`
 - `triggerMethod`
 - `observedState`
 - `actionTaken`
@@ -62,6 +65,7 @@ Do not mark the pilot ready while any required drill:
 - is missing
 - is still `pending`
 - is `failed`
+- is older than the required drill recency window
 - lacks evidence for trigger, action, and recovery
 
-Use [docs/production/drill-evidence.example.json](/Users/mstin/code/duet-concierge/docs/production/drill-evidence.example.json) as the starting structure for the signoff input file.
+Use [docs/production/drill-evidence.example.json](/Users/mstin/code/duet-concierge/docs/production/drill-evidence.example.json) only as a fallback structure for recovery workflows. The preferred path is to record drills directly in `/admin/ops` so the evidence is immediately captured server-side.

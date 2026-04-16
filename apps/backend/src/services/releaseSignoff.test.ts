@@ -1,24 +1,33 @@
 import { describe, expect, it } from "vitest";
 
-import { listReleaseSignoffBlockers, parseReleaseSignoffRecord } from "./releaseSignoff";
+import {
+  isReleaseHealthCaptureFresh,
+  listReleaseSignoffBlockers,
+  parseReleaseHealthCaptureRecord,
+  parseReleaseSignoffRecord,
+} from "./releaseSignoff";
 
 describe("parseReleaseSignoffRecord", () => {
-  it("normalizes a phase 2.6 persisted audit payload into a release signoff record", () => {
+  it("normalizes a phase 2.7 persisted audit payload into a release signoff record", () => {
     const parsed = parseReleaseSignoffRecord({
-      schemaVersion: "phase_2_6",
+      schemaVersion: "phase_2_7",
       reviewer: "codex",
       environmentLabel: "staging",
+      environmentTag: "staging-live",
       commitSha: "4191981",
       apiUrl: "https://api.verami.app",
       webUrl: "https://intake.verami.app",
-      migrationVersion: "202604151200_phase2",
+      migrationVersion: "202604161200_phase2_7",
       attestation: {
         operatorName: "ops-admin",
+        operatorRole: "Launch operator",
         approverName: "reviewer",
+        approverRole: "Approver",
         startedAt: "2026-04-16T11:00:00.000Z",
         endedAt: "2026-04-16T12:00:00.000Z",
         correctUrlsConfirmed: true,
         correctLaunchModeConfirmed: true,
+        goNoGoCriteriaAcknowledged: true,
         expectedLaunchMode: "invite_only_small_cohort",
         observedLaunchMode: "invite_only_small_cohort",
       },
@@ -69,6 +78,7 @@ describe("parseReleaseSignoffRecord", () => {
         completed: 6,
         failed: 0,
         missing: [],
+        stale: [],
         items: [],
       },
       preflight: {
@@ -79,29 +89,53 @@ describe("parseReleaseSignoffRecord", () => {
         safeDatabaseConfirmed: true,
         requiredEnvironment: ["VERAMI_API_URL"],
         warnings: [],
+        toolchain: {
+          requiredNode: "20.19.0",
+          requiredNpm: "10.x",
+          actualNode: "20.19.0",
+          actualNpm: "10.8.0",
+        },
       },
       recommendation: "pilot_go_with_restrictions",
       summary: "Keep the cohort capped while backlog clears.",
+      liveEvidence: {
+        attestationSource: "backend_capture",
+        attestationRecordedAt: "2026-04-16T12:00:00.000Z",
+        healthCaptureRecordedAt: "2026-04-16T12:01:00.000Z",
+        healthCaptureFreshUntil: "2026-04-16T12:21:00.000Z",
+        healthCaptureActor: "admin",
+        healthCaptureEnvironmentTag: "staging-live",
+        drillSource: "backend_capture",
+        requiredDrillMaxAgeHours: 168,
+        bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-7.json",
+      },
       recordedAt: "2026-04-16T12:00:00.000Z",
     });
 
     expect(parsed).toMatchObject({
+      schemaVersion: "phase_2_7",
       reviewer: "codex",
       environmentLabel: "staging",
+      environmentTag: "staging-live",
       recommendation: "pilot_go_with_restrictions",
       workerHealth: { status: "green" },
       cronHealth: { status: "yellow" },
+      liveEvidence: {
+        attestationSource: "backend_capture",
+        drillSource: "backend_capture",
+      },
     });
     expect(parsed?.commands[0]).toMatchObject({
       name: "npm run release:smoke:live",
       status: "passed",
       required: true,
     });
-    expect(parsed?.attestation.operatorName).toBe("ops-admin");
-    expect(parsed?.manualChecks.launchModeAuditTrail.status).toBe("passed");
+    expect(parsed?.attestation.operatorRole).toBe("Launch operator");
+    expect(parsed?.attestation.goNoGoCriteriaAcknowledged).toBe(true);
+    expect(parsed?.preflight.toolchain.requiredNode).toBe("20.19.0");
   });
 
-  it("falls back gracefully when older signoff payloads are missing phase 2.6 fields", () => {
+  it("falls back gracefully when older signoff payloads are missing phase 2.7 fields", () => {
     const parsed = parseReleaseSignoffRecord({
       reviewer: "codex",
       environmentLabel: "staging",
@@ -119,15 +153,18 @@ describe("parseReleaseSignoffRecord", () => {
 
     expect(parsed?.schemaVersion).toBe("phase_2_6");
     expect(parsed?.attestation.operatorName).toBe("unknown");
+    expect(parsed?.attestation.goNoGoCriteriaAcknowledged).toBe(false);
     expect(parsed?.manualChecks.memberLoginLaunchGate.status).toBe("not_run");
     expect(parsed?.protectedHealth.worker.status).toBe("green");
+    expect(parsed?.liveEvidence).toBeNull();
   });
 
   it("flags blocker conditions that should prevent cohort activation", () => {
     const parsed = parseReleaseSignoffRecord({
-      schemaVersion: "phase_2_6",
+      schemaVersion: "phase_2_7",
       reviewer: "codex",
       environmentLabel: "staging",
+      environmentTag: "staging-live",
       commitSha: "4191981",
       apiUrl: "https://api.verami.app",
       webUrl: "https://intake.verami.app",
@@ -139,6 +176,7 @@ describe("parseReleaseSignoffRecord", () => {
         endedAt: "2026-04-15T12:00:00.000Z",
         correctUrlsConfirmed: false,
         correctLaunchModeConfirmed: false,
+        goNoGoCriteriaAcknowledged: false,
         expectedLaunchMode: "invite_only_small_cohort",
         observedLaunchMode: "waitlist_only",
       },
@@ -189,6 +227,7 @@ describe("parseReleaseSignoffRecord", () => {
         completed: 4,
         failed: 1,
         missing: ["worker_cron_stopped"],
+        stale: ["report_spike"],
         items: [],
       },
       preflight: {
@@ -199,9 +238,26 @@ describe("parseReleaseSignoffRecord", () => {
         safeDatabaseConfirmed: true,
         requiredEnvironment: ["VERAMI_API_URL"],
         warnings: [],
+        toolchain: {
+          requiredNode: "20.19.0",
+          requiredNpm: "10.x",
+          actualNode: "20.19.0",
+          actualNpm: "10.8.0",
+        },
       },
       recommendation: "no_go",
       summary: "Blocked.",
+      liveEvidence: {
+        attestationSource: "backend_capture",
+        attestationRecordedAt: "2026-04-15T12:00:00.000Z",
+        healthCaptureRecordedAt: null,
+        healthCaptureFreshUntil: null,
+        healthCaptureActor: null,
+        healthCaptureEnvironmentTag: "staging-live",
+        drillSource: "backend_capture",
+        requiredDrillMaxAgeHours: 168,
+        bundleJsonPath: null,
+      },
       recordedAt: "2026-04-15T12:00:00.000Z",
     });
 
@@ -209,8 +265,71 @@ describe("parseReleaseSignoffRecord", () => {
 
     expect(blockers.join(" ")).toContain("Required command did not pass");
     expect(blockers.join(" ")).toContain("correct URLs");
+    expect(blockers.join(" ")).toContain("go / no-go criteria");
     expect(blockers.join(" ")).toContain("Protected worker health is red");
     expect(blockers.join(" ")).toContain("Required drills are missing evidence");
     expect(blockers.join(" ")).toContain("stale");
+  });
+});
+
+describe("parseReleaseHealthCaptureRecord", () => {
+  it("keeps health captures inside the freshness window interpretable for activation gating", () => {
+    const parsed = parseReleaseHealthCaptureRecord({
+      environmentLabel: "staging",
+      environmentTag: "staging-live",
+      regionKey: "dfw",
+      capturedAt: "2026-04-16T12:00:00.000Z",
+      freshnessWindowMinutes: 20,
+      backendHealth: {
+        ok: true,
+        service: "duet-backend",
+        readiness: true,
+        commitSha: "4191981",
+        checkedAt: "2026-04-16T12:00:00.000Z",
+      },
+      protectedHealth: {
+        readinessStatus: "green",
+        readinessRecommendation: "pilot_go",
+        readinessReasons: [],
+        worker: {
+          status: "green",
+          notes: null,
+          summary: "Worker healthy.",
+          lastHeartbeatAt: "2026-04-16T11:59:00.000Z",
+          lastProcessedJobAt: "2026-04-16T11:58:00.000Z",
+          backlogCount: 0,
+          failedCount: 0,
+          oldestBacklogAgeMinutes: null,
+        },
+        cron: {
+          status: "green",
+          notes: null,
+          summary: "Cron healthy.",
+          tasks: [],
+        },
+      },
+      pilotReadiness: {
+        status: "green",
+        recommendation: "pilot_go",
+        reasons: [],
+        effectiveMode: "waitlist_only",
+        effectiveLabel: "Waitlist only",
+        workerStatus: "healthy",
+        cronStatus: "healthy",
+        workerBacklogCount: 0,
+        cronTaskCount: 1,
+        moderationOpenCases: 0,
+        reportsEscalated24h: 0,
+        privacyBacklogCount: 0,
+        watchWindow: "pre_activation",
+        freezeRecommended: false,
+      },
+      notes: null,
+    });
+
+    expect(parsed?.environmentTag).toBe("staging-live");
+    expect(parsed?.protectedHealth.worker.status).toBe("green");
+    expect(isReleaseHealthCaptureFresh(parsed, "2026-04-16T12:19:00.000Z")).toBe(true);
+    expect(isReleaseHealthCaptureFresh(parsed, "2026-04-16T12:21:00.000Z")).toBe(false);
   });
 });
