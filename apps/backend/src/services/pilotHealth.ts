@@ -5,7 +5,7 @@ import { domainEventPublisherEnabled } from "./domainEventPublisher";
 import { buildLaunchControlPreset, summarizePilotLaunchState } from "./launchControls";
 import { buildMatchOpsAlerts } from "./matchOpsAlerts";
 import { getRecentMatchSystemKpiHistory } from "./matchOperatingMetrics";
-import { getLatestReleaseSignoffRecord } from "./releaseSignoff";
+import { getFirstCohortActivationGate, getLatestReleaseSignoffRecord } from "./releaseSignoff";
 import { getRetentionHealthSnapshot } from "./retentionOps";
 import { getTrustFeatureStatuses } from "./trustRegistry";
 
@@ -47,6 +47,27 @@ type CronTaskHealth = {
   backlogCount: number;
   errorCount: number;
   staleMinutes: number | null;
+  summary: string;
+};
+
+type InviteBatchSummary = {
+  id: string;
+  name: string;
+  source: string;
+  createdAt: string;
+  expiresAt: string | null;
+  maxUses: number | null;
+  redeemedCount: number;
+  activeCount: number;
+  createdByAdminId: string | null;
+};
+
+type WatchAbortTrigger = {
+  key: string;
+  title: string;
+  status: AlertStatus;
+  value: number;
+  threshold: number;
   summary: string;
 };
 
@@ -473,6 +494,88 @@ async function getRecentLaunchChanges(region: RegionLaunchConfig, activeMembers:
   });
 }
 
+function isOpenCohortMode(mode: string | null | undefined): boolean {
+  return mode === "invite_only_small_cohort" || mode === "invite_only_expanded" || mode === "public_open";
+}
+
+function deriveActivationStartedAt(currentMode: string, recentLaunchChanges: Awaited<ReturnType<typeof getRecentLaunchChanges>>) {
+  if (!isOpenCohortMode(currentMode)) {
+    return null;
+  }
+
+  let startedAt: string | null = null;
+  for (const change of recentLaunchChanges) {
+    if (isOpenCohortMode(change.effectiveMode)) {
+      startedAt = change.createdAt;
+      continue;
+    }
+    break;
+  }
+
+  return startedAt;
+}
+
+async function getRecentInviteBatches(): Promise<InviteBatchSummary[]> {
+  const campaigns = await prisma.inviteCampaign.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    include: {
+      invites: {
+        select: {
+          id: true,
+          maxUses: true,
+          usesCount: true,
+          expiresAt: true,
+          revokedAt: true,
+          createdByAdminId: true,
+        },
+      },
+    },
+  });
+
+  return campaigns.map((campaign) => {
+    const activeCount = campaign.invites.filter((invite) => !invite.revokedAt).length;
+    const redeemedCount = campaign.invites.reduce((sum, invite) => sum + invite.usesCount, 0);
+    const inviteMaxUses = campaign.invites.reduce((sum, invite) => sum + (invite.maxUses ?? 0), 0);
+    const maxUses = campaign.maxUses ?? (inviteMaxUses > 0 ? inviteMaxUses : null);
+
+    return {
+      id: campaign.id,
+      name: campaign.name,
+      source: campaign.source,
+      createdAt: campaign.createdAt.toISOString(),
+      expiresAt: maybeIso(campaign.expiresAt),
+      maxUses,
+      redeemedCount,
+      activeCount,
+      createdByAdminId: campaign.invites[0]?.createdByAdminId ?? null,
+    };
+  });
+}
+
+function buildAbortTrigger(
+  key: string,
+  title: string,
+  value: number,
+  watchThreshold: number,
+  alertThreshold: number,
+  watchSummary: string,
+  alertSummary: string,
+): WatchAbortTrigger {
+  const status: AlertStatus =
+    value >= alertThreshold ? "alert" : value >= watchThreshold ? "watch" : "healthy";
+
+  return {
+    key,
+    title,
+    status,
+    value,
+    threshold: status === "alert" ? alertThreshold : watchThreshold,
+    summary:
+      status === "alert" ? alertSummary : status === "watch" ? watchSummary : `${title} is inside the healthy band.`,
+  };
+}
+
 async function getWorkerHealth(now = new Date()) {
   const maxAttempts = parseThreshold("MAX_ATTEMPTS", 5);
   const warningBacklog = parseThreshold("EVENTS_PUBLISHER_BACKLOG_WARNING_COUNT", 10);
@@ -559,6 +662,8 @@ async function getWorkerHealth(now = new Date()) {
     unpublishedCount,
     failedCount,
     oldestUnpublishedAgeMinutes,
+    lastHeartbeatAt: maybeIso(latestAttempt?.lastAttemptAt ?? null),
+    lastProcessedJobAt: maybeIso(latestPublished?.publishedAt ?? null),
     latestPublishedAt: maybeIso(latestPublished?.publishedAt ?? null),
     latestAttemptAt: maybeIso(latestAttempt?.lastAttemptAt ?? null),
     thresholds: {
@@ -815,7 +920,20 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
   ]);
   const verificationFailures7d = recentRejectedSelfies + recentFaceCheckFailures + recentIdAgeFailures;
 
-  const [window24h, window7d, trust, retention, concierge, matchTrend, workerHealth, latestSignoff, recentLaunchChanges, latestPilotKpi] =
+  const [
+    window24h,
+    window7d,
+    trust,
+    retention,
+    concierge,
+    matchTrend,
+    workerHealth,
+    latestSignoff,
+    recentLaunchChanges,
+    latestPilotKpi,
+    activationGate,
+    recentInviteBatches,
+  ] =
     await Promise.all([
       getPilotWindowKpis(region.regionKey, last24h),
       getPilotWindowKpis(region.regionKey, last7d),
@@ -831,11 +949,14 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
         orderBy: { createdAt: "desc" },
         select: { createdAt: true },
       }),
+      getFirstCohortActivationGate(),
+      getRecentInviteBatches(),
     ]);
 
   const latestMatch = matchTrend[0] ?? null;
   const matchOps = buildMatchOpsAlerts(latestMatch);
   const launch = summarizePilotLaunchState(region, { activeMembers, newMembersToday });
+  const activationStartedAt = deriveActivationStartedAt(launch.effectiveMode, recentLaunchChanges);
   const trustModeCounts = {
     manualReviewOnly: trust.filter((item) => item.mode === "manual_review_only").length,
     degraded: trust.filter((item) => item.health === "degraded").length,
@@ -937,6 +1058,44 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
       parseThreshold("PURGE_BACKLOG_ALERT_COUNT", 50),
     ),
   ];
+  const watchAbortTriggers: WatchAbortTrigger[] = [
+    buildAbortTrigger(
+      "worker_backlog",
+      "Worker backlog",
+      workerHealth.unpublishedCount,
+      parseThreshold("EVENTS_PUBLISHER_BACKLOG_WARNING_COUNT", 10),
+      parseThreshold("EVENTS_PUBLISHER_BACKLOG_ALERT_COUNT", 25),
+      "Worker backlog needs operator attention before expansion.",
+      "Worker backlog crossed the abort threshold.",
+    ),
+    buildAbortTrigger(
+      "report_spike",
+      "Reports escalated in 24h",
+      window24h.reportsEscalated,
+      parseThreshold("PILOT_ABORT_REPORT_SPIKE_WARNING", 3),
+      parseThreshold("PILOT_ABORT_REPORT_SPIKE_ALERT", 5),
+      "Report volume is rising and should be reviewed before expanding the pilot.",
+      "Report volume crossed the pilot abort threshold.",
+    ),
+    buildAbortTrigger(
+      "moderation_sla_breach",
+      "Moderation SLA breaches",
+      slaBreaches,
+      parseThreshold("PILOT_ABORT_MODERATION_SLA_WARNING", 1),
+      parseThreshold("PILOT_ABORT_MODERATION_SLA_ALERT", 3),
+      "Moderation SLA breaches need watch coverage.",
+      "Moderation SLA breaches crossed the pilot abort threshold.",
+    ),
+    buildAbortTrigger(
+      "privacy_pipeline_backlog",
+      "Privacy pipeline backlog",
+      retention.dueCounts.pendingDeletionRequests + retention.dueCounts.blockedDeletionRequests,
+      parseThreshold("PILOT_ABORT_PRIVACY_BACKLOG_WARNING", 2),
+      parseThreshold("PILOT_ABORT_PRIVACY_BACKLOG_ALERT", 5),
+      "Privacy backlog is rising and should be reviewed before expansion.",
+      "Privacy backlog crossed the pilot abort threshold.",
+    ),
+  ];
 
   const readinessReasons: string[] = [];
   let readinessStatus: ReadinessStatus = "green";
@@ -977,6 +1136,24 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
     readinessStatus = "red";
     readinessReasons.push("Latest signoff explicitly recommends no-go.");
   }
+  if (!activationGate.allowed) {
+    readinessStatus = "red";
+    readinessReasons.push(...activationGate.blockers);
+  }
+
+  const watchFreezeRecommended = watchAbortTriggers.some((trigger) => trigger.status === "alert");
+  const currentWatchWindow = !activationStartedAt
+    ? "pre_activation"
+    : (() => {
+        const elapsedHours = ageHours(readDate(activationStartedAt), now) ?? 0;
+        if (elapsedHours < 24) {
+          return "day_0";
+        }
+        if (elapsedHours < 72) {
+          return "hour_24_to_72";
+        }
+        return "post_72h";
+      })();
 
   return {
     generatedAt: now.toISOString(),
@@ -1003,6 +1180,7 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
       effectiveLabel: launch.label,
       admissionsOpen: launch.admissionsOpen,
       invitesOpen: launch.invitesOpen,
+      activationStartedAt,
       reasons: launch.reasons,
       recentChanges: recentLaunchChanges,
       suggestedPresets: [
@@ -1030,6 +1208,12 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
       last7d: window7d.invitesSent,
       redeemedLast24h: window24h.invitesRedeemed,
       redeemedLast7d: window7d.invitesRedeemed,
+    },
+    cohort: {
+      currentTargetSize: region.activeMemberCap ?? launch.thresholds.smallCohortCap,
+      maxBatchInvites: parseThreshold("PILOT_INVITE_BATCH_MAX", 25),
+      activationGate,
+      recentBatches: recentInviteBatches,
     },
     members: {
       usersInScope,
@@ -1111,6 +1295,17 @@ export async function getPilotHealthSnapshot(region: RegionLaunchConfig) {
         status: smokeStatus,
         latest: latestSignoff,
       },
+    },
+    watchMode: {
+      activationStartedAt,
+      currentWindow: currentWatchWindow,
+      freezeRecommended: watchFreezeRecommended,
+      ownerFields: {
+        launchOwner: readString(process.env.PILOT_WATCH_OWNER),
+        moderationOwner: readString(process.env.PILOT_WATCH_MODERATION_OWNER),
+        privacyOwner: readString(process.env.PILOT_WATCH_PRIVACY_OWNER),
+      },
+      abortThresholds: watchAbortTriggers,
     },
     alerts,
   };

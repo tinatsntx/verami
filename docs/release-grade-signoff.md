@@ -1,102 +1,147 @@
-# Release-Grade Sign-Off
+# Release-Grade Signoff
 
-Use this flow when deciding whether the current branch is safe to run as a small, reversible Verami pilot.
+Phase 2.6 makes live signoff attestation-first. A release is not `go` because CI is green. It is `go` only when named humans attest the live checks, protected worker and cron health are captured, required drills are recorded, and the result is persisted to both admin audit and a readable repo artifact.
 
-## 1. Local gate
+## Official commands
 
-From repo root:
-
-```bash
-npm run release:signoff
-```
-
-That command remains the deterministic local/CI gate:
-
-- `npm run lint`
-- `npm run typecheck`
-- `npm run test`
-- `npm run build`
-- `npm run test:e2e`
-- `npm run test:e2e:live`
-- `npm run release:smoke:live`
-- `npm run release:smoke:live-ui`
-
-Do not start a pilot signoff until this command passes on the candidate commit.
-
-## 2. Staging signoff artifact
-
-The operator-facing signoff flow is:
+Run these from the repo root:
 
 ```bash
-$env:VERAMI_API_URL="https://api.verami.app"
-$env:VERAMI_WEB_URL="https://intake.verami.app"
-$env:RELEASE_SIGNOFF_ADMIN_TOKEN="<admin bearer token>"
-$env:RELEASE_SIGNOFF_REVIEWER="operator name"
-$env:RELEASE_SIGNOFF_ENV_LABEL="staging"
-$env:RELEASE_SIGNOFF_MIGRATION_VERSION="202604151200_phase2"
-npm run release:signoff:staging
+npm run release:preflight:live
+npm run release:signoff:live
 ```
 
-That command:
+`npm run release:signoff:live` always runs preflight first. If any required input is missing, it exits before lint, test, smoke, or live suites.
 
-1. Runs the release gate commands individually.
-2. Pulls `/api/admin/pilot/health` to capture launch readiness, worker health, and cron health.
-3. Writes a human-readable Markdown signoff record to `artifacts/release-signoff/` unless `RELEASE_SIGNOFF_OUTPUT` overrides the path.
-4. Posts the same signoff payload to `/api/admin/release/signoff` when `RELEASE_SIGNOFF_ADMIN_TOKEN` is present.
-5. Fails closed to `no_go` if required proof is missing, live commands fail, or manual checks are not marked `passed`.
+## Required environment
 
-## 3. Manual check inputs
+The live signoff lane requires all of the following:
 
-Before running `release:signoff:staging`, set these environment variables to record the live trust/privacy checks:
+- `VERAMI_API_URL`
+- `VERAMI_WEB_URL`
+- `RELEASE_SIGNOFF_ADMIN_TOKEN`
+- `RELEASE_SIGNOFF_ENV_LABEL`
+- `RELEASE_SIGNOFF_ENV_TAG`
+- `RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE`
+- `RELEASE_SIGNOFF_ATTESTATION_FILE`
+- `RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE`
+- `RELEASE_SIGNOFF_CONFIRM_LIVE=live_signoff_acknowledged`
+- `RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE=non_production_database_confirmed`
+- `DATABASE_URL`
 
-- `RELEASE_CHECK_REPORT_TO_MODERATION=passed|failed|skipped|not_run`
-- `RELEASE_CHECK_MODERATION_VISIBLE=passed|failed|skipped|not_run`
-- `RELEASE_CHECK_PRIVACY_EXPORT=passed|failed|skipped|not_run`
-- `RELEASE_CHECK_DELETION_PATH=passed|failed|skipped|not_run`
-- `RELEASE_CHECK_LAUNCH_MODE_CHANGE=passed|failed|skipped|not_run`
-- `RELEASE_CHECK_TRUST_MODE_TRUTHFULNESS=passed|failed|skipped|not_run`
+Preflight checks:
 
-If any check is omitted, the script records `not_run` and returns `no_go`.
+- `/health/meta` on the API
+- `/health` on the web app
+- `/api/admin/pilot/health` with the supplied admin token
+- the attestation JSON structure
+- the drill evidence JSON structure
 
-## 4. Required admin review
+If `DATABASE_URL` does not look obviously non-production, preflight emits a warning and still requires the explicit non-production confirmation string.
 
-Confirm these surfaces before approving a pilot:
+## Required artifacts
 
-- `/admin` -> `Pilot`
-- `/admin` -> `Trust`
-- `/admin` -> `Moderation`
-- `/admin/ops`
+The operator must supply two JSON files before live signoff:
 
-Verify:
+- attestation file
+  Path example: [docs/production/release-signoff-attestation.example.json](/Users/mstin/code/duet-concierge/docs/production/release-signoff-attestation.example.json)
+- drill evidence file
+  Path example: [docs/production/drill-evidence.example.json](/Users/mstin/code/duet-concierge/docs/production/drill-evidence.example.json)
 
-- the effective launch mode is the intended pilot state
-- worker and cron status are visible and not red
-- live signoff is recorded against the candidate commit
-- trust-sensitive features show truthful modes
-- export/deletion backlog is measurable
-- report intake is converting into moderation cases
+The attestation file must include named humans, start and end timestamps, expected launch mode, URL confirmation, launch mode confirmation, and pass or fail status for every manual check.
 
-## 5. Failure classification
+The drill file must include one record for each required drill:
 
-Treat the signoff as blocked by the first failing lane:
+- verification vendor outage
+- report spike
+- waitlist-only mode
+- worker / cron stopped
+- mistaken invite flood
+- purge backlog
 
-- migration/config: missing or wrong migration version, startup config, or admin token
-- HTTP/live smoke: `test:e2e:live`, `release:smoke:live`, or `release:smoke:live-ui`
-- worker path: unpublished event backlog, failed events, or stale publisher health
-- cron path: stale purge/deletion/KPI refresh state
-- trust truthfulness: trust mode or member/admin copy does not match reality
-- privacy/reporting: export, deletion, or report-to-case checks not proven
+## Required manual checks
 
-## 6. Evidence to retain
+Every live signoff must attest these checks individually:
 
-Every release signoff should leave:
+- member login + launch gate
+- invite and waitlist path
+- verification status surface
+- privacy export surface
+- privacy deletion surface
+- report submission to moderation case creation
+- admin ops visibility
+- worker and cron health visibility
+- launch mode visibility and audit trail
 
-- the generated Markdown artifact
-- the latest `/api/admin/release/signoff` record
-- the operator name and timestamp
-- the candidate commit SHA
-- environment URLs
-- migration version
-- live command outcomes
-- manual trust/privacy/reporting check outcomes
-- the final `pilot_go`, `pilot_go_with_restrictions`, or `no_go` decision
+The signoff script marks the release `no_go` if any of these are not `passed`.
+
+## Required command lane
+
+The official signoff lane runs:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npm run test:e2e
+npm run release:live:required
+npm run release:smoke:live
+npm run release:smoke:live-ui
+```
+
+`npm run release:live:required` is the hard gate for mandatory Playwright live coverage. Required live specs are not allowed to silently skip in the official signoff lane.
+
+## Persistence and outputs
+
+When signoff runs successfully enough to reach persistence, it writes to:
+
+- admin audit
+  `release.signoff.record`
+- admin audit
+  `release.drill.record`
+- repo artifact
+  `docs/release-signoff/YYYY-MM-DD-phase-2-6.md`
+
+The repo artifact includes:
+
+- preflight summary
+- attestation summary
+- command results
+- manual check results
+- protected worker and cron health
+- drill evidence summary
+- final recommendation
+
+## Recommendation rules
+
+The script recommends:
+
+- `pilot_go` only when blockers are empty and warnings are empty
+- `pilot_go_with_restrictions` when blockers are empty and warnings remain
+- `no_go` when any blocker exists
+
+Common blockers:
+
+- missing or failed required command
+- missing manual attestation
+- incorrect URL or launch mode confirmation
+- protected worker or cron status is red
+- protected readiness snapshot is red
+- missing required drill evidence
+- failed drill
+- admin audit persistence failure
+
+## Cohort activation rule
+
+First cohort activation is blocked unless the latest persisted signoff is a real `pilot_go` and the required drills are completed. Admin cohort controls and invite campaign creation both enforce this gate.
+
+## Operator flow
+
+1. Prepare the attestation and drill evidence JSON files.
+2. Export the required environment values.
+3. Run `npm run release:preflight:live`.
+4. Fix any preflight failure before continuing.
+5. Run `npm run release:signoff:live`.
+6. Open `/admin/ops` and confirm the latest signoff, drill summary, cohort gate, and watch mode status.
+7. Only after a real `pilot_go`, activate the first small invite cohort.

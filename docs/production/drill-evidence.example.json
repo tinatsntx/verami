@@ -1,0 +1,98 @@
+[
+  {
+    "drillKey": "verification_vendor_outage",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/verification-vendor-outage"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:00:00.000Z"
+  },
+  {
+    "drillKey": "report_spike",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/report-spike"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:10:00.000Z"
+  },
+  {
+    "drillKey": "waitlist_only_mode",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/waitlist-only-mode"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:20:00.000Z"
+  },
+  {
+    "drillKey": "worker_cron_stopped",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/worker-cron-stopped"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:30:00.000Z"
+  },
+  {
+    "drillKey": "mistaken_invite_flood",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/mistaken-invite-flood"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:40:00.000Z"
+  },
+  {
+    "drillKey": "purge_backlog",
+    "status": "pending",
+    "environmentLabel": "REPLACE_ME_ENV",
+    "operatorName": "REPLACE_ME_OPERATOR",
+    "reviewerName": "REPLACE_ME_REVIEWER",
+    "triggerMethod": "Replace with actual trigger method.",
+    "observedState": "Replace with actual observed state.",
+    "actionTaken": "Replace with actual operator action.",
+    "recoveryConfirmed": "Replace with actual recovery confirmation.",
+    "evidenceLinks": [
+      "https://example.invalid/purge-backlog"
+    ],
+    "followUpNotes": "Replace with any follow-up notes.",
+    "recordedAt": "2026-04-16T15:50:00.000Z"
+  }
+]

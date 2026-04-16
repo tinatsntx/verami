@@ -31,6 +31,7 @@ import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
+import { getFirstCohortActivationGate } from "../services/releaseSignoff";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
@@ -141,6 +142,10 @@ const toBool = (value: string | undefined, fallback = false): boolean => {
     return false;
   }
   return fallback;
+};
+
+const getMaxPilotInviteBatch = (): number => {
+  return toInt(process.env.PILOT_INVITE_BATCH_MAX, 25);
 };
 
 const normalizeEmail = (value?: string | null) => {
@@ -1663,6 +1668,30 @@ router.post(
   asyncHandler(async (req, res) => {
     const payload = inviteCampaignSchema.parse(req.body ?? {});
     const actor = (req as any).adminUser as string;
+    const maxPilotInviteBatch = getMaxPilotInviteBatch();
+
+    if (payload.maxUses == null) {
+      return res.status(400).json({
+        error: "pilot_batch_max_uses_required",
+        message: "Campaign max uses must be set explicitly for invite-only cohort batches.",
+      });
+    }
+    if (payload.maxUses > maxPilotInviteBatch) {
+      return res.status(400).json({
+        error: "pilot_batch_limit_exceeded",
+        message: `Campaign max uses exceeds the pilot batch limit (${maxPilotInviteBatch}).`,
+      });
+    }
+
+    const gate = await getFirstCohortActivationGate();
+    if (!gate.allowed) {
+      return res.status(409).json({
+        error: "pilot_activation_blocked",
+        blockers: gate.blockers,
+        latestSignoff: gate.latestSignoff,
+        drills: gate.drillSummary,
+      });
+    }
 
     const campaign = await prisma.inviteCampaign.create({
       data: {

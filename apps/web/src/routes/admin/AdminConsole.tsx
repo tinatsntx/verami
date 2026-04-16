@@ -292,7 +292,7 @@ export const AdminConsole: React.FC = () => {
   const [pilotInviteBusy, setPilotInviteBusy] = useState(false);
   const [pilotCampaignName, setPilotCampaignName] = useState('DFW Pilot');
   const [pilotCampaignSource, setPilotCampaignSource] = useState<'qr' | 'partner' | 'manual'>('qr');
-  const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState('250');
+  const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState('25');
   const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState('1');
   const [pilotCampaignExpires, setPilotCampaignExpires] = useState('');
 

@@ -327,6 +327,8 @@ describe("OpsPage", () => {
                       unpublishedCount: 0,
                       failedCount: 0,
                       oldestUnpublishedAgeMinutes: null,
+                      lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                      lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
                       latestPublishedAt: "2026-03-16T11:59:00.000Z",
                       latestAttemptAt: "2026-03-16T11:59:00.000Z",
                     },
@@ -362,32 +364,184 @@ describe("OpsPage", () => {
                     smoke: {
                       status: "yellow",
                       latest: {
+                        schemaVersion: "phase_2_6",
                         reviewer: "codex",
                         environmentLabel: "staging",
                         commitSha: "4191981",
                         apiUrl: "https://api.verami.app",
                         webUrl: "https://intake.verami.app",
                         migrationVersion: "202604151200_phase2",
-                        workerHealth: { status: "green", notes: null },
-                        cronHealth: { status: "yellow", notes: "purge backlog clearing" },
+                        attestation: {
+                          operatorName: "ops-admin",
+                          approverName: "launch-reviewer",
+                          startedAt: "2026-03-16T11:00:00.000Z",
+                          endedAt: "2026-03-16T12:00:00.000Z",
+                          correctUrlsConfirmed: true,
+                          correctLaunchModeConfirmed: true,
+                          expectedLaunchMode: "invite_only_small_cohort",
+                          observedLaunchMode: "invite_only_small_cohort",
+                          notes: "Manual checks completed against staging.",
+                          evidenceLinks: ["https://example.com/signoff"],
+                        },
+                        workerHealth: {
+                          status: "green",
+                          notes: null,
+                          lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                          lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                          backlogCount: 0,
+                          failedCount: 0,
+                        },
+                        cronHealth: { status: "yellow", notes: "purge backlog clearing", staleTaskCount: 1, taskCount: 2 },
+                        protectedHealth: {
+                          readinessStatus: "yellow",
+                          readinessRecommendation: "pilot_go_with_restrictions",
+                          readinessReasons: ["Purge backlog is still clearing."],
+                          worker: {
+                            status: "green",
+                            notes: null,
+                            summary: "Worker health is inside the healthy band.",
+                            lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
+                            lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                            backlogCount: 0,
+                            failedCount: 0,
+                            oldestBacklogAgeMinutes: null,
+                          },
+                          cron: {
+                            status: "yellow",
+                            notes: "purge backlog clearing",
+                            summary: "Cron health needs attention.",
+                            tasks: [
+                              {
+                                key: "pilot_kpi_refresh",
+                                label: "Pilot KPI refresh",
+                                status: "green",
+                                lastSuccessAt: "2026-03-16T10:00:00.000Z",
+                                lastAttemptAt: "2026-03-16T10:00:00.000Z",
+                                backlogCount: 0,
+                                errorCount: 0,
+                                staleMinutes: 120,
+                                summary: "Pilot KPI refresh is fresh.",
+                              },
+                            ],
+                          },
+                        },
                         commands: [
-                          { name: "npm run test:e2e:live", status: "passed", output: "pass" },
-                          { name: "npm run release:smoke:live", status: "passed", output: "pass" },
-                          { name: "npm run release:smoke:live-ui", status: "passed", output: "pass" },
+                          { name: "npm run release:live:required", status: "passed", output: "pass", required: true },
+                          { name: "npm run release:smoke:live", status: "passed", output: "pass", required: true },
+                          { name: "npm run release:smoke:live-ui", status: "passed", output: "pass", required: true },
                         ],
                         manualChecks: {
-                          reportToModeration: "passed",
-                          moderationVisible: "passed",
-                          privacyExport: "passed",
-                          deletionPath: "pending",
-                          launchModeChange: "passed",
-                          trustModeTruthfulness: "passed",
+                          memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
+                          inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
+                          verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
+                          privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
+                          privacyDeletion: { status: "passed", notes: "queued successfully", evidenceLinks: [] },
+                          reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
+                          adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                          workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
+                          launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                        },
+                        requiredDrills: {
+                          totalRequired: 6,
+                          completed: 6,
+                          failed: 0,
+                          missing: [],
+                          items: [
+                            {
+                              drillKey: "report_spike",
+                              status: "completed",
+                              environmentLabel: "staging",
+                              operatorName: "ops-admin",
+                              reviewerName: "launch-reviewer",
+                              triggerMethod: "seeded spike",
+                              observedState: "Queue depth increased",
+                              actionTaken: "opened moderation queue and raised staffing",
+                              recoveryConfirmed: "queue returned to healthy",
+                              evidenceLinks: ["https://example.com/drill/report-spike"],
+                              followUpNotes: null,
+                              recordedAt: "2026-03-16T11:40:00.000Z",
+                            },
+                          ],
+                        },
+                        preflight: {
+                          executedAt: "2026-03-16T10:55:00.000Z",
+                          environmentTag: "staging-live",
+                          expectedLaunchMode: "invite_only_small_cohort",
+                          safeLiveTestingConfirmed: true,
+                          safeDatabaseConfirmed: true,
+                          requiredEnvironment: ["VERAMI_API_URL", "RELEASE_SIGNOFF_ADMIN_TOKEN"],
+                          warnings: [],
                         },
                         recommendation: "pilot_go_with_restrictions",
                         summary: "Maintain invite-only cohort while purge backlog clears.",
                         recordedAt: "2026-03-16T12:00:00.000Z",
                       },
                     },
+                  },
+                  cohort: {
+                    currentTargetSize: 25,
+                    maxBatchInvites: 25,
+                    activationGate: {
+                      allowed: true,
+                      blockers: [],
+                      staleAfterHours: 24,
+                      latestSignoff: null,
+                      drillSummary: {
+                        totalRequired: 6,
+                        completed: 6,
+                        failed: 0,
+                        missing: [],
+                        items: [
+                          {
+                            drillKey: "report_spike",
+                            status: "completed",
+                            environmentLabel: "staging",
+                            operatorName: "ops-admin",
+                            reviewerName: "launch-reviewer",
+                            triggerMethod: "seeded spike",
+                            observedState: "Queue depth increased",
+                            actionTaken: "opened moderation queue and raised staffing",
+                            recoveryConfirmed: "queue returned to healthy",
+                            evidenceLinks: ["https://example.com/drill/report-spike"],
+                            followUpNotes: null,
+                            recordedAt: "2026-03-16T11:40:00.000Z",
+                          },
+                        ],
+                      },
+                    },
+                    recentBatches: [
+                      {
+                        id: "campaign-1",
+                        name: "DFW Cohort Batch 1",
+                        source: "manual",
+                        createdAt: "2026-03-16T11:35:00.000Z",
+                        expiresAt: null,
+                        maxUses: 25,
+                        redeemedCount: 9,
+                        activeCount: 1,
+                        createdByAdminId: "ops-admin",
+                      },
+                    ],
+                  },
+                  watchMode: {
+                    activationStartedAt: "2026-03-16T11:30:00.000Z",
+                    currentWindow: "day_0",
+                    freezeRecommended: false,
+                    ownerFields: {
+                      launchOwner: "ops-admin",
+                      moderationOwner: "trust-lead",
+                      privacyOwner: "privacy-lead",
+                    },
+                    abortThresholds: [
+                      {
+                        key: "worker_backlog",
+                        title: "Worker backlog",
+                        status: "healthy",
+                        value: 0,
+                        threshold: 10,
+                        summary: "Worker backlog is inside the healthy band.",
+                      },
+                    ],
                   },
                   alerts: [
                     {
@@ -426,6 +580,8 @@ describe("OpsPage", () => {
     expect(await screen.findByText("Match operating system")).toBeInTheDocument();
     expect(screen.getByText("Launch readiness")).toBeInTheDocument();
     expect(screen.getByText("Release signoff and background jobs")).toBeInTheDocument();
+    expect(screen.getByText("Cohort activation and drills")).toBeInTheDocument();
+    expect(screen.getByText("72-hour watch mode")).toBeInTheDocument();
     expect(screen.getByText("Launch control audit")).toBeInTheDocument();
     expect(screen.getByText("Pilot KPIs")).toBeInTheDocument();
     expect(screen.getByText("Trust registry")).toBeInTheDocument();
@@ -433,7 +589,7 @@ describe("OpsPage", () => {
     expect(screen.getByText("Dallas-Fort Worth")).toBeInTheDocument();
     expect(screen.getByText("pilot go with restrictions · Invite only · small cohort")).toBeInTheDocument();
     expect(screen.getByText("Phone verification")).toBeInTheDocument();
-    expect(screen.getByText("Worker backlog")).toBeInTheDocument();
+    expect(screen.getAllByText("Worker backlog").length).toBeGreaterThan(0);
     expect(screen.getByText("Ranking rollout")).toBeInTheDocument();
     expect(screen.getByText("Canonical backend")).toBeInTheDocument();
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
@@ -441,7 +597,9 @@ describe("OpsPage", () => {
     expect(screen.getByText("Date stake authorizations")).toBeInTheDocument();
     expect(screen.getByText("No-show rate")).toBeInTheDocument();
     expect(screen.getByText("Invites sent")).toBeInTheDocument();
-    expect(screen.getByText("ops-admin")).toBeInTheDocument();
+    expect(screen.getAllByText("ops-admin").length).toBeGreaterThan(0);
+    expect(screen.getByText("DFW Cohort Batch 1")).toBeInTheDocument();
+    expect(screen.getByText("Report spike")).toBeInTheDocument();
     expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();

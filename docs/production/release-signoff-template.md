@@ -1,50 +1,91 @@
 # Release Sign-Off Template
 
+Use this as the human-readable companion to the structured JSON inputs and the generated signoff artifact.
+
 ## Environment
 
 - Reviewer:
-- Timestamp:
+- Operator:
+- Approver:
 - Environment label:
+- Environment tag:
 - Commit SHA:
 - API URL:
 - Web URL:
 - Migration version:
+- Expected launch mode:
+- Observed launch mode:
 
-## Live Commands
+## Preflight
 
-- `npm run test:e2e:live`:
+- `npm run release:preflight:live`:
+- Safe live testing confirmed:
+- Safe non-production database confirmed:
+- Attestation file:
+- Drill evidence file:
+- Preflight warnings:
+
+## Required command lane
+
+- `npm run lint`:
+- `npm run typecheck`:
+- `npm run test`:
+- `npm run build`:
+- `npm run test:e2e`:
+- `npm run release:live:required`:
 - `npm run release:smoke:live`:
 - `npm run release:smoke:live-ui`:
 
-## Worker and Cron
+## Manual checks
 
-- Worker health:
-- Cron health:
-- Worker notes:
-- Cron notes:
+- Member login + launch gate:
+- Invite and waitlist path:
+- Verification status surface:
+- Privacy export surface:
+- Privacy deletion surface:
+- Report submission to moderation case creation:
+- Admin ops visibility:
+- Worker and cron health visibility:
+- Launch mode visibility and audit trail:
 
-## Manual Checks
+## Protected worker and cron health
 
-- Member report -> moderation case:
-- Moderation case visible in admin:
-- Privacy export completes:
-- Deletion path reaches executable state and processes:
-- Launch mode change updates user-facing behavior:
-- Trust mode copy matches configured reality:
+- Readiness snapshot:
+- Readiness reasons:
+- Worker status:
+- Worker last heartbeat:
+- Worker last processed job:
+- Worker backlog count:
+- Worker failed count:
+- Cron status:
+- Cron stale task count:
+- Cron task details:
 
-## Pilot Readiness
+## Drill evidence
 
-- Effective launch mode:
-- Cohort size / cap:
-- Waitlist entries (24h / 7d):
-- Reports escalated (24h / 7d):
-- Export requests (24h / 7d):
-- Deletion requests (24h / 7d):
-- Worker backlog:
-- Cron stale tasks:
+- Verification vendor outage:
+- Report spike:
+- Waitlist-only mode:
+- Worker / cron stopped:
+- Mistaken invite flood:
+- Purge backlog:
+
+## Cohort activation and watch mode
+
+- Activation gate allowed:
+- Activation blockers:
+- Current cohort target size:
+- Max invite batch:
+- Activation started at:
+- Watch window:
+- Freeze recommended:
+- Launch owner:
+- Moderation owner:
+- Privacy owner:
 
 ## Decision
 
 - Recommendation: `pilot_go` | `pilot_go_with_restrictions` | `no_go`
-- Restrictions, if any:
-- Blocking issues, if any:
+- Restrictions:
+- Blocking issues:
+- Follow-up actions:

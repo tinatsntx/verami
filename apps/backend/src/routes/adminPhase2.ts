@@ -24,8 +24,12 @@ import {
   getPilotNewMemberCountToday,
 } from "../services/pilotHealth";
 import {
+  getFirstCohortActivationGate,
   getLatestReleaseSignoffRecord,
+  getLatestPilotDrillSummary,
+  recordPilotDrillEvidence,
   recordReleaseSignoff,
+  type PilotDrillRecord,
   type ReleaseSignoffRecord,
 } from "../services/releaseSignoff";
 import { getRetentionHealthSnapshot } from "../services/retentionOps";
@@ -103,26 +107,121 @@ const pilotControlsSchema = z
   })
   .strict();
 const releaseCheckStatusSchema = z.enum(["passed", "failed", "skipped", "not_run"]);
+const healthStatusSchema = z.enum(["green", "yellow", "red"]);
+const pilotDrillStatusSchema = z.enum(["completed", "failed", "pending"]);
+const releaseManualCheckSchema = z
+  .object({
+    status: releaseCheckStatusSchema,
+    notes: z.string().trim().max(2000).nullable().optional(),
+    evidenceLinks: z.array(z.string().trim().min(1).max(1000)).max(20).optional(),
+  })
+  .strict();
+const releaseProtectedCronTaskSchema = z
+  .object({
+    key: z.string().trim().min(1).max(120),
+    label: z.string().trim().min(1).max(200),
+    status: healthStatusSchema,
+    lastSuccessAt: z.string().datetime().nullable().optional(),
+    lastAttemptAt: z.string().datetime().nullable().optional(),
+    backlogCount: z.number().int().min(0),
+    errorCount: z.number().int().min(0),
+    staleMinutes: z.number().min(0).nullable().optional(),
+    summary: z.string().trim().max(1000).nullable().optional(),
+  })
+  .strict();
+const releaseProtectedHealthSchema = z
+  .object({
+    readinessStatus: healthStatusSchema,
+    readinessRecommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
+    readinessReasons: z.array(z.string().trim().min(1).max(500)).max(20),
+    worker: z
+      .object({
+        status: healthStatusSchema,
+        notes: z.string().trim().max(1000).nullable().optional(),
+        summary: z.string().trim().max(1000).nullable().optional(),
+        lastHeartbeatAt: z.string().datetime().nullable().optional(),
+        lastProcessedJobAt: z.string().datetime().nullable().optional(),
+        backlogCount: z.number().int().min(0),
+        failedCount: z.number().int().min(0),
+        oldestBacklogAgeMinutes: z.number().min(0).nullable().optional(),
+      })
+      .strict(),
+    cron: z
+      .object({
+        status: healthStatusSchema,
+        notes: z.string().trim().max(1000).nullable().optional(),
+        summary: z.string().trim().max(1000).nullable().optional(),
+        tasks: z.array(releaseProtectedCronTaskSchema).max(20),
+      })
+      .strict(),
+  })
+  .strict();
+const releaseAttestationSchema = z
+  .object({
+    operatorName: z.string().trim().min(1).max(120),
+    approverName: z.string().trim().min(1).max(120),
+    startedAt: z.string().datetime(),
+    endedAt: z.string().datetime(),
+    correctUrlsConfirmed: z.boolean(),
+    correctLaunchModeConfirmed: z.boolean(),
+    expectedLaunchMode: z.string().trim().min(1).max(120),
+    observedLaunchMode: z.string().trim().max(120).nullable().optional(),
+    notes: z.string().trim().max(4000).nullable().optional(),
+    evidenceLinks: z.array(z.string().trim().min(1).max(1000)).max(20).optional(),
+  })
+  .strict();
+const requiredDrillRecordSchema = z
+  .object({
+    drillKey: z.enum([
+      "verification_vendor_outage",
+      "report_spike",
+      "waitlist_only_mode",
+      "worker_cron_stopped",
+      "mistaken_invite_flood",
+      "purge_backlog",
+    ]),
+    status: pilotDrillStatusSchema,
+    environmentLabel: z.string().trim().min(1).max(120),
+    operatorName: z.string().trim().min(1).max(120),
+    reviewerName: z.string().trim().min(1).max(120),
+    triggerMethod: z.string().trim().min(1).max(1000),
+    observedState: z.string().trim().min(1).max(2000),
+    actionTaken: z.string().trim().min(1).max(2000),
+    recoveryConfirmed: z.string().trim().min(1).max(2000),
+    evidenceLinks: z.array(z.string().trim().min(1).max(1000)).max(20),
+    followUpNotes: z.string().trim().max(2000).nullable().optional(),
+    recordedAt: z.string().datetime(),
+  })
+  .strict();
 const releaseSignoffSchema = z
   .object({
+    schemaVersion: z.literal("phase_2_6"),
     reviewer: z.string().trim().min(1).max(120),
     environmentLabel: z.string().trim().min(1).max(120),
     commitSha: z.string().trim().min(7).max(120),
     apiUrl: z.string().trim().url(),
     webUrl: z.string().trim().url(),
     migrationVersion: z.string().trim().min(1).max(120),
+    attestation: releaseAttestationSchema,
     workerHealth: z
       .object({
-        status: z.enum(["green", "yellow", "red"]),
-        notes: z.string().trim().max(500).nullable().optional(),
+        status: healthStatusSchema,
+        notes: z.string().trim().max(1000).nullable().optional(),
+        lastHeartbeatAt: z.string().datetime().nullable().optional(),
+        lastProcessedJobAt: z.string().datetime().nullable().optional(),
+        backlogCount: z.number().int().min(0),
+        failedCount: z.number().int().min(0),
       })
       .strict(),
     cronHealth: z
       .object({
-        status: z.enum(["green", "yellow", "red"]),
-        notes: z.string().trim().max(500).nullable().optional(),
+        status: healthStatusSchema,
+        notes: z.string().trim().max(1000).nullable().optional(),
+        staleTaskCount: z.number().int().min(0),
+        taskCount: z.number().int().min(0),
       })
       .strict(),
+    protectedHealth: releaseProtectedHealthSchema,
     commands: z
       .array(
         z
@@ -130,6 +229,7 @@ const releaseSignoffSchema = z
             name: z.string().trim().min(1).max(120),
             status: releaseCheckStatusSchema,
             output: z.string().max(10_000).nullable().optional(),
+            required: z.boolean().optional(),
           })
           .strict(),
       )
@@ -137,12 +237,35 @@ const releaseSignoffSchema = z
       .max(20),
     manualChecks: z
       .object({
-        reportToModeration: releaseCheckStatusSchema,
-        moderationVisible: releaseCheckStatusSchema,
-        privacyExport: releaseCheckStatusSchema,
-        deletionPath: releaseCheckStatusSchema,
-        launchModeChange: releaseCheckStatusSchema,
-        trustModeTruthfulness: releaseCheckStatusSchema,
+        memberLoginLaunchGate: releaseManualCheckSchema,
+        inviteWaitlistPath: releaseManualCheckSchema,
+        verificationStatusSurface: releaseManualCheckSchema,
+        privacyExport: releaseManualCheckSchema,
+        privacyDeletion: releaseManualCheckSchema,
+        reportToModerationCase: releaseManualCheckSchema,
+        adminOpsVisibility: releaseManualCheckSchema,
+        workerCronHealthVisibility: releaseManualCheckSchema,
+        launchModeAuditTrail: releaseManualCheckSchema,
+      })
+      .strict(),
+    requiredDrills: z
+      .object({
+        totalRequired: z.number().int().min(0),
+        completed: z.number().int().min(0),
+        failed: z.number().int().min(0),
+        missing: z.array(requiredDrillRecordSchema.shape.drillKey).max(20),
+        items: z.array(requiredDrillRecordSchema).max(20),
+      })
+      .strict(),
+    preflight: z
+      .object({
+        executedAt: z.string().datetime(),
+        environmentTag: z.string().trim().min(1).max(120),
+        expectedLaunchMode: z.string().trim().min(1).max(120),
+        safeLiveTestingConfirmed: z.boolean(),
+        safeDatabaseConfirmed: z.boolean(),
+        requiredEnvironment: z.array(z.string().trim().min(1).max(240)).max(50),
+        warnings: z.array(z.string().trim().min(1).max(500)).max(50),
       })
       .strict(),
     recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
@@ -157,6 +280,29 @@ function adminActor(req: express.Request): string {
 
 function requestId(req: express.Request): string | null {
   return ((req as any).requestId as string | undefined) ?? null;
+}
+
+function pilotModeRank(mode: string): number {
+  switch (mode) {
+    case "pilot_paused":
+      return 0;
+    case "waitlist_only":
+      return 1;
+    case "internal_only":
+      return 2;
+    case "invite_only_small_cohort":
+      return 3;
+    case "invite_only_expanded":
+      return 4;
+    case "public_open":
+      return 5;
+    default:
+      return 0;
+  }
+}
+
+function requiresActivationGate(beforeMode: string, afterMode: string): boolean {
+  return pilotModeRank(afterMode) >= pilotModeRank("invite_only_small_cohort") && pilotModeRank(afterMode) > pilotModeRank(beforeMode);
 }
 
 async function writeAdminAudit(input: {
@@ -342,6 +488,32 @@ router.get(
   }),
 );
 
+router.get(
+  "/release/drills",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: await getLatestPilotDrillSummary(),
+    });
+  }),
+);
+
+router.post(
+  "/release/drills",
+  validateResource({ body: requiredDrillRecordSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = requiredDrillRecordSchema.parse(req.body ?? {});
+    await recordPilotDrillEvidence({
+      actor: adminActor(req),
+      payload: payload as PilotDrillRecord,
+      requestId: requestId(req),
+    });
+    res.json({
+      ok: true,
+      item: payload,
+    });
+  }),
+);
+
 router.post(
   "/release/signoff",
   validateResource({ body: releaseSignoffSchema }),
@@ -373,6 +545,38 @@ router.post(
     ]);
     const beforeLaunch = summarizePilotLaunchState(region, { activeMembers, newMembersToday });
     const preset = payload.effectiveMode ? buildLaunchControlPreset(region, payload.effectiveMode) : null;
+    const candidateRegion = {
+      ...region,
+      mode: payload.mode ?? preset?.mode ?? region.mode,
+      regionEnabled: payload.regionEnabled ?? preset?.regionEnabled ?? region.regionEnabled,
+      admitsPaused: payload.admitsPaused ?? preset?.admitsPaused ?? region.admitsPaused,
+      invitesPaused: payload.invitesPaused ?? preset?.invitesPaused ?? region.invitesPaused,
+      newMemberDailyCap:
+        payload.newMemberDailyCap === undefined
+          ? preset?.newMemberDailyCap ?? region.newMemberDailyCap
+          : payload.newMemberDailyCap,
+      activeMemberCap:
+        payload.activeMemberCap === undefined
+          ? preset?.activeMemberCap ?? region.activeMemberCap
+          : payload.activeMemberCap,
+      fallbackMessage:
+        payload.fallbackMessage === undefined
+          ? preset?.fallbackMessage ?? region.fallbackMessage
+          : payload.fallbackMessage?.trim() || null,
+    };
+    const afterLaunchPreview = summarizePilotLaunchState(candidateRegion, { activeMembers, newMembersToday });
+
+    if (requiresActivationGate(beforeLaunch.effectiveMode, afterLaunchPreview.effectiveMode)) {
+      const gate = await getFirstCohortActivationGate();
+      if (!gate.allowed) {
+        return res.status(409).json({
+          error: "pilot_activation_blocked",
+          blockers: gate.blockers,
+          latestSignoff: gate.latestSignoff,
+          drills: gate.drillSummary,
+        });
+      }
+    }
 
     const updated = await prisma.regionLaunchConfig.update({
       where: { regionKey: region.regionKey },

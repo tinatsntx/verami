@@ -5,17 +5,10 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const cwd = process.cwd();
-const defaultApiUrl = "https://duet-concierge.onrender.com";
-const defaultWebUrl = "https://verami-intake-web-node.onrender.com";
-const apiUrl = (process.env.VERAMI_API_URL || defaultApiUrl).replace(/\/+$/, "");
-const webUrl = (process.env.VERAMI_WEB_URL || defaultWebUrl).replace(/\/+$/, "");
-const reviewer = process.env.RELEASE_SIGNOFF_REVIEWER || process.env.USERNAME || "unknown";
-const environmentLabel = process.env.RELEASE_SIGNOFF_ENV_LABEL || new URL(webUrl).hostname;
-const adminToken = process.env.RELEASE_SIGNOFF_ADMIN_TOKEN || "";
 const recordedAt = new Date().toISOString();
 const outputFile =
   process.env.RELEASE_SIGNOFF_OUTPUT ||
-  path.join(cwd, "artifacts", "release-signoff", `${recordedAt.slice(0, 10)}-signoff.md`);
+  path.join(cwd, "docs", "release-signoff", `${recordedAt.slice(0, 10)}-phase-2-6.md`);
 
 const commandSpecs = [
   "npm run lint",
@@ -23,45 +16,40 @@ const commandSpecs = [
   "npm run test",
   "npm run build",
   "npm run test:e2e",
-  "npm run test:e2e:live",
+  "npm run release:live:required",
   "npm run release:smoke:live",
   "npm run release:smoke:live-ui",
 ];
 
-function normalizeCheckStatus(value) {
-  const normalized = String(value || "not_run").trim().toLowerCase();
-  if (["passed", "failed", "skipped", "not_run"].includes(normalized)) {
-    return normalized;
-  }
-  return "not_run";
-}
+const manualCheckDefinitions = {
+  memberLoginLaunchGate: "Member login + launch gate",
+  inviteWaitlistPath: "Invite and waitlist path",
+  verificationStatusSurface: "Verification status surface",
+  privacyExport: "Privacy export surface",
+  privacyDeletion: "Privacy deletion surface",
+  reportToModerationCase: "Report submission -> moderation case creation",
+  adminOpsVisibility: "Admin ops visibility",
+  workerCronHealthVisibility: "Worker / cron health visibility",
+  launchModeAuditTrail: "Launch mode visibility and audit trail",
+};
 
-function getManualChecks() {
-  return {
-    reportToModeration: normalizeCheckStatus(process.env.RELEASE_CHECK_REPORT_TO_MODERATION),
-    moderationVisible: normalizeCheckStatus(process.env.RELEASE_CHECK_MODERATION_VISIBLE),
-    privacyExport: normalizeCheckStatus(process.env.RELEASE_CHECK_PRIVACY_EXPORT),
-    deletionPath: normalizeCheckStatus(process.env.RELEASE_CHECK_DELETION_PATH),
-    launchModeChange: normalizeCheckStatus(process.env.RELEASE_CHECK_LAUNCH_MODE_CHANGE),
-    trustModeTruthfulness: normalizeCheckStatus(process.env.RELEASE_CHECK_TRUST_MODE_TRUTHFULNESS),
-  };
-}
+const drillDefinitions = {
+  verification_vendor_outage: "Verification vendor outage",
+  report_spike: "Report spike",
+  waitlist_only_mode: "Waitlist-only mode",
+  worker_cron_stopped: "Worker / cron stopped",
+  mistaken_invite_flood: "Mistaken invite flood",
+  purge_backlog: "Purge backlog",
+};
 
-function detectMigrationVersion() {
-  const envValue = process.env.RELEASE_SIGNOFF_MIGRATION_VERSION;
-  if (envValue && envValue.trim()) {
-    return envValue.trim();
+function normalizeHealthStatus(value) {
+  if (value === "green" || value === "yellow" || value === "red") {
+    return value;
   }
-  const migrationsDir = path.join(cwd, "apps", "backend", "prisma", "migrations");
-  if (!fs.existsSync(migrationsDir)) {
-    return "unknown";
-  }
-  const entries = fs
-    .readdirSync(migrationsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-  return entries[entries.length - 1] || "unknown";
+  if (value === "healthy") return "green";
+  if (value === "watch") return "yellow";
+  if (value === "alert") return "red";
+  return "red";
 }
 
 function getCommitSha() {
@@ -85,84 +73,292 @@ function runCommand(command) {
     name: command,
     status: result.status === 0 ? "passed" : "failed",
     output: output.slice(-9000) || null,
+    required: true,
   };
 }
 
-async function fetchAdminHealth() {
-  if (!adminToken) {
-    return null;
+function runPreflight() {
+  const result = spawnSync(process.execPath, [path.join("scripts", "release", "preflight.cjs"), "--json"], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024 * 20,
+    env: process.env,
+  });
+
+  const raw = result.stdout || result.stderr || "";
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Preflight returned non-JSON output.\n${raw}`);
   }
 
-  const response = await fetch(`${apiUrl}/api/admin/pilot/health`, {
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${adminToken}`,
-    },
-  });
-  if (!response.ok) {
-    throw new Error(`pilot health request failed (${response.status})`);
+  if (result.status !== 0 || !parsed.ok) {
+    throw new Error(`Preflight failed. ${(parsed.failures || []).join(" ")}`);
   }
-  return await response.json();
+
+  return parsed;
 }
 
-async function persistSignoff(payload) {
-  if (!adminToken) {
-    return { persisted: false, reason: "RELEASE_SIGNOFF_ADMIN_TOKEN missing" };
+function normalizeManualChecks(attestation) {
+  const checks = {};
+  for (const key of Object.keys(manualCheckDefinitions)) {
+    const item = attestation?.manualChecks?.[key] || {};
+    checks[key] = {
+      status: item.status || "not_run",
+      notes: typeof item.notes === "string" && item.notes.trim() ? item.notes.trim() : null,
+      evidenceLinks: Array.isArray(item.evidenceLinks)
+        ? item.evidenceLinks.filter((entry) => typeof entry === "string" && entry.trim()).map((entry) => entry.trim())
+        : [],
+    };
+  }
+  return checks;
+}
+
+function buildProtectedHealth(pilotHealth) {
+  const item = pilotHealth?.item || {};
+  const worker = item?.operations?.worker || {};
+  const cron = item?.operations?.cron || {};
+  const tasks = Array.isArray(cron.tasks) ? cron.tasks : [];
+
+  return {
+    readinessStatus: normalizeHealthStatus(item?.readiness?.status),
+    readinessRecommendation:
+      item?.readiness?.recommendation === "pilot_go" ||
+      item?.readiness?.recommendation === "pilot_go_with_restrictions"
+        ? item.readiness.recommendation
+        : "no_go",
+    readinessReasons: Array.isArray(item?.readiness?.reasons) ? item.readiness.reasons : [],
+    worker: {
+      status: normalizeHealthStatus(worker.status),
+      notes: worker.reasons?.length ? worker.reasons.join(" ") : worker.summary || null,
+      summary: worker.summary || null,
+      lastHeartbeatAt: worker.lastHeartbeatAt || worker.latestAttemptAt || null,
+      lastProcessedJobAt: worker.lastProcessedJobAt || worker.latestPublishedAt || null,
+      backlogCount: Number.isFinite(worker.unpublishedCount) ? worker.unpublishedCount : 0,
+      failedCount: Number.isFinite(worker.failedCount) ? worker.failedCount : 0,
+      oldestBacklogAgeMinutes:
+        worker.oldestUnpublishedAgeMinutes == null ? null : worker.oldestUnpublishedAgeMinutes,
+    },
+    cron: {
+      status: normalizeHealthStatus(cron.status),
+      notes: Array.isArray(cron.reasons) && cron.reasons.length ? cron.reasons.join(" ") : cron.summary || null,
+      summary: cron.summary || null,
+      tasks: tasks.map((task) => ({
+        key: task.key || "unknown",
+        label: task.label || "Unknown task",
+        status: normalizeHealthStatus(task.status),
+        lastSuccessAt: task.lastSuccessAt || null,
+        lastAttemptAt: task.lastAttemptAt || null,
+        backlogCount: Number.isFinite(task.backlogCount) ? task.backlogCount : 0,
+        errorCount: Number.isFinite(task.errorCount) ? task.errorCount : 0,
+        staleMinutes: task.staleMinutes == null ? null : task.staleMinutes,
+        summary: task.summary || null,
+      })),
+    },
+  };
+}
+
+function summarizeDrills(drills) {
+  const latestByKey = new Map();
+  const sorted = [...drills].sort((a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime());
+  for (const drill of sorted) {
+    if (!latestByKey.has(drill.drillKey)) {
+      latestByKey.set(drill.drillKey, drill);
+    }
   }
 
-  const response = await fetch(`${apiUrl}/api/admin/release/signoff`, {
+  const items = Object.keys(drillDefinitions)
+    .map((key) => latestByKey.get(key))
+    .filter(Boolean);
+  const missing = Object.keys(drillDefinitions).filter((key) => latestByKey.get(key)?.status !== "completed");
+
+  return {
+    totalRequired: Object.keys(drillDefinitions).length,
+    completed: items.filter((item) => item.status === "completed").length,
+    failed: items.filter((item) => item.status === "failed").length,
+    missing,
+    items,
+  };
+}
+
+async function postJson(url, token, payload) {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${adminToken}`,
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
     const text = await response.text();
-    return { persisted: false, reason: text || `release signoff write failed (${response.status})` };
+    throw new Error(text || `POST ${url} failed (${response.status})`);
   }
-
-  return { persisted: true, reason: null };
+  return await response.json();
 }
 
-function buildRecommendation(commands, manualChecks, pilotHealth) {
-  const failedCommands = commands.some((command) => command.status !== "passed");
-  const manualStatuses = Object.values(manualChecks);
-  const incompleteManualChecks = manualStatuses.some((status) => status !== "passed");
-  const workerStatus = pilotHealth?.item?.operations?.worker?.status || "alert";
-  const cronStatus = pilotHealth?.item?.operations?.cron?.status || "alert";
-
-  if (failedCommands || incompleteManualChecks || workerStatus === "alert" || cronStatus === "alert") {
-    return "no_go";
+async function persistDrills(apiUrl, token, drills) {
+  const failures = [];
+  for (const drill of drills) {
+    try {
+      await postJson(`${apiUrl}/api/admin/release/drills`, token, drill);
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : String(error));
+    }
   }
-  if (workerStatus === "watch" || cronStatus === "watch") {
-    return "pilot_go_with_restrictions";
-  }
-  return "pilot_go";
+  return failures;
 }
 
-function buildMarkdown(payload, persistResult, pilotHealth, healthError) {
+async function persistSignoff(apiUrl, token, payload) {
+  try {
+    await postJson(`${apiUrl}/api/admin/release/signoff`, token, payload);
+    return { persisted: true, reason: null };
+  } catch (error) {
+    return {
+      persisted: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function listRequiredCommandFailures(commands) {
+  return commands
+    .filter((command) => command.required && command.status !== "passed")
+    .map((command) => `Required command did not pass: ${command.name}.`);
+}
+
+function listManualFailures(manualChecks) {
+  return Object.keys(manualCheckDefinitions)
+    .filter((key) => manualChecks[key].status !== "passed")
+    .map((key) => `${manualCheckDefinitions[key]} is not attested as passed.`);
+}
+
+function buildRecommendation({ commands, manualChecks, attestation, protectedHealth, drillSummary, persistResult, drillPersistFailures }) {
+  const blockers = [
+    ...listRequiredCommandFailures(commands),
+    ...listManualFailures(manualChecks),
+  ];
+  const warnings = [];
+
+  if (!attestation.correctUrlsConfirmed) {
+    blockers.push("Attestation does not confirm the correct URLs were used.");
+  }
+  if (!attestation.correctLaunchModeConfirmed) {
+    blockers.push("Attestation does not confirm the intended launch mode.");
+  }
+  if (protectedHealth.worker.status === "red") {
+    blockers.push("Protected worker health is red.");
+  } else if (protectedHealth.worker.status === "yellow") {
+    warnings.push("Protected worker health is yellow.");
+  }
+  if (protectedHealth.cron.status === "red") {
+    blockers.push("Protected cron health is red.");
+  } else if (protectedHealth.cron.status === "yellow") {
+    warnings.push("Protected cron health is yellow.");
+  }
+  if (drillSummary.missing.length) {
+    blockers.push(
+      `Required drills are missing completed evidence: ${drillSummary.missing
+        .map((key) => drillDefinitions[key])
+        .join(", ")}.`,
+    );
+  }
+  if (drillSummary.failed > 0) {
+    blockers.push("At least one required drill is marked failed.");
+  }
+  if (!persistResult.persisted) {
+    blockers.push(`Signoff persistence failed: ${persistResult.reason}`);
+  }
+  if (drillPersistFailures.length) {
+    blockers.push(`Drill persistence failed: ${drillPersistFailures.join(" ")}`);
+  }
+  if (protectedHealth.readinessStatus === "yellow") {
+    warnings.push("Protected readiness snapshot is yellow.");
+  }
+  if (protectedHealth.readinessStatus === "red") {
+    blockers.push("Protected readiness snapshot is red.");
+  }
+
+  if (blockers.length) {
+    return {
+      recommendation: "no_go",
+      blockers,
+      warnings,
+    };
+  }
+  if (warnings.length) {
+    return {
+      recommendation: "pilot_go_with_restrictions",
+      blockers,
+      warnings,
+    };
+  }
+  return {
+    recommendation: "pilot_go",
+    blockers,
+    warnings,
+  };
+}
+
+function buildMarkdown(payload, persistResult, drillPersistFailures) {
   const commandLines = payload.commands
     .map((command) => `- ${command.name}: ${command.status}`)
     .join("\n");
   const manualLines = Object.entries(payload.manualChecks)
-    .map(([key, value]) => `- ${key}: ${value}`)
+    .map(([key, value]) => {
+      const notes = value.notes ? ` (${value.notes})` : "";
+      const evidence = value.evidenceLinks.length ? ` evidence: ${value.evidenceLinks.join(", ")}` : "";
+      return `- ${manualCheckDefinitions[key]}: ${value.status}${notes}${evidence}`;
+    })
     .join("\n");
-  const readinessReasons = pilotHealth?.item?.readiness?.reasons || [];
+  const drillLines = payload.requiredDrills.items
+    .map(
+      (item) =>
+        `- ${drillDefinitions[item.drillKey]}: ${item.status} · operator ${item.operatorName} · ${item.recordedAt} · ${item.evidenceLinks.join(", ") || "no evidence links"}`,
+    )
+    .join("\n");
+  const cronTaskLines = payload.protectedHealth.cron.tasks
+    .map(
+      (task) =>
+        `- ${task.label}: ${task.status} · last success ${task.lastSuccessAt || "n/a"} · backlog ${task.backlogCount} · errors ${task.errorCount}`,
+    )
+    .join("\n");
 
   return `# Release Sign-Off Record (${payload.recordedAt.slice(0, 10)})
 
 ## Environment
 
 - Reviewer: ${payload.reviewer}
+- Operator: ${payload.attestation.operatorName}
+- Approver: ${payload.attestation.approverName}
 - Environment: ${payload.environmentLabel}
 - Commit SHA: ${payload.commitSha}
 - API URL: ${payload.apiUrl}
 - Web URL: ${payload.webUrl}
 - Migration version: ${payload.migrationVersion}
 - Recommendation: ${payload.recommendation}
+
+## Preflight
+
+- Environment tag: ${payload.preflight.environmentTag}
+- Expected launch mode: ${payload.preflight.expectedLaunchMode}
+- Safe live testing confirmed: ${payload.preflight.safeLiveTestingConfirmed ? "yes" : "no"}
+- Safe non-production database confirmed: ${payload.preflight.safeDatabaseConfirmed ? "yes" : "no"}
+- Required environment: ${payload.preflight.requiredEnvironment.join(", ")}
+- Preflight warnings: ${payload.preflight.warnings.length ? payload.preflight.warnings.join(" ") : "none"}
+
+## Attestation
+
+- Started: ${payload.attestation.startedAt}
+- Ended: ${payload.attestation.endedAt}
+- Correct URLs confirmed: ${payload.attestation.correctUrlsConfirmed ? "yes" : "no"}
+- Correct launch mode confirmed: ${payload.attestation.correctLaunchModeConfirmed ? "yes" : "no"}
+- Expected launch mode: ${payload.attestation.expectedLaunchMode}
+- Observed launch mode: ${payload.attestation.observedLaunchMode || "n/a"}
+- Notes: ${payload.attestation.notes || "n/a"}
+- Evidence links: ${payload.attestation.evidenceLinks.join(", ") || "none"}
 
 ## Command Results
 
@@ -172,16 +368,29 @@ ${commandLines}
 
 ${manualLines}
 
-## Worker and Cron
+## Protected Worker / Cron Health
 
-- Worker: ${payload.workerHealth.status}${payload.workerHealth.notes ? ` (${payload.workerHealth.notes})` : ""}
-- Cron: ${payload.cronHealth.status}${payload.cronHealth.notes ? ` (${payload.cronHealth.notes})` : ""}
+- Readiness snapshot: ${payload.protectedHealth.readinessStatus} (${payload.protectedHealth.readinessRecommendation})
+- Readiness reasons: ${payload.protectedHealth.readinessReasons.join(" ") || "none"}
+- Worker: ${payload.workerHealth.status} · backlog ${payload.workerHealth.backlogCount} · failed ${payload.workerHealth.failedCount} · heartbeat ${payload.workerHealth.lastHeartbeatAt || "n/a"} · processed ${payload.workerHealth.lastProcessedJobAt || "n/a"}
+- Worker notes: ${payload.workerHealth.notes || "none"}
+- Cron: ${payload.cronHealth.status} · stale tasks ${payload.cronHealth.staleTaskCount} / ${payload.cronHealth.taskCount}
+- Cron notes: ${payload.cronHealth.notes || "none"}
 
-## Admin Health
+${cronTaskLines || "- No cron tasks returned."}
 
-- Launch readiness reasons: ${readinessReasons.length ? readinessReasons.join(" ") : "n/a"}
-- Signoff persisted to admin audit: ${persistResult.persisted ? "yes" : `no (${persistResult.reason})`}
-- Admin health fetch: ${healthError ? healthError : "ok"}
+## Drill Evidence
+
+- Completed: ${payload.requiredDrills.completed}/${payload.requiredDrills.totalRequired}
+- Failed: ${payload.requiredDrills.failed}
+- Missing: ${payload.requiredDrills.missing.map((key) => drillDefinitions[key]).join(", ") || "none"}
+
+${drillLines || "- No drill evidence recorded."}
+
+## Persistence
+
+- Drill evidence persisted: ${drillPersistFailures.length ? `no (${drillPersistFailures.join(" ")})` : "yes"}
+- Signoff persisted: ${persistResult.persisted ? "yes" : `no (${persistResult.reason})`}
 
 ## Summary
 
@@ -190,50 +399,118 @@ ${payload.summary || "No summary provided."}
 }
 
 async function main() {
+  const preflight = runPreflight();
+  const apiUrl = preflight.apiUrl;
+  const webUrl = preflight.webUrl;
+  const adminToken = process.env.RELEASE_SIGNOFF_ADMIN_TOKEN;
+
   const commands = commandSpecs.map(runCommand);
-  let pilotHealth = null;
-  let healthError = null;
+  const manualChecks = normalizeManualChecks(preflight.attestation);
+  const protectedHealth = buildProtectedHealth(preflight.pilotHealth);
+  const drills = Array.isArray(preflight.drills) ? preflight.drills : [];
+  const drillSummary = summarizeDrills(drills);
+  const workerHealth = {
+    status: protectedHealth.worker.status,
+    notes: protectedHealth.worker.notes,
+    lastHeartbeatAt: protectedHealth.worker.lastHeartbeatAt,
+    lastProcessedJobAt: protectedHealth.worker.lastProcessedJobAt,
+    backlogCount: protectedHealth.worker.backlogCount,
+    failedCount: protectedHealth.worker.failedCount,
+  };
+  const cronHealth = {
+    status: protectedHealth.cron.status,
+    notes: protectedHealth.cron.notes,
+    staleTaskCount: protectedHealth.cron.tasks.filter((task) => task.status !== "green").length,
+    taskCount: protectedHealth.cron.tasks.length,
+  };
 
-  try {
-    pilotHealth = await fetchAdminHealth();
-  } catch (error) {
-    healthError = error instanceof Error ? error.message : String(error);
-  }
+  const attestation = {
+    operatorName: preflight.attestation.operatorName,
+    approverName: preflight.attestation.approverName,
+    startedAt: preflight.attestation.startedAt,
+    endedAt: preflight.attestation.endedAt,
+    correctUrlsConfirmed: Boolean(preflight.attestation.correctUrlsConfirmed),
+    correctLaunchModeConfirmed: Boolean(preflight.attestation.correctLaunchModeConfirmed),
+    expectedLaunchMode: preflight.attestation.expectedLaunchMode,
+    observedLaunchMode: preflight.attestation.observedLaunchMode || null,
+    notes: preflight.attestation.notes || null,
+    evidenceLinks: Array.isArray(preflight.attestation.evidenceLinks) ? preflight.attestation.evidenceLinks : [],
+  };
 
-  const manualChecks = getManualChecks();
-  const payload = {
-    reviewer,
-    environmentLabel,
+  const drillPersistFailures = await persistDrills(apiUrl, adminToken, drills);
+  const provisionalPayload = {
+    schemaVersion: "phase_2_6",
+    reviewer: process.env.RELEASE_SIGNOFF_REVIEWER || attestation.approverName || process.env.USERNAME || "unknown",
+    environmentLabel: preflight.environmentLabel,
     commitSha: getCommitSha(),
     apiUrl,
     webUrl,
-    migrationVersion: detectMigrationVersion(),
-    workerHealth: {
-      status: pilotHealth?.item?.operations?.worker?.status === "healthy" ? "green" : pilotHealth?.item?.operations?.worker?.status === "watch" ? "yellow" : "red",
-      notes: healthError || pilotHealth?.item?.operations?.worker?.summary || "Admin worker health unavailable",
-    },
-    cronHealth: {
-      status: pilotHealth?.item?.operations?.cron?.status === "healthy" ? "green" : pilotHealth?.item?.operations?.cron?.status === "watch" ? "yellow" : "red",
-      notes: healthError || pilotHealth?.item?.operations?.cron?.summary || "Admin cron health unavailable",
-    },
+    migrationVersion:
+      process.env.RELEASE_SIGNOFF_MIGRATION_VERSION ||
+      preflight.pilotHealth?.item?.operations?.smoke?.latest?.migrationVersion ||
+      "unknown",
+    attestation,
+    workerHealth,
+    cronHealth,
+    protectedHealth,
     commands,
     manualChecks,
-    recommendation: buildRecommendation(commands, manualChecks, pilotHealth),
-    summary:
-      pilotHealth?.item?.readiness?.reasons?.join(" ") ||
-      "Release signoff is blocked until live admin health and manual checks are recorded.",
+    requiredDrills: drillSummary,
+    preflight: {
+      executedAt: preflight.executedAt,
+      environmentTag: preflight.environmentTag,
+      expectedLaunchMode: preflight.expectedLaunchMode,
+      safeLiveTestingConfirmed: preflight.safeLiveTestingConfirmed,
+      safeDatabaseConfirmed: preflight.safeDatabaseConfirmed,
+      requiredEnvironment: preflight.requiredEnvironment,
+      warnings: preflight.warnings,
+    },
+    recommendation: "no_go",
+    summary: null,
     recordedAt,
   };
 
-  const persistResult = await persistSignoff(payload);
-  const markdown = buildMarkdown(payload, persistResult, pilotHealth, healthError);
+  const provisionalDecision = buildRecommendation({
+    commands,
+    manualChecks,
+    attestation,
+    protectedHealth,
+    drillSummary,
+    persistResult: { persisted: true, reason: null },
+    drillPersistFailures,
+  });
+
+  provisionalPayload.recommendation = provisionalDecision.recommendation;
+  provisionalPayload.summary =
+    provisionalDecision.blockers.join(" ") ||
+    provisionalDecision.warnings.join(" ") ||
+    "All required live evidence is present.";
+
+  const persistResult = await persistSignoff(apiUrl, adminToken, provisionalPayload);
+  const finalDecision = buildRecommendation({
+    commands,
+    manualChecks,
+    attestation,
+    protectedHealth,
+    drillSummary,
+    persistResult,
+    drillPersistFailures,
+  });
+
+  provisionalPayload.recommendation = finalDecision.recommendation;
+  provisionalPayload.summary =
+    finalDecision.blockers.join(" ") ||
+    finalDecision.warnings.join(" ") ||
+    "All required live evidence is present.";
+
+  const markdown = buildMarkdown(provisionalPayload, persistResult, drillPersistFailures);
   fs.mkdirSync(path.dirname(outputFile), { recursive: true });
   fs.writeFileSync(outputFile, markdown);
 
   console.log(`[release-signoff] wrote ${outputFile}`);
-  console.log(`[release-signoff] recommendation=${payload.recommendation}`);
+  console.log(`[release-signoff] recommendation=${provisionalPayload.recommendation}`);
 
-  if (payload.recommendation === "no_go") {
+  if (provisionalPayload.recommendation === "no_go") {
     process.exit(1);
   }
 }

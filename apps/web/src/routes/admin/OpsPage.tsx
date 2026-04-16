@@ -186,32 +186,115 @@ type CronTaskHealth = {
 };
 
 type ReleaseSignoffRecord = {
+  schemaVersion: "phase_2_6";
   reviewer: string;
   environmentLabel: string;
   commitSha: string;
   apiUrl: string;
   webUrl: string;
   migrationVersion: string;
+  attestation: {
+    operatorName: string;
+    approverName: string;
+    startedAt: string;
+    endedAt: string;
+    correctUrlsConfirmed: boolean;
+    correctLaunchModeConfirmed: boolean;
+    expectedLaunchMode: string;
+    observedLaunchMode: string | null;
+    notes: string | null;
+    evidenceLinks: string[];
+  };
   workerHealth: {
     status: ReadinessStatus;
     notes: string | null;
+    lastHeartbeatAt: string | null;
+    lastProcessedJobAt: string | null;
+    backlogCount: number;
+    failedCount: number;
   };
   cronHealth: {
     status: ReadinessStatus;
     notes: string | null;
+    staleTaskCount: number;
+    taskCount: number;
+  };
+  protectedHealth: {
+    readinessStatus: ReadinessStatus;
+    readinessRecommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    readinessReasons: string[];
+    worker: {
+      status: ReadinessStatus;
+      notes: string | null;
+      summary: string | null;
+      lastHeartbeatAt: string | null;
+      lastProcessedJobAt: string | null;
+      backlogCount: number;
+      failedCount: number;
+      oldestBacklogAgeMinutes: number | null;
+    };
+    cron: {
+      status: ReadinessStatus;
+      notes: string | null;
+      summary: string | null;
+      tasks: Array<{
+        key: string;
+        label: string;
+        status: ReadinessStatus;
+        lastSuccessAt: string | null;
+        lastAttemptAt: string | null;
+        backlogCount: number;
+        errorCount: number;
+        staleMinutes: number | null;
+        summary: string | null;
+      }>;
+    };
   };
   commands: Array<{
     name: string;
     status: "passed" | "failed" | "skipped" | "not_run";
     output: string | null;
+    required: boolean;
   }>;
   manualChecks: {
-    reportToModeration: string;
-    moderationVisible: string;
-    privacyExport: string;
-    deletionPath: string;
-    launchModeChange: string;
-    trustModeTruthfulness: string;
+    memberLoginLaunchGate: { status: string; notes: string | null; evidenceLinks: string[] };
+    inviteWaitlistPath: { status: string; notes: string | null; evidenceLinks: string[] };
+    verificationStatusSurface: { status: string; notes: string | null; evidenceLinks: string[] };
+    privacyExport: { status: string; notes: string | null; evidenceLinks: string[] };
+    privacyDeletion: { status: string; notes: string | null; evidenceLinks: string[] };
+    reportToModerationCase: { status: string; notes: string | null; evidenceLinks: string[] };
+    adminOpsVisibility: { status: string; notes: string | null; evidenceLinks: string[] };
+    workerCronHealthVisibility: { status: string; notes: string | null; evidenceLinks: string[] };
+    launchModeAuditTrail: { status: string; notes: string | null; evidenceLinks: string[] };
+  };
+  requiredDrills: {
+    totalRequired: number;
+    completed: number;
+    failed: number;
+    missing: string[];
+    items: Array<{
+      drillKey: string;
+      status: "completed" | "failed" | "pending";
+      environmentLabel: string;
+      operatorName: string;
+      reviewerName: string;
+      triggerMethod: string;
+      observedState: string;
+      actionTaken: string;
+      recoveryConfirmed: string;
+      evidenceLinks: string[];
+      followUpNotes: string | null;
+      recordedAt: string;
+    }>;
+  };
+  preflight: {
+    executedAt: string;
+    environmentTag: string;
+    expectedLaunchMode: string;
+    safeLiveTestingConfirmed: boolean;
+    safeDatabaseConfirmed: boolean;
+    requiredEnvironment: string[];
+    warnings: string[];
   };
   recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
   summary: string | null;
@@ -243,6 +326,7 @@ type PilotHealthSnapshot = {
     effectiveLabel: string;
     admissionsOpen: boolean;
     invitesOpen: boolean;
+    activationStartedAt: string | null;
     reasons: string[];
     recentChanges: LaunchChange[];
     suggestedPresets: LaunchPreset[];
@@ -264,6 +348,47 @@ type PilotHealthSnapshot = {
     last7d: number;
     redeemedLast24h: number;
     redeemedLast7d: number;
+  };
+  cohort: {
+    currentTargetSize: number;
+    maxBatchInvites: number;
+    activationGate: {
+      allowed: boolean;
+      blockers: string[];
+      staleAfterHours: number;
+      latestSignoff: ReleaseSignoffRecord | null;
+      drillSummary: {
+        totalRequired: number;
+        completed: number;
+        failed: number;
+        missing: string[];
+        items: Array<{
+          drillKey: string;
+          status: "completed" | "failed" | "pending";
+          environmentLabel: string;
+          operatorName: string;
+          reviewerName: string;
+          triggerMethod: string;
+          observedState: string;
+          actionTaken: string;
+          recoveryConfirmed: string;
+          evidenceLinks: string[];
+          followUpNotes: string | null;
+          recordedAt: string;
+        }>;
+      };
+    };
+    recentBatches: Array<{
+      id: string;
+      name: string;
+      source: string;
+      createdAt: string;
+      expiresAt: string | null;
+      maxUses: number | null;
+      redeemedCount: number;
+      activeCount: number;
+      createdByAdminId: string | null;
+    }>;
   };
   members: {
     usersInScope: number;
@@ -347,6 +472,8 @@ type PilotHealthSnapshot = {
       unpublishedCount: number;
       failedCount: number;
       oldestUnpublishedAgeMinutes: number | null;
+      lastHeartbeatAt: string | null;
+      lastProcessedJobAt: string | null;
       latestPublishedAt: string | null;
       latestAttemptAt: string | null;
     };
@@ -360,6 +487,24 @@ type PilotHealthSnapshot = {
       status: ReadinessStatus;
       latest: ReleaseSignoffRecord | null;
     };
+  };
+  watchMode: {
+    activationStartedAt: string | null;
+    currentWindow: "pre_activation" | "day_0" | "hour_24_to_72" | "post_72h";
+    freezeRecommended: boolean;
+    ownerFields: {
+      launchOwner: string | null;
+      moderationOwner: string | null;
+      privacyOwner: string | null;
+    };
+    abortThresholds: Array<{
+      key: string;
+      title: string;
+      status: "healthy" | "watch" | "alert";
+      value: number;
+      threshold: number;
+      summary: string;
+    }>;
   };
   alerts: PilotHealthAlert[];
 };
@@ -384,6 +529,27 @@ function readinessTone(status: ReadinessStatus): "healthy" | "watch" | "alert" {
 function formatPercent(value: number | null): string {
   return value == null ? "n/a" : `${value.toFixed(2)}%`;
 }
+
+const releaseManualCheckLabels: Record<string, string> = {
+  memberLoginLaunchGate: "Member login + launch gate",
+  inviteWaitlistPath: "Invite and waitlist path",
+  verificationStatusSurface: "Verification status surface",
+  privacyExport: "Privacy export surface",
+  privacyDeletion: "Privacy deletion surface",
+  reportToModerationCase: "Report -> moderation case",
+  adminOpsVisibility: "Admin ops visibility",
+  workerCronHealthVisibility: "Worker / cron visibility",
+  launchModeAuditTrail: "Launch mode audit trail",
+};
+
+const drillLabels: Record<string, string> = {
+  verification_vendor_outage: "Verification vendor outage",
+  report_spike: "Report spike",
+  waitlist_only_mode: "Waitlist-only mode",
+  worker_cron_stopped: "Worker / cron stopped",
+  mistaken_invite_flood: "Mistaken invite flood",
+  purge_backlog: "Purge backlog",
+};
 
 export function OpsPage() {
   const [stakes, setStakes] = useState<StakeItem[]>([]);
@@ -567,6 +733,64 @@ export function OpsPage() {
     [pilotHealth],
   );
 
+  const manualCheckRows = useMemo(() => {
+    const latest = pilotHealth?.operations.smoke.latest;
+    if (!latest) {
+      return [];
+    }
+
+    return Object.entries(latest.manualChecks).map(([key, value]) => (
+      <tr key={key}>
+        <td>{releaseManualCheckLabels[key] ?? key}</td>
+        <td>{value.status}</td>
+        <td>{value.notes ?? "—"}</td>
+        <td>{value.evidenceLinks.length ? value.evidenceLinks.join(", ") : "—"}</td>
+      </tr>
+    ));
+  }, [pilotHealth]);
+
+  const drillRows = useMemo(
+    () =>
+      (pilotHealth?.cohort.activationGate.drillSummary.items ?? []).map((item) => (
+        <tr key={item.drillKey}>
+          <td>{drillLabels[item.drillKey] ?? item.drillKey}</td>
+          <td>{item.status}</td>
+          <td>{item.operatorName}</td>
+          <td>{new Date(item.recordedAt).toLocaleString()}</td>
+          <td>{item.evidenceLinks.length ? item.evidenceLinks.join(", ") : "—"}</td>
+        </tr>
+      )),
+    [pilotHealth],
+  );
+
+  const cohortBatchRows = useMemo(
+    () =>
+      (pilotHealth?.cohort.recentBatches ?? []).map((batch) => (
+        <tr key={batch.id}>
+          <td>{batch.name}</td>
+          <td>{batch.source}</td>
+          <td>{batch.maxUses ?? "n/a"}</td>
+          <td>{batch.redeemedCount}</td>
+          <td>{new Date(batch.createdAt).toLocaleString()}</td>
+        </tr>
+      )),
+    [pilotHealth],
+  );
+
+  const watchAbortCards = useMemo(
+    () =>
+      (pilotHealth?.watchMode.abortThresholds ?? []).map((trigger) => (
+        <div key={trigger.key} className={`ops-kpi ops-kpi--${trigger.status}`}>
+          <span>{trigger.title}</span>
+          <strong>{trigger.value}</strong>
+          <small>
+            {trigger.summary} Threshold {trigger.threshold}
+          </small>
+        </div>
+      )),
+    [pilotHealth],
+  );
+
   const kpiRows = useMemo(() => {
     if (!pilotHealth) {
       return [];
@@ -713,6 +937,16 @@ export function OpsPage() {
                   Fallback message: {pilotHealth.region.fallbackMessage}
                 </div>
               ) : null}
+              {!pilotHealth.cohort.activationGate.allowed ? (
+                <div className="ops-note ops-note--alert">
+                  Cohort activation is blocked: {pilotHealth.cohort.activationGate.blockers.join(" ")}
+                </div>
+              ) : null}
+              {pilotHealth.launch.activationStartedAt ? (
+                <div className="ops-note">
+                  Cohort watch window started {new Date(pilotHealth.launch.activationStartedAt).toLocaleString()}
+                </div>
+              ) : null}
               <div className="ops-note">Snapshot generated {new Date(pilotHealth.generatedAt).toLocaleString()}</div>
               {pilotHealthAlertCards.length ? <div className="ops-kpi-grid">{pilotHealthAlertCards}</div> : null}
             </>
@@ -766,13 +1000,122 @@ export function OpsPage() {
                 </table>
               </div>
               {pilotHealth.operations.smoke.latest ? (
-                <div className="ops-note">
-                  Signoff commit {pilotHealth.operations.smoke.latest.commitSha} · migration {pilotHealth.operations.smoke.latest.migrationVersion} · {pilotHealth.operations.smoke.latest.environmentLabel}
-                </div>
+                <>
+                  <div className="ops-note">
+                    Signoff commit {pilotHealth.operations.smoke.latest.commitSha} · migration {pilotHealth.operations.smoke.latest.migrationVersion} · {pilotHealth.operations.smoke.latest.environmentLabel}
+                  </div>
+                  <div className="ops-note">
+                    Attested by {pilotHealth.operations.smoke.latest.attestation.operatorName} · approved by {pilotHealth.operations.smoke.latest.attestation.approverName} · expected {pilotHealth.operations.smoke.latest.attestation.expectedLaunchMode} · observed {pilotHealth.operations.smoke.latest.attestation.observedLaunchMode ?? "n/a"}
+                  </div>
+                  <div className="ops-table-wrapper">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>Manual check</th>
+                          <th>Status</th>
+                          <th>Notes</th>
+                          <th>Evidence</th>
+                        </tr>
+                      </thead>
+                      <tbody>{manualCheckRows.length ? manualCheckRows : <tr><td colSpan={4}>No manual checks recorded.</td></tr>}</tbody>
+                    </table>
+                  </div>
+                </>
               ) : null}
             </>
           ) : (
             <p className="muted">Release signoff is not available yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Cohort activation and drills</h2>
+            <p className="muted">First-cohort gate state, required drill coverage, and recent invite batches.</p>
+          </div>
+          {pilotHealth ? (
+            <>
+              <div className={`ops-note ops-note--${pilotHealth.cohort.activationGate.allowed ? "healthy" : "alert"}`}>
+                <strong>{pilotHealth.cohort.activationGate.allowed ? "Cohort activation allowed" : "Cohort activation blocked"}</strong>
+                <div>
+                  {pilotHealth.cohort.activationGate.allowed
+                    ? `Batch limit ${pilotHealth.cohort.maxBatchInvites} · target cohort ${pilotHealth.cohort.currentTargetSize}`
+                    : pilotHealth.cohort.activationGate.blockers.join(" ")}
+                </div>
+              </div>
+              <div className="ops-kpi-grid">
+                <div className="ops-kpi">
+                  <span>Required drills</span>
+                  <strong>{pilotHealth.cohort.activationGate.drillSummary.completed}/{pilotHealth.cohort.activationGate.drillSummary.totalRequired}</strong>
+                  <small>{pilotHealth.cohort.activationGate.drillSummary.failed} failed · {pilotHealth.cohort.activationGate.drillSummary.missing.length} missing</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Invite batch limit</span>
+                  <strong>{pilotHealth.cohort.maxBatchInvites}</strong>
+                  <small>Current cohort target {pilotHealth.cohort.currentTargetSize}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Recent invite batches</span>
+                  <strong>{pilotHealth.cohort.recentBatches.length}</strong>
+                  <small>{pilotHealth.cohort.recentBatches[0] ? `Latest ${new Date(pilotHealth.cohort.recentBatches[0].createdAt).toLocaleString()}` : "No invite batches yet"}</small>
+                </div>
+              </div>
+              <div className="ops-table-wrapper">
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>Drill</th>
+                      <th>Status</th>
+                      <th>Operator</th>
+                      <th>Recorded</th>
+                      <th>Evidence</th>
+                    </tr>
+                  </thead>
+                  <tbody>{drillRows.length ? drillRows : <tr><td colSpan={5}>No drill evidence recorded yet.</td></tr>}</tbody>
+                </table>
+              </div>
+              <div className="ops-table-wrapper">
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>Batch</th>
+                      <th>Source</th>
+                      <th>Max uses</th>
+                      <th>Redeemed</th>
+                      <th>Created</th>
+                    </tr>
+                  </thead>
+                  <tbody>{cohortBatchRows.length ? cohortBatchRows : <tr><td colSpan={5}>No invite batches recorded yet.</td></tr>}</tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <p className="muted">Cohort activation state is not available yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>72-hour watch mode</h2>
+            <p className="muted">Post-activation watch window and explicit freeze thresholds for the first cohort.</p>
+          </div>
+          {pilotHealth ? (
+            <>
+              <div className={`ops-note ops-note--${pilotHealth.watchMode.freezeRecommended ? "alert" : "healthy"}`}>
+                <strong>{pilotHealth.watchMode.currentWindow.replaceAll("_", " ")}</strong>
+                <div>
+                  {pilotHealth.watchMode.freezeRecommended
+                    ? "Freeze is recommended because at least one abort threshold is red."
+                    : "No abort threshold is red right now."}
+                </div>
+              </div>
+              <div className="ops-note">
+                Owners: launch {pilotHealth.watchMode.ownerFields.launchOwner ?? "unassigned"} · moderation {pilotHealth.watchMode.ownerFields.moderationOwner ?? "unassigned"} · privacy {pilotHealth.watchMode.ownerFields.privacyOwner ?? "unassigned"}
+              </div>
+              {watchAbortCards.length ? <div className="ops-kpi-grid">{watchAbortCards}</div> : null}
+            </>
+          ) : (
+            <p className="muted">Watch mode is not available yet.</p>
           )}
         </div>
 
