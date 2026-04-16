@@ -34,11 +34,16 @@ function parseMajorVersion(value) {
 }
 
 function getActualNpmVersion() {
-  const result = spawnSync("npm", ["--version"], {
-    cwd,
-    encoding: "utf8",
-    shell: process.platform === "win32",
-  });
+  const result =
+    process.platform === "win32"
+      ? spawnSync("cmd.exe", ["/d", "/s", "/c", "npm --version"], {
+          cwd,
+          encoding: "utf8",
+        })
+      : spawnSync("npm", ["--version"], {
+          cwd,
+          encoding: "utf8",
+        });
   return result.status === 0 ? result.stdout.trim() : null;
 }
 

@@ -57,12 +57,14 @@ function runJsonScript(scriptName) {
     maxBuffer: 1024 * 1024 * 20,
     env: process.env,
   });
-  const raw = `${result.stdout || ""}${result.stderr || ""}`.trim();
+  const stdout = (result.stdout || "").trim();
+  const stderr = (result.stderr || "").trim();
+  const raw = stdout || stderr;
 
   try {
     return {
       status: result.status ?? 1,
-      parsed: JSON.parse(raw || "{}"),
+      parsed: JSON.parse(stdout || stderr || "{}"),
       raw,
     };
   } catch {
