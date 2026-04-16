@@ -152,7 +152,7 @@ describe("admin phase 2 routes", () => {
       updatedByAdminId: "admin-test",
     };
     const signoff = {
-      schemaVersion: "phase_2_9",
+      schemaVersion: "phase_2_10",
       reviewer: "codex",
       environmentLabel: "staging",
       environmentTag: "staging-live",
@@ -269,10 +269,23 @@ describe("admin phase 2 routes", () => {
         workflowRunAttempt: "1",
         workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
       },
+      releaseMetadata: {
+        releaseSha: "4191981",
+        environmentLabel: "staging",
+        expectedLaunchMode: "invite_only_small_cohort",
+        workflowRunId: "42",
+        workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
+        operatorName: "ops-admin",
+        approverName: "launch-reviewer",
+        recordedAt: "2026-04-16T11:33:00.000Z",
+        dryRun: false,
+        source: "managed_runner",
+      },
+      authoritativeOutcome: "pilot_go",
       recordedAt: "2026-04-16T11:33:00.000Z",
     };
     const latestHealthCapture = {
-      schemaVersion: "phase_2_9_health_capture",
+      schemaVersion: "phase_2_10_health_capture",
       environmentLabel: "staging",
       environmentTag: "staging-live",
       regionKey: "test-region",
@@ -303,6 +316,18 @@ describe("admin phase 2 routes", () => {
         freezeRecommended: false,
       },
       notes: null,
+      releaseMetadata: {
+        releaseSha: "4191981",
+        environmentLabel: "staging",
+        expectedLaunchMode: "invite_only_small_cohort",
+        workflowRunId: "42",
+        workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
+        operatorName: "ops-admin",
+        approverName: "launch-reviewer",
+        recordedAt: "2026-04-16T11:32:00.000Z",
+        dryRun: false,
+        source: "managed_runner",
+      },
     };
     const pilotHealthSnapshot = {
       readiness: {
@@ -395,6 +420,10 @@ describe("admin phase 2 routes", () => {
         expectedLaunchMode: "invite_only_small_cohort",
         latestRecordedAt: "2026-04-16T11:33:00.000Z",
         eligibleForActivation: true,
+        authoritativeOutcome: "pilot_go",
+        dryRun: false,
+        source: "managed_runner",
+        workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
       },
       activationGate: {
         allowed: true,
@@ -413,6 +442,8 @@ describe("admin phase 2 routes", () => {
           items: [],
         },
       },
+      decisionSummaryMarkdown: "# Release Decision Summary",
+      blockerLedger: [],
     });
     getLatestReleaseHealthCaptureRecordMock.mockResolvedValue(latestHealthCapture);
     getLatestReleaseSignoffRecordMock.mockResolvedValue(signoff);
@@ -563,8 +594,12 @@ describe("admin phase 2 routes", () => {
       actor: "admin-test",
       requestId: "req-test",
       payload: {
-        schemaVersion: "phase_2_9_attestation",
+        schemaVersion: "phase_2_10_attestation",
         environmentTag: "staging-live",
+        releaseMetadata: {
+          source: "admin_ui",
+          dryRun: false,
+        },
       },
     });
   });
@@ -585,12 +620,16 @@ describe("admin phase 2 routes", () => {
     expect(recordReleaseHealthCaptureMock.mock.calls[0]?.[0]).toMatchObject({
       actor: "admin-test",
       payload: {
-        schemaVersion: "phase_2_9_health_capture",
+        schemaVersion: "phase_2_10_health_capture",
         environmentTag: "staging-live",
         freshnessWindowMinutes: 20,
         protectedHealth: {
           readinessStatus: "green",
           worker: { status: "green", backlogCount: 0 },
+        },
+        releaseMetadata: {
+          source: "admin_ui",
+          dryRun: false,
         },
       },
     });

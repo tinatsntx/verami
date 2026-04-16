@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_sha:
-        description: Commit SHA or ref to check out for the release lane
+        description: Exact commit SHA to check out for the release lane
         required: true
         type: string
       environment_label:
@@ -27,6 +27,11 @@ on:
         description: Protected API base URL
         required: true
         type: string
+      dry_run:
+        description: Run a non-authoritative dry-run using safe example evidence
+        required: true
+        default: true
+        type: boolean
       attestation_json_path:
         description: Optional repo-relative path to an attestation JSON file
         required: false
@@ -49,12 +54,18 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 jobs:
   go-no-go:
     name: Protected go/no-go lane
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-go-no-go-${{ inputs.environment_tag }}
+      cancel-in-progress: false
     environment:
-      name: pilot-live-signoff
+      name: ${{ inputs.dry_run && 'pilot-release-dry-run' || 'pilot-live-signoff' }}
     env:
       VERAMI_API_URL: ${{ inputs.verami_api_url }}
       VERAMI_WEB_URL: ${{ inputs.verami_web_url }}
@@ -65,6 +76,8 @@ jobs:
       RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE: non_production_database_confirmed
       RELEASE_SIGNOFF_ADMIN_TOKEN: ${{ secrets.RELEASE_SIGNOFF_ADMIN_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RELEASE_SIGNOFF_DRY_RUN: ${{ inputs.dry_run }}
+      RELEASE_SIGNOFF_WORKFLOW_ENVIRONMENT: ${{ inputs.dry_run && 'pilot-release-dry-run' || 'pilot-live-signoff' }}
       RELEASE_ARTIFACTS_DIR: .release-artifacts
       RELEASE_SIGNOFF_OUTPUT: .release-artifacts/signoff.md
       RELEASE_SIGNOFF_JSON_OUTPUT: .release-artifacts/signoff.json
@@ -72,13 +85,28 @@ jobs:
       RELEASE_PREFLIGHT_OUTPUT: .release-artifacts/preflight.json
       RELEASE_DOCTOR_OUTPUT: .release-artifacts/doctor.json
       RELEASE_ADMIN_AUTH_OUTPUT: .release-artifacts/admin-auth.json
+      RELEASE_ATTESTATION_VALIDATION_OUTPUT: .release-artifacts/attestation-validation.json
+      RELEASE_DRILLS_VALIDATION_OUTPUT: .release-artifacts/drills-validation.json
       RELEASE_LIVE_REQUIRED_OUTPUT: .release-artifacts/live-required.json
       RELEASE_WATCH_OUTPUT: .release-artifacts/watch.json
+      RELEASE_WORKFLOW_METADATA_OUTPUT: .release-artifacts/workflow-metadata.json
     steps:
       - name: Checkout release ref
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_sha }}
+          fetch-depth: 0
+
+      - name: Verify exact release SHA
+        shell: bash
+        run: |
+          target_sha="$(git rev-parse "${{ inputs.release_sha }}^{commit}")"
+          head_sha="$(git rev-parse HEAD)"
+          if [[ "${target_sha}" != "${head_sha}" ]]; then
+            echo "Expected ${target_sha} but checked out ${head_sha}" >&2
+            exit 1
+          fi
+          echo "RELEASE_SIGNOFF_REQUESTED_SHA=${target_sha}" >> "$GITHUB_ENV"
 
       - name: Setup Node 20.19.0
         uses: actions/setup-node@v4
@@ -94,37 +122,64 @@ jobs:
       - name: Bootstrap workspaces
         run: npm run bootstrap
 
-      - name: Materialize workflow evidence inputs
+      - name: Materialize release inputs
         shell: bash
         run: |
           mkdir -p .release-artifacts .release-inputs
+          printf '%s\n' '{"ok":true,"skipped":true,"reason":"No attestation file validation was required for this run."}' > .release-artifacts/attestation-validation.json
+          printf '%s\n' '{"ok":true,"skipped":true,"reason":"No drills file validation was required for this run."}' > .release-artifacts/drills-validation.json
           if [[ -n "${{ inputs.attestation_json_path }}" ]]; then
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${{ inputs.attestation_json_path }}" >> "$GITHUB_ENV"
           elif [[ -n "${{ inputs.attestation_json }}" ]]; then
-            cat > .release-inputs/attestation.json <<'JSON'
-          ${{ inputs.attestation_json }}
-          JSON
+            printf '%s\n' '${{ inputs.attestation_json }}' > .release-inputs/attestation.json
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
           fi
           if [[ -n "${{ inputs.drills_json_path }}" ]]; then
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${{ inputs.drills_json_path }}" >> "$GITHUB_ENV"
           elif [[ -n "${{ inputs.drills_json }}" ]]; then
-            cat > .release-inputs/drills.json <<'JSON'
-          ${{ inputs.drills_json }}
-          JSON
+            printf '%s\n' '${{ inputs.drills_json }}' > .release-inputs/drills.json
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
           fi
+
+      - name: Write workflow metadata
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const payload = {
+            generatedAt: new Date().toISOString(),
+            repository: process.env.GITHUB_REPOSITORY,
+            workflow: process.env.GITHUB_WORKFLOW,
+            runId: process.env.GITHUB_RUN_ID,
+            runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+            actor: process.env.GITHUB_ACTOR,
+            requestedReleaseSha: process.env.RELEASE_SIGNOFF_REQUESTED_SHA,
+            checkedOutSha: process.env.RELEASE_SIGNOFF_REQUESTED_SHA,
+            environmentLabel: process.env.RELEASE_SIGNOFF_ENV_LABEL,
+            environmentTag: process.env.RELEASE_SIGNOFF_ENV_TAG,
+            expectedLaunchMode: process.env.RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE,
+            runMode: process.env.RELEASE_SIGNOFF_DRY_RUN === 'true' ? 'dry_run' : 'live',
+            dryRun: process.env.RELEASE_SIGNOFF_DRY_RUN === 'true',
+            workflowEnvironment: process.env.RELEASE_SIGNOFF_WORKFLOW_ENVIRONMENT
+          };
+          fs.writeFileSync(process.env.RELEASE_WORKFLOW_METADATA_OUTPUT, `${JSON.stringify(payload, null, 2)}\n`);
+          NODE
 
       - name: Release doctor
         run: npm run release:doctor
 
       - name: Validate attestation file
         if: ${{ env.RELEASE_SIGNOFF_ATTESTATION_FILE != '' }}
-        run: npm run release:validate:attestation -- "$RELEASE_SIGNOFF_ATTESTATION_FILE"
+        shell: bash
+        run: |
+          npm run release:validate:attestation -- --json "$RELEASE_SIGNOFF_ATTESTATION_FILE" | tee .release-artifacts/attestation-validation.json
 
       - name: Validate drills file
         if: ${{ env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE != '' }}
-        run: npm run release:validate:drills -- "$RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE"
+        shell: bash
+        run: |
+          npm run release:validate:drills -- --json "$RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE" | tee .release-artifacts/drills-validation.json
 
       - name: Repo-proof
         run: npm run release:repo-proof
@@ -140,13 +195,15 @@ jobs:
         id: decision
         shell: bash
         run: |
+          authoritative_outcome="missing"
+          recommendation="missing"
           if [[ -f ".release-artifacts/signoff.json" ]]; then
+            authoritative_outcome="$(node -p "const fs=require('fs'); const data=JSON.parse(fs.readFileSync('.release-artifacts/signoff.json','utf8')); data.signoff?.authoritativeOutcome || data.decision?.authoritativeOutcome || 'unknown'")"
             recommendation="$(node -p "const fs=require('fs'); const data=JSON.parse(fs.readFileSync('.release-artifacts/signoff.json','utf8')); data.signoff?.recommendation || data.decision?.recommendation || 'unknown'")"
-          else
-            recommendation="missing"
           fi
+          echo "authoritative_outcome=${authoritative_outcome}" >> "$GITHUB_OUTPUT"
           echo "recommendation=${recommendation}" >> "$GITHUB_OUTPUT"
-          if [[ "${recommendation}" == "pilot_go" ]]; then
+          if [[ "${authoritative_outcome}" == "pilot_go" && "${{ inputs.dry_run }}" != "true" ]]; then
             echo "activation_allowed=true" >> "$GITHUB_OUTPUT"
           else
             echo "activation_allowed=false" >> "$GITHUB_OUTPUT"
@@ -169,10 +226,12 @@ jobs:
           {
             echo "## Release lane"
             echo
-            echo "- Ref: \`${{ inputs.release_sha }}\`"
+            echo "- Requested SHA: \`${RELEASE_SIGNOFF_REQUESTED_SHA}\`"
             echo "- Environment: \`${{ inputs.environment_label }}\` / \`${{ inputs.environment_tag }}\`"
             echo "- Expected launch mode: \`${{ inputs.expected_launch_mode }}\`"
+            echo "- Run mode: \`${{ inputs.dry_run && 'dry_run' || 'live' }}\`"
             echo "- Recommendation: \`${{ steps.decision.outputs.recommendation || 'unknown' }}\`"
+            echo "- Authoritative outcome: \`${{ steps.decision.outputs.authoritative_outcome || 'unknown' }}\`"
             echo "- Activation requested: \`${{ inputs.run_activation_if_go }}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 

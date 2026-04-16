@@ -137,7 +137,7 @@ describe("OpsPage", () => {
                 item: {
                   generatedAt: "2026-03-16T12:05:00.000Z",
                   latestSignoff: {
-                    schemaVersion: "phase_2_9",
+                    schemaVersion: "phase_2_10",
                     reviewer: "codex",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
@@ -252,10 +252,23 @@ describe("OpsPage", () => {
                       workflowRunAttempt: "1",
                       workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
                     },
+                    releaseMetadata: {
+                      releaseSha: "4191981",
+                      environmentLabel: "staging",
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      workflowRunId: "501",
+                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                      operatorName: "ops-admin",
+                      approverName: "launch-reviewer",
+                      recordedAt: "2026-03-16T12:00:00.000Z",
+                      dryRun: true,
+                      source: "managed_runner",
+                    },
+                    authoritativeOutcome: "awaiting_operator_dispatch",
                     recordedAt: "2026-03-16T12:00:00.000Z",
                   },
                   latestAttestation: {
-                    schemaVersion: "phase_2_9_attestation",
+                    schemaVersion: "phase_2_10_attestation",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     recordedAt: "2026-03-16T11:31:00.000Z",
@@ -288,9 +301,21 @@ describe("OpsPage", () => {
                       workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
                       launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
                     },
+                    releaseMetadata: {
+                      releaseSha: "4191981",
+                      environmentLabel: "staging",
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      workflowRunId: "501",
+                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                      operatorName: "ops-admin",
+                      approverName: "launch-reviewer",
+                      recordedAt: "2026-03-16T11:31:00.000Z",
+                      dryRun: true,
+                      source: "managed_runner",
+                    },
                   },
                   latestHealthCapture: {
-                    schemaVersion: "phase_2_9_health_capture",
+                    schemaVersion: "phase_2_10_health_capture",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     regionKey: "dfw",
@@ -341,6 +366,18 @@ describe("OpsPage", () => {
                       freezeRecommended: false,
                     },
                     notes: null,
+                    releaseMetadata: {
+                      releaseSha: "4191981",
+                      environmentLabel: "staging",
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      workflowRunId: "501",
+                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                      operatorName: "ops-admin",
+                      approverName: "launch-reviewer",
+                      recordedAt: "2026-03-16T11:32:00.000Z",
+                      dryRun: true,
+                      source: "managed_runner",
+                    },
                   },
                   drillSummary: {
                     totalRequired: 6,
@@ -370,7 +407,7 @@ describe("OpsPage", () => {
                     ],
                   },
                   latestActivation: {
-                    schemaVersion: "phase_2_9_cohort_event",
+                    schemaVersion: "phase_2_10_cohort_event",
                     eventType: "activation",
                     environmentLabel: "staging",
                     regionKey: "dfw",
@@ -383,21 +420,37 @@ describe("OpsPage", () => {
                     linkedSignoffRecordedAt: "2026-03-16T12:00:00.000Z",
                     linkedHealthCaptureAt: "2026-03-16T11:32:00.000Z",
                     recordedAt: "2026-03-16T11:45:00.000Z",
+                    releaseMetadata: {
+                      releaseSha: "4191981",
+                      environmentLabel: "staging",
+                      expectedLaunchMode: "invite_only_small_cohort",
+                      workflowRunId: "501",
+                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                      operatorName: "ops-admin",
+                      approverName: "launch-reviewer",
+                      recordedAt: "2026-03-16T11:45:00.000Z",
+                      dryRun: true,
+                      source: "managed_runner",
+                    },
                   },
                   latestFreeze: null,
                   launchPosture: {
-                    status: "pilot_go",
-                    reason: "Fresh managed-runner signoff is eligible for first-cohort activation.",
+                    status: "awaiting_operator_dispatch",
+                    reason: "Managed dry-run is complete and waiting for protected live dispatch.",
                     commitSha: "4191981",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     expectedLaunchMode: "invite_only_small_cohort",
                     latestRecordedAt: "2026-03-16T12:00:00.000Z",
-                    eligibleForActivation: true,
+                    eligibleForActivation: false,
+                    authoritativeOutcome: "awaiting_operator_dispatch",
+                    dryRun: true,
+                    source: "managed_runner",
+                    workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
                   },
                   activationGate: {
-                    allowed: true,
-                    blockers: [],
+                    allowed: false,
+                    blockers: ["Latest signoff is awaiting operator dispatch."],
                     staleAfterHours: 24,
                     healthFreshnessMinutes: 20,
                     requiredDrillMaxAgeHours: 168,
@@ -412,6 +465,8 @@ describe("OpsPage", () => {
                       items: [],
                     },
                   },
+                  decisionSummaryMarkdown: "# Release Decision Summary\n\n- Authoritative outcome: awaiting_operator_dispatch\n",
+                  blockerLedger: ["Latest signoff is awaiting operator dispatch."],
                 },
               }),
               { status: 200, headers: { "Content-Type": "application/json" } },
@@ -763,6 +818,19 @@ describe("OpsPage", () => {
                         },
                         recommendation: "pilot_go_with_restrictions",
                         summary: "Maintain invite-only cohort while purge backlog clears.",
+                        releaseMetadata: {
+                          releaseSha: "4191981",
+                          environmentLabel: "staging",
+                          expectedLaunchMode: "invite_only_small_cohort",
+                          workflowRunId: "501",
+                          workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                          operatorName: "ops-admin",
+                          approverName: "launch-reviewer",
+                          recordedAt: "2026-03-16T12:00:00.000Z",
+                          dryRun: true,
+                          source: "managed_runner",
+                        },
+                        authoritativeOutcome: "awaiting_operator_dispatch",
                         recordedAt: "2026-03-16T12:00:00.000Z",
                       },
                     },
@@ -885,6 +953,7 @@ describe("OpsPage", () => {
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
     expect(screen.getByText("Launch posture")).toBeInTheDocument();
     expect(screen.getByText(/Managed runner managed/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Authoritative outcome awaiting operator dispatch/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Attestation commit 4191981/i)).toBeInTheDocument();
     expect(screen.getByText(/Protected health snapshot/i)).toBeInTheDocument();
     expect(screen.getByText("Successful dates / 100 verified actives")).toBeInTheDocument();
@@ -897,7 +966,9 @@ describe("OpsPage", () => {
     expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
     expect(screen.getByText("Capture attestation")).toBeInTheDocument();
     expect(screen.getByText("Capture live health now")).toBeInTheDocument();
-    expect(screen.getByText("Export evidence JSON")).toBeInTheDocument();
+    expect(screen.getByText("Export release packet JSON")).toBeInTheDocument();
+    expect(screen.getByText("Export decision summary")).toBeInTheDocument();
+    expect(screen.getByText("Export blocker ledger")).toBeInTheDocument();
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();
     expect(screen.getByText("Identity")).toBeInTheDocument();

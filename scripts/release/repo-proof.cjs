@@ -47,6 +47,7 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const recordedAt = new Date().toISOString();
   const commitSha = getCommitSha();
+  const requestedReleaseSha = process.env.RELEASE_SIGNOFF_REQUESTED_SHA || null;
   const { repoProofOutputFile } = getReleasePaths();
   const toolchain = getToolchainStatus();
   const worktree = getWorktreeStatus();
@@ -66,6 +67,10 @@ function main() {
     commands = commandSpecs.map((command) => toNotRunCommandResult(command, reason));
   }
 
+  if (requestedReleaseSha && requestedReleaseSha !== commitSha) {
+    failures.push(`Checked-out commit ${commitSha} does not match requested release SHA ${requestedReleaseSha}.`);
+  }
+
   const artifact = {
     schemaVersion: REPO_PROOF_SCHEMA_VERSION,
     phase: PHASE_LABEL,
@@ -73,6 +78,7 @@ function main() {
     command: "npm run release:repo-proof",
     recordedAt,
     commitSha,
+    requestedReleaseSha,
     toolchain: {
       requiredNode: toolchain.requiredNode,
       requiredNpm: toolchain.requiredNpm,
@@ -100,6 +106,7 @@ function main() {
   } else {
     console.log(`[release-repo-proof] ${artifact.passed ? "PASS" : "FAIL"}`);
     console.log(` - commitSha=${artifact.commitSha}`);
+    console.log(` - requestedReleaseSha=${artifact.requestedReleaseSha || "n/a"}`);
     console.log(` - toolchain=node ${artifact.toolchain.actualNode || "unknown"} npm ${artifact.toolchain.actualNpm || "unknown"}`);
     console.log(` - artifact=${repoProofOutputFile}`);
     for (const warning of artifact.warnings) {

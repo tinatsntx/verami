@@ -191,6 +191,23 @@ type ReleaseManualCheck = {
   evidenceLinks: string[];
 };
 
+type ReleaseRecordSource = "managed_runner" | "admin_ui" | "unknown";
+
+type ReleaseAuthoritativeOutcome = "pilot_go" | "no_go/freeze" | "awaiting_operator_dispatch";
+
+type ReleaseEvidenceMetadata = {
+  releaseSha: string;
+  environmentLabel: string;
+  expectedLaunchMode: string;
+  workflowRunId: string | null;
+  workflowRunUrl: string | null;
+  operatorName: string | null;
+  approverName: string | null;
+  recordedAt: string;
+  dryRun: boolean;
+  source: ReleaseRecordSource;
+};
+
 type PilotDrillRecord = {
   drillKey: string;
   status: "completed" | "failed" | "pending";
@@ -208,6 +225,7 @@ type PilotDrillRecord = {
   evidenceLinks: string[];
   followUpNotes: string | null;
   recordedAt: string;
+  releaseMetadata?: ReleaseEvidenceMetadata | null;
 };
 
 type ReleaseAttestationRecord = {
@@ -230,16 +248,17 @@ type ReleaseAttestationRecord = {
 };
 
 type ReleaseAttestationCaptureRecord = {
-  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation";
+  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation" | "phase_2_10_attestation";
   environmentLabel: string;
   environmentTag: string;
   recordedAt: string;
   attestation: ReleaseAttestationRecord;
   manualChecks: Record<string, ReleaseManualCheck>;
+  releaseMetadata?: ReleaseEvidenceMetadata | null;
 };
 
 type ReleaseHealthCaptureRecord = {
-  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture";
+  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture" | "phase_2_10_health_capture";
   environmentLabel: string;
   environmentTag: string;
   regionKey: string;
@@ -300,10 +319,11 @@ type ReleaseHealthCaptureRecord = {
     freezeRecommended: boolean;
   };
   notes: string | null;
+  releaseMetadata?: ReleaseEvidenceMetadata | null;
 };
 
 type ReleaseCohortEventRecord = {
-  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event";
+  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event" | "phase_2_10_cohort_event";
   eventType: "activation" | "freeze";
   environmentLabel: string;
   regionKey: string;
@@ -316,10 +336,11 @@ type ReleaseCohortEventRecord = {
   linkedSignoffRecordedAt: string | null;
   linkedHealthCaptureAt: string | null;
   recordedAt: string;
+  releaseMetadata?: ReleaseEvidenceMetadata | null;
 };
 
 type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9" | "phase_2_10";
   reviewer: string;
   environmentLabel: string;
   environmentTag?: string | null;
@@ -443,7 +464,24 @@ type ReleaseSignoffRecord = {
     workflowRunAttempt: string | null;
     workflowRunUrl: string | null;
   } | null;
+  releaseMetadata?: ReleaseEvidenceMetadata | null;
+  authoritativeOutcome?: ReleaseAuthoritativeOutcome;
   recordedAt: string;
+};
+
+type ReleaseLaunchPosture = {
+  status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown" | "awaiting_operator_dispatch";
+  reason: string | null;
+  commitSha: string | null;
+  environmentLabel: string | null;
+  environmentTag: string | null;
+  expectedLaunchMode: string | null;
+  latestRecordedAt: string | null;
+  eligibleForActivation: boolean;
+  authoritativeOutcome: ReleaseAuthoritativeOutcome | null;
+  dryRun: boolean;
+  source: ReleaseRecordSource | null;
+  workflowRunUrl: string | null;
 };
 
 type ReleaseEvidenceBundle = {
@@ -461,16 +499,7 @@ type ReleaseEvidenceBundle = {
   };
   latestActivation: ReleaseCohortEventRecord | null;
   latestFreeze: ReleaseCohortEventRecord | null;
-  launchPosture: {
-    status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown";
-    reason: string | null;
-    commitSha: string | null;
-    environmentLabel: string | null;
-    environmentTag: string | null;
-    expectedLaunchMode: string | null;
-    latestRecordedAt: string | null;
-    eligibleForActivation: boolean;
-  };
+  launchPosture: ReleaseLaunchPosture;
   activationGate: {
     allowed: boolean;
     blockers: string[];
@@ -488,6 +517,8 @@ type ReleaseEvidenceBundle = {
       items: PilotDrillRecord[];
     };
   };
+  decisionSummaryMarkdown: string;
+  blockerLedger: string[];
 };
 
 type PilotHealthSnapshot = {
@@ -744,6 +775,34 @@ function readinessTone(status: ReadinessStatus): "healthy" | "watch" | "alert" {
 
 function formatPercent(value: number | null): string {
   return value == null ? "n/a" : `${value.toFixed(2)}%`;
+}
+
+function formatStatusLabel(value: string | null | undefined): string {
+  return value ? value.replaceAll("_", " ") : "unknown";
+}
+
+function releasePostureTone(
+  status: ReleaseLaunchPosture["status"] | null | undefined,
+): "healthy" | "watch" | "alert" {
+  if (status === "pilot_go") {
+    return "healthy";
+  }
+  if (status === "awaiting_operator_dispatch" || status === "stale") {
+    return "watch";
+  }
+  return "alert";
+}
+
+function downloadBlob(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 const releaseManualCheckLabels: Record<string, string> = {
@@ -1212,6 +1271,7 @@ export function OpsPage() {
   const freezeConfirmationToken = pilotHealth
     ? `FREEZE PILOT ${pilotHealth.region.regionKey.toUpperCase()}`
     : "FREEZE PILOT";
+  const evidenceExportDate = new Date().toISOString().slice(0, 10);
 
   const runAction = async (work: () => Promise<void>, successMessage: string) => {
     setActionState("working");
@@ -1333,15 +1393,33 @@ export function OpsPage() {
     if (!releaseEvidence) {
       return;
     }
-    const blob = new Blob([JSON.stringify(releaseEvidence, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `release-evidence-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      `release-packet-${evidenceExportDate}.json`,
+      `${JSON.stringify(releaseEvidence, null, 2)}\n`,
+      "application/json",
+    );
+  };
+
+  const exportDecisionSummary = () => {
+    if (!releaseEvidence?.decisionSummaryMarkdown) {
+      return;
+    }
+    downloadBlob(
+      `release-decision-summary-${evidenceExportDate}.md`,
+      releaseEvidence.decisionSummaryMarkdown,
+      "text/markdown",
+    );
+  };
+
+  const exportBlockerLedger = () => {
+    if (!releaseEvidence?.blockerLedger.length) {
+      return;
+    }
+    downloadBlob(
+      `release-blocker-ledger-${evidenceExportDate}.txt`,
+      `${releaseEvidence.blockerLedger.map((item) => `- ${item}`).join("\n")}\n`,
+      "text/plain",
+    );
   };
 
   return (
@@ -1383,6 +1461,9 @@ export function OpsPage() {
           ) : null}
           <div className="ops-note">
             Latest attestation {latestAttestation ? new Date(latestAttestation.recordedAt).toLocaleString() : "none"} · latest health capture {latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "none"}
+          </div>
+          <div className={`ops-note ops-note--${releasePostureTone(launchPosture?.status)}`}>
+            Authoritative outcome {formatStatusLabel(latestSignoff?.authoritativeOutcome ?? launchPosture?.authoritativeOutcome)} · run mode {launchPosture?.dryRun ? "dry-run" : "live"} · source {launchPosture?.source ?? latestSignoff?.releaseMetadata?.source ?? "unknown"}
           </div>
           <div className="ops-form-grid">
             <div className="ops-form-panel">
@@ -1808,7 +1889,13 @@ export function OpsPage() {
                   Freeze / rollback pilot
                 </button>
                 <button onClick={exportEvidence} disabled={!releaseEvidence}>
-                  Export evidence JSON
+                  Export release packet JSON
+                </button>
+                <button onClick={exportDecisionSummary} disabled={!releaseEvidence?.decisionSummaryMarkdown}>
+                  Export decision summary
+                </button>
+                <button onClick={exportBlockerLedger} disabled={!releaseEvidence?.blockerLedger.length}>
+                  Export blocker ledger
                 </button>
               </div>
             </div>
@@ -1854,9 +1941,9 @@ export function OpsPage() {
                   <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "unrecorded"}</strong>
                   <small>{pilotHealth.operations.smoke.latest ? `Recorded ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No signoff record yet"}</small>
                 </div>
-                <div className={`ops-kpi ops-kpi--${launchPosture?.status === "pilot_go" ? "healthy" : launchPosture?.status === "stale" ? "watch" : "alert"}`}>
+                <div className={`ops-kpi ops-kpi--${releasePostureTone(launchPosture?.status)}`}>
                   <span>Launch posture</span>
-                  <strong>{launchPosture?.status.replaceAll("_", " ") ?? "unknown"}</strong>
+                  <strong>{formatStatusLabel(launchPosture?.status)}</strong>
                   <small>{launchPosture?.reason ?? "No persisted launch posture yet"}</small>
                 </div>
                 <div className="ops-kpi">
@@ -1878,6 +1965,11 @@ export function OpsPage() {
               {activationGate && !activationGate.allowed ? (
                 <div className="ops-note ops-note--alert">
                   Cohort activation is blocked: {activationGate.blockers.join(" ")}
+                </div>
+              ) : null}
+              {releaseEvidence?.decisionSummaryMarkdown ? (
+                <div className="ops-note">
+                  Decision summary ready for export from the latest managed runner packet.
                 </div>
               ) : null}
               {pilotHealth.launch.activationStartedAt ? (
@@ -1913,7 +2005,7 @@ export function OpsPage() {
                 </div>
                 <div className={`ops-kpi ops-kpi--${readinessTone(pilotHealth.operations.smoke.status)}`}>
                   <span>Latest signoff</span>
-                  <strong>{latestSignoff?.recommendation.replaceAll("_", " ") ?? "missing"}</strong>
+                  <strong>{formatStatusLabel(latestSignoff?.authoritativeOutcome ?? latestSignoff?.recommendation ?? "missing")}</strong>
                   <small>{latestSignoff?.reviewer ? `${latestSignoff.reviewer} · ${new Date(latestSignoff.recordedAt).toLocaleString()}` : "No live signoff on record"}</small>
                 </div>
                 <div className="ops-kpi">
@@ -1952,7 +2044,10 @@ export function OpsPage() {
                     Signoff commit {latestSignoff.commitSha} · migration {latestSignoff.migrationVersion} · {latestSignoff.environmentLabel}
                   </div>
                   <div className="ops-note">
-                    Managed runner {latestSignoff.managedRunner?.runnerType ?? "local"} · workflow {latestSignoff.managedRunner?.workflowName ?? "n/a"} · run {latestSignoff.managedRunner?.workflowRunUrl ?? "n/a"}
+                    Managed runner {latestSignoff.managedRunner?.runnerType ?? "local"} · workflow {latestSignoff.managedRunner?.workflowName ?? "n/a"} · run mode {latestSignoff.releaseMetadata?.dryRun ? "dry-run" : "live"} · run {latestSignoff.managedRunner?.workflowRunUrl ?? latestSignoff.releaseMetadata?.workflowRunUrl ?? "n/a"}
+                  </div>
+                  <div className={`ops-note ops-note--${releasePostureTone(launchPosture?.status)}`}>
+                    Authoritative outcome {formatStatusLabel(latestSignoff.authoritativeOutcome)} · launch posture {formatStatusLabel(launchPosture?.status)} · activation {activationGate?.allowed ? "eligible" : "blocked"}
                   </div>
                   <div className="ops-note">
                     Attested by {latestSignoff.attestation.operatorName} · approved by {latestSignoff.attestation.approverName} · expected {latestSignoff.attestation.expectedLaunchMode} · observed {latestSignoff.attestation.observedLaunchMode ?? "n/a"}
@@ -1960,14 +2055,24 @@ export function OpsPage() {
                   <div className="ops-note">
                     Attestation commit {latestSignoff.attestation.commitSha} · API {latestSignoff.attestation.apiUrlUsed ?? "n/a"} · Web {latestSignoff.attestation.webUrlUsed ?? "n/a"}
                   </div>
+                  {latestSignoff.releaseMetadata ? (
+                    <div className="ops-note">
+                      Release metadata SHA {latestSignoff.releaseMetadata.releaseSha} · env {latestSignoff.releaseMetadata.environmentLabel} · workflow {latestSignoff.releaseMetadata.workflowRunId ?? "n/a"} · source {latestSignoff.releaseMetadata.source}
+                    </div>
+                  ) : null}
                   {latestSignoff.liveEvidence ? (
                     <div className="ops-note">
                       Evidence source {latestSignoff.liveEvidence.attestationSource} / {latestSignoff.liveEvidence.drillSource} · health capture {latestSignoff.liveEvidence.healthCaptureRecordedAt ? new Date(latestSignoff.liveEvidence.healthCaptureRecordedAt).toLocaleString() : "missing"}
                     </div>
                   ) : null}
+                  {releaseEvidence?.blockerLedger.length ? (
+                    <div className="ops-note ops-note--alert">
+                      Blocker ledger: {releaseEvidence.blockerLedger.join(" ")}
+                    </div>
+                  ) : null}
                   {latestHealthCapture ? (
                     <div className="ops-note">
-                      Protected health snapshot {new Date(latestHealthCapture.capturedAt).toLocaleString()} · backend {latestHealthCapture.backendHealth.commitSha ?? "unknown"} · readiness {latestHealthCapture.protectedHealth.readinessStatus}
+                      Protected health snapshot {new Date(latestHealthCapture.capturedAt).toLocaleString()} · backend {latestHealthCapture.backendHealth.commitSha ?? "unknown"} · readiness {latestHealthCapture.protectedHealth.readinessStatus} · source {latestHealthCapture.releaseMetadata?.source ?? "unknown"}
                     </div>
                   ) : null}
                   <div className="ops-table-wrapper">

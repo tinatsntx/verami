@@ -32,7 +32,11 @@ const liveCommandSpecs = [
 
 const manualCheckDefinitions = MANUAL_CHECK_LABELS;
 const drillDefinitions = DRILL_LABELS;
-const requiredPhase28DrillKeys = REQUIRED_DRILL_KEYS;
+const requiredDrillKeys = REQUIRED_DRILL_KEYS;
+
+function readBooleanFlag(value) {
+  return /^(1|true|yes)$/i.test(String(value ?? "").trim());
+}
 
 function runJsonScript(scriptName) {
   const result = spawnSync(process.execPath, [path.join("scripts", "release", scriptName), "--json"], {
@@ -65,11 +69,7 @@ function runJsonScript(scriptName) {
 
 function getDefaultManualChecks() {
   return Object.keys(manualCheckDefinitions).reduce((acc, key) => {
-    acc[key] = {
-      status: "not_run",
-      notes: null,
-      evidenceLinks: [],
-    };
+    acc[key] = { status: "not_run", notes: null, evidenceLinks: [] };
     return acc;
   }, {});
 }
@@ -96,7 +96,8 @@ function getDefaultAttestation(preflight, commitSha, recordedAt) {
 }
 
 function getDefaultProtectedHealth(reasons) {
-  const readinessReasons = Array.isArray(reasons) && reasons.length ? reasons : ["Protected live health capture is missing."];
+  const readinessReasons =
+    Array.isArray(reasons) && reasons.length ? reasons : ["Protected live health capture is missing."];
   return {
     readinessStatus: "red",
     readinessRecommendation: "no_go",
@@ -122,10 +123,10 @@ function getDefaultProtectedHealth(reasons) {
 
 function getDefaultRequiredDrills(drills) {
   return {
-    totalRequired: requiredPhase28DrillKeys.length,
+    totalRequired: requiredDrillKeys.length,
     completed: 0,
     failed: 0,
-    missing: [...requiredPhase28DrillKeys],
+    missing: [...requiredDrillKeys],
     stale: [],
     items: Array.isArray(drills) ? drills : [],
   };
@@ -146,7 +147,6 @@ function buildCronHealth(healthCapture) {
   const tasks = Array.isArray(healthCapture.protectedHealth.cron.tasks)
     ? healthCapture.protectedHealth.cron.tasks
     : [];
-
   return {
     status: healthCapture.protectedHealth.cron.status,
     notes: healthCapture.protectedHealth.cron.notes,
@@ -157,21 +157,11 @@ function buildCronHealth(healthCapture) {
 
 function runCommand(command) {
   const result = runShellCommand(command);
-  return {
-    name: command,
-    status: result.status === 0 ? "passed" : "failed",
-    output: result.output,
-    required: true,
-  };
+  return { name: command, status: result.status === 0 ? "passed" : "failed", output: result.output, required: true };
 }
 
 function notRunCommand(command, reason) {
-  return {
-    name: command,
-    status: "not_run",
-    output: reason,
-    required: true,
-  };
+  return { name: command, status: "not_run", output: reason, required: true };
 }
 
 function getRequiredDrillMaxAgeHours() {
@@ -205,10 +195,10 @@ function summarizeDrills(drills, nowIso) {
   }
 
   const items = [...latestByKey.values()];
-  const missing = requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status !== "completed");
+  const missing = requiredDrillKeys.filter((key) => latestByKey.get(key)?.status !== "completed");
   const maxAgeHours = getRequiredDrillMaxAgeHours();
   const stale = items
-    .filter((item) => requiredPhase28DrillKeys.includes(item.drillKey))
+    .filter((item) => requiredDrillKeys.includes(item.drillKey))
     .filter((item) => item.status === "completed")
     .filter((item) => {
       const age = hoursBetween(item.completedAt || item.recordedAt, nowIso);
@@ -217,9 +207,9 @@ function summarizeDrills(drills, nowIso) {
     .map((item) => item.drillKey);
 
   return {
-    totalRequired: requiredPhase28DrillKeys.length,
-    completed: requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status === "completed").length,
-    failed: requiredPhase28DrillKeys.filter((key) => latestByKey.get(key)?.status === "failed").length,
+    totalRequired: requiredDrillKeys.length,
+    completed: requiredDrillKeys.filter((key) => latestByKey.get(key)?.status === "completed").length,
+    failed: requiredDrillKeys.filter((key) => latestByKey.get(key)?.status === "failed").length,
     missing,
     stale,
     items,
@@ -270,7 +260,87 @@ async function getJson(url, token) {
   return await response.json();
 }
 
-async function persistAttestation(apiUrl, token, preflight) {
+function buildManagedRunnerMetadata(dryRun) {
+  const workflowRunId = readString(process.env.GITHUB_RUN_ID);
+  const repository = readString(process.env.GITHUB_REPOSITORY);
+  const serverUrl = readString(process.env.GITHUB_SERVER_URL) ?? "https://github.com";
+  return {
+    runnerType: process.env.GITHUB_ACTIONS === "true" ? "managed" : "local",
+    environmentName:
+      readString(process.env.RELEASE_SIGNOFF_WORKFLOW_ENVIRONMENT) ??
+      readString(process.env.GITHUB_ENVIRONMENT) ??
+      (dryRun ? "pilot-release-dry-run" : "pilot-live-signoff"),
+    workflowName: readString(process.env.GITHUB_WORKFLOW),
+    workflowRunId,
+    workflowRunAttempt: readString(process.env.GITHUB_RUN_ATTEMPT),
+    workflowRunUrl:
+      workflowRunId && repository ? `${serverUrl}/${repository}/actions/runs/${workflowRunId}` : null,
+  };
+}
+
+function buildReleaseMetadata({ preflight, attestation, commitSha, recordedAt, dryRun, managedRunner }) {
+  return {
+    releaseSha: commitSha,
+    environmentLabel: preflight.environmentLabel || "unknown",
+    expectedLaunchMode: preflight.expectedLaunchMode || attestation.expectedLaunchMode || "unknown",
+    workflowRunId: managedRunner.workflowRunId || null,
+    workflowRunUrl: managedRunner.workflowRunUrl || null,
+    operatorName: attestation.operatorName || null,
+    approverName: attestation.approverName || null,
+    recordedAt,
+    dryRun,
+    source: managedRunner.runnerType === "managed" ? "managed_runner" : "unknown",
+  };
+}
+
+function attachReleaseMetadataToAttestation(item, releaseMetadata) {
+  if (!item) {
+    return null;
+  }
+  return {
+    ...item,
+    releaseMetadata: {
+      ...releaseMetadata,
+      environmentLabel: item.environmentLabel || releaseMetadata.environmentLabel,
+      expectedLaunchMode: item.attestation?.expectedLaunchMode || releaseMetadata.expectedLaunchMode,
+      operatorName: item.attestation?.operatorName || releaseMetadata.operatorName,
+      approverName: item.attestation?.approverName || releaseMetadata.approverName,
+      recordedAt: item.recordedAt || releaseMetadata.recordedAt,
+    },
+  };
+}
+
+function attachReleaseMetadataToDrills(drills, releaseMetadata) {
+  return normalizeDrills(drills).map((drill) => ({
+    ...drill,
+    releaseMetadata: {
+      ...releaseMetadata,
+      releaseSha: drill.commitSha || releaseMetadata.releaseSha,
+      environmentLabel: drill.environmentLabel || releaseMetadata.environmentLabel,
+      operatorName: drill.operatorName || releaseMetadata.operatorName,
+      approverName: drill.reviewerName || releaseMetadata.approverName,
+      recordedAt: drill.recordedAt || releaseMetadata.recordedAt,
+    },
+  }));
+}
+
+function attachReleaseMetadataToHealthCapture(item, releaseMetadata) {
+  if (!item) {
+    return null;
+  }
+  return {
+    ...item,
+    releaseMetadata: {
+      ...releaseMetadata,
+      releaseSha: item.backendHealth?.commitSha || releaseMetadata.releaseSha,
+      environmentLabel: item.environmentLabel || releaseMetadata.environmentLabel,
+      expectedLaunchMode: releaseMetadata.expectedLaunchMode,
+      recordedAt: item.capturedAt || releaseMetadata.recordedAt,
+    },
+  };
+}
+
+async function persistAttestation(apiUrl, token, preflight, releaseMetadata) {
   if (!preflight.attestationCapture) {
     return {
       persisted: false,
@@ -286,44 +356,40 @@ async function persistAttestation(apiUrl, token, preflight) {
       persisted: true,
       attempted: false,
       source: "backend_capture",
-      item: preflight.attestationCapture,
+      item: attachReleaseMetadataToAttestation(preflight.attestationCapture, releaseMetadata),
       reason: null,
     };
   }
 
+  const payload = attachReleaseMetadataToAttestation(preflight.attestationCapture, releaseMetadata);
   try {
-    const response = await postJson(`${apiUrl}/api/admin/release/attestation`, token, preflight.attestationCapture);
-    return {
-      persisted: true,
-      attempted: true,
-      source: "file",
-      item: response.item,
-      reason: null,
-    };
+    const response = await postJson(`${apiUrl}/api/admin/release/attestation`, token, payload);
+    return { persisted: true, attempted: true, source: "file", item: response.item, reason: null };
   } catch (error) {
     return {
       persisted: false,
       attempted: true,
       source: "file",
-      item: preflight.attestationCapture,
+      item: payload,
       reason: error instanceof Error ? error.message : String(error),
     };
   }
 }
 
-async function persistDrills(apiUrl, token, preflight) {
+async function persistDrills(apiUrl, token, preflight, releaseMetadata) {
+  const items = attachReleaseMetadataToDrills(preflight.drills, releaseMetadata);
   if (preflight.drillSource === "backend_capture") {
     return {
       persisted: true,
       attempted: false,
       source: "backend_capture",
       failures: [],
-      items: normalizeDrills(preflight.drills),
+      items,
     };
   }
 
   const failures = [];
-  for (const drill of normalizeDrills(preflight.drills)) {
+  for (const drill of items) {
     try {
       await postJson(`${apiUrl}/api/admin/release/drills`, token, drill);
     } catch (error) {
@@ -336,19 +402,23 @@ async function persistDrills(apiUrl, token, preflight) {
     attempted: true,
     source: "file",
     failures,
-    items: normalizeDrills(preflight.drills),
+    items,
   };
 }
 
-async function captureProtectedHealth(apiUrl, token, preflight, recordedAt) {
+async function captureProtectedHealth(apiUrl, token, preflight, releaseMetadata, recordedAt) {
   const response = await postJson(`${apiUrl}/api/admin/release/health/capture`, token, {
     environmentLabel: preflight.environmentLabel,
     environmentTag: preflight.environmentTag,
     regionKey: preflight.regionKey,
     capturedAt: recordedAt,
-    notes: "Captured by release:signoff:live before final recommendation.",
+    notes: `Captured by release:signoff before final recommendation (${releaseMetadata.dryRun ? "dry_run" : "live"}).`,
+    releaseMetadata: {
+      ...releaseMetadata,
+      recordedAt,
+    },
   });
-  return response.item;
+  return attachReleaseMetadataToHealthCapture(response.item, releaseMetadata);
 }
 
 async function persistSignoff(apiUrl, token, payload) {
@@ -365,44 +435,59 @@ async function persistSignoff(apiUrl, token, payload) {
   }
 }
 
-function buildManagedRunnerMetadata() {
-  const workflowRunId = readString(process.env.GITHUB_RUN_ID);
-  const repository = readString(process.env.GITHUB_REPOSITORY);
-  const serverUrl = readString(process.env.GITHUB_SERVER_URL) ?? "https://github.com";
-  return {
-    runnerType: process.env.GITHUB_ACTIONS === "true" ? "managed" : "local",
-    environmentName: readString(process.env.GITHUB_ENVIRONMENT) ?? "pilot-live-signoff",
-    workflowName: readString(process.env.GITHUB_WORKFLOW),
-    workflowRunId,
-    workflowRunAttempt: readString(process.env.GITHUB_RUN_ATTEMPT),
-    workflowRunUrl:
-      workflowRunId && repository ? `${serverUrl}/${repository}/actions/runs/${workflowRunId}` : null,
-  };
+function classifyOperatorDispatchBlocker(blocker) {
+  const lower = blocker.toLowerCase();
+  return (
+    lower.includes("operator") ||
+    lower.includes("approver") ||
+    lower.includes("attestation") ||
+    lower.includes("drill evidence") ||
+    lower.includes("release_signoff_admin_token") ||
+    lower.includes("protected admin endpoint") ||
+    lower.includes("workflow run audit trail") ||
+    lower.includes("awaiting operator dispatch") ||
+    lower.includes("protected evidence request failed (401") ||
+    lower.includes("protected pilot health check failed (401") ||
+    lower.includes("authorization")
+  );
 }
 
-function buildRecommendation(input) {
+function determineAuthoritativeOutcome({ dryRun, blockers }) {
+  if (dryRun) {
+    return blockers.length === 0 ? "awaiting_operator_dispatch" : "no_go/freeze";
+  }
+  if (blockers.length === 0) {
+    return "pilot_go";
+  }
+  return blockers.every(classifyOperatorDispatchBlocker) ? "awaiting_operator_dispatch" : "no_go/freeze";
+}
+
+function buildDecision(input) {
   const blockers = [];
   const warnings = [];
+  const strictLive = !input.dryRun;
 
-  if (!input.doctor.ok) {
-    blockers.push(...(input.doctor.failures || []));
-  }
-  if (!input.preflight.ok) {
-    blockers.push(...(input.preflight.failures || []));
-  }
-  if (!input.preflight.repoProof?.passed) {
-    blockers.push("Repo-proof did not pass on the current release SHA.");
+  if (!input.doctor.ok) blockers.push(...(input.doctor.failures || []));
+  if (!input.preflight.ok) blockers.push(...(input.preflight.failures || []));
+  if (!input.preflight.repoProof?.passed) blockers.push("Repo-proof did not pass on the current release SHA.");
+  if (input.preflight.requestedReleaseSha && input.preflight.requestedReleaseSha !== input.commitSha) {
+    blockers.push(`Requested release SHA ${input.preflight.requestedReleaseSha} does not match signoff commit ${input.commitSha}.`);
   }
   if (input.preflight.repoProof?.commitSha && input.preflight.repoProof.commitSha !== input.commitSha) {
-    blockers.push(
-      `Repo-proof commit SHA ${input.preflight.repoProof.commitSha} does not match signoff commit ${input.commitSha}.`,
-    );
+    blockers.push(`Repo-proof commit SHA ${input.preflight.repoProof.commitSha} does not match signoff commit ${input.commitSha}.`);
   }
   if (input.preflight.worktree && input.preflight.worktree.clean === false) {
     blockers.push("Worktree was dirty outside the approved release evidence outputs.");
   }
+  if (!input.managedRunner.workflowRunId || !input.managedRunner.workflowRunUrl) {
+    blockers.push("Managed workflow run metadata is missing.");
+  }
+  if (input.releaseMetadata.source !== "managed_runner") {
+    blockers.push("Release signoff was not recorded by the managed runner.");
+  }
   blockers.push(...listRequiredCommandFailures(input.commands));
-  blockers.push(...listManualFailures(input.manualChecks));
+  if (strictLive) blockers.push(...listManualFailures(input.manualChecks));
+  else warnings.push(...listManualFailures(input.manualChecks));
 
   if (!input.attestation.commitSha || input.attestation.commitSha !== input.commitSha) {
     blockers.push("Attestation commit SHA does not match the signoff commit.");
@@ -413,101 +498,60 @@ function buildRecommendation(input) {
   if (!input.attestation.webUrlUsed || input.attestation.webUrlUsed !== input.preflight.webUrl) {
     blockers.push("Attestation does not confirm the correct web URL was used.");
   }
-  if (!input.attestation.correctUrlsConfirmed) {
-    blockers.push("Attestation does not confirm the correct URLs were used.");
-  }
-  if (!input.attestation.correctLaunchModeConfirmed) {
-    blockers.push("Attestation does not confirm the intended launch mode.");
-  }
-  if (!input.attestation.goNoGoCriteriaAcknowledged) {
-    blockers.push("Attestation does not acknowledge the go / no-go criteria.");
-  }
-  if (input.liveEvidence.attestationSource !== "backend_capture") {
+  if (!input.attestation.correctUrlsConfirmed) blockers.push("Attestation does not confirm the correct URLs were used.");
+  if (!input.attestation.correctLaunchModeConfirmed) blockers.push("Attestation does not confirm the intended launch mode.");
+  if (!input.attestation.goNoGoCriteriaAcknowledged) blockers.push("Attestation does not acknowledge the go / no-go criteria.");
+  if (strictLive && input.liveEvidence.attestationSource !== "backend_capture") {
     blockers.push("Attestation was provided from a file instead of a backend-captured record.");
+  } else if (!strictLive && input.liveEvidence.attestationSource !== "backend_capture") {
+    warnings.push("Dry-run is using file-backed attestation evidence.");
   }
-  if (input.liveEvidence.drillSource !== "backend_capture") {
+  if (strictLive && input.liveEvidence.drillSource !== "backend_capture") {
     blockers.push("Drill evidence was provided from a file instead of backend-captured records.");
+  } else if (!strictLive && input.liveEvidence.drillSource !== "backend_capture") {
+    warnings.push("Dry-run is using file-backed drill evidence.");
   }
-  if (!input.liveEvidence.healthCaptureRecordedAt) {
-    blockers.push("Protected live health capture is missing.");
-  }
-  if (input.workerHealth.status === "red") {
-    blockers.push("Protected worker health is red.");
-  } else if (input.workerHealth.status === "yellow") {
-    warnings.push("Protected worker health is yellow.");
-  }
-  if (input.cronHealth.status === "red") {
-    blockers.push("Protected cron health is red.");
-  } else if (input.cronHealth.status === "yellow") {
-    warnings.push("Protected cron health is yellow.");
-  }
-  if (input.protectedHealth.readinessStatus === "red") {
-    blockers.push("Protected readiness snapshot is red.");
-  } else if (input.protectedHealth.readinessStatus === "yellow") {
-    warnings.push("Protected readiness snapshot is yellow.");
-  }
-  if (input.healthCapture?.pilotReadiness?.recommendation !== "pilot_go") {
-    blockers.push("Protected live health capture does not recommend go.");
-  }
-  if (input.healthCapture?.pilotReadiness?.freezeRecommended) {
-    blockers.push("Current watch thresholds recommend freeze instead of activation.");
+  if (!input.liveEvidence.healthCaptureRecordedAt) blockers.push("Protected live health capture is missing.");
+  if (strictLive) {
+    if (input.workerHealth.status === "red") blockers.push("Protected worker health is red.");
+    else if (input.workerHealth.status === "yellow") warnings.push("Protected worker health is yellow.");
+    if (input.cronHealth.status === "red") blockers.push("Protected cron health is red.");
+    else if (input.cronHealth.status === "yellow") warnings.push("Protected cron health is yellow.");
+    if (input.protectedHealth.readinessStatus === "red") blockers.push("Protected readiness snapshot is red.");
+    else if (input.protectedHealth.readinessStatus === "yellow") warnings.push("Protected readiness snapshot is yellow.");
+    if (input.healthCapture?.pilotReadiness?.recommendation !== "pilot_go") blockers.push("Protected live health capture does not recommend go.");
+    if (input.healthCapture?.pilotReadiness?.freezeRecommended) blockers.push("Current watch thresholds recommend freeze instead of activation.");
+  } else {
+    if (input.workerHealth.status !== "green") warnings.push(`Dry-run protected worker health is ${input.workerHealth.status}.`);
+    if (input.cronHealth.status !== "green") warnings.push(`Dry-run protected cron health is ${input.cronHealth.status}.`);
+    if (input.protectedHealth.readinessStatus !== "green") warnings.push(`Dry-run protected readiness snapshot is ${input.protectedHealth.readinessStatus}.`);
+    if (input.healthCapture?.pilotReadiness?.recommendation !== "pilot_go") warnings.push("Dry-run protected live health capture does not recommend go.");
+    if (input.healthCapture?.pilotReadiness?.freezeRecommended) warnings.push("Dry-run watch thresholds recommend freeze on the safe environment.");
   }
   if (input.healthCapture?.backendHealth?.commitSha && input.healthCapture.backendHealth.commitSha !== input.commitSha) {
-    blockers.push(
-      `Protected live health capture commit SHA ${input.healthCapture.backendHealth.commitSha} does not match ${input.commitSha}.`,
-    );
+    blockers.push(`Protected live health capture commit SHA ${input.healthCapture.backendHealth.commitSha} does not match ${input.commitSha}.`);
   }
   if (input.drillSummary.missing.length) {
-    blockers.push(
-      `Required drills are missing completed evidence: ${input.drillSummary.missing
-        .map((key) => drillDefinitions[key])
-        .join(", ")}.`,
-    );
+    blockers.push(`Required drills are missing completed evidence: ${input.drillSummary.missing.map((key) => drillDefinitions[key]).join(", ")}.`);
   }
   if (input.drillSummary.stale.length) {
-    blockers.push(
-      `Required drills are outside the ${getRequiredDrillMaxAgeHours()}h recency window: ${input.drillSummary.stale
-        .map((key) => drillDefinitions[key])
-        .join(", ")}.`,
-    );
+    blockers.push(`Required drills are outside the ${getRequiredDrillMaxAgeHours()}h recency window: ${input.drillSummary.stale.map((key) => drillDefinitions[key]).join(", ")}.`);
   }
-  if (input.drillSummary.items.some((item) => item.commitSha && item.commitSha !== input.commitSha)) {
-    blockers.push("Drill evidence commit SHA does not match the signoff commit.");
-  }
-  if (input.drillSummary.failed > 0) {
-    blockers.push("At least one required drill is marked failed.");
-  }
-  if (!input.attestationPersist.persisted && input.attestationPersist.attempted) {
-    blockers.push(`Attestation persistence failed: ${input.attestationPersist.reason}`);
-  }
-  if (!input.drillPersist.persisted && input.drillPersist.attempted) {
-    blockers.push(`Drill persistence failed: ${input.drillPersist.failures.join(" ")}`);
-  }
-  if (!input.signoffPersist.persisted && input.signoffPersist.attempted) {
-    blockers.push(`Signoff persistence failed: ${input.signoffPersist.reason}`);
-  }
+  if (input.drillSummary.items.some((item) => item.commitSha && item.commitSha !== input.commitSha)) blockers.push("Drill evidence commit SHA does not match the signoff commit.");
+  if (input.drillSummary.items.some((item) => item.releaseMetadata?.dryRun !== input.dryRun)) blockers.push("Drill evidence dry-run metadata does not match the signoff mode.");
+  if (input.drillSummary.failed > 0) blockers.push("At least one required drill is marked failed.");
+  if (!input.attestationPersist.persisted && input.attestationPersist.attempted) blockers.push(`Attestation persistence failed: ${input.attestationPersist.reason}`);
+  if (!input.drillPersist.persisted && input.drillPersist.attempted) blockers.push(`Drill persistence failed: ${input.drillPersist.failures.join(" ")}`);
+  if (!input.signoffPersist.persisted && input.signoffPersist.attempted) blockers.push(`Signoff persistence failed: ${input.signoffPersist.reason}`);
 
   const uniqueBlockers = [...new Set(blockers)];
   const uniqueWarnings = [...new Set(warnings)];
-
-  if (uniqueBlockers.length) {
-    return {
-      recommendation: "no_go",
-      blockers: uniqueBlockers,
-      warnings: uniqueWarnings,
-    };
-  }
-  if (uniqueWarnings.length) {
-    return {
-      recommendation: "pilot_go_with_restrictions",
-      blockers: uniqueBlockers,
-      warnings: uniqueWarnings,
-    };
-  }
+  const recommendation = uniqueBlockers.length ? "no_go" : uniqueWarnings.length ? "pilot_go_with_restrictions" : "pilot_go";
   return {
-    recommendation: "pilot_go",
+    recommendation,
     blockers: uniqueBlockers,
     warnings: uniqueWarnings,
+    authoritativeOutcome: determineAuthoritativeOutcome({ dryRun: input.dryRun, blockers: uniqueBlockers }),
   };
 }
 
@@ -519,20 +563,17 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "release operator",
         severity: "critical",
-        evidence: [
-          `node=${context.preflight.toolchain?.actualNode || "unknown"}`,
-          `npm=${context.preflight.toolchain?.actualNpm || "unknown"}`,
-        ],
-        nextAction: "Re-run the release lane on the supported Node 20.19.x / npm 10.x toolchain.",
+        evidence: [`node=${context.preflight.toolchain?.actualNode || "unknown"}`, `npm=${context.preflight.toolchain?.actualNpm || "unknown"}`],
+        nextAction: "Re-run the managed release lane on the supported Node 20.19.x / npm 10.x toolchain.",
       };
     }
-    if (lower.includes("repo-proof") || lower.includes("worktree")) {
+    if (lower.includes("repo-proof") || lower.includes("worktree") || lower.includes("release sha")) {
       return {
         blocker,
         owner: "release operator",
         severity: "critical",
-        evidence: [context.preflight.repoProof?.artifactPath || "docs/release-signoff/<date>-phase-2-9-repo-proof.json"],
-        nextAction: "Run npm run release:repo-proof on the current commit from a clean worktree before live signoff.",
+        evidence: [context.preflight.repoProof?.artifactPath || "docs/release-signoff/<date>-phase-2-10-repo-proof.json"],
+        nextAction: "Run npm run release:repo-proof on the intended release commit from a clean managed-runner worktree.",
       };
     }
     if (lower.includes("attestation") || lower.includes("manual")) {
@@ -540,8 +581,8 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "launch operator",
         severity: "critical",
-        evidence: ["Named operator/approver attestation captured in /admin/ops"],
-        nextAction: "Capture or correct the live attestation and manual checks in /admin/ops, then re-run go/no-go.",
+        evidence: ["Named operator / approver attestation captured in /admin/ops"],
+        nextAction: "Capture or correct the attestation in /admin/ops, then dispatch the managed workflow again.",
       };
     }
     if (lower.includes("drill")) {
@@ -549,8 +590,8 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "launch operator",
         severity: "critical",
-        evidence: ["Backend drill records or drill JSON evidence"],
-        nextAction: "Complete the required Phase 2.9 drills, attach evidence, and ensure the records are fresh.",
+        evidence: ["Backend drill records or approved dry-run input JSON"],
+        nextAction: "Record or refresh the required drills so they match the target commit and environment.",
       };
     }
     if (lower.includes("health capture") || lower.includes("worker") || lower.includes("cron") || lower.includes("readiness")) {
@@ -559,7 +600,16 @@ function buildBlockerLedger(blockers, context) {
         owner: "launch operator",
         severity: "critical",
         evidence: ["Protected /api/admin/pilot/health snapshot and release health capture"],
-        nextAction: "Capture fresh protected live health on the release commit and resolve any red readiness conditions.",
+        nextAction: "Capture fresh protected health from the managed runner and resolve any red readiness conditions.",
+      };
+    }
+    if (lower.includes("managed workflow") || lower.includes("authorization") || lower.includes("admin token")) {
+      return {
+        blocker,
+        owner: "release operator",
+        severity: "critical",
+        evidence: ["Managed runner workflow metadata and protected environment secrets"],
+        nextAction: "Restore the protected workflow token/approval path, then dispatch the managed runner again.",
       };
     }
     if (lower.includes("required command")) {
@@ -567,8 +617,8 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "release operator",
         severity: "critical",
-        evidence: ["Live command output in the Phase 2.9 signoff artifact"],
-        nextAction: "Fix the failing verification command and re-run the official release lane from repo-proof onward.",
+        evidence: ["Managed runner live command output in the release artifact"],
+        nextAction: "Fix the failing verification command and rerun the official release lane from repo-proof onward.",
       };
     }
     if (lower.includes("signoff persistence") || lower.includes("attestation persistence") || lower.includes("drill persistence")) {
@@ -576,25 +626,16 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "backend admin",
         severity: "high",
-        evidence: ["Admin audit persistence result in the Phase 2.9 artifact"],
-        nextAction: "Restore admin write access or token validity, then re-run the affected persistence step.",
-      };
-    }
-    if (lower.includes("release_signoff_") || lower.includes("database_url")) {
-      return {
-        blocker,
-        owner: "release operator",
-        severity: "critical",
-        evidence: ["Release environment variable inventory"],
-        nextAction: "Export the required safe-environment variables and confirmations, then re-run preflight.",
+        evidence: ["Managed runner persistence result in the Phase 2.10 artifact"],
+        nextAction: "Restore admin write access or token validity, then rerun the affected managed-runner step.",
       };
     }
     return {
       blocker,
       owner: "release operator",
       severity: "critical",
-      evidence: ["Phase 2.9 signoff artifact"],
-      nextAction: "Resolve the blocker and repeat the live signoff lane from repo-proof.",
+      evidence: ["Phase 2.10 managed runner signoff artifact"],
+      nextAction: "Resolve the blocker and rerun the managed release lane.",
     };
   });
 }
@@ -602,19 +643,10 @@ function buildBlockerLedger(blockers, context) {
 function buildMarkdown(artifact) {
   const signoff = artifact.signoff;
   const blockerLines = artifact.decision.blockerLedger.length
-    ? artifact.decision.blockerLedger
-        .map(
-          (item) =>
-            `- ${item.blocker}\n  owner: ${item.owner} · severity: ${item.severity} · evidence: ${item.evidence.join(", ")} · next: ${item.nextAction}`,
-        )
-        .join("\n")
+    ? artifact.decision.blockerLedger.map((item) => `- ${item.blocker}\n  owner: ${item.owner} · severity: ${item.severity} · evidence: ${item.evidence.join(", ")} · next: ${item.nextAction}`).join("\n")
     : "- none";
-  const repoProofLines = artifact.repoProof.commands
-    .map((command) => `- ${command.name}: ${command.status}`)
-    .join("\n");
-  const liveCommandLines = artifact.liveCommands
-    .map((command) => `- ${command.name}: ${command.status}`)
-    .join("\n");
+  const repoProofLines = artifact.repoProof.commands.map((command) => `- ${command.name}: ${command.status}`).join("\n");
+  const liveCommandLines = artifact.liveCommands.map((command) => `- ${command.name}: ${command.status}`).join("\n");
   const persistedLines = [
     `- repo-proof artifact: ${artifact.repoProof.artifactPath}`,
     `- phase artifact markdown: ${path.relative(cwd, markdownOutputFile).replace(/\\/g, "/")}`,
@@ -628,8 +660,10 @@ function buildMarkdown(artifact) {
 
 ## Phase
 
-- Phase: ${PHASE_LABEL} managed release runner + human evidence closure
+- Phase: ${PHASE_LABEL} managed release execution + authoritative go/freeze
+- Run mode: ${artifact.runMode}
 - Launch state: ${artifact.launchState}
+- Authoritative outcome: ${artifact.decision.authoritativeOutcome}
 - Recommendation: ${artifact.decision.recommendation}
 - Commit: ${artifact.commitSha}
 - Environment: ${signoff.environmentLabel} (${signoff.environmentTag || "unknown"})
@@ -644,6 +678,7 @@ function buildMarkdown(artifact) {
 
 - Passed: ${artifact.repoProof.passed ? "yes" : "no"}
 - Recorded at: ${artifact.repoProof.recordedAt || "n/a"}
+- Requested release SHA: ${artifact.repoProof.requestedReleaseSha || "n/a"}
 - Toolchain: node ${artifact.repoProof.toolchain.actualNode || "unknown"} / npm ${artifact.repoProof.toolchain.actualNpm || "unknown"}
 - Artifact: ${artifact.repoProof.artifactPath}
 
@@ -681,13 +716,16 @@ ${artifact.humanFollowUp.length ? artifact.humanFollowUp.map((item) => `- ${item
 `;
 }
 
-function buildFallbackPreflight(run, commitSha) {
+function buildFallbackPreflight(run, commitSha, dryRun) {
   return {
     ok: false,
     failures: Array.isArray(run.parsed?.failures) ? run.parsed.failures : ["Preflight did not produce a valid result."],
     warnings: [],
     summary: Array.isArray(run.parsed?.failures) ? run.parsed.failures.join(" ") : "Preflight failed.",
     commitSha,
+    requestedReleaseSha: readString(process.env.RELEASE_SIGNOFF_REQUESTED_SHA),
+    runMode: dryRun ? "dry_run" : "live",
+    dryRun,
     executedAt: new Date().toISOString(),
     environmentLabel: "unknown",
     environmentTag: "unknown",
@@ -695,33 +733,10 @@ function buildFallbackPreflight(run, commitSha) {
     requiredEnvironment: [],
     safeLiveTestingConfirmed: false,
     safeDatabaseConfirmed: false,
-    toolchain: run.parsed?.toolchain || {
-      requiredNode: null,
-      requiredNpm: null,
-      actualNode: process.version.replace(/^v/, ""),
-      actualNpm: null,
-    },
-    worktree: run.parsed?.worktree || {
-      clean: false,
-      dirtyPaths: [],
-      allowedDirtyPaths: [],
-      unauthorizedDirtyPaths: [],
-    },
-    repoProof: run.parsed?.repoProof || {
-      command: "npm run release:repo-proof",
-      artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
-      commitSha: null,
-      recordedAt: null,
-      passed: false,
-      commands: [],
-    },
-    adminAuth: run.parsed?.adminAuth || {
-      ok: false,
-      failures: ["Admin auth check did not run."],
-      warnings: [],
-      checklist: [],
-      endpoints: [],
-    },
+    toolchain: run.parsed?.toolchain || { requiredNode: null, requiredNpm: null, actualNode: process.version.replace(/^v/, ""), actualNpm: null },
+    worktree: run.parsed?.worktree || { clean: false, dirtyPaths: [], allowedDirtyPaths: [], unauthorizedDirtyPaths: [] },
+    repoProof: run.parsed?.repoProof || { command: "npm run release:repo-proof", artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"), commitSha: null, recordedAt: null, passed: false, commands: [] },
+    adminAuth: run.parsed?.adminAuth || { ok: false, failures: ["Admin auth check did not run."], warnings: [], checklist: [], endpoints: [] },
     attestationSource: "backend_capture",
     drillSource: "backend_capture",
     attestationCapture: null,
@@ -735,6 +750,9 @@ function buildFallbackPreflight(run, commitSha) {
 async function main() {
   const generatedAt = new Date().toISOString();
   const commitSha = getCommitSha();
+  const dryRun = readBooleanFlag(process.env.RELEASE_SIGNOFF_DRY_RUN);
+  const runMode = dryRun ? "dry_run" : "live";
+  const managedRunner = buildManagedRunnerMetadata(dryRun);
   const doctorRun = runJsonScript("doctor.cjs");
   const doctor =
     doctorRun.parsed && typeof doctorRun.parsed === "object" && "ok" in doctorRun.parsed
@@ -751,11 +769,12 @@ async function main() {
   const preflight =
     preflightRun.parsed && typeof preflightRun.parsed === "object" && "ok" in preflightRun.parsed
       ? preflightRun.parsed
-      : buildFallbackPreflight(preflightRun, commitSha);
+      : buildFallbackPreflight(preflightRun, commitSha, dryRun);
   const recordedAt = new Date().toISOString();
   const attestationCapture = preflight.attestationCapture;
   const attestation = attestationCapture?.attestation ?? getDefaultAttestation(preflight, commitSha, recordedAt);
   const manualChecks = attestationCapture?.manualChecks ?? getDefaultManualChecks();
+  const releaseMetadata = buildReleaseMetadata({ preflight, attestation, commitSha, recordedAt, dryRun, managedRunner });
   const defaultProtectedHealth = getDefaultProtectedHealth(preflight.failures);
   const defaultDrills = getDefaultRequiredDrills(preflight.drills);
   const defaultWorkerHealth = {
@@ -780,15 +799,15 @@ async function main() {
     persisted: false,
     attempted: false,
     source: preflight.attestationSource,
-    item: attestationCapture ?? null,
-      reason: "Not attempted because doctor or preflight failed.",
-    };
+    item: attachReleaseMetadataToAttestation(attestationCapture, releaseMetadata),
+    reason: "Not attempted because doctor or preflight failed.",
+  };
   let drillPersist = {
     persisted: false,
     attempted: false,
     source: preflight.drillSource,
     failures: doctor.ok && preflight.ok ? [] : ["Not attempted because doctor or preflight failed."],
-    items: normalizeDrills(preflight.drills),
+    items: attachReleaseMetadataToDrills(preflight.drills, releaseMetadata),
   };
   let healthCapture = null;
   let drillSummary = defaultDrills;
@@ -798,20 +817,15 @@ async function main() {
   let signoffPersist = {
     persisted: false,
     attempted: false,
-      reason: "Not attempted because doctor or preflight failed.",
-      item: null,
-    };
+    reason: "Not attempted because doctor or preflight failed.",
+    item: null,
+  };
 
   if (doctor.ok && preflight.ok) {
     commands = liveCommandSpecs.map(runCommand);
-    attestationPersist = await persistAttestation(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
-    drillPersist = await persistDrills(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
-    healthCapture = await captureProtectedHealth(
-      preflight.apiUrl,
-      process.env.RELEASE_SIGNOFF_ADMIN_TOKEN,
-      preflight,
-      recordedAt,
-    );
+    attestationPersist = await persistAttestation(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight, releaseMetadata);
+    drillPersist = await persistDrills(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight, releaseMetadata);
+    healthCapture = await captureProtectedHealth(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight, releaseMetadata, recordedAt);
     drillSummary = summarizeDrills(drillPersist.items, recordedAt);
     protectedHealth = healthCapture?.protectedHealth ?? defaultProtectedHealth;
     workerHealth = healthCapture ? buildWorkerHealth(healthCapture) : defaultWorkerHealth;
@@ -820,19 +834,18 @@ async function main() {
 
   const liveEvidence = {
     attestationSource: preflight.attestationSource || "backend_capture",
-    attestationRecordedAt: attestationCapture?.recordedAt || null,
+    attestationRecordedAt: attestationPersist.item?.recordedAt || attestationCapture?.recordedAt || null,
     healthCaptureRecordedAt: healthCapture?.capturedAt || null,
     healthCaptureFreshUntil:
       healthCapture?.capturedAt && healthCapture?.freshnessWindowMinutes
         ? new Date(new Date(healthCapture.capturedAt).getTime() + healthCapture.freshnessWindowMinutes * 60 * 1000).toISOString()
         : null,
-    healthCaptureActor: readString(process.env.RELEASE_SIGNOFF_HEALTH_CAPTURE_ACTOR),
+    healthCaptureActor: releaseMetadata.operatorName,
     healthCaptureEnvironmentTag: healthCapture?.environmentTag || null,
     drillSource: preflight.drillSource || "backend_capture",
     requiredDrillMaxAgeHours: getRequiredDrillMaxAgeHours(),
     bundleJsonPath: path.relative(cwd, jsonOutputFile).replace(/\\/g, "/"),
   };
-  const managedRunner = buildManagedRunnerMetadata();
 
   const payload = {
     schemaVersion: PHASE_SCHEMA_VERSION,
@@ -861,76 +874,30 @@ async function main() {
       safeDatabaseConfirmed: Boolean(preflight.safeDatabaseConfirmed),
       requiredEnvironment: Array.isArray(preflight.requiredEnvironment) ? preflight.requiredEnvironment : [],
       warnings: Array.isArray(preflight.warnings) ? preflight.warnings : [],
-      toolchain: preflight.toolchain || {
-        requiredNode: null,
-        requiredNpm: null,
-        actualNode: null,
-        actualNpm: null,
-      },
-      worktree: preflight.worktree || {
-        clean: false,
-        dirtyPaths: [],
-        allowedDirtyPaths: [],
-        unauthorizedDirtyPaths: [],
-      },
-      repoProof: preflight.repoProof || {
-        command: "npm run release:repo-proof",
-        artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
-        commitSha: null,
-        recordedAt: null,
-        passed: false,
-        commands: [],
-      },
+      toolchain: preflight.toolchain || { requiredNode: null, requiredNpm: null, actualNode: null, actualNpm: null },
+      worktree: preflight.worktree || { clean: false, dirtyPaths: [], allowedDirtyPaths: [], unauthorizedDirtyPaths: [] },
+      repoProof: preflight.repoProof || { command: "npm run release:repo-proof", artifactPath: path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"), commitSha: null, recordedAt: null, passed: false, commands: [] },
     },
     recommendation: "no_go",
+    authoritativeOutcome: "no_go/freeze",
     summary: null,
     liveEvidence,
+    releaseMetadata,
     managedRunner,
     recordedAt,
   };
 
-  let decision = buildRecommendation({
-    commitSha,
-    doctor,
-    preflight,
-    commands,
-    manualChecks,
-    attestation,
-    workerHealth,
-    cronHealth,
-    protectedHealth,
-    healthCapture,
-    drillSummary,
-    liveEvidence,
-    attestationPersist,
-    drillPersist,
-    signoffPersist,
-  });
+  let decision = buildDecision({ dryRun, commitSha, doctor, preflight, commands, manualChecks, attestation, workerHealth, cronHealth, protectedHealth, healthCapture, drillSummary, liveEvidence, managedRunner, releaseMetadata, attestationPersist, drillPersist, signoffPersist });
   payload.recommendation = decision.recommendation;
-  payload.summary = decision.blockers.join(" ") || decision.warnings.join(" ") || "All required live evidence is present.";
+  payload.authoritativeOutcome = decision.authoritativeOutcome;
+  payload.summary = decision.blockers.join(" ") || decision.warnings.join(" ") || "All required release evidence is present.";
 
   if (doctor.ok && preflight.ok) {
     signoffPersist = await persistSignoff(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, payload);
-    decision = buildRecommendation({
-      commitSha,
-      doctor,
-      preflight,
-      commands,
-      manualChecks,
-      attestation,
-      workerHealth,
-      cronHealth,
-      protectedHealth,
-      healthCapture,
-      drillSummary,
-      liveEvidence,
-      attestationPersist,
-      drillPersist,
-      signoffPersist,
-    });
+    decision = buildDecision({ dryRun, commitSha, doctor, preflight, commands, manualChecks, attestation, workerHealth, cronHealth, protectedHealth, healthCapture, drillSummary, liveEvidence, managedRunner, releaseMetadata, attestationPersist, drillPersist, signoffPersist });
     payload.recommendation = decision.recommendation;
-    payload.summary =
-      decision.blockers.join(" ") || decision.warnings.join(" ") || "All required live evidence is present.";
+    payload.authoritativeOutcome = decision.authoritativeOutcome;
+    payload.summary = decision.blockers.join(" ") || decision.warnings.join(" ") || "All required release evidence is present.";
   }
 
   let evidenceBundle = null;
@@ -938,34 +905,25 @@ async function main() {
     try {
       evidenceBundle = (await getJson(`${preflight.apiUrl}/api/admin/release/evidence`, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN)).item ?? null;
     } catch (error) {
-      evidenceBundle = {
-        generatedAt,
-        activationGate: {
-          allowed: false,
-          blockers: [error instanceof Error ? error.message : String(error)],
-        },
-      };
+      evidenceBundle = { generatedAt, activationGate: { allowed: false, blockers: [error instanceof Error ? error.message : String(error)] } };
     }
   } else {
-    evidenceBundle = {
-      generatedAt,
-      activationGate: {
-        allowed: false,
-        blockers: [...decision.blockers],
-      },
-    };
+    evidenceBundle = { generatedAt, activationGate: { allowed: false, blockers: [...decision.blockers] } };
   }
 
   const artifact = {
     generatedAt,
     phase: PHASE_LABEL,
+    runMode,
+    dryRun,
     doctor,
     commitSha,
-    launchState: decision.recommendation === "pilot_go" ? "GO" : "NO_GO/FREEZE",
+    launchState: decision.authoritativeOutcome.toUpperCase(),
     repoProof: {
       passed: Boolean(preflight.repoProof?.passed),
       recordedAt: preflight.repoProof?.recordedAt || null,
       commitSha: preflight.repoProof?.commitSha || null,
+      requestedReleaseSha: preflight.requestedReleaseSha || readString(process.env.RELEASE_SIGNOFF_REQUESTED_SHA),
       artifactPath: preflight.repoProof?.artifactPath || path.relative(cwd, repoProofOutputFile).replace(/\\/g, "/"),
       toolchain: payload.preflight.toolchain,
       commands: Array.isArray(preflight.repoProof?.commands) ? preflight.repoProof.commands : [],
@@ -973,44 +931,38 @@ async function main() {
     preflight,
     liveCommands: commands,
     signoff: payload,
-    persistence: {
-      attestation: attestationPersist,
-      drills: drillPersist,
-      signoff: signoffPersist,
-    },
+    persistence: { attestation: attestationPersist, drills: drillPersist, signoff: signoffPersist },
     decision: {
       recommendation: decision.recommendation,
+      authoritativeOutcome: decision.authoritativeOutcome,
       blockers: decision.blockers,
       warnings: decision.warnings,
       freezeReason: decision.blockers[0] ?? null,
       blockerLedger: buildBlockerLedger(decision.blockers, { preflight: payload.preflight }),
     },
-    activation: {
-      activated: false,
-      attempted: false,
-      event: null,
-      blockers: evidenceBundle?.activationGate?.blockers || decision.blockers,
-    },
-    watch: {
-      started: false,
-      requiredCheckpoints: ["T+1h", "T+6h", "T+24h", "T+48h", "T+72h"],
-    },
+    activation: { activated: false, attempted: false, event: null, blockers: evidenceBundle?.activationGate?.blockers || decision.blockers },
+    watch: { started: false, requiredCheckpoints: ["T+1h", "T+6h", "T+24h", "T+48h", "T+72h"] },
     evidenceBundle,
     humanFollowUp:
-      decision.recommendation === "pilot_go"
+      decision.authoritativeOutcome === "pilot_go"
         ? [
-            "Run npm run release:activate:first-cohort with the explicit activation confirmation in the safe environment.",
+            "Run npm run release:activate:first-cohort with the explicit activation confirmation in the protected environment.",
             "Begin the 72-hour watch and record T+1h, T+6h, T+24h, T+48h, and T+72h checkpoints.",
           ]
-        : [
-            "Resolve the first blocker in the ledger, then re-run npm run release:doctor.",
-            "Capture named human attestation, protected live health, and the required Phase 2.9 drills in /admin/ops.",
-            "Re-run npm run release:preflight:live and npm run release:go-no-go from the protected environment after the blockers are cleared.",
-          ],
+        : decision.authoritativeOutcome === "awaiting_operator_dispatch"
+          ? [
+              "Capture or confirm the named operator / approver evidence required for a real live dispatch.",
+              "Dispatch .github/workflows/release-go-no-go.yml with dry_run=false against the intended release SHA.",
+              "Only activate the first cohort after the managed runner persists a real pilot_go outcome.",
+            ]
+          : [
+              "Resolve the first blocker in the ledger, then rerun the managed release workflow from repo-proof onward.",
+              "If the blocker is operational, capture fresh attestation, drills, and protected health on the same release commit before rerunning.",
+              "Keep first-cohort activation blocked until the managed runner persists a real pilot_go outcome.",
+            ],
   };
 
   const markdown = buildMarkdown(artifact);
-
   fs.mkdirSync(path.dirname(markdownOutputFile), { recursive: true });
   fs.writeFileSync(markdownOutputFile, markdown);
   writeJsonFile(jsonOutputFile, artifact);
@@ -1018,10 +970,9 @@ async function main() {
   console.log(`[release-signoff] wrote ${markdownOutputFile}`);
   console.log(`[release-signoff] wrote ${jsonOutputFile}`);
   console.log(`[release-signoff] recommendation=${payload.recommendation}`);
+  console.log(`[release-signoff] authoritativeOutcome=${payload.authoritativeOutcome}`);
 
-  if (payload.recommendation !== "pilot_go") {
-    process.exit(1);
-  }
+  if (payload.authoritativeOutcome !== "pilot_go") process.exit(1);
 }
 
 main().catch((error) => {

@@ -32,6 +32,8 @@ async function main() {
   const failures = [];
   const warnings = [];
   const toolchain = getToolchainStatus();
+  const dryRun = /^(1|true|yes)$/i.test(String(process.env.RELEASE_SIGNOFF_DRY_RUN ?? "").trim());
+  const requestedReleaseSha = readString(process.env.RELEASE_SIGNOFF_REQUESTED_SHA);
   const apiUrl = normalizeUrl(process.env.VERAMI_API_URL || DEFAULT_API_URL);
   const webUrl = normalizeUrl(process.env.VERAMI_WEB_URL || DEFAULT_WEB_URL);
   const envLabel = readString(process.env.RELEASE_SIGNOFF_ENV_LABEL);
@@ -68,6 +70,9 @@ async function main() {
   if (!confirmationDb) {
     failures.push(`RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE must equal "${ACK_DB}".`);
   }
+  if (!requestedReleaseSha) {
+    failures.push("RELEASE_SIGNOFF_REQUESTED_SHA is required.");
+  }
 
   let adminAuth = {
     ok: false,
@@ -86,6 +91,10 @@ async function main() {
     {
       label: "Pinned Node/npm toolchain matches the release contract",
       ok: toolchain.failures.length === 0,
+    },
+    {
+      label: "Managed runner recorded the intended release SHA",
+      ok: Boolean(requestedReleaseSha),
     },
     {
       label: "Required release environment variables are present",
@@ -114,7 +123,10 @@ async function main() {
   const payload = {
     ok: failures.length === 0,
     checkedAt: new Date().toISOString(),
-    phase: "2.9",
+    phase: "2.10",
+    runMode: dryRun ? "dry_run" : "live",
+    dryRun,
+    requestedReleaseSha,
     toolchain: {
       requiredNode: toolchain.requiredNode,
       requiredNpm: toolchain.requiredNpm,

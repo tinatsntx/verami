@@ -1,6 +1,6 @@
 # Drill Evidence Ledger
 
-Phase 2.9 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
+Phase 2.10 requires real drill evidence, not a checklist that lives only in docs. Every required drill should be represented in:
 
 - `/admin/ops` via the drill evidence form
 - admin audit via `POST /api/admin/release/drills`
@@ -41,6 +41,13 @@ Each drill record must include:
 - `evidenceLinks`
 - `followUpNotes`
 - `recordedAt`
+- `releaseMetadata.releaseSha`
+- `releaseMetadata.environmentLabel`
+- `releaseMetadata.expectedLaunchMode`
+- `releaseMetadata.workflowRunId`
+- `releaseMetadata.workflowRunUrl`
+- `releaseMetadata.dryRun`
+- `releaseMetadata.source`
 
 ## Deliverable detail
 
@@ -74,4 +81,4 @@ Do not mark the pilot ready while any required drill:
 - is older than the required drill recency window
 - lacks evidence for trigger, action, and recovery
 
-Use [drill-evidence.example.json](/Users/mstin/code/duet-concierge/docs/production/drill-evidence.example.json) only as a fallback structure for recovery workflows or workflow file input. The preferred path is to record drills directly in `/admin/ops` so the evidence is immediately captured server-side and tied to the same commit and environment as signoff.
+Use [drill-evidence.example.json](/Users/mstin/code/duet-concierge/docs/production/drill-evidence.example.json) only as a fallback structure for dry-run recovery workflows or workflow file input. The preferred path is to record drills directly in `/admin/ops` so the evidence is immediately captured server-side and tied to the same commit and environment as signoff.

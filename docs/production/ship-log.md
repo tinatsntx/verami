@@ -1,6 +1,11 @@
 # Ship Log
 
 ## 2026-04-16
+
+- Hardened the managed release lane for Phase 2.10 so `.github/workflows/release-go-no-go.yml` now pins the exact release SHA, distinguishes `dry_run` vs `live`, writes workflow metadata, and drives the authoritative outcomes `pilot_go`, `no_go/freeze`, or `awaiting_operator_dispatch`.
+- Extended release evidence persistence and `/admin/ops` exports so signoff, attestation, health captures, drills, and cohort events now carry shared release metadata (`releaseSha`, workflow run, source, operator/approver, dry-run flag) plus a decision summary and blocker ledger.
+- Updated admin ops visibility and tests to surface the Phase 2.10 launch posture, authoritative outcome, dry-run/live mode, and export actions for the full release packet, decision summary, and blocker ledger.
+- Refreshed the release runbooks, templates, and example evidence files around the Phase 2.10 managed-runner contract and first-cohort watch rules.
 - Added a derived pilot launch-state contract so admin and ops now standardize on `internal_only`, `invite_only_small_cohort`, `invite_only_expanded`, `waitlist_only`, and `pilot_paused` without changing the underlying launch gate schema.
 - Extended `/api/admin/pilot/health` to include 24h and 7d pilot KPIs, launch-control audit history, worker backlog health, cron task freshness, and the latest recorded release signoff evidence.
 - Added a persisted release-signoff record path at `/api/admin/release/signoff` plus a stricter `npm run release:signoff:staging` operator script that writes a human-readable evidence artifact and fails closed when proof is missing.
@@ -9,6 +14,7 @@
 - Added Phase 2.5 production docs for signoff, drills, and pilot go/no-go / rollback.
 
 ## 2026-04-15
+
 - Declared `apps/backend` as the canonical production member backend and documented route ownership.
 - Moved scheduled business jobs off the HTTP server path into dedicated `worker` and `cron` entrypoints.
 - Added production startup assertions for unsafe auth bypasses, weak secrets, missing CORS/webhook config, and stub-backed trust features.

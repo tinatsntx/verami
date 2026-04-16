@@ -166,6 +166,20 @@ const releaseProtectedHealthSchema = z
       .strict(),
   })
   .strict();
+const releaseMetadataSchema = z
+  .object({
+    releaseSha: z.string().trim().min(7).max(120),
+    environmentLabel: z.string().trim().min(1).max(120),
+    expectedLaunchMode: z.string().trim().min(1).max(120),
+    workflowRunId: z.string().trim().max(120).nullable().optional(),
+    workflowRunUrl: z.string().trim().url().nullable().optional(),
+    operatorName: z.string().trim().max(120).nullable().optional(),
+    approverName: z.string().trim().max(120).nullable().optional(),
+    recordedAt: z.string().datetime().optional(),
+    dryRun: z.boolean().optional(),
+    source: z.enum(["managed_runner", "admin_ui", "unknown"]).optional(),
+  })
+  .strict();
 const releaseAttestationSchema = z
   .object({
     operatorName: z.string().trim().min(1).max(120),
@@ -188,7 +202,7 @@ const releaseAttestationSchema = z
   .strict();
 const releaseAttestationCaptureSchema = z
   .object({
-    schemaVersion: z.enum(["phase_2_7_attestation", "phase_2_9_attestation"]).optional(),
+    schemaVersion: z.enum(["phase_2_7_attestation", "phase_2_9_attestation", "phase_2_10_attestation"]).optional(),
     environmentLabel: z.string().trim().min(1).max(120),
     environmentTag: z.string().trim().min(1).max(120),
     recordedAt: z.string().datetime().optional(),
@@ -206,6 +220,7 @@ const releaseAttestationCaptureSchema = z
         launchModeAuditTrail: releaseManualCheckSchema,
       })
       .strict(),
+    releaseMetadata: releaseMetadataSchema.optional(),
   })
   .strict();
 const requiredDrillRecordSchema = z
@@ -233,6 +248,7 @@ const requiredDrillRecordSchema = z
     evidenceLinks: z.array(z.string().trim().min(1).max(1000)).max(20),
     followUpNotes: z.string().trim().max(2000).nullable().optional(),
     recordedAt: z.string().datetime(),
+    releaseMetadata: releaseMetadataSchema.optional(),
   })
   .strict();
 const releaseLiveEvidenceSchema = z
@@ -250,7 +266,7 @@ const releaseLiveEvidenceSchema = z
   .strict();
 const releaseSignoffSchema = z
   .object({
-    schemaVersion: z.enum(["phase_2_7", "phase_2_8", "phase_2_9"]),
+    schemaVersion: z.enum(["phase_2_7", "phase_2_8", "phase_2_9", "phase_2_10"]),
     reviewer: z.string().trim().min(1).max(120),
     environmentLabel: z.string().trim().min(1).max(120),
     environmentTag: z.string().trim().min(1).max(120),
@@ -365,8 +381,10 @@ const releaseSignoffSchema = z
       })
       .strict(),
     recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
+    authoritativeOutcome: z.enum(["pilot_go", "no_go/freeze", "awaiting_operator_dispatch"]).optional(),
     summary: z.string().trim().max(4000).nullable().optional(),
     liveEvidence: releaseLiveEvidenceSchema.nullable().optional(),
+    releaseMetadata: releaseMetadataSchema.nullable().optional(),
     managedRunner: z
       .object({
         runnerType: z.enum(["managed", "local"]),
@@ -389,6 +407,7 @@ const releaseHealthCaptureRequestSchema = z
     regionKey: z.string().trim().min(1).max(120),
     notes: z.string().trim().max(2000).nullable().optional(),
     capturedAt: z.string().datetime().optional(),
+    releaseMetadata: releaseMetadataSchema.optional(),
   })
   .strict();
 const activateFirstCohortSchema = z
@@ -460,6 +479,49 @@ function normalizeManualCheck(check: {
     status: check.status ?? "not_run",
     notes: check.notes ?? null,
     evidenceLinks: check.evidenceLinks ?? [],
+  };
+}
+
+function normalizeReleaseMetadata(
+  value:
+    | {
+        releaseSha?: string;
+        environmentLabel?: string;
+        expectedLaunchMode?: string;
+        workflowRunId?: string | null;
+        workflowRunUrl?: string | null;
+        operatorName?: string | null;
+        approverName?: string | null;
+        recordedAt?: string;
+        dryRun?: boolean;
+        source?: "managed_runner" | "admin_ui" | "unknown";
+      }
+    | null
+    | undefined,
+  fallback: {
+    releaseSha: string;
+    environmentLabel: string;
+    expectedLaunchMode: string;
+    workflowRunId?: string | null;
+    workflowRunUrl?: string | null;
+    operatorName?: string | null;
+    approverName?: string | null;
+    recordedAt: string;
+    dryRun?: boolean;
+    source: "managed_runner" | "admin_ui" | "unknown";
+  },
+) {
+  return {
+    releaseSha: value?.releaseSha ?? fallback.releaseSha,
+    environmentLabel: value?.environmentLabel ?? fallback.environmentLabel,
+    expectedLaunchMode: value?.expectedLaunchMode ?? fallback.expectedLaunchMode,
+    workflowRunId: value?.workflowRunId ?? fallback.workflowRunId ?? null,
+    workflowRunUrl: value?.workflowRunUrl ?? fallback.workflowRunUrl ?? null,
+    operatorName: value?.operatorName ?? fallback.operatorName ?? null,
+    approverName: value?.approverName ?? fallback.approverName ?? null,
+    recordedAt: value?.recordedAt ?? fallback.recordedAt,
+    dryRun: value?.dryRun ?? fallback.dryRun ?? false,
+    source: value?.source ?? fallback.source,
   };
 }
 
@@ -678,11 +740,12 @@ router.post(
   validateResource({ body: releaseAttestationCaptureSchema }),
   asyncHandler(async (req, res) => {
     const payload = releaseAttestationCaptureSchema.parse(req.body ?? {});
+    const recordedAt = payload.recordedAt ?? new Date().toISOString();
     const item: ReleaseAttestationCaptureRecord = {
-      schemaVersion: "phase_2_9_attestation",
+      schemaVersion: "phase_2_10_attestation",
       environmentLabel: payload.environmentLabel,
       environmentTag: payload.environmentTag,
-      recordedAt: payload.recordedAt ?? new Date().toISOString(),
+      recordedAt,
       attestation: {
         operatorName: payload.attestation.operatorName,
         operatorRole: payload.attestation.operatorRole ?? null,
@@ -712,6 +775,15 @@ router.post(
         workerCronHealthVisibility: normalizeManualCheck(payload.manualChecks.workerCronHealthVisibility),
         launchModeAuditTrail: normalizeManualCheck(payload.manualChecks.launchModeAuditTrail),
       },
+      releaseMetadata: normalizeReleaseMetadata(payload.releaseMetadata, {
+        releaseSha: payload.attestation.commitSha,
+        environmentLabel: payload.environmentLabel,
+        expectedLaunchMode: payload.attestation.expectedLaunchMode,
+        operatorName: payload.attestation.operatorName,
+        approverName: payload.attestation.approverName,
+        recordedAt,
+        source: "admin_ui",
+      }),
     };
 
     await recordReleaseAttestationCapture({
@@ -745,7 +817,7 @@ router.post(
     const snapshot = await getPilotHealthSnapshot(region);
     const capturedAt = payload.capturedAt ?? new Date().toISOString();
     const item: ReleaseHealthCaptureRecord = {
-      schemaVersion: "phase_2_9_health_capture",
+      schemaVersion: "phase_2_10_health_capture",
       environmentLabel: payload.environmentLabel,
       environmentTag: payload.environmentTag,
       regionKey: region.regionKey,
@@ -809,6 +881,18 @@ router.post(
         freezeRecommended: snapshot.watchMode.freezeRecommended,
       },
       notes: payload.notes ?? null,
+      releaseMetadata: normalizeReleaseMetadata(payload.releaseMetadata, {
+        releaseSha: payload.releaseMetadata?.releaseSha ?? backendCommitSha() ?? "unknown",
+        environmentLabel: payload.environmentLabel,
+        expectedLaunchMode: payload.releaseMetadata?.expectedLaunchMode ?? snapshot.region.effectiveMode,
+        workflowRunId: payload.releaseMetadata?.workflowRunId ?? null,
+        workflowRunUrl: payload.releaseMetadata?.workflowRunUrl ?? null,
+        operatorName: payload.releaseMetadata?.operatorName ?? adminActor(req),
+        approverName: payload.releaseMetadata?.approverName ?? null,
+        recordedAt: capturedAt,
+        dryRun: payload.releaseMetadata?.dryRun ?? false,
+        source: payload.releaseMetadata?.source ?? "admin_ui",
+      }),
     };
 
     await recordReleaseHealthCapture({
@@ -856,14 +940,42 @@ router.post(
   validateResource({ body: requiredDrillRecordSchema }),
   asyncHandler(async (req, res) => {
     const payload = requiredDrillRecordSchema.parse(req.body ?? {});
+    const item: PilotDrillRecord = {
+      drillKey: payload.drillKey,
+      status: payload.status,
+      environmentLabel: payload.environmentLabel,
+      environmentTag: payload.environmentTag,
+      commitSha: payload.commitSha,
+      operatorName: payload.operatorName,
+      reviewerName: payload.reviewerName,
+      startedAt: payload.startedAt ?? payload.recordedAt,
+      completedAt: payload.completedAt ?? payload.recordedAt,
+      triggerMethod: payload.triggerMethod,
+      observedState: payload.observedState,
+      actionTaken: payload.actionTaken,
+      recoveryConfirmed: payload.recoveryConfirmed,
+      evidenceLinks: payload.evidenceLinks,
+      followUpNotes: payload.followUpNotes ?? null,
+      recordedAt: payload.recordedAt,
+      releaseMetadata: normalizeReleaseMetadata(payload.releaseMetadata, {
+        releaseSha: payload.commitSha,
+        environmentLabel: payload.environmentLabel,
+        expectedLaunchMode: payload.releaseMetadata?.expectedLaunchMode ?? "unknown",
+        operatorName: payload.operatorName,
+        approverName: payload.reviewerName,
+        recordedAt: payload.recordedAt,
+        dryRun: payload.releaseMetadata?.dryRun ?? false,
+        source: payload.releaseMetadata?.source ?? "admin_ui",
+      }),
+    };
     await recordPilotDrillEvidence({
       actor: adminActor(req),
-      payload: payload as PilotDrillRecord,
+      payload: item,
       requestId: requestId(req),
     });
     res.json({
       ok: true,
-      item: payload,
+      item,
     });
   }),
 );
@@ -873,14 +985,36 @@ router.post(
   validateResource({ body: releaseSignoffSchema }),
   asyncHandler(async (req, res) => {
     const payload = releaseSignoffSchema.parse(req.body ?? {});
+    const item: ReleaseSignoffRecord = {
+      ...(payload as ReleaseSignoffRecord),
+      releaseMetadata: normalizeReleaseMetadata(payload.releaseMetadata, {
+        releaseSha: payload.commitSha,
+        environmentLabel: payload.environmentLabel,
+        expectedLaunchMode: payload.preflight.expectedLaunchMode,
+        workflowRunId:
+          payload.releaseMetadata?.workflowRunId ?? payload.managedRunner?.workflowRunId ?? null,
+        workflowRunUrl:
+          payload.releaseMetadata?.workflowRunUrl ?? payload.managedRunner?.workflowRunUrl ?? null,
+        operatorName: payload.attestation.operatorName,
+        approverName: payload.attestation.approverName,
+        recordedAt: payload.recordedAt,
+        dryRun: payload.releaseMetadata?.dryRun ?? false,
+        source:
+          payload.releaseMetadata?.source ??
+          (payload.managedRunner?.runnerType === "managed" ? "managed_runner" : "admin_ui"),
+      }),
+      authoritativeOutcome:
+        payload.authoritativeOutcome ??
+        (payload.releaseMetadata?.dryRun ? "awaiting_operator_dispatch" : payload.recommendation === "pilot_go" ? "pilot_go" : "no_go/freeze"),
+    };
     await recordReleaseSignoff({
       actor: adminActor(req),
-      payload: payload as ReleaseSignoffRecord,
+      payload: item,
       requestId: requestId(req),
     });
     res.json({
       ok: true,
-      item: payload,
+      item,
     });
   }),
 );
@@ -936,7 +1070,7 @@ router.post(
     const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
     const recordedAt = new Date().toISOString();
     const event: ReleaseCohortEventRecord = {
-      schemaVersion: "phase_2_9_cohort_event",
+      schemaVersion: "phase_2_10_cohort_event",
       eventType: "activation",
       environmentLabel: gate.latestSignoff?.environmentLabel ?? region.name,
       regionKey: region.regionKey,
@@ -949,6 +1083,18 @@ router.post(
       linkedSignoffRecordedAt: gate.latestSignoff?.recordedAt ?? null,
       linkedHealthCaptureAt: gate.latestHealthCapture?.capturedAt ?? null,
       recordedAt,
+      releaseMetadata: normalizeReleaseMetadata(gate.latestSignoff?.releaseMetadata, {
+        releaseSha: gate.latestSignoff?.commitSha ?? "unknown",
+        environmentLabel: gate.latestSignoff?.environmentLabel ?? region.name,
+        expectedLaunchMode: gate.latestSignoff?.preflight.expectedLaunchMode ?? "invite_only_small_cohort",
+        workflowRunId: gate.latestSignoff?.releaseMetadata?.workflowRunId ?? null,
+        workflowRunUrl: gate.latestSignoff?.releaseMetadata?.workflowRunUrl ?? null,
+        operatorName: gate.latestSignoff?.attestation.operatorName ?? adminActor(req),
+        approverName: gate.latestSignoff?.attestation.approverName ?? null,
+        recordedAt,
+        dryRun: false,
+        source: "admin_ui",
+      }),
     };
 
     await Promise.all([
@@ -1037,7 +1183,7 @@ router.post(
     const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
     const recordedAt = new Date().toISOString();
     const event: ReleaseCohortEventRecord = {
-      schemaVersion: "phase_2_9_cohort_event",
+      schemaVersion: "phase_2_10_cohort_event",
       eventType: "freeze",
       environmentLabel: latestSignoff?.environmentLabel ?? region.name,
       regionKey: region.regionKey,
@@ -1050,6 +1196,18 @@ router.post(
       linkedSignoffRecordedAt: latestSignoff?.recordedAt ?? null,
       linkedHealthCaptureAt: latestHealthCapture?.capturedAt ?? null,
       recordedAt,
+      releaseMetadata: normalizeReleaseMetadata(latestSignoff?.releaseMetadata, {
+        releaseSha: latestSignoff?.commitSha ?? "unknown",
+        environmentLabel: latestSignoff?.environmentLabel ?? region.name,
+        expectedLaunchMode: latestSignoff?.preflight.expectedLaunchMode ?? afterLaunch.effectiveMode,
+        workflowRunId: latestSignoff?.releaseMetadata?.workflowRunId ?? null,
+        workflowRunUrl: latestSignoff?.releaseMetadata?.workflowRunUrl ?? null,
+        operatorName: latestSignoff?.attestation.operatorName ?? adminActor(req),
+        approverName: latestSignoff?.attestation.approverName ?? null,
+        recordedAt,
+        dryRun: false,
+        source: "admin_ui",
+      }),
     };
 
     await Promise.all([

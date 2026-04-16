@@ -22,6 +22,26 @@ async function main() {
     throw new Error(`Set RELEASE_ACTIVATE_CONFIRM=${ACK} before activating the first cohort.`);
   }
 
+  const evidenceResponse = await fetch(`${apiUrl}/api/admin/release/evidence`, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${adminToken}`,
+    },
+  });
+  const evidenceRaw = await evidenceResponse.text();
+  const evidence = evidenceRaw ? JSON.parse(evidenceRaw) : {};
+  const launchPosture = evidence.item?.launchPosture;
+  const latestSignoff = evidence.item?.latestSignoff;
+  if (!evidenceResponse.ok) {
+    throw new Error(evidenceRaw || `Could not read release evidence (${evidenceResponse.status}).`);
+  }
+  if (launchPosture?.status !== "pilot_go" || latestSignoff?.authoritativeOutcome !== "pilot_go") {
+    throw new Error("First cohort activation requires a persisted pilot_go managed-runner decision.");
+  }
+  if (latestSignoff?.releaseMetadata?.dryRun) {
+    throw new Error("First cohort activation is blocked for dry-run evidence.");
+  }
+
   const response = await fetch(`${apiUrl}/api/admin/pilot/${regionKey}/activate-first-cohort`, {
     method: "POST",
     headers: {

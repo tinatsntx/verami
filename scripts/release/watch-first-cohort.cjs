@@ -47,6 +47,8 @@ async function main() {
   const payload = {
     generatedAt: new Date().toISOString(),
     environment: evidence?.latestSignoff?.environmentLabel || "unknown",
+    authoritativeOutcome: evidence?.latestSignoff?.authoritativeOutcome || "unknown",
+    dryRun: Boolean(evidence?.latestSignoff?.releaseMetadata?.dryRun),
     recommendation: health?.readiness?.recommendation || "unknown",
     activationGateAllowed: Boolean(evidence?.activationGate?.allowed),
     activationBlockers: evidence?.activationGate?.blockers || [],
@@ -69,6 +71,8 @@ async function main() {
   console.log("[release-watch] First cohort watch");
   console.log(` - artifact=${watchOutputFile}`);
   console.log(` - environment=${payload.environment}`);
+  console.log(` - authoritativeOutcome=${payload.authoritativeOutcome}`);
+  console.log(` - dryRun=${payload.dryRun}`);
   console.log(` - recommendation=${payload.recommendation}`);
   console.log(` - activationGateAllowed=${payload.activationGateAllowed}`);
   console.log(` - watchWindow=${payload.watchWindow}`);

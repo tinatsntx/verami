@@ -7,6 +7,8 @@ export type ReleaseRecommendation = "pilot_go" | "pilot_go_with_restrictions" | 
 export type ReleaseHealthStatus = "green" | "yellow" | "red";
 export type PilotDrillStatus = "completed" | "failed" | "pending";
 export type ReleaseEvidenceSource = "backend_capture" | "file";
+export type ReleaseRecordSource = "managed_runner" | "admin_ui" | "unknown";
+export type ReleaseAuthoritativeOutcome = "pilot_go" | "no_go/freeze" | "awaiting_operator_dispatch";
 export type ReleaseCohortEventType = "activation" | "freeze";
 
 export const releaseManualCheckDefinitions = {
@@ -76,13 +78,27 @@ export type ReleaseAttestationRecord = {
   evidenceLinks: string[];
 };
 
+export type ReleaseEvidenceMetadata = {
+  releaseSha: string;
+  environmentLabel: string;
+  expectedLaunchMode: string;
+  workflowRunId: string | null;
+  workflowRunUrl: string | null;
+  operatorName: string | null;
+  approverName: string | null;
+  recordedAt: string;
+  dryRun: boolean;
+  source: ReleaseRecordSource;
+};
+
 export type ReleaseAttestationCaptureRecord = {
-  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation";
+  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation" | "phase_2_10_attestation";
   environmentLabel: string;
   environmentTag: string;
   recordedAt: string;
   attestation: ReleaseAttestationRecord;
   manualChecks: ReleaseManualCheckMap;
+  releaseMetadata: ReleaseEvidenceMetadata | null;
 };
 
 export type ReleaseProtectedWorkerHealth = {
@@ -122,7 +138,7 @@ export type ReleaseProtectedHealthSnapshot = {
 };
 
 export type ReleaseHealthCaptureRecord = {
-  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture";
+  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture" | "phase_2_10_health_capture";
   environmentLabel: string;
   environmentTag: string;
   regionKey: string;
@@ -153,6 +169,7 @@ export type ReleaseHealthCaptureRecord = {
     freezeRecommended: boolean;
   };
   notes: string | null;
+  releaseMetadata: ReleaseEvidenceMetadata | null;
 };
 
 export type PilotDrillRecord = {
@@ -172,6 +189,7 @@ export type PilotDrillRecord = {
   evidenceLinks: string[];
   followUpNotes: string | null;
   recordedAt: string;
+  releaseMetadata: ReleaseEvidenceMetadata | null;
 };
 
 export type PilotDrillSummary = {
@@ -235,7 +253,7 @@ export type ReleaseManagedRunnerRecord = {
 };
 
 export type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9" | "phase_2_10";
   reviewer: string;
   environmentLabel: string;
   environmentTag: string | null;
@@ -267,11 +285,13 @@ export type ReleaseSignoffRecord = {
   summary: string | null;
   liveEvidence: ReleaseLiveEvidence | null;
   managedRunner: ReleaseManagedRunnerRecord | null;
+  releaseMetadata: ReleaseEvidenceMetadata | null;
+  authoritativeOutcome: ReleaseAuthoritativeOutcome;
   recordedAt: string;
 };
 
 export type ReleaseCohortEventRecord = {
-  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event";
+  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event" | "phase_2_10_cohort_event";
   eventType: ReleaseCohortEventType;
   environmentLabel: string;
   regionKey: string;
@@ -284,6 +304,7 @@ export type ReleaseCohortEventRecord = {
   linkedSignoffRecordedAt: string | null;
   linkedHealthCaptureAt: string | null;
   recordedAt: string;
+  releaseMetadata: ReleaseEvidenceMetadata | null;
 };
 
 export type ReleaseCohortActivationGate = {
@@ -298,7 +319,7 @@ export type ReleaseCohortActivationGate = {
 };
 
 export type ReleaseLaunchPosture = {
-  status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown";
+  status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown" | "awaiting_operator_dispatch";
   reason: string | null;
   commitSha: string | null;
   environmentLabel: string | null;
@@ -306,6 +327,10 @@ export type ReleaseLaunchPosture = {
   expectedLaunchMode: string | null;
   latestRecordedAt: string | null;
   eligibleForActivation: boolean;
+  authoritativeOutcome: ReleaseAuthoritativeOutcome | null;
+  dryRun: boolean;
+  source: ReleaseRecordSource | null;
+  workflowRunUrl: string | null;
 };
 
 export type ReleaseEvidenceBundle = {
@@ -318,6 +343,8 @@ export type ReleaseEvidenceBundle = {
   latestFreeze: ReleaseCohortEventRecord | null;
   launchPosture: ReleaseLaunchPosture;
   activationGate: ReleaseCohortActivationGate;
+  decisionSummaryMarkdown: string;
+  blockerLedger: string[];
 };
 
 const DEFAULT_RECORD_DATE = new Date(0).toISOString();
@@ -384,8 +411,55 @@ function readEvidenceSource(value: unknown, fallback: ReleaseEvidenceSource): Re
   return value === "backend_capture" || value === "file" ? value : fallback;
 }
 
+function readRecordSource(value: unknown, fallback: ReleaseRecordSource = "unknown"): ReleaseRecordSource {
+  return value === "managed_runner" || value === "admin_ui" || value === "unknown" ? value : fallback;
+}
+
+function inferAuthoritativeOutcome(
+  recommendation: ReleaseRecommendation,
+  dryRun: boolean,
+): ReleaseAuthoritativeOutcome {
+  if (dryRun) {
+    return "awaiting_operator_dispatch";
+  }
+  return recommendation === "pilot_go" ? "pilot_go" : "no_go/freeze";
+}
+
+function readAuthoritativeOutcome(
+  value: unknown,
+  fallback: { recommendation: ReleaseRecommendation; dryRun: boolean },
+): ReleaseAuthoritativeOutcome {
+  return value === "pilot_go" || value === "no_go/freeze" || value === "awaiting_operator_dispatch"
+    ? value
+    : inferAuthoritativeOutcome(fallback.recommendation, fallback.dryRun);
+}
+
 function readCohortEventType(value: unknown): ReleaseCohortEventType {
   return value === "activation" || value === "freeze" ? value : "freeze";
+}
+
+function readReleaseMetadata(
+  value: unknown,
+  fallback: Partial<ReleaseEvidenceMetadata> = {},
+): ReleaseEvidenceMetadata | null {
+  const hasFallback = Object.values(fallback).some((item) => item != null);
+  if (!isRecord(value) && !hasFallback) {
+    return null;
+  }
+
+  const record = isRecord(value) ? value : {};
+  return {
+    releaseSha: readString(record.releaseSha) ?? fallback.releaseSha ?? "unknown",
+    environmentLabel: readString(record.environmentLabel) ?? fallback.environmentLabel ?? "unknown",
+    expectedLaunchMode: readString(record.expectedLaunchMode) ?? fallback.expectedLaunchMode ?? "unknown",
+    workflowRunId: readString(record.workflowRunId) ?? fallback.workflowRunId ?? null,
+    workflowRunUrl: readString(record.workflowRunUrl) ?? fallback.workflowRunUrl ?? null,
+    operatorName: readString(record.operatorName) ?? fallback.operatorName ?? null,
+    approverName: readString(record.approverName) ?? fallback.approverName ?? null,
+    recordedAt: readString(record.recordedAt) ?? fallback.recordedAt ?? DEFAULT_RECORD_DATE,
+    dryRun: typeof record.dryRun === "boolean" ? record.dryRun : fallback.dryRun ?? false,
+    source: readRecordSource(record.source, fallback.source ?? "unknown"),
+  };
 }
 
 function defaultManualCheck(): ReleaseManualCheck {
@@ -547,14 +621,16 @@ function readPilotDrill(value: unknown): PilotDrillRecord | null {
   }
 
   const recordedAt = readString(value.recordedAt) ?? DEFAULT_RECORD_DATE;
+  const operatorName = readString(value.operatorName) ?? "unknown";
+  const reviewerName = readString(value.reviewerName) ?? "unknown";
   return {
     drillKey,
     status: readPilotDrillStatus(value.status),
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
     environmentTag: readString(value.environmentTag) ?? "unknown",
     commitSha: readString(value.commitSha) ?? "unknown",
-    operatorName: readString(value.operatorName) ?? "unknown",
-    reviewerName: readString(value.reviewerName) ?? "unknown",
+    operatorName,
+    reviewerName,
     startedAt: readString(value.startedAt) ?? recordedAt,
     completedAt: readString(value.completedAt) ?? recordedAt,
     triggerMethod: readString(value.triggerMethod) ?? "unknown",
@@ -564,6 +640,18 @@ function readPilotDrill(value: unknown): PilotDrillRecord | null {
     evidenceLinks: readStringArray(value.evidenceLinks),
     followUpNotes: readString(value.followUpNotes),
     recordedAt,
+    releaseMetadata: readReleaseMetadata(value.releaseMetadata, {
+      releaseSha: readString(value.commitSha) ?? "unknown",
+      environmentLabel: readString(value.environmentLabel) ?? "unknown",
+      expectedLaunchMode: readString(value.expectedLaunchMode) ?? "unknown",
+      workflowRunId: readString(value.workflowRunId),
+      workflowRunUrl: readString(value.workflowRunUrl),
+      operatorName,
+      approverName: reviewerName,
+      recordedAt,
+      dryRun: readBoolean(value.dryRun),
+      source: readRecordSource(value.source),
+    }),
   };
 }
 
@@ -672,13 +760,20 @@ function readHealthCapture(value: unknown): ReleaseHealthCaptureRecord | null {
 
   const backendHealth = isRecord(value.backendHealth) ? value.backendHealth : {};
   const pilotReadiness = isRecord(value.pilotReadiness) ? value.pilotReadiness : {};
+  const capturedAt = readString(value.capturedAt) ?? DEFAULT_RECORD_DATE;
+  const environmentLabel = readString(value.environmentLabel) ?? "unknown";
 
   return {
-    schemaVersion: value.schemaVersion === "phase_2_9_health_capture" ? "phase_2_9_health_capture" : "phase_2_7_health_capture",
-    environmentLabel: readString(value.environmentLabel) ?? "unknown",
+    schemaVersion:
+      value.schemaVersion === "phase_2_10_health_capture"
+        ? "phase_2_10_health_capture"
+        : value.schemaVersion === "phase_2_9_health_capture"
+          ? "phase_2_9_health_capture"
+          : "phase_2_7_health_capture",
+    environmentLabel,
     environmentTag: readString(value.environmentTag) ?? "unknown",
     regionKey: readString(value.regionKey) ?? "unknown",
-    capturedAt: readString(value.capturedAt) ?? DEFAULT_RECORD_DATE,
+    capturedAt,
     freshnessWindowMinutes: readNumber(value.freshnessWindowMinutes, getReleaseHealthFreshnessMinutes()),
     backendHealth: {
       ok: readBoolean(backendHealth.ok, false),
@@ -705,6 +800,18 @@ function readHealthCapture(value: unknown): ReleaseHealthCaptureRecord | null {
       freezeRecommended: readBoolean(pilotReadiness.freezeRecommended),
     },
     notes: readString(value.notes),
+    releaseMetadata: readReleaseMetadata(value.releaseMetadata, {
+      releaseSha: readString(value.releaseSha) ?? readString(backendHealth.commitSha) ?? "unknown",
+      environmentLabel,
+      expectedLaunchMode: readString(value.expectedLaunchMode) ?? "unknown",
+      workflowRunId: readString(value.workflowRunId),
+      workflowRunUrl: readString(value.workflowRunUrl),
+      operatorName: readString(value.operatorName),
+      approverName: readString(value.approverName),
+      recordedAt: capturedAt,
+      dryRun: readBoolean(value.dryRun),
+      source: readRecordSource(value.source),
+    }),
   };
 }
 
@@ -713,13 +820,34 @@ function readAttestationCapture(value: unknown): ReleaseAttestationCaptureRecord
     return null;
   }
 
+  const attestation = readAttestation(value.attestation);
+  const environmentLabel = readString(value.environmentLabel) ?? "unknown";
+  const recordedAt = readString(value.recordedAt) ?? DEFAULT_RECORD_DATE;
+
   return {
-    schemaVersion: value.schemaVersion === "phase_2_9_attestation" ? "phase_2_9_attestation" : "phase_2_7_attestation",
-    environmentLabel: readString(value.environmentLabel) ?? "unknown",
+    schemaVersion:
+      value.schemaVersion === "phase_2_10_attestation"
+        ? "phase_2_10_attestation"
+        : value.schemaVersion === "phase_2_9_attestation"
+          ? "phase_2_9_attestation"
+          : "phase_2_7_attestation",
+    environmentLabel,
     environmentTag: readString(value.environmentTag) ?? "unknown",
-    recordedAt: readString(value.recordedAt) ?? DEFAULT_RECORD_DATE,
-    attestation: readAttestation(value.attestation),
+    recordedAt,
+    attestation,
     manualChecks: readManualChecks(value.manualChecks),
+    releaseMetadata: readReleaseMetadata(value.releaseMetadata, {
+      releaseSha: readString(value.releaseSha) ?? attestation.commitSha,
+      environmentLabel,
+      expectedLaunchMode: attestation.expectedLaunchMode,
+      workflowRunId: readString(value.workflowRunId),
+      workflowRunUrl: readString(value.workflowRunUrl),
+      operatorName: attestation.operatorName,
+      approverName: attestation.approverName,
+      recordedAt,
+      dryRun: readBoolean(value.dryRun),
+      source: readRecordSource(value.source, "admin_ui"),
+    }),
   };
 }
 
@@ -728,10 +856,18 @@ function readCohortEvent(value: unknown): ReleaseCohortEventRecord | null {
     return null;
   }
 
+  const environmentLabel = readString(value.environmentLabel) ?? "unknown";
+  const recordedAt = readString(value.recordedAt) ?? DEFAULT_RECORD_DATE;
+
   return {
-    schemaVersion: value.schemaVersion === "phase_2_9_cohort_event" ? "phase_2_9_cohort_event" : "phase_2_7_cohort_event",
+    schemaVersion:
+      value.schemaVersion === "phase_2_10_cohort_event"
+        ? "phase_2_10_cohort_event"
+        : value.schemaVersion === "phase_2_9_cohort_event"
+          ? "phase_2_9_cohort_event"
+          : "phase_2_7_cohort_event",
     eventType: readCohortEventType(value.eventType),
-    environmentLabel: readString(value.environmentLabel) ?? "unknown",
+    environmentLabel,
     regionKey: readString(value.regionKey) ?? "unknown",
     effectiveModeBefore: readString(value.effectiveModeBefore) ?? "unknown",
     effectiveModeAfter: readString(value.effectiveModeAfter) ?? "unknown",
@@ -741,7 +877,19 @@ function readCohortEvent(value: unknown): ReleaseCohortEventRecord | null {
     linkedSignoffCommitSha: readString(value.linkedSignoffCommitSha),
     linkedSignoffRecordedAt: readString(value.linkedSignoffRecordedAt),
     linkedHealthCaptureAt: readString(value.linkedHealthCaptureAt),
-    recordedAt: readString(value.recordedAt) ?? DEFAULT_RECORD_DATE,
+    recordedAt,
+    releaseMetadata: readReleaseMetadata(value.releaseMetadata, {
+      releaseSha: readString(value.releaseSha) ?? readString(value.linkedSignoffCommitSha) ?? "unknown",
+      environmentLabel,
+      expectedLaunchMode: readString(value.expectedLaunchMode) ?? "unknown",
+      workflowRunId: readString(value.workflowRunId),
+      workflowRunUrl: readString(value.workflowRunUrl),
+      operatorName: readString(value.operatorName),
+      approverName: readString(value.approverName),
+      recordedAt,
+      dryRun: readBoolean(value.dryRun),
+      source: readRecordSource(value.source, "admin_ui"),
+    }),
   };
 }
 
@@ -756,10 +904,30 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
   });
   const manualChecks = readManualChecks(value.manualChecks);
   const cronTasks = protectedHealth.cron.tasks;
+  const attestation = readAttestation(value.attestation);
+  const preflight = readPreflight(value.preflight);
+  const managedRunner = readManagedRunner(value.managedRunner);
+  const recommendation = readRecommendation(value.recommendation);
+  const recordedAt = readString(value.recordedAt) ?? DEFAULT_RECORD_DATE;
+  const environmentLabel = readString(value.environmentLabel) ?? "unknown";
+  const releaseMetadata = readReleaseMetadata(value.releaseMetadata, {
+    releaseSha: readString(value.releaseSha) ?? readString(value.commitSha) ?? "unknown",
+    environmentLabel,
+    expectedLaunchMode: readString(value.expectedLaunchMode) ?? preflight.expectedLaunchMode,
+    workflowRunId: readString(value.workflowRunId) ?? managedRunner?.workflowRunId ?? null,
+    workflowRunUrl: readString(value.workflowRunUrl) ?? managedRunner?.workflowRunUrl ?? null,
+    operatorName: readString(value.operatorName) ?? attestation.operatorName,
+    approverName: readString(value.approverName) ?? attestation.approverName,
+    recordedAt,
+    dryRun: readBoolean(value.dryRun),
+    source: readRecordSource(value.source, managedRunner?.runnerType === "managed" ? "managed_runner" : "unknown"),
+  });
 
   return {
     schemaVersion:
-      value.schemaVersion === "phase_2_9"
+      value.schemaVersion === "phase_2_10"
+        ? "phase_2_10"
+        : value.schemaVersion === "phase_2_9"
         ? "phase_2_9"
         : value.schemaVersion === "phase_2_8"
         ? "phase_2_8"
@@ -767,13 +935,13 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
           ? "phase_2_7"
           : "phase_2_6",
     reviewer: readString(value.reviewer) ?? "unknown",
-    environmentLabel: readString(value.environmentLabel) ?? "unknown",
+    environmentLabel,
     environmentTag: readString(value.environmentTag),
     commitSha: readString(value.commitSha) ?? "unknown",
     apiUrl: readString(value.apiUrl) ?? "unknown",
     webUrl: readString(value.webUrl) ?? "unknown",
     migrationVersion: readString(value.migrationVersion) ?? "unknown",
-    attestation: readAttestation(value.attestation),
+    attestation,
     workerHealth: {
       status: readHealthStatus(
         value.workerHealth && isRecord(value.workerHealth) ? value.workerHealth.status : protectedHealth.worker.status,
@@ -816,12 +984,17 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
     commands: readCommands(value.commands),
     manualChecks,
     requiredDrills: readRequiredDrills(value.requiredDrills),
-    preflight: readPreflight(value.preflight),
-    recommendation: readRecommendation(value.recommendation),
+    preflight,
+    recommendation,
     summary: readString(value.summary),
     liveEvidence: readLiveEvidence(value.liveEvidence),
-    managedRunner: readManagedRunner(value.managedRunner),
-    recordedAt: readString(value.recordedAt) ?? DEFAULT_RECORD_DATE,
+    managedRunner,
+    releaseMetadata,
+    authoritativeOutcome: readAuthoritativeOutcome(value.authoritativeOutcome, {
+      recommendation,
+      dryRun: releaseMetadata?.dryRun ?? false,
+    }),
+    recordedAt,
   };
 }
 
@@ -917,6 +1090,30 @@ export function listReleaseSignoffBlockers(
   }
   if (!record.attestation.approverName || record.attestation.approverName === "unknown") {
     blockers.push("Named reviewer / approver attestation is missing.");
+  }
+  if (record.releaseMetadata?.releaseSha && record.releaseMetadata.releaseSha !== record.commitSha) {
+    blockers.push("Release metadata SHA does not match the release signoff commit.");
+  }
+  if (record.schemaVersion === "phase_2_10") {
+    if (!record.releaseMetadata) {
+      blockers.push("Release signoff is missing Phase 2.10 release metadata.");
+    } else {
+      if (record.releaseMetadata.source !== "managed_runner") {
+        blockers.push("Release signoff was not recorded by the managed runner.");
+      }
+      if (record.releaseMetadata.dryRun) {
+        blockers.push("Release signoff is marked dry-run and is not authoritative.");
+      }
+      if (!record.releaseMetadata.workflowRunId || !record.releaseMetadata.workflowRunUrl) {
+        blockers.push("Release signoff is missing managed workflow metadata.");
+      }
+    }
+    if (record.authoritativeOutcome === "awaiting_operator_dispatch") {
+      blockers.push("Release signoff is awaiting operator dispatch.");
+    }
+    if (record.authoritativeOutcome === "no_go/freeze") {
+      blockers.push("Release signoff outcome is no_go/freeze.");
+    }
   }
   if (record.workerHealth.status === "red") {
     blockers.push("Protected worker health is red.");
@@ -1295,14 +1492,31 @@ export async function getFirstCohortActivationGate(
     };
   }
 
-  if (latestSignoff.schemaVersion !== "phase_2_9") {
-    blockers.push("Latest signoff does not meet the Phase 2.9 managed release evidence requirements.");
+  if (latestSignoff.schemaVersion !== "phase_2_10") {
+    blockers.push("Latest signoff does not meet the Phase 2.10 managed release evidence requirements.");
   }
-  if (latestSignoff.recommendation !== "pilot_go") {
-    blockers.push("Latest signoff is not a real go.");
+  if (latestSignoff.authoritativeOutcome !== "pilot_go") {
+    blockers.push(
+      latestSignoff.authoritativeOutcome === "awaiting_operator_dispatch"
+        ? "Latest signoff is awaiting operator dispatch."
+        : "Latest signoff is not a real go.",
+    );
   }
   if (latestSignoff.preflight.expectedLaunchMode !== "invite_only_small_cohort") {
     blockers.push("Latest signoff was not recorded for invite_only_small_cohort.");
+  }
+  if (!latestSignoff.releaseMetadata) {
+    blockers.push("Latest signoff is missing Phase 2.10 release metadata.");
+  } else {
+    if (latestSignoff.releaseMetadata.dryRun) {
+      blockers.push("Latest signoff is a dry-run and cannot unlock activation.");
+    }
+    if (latestSignoff.releaseMetadata.source !== "managed_runner") {
+      blockers.push("Latest signoff was not recorded by the managed runner.");
+    }
+    if (!latestSignoff.releaseMetadata.workflowRunId || !latestSignoff.releaseMetadata.workflowRunUrl) {
+      blockers.push("Latest signoff is missing the workflow run audit trail.");
+    }
   }
   if (!latestSignoff.liveEvidence) {
     blockers.push("Latest signoff is missing the live evidence bundle metadata.");
@@ -1327,6 +1541,8 @@ export async function getFirstCohortActivationGate(
     blockers.push("Latest attestation was captured for a different environment tag.");
   } else if (latestAttestation.attestation.commitSha !== latestSignoff.commitSha) {
     blockers.push("Latest attestation was captured for a different commit.");
+  } else if (latestAttestation.releaseMetadata?.dryRun) {
+    blockers.push("Latest attestation was recorded as dry-run evidence.");
   }
 
   if (!latestHealthCapture) {
@@ -1348,6 +1564,12 @@ export async function getFirstCohortActivationGate(
     }
     if (latestHealthCapture.backendHealth.commitSha && latestHealthCapture.backendHealth.commitSha !== latestSignoff.commitSha) {
       blockers.push("Protected live health capture was recorded on a different backend commit.");
+    }
+    if (latestHealthCapture.releaseMetadata?.dryRun) {
+      blockers.push("Protected live health capture was recorded as dry-run evidence.");
+    }
+    if (latestHealthCapture.releaseMetadata && latestHealthCapture.releaseMetadata.source !== "managed_runner") {
+      blockers.push("Protected live health capture was not recorded by the managed runner.");
     }
     if (latestHealthCapture.protectedHealth.readinessStatus === "red") {
       blockers.push("Protected live health capture is red.");
@@ -1376,6 +1598,9 @@ export async function getFirstCohortActivationGate(
   }
   if (drillSummary.failed > 0) {
     blockers.push("At least one required pilot drill is marked failed.");
+  }
+  if (drillSummary.items.some((item) => item.releaseMetadata?.dryRun)) {
+    blockers.push("Pilot drills include dry-run evidence and cannot unlock activation.");
   }
   if (latestFreeze && new Date(latestFreeze.recordedAt).getTime() > new Date(latestSignoff.recordedAt).getTime()) {
     blockers.push(`Launch posture is frozen: ${latestFreeze.reason ?? "freeze event recorded after the latest signoff"}.`);
@@ -1410,6 +1635,10 @@ function buildReleaseLaunchPosture(input: {
       expectedLaunchMode: null,
       latestRecordedAt: null,
       eligibleForActivation: false,
+      authoritativeOutcome: null,
+      dryRun: false,
+      source: null,
+      workflowRunUrl: null,
     };
   }
 
@@ -1419,9 +1648,11 @@ function buildReleaseLaunchPosture(input: {
     latestFreeze && new Date(latestFreeze.recordedAt).getTime() > new Date(latestSignoff.recordedAt).getTime();
   const status = frozen
     ? "freeze"
+    : latestSignoff.authoritativeOutcome === "awaiting_operator_dispatch"
+      ? "awaiting_operator_dispatch"
     : stale
       ? "stale"
-      : activationGate.allowed && latestSignoff.recommendation === "pilot_go"
+      : activationGate.allowed && latestSignoff.authoritativeOutcome === "pilot_go"
         ? "pilot_go"
         : "no_go";
 
@@ -1437,7 +1668,63 @@ function buildReleaseLaunchPosture(input: {
     expectedLaunchMode: latestSignoff.preflight.expectedLaunchMode,
     latestRecordedAt: latestSignoff.recordedAt,
     eligibleForActivation: activationGate.allowed,
+    authoritativeOutcome: latestSignoff.authoritativeOutcome,
+    dryRun: latestSignoff.releaseMetadata?.dryRun ?? false,
+    source: latestSignoff.releaseMetadata?.source ?? null,
+    workflowRunUrl: latestSignoff.releaseMetadata?.workflowRunUrl ?? latestSignoff.managedRunner?.workflowRunUrl ?? null,
   };
+}
+
+function buildReleaseBlockerLedger(bundle: {
+  activationGate: ReleaseCohortActivationGate;
+  latestFreeze: ReleaseCohortEventRecord | null;
+  latestSignoff: ReleaseSignoffRecord | null;
+}): string[] {
+  const blockers = bundle.activationGate.blockers.length
+    ? bundle.activationGate.blockers
+    : bundle.latestFreeze?.reason
+      ? [bundle.latestFreeze.reason]
+      : bundle.latestSignoff?.summary
+        ? [bundle.latestSignoff.summary]
+        : [];
+  return [...new Set(blockers)];
+}
+
+function buildDecisionSummaryMarkdown(bundle: {
+  generatedAt: string;
+  latestSignoff: ReleaseSignoffRecord | null;
+  latestActivation: ReleaseCohortEventRecord | null;
+  latestFreeze: ReleaseCohortEventRecord | null;
+  launchPosture: ReleaseLaunchPosture;
+  blockerLedger: string[];
+}): string {
+  const signoff = bundle.latestSignoff;
+  const blockers = bundle.blockerLedger.length
+    ? bundle.blockerLedger.map((item) => `- ${item}`).join("\n")
+    : "- none";
+
+  return `# Release Decision Summary
+
+- Generated at: ${bundle.generatedAt}
+- Launch posture: ${bundle.launchPosture.status}
+- Authoritative outcome: ${bundle.launchPosture.authoritativeOutcome ?? "unknown"}
+- Environment: ${signoff?.environmentLabel ?? "unknown"}${signoff?.environmentTag ? ` (${signoff.environmentTag})` : ""}
+- Release SHA: ${signoff?.releaseMetadata?.releaseSha ?? signoff?.commitSha ?? "unknown"}
+- Expected launch mode: ${signoff?.preflight.expectedLaunchMode ?? "unknown"}
+- Evidence source: ${signoff?.releaseMetadata?.source ?? "unknown"}
+- Dry run: ${signoff?.releaseMetadata?.dryRun ? "yes" : "no"}
+- Workflow run: ${signoff?.releaseMetadata?.workflowRunUrl ?? signoff?.managedRunner?.workflowRunUrl ?? "n/a"}
+- Latest activation: ${bundle.latestActivation?.recordedAt ?? "none"}
+- Latest freeze: ${bundle.latestFreeze?.recordedAt ?? "none"}
+
+## Summary
+
+${bundle.launchPosture.reason ?? signoff?.summary ?? "No persisted release decision summary is available."}
+
+## Blocker Ledger
+
+${blockers}
+`;
 }
 
 export async function getLatestReleaseEvidenceBundle(
@@ -1460,7 +1747,18 @@ export async function getLatestReleaseEvidenceBundle(
       })
     : await getLatestPilotDrillSummary(nowIso);
 
-  return {
+  const launchPosture = buildReleaseLaunchPosture({
+    latestSignoff,
+    latestFreeze,
+    activationGate,
+    nowIso,
+  });
+  const blockerLedger = buildReleaseBlockerLedger({
+    activationGate,
+    latestFreeze,
+    latestSignoff,
+  });
+  const bundle: ReleaseEvidenceBundle = {
     generatedAt: nowIso,
     latestSignoff,
     latestAttestation,
@@ -1468,12 +1766,11 @@ export async function getLatestReleaseEvidenceBundle(
     drillSummary,
     latestActivation,
     latestFreeze,
-    launchPosture: buildReleaseLaunchPosture({
-      latestSignoff,
-      latestFreeze,
-      activationGate,
-      nowIso,
-    }),
+    launchPosture,
     activationGate,
+    blockerLedger,
+    decisionSummaryMarkdown: "",
   };
+  bundle.decisionSummaryMarkdown = buildDecisionSummaryMarkdown(bundle);
+  return bundle;
 }

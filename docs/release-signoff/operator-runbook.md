@@ -1,4 +1,4 @@
-# Phase 2.9 Operator Runbook
+# Phase 2.10 Operator Runbook
 
 This is the single-path operator workflow for a protected Verami release signoff.
 
@@ -16,7 +16,7 @@ Run signoff from `.github/workflows/release-go-no-go.yml`. Do not treat a laptop
 - any live-suite secrets needed by the protected environment
 - named operator and approver ready to perform manual checks
 
-Optional recovery inputs:
+Dry-run-only recovery inputs:
 
 - attestation JSON file
 - drill evidence JSON file
@@ -43,17 +43,21 @@ Before the workflow or during a recovery rerun, complete:
 
 ## Workflow steps
 
-1. Open the protected workflow.
+1. Open `.github/workflows/release-go-no-go.yml`.
 2. Enter `release_sha`, `environment_label`, `environment_tag`, `expected_launch_mode`, `verami_web_url`, and `verami_api_url`.
-3. Leave `run_activation_if_go=false` unless the run is explicitly approved to activate on success.
-4. Start the workflow and wait for:
+3. For a safe proving run, set `dry_run=true` and provide example or recovery JSON only if backend-captured evidence is unavailable.
+4. For a real authoritative run, set `dry_run=false` and ensure the operator / approver have already captured fresh attestation, drills, and protected live health in `/admin/ops`.
+5. Leave `run_activation_if_go=false` unless the run is explicitly approved to activate on success.
+6. Start the workflow and wait for:
    - doctor
+   - attestation validation
+   - drills validation
    - repo-proof
    - preflight
    - go/no-go
    - optional activation
-5. Download the uploaded artifact bundle.
-6. Check the workflow summary and the final signoff JSON.
+7. Download the uploaded artifact bundle.
+8. Check the workflow summary, final signoff JSON, decision summary Markdown, and blocker ledger.
 
 ## How to re-run after a failure
 
@@ -65,8 +69,8 @@ Before the workflow or during a recovery rerun, complete:
 ## Decision meanings
 
 - `pilot_go`: the managed runner, protected health, human evidence, and live lane all aligned on the same commit/environment.
-- `pilot_go_with_restrictions`: the release can proceed only under explicit cohort limits and heightened watch ownership.
-- `no_go`: activation must remain blocked. Capture or refresh evidence, fix blockers, and rerun.
+- `awaiting_operator_dispatch`: the dry-run path or managed packet is valid, but the real protected live run still needs human/operator dispatch and approval.
+- `no_go/freeze`: activation must remain blocked. Capture or refresh evidence, fix blockers, and rerun.
 - `freeze`: use the explicit admin freeze control when live posture worsens after activation.
 
 ## Artifact checklist
@@ -77,14 +81,18 @@ Every run should leave behind:
 - admin-auth JSON
 - repo-proof JSON
 - preflight JSON
+- protected health capture metadata
+- attestation validation JSON
+- drills validation JSON
 - attestation JSON used
 - drill evidence JSON used
 - final signoff JSON
 - final signoff Markdown
+- workflow metadata JSON
 - workflow summary / console output
 
 ## After a real GO
 
-1. Confirm `/admin/ops` shows `launchPosture.status=pilot_go`.
+1. Confirm `/admin/ops` shows `launchPosture.status=pilot_go`, `launchPosture.authoritativeOutcome=pilot_go`, and `launchPosture.dryRun=false`.
 2. If approved, run activation through the same protected path or the explicit admin route.
 3. Start the 72-hour watch and record T+1h, T+6h, T+24h, T+48h, and T+72h checkpoints.

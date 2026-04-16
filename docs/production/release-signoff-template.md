@@ -5,6 +5,7 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 ## Environment
 
 - Managed runner workflow URL:
+- Managed runner workflow run ID:
 - Reviewer:
 - Operator:
 - Approver:
@@ -17,6 +18,9 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 - Expected launch mode:
 - Observed launch mode:
 - Launch posture:
+- Authoritative outcome:
+- Run mode (`live` | `dry_run`):
+- Evidence source:
 
 ## Preflight
 
@@ -91,6 +95,9 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 ## Decision
 
 - Recommendation: `pilot_go` | `pilot_go_with_restrictions` | `no_go`
+- Authoritative outcome: `pilot_go` | `no_go/freeze` | `awaiting_operator_dispatch`
 - Restrictions:
 - Blocking issues:
+- Blocker ledger export:
+- Decision summary export:
 - Follow-up actions:

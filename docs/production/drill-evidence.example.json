@@ -1,12 +1,12 @@
 {
-  "schemaVersion": "phase_2_9_drills",
+  "schemaVersion": "phase_2_10_drills",
   "items": [
     {
       "drillKey": "verification_vendor_outage",
       "status": "completed",
       "environmentLabel": "pilot-staging",
       "environmentTag": "pilot-live-safe",
-      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "commitSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
       "operatorName": "Alex Operator",
       "reviewerName": "Riley Approver",
       "startedAt": "2026-04-16T19:05:00.000Z",
@@ -15,18 +15,28 @@
       "observedState": "Verification status surfaced degradation and blocked the affected path cleanly.",
       "actionTaken": "Confirmed fallback messaging and re-enabled the healthy stub.",
       "recoveryConfirmed": "Verification traffic returned to healthy and the status surface cleared.",
-      "evidenceLinks": [
-        "https://evidence.verami.test/drills/verification-vendor-outage"
-      ],
+      "evidenceLinks": ["https://evidence.verami.test/drills/verification-vendor-outage"],
       "followUpNotes": "Example record. Replace with real timestamps and links before use.",
-      "recordedAt": "2026-04-16T19:12:00.000Z"
+      "recordedAt": "2026-04-16T19:12:00.000Z",
+      "releaseMetadata": {
+        "releaseSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+        "environmentLabel": "pilot-staging",
+        "expectedLaunchMode": "invite_only_small_cohort",
+        "workflowRunId": "24530496088",
+        "workflowRunUrl": "https://github.com/example/verami/actions/runs/24530496088",
+        "operatorName": "Alex Operator",
+        "approverName": "Riley Approver",
+        "recordedAt": "2026-04-16T19:12:00.000Z",
+        "dryRun": true,
+        "source": "managed_runner"
+      }
     },
     {
       "drillKey": "report_spike",
       "status": "completed",
       "environmentLabel": "pilot-staging",
       "environmentTag": "pilot-live-safe",
-      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "commitSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
       "operatorName": "Alex Operator",
       "reviewerName": "Riley Approver",
       "startedAt": "2026-04-16T19:15:00.000Z",
@@ -35,18 +45,28 @@
       "observedState": "Moderation queue volume rose and admin ops showed the spike.",
       "actionTaken": "Verified queue triage workflow and staffing escalation note.",
       "recoveryConfirmed": "Queue returned to the healthy band after the seeded load stopped.",
-      "evidenceLinks": [
-        "https://evidence.verami.test/drills/report-spike"
-      ],
+      "evidenceLinks": ["https://evidence.verami.test/drills/report-spike"],
       "followUpNotes": "Example record. Replace with real timestamps and links before use.",
-      "recordedAt": "2026-04-16T19:22:00.000Z"
+      "recordedAt": "2026-04-16T19:22:00.000Z",
+      "releaseMetadata": {
+        "releaseSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+        "environmentLabel": "pilot-staging",
+        "expectedLaunchMode": "invite_only_small_cohort",
+        "workflowRunId": "24530496088",
+        "workflowRunUrl": "https://github.com/example/verami/actions/runs/24530496088",
+        "operatorName": "Alex Operator",
+        "approverName": "Riley Approver",
+        "recordedAt": "2026-04-16T19:22:00.000Z",
+        "dryRun": true,
+        "source": "managed_runner"
+      }
     },
     {
       "drillKey": "waitlist_only_mode",
       "status": "completed",
       "environmentLabel": "pilot-staging",
       "environmentTag": "pilot-live-safe",
-      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "commitSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
       "operatorName": "Alex Operator",
       "reviewerName": "Riley Approver",
       "startedAt": "2026-04-16T19:25:00.000Z",
@@ -55,18 +75,28 @@
       "observedState": "Admissions closed and waitlist copy appeared correctly across the user path.",
       "actionTaken": "Verified the launch audit trail and restored the invite-only preset.",
       "recoveryConfirmed": "Invite-only cohort mode returned and the audit event persisted.",
-      "evidenceLinks": [
-        "https://evidence.verami.test/drills/waitlist-only-mode"
-      ],
+      "evidenceLinks": ["https://evidence.verami.test/drills/waitlist-only-mode"],
       "followUpNotes": "Example record. Replace with real timestamps and links before use.",
-      "recordedAt": "2026-04-16T19:32:00.000Z"
+      "recordedAt": "2026-04-16T19:32:00.000Z",
+      "releaseMetadata": {
+        "releaseSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+        "environmentLabel": "pilot-staging",
+        "expectedLaunchMode": "invite_only_small_cohort",
+        "workflowRunId": "24530496088",
+        "workflowRunUrl": "https://github.com/example/verami/actions/runs/24530496088",
+        "operatorName": "Alex Operator",
+        "approverName": "Riley Approver",
+        "recordedAt": "2026-04-16T19:32:00.000Z",
+        "dryRun": true,
+        "source": "managed_runner"
+      }
     },
     {
       "drillKey": "worker_cron_stopped",
       "status": "completed",
       "environmentLabel": "pilot-staging",
       "environmentTag": "pilot-live-safe",
-      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "commitSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
       "operatorName": "Alex Operator",
       "reviewerName": "Riley Approver",
       "startedAt": "2026-04-16T19:35:00.000Z",
@@ -75,11 +105,21 @@
       "observedState": "Protected health showed the degraded state and backlog movement.",
       "actionTaken": "Resumed the worker and cron processes and watched recovery.",
       "recoveryConfirmed": "Protected health returned to green and backlog cleared.",
-      "evidenceLinks": [
-        "https://evidence.verami.test/drills/worker-cron-stopped"
-      ],
+      "evidenceLinks": ["https://evidence.verami.test/drills/worker-cron-stopped"],
       "followUpNotes": "Example record. Replace with real timestamps and links before use.",
-      "recordedAt": "2026-04-16T19:44:00.000Z"
+      "recordedAt": "2026-04-16T19:44:00.000Z",
+      "releaseMetadata": {
+        "releaseSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+        "environmentLabel": "pilot-staging",
+        "expectedLaunchMode": "invite_only_small_cohort",
+        "workflowRunId": "24530496088",
+        "workflowRunUrl": "https://github.com/example/verami/actions/runs/24530496088",
+        "operatorName": "Alex Operator",
+        "approverName": "Riley Approver",
+        "recordedAt": "2026-04-16T19:44:00.000Z",
+        "dryRun": true,
+        "source": "managed_runner"
+      }
     }
   ]
 }

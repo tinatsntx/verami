@@ -1,6 +1,6 @@
 # First Cohort Watch
 
-Use this after a real persisted `pilot_go` and explicit first-cohort activation.
+Use this only after a real persisted `pilot_go`, `dryRun=false`, and explicit first-cohort activation.
 
 ## Checkpoints
 
@@ -17,6 +17,7 @@ Record checkpoints at:
 At each checkpoint, capture:
 
 - current launch posture
+- authoritative outcome and dry-run status
 - worker status, backlog, failures, and latest heartbeat
 - cron status, stale tasks, backlog, and failures
 - verification funnel health
@@ -45,11 +46,13 @@ For each checkpoint, note:
 - operator
 - current commit SHA
 - current environment label and tag
+- workflow run URL
 - recommendation
+- authoritative outcome
 - restrictions still in force
 - notable anomalies
 - freeze decision or continue decision
 
 ## Command support
 
-`npm run release:watch:first-cohort` provides the current watch snapshot JSON. Use it with `/admin/ops` and the latest persisted release evidence when writing the checkpoint record.
+`npm run release:watch:first-cohort` provides the current watch snapshot JSON. Use it with `/admin/ops`, the latest persisted release packet export, and the latest decision summary export when writing the checkpoint record.

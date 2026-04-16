@@ -198,6 +198,8 @@ async function resolveDrillEvidence(input) {
 async function runPreflight() {
   const executedAt = new Date().toISOString();
   const currentCommitSha = getCommitSha();
+  const dryRun = /^(1|true|yes)$/i.test(String(process.env.RELEASE_SIGNOFF_DRY_RUN ?? "").trim());
+  const requestedReleaseSha = readString(process.env.RELEASE_SIGNOFF_REQUESTED_SHA);
   const apiUrl = normalizeUrl(process.env.VERAMI_API_URL || DEFAULT_API_URL);
   const webUrl = normalizeUrl(process.env.VERAMI_WEB_URL || DEFAULT_WEB_URL);
   const environmentLabel = readString(process.env.RELEASE_SIGNOFF_ENV_LABEL);
@@ -228,6 +230,23 @@ async function runPreflight() {
   }
   if (!process.env.DATABASE_URL) {
     failures.push("DATABASE_URL is required for DB-backed live verification.");
+  }
+  if (!requestedReleaseSha) {
+    failures.push("RELEASE_SIGNOFF_REQUESTED_SHA is required.");
+  } else if (requestedReleaseSha !== currentCommitSha) {
+    failures.push(`Requested release SHA ${requestedReleaseSha} does not match current HEAD ${currentCommitSha}.`);
+  }
+  if (!dryRun && attestationFilePath) {
+    failures.push("Live signoff cannot use file-backed attestation evidence.");
+  }
+  if (!dryRun && drillFilePath) {
+    failures.push("Live signoff cannot use file-backed drill evidence.");
+  }
+  if (dryRun && !attestationFilePath) {
+    warnings.push("Dry-run is not using file-backed attestation input.");
+  }
+  if (dryRun && !drillFilePath) {
+    warnings.push("Dry-run is not using file-backed drill input.");
   }
 
   const toolchain = getToolchainStatus();
@@ -377,6 +396,9 @@ async function runPreflight() {
     ok: failures.length === 0,
     executedAt,
     commitSha: currentCommitSha,
+    requestedReleaseSha,
+    runMode: dryRun ? "dry_run" : "live",
+    dryRun,
     apiUrl,
     webUrl,
     environmentLabel,
@@ -443,6 +465,8 @@ async function main() {
     } else {
       console.log(`[release-preflight] ${result.ok ? "PASS" : "FAIL"}`);
       console.log(` - artifact=${preflightOutputFile}`);
+      console.log(` - runMode=${result.runMode}`);
+      console.log(` - requestedReleaseSha=${result.requestedReleaseSha || "n/a"}`);
       console.log(` - environment=${result.environmentLabel}`);
       console.log(` - expectedLaunchMode=${result.expectedLaunchMode}`);
       console.log(` - regionKey=${result.regionKey}`);
