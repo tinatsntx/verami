@@ -468,24 +468,27 @@ function buildRecommendation(input) {
     blockers.push(`Signoff persistence failed: ${input.signoffPersist.reason}`);
   }
 
-  if (blockers.length) {
+  const uniqueBlockers = [...new Set(blockers)];
+  const uniqueWarnings = [...new Set(warnings)];
+
+  if (uniqueBlockers.length) {
     return {
       recommendation: "no_go",
-      blockers,
-      warnings,
+      blockers: uniqueBlockers,
+      warnings: uniqueWarnings,
     };
   }
-  if (warnings.length) {
+  if (uniqueWarnings.length) {
     return {
       recommendation: "pilot_go_with_restrictions",
-      blockers,
-      warnings,
+      blockers: uniqueBlockers,
+      warnings: uniqueWarnings,
     };
   }
   return {
     recommendation: "pilot_go",
-    blockers,
-    warnings,
+    blockers: uniqueBlockers,
+    warnings: uniqueWarnings,
   };
 }
 

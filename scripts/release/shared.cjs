@@ -37,6 +37,7 @@ function getActualNpmVersion() {
   const result = spawnSync("npm", ["--version"], {
     cwd,
     encoding: "utf8",
+    shell: process.platform === "win32",
   });
   return result.status === 0 ? result.stdout.trim() : null;
 }
