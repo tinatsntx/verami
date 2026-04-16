@@ -1,6 +1,6 @@
 # Verami Implementation Status
 
-Generated: Fri Apr 03 2026 07:36:21 GMT-0500 (Central Daylight Time)
+Generated: Wed Apr 15 2026 07:30:20 GMT-0500 (Central Daylight Time)
 
 | Feature | Priority | Workflow status | Repo audit | GitHub issue | Source thread |
 | --- | --- | --- | --- | --- | --- |
@@ -252,3 +252,165 @@ Generated: Fri Apr 03 2026 07:36:21 GMT-0500 (Central Daylight Time)
 | [Match but no covo](https://reddit.com/r/Bumble/comments/1sbaoea/match_but_no_covo/) — r/Bumble (sco | medium | planned | implemented | none | 2026-04-03-idea-radar.md |
 | [I believed the app randomly unmatched me](https://reddit.com/r/hingeapp/comments/1sai4rk/i_believed | medium | planned | not_implemented | none | 2026-04-03-idea-radar.md |
 | [Any clue how to disable "meet cute match" on Facebook dateing?](https://reddit.com/r/OnlineDating/c | medium | planned | implemented | none | 2026-04-03-idea-radar.md |
+| [Anthropic Just Pulled the Plug on Third-Party Harnesses. Your $200 Subscription Now Buys You Less.] | medium | planned | partial | none | 2026-04-04-growth-radar.md |
+| [The real cost of vibe coding isn’t the subscription. It’s what happens at month 3.](https://reddit. | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| [How much do you pay for your email(s) for your domains? I just paid $42 (for email service and 4 bo | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| [Solo-dev founders, how are you actually getting users with $0 marketing budget? Let's help each oth | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-04-growth-radar.md |
+| [Matches are not loading. I have uninstalled, reinstalled, logged out and updated. Anyone else?](htt | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [I've Many matches But Tinder shows ZERO! Why?any one faced this before?](https://reddit.com/r/Tinde | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [I get matches, but rarely from people I’m actually interested in. Am I doing something wrong with m | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [Not getting matches even with tinder platinum, any advice?](https://reddit.com/r/Tinder/comments/1s | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [Blocking people after being matched](https://reddit.com/r/Bumble/comments/1scdr7e/blocking_people_a | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [She unmatched me like 1 day before the date, but I have her phone number &amp; she confirmed that w | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [Elon Musk Requires Banks Behind SpaceX IPO To Buy Grok Subscriptions, Report Says](https://reddit.c | medium | planned | implemented | none | 2026-04-04-idea-radar.md |
+| [Anthropic Just Pulled the Plug on Third-Party Harnesses. Your $200 Subscription Now Buys You Less.] | medium | planned | partial | none | 2026-04-05-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-05-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-05-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-05-growth-radar.md |
+| [Matches are not loading. I have uninstalled, reinstalled, logged out and updated. Anyone else?](htt | medium | planned | implemented | none | 2026-04-05-idea-radar.md |
+| [I get matches, but rarely from people I’m actually interested in. Am I doing something wrong with m | medium | planned | implemented | none | 2026-04-05-idea-radar.md |
+| [Why do Women match with me on bumble but never message](https://reddit.com/r/Bumble/comments/1scs4c | medium | planned | implemented | none | 2026-04-05-idea-radar.md |
+| [i will not promote/ I really hate chasing down people. how else to validate idea? how to get produc | medium | planned | implemented | none | 2026-04-05-idea-radar.md |
+| [Guy's Check out my vibe Coding Website Slow Growth 😊☝️](https://reddit.com/r/vibecoding/comments/1 | medium | planned | implemented | none | 2026-04-08-growth-radar.md |
+| [Solo founder, 18 years old. Just closed my first paid subscriber. Wanted to share what the early st | medium | planned | implemented | none | 2026-04-08-growth-radar.md |
+| [Are there any good ETA (entrepreneurship thru acquisition) blogs / newsletters?](https://reddit.com | medium | planned | partial | none | 2026-04-08-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-08-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-08-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-08-growth-radar.md |
+| [Why is it so hard to talk to people? None of the people I match with have anything to say. 4 messag | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [i got premium and cancelled it after i payed because i only wanted one month, now whenever i swipe | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [any recommendations? only 5 matches in 1.5 days](https://reddit.com/r/Tinder/comments/1sfkck0/any_r | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [I continue to match with these girls](https://reddit.com/r/Bumble/comments/1sfkpmn/i_continue_to_ma | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [Is this match a catfish?](https://reddit.com/r/Bumble/comments/1sflixg/is_this_match_a_catfish/) — | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [Unmatched right after answering prompt?](https://reddit.com/r/Bumble/comments/1seyypy/unmatched_rig | medium | planned | implemented | none | 2026-04-08-idea-radar.md |
+| [I have USD $250 to spend on an yearly AI subscription](https://reddit.com/r/vibecoding/comments/1sg | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| [Aside from product hunt... where are the best places to launch your products? I will not promote on | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| [When does “more growth” stop helping and start just amplifying the mess?](https://reddit.com/r/Entr | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-09-growth-radar.md |
+| [new in the app, only 2 people are matched, cant see other profiles. should i upgrade to premium?](h | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [Is premium worth it? I got like 50 people I can’t see, and I get basically no matches even when I j | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [192 matches on Hinge in 24 hours as a guy AMA](https://reddit.com/r/Tinder/comments/1sfvjqu/192_mat | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [Getting ghosted](https://reddit.com/r/Bumble/comments/1sfw8xl/getting_ghosted/) — r/Bumble (score 2 | medium | planned | not_implemented | none | 2026-04-09-idea-radar.md |
+| [Matching as a Plus Size](https://reddit.com/r/Bumble/comments/1sg8t3g/matching_as_a_plus_size/) — r | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [Person I matched with two separate occasions, account deleted within hours](https://reddit.com/r/Bu | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [Is the word “hey sexy” an immediate unmatch?](https://reddit.com/r/Bumble/comments/1sg99jv/is_the_w | medium | planned | partial | none | 2026-04-09-idea-radar.md |
+| [What’s been your experience with matches that have ‘Open to Seeing Where Things Go’ in their bio? H | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [24M. Not getting good matchups. Any suggestions?](https://reddit.com/r/Bumble/comments/1sgn70n/24m_ | medium | planned | partial | none | 2026-04-09-idea-radar.md |
+| [26M - 0 likes/matches, what can I do to improve?](https://reddit.com/r/hingeapp/comments/1sg879b/26 | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [28M - A month+ and no matches, what am I doing wrong?](https://reddit.com/r/hingeapp/comments/1sfyi | medium | planned | implemented | none | 2026-04-09-idea-radar.md |
+| [38M no matches since forever](https://reddit.com/r/hingeapp/comments/1sgaes7/38m_no_matches_since_f | medium | planned | partial | none | 2026-04-09-idea-radar.md |
+| [We have 140k users, over $1m in revenue, and multiple successful events. But we are barely able to | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [How many times did you pivot before finding product-market fit and first users? I will not promote. | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [I will not promote ~ Getting users is harder than building the app](https://reddit.com/r/startups/c | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [Has Reddit paid marketing (Reddit for Business) worked for your B2B company? I will not promote.](h | medium | planned | partial | none | 2026-04-10-growth-radar.md |
+| [How do I improve Customer Acquisition? [I Will Not Promote]](https://reddit.com/r/startups/comments | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [Built a detailed automated client acquisition system, yet I don't know how to sell it.](https://red | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [At what point do you consider your growth "scaling"](https://reddit.com/r/Entrepreneur/comments/1sg | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [When does “more growth” stop helping and start just amplifying the mess?](https://reddit.com/r/Entr | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-10-growth-radar.md |
+| [Please review my profile (24M). I know I look older than my age. Give me advice, barely getting any | medium | planned | implemented | none | 2026-04-10-idea-radar.md |
+| [24M. Not getting much matches. Any suggestions?](https://reddit.com/r/Tinder/comments/1sgndqg/24m_n | medium | planned | implemented | none | 2026-04-10-idea-radar.md |
+| [From matching to engaged! 💍](https://reddit.com/r/Bumble/comments/1sh2gqk/from_matching_to_engaged | medium | planned | implemented | none | 2026-04-10-idea-radar.md |
+| [How do you filter through matches if you have thousands of matches?](https://reddit.com/r/Bumble/co | medium | planned | implemented | none | 2026-04-10-idea-radar.md |
+| [Reminder: Hinge often test features that don't make it past testing](https://reddit.com/r/hingeapp/ | medium | planned | implemented | none | 2026-04-10-idea-radar.md |
+| [Is a profitable start-up ALWAYS endless hours and stress? Any experiences with a better WLB growth? | medium | planned | partial | none | 2026-04-11-growth-radar.md |
+| [We have 140k users, over $1m in revenue, and multiple successful events. But we are barely able to | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| [Built a detailed automated client acquisition system, yet I don't know how to sell it.](https://red | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| [At what point do you consider your growth "scaling"](https://reddit.com/r/Entrepreneur/comments/1sg | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-11-growth-radar.md |
+| [Profile Review (24M) barley getting any matches, would appreciate any feedback](https://reddit.com/ | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [sto usando Tinder da alcuni mesi e non ricevo praticamente nessun match (o pochissimi). Ho deciso d | medium | planned | not_implemented | none | 2026-04-11-idea-radar.md |
+| [Am I just not attractive enough to ever get a match?](https://reddit.com/r/Tinder/comments/1shnnvo/ | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [I matched with this girl and the second i am matched after a min she was not showing in my chats](h | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [I will not promote anything. I kept shipping features nobody wanted and here's the process that fix | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [Equity vs contribution mismatch in a small engineering firm – I will not promote](https://reddit.co | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [How has Claude far surpassed the competitors? They were not first to market or ever had the most ca | medium | planned | implemented | none | 2026-04-11-idea-radar.md |
+| [I will not promote but just done launching a vibe-based dating app on Product Hunt today feels like | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| [i will not promote, just asking. 2 weeks post-launch update: 185 users, 26 countries, 5.0 rating. i | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| [Is a profitable start-up ALWAYS endless hours and stress? Any experiences with a better WLB growth? | medium | planned | partial | none | 2026-04-12-growth-radar.md |
+| [For those users who report people with social media/contact info on their profile](https://reddit.c | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-12-growth-radar.md |
+| [Global matches, do they actually work?](https://reddit.com/r/Tinder/comments/1sj82je/global_matches | medium | planned | implemented | none | 2026-04-12-idea-radar.md |
+| [Everyone letting the match run out?](https://reddit.com/r/Bumble/comments/1siu5xk/everyone_letting_ | medium | planned | partial | none | 2026-04-12-idea-radar.md |
+| [It's a Match! Our Online Date Led to a Round-the-World Adventure (Good Things CAN Happen From Onlin | medium | planned | implemented | none | 2026-04-12-idea-radar.md |
+| [Would get occasional matches, but usually not women I’m interested in [M31]](https://reddit.com/r/h | medium | planned | implemented | none | 2026-04-12-idea-radar.md |
+| [Messaging on Facebook due to glitch](https://reddit.com/r/hingeapp/comments/1sizeck/messaging_on_fa | medium | planned | not_implemented | none | 2026-04-12-idea-radar.md |
+| [24M one like/match in a month, any tips?](https://reddit.com/r/hingeapp/comments/1sits2y/24m_one_li | medium | planned | implemented | none | 2026-04-12-idea-radar.md |
+| [I’m thinking about charging upfront for roadmap features, would you ever pay before it’s built? [i | medium | planned | implemented | none | 2026-04-12-idea-radar.md |
+| [hired a dev instead of buying Claude subscription, now he wants Claude Max](https://reddit.com/r/vi | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| [Guys my app just passed 2,000 users!](https://reddit.com/r/vibecoding/comments/1sjfho6/guys_my_app_ | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| [I built an app to solve my basement problem. A non-developer subreddit went weirdly viral with it.] | medium | planned | not_implemented | none | 2026-04-13-growth-radar.md |
+| [[i will not promote] We hit #1 Product of the Week on Product Hunt with $0 marketing, now the launc | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| [Losing potential users because I forget to reply. Anyone else? (i will not promote)](https://reddit | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| [People with a successful business, do you focus more on organic or paid marketing?](https://reddit. | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-13-growth-radar.md |
+| [M35 No matches, no idea what im doing, I never expected much from tinder but looking for any advice | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Been using tinder more as cookie clicker then a dating app (no matches) advice needed.](https://red | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [M22 6’2 what’s the reason I get zero matches am I unattractive physically! Reposting last post was | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Matching with 25-32 year old men as 19F](https://reddit.com/r/Bumble/comments/1sjhilv/matching_with | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Need help getting more matches](https://reddit.com/r/Bumble/comments/1sk5e9y/need_help_getting_more | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Texting a guy that unmatched me](https://reddit.com/r/Bumble/comments/1sk7inh/texting_a_guy_that_un | medium | planned | partial | none | 2026-04-13-idea-radar.md |
+| [27M No matches looking for feedback to improve my profile!](https://reddit.com/r/hingeapp/comments/ | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [21M only two matches so far help!!](https://reddit.com/r/hingeapp/comments/1sk1foa/21m_only_two_mat | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [28 M no matches, looking for some feedback please!](https://reddit.com/r/hingeapp/comments/1sjwbc1/ | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Is NOT using HingeX the move if you get lots of matches?](https://reddit.com/r/hingeapp/comments/1s | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [33M no matches need advice](https://reddit.com/r/hingeapp/comments/1sjip72/33m_no_matches_need_advi | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [What I wish someone told me before signing my first EOR contract (lessons from 5 negotiations and o | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [Building a wearable AI that processes everything on-device (no stored video). What would you want t | medium | planned | implemented | none | 2026-04-13-idea-radar.md |
+| [I’ve been building a web app for 2 months — is it a mistake to leave marketing until after launch?] | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| [How I got my first 100 users through Guerrilla marketing and it's growing exponentially](https://re | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| [Assume the product is perfect. TAM is real. ICP is nailed. Users love it. Messaging is 10/10. Now h | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| [People with a successful business, do you focus more on organic or paid marketing?](https://reddit. | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-14-growth-radar.md |
+| [Former match added me on social months later](https://reddit.com/r/dating/comments/1skirob/former_m | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [That was a quick unmatch](https://reddit.com/r/Tinder/comments/1skaep5/that_was_a_quick_unmatch/) — | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Looking for suggestions! It’s a like &amp; match desert out here](https://reddit.com/r/Tinder/comme | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [New to the app, no matches in 3 days, what pics do you recommend? Currently using 1 2 3 4 7](https: | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Profile review struggle to get matches and I would like to know why?](https://reddit.com/r/Tinder/c | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [If you don’t want to talk don’t match with me](https://reddit.com/r/Bumble/comments/1ske98y/if_you_ | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Every match seems to unmatch? Problem with my account or?](https://reddit.com/r/Bumble/comments/1sk | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Please review my profile and help me make my profile better I usually don’t get a lot of matches an | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [First love bomb and ghosting](https://reddit.com/r/hingeapp/comments/1skgu11/first_love_bomb_and_gh | medium | planned | partial | none | 2026-04-14-idea-radar.md |
+| [33m getting no matches](https://reddit.com/r/hingeapp/comments/1skv8vj/33m_getting_no_matches/) — r | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Anyone has thoughts on reaching out to a match with whom there was good spark but ultimately nothin | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [What does the new feature on bumble mean?](https://reddit.com/r/OnlineDating/comments/1sk98ge/what_ | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [8 months into building a prop trading startup- some traction, some chaos, total burnout. Need advic | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [Assume the product is perfect. TAM is real. ICP is nailed. Users love it. Messaging is 10/10. Now h | medium | planned | implemented | none | 2026-04-14-idea-radar.md |
+| [MYTHOS SI Discovers New Vulnerability Class in FFmpeg Through Recursive Observation (Not Pattern Ma | medium | planned | partial | none | 2026-04-14-idea-radar.md |
+| [Y'all, my app just passed 600 users!](https://reddit.com/r/vibecoding/comments/1slywmb/yall_my_app_ | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| [[I will not promote] Started with interviews, ended up chasing lead gen. Users led us there.](https | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| [Only been paid in equity, should I quit? (I will not promote)](https://reddit.com/r/startups/commen | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| [[I will not promote] Getting users to actually use something consistently (not just once)](https:// | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| [People with a successful business, do you focus more on organic or paid marketing?](https://reddit. | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| Mark top 3 as potential marketing experiments | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| Convert top 2 to GitHub issues with label `growth` | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| Add to weekly roadmap review | medium | planned | implemented | none | 2026-04-15-growth-radar.md |
+| [Lost attraction to my dating app match after finding out he looks nothing like his photos](https:// | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [If someone you matched with said they didn’t live where you are but travel there for work and you’r | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [I feel like I’ve been on the app a little bit too long if this is what my matches have to say](http | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [22M struggling to get matches. Any advice appreciated!](https://reddit.com/r/Tinder/comments/1slbzv | medium | planned | not_implemented | none | 2026-04-15-idea-radar.md |
+| [Question utilisation : je suis nouveau sur l’application et je ne pâteux envoyer aucun message ni r | medium | planned | not_implemented | none | 2026-04-15-idea-radar.md |
+| [Any ideas for improvements? Essentially no likes/matches](https://reddit.com/r/Tinder/comments/1slw | medium | planned | partial | none | 2026-04-15-idea-radar.md |
+| [Girl on Bumble I matched with asked me to come over just so she can perform oral sex?](https://redd | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [My Bumble Date matched my best friend](https://reddit.com/r/Bumble/comments/1sm0exc/my_bumble_date_ | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [wtf is the point of bumble if I can’t even see my matches how does this work](https://reddit.com/r/ | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [How do woman generally prefer guys message them after matching](https://reddit.com/r/hingeapp/comme | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [22M struggling to find matches. Any advice appreciated!](https://reddit.com/r/hingeapp/comments/1sl | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [No likes or matches on Hinge after 6 weeks… what am I doing wrong?](https://reddit.com/r/hingeapp/c | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [M23 very few likes, very few matches](https://reddit.com/r/hingeapp/comments/1sli33c/m23_very_few_l | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
+| [Would you go through each other’s matches on a first date?](https://reddit.com/r/hingeapp/comments/ | medium | planned | implemented | none | 2026-04-15-idea-radar.md |
