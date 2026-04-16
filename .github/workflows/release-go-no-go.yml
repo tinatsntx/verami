@@ -124,20 +124,23 @@ jobs:
 
       - name: Materialize release inputs
         shell: bash
+        env:
+          INLINE_ATTESTATION_JSON: ${{ inputs.attestation_json }}
+          INLINE_DRILLS_JSON: ${{ inputs.drills_json }}
         run: |
           mkdir -p .release-artifacts .release-inputs
           printf '%s\n' '{"ok":true,"skipped":true,"reason":"No attestation file validation was required for this run."}' > .release-artifacts/attestation-validation.json
           printf '%s\n' '{"ok":true,"skipped":true,"reason":"No drills file validation was required for this run."}' > .release-artifacts/drills-validation.json
           if [[ -n "${{ inputs.attestation_json_path }}" ]]; then
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${{ inputs.attestation_json_path }}" >> "$GITHUB_ENV"
-          elif [[ -n "${{ inputs.attestation_json }}" ]]; then
-            printf '%s\n' '${{ inputs.attestation_json }}' > .release-inputs/attestation.json
+          elif [[ -n "${INLINE_ATTESTATION_JSON}" ]]; then
+            printf '%s\n' "${INLINE_ATTESTATION_JSON}" > .release-inputs/attestation.json
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
           fi
           if [[ -n "${{ inputs.drills_json_path }}" ]]; then
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${{ inputs.drills_json_path }}" >> "$GITHUB_ENV"
-          elif [[ -n "${{ inputs.drills_json }}" ]]; then
-            printf '%s\n' '${{ inputs.drills_json }}' > .release-inputs/drills.json
+          elif [[ -n "${INLINE_DRILLS_JSON}" ]]; then
+            printf '%s\n' "${INLINE_DRILLS_JSON}" > .release-inputs/drills.json
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
           fi
 
@@ -167,27 +170,33 @@ jobs:
           NODE
 
       - name: Release doctor
+        continue-on-error: true
         run: npm run release:doctor
 
       - name: Validate attestation file
         if: ${{ env.RELEASE_SIGNOFF_ATTESTATION_FILE != '' }}
+        continue-on-error: true
         shell: bash
         run: |
           npm run release:validate:attestation -- --json "$RELEASE_SIGNOFF_ATTESTATION_FILE" | tee .release-artifacts/attestation-validation.json
 
       - name: Validate drills file
         if: ${{ env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE != '' }}
+        continue-on-error: true
         shell: bash
         run: |
           npm run release:validate:drills -- --json "$RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE" | tee .release-artifacts/drills-validation.json
 
       - name: Repo-proof
+        continue-on-error: true
         run: npm run release:repo-proof
 
       - name: Live preflight
+        continue-on-error: true
         run: npm run release:preflight:live
 
       - name: Go / no-go
+        if: always()
         run: npm run release:go-no-go
 
       - name: Decide whether activation is allowed
@@ -217,7 +226,13 @@ jobs:
 
       - name: Watch summary snapshot
         if: always()
-        run: npm run release:watch:first-cohort -- --json > .release-artifacts/watch.log
+        shell: bash
+        run: |
+          if [[ -z "${RELEASE_SIGNOFF_ADMIN_TOKEN}" ]]; then
+            printf '%s\n' '{"ok":false,"skipped":true,"reason":"RELEASE_SIGNOFF_ADMIN_TOKEN is required for watch summary capture."}' > .release-artifacts/watch.json
+            exit 0
+          fi
+          npm run release:watch:first-cohort -- --json > .release-artifacts/watch.json
 
       - name: Write workflow summary
         if: always()
