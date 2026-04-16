@@ -127,15 +127,8 @@ function getDefaultProtectedHealth(reasons) {
   };
 }
 
-function getDefaultRequiredDrills(drills) {
-  return {
-    totalRequired: requiredDrillKeys.length,
-    completed: 0,
-    failed: 0,
-    missing: [...requiredDrillKeys],
-    stale: [],
-    items: Array.isArray(drills) ? drills : [],
-  };
+function getDefaultRequiredDrills(drills, nowIso) {
+  return summarizeDrills(drills, nowIso);
 }
 
 function buildWorkerHealth(healthCapture) {
@@ -234,6 +227,41 @@ function listRequiredCommandFailures(commands, options = {}) {
     .filter((command) => command.required && command.status !== 'passed')
     .filter((command) => includeNotRun || command.status !== 'not_run')
     .map((command) => `Required command did not pass: ${command.name}.`);
+}
+
+function hasOperatorEnvFailureText(value) {
+  const lower = String(value ?? '').toLowerCase();
+  return (
+    lower.includes('database_url') ||
+    lower.includes('release_signoff_admin_token') ||
+    lower.includes('env contract is incomplete') ||
+    lower.includes('admin auth check was skipped')
+  );
+}
+
+function repoProofFailuresAreOperatorBlocked(repoProof) {
+  if (!repoProof || repoProof.passed) {
+    return false;
+  }
+
+  const failures = Array.isArray(repoProof.failures) ? repoProof.failures : [];
+  const failedCommands = Array.isArray(repoProof.commands)
+    ? repoProof.commands.filter((command) => command.status === 'failed')
+    : [];
+
+  if (failedCommands.length === 0) {
+    return false;
+  }
+
+  return (
+    failedCommands.every((command) => hasOperatorEnvFailureText(command.output)) &&
+    failures.every((failure) => {
+      const lower = String(failure ?? '').toLowerCase();
+      return (
+        lower.includes('repo-proof command did not pass') || hasOperatorEnvFailureText(failure)
+      );
+    })
+  );
 }
 
 function listManualFailures(manualChecks) {
@@ -478,24 +506,35 @@ function classifyOperatorDispatchBlocker(blocker) {
   );
 }
 
-function determineAuthoritativeOutcome({ dryRun, blockers }) {
+function determineAuthoritativeOutcome({ dryRun, blockers, repoProofOperatorBlocked }) {
+  const isOperatorDispatchBlocker = (blocker) => {
+    const lower = blocker.toLowerCase();
+    if (classifyOperatorDispatchBlocker(blocker)) {
+      return true;
+    }
+    return (
+      repoProofOperatorBlocked &&
+      (lower.includes('repo-proof did not pass') ||
+        lower.includes('repo-proof command did not pass'))
+    );
+  };
+
   if (dryRun) {
-    return blockers.length === 0 || blockers.every(classifyOperatorDispatchBlocker)
+    return blockers.length === 0 || blockers.every(isOperatorDispatchBlocker)
       ? 'awaiting_operator_dispatch'
       : 'no_go/freeze';
   }
   if (blockers.length === 0) {
     return 'pilot_go';
   }
-  return blockers.every(classifyOperatorDispatchBlocker)
-    ? 'awaiting_operator_dispatch'
-    : 'no_go/freeze';
+  return blockers.every(isOperatorDispatchBlocker) ? 'awaiting_operator_dispatch' : 'no_go/freeze';
 }
 
 function buildDecision(input) {
   const blockers = [];
   const warnings = [];
   const strictLive = !input.dryRun;
+  const repoProofOperatorBlocked = repoProofFailuresAreOperatorBlocked(input.preflight.repoProof);
 
   if (!input.doctor.ok) blockers.push(...(input.doctor.failures || []));
   if (!input.preflight.ok) blockers.push(...(input.preflight.failures || []));
@@ -634,6 +673,7 @@ function buildDecision(input) {
     authoritativeOutcome: determineAuthoritativeOutcome({
       dryRun: input.dryRun,
       blockers: uniqueBlockers,
+      repoProofOperatorBlocked,
     }),
   };
 }
@@ -948,7 +988,8 @@ async function main() {
     managedRunner,
   });
   const defaultProtectedHealth = getDefaultProtectedHealth(preflight.failures);
-  const defaultDrills = getDefaultRequiredDrills(preflight.drills);
+  const preflightDrillItems = attachReleaseMetadataToDrills(preflight.drills, releaseMetadata);
+  const defaultDrills = getDefaultRequiredDrills(preflightDrillItems, recordedAt);
   const defaultWorkerHealth = {
     status: defaultProtectedHealth.worker.status,
     notes: defaultProtectedHealth.worker.notes,
@@ -980,7 +1021,7 @@ async function main() {
     source: preflight.drillSource,
     failures:
       doctor.ok && preflight.ok ? [] : ['Not attempted because doctor or preflight failed.'],
-    items: attachReleaseMetadataToDrills(preflight.drills, releaseMetadata),
+    items: preflightDrillItems,
   };
   let healthCapture = null;
   let drillSummary = defaultDrills;
