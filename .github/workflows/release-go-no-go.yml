@@ -130,20 +130,34 @@ jobs:
       - name: Materialize release inputs
         shell: bash
         env:
+          ATT_JSON_PATH: ${{ inputs.attestation_json_path }}
           INLINE_ATTESTATION_JSON: ${{ inputs.attestation_json }}
+          DRILLS_JSON_PATH: ${{ inputs.drills_json_path }}
           INLINE_DRILLS_JSON: ${{ inputs.drills_json }}
         run: |
           mkdir -p .release-artifacts .release-inputs
           printf '%s\n' '{"ok":true,"skipped":true,"reason":"No attestation file validation was required for this run."}' > .release-artifacts/attestation-validation.json
           printf '%s\n' '{"ok":true,"skipped":true,"reason":"No drills file validation was required for this run."}' > .release-artifacts/drills-validation.json
-          if [[ -n "${{ inputs.attestation_json_path }}" ]]; then
-            echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${{ inputs.attestation_json_path }}" >> "$GITHUB_ENV"
+          attestation_example_path="docs/production/release-signoff-attestation.example.json"
+          drills_example_path="docs/production/drill-evidence.example.json"
+          if [[ -n "${ATT_JSON_PATH}" ]]; then
+            if [[ "${RELEASE_SIGNOFF_DRY_RUN}" == "true" && "${ATT_JSON_PATH}" == "${attestation_example_path}" ]]; then
+              node scripts/release/materialize-dry-run-evidence.cjs --kind attestation --input "${ATT_JSON_PATH}" --output .release-inputs/attestation.json
+              echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
+            else
+              echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${ATT_JSON_PATH}" >> "$GITHUB_ENV"
+            fi
           elif [[ -n "${INLINE_ATTESTATION_JSON}" ]]; then
             printf '%s\n' "${INLINE_ATTESTATION_JSON}" > .release-inputs/attestation.json
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
           fi
-          if [[ -n "${{ inputs.drills_json_path }}" ]]; then
-            echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${{ inputs.drills_json_path }}" >> "$GITHUB_ENV"
+          if [[ -n "${DRILLS_JSON_PATH}" ]]; then
+            if [[ "${RELEASE_SIGNOFF_DRY_RUN}" == "true" && "${DRILLS_JSON_PATH}" == "${drills_example_path}" ]]; then
+              node scripts/release/materialize-dry-run-evidence.cjs --kind drills --input "${DRILLS_JSON_PATH}" --output .release-inputs/drills.json
+              echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
+            else
+              echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${DRILLS_JSON_PATH}" >> "$GITHUB_ENV"
+            fi
           elif [[ -n "${INLINE_DRILLS_JSON}" ]]; then
             printf '%s\n' "${INLINE_DRILLS_JSON}" > .release-inputs/drills.json
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
