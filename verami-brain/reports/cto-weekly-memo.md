@@ -1,13 +1,13 @@
 # Verami CTO Weekly Memo
 
-Generated: Mon Apr 13 2026 07:13:32 GMT-0500 (Central Daylight Time)
+Generated: Mon Mar 30 2026 07:50:13 GMT-0500 (Central Daylight Time)
 
 ## Snapshot
-- Total tasks: 366
-- Implemented: 319
-- In Progress: 29
-- Planned: 18
-- Generated at: 2026-04-13T12:13:32.403Z
+- Total tasks: 181
+- Implemented: 156
+- In Progress: 14
+- Planned: 11
+- Generated at: 2026-03-30T12:50:13.224Z
 
 ## Top backlog (highest priority)
 - [Matched then immediately unmatched..](https://reddit.com/r/Bumble/comments/1rwipuw/matched_then_imm (medium)
@@ -35,9 +35,9 @@ Generated: Mon Apr 13 2026 07:13:32 GMT-0500 (Central Daylight Time)
 - [A self fulfilling prophecy, folks! 😄😭. He unmatched me. "Is Selena Gomez a self fulfilling prophe (medium)
 
 ## Risks
-- Open loops with no issue link: 47
+- Open loops with no issue link: 25
 - Security-category tasks pending: 0
-- Stale planned tasks (>7 days old): 34
+- Stale planned tasks (>7 days old): 13
 
 ## This week recommendations
 1. Close 2 highest-priority planned tasks before adding new feature scope.
