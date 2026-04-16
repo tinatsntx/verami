@@ -172,6 +172,9 @@ const releaseAttestationSchema = z
     operatorRole: z.string().trim().max(120).nullable().optional(),
     approverName: z.string().trim().min(1).max(120),
     approverRole: z.string().trim().max(120).nullable().optional(),
+    commitSha: z.string().trim().min(7).max(120),
+    apiUrlUsed: z.string().trim().url(),
+    webUrlUsed: z.string().trim().url(),
     startedAt: z.string().datetime(),
     endedAt: z.string().datetime(),
     correctUrlsConfirmed: z.boolean(),
@@ -185,7 +188,7 @@ const releaseAttestationSchema = z
   .strict();
 const releaseAttestationCaptureSchema = z
   .object({
-    schemaVersion: z.literal("phase_2_7_attestation").optional(),
+    schemaVersion: z.enum(["phase_2_7_attestation", "phase_2_9_attestation"]).optional(),
     environmentLabel: z.string().trim().min(1).max(120),
     environmentTag: z.string().trim().min(1).max(120),
     recordedAt: z.string().datetime().optional(),
@@ -217,6 +220,8 @@ const requiredDrillRecordSchema = z
     ]),
     status: pilotDrillStatusSchema,
     environmentLabel: z.string().trim().min(1).max(120),
+    environmentTag: z.string().trim().min(1).max(120),
+    commitSha: z.string().trim().min(7).max(120),
     operatorName: z.string().trim().min(1).max(120),
     reviewerName: z.string().trim().min(1).max(120),
     startedAt: z.string().datetime().nullable().optional(),
@@ -245,7 +250,7 @@ const releaseLiveEvidenceSchema = z
   .strict();
 const releaseSignoffSchema = z
   .object({
-    schemaVersion: z.enum(["phase_2_7", "phase_2_8"]),
+    schemaVersion: z.enum(["phase_2_7", "phase_2_8", "phase_2_9"]),
     reviewer: z.string().trim().min(1).max(120),
     environmentLabel: z.string().trim().min(1).max(120),
     environmentTag: z.string().trim().min(1).max(120),
@@ -362,6 +367,18 @@ const releaseSignoffSchema = z
     recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
     summary: z.string().trim().max(4000).nullable().optional(),
     liveEvidence: releaseLiveEvidenceSchema.nullable().optional(),
+    managedRunner: z
+      .object({
+        runnerType: z.enum(["managed", "local"]),
+        environmentName: z.string().trim().max(120).nullable().optional(),
+        workflowName: z.string().trim().max(240).nullable().optional(),
+        workflowRunId: z.string().trim().max(120).nullable().optional(),
+        workflowRunAttempt: z.string().trim().max(120).nullable().optional(),
+        workflowRunUrl: z.string().trim().url().nullable().optional(),
+      })
+      .strict()
+      .nullable()
+      .optional(),
     recordedAt: z.string().datetime(),
   })
   .strict();
@@ -647,13 +664,22 @@ router.get(
   }),
 );
 
+router.get(
+  "/release/posture",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: (await getLatestReleaseEvidenceBundle()).launchPosture,
+    });
+  }),
+);
+
 router.post(
   "/release/attestation",
   validateResource({ body: releaseAttestationCaptureSchema }),
   asyncHandler(async (req, res) => {
     const payload = releaseAttestationCaptureSchema.parse(req.body ?? {});
     const item: ReleaseAttestationCaptureRecord = {
-      schemaVersion: "phase_2_7_attestation",
+      schemaVersion: "phase_2_9_attestation",
       environmentLabel: payload.environmentLabel,
       environmentTag: payload.environmentTag,
       recordedAt: payload.recordedAt ?? new Date().toISOString(),
@@ -662,6 +688,9 @@ router.post(
         operatorRole: payload.attestation.operatorRole ?? null,
         approverName: payload.attestation.approverName,
         approverRole: payload.attestation.approverRole ?? null,
+        commitSha: payload.attestation.commitSha,
+        apiUrlUsed: payload.attestation.apiUrlUsed,
+        webUrlUsed: payload.attestation.webUrlUsed,
         startedAt: payload.attestation.startedAt,
         endedAt: payload.attestation.endedAt,
         correctUrlsConfirmed: payload.attestation.correctUrlsConfirmed,
@@ -716,7 +745,7 @@ router.post(
     const snapshot = await getPilotHealthSnapshot(region);
     const capturedAt = payload.capturedAt ?? new Date().toISOString();
     const item: ReleaseHealthCaptureRecord = {
-      schemaVersion: "phase_2_7_health_capture",
+      schemaVersion: "phase_2_9_health_capture",
       environmentLabel: payload.environmentLabel,
       environmentTag: payload.environmentTag,
       regionKey: region.regionKey,
@@ -907,7 +936,7 @@ router.post(
     const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
     const recordedAt = new Date().toISOString();
     const event: ReleaseCohortEventRecord = {
-      schemaVersion: "phase_2_7_cohort_event",
+      schemaVersion: "phase_2_9_cohort_event",
       eventType: "activation",
       environmentLabel: gate.latestSignoff?.environmentLabel ?? region.name,
       regionKey: region.regionKey,
@@ -1008,7 +1037,7 @@ router.post(
     const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
     const recordedAt = new Date().toISOString();
     const event: ReleaseCohortEventRecord = {
-      schemaVersion: "phase_2_7_cohort_event",
+      schemaVersion: "phase_2_9_cohort_event",
       eventType: "freeze",
       environmentLabel: latestSignoff?.environmentLabel ?? region.name,
       regionKey: region.regionKey,

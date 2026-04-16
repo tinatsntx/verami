@@ -1,8 +1,16 @@
 #!/usr/bin/env node
 
 const { spawnSync } = require("node:child_process");
+const { getReleasePaths, writeJsonFile } = require("./shared.cjs");
+const { PHASE_LABEL } = require("./contract.cjs");
 
 const REQUIRED_FILES = ["apps/web/tests/e2e/waitlist.live.spec.ts"];
+
+function parseArgs(argv) {
+  return {
+    json: argv.includes("--json"),
+  };
+}
 
 function flattenSuites(suites, output, fileHint = null) {
   for (const suite of suites || []) {
@@ -53,30 +61,50 @@ function runPlaywright() {
 }
 
 function main() {
+  const args = parseArgs(process.argv.slice(2));
   const { status, tests } = runPlaywright();
-  if (!tests.length) {
-    console.error("[required-live-suites] FAIL");
-    console.error("No live Playwright tests were collected.");
-    process.exit(1);
-  }
-
+  const { liveRequiredOutputFile } = getReleasePaths();
   const missingFiles = REQUIRED_FILES.filter((requiredFile) => !tests.some((test) => test.file === requiredFile));
   const nonPassingTests = tests.filter((test) => test.status !== "passed");
+  const payload = {
+    phase: PHASE_LABEL,
+    generatedAt: new Date().toISOString(),
+    ok: status === 0 && missingFiles.length === 0 && nonPassingTests.length === 0 && tests.length > 0,
+    requiredFiles: REQUIRED_FILES,
+    missingFiles,
+    nonPassingTests,
+    tests,
+  };
+  writeJsonFile(liveRequiredOutputFile, payload);
 
-  if (status !== 0 || missingFiles.length || nonPassingTests.length) {
+  if (!tests.length) {
+    payload.ok = false;
+  }
+
+  if (args.json) {
+    console.log(JSON.stringify(payload));
+  } else if (payload.ok) {
+    console.log("[required-live-suites] PASS");
+    console.log(` - artifact=${liveRequiredOutputFile}`);
+    for (const test of tests) {
+      console.log(` - ${test.file} :: ${test.title} -> ${test.status}`);
+    }
+  } else {
     console.error("[required-live-suites] FAIL");
+    console.error(` - artifact=${liveRequiredOutputFile}`);
+    if (!tests.length) {
+      console.error(" - No live Playwright tests were collected.");
+    }
     for (const file of missingFiles) {
       console.error(` - required suite missing: ${file}`);
     }
     for (const test of nonPassingTests) {
       console.error(` - ${test.file} :: ${test.title} -> ${test.status}`);
     }
-    process.exit(1);
   }
 
-  console.log("[required-live-suites] PASS");
-  for (const test of tests) {
-    console.log(` - ${test.file} :: ${test.title} -> ${test.status}`);
+  if (!payload.ok) {
+    process.exit(1);
   }
 }
 

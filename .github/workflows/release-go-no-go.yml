@@ -1,0 +1,186 @@
+name: Release Go/No-Go
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Commit SHA or ref to check out for the release lane
+        required: true
+        type: string
+      environment_label:
+        description: Human-readable environment label
+        required: true
+        type: string
+      environment_tag:
+        description: Stable environment tag used for evidence matching
+        required: true
+        type: string
+      expected_launch_mode:
+        description: Expected launch mode for attestation and activation gating
+        required: true
+        type: string
+      verami_web_url:
+        description: Protected web base URL
+        required: true
+        type: string
+      verami_api_url:
+        description: Protected API base URL
+        required: true
+        type: string
+      attestation_json_path:
+        description: Optional repo-relative path to an attestation JSON file
+        required: false
+        type: string
+      attestation_json:
+        description: Optional inline attestation JSON payload
+        required: false
+        type: string
+      drills_json_path:
+        description: Optional repo-relative path to a drills JSON file
+        required: false
+        type: string
+      drills_json:
+        description: Optional inline drills JSON payload
+        required: false
+        type: string
+      run_activation_if_go:
+        description: Automatically activate the first cohort after a real pilot_go
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  go-no-go:
+    name: Protected go/no-go lane
+    runs-on: ubuntu-latest
+    environment:
+      name: pilot-live-signoff
+    env:
+      VERAMI_API_URL: ${{ inputs.verami_api_url }}
+      VERAMI_WEB_URL: ${{ inputs.verami_web_url }}
+      RELEASE_SIGNOFF_ENV_LABEL: ${{ inputs.environment_label }}
+      RELEASE_SIGNOFF_ENV_TAG: ${{ inputs.environment_tag }}
+      RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE: ${{ inputs.expected_launch_mode }}
+      RELEASE_SIGNOFF_CONFIRM_LIVE: live_signoff_acknowledged
+      RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE: non_production_database_confirmed
+      RELEASE_SIGNOFF_ADMIN_TOKEN: ${{ secrets.RELEASE_SIGNOFF_ADMIN_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RELEASE_ARTIFACTS_DIR: .release-artifacts
+      RELEASE_SIGNOFF_OUTPUT: .release-artifacts/signoff.md
+      RELEASE_SIGNOFF_JSON_OUTPUT: .release-artifacts/signoff.json
+      RELEASE_REPO_PROOF_OUTPUT: .release-artifacts/repo-proof.json
+      RELEASE_PREFLIGHT_OUTPUT: .release-artifacts/preflight.json
+      RELEASE_DOCTOR_OUTPUT: .release-artifacts/doctor.json
+      RELEASE_ADMIN_AUTH_OUTPUT: .release-artifacts/admin-auth.json
+      RELEASE_LIVE_REQUIRED_OUTPUT: .release-artifacts/live-required.json
+      RELEASE_WATCH_OUTPUT: .release-artifacts/watch.json
+    steps:
+      - name: Checkout release ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_sha }}
+
+      - name: Setup Node 20.19.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.0
+          cache: npm
+
+      - name: Show toolchain
+        run: |
+          node --version
+          npm --version
+
+      - name: Bootstrap workspaces
+        run: npm run bootstrap
+
+      - name: Materialize workflow evidence inputs
+        shell: bash
+        run: |
+          mkdir -p .release-artifacts .release-inputs
+          if [[ -n "${{ inputs.attestation_json_path }}" ]]; then
+            echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${{ inputs.attestation_json_path }}" >> "$GITHUB_ENV"
+          elif [[ -n "${{ inputs.attestation_json }}" ]]; then
+            cat > .release-inputs/attestation.json <<'JSON'
+${{ inputs.attestation_json }}
+JSON
+            echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
+          fi
+          if [[ -n "${{ inputs.drills_json_path }}" ]]; then
+            echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${{ inputs.drills_json_path }}" >> "$GITHUB_ENV"
+          elif [[ -n "${{ inputs.drills_json }}" ]]; then
+            cat > .release-inputs/drills.json <<'JSON'
+${{ inputs.drills_json }}
+JSON
+            echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
+          fi
+
+      - name: Release doctor
+        run: npm run release:doctor
+
+      - name: Validate attestation file
+        if: ${{ env.RELEASE_SIGNOFF_ATTESTATION_FILE != '' }}
+        run: npm run release:validate:attestation -- "$RELEASE_SIGNOFF_ATTESTATION_FILE"
+
+      - name: Validate drills file
+        if: ${{ env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE != '' }}
+        run: npm run release:validate:drills -- "$RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE"
+
+      - name: Repo-proof
+        run: npm run release:repo-proof
+
+      - name: Live preflight
+        run: npm run release:preflight:live
+
+      - name: Go / no-go
+        run: npm run release:go-no-go
+
+      - name: Decide whether activation is allowed
+        if: always()
+        id: decision
+        shell: bash
+        run: |
+          if [[ -f ".release-artifacts/signoff.json" ]]; then
+            recommendation="$(node -p "const fs=require('fs'); const data=JSON.parse(fs.readFileSync('.release-artifacts/signoff.json','utf8')); data.signoff?.recommendation || data.decision?.recommendation || 'unknown'")"
+          else
+            recommendation="missing"
+          fi
+          echo "recommendation=${recommendation}" >> "$GITHUB_OUTPUT"
+          if [[ "${recommendation}" == "pilot_go" ]]; then
+            echo "activation_allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "activation_allowed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Activate first cohort
+        if: ${{ inputs.run_activation_if_go && steps.decision.outputs.activation_allowed == 'true' }}
+        env:
+          RELEASE_ACTIVATE_CONFIRM: activate_first_cohort
+        run: npm run release:activate:first-cohort
+
+      - name: Watch summary snapshot
+        if: always()
+        run: npm run release:watch:first-cohort -- --json > .release-artifacts/watch.log
+
+      - name: Write workflow summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Release lane"
+            echo
+            echo "- Ref: \`${{ inputs.release_sha }}\`"
+            echo "- Environment: \`${{ inputs.environment_label }}\` / \`${{ inputs.environment_tag }}\`"
+            echo "- Expected launch mode: \`${{ inputs.expected_launch_mode }}\`"
+            echo "- Recommendation: \`${{ steps.decision.outputs.recommendation || 'unknown' }}\`"
+            echo "- Activation requested: \`${{ inputs.run_activation_if_go }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload release artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-go-no-go-${{ github.run_id }}
+          path: |
+            .release-artifacts
+            .release-inputs

@@ -1,0 +1,34 @@
+{
+  "workflow": {
+    "name": "release-go-no-go",
+    "environment": "pilot-live-signoff",
+    "inputs": {
+      "release_sha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "environment_label": "pilot-staging",
+      "environment_tag": "pilot-live-safe",
+      "expected_launch_mode": "invite_only_small_cohort",
+      "verami_web_url": "https://web.verami.test",
+      "verami_api_url": "https://api.verami.test",
+      "run_activation_if_go": false
+    }
+  },
+  "environmentVariables": {
+    "VERAMI_API_URL": "https://api.verami.test",
+    "VERAMI_WEB_URL": "https://web.verami.test",
+    "RELEASE_SIGNOFF_ENV_LABEL": "pilot-staging",
+    "RELEASE_SIGNOFF_ENV_TAG": "pilot-live-safe",
+    "RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE": "invite_only_small_cohort",
+    "RELEASE_SIGNOFF_CONFIRM_LIVE": "live_signoff_acknowledged",
+    "RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE": "non_production_database_confirmed",
+    "RELEASE_SIGNOFF_ATTESTATION_FILE": "docs/production/release-signoff-attestation.example.json",
+    "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE": "docs/production/drill-evidence.example.json"
+  },
+  "secrets": {
+    "RELEASE_SIGNOFF_ADMIN_TOKEN": "set in protected environment",
+    "DATABASE_URL": "set to safe non-production database in protected environment"
+  },
+  "runtime": {
+    "node": "20.19.x",
+    "npm": "10.x"
+  }
+}

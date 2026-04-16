@@ -1,9 +1,10 @@
 # Release Sign-Off Template
 
-Use this as the human-readable companion to the structured JSON inputs and the generated signoff artifact.
+Use this as the human-readable companion to the structured JSON inputs and the generated signoff artifact from the managed runner.
 
 ## Environment
 
+- Managed runner workflow URL:
 - Reviewer:
 - Operator:
 - Approver:
@@ -15,9 +16,11 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 - Migration version:
 - Expected launch mode:
 - Observed launch mode:
+- Launch posture:
 
 ## Preflight
 
+- `npm run release:doctor`:
 - `npm run release:preflight:live`:
 - Safe live testing confirmed:
 - Safe non-production database confirmed:
@@ -52,6 +55,7 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 
 - Readiness snapshot:
 - Readiness reasons:
+- Health capture commit SHA:
 - Worker status:
 - Worker last heartbeat:
 - Worker last processed job:
@@ -74,6 +78,7 @@ Use this as the human-readable companion to the structured JSON inputs and the g
 
 - Activation gate allowed:
 - Activation blockers:
+- Freeze reason:
 - Current cohort target size:
 - Max invite batch:
 - Activation started at:

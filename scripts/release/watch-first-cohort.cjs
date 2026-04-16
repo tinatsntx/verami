@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 const DEFAULT_API_URL = "https://duet-concierge.onrender.com";
+const { getReleasePaths, writeJsonFile } = require("./shared.cjs");
 
 function parseArgs(argv) {
   return {
@@ -57,6 +58,8 @@ async function main() {
     latestHealthCaptureAt: evidence?.latestHealthCapture?.capturedAt || null,
     latestSignoffAt: evidence?.latestSignoff?.recordedAt || null,
   };
+  const { watchOutputFile } = getReleasePaths();
+  writeJsonFile(watchOutputFile, payload);
 
   if (args.json) {
     console.log(JSON.stringify(payload));
@@ -64,6 +67,7 @@ async function main() {
   }
 
   console.log("[release-watch] First cohort watch");
+  console.log(` - artifact=${watchOutputFile}`);
   console.log(` - environment=${payload.environment}`);
   console.log(` - recommendation=${payload.recommendation}`);
   console.log(` - activationGateAllowed=${payload.activationGateAllowed}`);

@@ -1,98 +1,85 @@
-[
-  {
-    "drillKey": "verification_vendor_outage",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/verification-vendor-outage"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:00:00.000Z"
-  },
-  {
-    "drillKey": "report_spike",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/report-spike"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:10:00.000Z"
-  },
-  {
-    "drillKey": "waitlist_only_mode",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/waitlist-only-mode"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:20:00.000Z"
-  },
-  {
-    "drillKey": "worker_cron_stopped",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/worker-cron-stopped"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:30:00.000Z"
-  },
-  {
-    "drillKey": "mistaken_invite_flood",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/mistaken-invite-flood"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:40:00.000Z"
-  },
-  {
-    "drillKey": "purge_backlog",
-    "status": "pending",
-    "environmentLabel": "REPLACE_ME_ENV",
-    "operatorName": "REPLACE_ME_OPERATOR",
-    "reviewerName": "REPLACE_ME_REVIEWER",
-    "triggerMethod": "Replace with actual trigger method.",
-    "observedState": "Replace with actual observed state.",
-    "actionTaken": "Replace with actual operator action.",
-    "recoveryConfirmed": "Replace with actual recovery confirmation.",
-    "evidenceLinks": [
-      "https://example.invalid/purge-backlog"
-    ],
-    "followUpNotes": "Replace with any follow-up notes.",
-    "recordedAt": "2026-04-16T15:50:00.000Z"
-  }
-]
+{
+  "schemaVersion": "phase_2_9_drills",
+  "items": [
+    {
+      "drillKey": "verification_vendor_outage",
+      "status": "completed",
+      "environmentLabel": "pilot-staging",
+      "environmentTag": "pilot-live-safe",
+      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "operatorName": "Alex Operator",
+      "reviewerName": "Riley Approver",
+      "startedAt": "2026-04-16T19:05:00.000Z",
+      "completedAt": "2026-04-16T19:12:00.000Z",
+      "triggerMethod": "Disabled the verification vendor stub in the safe environment.",
+      "observedState": "Verification status surfaced degradation and blocked the affected path cleanly.",
+      "actionTaken": "Confirmed fallback messaging and re-enabled the healthy stub.",
+      "recoveryConfirmed": "Verification traffic returned to healthy and the status surface cleared.",
+      "evidenceLinks": [
+        "https://evidence.verami.test/drills/verification-vendor-outage"
+      ],
+      "followUpNotes": "Example record. Replace with real timestamps and links before use.",
+      "recordedAt": "2026-04-16T19:12:00.000Z"
+    },
+    {
+      "drillKey": "report_spike",
+      "status": "completed",
+      "environmentLabel": "pilot-staging",
+      "environmentTag": "pilot-live-safe",
+      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "operatorName": "Alex Operator",
+      "reviewerName": "Riley Approver",
+      "startedAt": "2026-04-16T19:15:00.000Z",
+      "completedAt": "2026-04-16T19:22:00.000Z",
+      "triggerMethod": "Seeded a safe moderation report burst.",
+      "observedState": "Moderation queue volume rose and admin ops showed the spike.",
+      "actionTaken": "Verified queue triage workflow and staffing escalation note.",
+      "recoveryConfirmed": "Queue returned to the healthy band after the seeded load stopped.",
+      "evidenceLinks": [
+        "https://evidence.verami.test/drills/report-spike"
+      ],
+      "followUpNotes": "Example record. Replace with real timestamps and links before use.",
+      "recordedAt": "2026-04-16T19:22:00.000Z"
+    },
+    {
+      "drillKey": "waitlist_only_mode",
+      "status": "completed",
+      "environmentLabel": "pilot-staging",
+      "environmentTag": "pilot-live-safe",
+      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "operatorName": "Alex Operator",
+      "reviewerName": "Riley Approver",
+      "startedAt": "2026-04-16T19:25:00.000Z",
+      "completedAt": "2026-04-16T19:32:00.000Z",
+      "triggerMethod": "Applied the waitlist-only preset in the safe pilot environment.",
+      "observedState": "Admissions closed and waitlist copy appeared correctly across the user path.",
+      "actionTaken": "Verified the launch audit trail and restored the invite-only preset.",
+      "recoveryConfirmed": "Invite-only cohort mode returned and the audit event persisted.",
+      "evidenceLinks": [
+        "https://evidence.verami.test/drills/waitlist-only-mode"
+      ],
+      "followUpNotes": "Example record. Replace with real timestamps and links before use.",
+      "recordedAt": "2026-04-16T19:32:00.000Z"
+    },
+    {
+      "drillKey": "worker_cron_stopped",
+      "status": "completed",
+      "environmentLabel": "pilot-staging",
+      "environmentTag": "pilot-live-safe",
+      "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+      "operatorName": "Alex Operator",
+      "reviewerName": "Riley Approver",
+      "startedAt": "2026-04-16T19:35:00.000Z",
+      "completedAt": "2026-04-16T19:44:00.000Z",
+      "triggerMethod": "Paused the safe worker/cron process pair.",
+      "observedState": "Protected health showed the degraded state and backlog movement.",
+      "actionTaken": "Resumed the worker and cron processes and watched recovery.",
+      "recoveryConfirmed": "Protected health returned to green and backlog cleared.",
+      "evidenceLinks": [
+        "https://evidence.verami.test/drills/worker-cron-stopped"
+      ],
+      "followUpNotes": "Example record. Replace with real timestamps and links before use.",
+      "recordedAt": "2026-04-16T19:44:00.000Z"
+    }
+  ]
+}

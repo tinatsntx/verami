@@ -152,7 +152,7 @@ describe("admin phase 2 routes", () => {
       updatedByAdminId: "admin-test",
     };
     const signoff = {
-      schemaVersion: "phase_2_7",
+      schemaVersion: "phase_2_9",
       reviewer: "codex",
       environmentLabel: "staging",
       environmentTag: "staging-live",
@@ -165,6 +165,9 @@ describe("admin phase 2 routes", () => {
         operatorRole: "Launch operator",
         approverName: "launch-reviewer",
         approverRole: "Approver",
+        commitSha: "4191981",
+        apiUrlUsed: "https://api.verami.app",
+        webUrlUsed: "https://intake.verami.app",
         startedAt: "2026-04-16T11:00:00.000Z",
         endedAt: "2026-04-16T11:30:00.000Z",
         correctUrlsConfirmed: true,
@@ -258,10 +261,18 @@ describe("admin phase 2 routes", () => {
         requiredDrillMaxAgeHours: 168,
         bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-7.json",
       },
+      managedRunner: {
+        runnerType: "managed",
+        environmentName: "pilot-live-signoff",
+        workflowName: "Release Go/No-Go",
+        workflowRunId: "42",
+        workflowRunAttempt: "1",
+        workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
+      },
       recordedAt: "2026-04-16T11:33:00.000Z",
     };
     const latestHealthCapture = {
-      schemaVersion: "phase_2_7_health_capture",
+      schemaVersion: "phase_2_9_health_capture",
       environmentLabel: "staging",
       environmentTag: "staging-live",
       regionKey: "test-region",
@@ -375,6 +386,16 @@ describe("admin phase 2 routes", () => {
       },
       latestActivation: null,
       latestFreeze: null,
+      launchPosture: {
+        status: "pilot_go",
+        reason: null,
+        commitSha: "4191981",
+        environmentLabel: "staging",
+        environmentTag: "staging-live",
+        expectedLaunchMode: "invite_only_small_cohort",
+        latestRecordedAt: "2026-04-16T11:33:00.000Z",
+        eligibleForActivation: true,
+      },
       activationGate: {
         allowed: true,
         blockers: [],
@@ -509,6 +530,9 @@ describe("admin phase 2 routes", () => {
           operatorRole: "Launch operator",
           approverName: "launch-reviewer",
           approverRole: "Approver",
+          commitSha: "4191981",
+          apiUrlUsed: "https://api.verami.app",
+          webUrlUsed: "https://intake.verami.app",
           startedAt: "2026-04-16T11:00:00.000Z",
           endedAt: "2026-04-16T11:15:00.000Z",
           correctUrlsConfirmed: true,
@@ -539,7 +563,7 @@ describe("admin phase 2 routes", () => {
       actor: "admin-test",
       requestId: "req-test",
       payload: {
-        schemaVersion: "phase_2_7_attestation",
+        schemaVersion: "phase_2_9_attestation",
         environmentTag: "staging-live",
       },
     });
@@ -561,7 +585,7 @@ describe("admin phase 2 routes", () => {
     expect(recordReleaseHealthCaptureMock.mock.calls[0]?.[0]).toMatchObject({
       actor: "admin-test",
       payload: {
-        schemaVersion: "phase_2_7_health_capture",
+        schemaVersion: "phase_2_9_health_capture",
         environmentTag: "staging-live",
         freshnessWindowMinutes: 20,
         protectedHealth: {
@@ -584,6 +608,16 @@ describe("admin phase 2 routes", () => {
     });
     expect(regionLaunchConfigUpdateMock).not.toHaveBeenCalled();
     expect(getFirstCohortActivationGateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("exports the current launch posture", async () => {
+    const response = await request(app).get("/api/admin/release/posture").expect(200);
+
+    expect(response.body.item).toMatchObject({
+      status: "pilot_go",
+      environmentTag: "staging-live",
+      expectedLaunchMode: "invite_only_small_cohort",
+    });
   });
 
   it("requires explicit confirmation for first cohort activation", async () => {

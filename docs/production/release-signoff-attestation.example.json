@@ -1,79 +1,91 @@
 {
-  "operatorName": "REPLACE_ME_OPERATOR",
-  "approverName": "REPLACE_ME_APPROVER",
-  "startedAt": "2026-04-16T14:00:00.000Z",
-  "endedAt": "2026-04-16T14:45:00.000Z",
-  "correctUrlsConfirmed": true,
-  "correctLaunchModeConfirmed": true,
-  "expectedLaunchMode": "invite_only_small_cohort",
-  "observedLaunchMode": "invite_only_small_cohort",
-  "notes": "Replace with actual notes and remove placeholder text before live signoff.",
-  "evidenceLinks": [
-    "https://example.invalid/admin-ops-screenshot",
-    "https://example.invalid/release-thread"
-  ],
+  "schemaVersion": "phase_2_9_attestation",
+  "environmentLabel": "pilot-staging",
+  "environmentTag": "pilot-live-safe",
+  "recordedAt": "2026-04-16T19:00:00.000Z",
+  "attestation": {
+    "operatorName": "Alex Operator",
+    "operatorRole": "Launch operator",
+    "approverName": "Riley Approver",
+    "approverRole": "Release approver",
+    "commitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+    "apiUrlUsed": "https://api.verami.test",
+    "webUrlUsed": "https://web.verami.test",
+    "startedAt": "2026-04-16T18:15:00.000Z",
+    "endedAt": "2026-04-16T19:00:00.000Z",
+    "correctUrlsConfirmed": true,
+    "correctLaunchModeConfirmed": true,
+    "goNoGoCriteriaAcknowledged": true,
+    "expectedLaunchMode": "invite_only_small_cohort",
+    "observedLaunchMode": "invite_only_small_cohort",
+    "notes": "Example Phase 2.9 attestation. Replace names, commit, URLs, and evidence before a real run.",
+    "evidenceLinks": [
+      "https://evidence.verami.test/admin-ops/attestation",
+      "https://evidence.verami.test/release-thread/phase-2-9"
+    ]
+  },
   "manualChecks": {
     "memberLoginLaunchGate": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Member login reached the launch gate and reflected invite-only behavior.",
       "evidenceLinks": [
-        "https://example.invalid/member-login"
+        "https://evidence.verami.test/checks/member-login-launch-gate"
       ]
     },
     "inviteWaitlistPath": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Invite redemption and waitlist fallback both behaved as expected.",
       "evidenceLinks": [
-        "https://example.invalid/invite-waitlist"
+        "https://evidence.verami.test/checks/invite-waitlist"
       ]
     },
     "verificationStatusSurface": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Verification status surfaces matched the expected pilot state.",
       "evidenceLinks": [
-        "https://example.invalid/verification-status"
+        "https://evidence.verami.test/checks/verification-status"
       ]
     },
     "privacyExport": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Privacy export request completed and showed the expected audit trail.",
       "evidenceLinks": [
-        "https://example.invalid/privacy-export"
+        "https://evidence.verami.test/checks/privacy-export"
       ]
     },
     "privacyDeletion": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Privacy deletion request entered the expected queue with audit evidence.",
       "evidenceLinks": [
-        "https://example.invalid/privacy-deletion"
+        "https://evidence.verami.test/checks/privacy-deletion"
       ]
     },
     "reportToModerationCase": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "User report created a moderation case and surfaced correctly in admin tools.",
       "evidenceLinks": [
-        "https://example.invalid/report-to-moderation"
+        "https://evidence.verami.test/checks/report-to-moderation"
       ]
     },
     "adminOpsVisibility": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Admin ops surface showed the latest signoff, health, and posture details.",
       "evidenceLinks": [
-        "https://example.invalid/admin-ops"
+        "https://evidence.verami.test/checks/admin-ops-visibility"
       ]
     },
     "workerCronHealthVisibility": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Worker and cron visibility matched the protected health snapshot.",
       "evidenceLinks": [
-        "https://example.invalid/worker-cron-health"
+        "https://evidence.verami.test/checks/worker-cron-visibility"
       ]
     },
     "launchModeAuditTrail": {
       "status": "passed",
-      "notes": "Replace with real observation.",
+      "notes": "Launch mode and audit trail showed the expected invite-only cohort posture.",
       "evidenceLinks": [
-        "https://example.invalid/launch-audit"
+        "https://evidence.verami.test/checks/launch-audit"
       ]
     }
   }

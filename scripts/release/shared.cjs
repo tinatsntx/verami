@@ -4,6 +4,7 @@ const { spawnSync } = require("node:child_process");
 
 const cwd = process.cwd();
 const phaseDate = new Date().toISOString().slice(0, 10);
+const releasePhase = "2.9";
 
 function readString(value) {
   return typeof value === "string" && value.trim().length ? value.trim() : null;
@@ -91,22 +92,46 @@ function normalizeRepoPath(filePath) {
     .replace(/\\/g, "/");
 }
 
-function getPhase28Paths() {
+function getReleaseArtifactsDir() {
+  const configured = readString(process.env.RELEASE_ARTIFACTS_DIR);
+  if (configured) {
+    return path.isAbsolute(configured) ? configured : path.join(cwd, configured);
+  }
+  return path.join(cwd, "docs", "release-signoff");
+}
+
+function getReleasePaths() {
+  const artifactsDir = getReleaseArtifactsDir();
+  const phasePrefix = `${phaseDate}-phase-${releasePhase.replace(/\./g, "-")}`;
   const markdownOutputFile =
-    process.env.RELEASE_SIGNOFF_OUTPUT ||
-    path.join(cwd, "docs", "release-signoff", `${phaseDate}-phase-2-8.md`);
+    process.env.RELEASE_SIGNOFF_OUTPUT || path.join(artifactsDir, `${phasePrefix}.md`);
   const jsonOutputFile =
-    process.env.RELEASE_SIGNOFF_JSON_OUTPUT ||
-    path.join(cwd, "docs", "release-signoff", `${phaseDate}-phase-2-8.json`);
+    process.env.RELEASE_SIGNOFF_JSON_OUTPUT || path.join(artifactsDir, `${phasePrefix}.json`);
   const repoProofOutputFile =
-    process.env.RELEASE_REPO_PROOF_OUTPUT ||
-    path.join(cwd, "docs", "release-signoff", `${phaseDate}-phase-2-8-repo-proof.json`);
+    process.env.RELEASE_REPO_PROOF_OUTPUT || path.join(artifactsDir, `${phasePrefix}-repo-proof.json`);
+  const preflightOutputFile =
+    process.env.RELEASE_PREFLIGHT_OUTPUT || path.join(artifactsDir, `${phasePrefix}-preflight.json`);
+  const doctorOutputFile =
+    process.env.RELEASE_DOCTOR_OUTPUT || path.join(artifactsDir, `${phasePrefix}-doctor.json`);
+  const adminAuthOutputFile =
+    process.env.RELEASE_ADMIN_AUTH_OUTPUT || path.join(artifactsDir, `${phasePrefix}-admin-auth.json`);
+  const liveRequiredOutputFile =
+    process.env.RELEASE_LIVE_REQUIRED_OUTPUT || path.join(artifactsDir, `${phasePrefix}-live-required.json`);
+  const watchOutputFile =
+    process.env.RELEASE_WATCH_OUTPUT || path.join(artifactsDir, `${phasePrefix}-watch.json`);
 
   return {
+    releasePhase,
     phaseDate,
+    artifactsDir,
     markdownOutputFile,
     jsonOutputFile,
     repoProofOutputFile,
+    preflightOutputFile,
+    doctorOutputFile,
+    adminAuthOutputFile,
+    liveRequiredOutputFile,
+    watchOutputFile,
   };
 }
 
@@ -142,10 +167,38 @@ function parseGitStatusEntries(raw) {
 }
 
 function getAllowedDirtyPaths(extraAllowedPaths = []) {
-  const { markdownOutputFile, jsonOutputFile, repoProofOutputFile } = getPhase28Paths();
-  return [markdownOutputFile, jsonOutputFile, repoProofOutputFile, ...extraAllowedPaths]
+  const {
+    markdownOutputFile,
+    jsonOutputFile,
+    repoProofOutputFile,
+    preflightOutputFile,
+    doctorOutputFile,
+    adminAuthOutputFile,
+    liveRequiredOutputFile,
+    watchOutputFile,
+  } = getReleasePaths();
+  return [
+    markdownOutputFile,
+    jsonOutputFile,
+    repoProofOutputFile,
+    preflightOutputFile,
+    doctorOutputFile,
+    adminAuthOutputFile,
+    liveRequiredOutputFile,
+    watchOutputFile,
+    readString(process.env.RELEASE_SIGNOFF_ATTESTATION_FILE),
+    readString(process.env.RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE),
+    ...extraAllowedPaths,
+  ]
     .filter(Boolean)
     .map((filePath) => normalizeRepoPath(path.relative(cwd, filePath)));
+}
+
+function isAllowedGeneratedArtifact(entry) {
+  if (entry.status !== "??") {
+    return false;
+  }
+  return /^docs\/release-signoff\/\d{4}-\d{2}-\d{2}-phase-[\d-]+.*\.(json|md|txt|log)$/i.test(entry.path);
 }
 
 function getWorktreeStatus(options = {}) {
@@ -157,6 +210,7 @@ function getWorktreeStatus(options = {}) {
     const message = readString(result.stderr) ?? readString(result.stdout) ?? "git status failed.";
     return {
       clean: false,
+      dirtyEntries: [],
       dirtyPaths: [],
       allowedDirtyPaths,
       unauthorizedDirtyPaths: [],
@@ -166,10 +220,14 @@ function getWorktreeStatus(options = {}) {
 
   const dirtyEntries = parseGitStatusEntries(result.stdout);
   const dirtyPaths = dirtyEntries.map((entry) => entry.path);
-  const unauthorizedDirtyPaths = dirtyPaths.filter((filePath) => !allowedSet.has(filePath));
+  const unauthorizedDirtyEntries = dirtyEntries.filter(
+    (entry) => !allowedSet.has(entry.path) && !isAllowedGeneratedArtifact(entry),
+  );
+  const unauthorizedDirtyPaths = unauthorizedDirtyEntries.map((entry) => entry.path);
 
   return {
     clean: unauthorizedDirtyPaths.length === 0,
+    dirtyEntries,
     dirtyPaths,
     allowedDirtyPaths,
     unauthorizedDirtyPaths,
@@ -211,7 +269,7 @@ function readJsonFileIfExists(filePath) {
 }
 
 function loadRepoProofRecord() {
-  const { repoProofOutputFile } = getPhase28Paths();
+  const { repoProofOutputFile } = getReleasePaths();
   return {
     artifactPath: repoProofOutputFile,
     record: readJsonFileIfExists(repoProofOutputFile),
@@ -220,12 +278,16 @@ function loadRepoProofRecord() {
 
 module.exports = {
   cwd,
+  phaseDate,
+  releasePhase,
   getCommitSha,
-  getPhase28Paths,
+  getPhase28Paths: getReleasePaths,
+  getReleasePaths,
   getToolchainStatus,
   getWorktreeStatus,
   loadRepoProofRecord,
   normalizeRepoPath,
+  readJsonFileIfExists,
   readString,
   readTextFileIfExists,
   runShellCommand,

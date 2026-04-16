@@ -137,19 +137,22 @@ describe("OpsPage", () => {
                 item: {
                   generatedAt: "2026-03-16T12:05:00.000Z",
                   latestSignoff: {
-                    schemaVersion: "phase_2_7",
+                    schemaVersion: "phase_2_9",
                     reviewer: "codex",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     commitSha: "4191981",
                     apiUrl: "https://api.verami.app",
                     webUrl: "https://intake.verami.app",
-                    migrationVersion: "202604161200_phase2_7",
+                    migrationVersion: "202604161200_phase2_9",
                     attestation: {
                       operatorName: "ops-admin",
                       operatorRole: "Launch operator",
                       approverName: "launch-reviewer",
                       approverRole: "Approver",
+                      commitSha: "4191981",
+                      apiUrlUsed: "https://api.verami.app",
+                      webUrlUsed: "https://intake.verami.app",
                       startedAt: "2026-03-16T11:00:00.000Z",
                       endedAt: "2026-03-16T12:00:00.000Z",
                       correctUrlsConfirmed: true,
@@ -239,12 +242,20 @@ describe("OpsPage", () => {
                       healthCaptureEnvironmentTag: "staging-live",
                       drillSource: "backend_capture",
                       requiredDrillMaxAgeHours: 168,
-                      bundleJsonPath: "docs/release-signoff/2026-03-16-phase-2-7.json",
+                      bundleJsonPath: "docs/release-signoff/2026-03-16-phase-2-9.json",
+                    },
+                    managedRunner: {
+                      runnerType: "managed",
+                      environmentName: "pilot-live-signoff",
+                      workflowName: "Release Go/No-Go",
+                      workflowRunId: "501",
+                      workflowRunAttempt: "1",
+                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
                     },
                     recordedAt: "2026-03-16T12:00:00.000Z",
                   },
                   latestAttestation: {
-                    schemaVersion: "phase_2_7_attestation",
+                    schemaVersion: "phase_2_9_attestation",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     recordedAt: "2026-03-16T11:31:00.000Z",
@@ -253,6 +264,9 @@ describe("OpsPage", () => {
                       operatorRole: "Launch operator",
                       approverName: "launch-reviewer",
                       approverRole: "Approver",
+                      commitSha: "4191981",
+                      apiUrlUsed: "https://api.verami.app",
+                      webUrlUsed: "https://intake.verami.app",
                       startedAt: "2026-03-16T11:00:00.000Z",
                       endedAt: "2026-03-16T12:00:00.000Z",
                       correctUrlsConfirmed: true,
@@ -276,7 +290,7 @@ describe("OpsPage", () => {
                     },
                   },
                   latestHealthCapture: {
-                    schemaVersion: "phase_2_7_health_capture",
+                    schemaVersion: "phase_2_9_health_capture",
                     environmentLabel: "staging",
                     environmentTag: "staging-live",
                     regionKey: "dfw",
@@ -339,6 +353,8 @@ describe("OpsPage", () => {
                         drillKey: "report_spike",
                         status: "completed",
                         environmentLabel: "staging",
+                        environmentTag: "staging-live",
+                        commitSha: "4191981",
                         operatorName: "ops-admin",
                         reviewerName: "launch-reviewer",
                         startedAt: "2026-03-16T11:35:00.000Z",
@@ -354,7 +370,7 @@ describe("OpsPage", () => {
                     ],
                   },
                   latestActivation: {
-                    schemaVersion: "phase_2_7_cohort_event",
+                    schemaVersion: "phase_2_9_cohort_event",
                     eventType: "activation",
                     environmentLabel: "staging",
                     regionKey: "dfw",
@@ -369,6 +385,16 @@ describe("OpsPage", () => {
                     recordedAt: "2026-03-16T11:45:00.000Z",
                   },
                   latestFreeze: null,
+                  launchPosture: {
+                    status: "pilot_go",
+                    reason: "Fresh managed-runner signoff is eligible for first-cohort activation.",
+                    commitSha: "4191981",
+                    environmentLabel: "staging",
+                    environmentTag: "staging-live",
+                    expectedLaunchMode: "invite_only_small_cohort",
+                    latestRecordedAt: "2026-03-16T12:00:00.000Z",
+                    eligibleForActivation: true,
+                  },
                   activationGate: {
                     allowed: true,
                     blockers: [],
@@ -857,6 +883,10 @@ describe("OpsPage", () => {
     expect(screen.getByText("Ranking rollout")).toBeInTheDocument();
     expect(screen.getByText("Canonical backend")).toBeInTheDocument();
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
+    expect(screen.getByText("Launch posture")).toBeInTheDocument();
+    expect(screen.getByText(/Managed runner managed/i)).toBeInTheDocument();
+    expect(screen.getByText(/Attestation commit 4191981/i)).toBeInTheDocument();
+    expect(screen.getByText(/Protected health snapshot/i)).toBeInTheDocument();
     expect(screen.getByText("Successful dates / 100 verified actives")).toBeInTheDocument();
     expect(screen.getByText("Date stake authorizations")).toBeInTheDocument();
     expect(screen.getByText("No-show rate")).toBeInTheDocument();

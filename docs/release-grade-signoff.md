@@ -1,12 +1,25 @@
 # Release-Grade Signoff
 
-Phase 2.8 makes repo-proof and live evidence both mandatory. A release is not `go` because targeted tests passed. It is `go` only when the supported toolchain, full-monorepo repo-proof, named human attestation, protected live health, and fresh drill evidence all exist on the same release commit.
+Phase 2.9 makes the managed runner the canonical release path. A release is not `go` because a laptop script passed. It is `go` only when the protected workflow, pinned toolchain, full repo-proof, named human attestation, protected live health, and fresh drill evidence all exist on the same commit and environment.
+
+## Canonical execution path
+
+Use `.github/workflows/release-go-no-go.yml` with the protected `pilot-live-signoff` environment. The canonical order is:
+
+1. `npm run bootstrap`
+2. `npm run release:doctor`
+3. `npm run release:repo-proof`
+4. `npm run release:preflight:live`
+5. `npm run release:go-no-go`
+6. `npm run release:activate:first-cohort` only when the signoff recommendation is a real `pilot_go`
+7. `npm run release:watch:first-cohort` for checkpoint review
+
+Local execution is still useful for debugging, but it is not the authoritative launch path.
 
 ## Official commands
 
-Run these from the repo root:
-
 ```bash
+npm run release:doctor
 npm run release:repo-proof
 npm run release:preflight:live
 npm run release:go-no-go
@@ -14,7 +27,7 @@ npm run release:activate:first-cohort
 npm run release:watch:first-cohort
 ```
 
-`npm run release:go-no-go` always runs repo-proof first and then preflight. If repo-proof, toolchain, worktree, or live evidence requirements are missing, it writes a `NO_GO/FREEZE` artifact and exits non-zero.
+`npm run release:go-no-go` shells into `scripts/release/signoff.cjs`, which consumes doctor, repo-proof, preflight, live-suite, protected health, and persistence results from the same run.
 
 ## Mandatory repo-proof
 
@@ -27,16 +40,17 @@ npm run test
 npm run build
 ```
 
-Phase 2.8 rules:
+Phase 2.9 rules:
 
-- Node major must be `20.x`
-- npm major must be `10.x`
-- the worktree must be clean except for approved release evidence outputs in `docs/release-signoff/`
+- Node must be `20.19.x`
+- npm must be `10.x`
+- the worktree must be clean except for approved release evidence outputs
 - the repo-proof artifact must match the current `git rev-parse HEAD`
+- the go/no-go lane must consume the repo-proof artifact from the same run
 
-Repo-proof writes `docs/release-signoff/YYYY-MM-DD-phase-2-8-repo-proof.json`.
+Repo-proof writes `docs/release-signoff/YYYY-MM-DD-phase-2-9-repo-proof.json` by default, or the managed-runner override path under `.release-artifacts/`.
 
-## Required environment
+## Required environment contract
 
 The live signoff lane requires all of the following:
 
@@ -50,53 +64,44 @@ The live signoff lane requires all of the following:
 - `RELEASE_SIGNOFF_CONFIRM_NON_PRODUCTION_DATABASE=non_production_database_confirmed`
 - `DATABASE_URL`
 
-Optional file fallback only:
+Optional file-backed evidence inputs:
 
 - `RELEASE_SIGNOFF_ATTESTATION_FILE`
 - `RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE`
 
-Preflight fails closed if any of these are missing:
-
-- supported Node.js and npm major versions
-- repo-proof pass on the current commit SHA
-- clean worktree outside approved evidence outputs
-- API `/health/meta`
-- web `/health`
-- protected `/api/admin/pilot/health`
-- named human attestation
-- fresh required drill evidence
+See [env-contract.md](/Users/mstin/code/duet-concierge/docs/release-signoff/env-contract.md) and [env-contract.example.json](/Users/mstin/code/duet-concierge/docs/release-signoff/env-contract.example.json) for the exact contract used by `npm run release:doctor`.
 
 ## Operator-first evidence capture
 
 Preferred path:
 
 1. Open `/admin/ops`.
-2. Capture the named operator / approver attestation.
-3. Record the required drills one drill at a time.
+2. Capture the named operator and approver attestation.
+3. Record the required drills.
 4. Capture protected live health immediately before signoff.
-5. Export the evidence bundle JSON if needed.
+5. Export the evidence bundle only when recovery or workflow file input is needed.
 
-JSON file fallback is still supported for recovery workflows, but a real `pilot_go` requires backend-captured attestation and drill evidence.
+File-backed attestation and drill evidence are allowed for recovery, but a real `pilot_go` still requires protected admin persistence and matching commit/environment evidence.
 
 ## Required drills
 
-Phase 2.8 requires fresh completed evidence for:
+Phase 2.9 requires fresh completed evidence for:
 
 - verification vendor outage
 - report spike
 - waitlist-only mode
 - worker / cron stopped
 
-Optional only when relevant to the actual environment:
+Optional only when relevant:
 
 - mistaken invite flood
 - purge backlog
 
-Each required drill should record who ran it, when it started and ended, expected behavior, observed behavior, outcome, and linked evidence.
+Each drill must be tied to the same environment tag and release commit used by signoff.
 
 ## Required live command lane
 
-After repo-proof and preflight pass, the official live lane runs:
+After doctor, repo-proof, and preflight pass, the official live lane runs:
 
 ```bash
 npm run test:e2e
@@ -107,35 +112,39 @@ npm run release:smoke:live-ui
 
 Required live suites are not allowed to skip silently. Any required-suite skip or failure produces `NO_GO/FREEZE`.
 
-## Persistence and outputs
+## Persistence and artifacts
 
-When signoff runs, it writes:
+Every managed run must retain:
 
-- repo artifact
-  `docs/release-signoff/YYYY-MM-DD-phase-2-8-repo-proof.json`
-- repo artifact
-  `docs/release-signoff/YYYY-MM-DD-phase-2-8.md`
-- repo artifact
-  `docs/release-signoff/YYYY-MM-DD-phase-2-8.json`
-- admin audit
-  `release.attestation.capture`
-- admin audit
-  `release.drill.record`
-- admin audit
-  `release.health.capture`
-- admin audit
-  `release.signoff.record`
-- admin audit
-  `release.cohort.activation` / `release.cohort.freeze`
+- doctor JSON
+- admin-auth JSON
+- repo-proof JSON
+- preflight JSON
+- protected health snapshot JSON
+- attestation JSON used
+- drill evidence JSON used
+- final signoff JSON
+- final signoff Markdown
+- workflow summary / console output
 
-The Phase 2.8 artifact records:
+The runner persists:
+
+- `release.attestation.capture`
+- `release.drill.record`
+- `release.health.capture`
+- `release.signoff.record`
+- `release.cohort.activation`
+- `release.cohort.freeze`
+
+The Phase 2.9 signoff artifact records:
 
 - repo-proof status
-- preflight status
+- doctor and preflight status
 - live command results
 - persistence status
+- protected health used in the decision
 - blocker ledger with owner, severity, evidence, and next action
-- cohort activation state
+- current activation posture and freeze reason
 - required 72-hour watch checkpoints
 
 ## Recommendation rules
@@ -144,6 +153,6 @@ The lane returns:
 
 - `pilot_go` only when blockers are empty and warnings are empty
 - `pilot_go_with_restrictions` only when blockers are empty and warnings remain
-- `no_go` for any missing repo-proof, missing live evidence, failing command, stale drill, red protected health, or persistence failure
+- `no_go` for any missing repo-proof, missing live evidence, bad admin auth, failing command, stale drill, red protected health, or persistence failure
 
 If the result is not a real `pilot_go`, the launch state is `NO_GO/FREEZE` and first-cohort activation stays blocked.

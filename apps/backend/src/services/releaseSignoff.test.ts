@@ -23,6 +23,9 @@ describe("parseReleaseSignoffRecord", () => {
         operatorRole: "Launch operator",
         approverName: "reviewer",
         approverRole: "Approver",
+        commitSha: "4191981",
+        apiUrlUsed: "https://api.verami.app",
+        webUrlUsed: "https://intake.verami.app",
         startedAt: "2026-04-16T11:00:00.000Z",
         endedAt: "2026-04-16T12:00:00.000Z",
         correctUrlsConfirmed: true,
@@ -128,6 +131,14 @@ describe("parseReleaseSignoffRecord", () => {
         requiredDrillMaxAgeHours: 168,
         bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-8.json",
       },
+      managedRunner: {
+        runnerType: "managed",
+        environmentName: "pilot-live-signoff",
+        workflowName: "Release Go/No-Go",
+        workflowRunId: "42",
+        workflowRunAttempt: "1",
+        workflowRunUrl: "https://github.com/example/repo/actions/runs/42",
+      },
       recordedAt: "2026-04-16T12:00:00.000Z",
     });
 
@@ -193,6 +204,9 @@ describe("parseReleaseSignoffRecord", () => {
       attestation: {
         operatorName: "ops-admin",
         approverName: "reviewer",
+        commitSha: "attestsha",
+        apiUrlUsed: "https://api.verami.app",
+        webUrlUsed: "https://intake.verami.app",
         startedAt: "2026-04-15T11:00:00.000Z",
         endedAt: "2026-04-15T12:00:00.000Z",
         correctUrlsConfirmed: false,
@@ -249,7 +263,26 @@ describe("parseReleaseSignoffRecord", () => {
         failed: 1,
         missing: ["worker_cron_stopped"],
         stale: ["report_spike"],
-        items: [],
+        items: [
+          {
+            drillKey: "verification_vendor_outage",
+            status: "completed",
+            environmentLabel: "staging",
+            environmentTag: "staging-live",
+            commitSha: "different-sha",
+            operatorName: "ops-admin",
+            reviewerName: "reviewer",
+            startedAt: "2026-04-15T11:05:00.000Z",
+            completedAt: "2026-04-15T11:15:00.000Z",
+            triggerMethod: "manual drill",
+            observedState: "vendor outage",
+            actionTaken: "switched to fallback",
+            recoveryConfirmed: "verified",
+            evidenceLinks: ["https://example.invalid/drill"],
+            followUpNotes: null,
+            recordedAt: "2026-04-15T11:16:00.000Z",
+          },
+        ],
       },
       preflight: {
         executedAt: "2026-04-15T10:55:00.000Z",
@@ -306,6 +339,8 @@ describe("parseReleaseSignoffRecord", () => {
     expect(blockers.join(" ")).toContain("stale");
     expect(blockers.join(" ")).toContain("Repo-proof");
     expect(blockers.join(" ")).toContain("dirty worktree");
+    expect(blockers.join(" ")).toContain("Attestation commit SHA");
+    expect(blockers.join(" ")).toContain("Drill evidence commit SHA");
   });
 });
 

@@ -4,13 +4,14 @@ const path = require("node:path");
 
 const {
   getCommitSha,
-  getPhase28Paths,
+  getReleasePaths,
   getToolchainStatus,
   getWorktreeStatus,
   normalizeRepoPath,
   runShellCommand,
   writeJsonFile,
 } = require("./shared.cjs");
+const { PHASE_LABEL, PHASE_SCHEMA_VERSION, REPO_PROOF_SCHEMA_VERSION } = require("./contract.cjs");
 
 const commandSpecs = ["npm run lint", "npm run typecheck", "npm run test", "npm run build"];
 
@@ -46,7 +47,7 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const recordedAt = new Date().toISOString();
   const commitSha = getCommitSha();
-  const { repoProofOutputFile } = getPhase28Paths();
+  const { repoProofOutputFile } = getReleasePaths();
   const toolchain = getToolchainStatus();
   const worktree = getWorktreeStatus();
   const failures = [...toolchain.failures, ...worktree.failures];
@@ -66,8 +67,9 @@ function main() {
   }
 
   const artifact = {
-    schemaVersion: "phase_2_8_repo_proof",
-    phase: "2.8",
+    schemaVersion: REPO_PROOF_SCHEMA_VERSION,
+    phase: PHASE_LABEL,
+    releaseSchemaVersion: PHASE_SCHEMA_VERSION,
     command: "npm run release:repo-proof",
     recordedAt,
     commitSha,

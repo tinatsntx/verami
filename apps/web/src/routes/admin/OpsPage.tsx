@@ -195,6 +195,8 @@ type PilotDrillRecord = {
   drillKey: string;
   status: "completed" | "failed" | "pending";
   environmentLabel: string;
+  environmentTag: string;
+  commitSha: string;
   operatorName: string;
   reviewerName: string;
   startedAt: string | null;
@@ -213,6 +215,9 @@ type ReleaseAttestationRecord = {
   operatorRole: string | null;
   approverName: string;
   approverRole: string | null;
+  commitSha: string;
+  apiUrlUsed: string | null;
+  webUrlUsed: string | null;
   startedAt: string;
   endedAt: string;
   correctUrlsConfirmed: boolean;
@@ -225,7 +230,7 @@ type ReleaseAttestationRecord = {
 };
 
 type ReleaseAttestationCaptureRecord = {
-  schemaVersion: "phase_2_7_attestation";
+  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation";
   environmentLabel: string;
   environmentTag: string;
   recordedAt: string;
@@ -234,7 +239,7 @@ type ReleaseAttestationCaptureRecord = {
 };
 
 type ReleaseHealthCaptureRecord = {
-  schemaVersion: "phase_2_7_health_capture";
+  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture";
   environmentLabel: string;
   environmentTag: string;
   regionKey: string;
@@ -298,7 +303,7 @@ type ReleaseHealthCaptureRecord = {
 };
 
 type ReleaseCohortEventRecord = {
-  schemaVersion: "phase_2_7_cohort_event";
+  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event";
   eventType: "activation" | "freeze";
   environmentLabel: string;
   regionKey: string;
@@ -314,7 +319,7 @@ type ReleaseCohortEventRecord = {
 };
 
 type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9";
   reviewer: string;
   environmentLabel: string;
   environmentTag?: string | null;
@@ -430,6 +435,14 @@ type ReleaseSignoffRecord = {
     requiredDrillMaxAgeHours: number;
     bundleJsonPath: string | null;
   } | null;
+  managedRunner?: {
+    runnerType: "managed" | "local";
+    environmentName: string | null;
+    workflowName: string | null;
+    workflowRunId: string | null;
+    workflowRunAttempt: string | null;
+    workflowRunUrl: string | null;
+  } | null;
   recordedAt: string;
 };
 
@@ -448,6 +461,16 @@ type ReleaseEvidenceBundle = {
   };
   latestActivation: ReleaseCohortEventRecord | null;
   latestFreeze: ReleaseCohortEventRecord | null;
+  launchPosture: {
+    status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown";
+    reason: string | null;
+    commitSha: string | null;
+    environmentLabel: string | null;
+    environmentTag: string | null;
+    expectedLaunchMode: string | null;
+    latestRecordedAt: string | null;
+    eligibleForActivation: boolean;
+  };
   activationGate: {
     allowed: boolean;
     blockers: string[];
@@ -774,6 +797,9 @@ export function OpsPage() {
     operatorRole: "",
     approverName: "",
     approverRole: "",
+    commitSha: "",
+    apiUrlUsed: "",
+    webUrlUsed: "",
     startedAt: "",
     endedAt: "",
     expectedLaunchMode: "invite_only_small_cohort",
@@ -790,6 +816,8 @@ export function OpsPage() {
     drillKey: drillKeys[0] ?? "verification_vendor_outage",
     status: "completed" as "completed" | "failed" | "pending",
     environmentLabel: "staging",
+    environmentTag: "staging-live",
+    commitSha: "",
     operatorName: "",
     reviewerName: "",
     startedAt: "",
@@ -876,6 +904,9 @@ export function OpsPage() {
       operatorRole: latestAttestation?.attestation.operatorRole ?? current.operatorRole,
       approverName: latestAttestation?.attestation.approverName ?? current.approverName,
       approverRole: latestAttestation?.attestation.approverRole ?? current.approverRole,
+      commitSha: latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
+      apiUrlUsed: latestAttestation?.attestation.apiUrlUsed ?? latestSignoff?.apiUrl ?? current.apiUrlUsed,
+      webUrlUsed: latestAttestation?.attestation.webUrlUsed ?? latestSignoff?.webUrl ?? current.webUrlUsed,
       startedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.startedAt) : current.startedAt,
       endedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.endedAt) : current.endedAt,
       expectedLaunchMode,
@@ -898,6 +929,8 @@ export function OpsPage() {
     setDrillForm((current) => ({
       ...current,
       environmentLabel: latestAttestation?.environmentLabel ?? latestSignoff?.environmentLabel ?? current.environmentLabel,
+      environmentTag: latestAttestation?.environmentTag ?? latestSignoff?.environmentTag ?? current.environmentTag,
+      commitSha: latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
       operatorName: latestAttestation?.attestation.operatorName ?? current.operatorName,
       reviewerName: latestAttestation?.attestation.approverName ?? current.reviewerName,
     }));
@@ -1170,6 +1203,7 @@ export function OpsPage() {
   const latestSignoff = releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest ?? null;
   const latestAttestation = releaseEvidence?.latestAttestation ?? null;
   const latestHealthCapture = releaseEvidence?.latestHealthCapture ?? null;
+  const launchPosture = releaseEvidence?.launchPosture ?? null;
   const activationGate = releaseEvidence?.activationGate ?? pilotHealth?.cohort.activationGate ?? null;
   const drillSummary = releaseEvidence?.drillSummary ?? activationGate?.drillSummary ?? null;
   const activationConfirmationToken = pilotHealth
@@ -1204,6 +1238,9 @@ export function OpsPage() {
           operatorRole: attestationForm.operatorRole || null,
           approverName: attestationForm.approverName,
           approverRole: attestationForm.approverRole || null,
+          commitSha: attestationForm.commitSha,
+          apiUrlUsed: attestationForm.apiUrlUsed,
+          webUrlUsed: attestationForm.webUrlUsed,
           startedAt: localInputToIso(attestationForm.startedAt),
           endedAt: localInputToIso(attestationForm.endedAt),
           correctUrlsConfirmed: attestationForm.correctUrlsConfirmed,
@@ -1247,6 +1284,8 @@ export function OpsPage() {
         drillKey: drillForm.drillKey,
         status: drillForm.status,
         environmentLabel: drillForm.environmentLabel,
+        environmentTag: drillForm.environmentTag,
+        commitSha: drillForm.commitSha,
         operatorName: drillForm.operatorName,
         reviewerName: drillForm.reviewerName,
         startedAt: drillForm.startedAt ? localInputToIso(drillForm.startedAt) : null,
@@ -1400,6 +1439,33 @@ export function OpsPage() {
                     value={attestationForm.approverRole}
                     onChange={(event) =>
                       setAttestationForm((current) => ({ ...current, approverRole: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Commit SHA
+                  <input
+                    value={attestationForm.commitSha}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, commitSha: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  API URL used
+                  <input
+                    value={attestationForm.apiUrlUsed}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, apiUrlUsed: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Web URL used
+                  <input
+                    value={attestationForm.webUrlUsed}
+                    onChange={(event) =>
+                      setAttestationForm((current) => ({ ...current, webUrlUsed: event.target.value }))
                     }
                   />
                 </label>
@@ -1567,6 +1633,24 @@ export function OpsPage() {
                     <option value="failed">Failed</option>
                     <option value="pending">Pending</option>
                   </select>
+                </label>
+                <label>
+                  Environment tag
+                  <input
+                    value={drillForm.environmentTag}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, environmentTag: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Commit SHA
+                  <input
+                    value={drillForm.commitSha}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, commitSha: event.target.value }))
+                    }
+                  />
                 </label>
                 <label>
                   Operator
@@ -1770,6 +1854,11 @@ export function OpsPage() {
                   <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "unrecorded"}</strong>
                   <small>{pilotHealth.operations.smoke.latest ? `Recorded ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No signoff record yet"}</small>
                 </div>
+                <div className={`ops-kpi ops-kpi--${launchPosture?.status === "pilot_go" ? "healthy" : launchPosture?.status === "stale" ? "watch" : "alert"}`}>
+                  <span>Launch posture</span>
+                  <strong>{launchPosture?.status.replaceAll("_", " ") ?? "unknown"}</strong>
+                  <small>{launchPosture?.reason ?? "No persisted launch posture yet"}</small>
+                </div>
                 <div className="ops-kpi">
                   <span>Worker / cron</span>
                   <strong>{pilotHealth.operations.worker.status} / {pilotHealth.operations.cron.status}</strong>
@@ -1837,7 +1926,7 @@ export function OpsPage() {
                   <strong>{latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "missing"}</strong>
                   <small>
                     {latestHealthCapture
-                      ? `${latestHealthCapture.freshnessWindowMinutes} min freshness · ${latestHealthCapture.pilotReadiness.recommendation.replaceAll("_", " ")}`
+                      ? `${latestHealthCapture.freshnessWindowMinutes} min freshness · ${latestHealthCapture.pilotReadiness.recommendation.replaceAll("_", " ")} · ${latestHealthCapture.backendHealth.commitSha ?? "no commit"}`
                       : "No protected live health capture on record"}
                   </small>
                 </div>
@@ -1863,11 +1952,22 @@ export function OpsPage() {
                     Signoff commit {latestSignoff.commitSha} · migration {latestSignoff.migrationVersion} · {latestSignoff.environmentLabel}
                   </div>
                   <div className="ops-note">
+                    Managed runner {latestSignoff.managedRunner?.runnerType ?? "local"} · workflow {latestSignoff.managedRunner?.workflowName ?? "n/a"} · run {latestSignoff.managedRunner?.workflowRunUrl ?? "n/a"}
+                  </div>
+                  <div className="ops-note">
                     Attested by {latestSignoff.attestation.operatorName} · approved by {latestSignoff.attestation.approverName} · expected {latestSignoff.attestation.expectedLaunchMode} · observed {latestSignoff.attestation.observedLaunchMode ?? "n/a"}
+                  </div>
+                  <div className="ops-note">
+                    Attestation commit {latestSignoff.attestation.commitSha} · API {latestSignoff.attestation.apiUrlUsed ?? "n/a"} · Web {latestSignoff.attestation.webUrlUsed ?? "n/a"}
                   </div>
                   {latestSignoff.liveEvidence ? (
                     <div className="ops-note">
                       Evidence source {latestSignoff.liveEvidence.attestationSource} / {latestSignoff.liveEvidence.drillSource} · health capture {latestSignoff.liveEvidence.healthCaptureRecordedAt ? new Date(latestSignoff.liveEvidence.healthCaptureRecordedAt).toLocaleString() : "missing"}
+                    </div>
+                  ) : null}
+                  {latestHealthCapture ? (
+                    <div className="ops-note">
+                      Protected health snapshot {new Date(latestHealthCapture.capturedAt).toLocaleString()} · backend {latestHealthCapture.backendHealth.commitSha ?? "unknown"} · readiness {latestHealthCapture.protectedHealth.readinessStatus}
                     </div>
                   ) : null}
                   <div className="ops-table-wrapper">

@@ -62,6 +62,9 @@ export type ReleaseAttestationRecord = {
   operatorRole: string | null;
   approverName: string;
   approverRole: string | null;
+  commitSha: string;
+  apiUrlUsed: string | null;
+  webUrlUsed: string | null;
   startedAt: string;
   endedAt: string;
   correctUrlsConfirmed: boolean;
@@ -74,7 +77,7 @@ export type ReleaseAttestationRecord = {
 };
 
 export type ReleaseAttestationCaptureRecord = {
-  schemaVersion: "phase_2_7_attestation";
+  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation";
   environmentLabel: string;
   environmentTag: string;
   recordedAt: string;
@@ -119,7 +122,7 @@ export type ReleaseProtectedHealthSnapshot = {
 };
 
 export type ReleaseHealthCaptureRecord = {
-  schemaVersion: "phase_2_7_health_capture";
+  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture";
   environmentLabel: string;
   environmentTag: string;
   regionKey: string;
@@ -156,6 +159,8 @@ export type PilotDrillRecord = {
   drillKey: PilotDrillKey;
   status: PilotDrillStatus;
   environmentLabel: string;
+  environmentTag: string;
+  commitSha: string;
   operatorName: string;
   reviewerName: string;
   startedAt: string | null;
@@ -220,8 +225,17 @@ export type ReleaseLiveEvidence = {
   bundleJsonPath: string | null;
 };
 
+export type ReleaseManagedRunnerRecord = {
+  runnerType: "managed" | "local";
+  environmentName: string | null;
+  workflowName: string | null;
+  workflowRunId: string | null;
+  workflowRunAttempt: string | null;
+  workflowRunUrl: string | null;
+};
+
 export type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8";
+  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9";
   reviewer: string;
   environmentLabel: string;
   environmentTag: string | null;
@@ -252,11 +266,12 @@ export type ReleaseSignoffRecord = {
   recommendation: ReleaseRecommendation;
   summary: string | null;
   liveEvidence: ReleaseLiveEvidence | null;
+  managedRunner: ReleaseManagedRunnerRecord | null;
   recordedAt: string;
 };
 
 export type ReleaseCohortEventRecord = {
-  schemaVersion: "phase_2_7_cohort_event";
+  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event";
   eventType: ReleaseCohortEventType;
   environmentLabel: string;
   regionKey: string;
@@ -282,6 +297,17 @@ export type ReleaseCohortActivationGate = {
   drillSummary: PilotDrillSummary;
 };
 
+export type ReleaseLaunchPosture = {
+  status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown";
+  reason: string | null;
+  commitSha: string | null;
+  environmentLabel: string | null;
+  environmentTag: string | null;
+  expectedLaunchMode: string | null;
+  latestRecordedAt: string | null;
+  eligibleForActivation: boolean;
+};
+
 export type ReleaseEvidenceBundle = {
   generatedAt: string;
   latestSignoff: ReleaseSignoffRecord | null;
@@ -290,6 +316,7 @@ export type ReleaseEvidenceBundle = {
   drillSummary: PilotDrillSummary;
   latestActivation: ReleaseCohortEventRecord | null;
   latestFreeze: ReleaseCohortEventRecord | null;
+  launchPosture: ReleaseLaunchPosture;
   activationGate: ReleaseCohortActivationGate;
 };
 
@@ -423,6 +450,9 @@ function readAttestation(value: unknown): ReleaseAttestationRecord {
     operatorRole: readString(record.operatorRole),
     approverName: readString(record.approverName) ?? "unknown",
     approverRole: readString(record.approverRole),
+    commitSha: readString(record.commitSha) ?? "unknown",
+    apiUrlUsed: readString(record.apiUrlUsed),
+    webUrlUsed: readString(record.webUrlUsed),
     startedAt: readString(record.startedAt) ?? DEFAULT_RECORD_DATE,
     endedAt: readString(record.endedAt) ?? DEFAULT_RECORD_DATE,
     correctUrlsConfirmed: readBoolean(record.correctUrlsConfirmed),
@@ -521,6 +551,8 @@ function readPilotDrill(value: unknown): PilotDrillRecord | null {
     drillKey,
     status: readPilotDrillStatus(value.status),
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
+    environmentTag: readString(value.environmentTag) ?? "unknown",
+    commitSha: readString(value.commitSha) ?? "unknown",
     operatorName: readString(value.operatorName) ?? "unknown",
     reviewerName: readString(value.reviewerName) ?? "unknown",
     startedAt: readString(value.startedAt) ?? recordedAt,
@@ -618,6 +650,21 @@ function readLiveEvidence(value: unknown): ReleaseLiveEvidence | null {
   };
 }
 
+function readManagedRunner(value: unknown): ReleaseManagedRunnerRecord | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  return {
+    runnerType: value.runnerType === "managed" ? "managed" : "local",
+    environmentName: readString(value.environmentName),
+    workflowName: readString(value.workflowName),
+    workflowRunId: readString(value.workflowRunId),
+    workflowRunAttempt: readString(value.workflowRunAttempt),
+    workflowRunUrl: readString(value.workflowRunUrl),
+  };
+}
+
 function readHealthCapture(value: unknown): ReleaseHealthCaptureRecord | null {
   if (!isRecord(value)) {
     return null;
@@ -627,7 +674,7 @@ function readHealthCapture(value: unknown): ReleaseHealthCaptureRecord | null {
   const pilotReadiness = isRecord(value.pilotReadiness) ? value.pilotReadiness : {};
 
   return {
-    schemaVersion: "phase_2_7_health_capture",
+    schemaVersion: value.schemaVersion === "phase_2_9_health_capture" ? "phase_2_9_health_capture" : "phase_2_7_health_capture",
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
     environmentTag: readString(value.environmentTag) ?? "unknown",
     regionKey: readString(value.regionKey) ?? "unknown",
@@ -667,7 +714,7 @@ function readAttestationCapture(value: unknown): ReleaseAttestationCaptureRecord
   }
 
   return {
-    schemaVersion: "phase_2_7_attestation",
+    schemaVersion: value.schemaVersion === "phase_2_9_attestation" ? "phase_2_9_attestation" : "phase_2_7_attestation",
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
     environmentTag: readString(value.environmentTag) ?? "unknown",
     recordedAt: readString(value.recordedAt) ?? DEFAULT_RECORD_DATE,
@@ -682,7 +729,7 @@ function readCohortEvent(value: unknown): ReleaseCohortEventRecord | null {
   }
 
   return {
-    schemaVersion: "phase_2_7_cohort_event",
+    schemaVersion: value.schemaVersion === "phase_2_9_cohort_event" ? "phase_2_9_cohort_event" : "phase_2_7_cohort_event",
     eventType: readCohortEventType(value.eventType),
     environmentLabel: readString(value.environmentLabel) ?? "unknown",
     regionKey: readString(value.regionKey) ?? "unknown",
@@ -712,7 +759,9 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
 
   return {
     schemaVersion:
-      value.schemaVersion === "phase_2_8"
+      value.schemaVersion === "phase_2_9"
+        ? "phase_2_9"
+        : value.schemaVersion === "phase_2_8"
         ? "phase_2_8"
         : value.schemaVersion === "phase_2_7"
           ? "phase_2_7"
@@ -771,6 +820,7 @@ export function parseReleaseSignoffRecord(value: unknown): ReleaseSignoffRecord 
     recommendation: readRecommendation(value.recommendation),
     summary: readString(value.summary),
     liveEvidence: readLiveEvidence(value.liveEvidence),
+    managedRunner: readManagedRunner(value.managedRunner),
     recordedAt: readString(value.recordedAt) ?? DEFAULT_RECORD_DATE,
   };
 }
@@ -789,7 +839,7 @@ export function parseReleaseCohortEventRecord(value: unknown): ReleaseCohortEven
 
 export function getReleaseSignoffStaleAfterHours(): number {
   const parsed = Number.parseInt(process.env.RELEASE_SIGNOFF_STALE_HOURS ?? "", 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 24;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 4;
 }
 
 export function getReleaseHealthFreshnessMinutes(): number {
@@ -853,6 +903,15 @@ export function listReleaseSignoffBlockers(
   if (!record.attestation.goNoGoCriteriaAcknowledged) {
     blockers.push("Attestation does not acknowledge the go / no-go criteria.");
   }
+  if (!record.attestation.commitSha || record.attestation.commitSha !== record.commitSha) {
+    blockers.push("Attestation commit SHA does not match the release signoff commit.");
+  }
+  if (!record.attestation.apiUrlUsed || record.attestation.apiUrlUsed !== record.apiUrl) {
+    blockers.push("Attestation does not confirm the API URL used for the release signoff.");
+  }
+  if (!record.attestation.webUrlUsed || record.attestation.webUrlUsed !== record.webUrl) {
+    blockers.push("Attestation does not confirm the web URL used for the release signoff.");
+  }
   if (!record.attestation.operatorName || record.attestation.operatorName === "unknown") {
     blockers.push("Named operator attestation is missing.");
   }
@@ -882,7 +941,7 @@ export function listReleaseSignoffBlockers(
   if (record.requiredDrills.failed > 0) {
     blockers.push("At least one recorded drill failed.");
   }
-  if (record.schemaVersion === "phase_2_8") {
+  if (record.schemaVersion === "phase_2_8" || record.schemaVersion === "phase_2_9") {
     if (!record.preflight.repoProof) {
       blockers.push("Release signoff is missing repo-proof metadata.");
     } else {
@@ -896,6 +955,9 @@ export function listReleaseSignoffBlockers(
     if (record.preflight.worktree && !record.preflight.worktree.clean) {
       blockers.push("Release signoff was recorded from a dirty worktree.");
     }
+  }
+  if (record.requiredDrills.items.some((item) => item.commitSha !== record.commitSha)) {
+    blockers.push("Drill evidence commit SHA does not match the release signoff commit.");
   }
 
   const ageHours = hoursBetween(record.recordedAt, nowIso);
@@ -1086,7 +1148,10 @@ export async function recordPilotDrillEvidence(input: {
   });
 }
 
-export async function getLatestPilotDrillSummary(nowIso = new Date().toISOString()): Promise<PilotDrillSummary> {
+export async function getLatestPilotDrillSummary(
+  nowIso = new Date().toISOString(),
+  filter?: { environmentLabel?: string | null; environmentTag?: string | null; commitSha?: string | null },
+): Promise<PilotDrillSummary> {
   const records = await prisma.adminAudit.findMany({
     where: {
       action: "release.drill.record",
@@ -1110,6 +1175,15 @@ export async function getLatestPilotDrillSummary(nowIso = new Date().toISOString
 
     const parsed = readPilotDrill(record.after);
     if (!parsed) {
+      continue;
+    }
+    if (filter?.environmentLabel && parsed.environmentLabel !== filter.environmentLabel) {
+      continue;
+    }
+    if (filter?.environmentTag && parsed.environmentTag !== filter.environmentTag) {
+      continue;
+    }
+    if (filter?.commitSha && parsed.commitSha !== filter.commitSha) {
       continue;
     }
     if (!parsed.recordedAt || parsed.recordedAt === DEFAULT_RECORD_DATE) {
@@ -1186,12 +1260,22 @@ export async function getLatestReleaseCohortEvent(
 export async function getFirstCohortActivationGate(
   nowIso = new Date().toISOString(),
 ): Promise<ReleaseCohortActivationGate> {
-  const [latestSignoff, latestHealthCapture, latestAttestation, drillSummary] = await Promise.all([
+  const [latestSignoff, latestHealthCapture, latestAttestation, latestFreeze] = await Promise.all([
     getLatestReleaseSignoffRecord(),
     getLatestReleaseHealthCaptureRecord(),
     getLatestReleaseAttestationCaptureRecord(),
-    getLatestPilotDrillSummary(nowIso),
+    getLatestReleaseCohortEvent("freeze"),
   ]);
+  const drillSummary = await getLatestPilotDrillSummary(
+    nowIso,
+    latestSignoff
+      ? {
+          environmentLabel: latestSignoff.environmentLabel,
+          environmentTag: latestSignoff.environmentTag,
+          commitSha: latestSignoff.commitSha,
+        }
+      : undefined,
+  );
 
   const blockers = listReleaseSignoffBlockers(latestSignoff, nowIso);
   const staleAfterHours = getReleaseSignoffStaleAfterHours();
@@ -1211,11 +1295,14 @@ export async function getFirstCohortActivationGate(
     };
   }
 
-  if (latestSignoff.schemaVersion !== "phase_2_8") {
-    blockers.push("Latest signoff does not meet the Phase 2.8 live evidence requirements.");
+  if (latestSignoff.schemaVersion !== "phase_2_9") {
+    blockers.push("Latest signoff does not meet the Phase 2.9 managed release evidence requirements.");
   }
   if (latestSignoff.recommendation !== "pilot_go") {
     blockers.push("Latest signoff is not a real go.");
+  }
+  if (latestSignoff.preflight.expectedLaunchMode !== "invite_only_small_cohort") {
+    blockers.push("Latest signoff was not recorded for invite_only_small_cohort.");
   }
   if (!latestSignoff.liveEvidence) {
     blockers.push("Latest signoff is missing the live evidence bundle metadata.");
@@ -1238,6 +1325,8 @@ export async function getFirstCohortActivationGate(
     latestAttestation.environmentTag !== latestSignoff.environmentTag
   ) {
     blockers.push("Latest attestation was captured for a different environment tag.");
+  } else if (latestAttestation.attestation.commitSha !== latestSignoff.commitSha) {
+    blockers.push("Latest attestation was captured for a different commit.");
   }
 
   if (!latestHealthCapture) {
@@ -1288,6 +1377,9 @@ export async function getFirstCohortActivationGate(
   if (drillSummary.failed > 0) {
     blockers.push("At least one required pilot drill is marked failed.");
   }
+  if (latestFreeze && new Date(latestFreeze.recordedAt).getTime() > new Date(latestSignoff.recordedAt).getTime()) {
+    blockers.push(`Launch posture is frozen: ${latestFreeze.reason ?? "freeze event recorded after the latest signoff"}.`);
+  }
 
   return {
     allowed: blockers.length === 0,
@@ -1301,18 +1393,72 @@ export async function getFirstCohortActivationGate(
   };
 }
 
+function buildReleaseLaunchPosture(input: {
+  latestSignoff: ReleaseSignoffRecord | null;
+  latestFreeze: ReleaseCohortEventRecord | null;
+  activationGate: ReleaseCohortActivationGate;
+  nowIso: string;
+}): ReleaseLaunchPosture {
+  const { latestSignoff, latestFreeze, activationGate, nowIso } = input;
+  if (!latestSignoff) {
+    return {
+      status: "unknown",
+      reason: "No recorded release signoff is attached to the active environment.",
+      commitSha: null,
+      environmentLabel: null,
+      environmentTag: null,
+      expectedLaunchMode: null,
+      latestRecordedAt: null,
+      eligibleForActivation: false,
+    };
+  }
+
+  const ageHours = hoursBetween(latestSignoff.recordedAt, nowIso);
+  const stale = ageHours != null && ageHours > getReleaseSignoffStaleAfterHours();
+  const frozen =
+    latestFreeze && new Date(latestFreeze.recordedAt).getTime() > new Date(latestSignoff.recordedAt).getTime();
+  const status = frozen
+    ? "freeze"
+    : stale
+      ? "stale"
+      : activationGate.allowed && latestSignoff.recommendation === "pilot_go"
+        ? "pilot_go"
+        : "no_go";
+
+  return {
+    status,
+    reason:
+      status === "freeze"
+        ? latestFreeze?.reason ?? "A freeze event was recorded after the latest signoff."
+        : activationGate.blockers[0] ?? latestSignoff.summary ?? null,
+    commitSha: latestSignoff.commitSha,
+    environmentLabel: latestSignoff.environmentLabel,
+    environmentTag: latestSignoff.environmentTag,
+    expectedLaunchMode: latestSignoff.preflight.expectedLaunchMode,
+    latestRecordedAt: latestSignoff.recordedAt,
+    eligibleForActivation: activationGate.allowed,
+  };
+}
+
 export async function getLatestReleaseEvidenceBundle(
   nowIso = new Date().toISOString(),
 ): Promise<ReleaseEvidenceBundle> {
-  const [latestSignoff, latestAttestation, latestHealthCapture, drillSummary, latestActivation, latestFreeze] =
+  const [latestSignoff, latestAttestation, latestHealthCapture, latestActivation, latestFreeze] =
     await Promise.all([
       getLatestReleaseSignoffRecord(),
       getLatestReleaseAttestationCaptureRecord(),
       getLatestReleaseHealthCaptureRecord(),
-      getLatestPilotDrillSummary(nowIso),
       getLatestReleaseCohortEvent("activation"),
       getLatestReleaseCohortEvent("freeze"),
     ]);
+  const activationGate = await getFirstCohortActivationGate(nowIso);
+  const drillSummary = latestSignoff
+    ? await getLatestPilotDrillSummary(nowIso, {
+        environmentLabel: latestSignoff.environmentLabel,
+        environmentTag: latestSignoff.environmentTag,
+        commitSha: latestSignoff.commitSha,
+      })
+    : await getLatestPilotDrillSummary(nowIso);
 
   return {
     generatedAt: nowIso,
@@ -1322,6 +1468,12 @@ export async function getLatestReleaseEvidenceBundle(
     drillSummary,
     latestActivation,
     latestFreeze,
-    activationGate: await getFirstCohortActivationGate(nowIso),
+    launchPosture: buildReleaseLaunchPosture({
+      latestSignoff,
+      latestFreeze,
+      activationGate,
+      nowIso,
+    }),
+    activationGate,
   };
 }

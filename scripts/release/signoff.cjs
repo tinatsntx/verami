@@ -7,13 +7,21 @@ const { spawnSync } = require("node:child_process");
 const {
   cwd,
   getCommitSha,
-  getPhase28Paths,
+  getReleasePaths,
   readString,
   runShellCommand,
   writeJsonFile,
 } = require("./shared.cjs");
+const {
+  DEFAULT_REQUIRED_DRILL_MAX_AGE_HOURS,
+  DRILL_LABELS,
+  MANUAL_CHECK_LABELS,
+  PHASE_LABEL,
+  PHASE_SCHEMA_VERSION,
+  REQUIRED_DRILL_KEYS,
+} = require("./contract.cjs");
 
-const { markdownOutputFile, jsonOutputFile, repoProofOutputFile } = getPhase28Paths();
+const { markdownOutputFile, jsonOutputFile, repoProofOutputFile } = getReleasePaths();
 
 const liveCommandSpecs = [
   "npm run test:e2e",
@@ -22,33 +30,9 @@ const liveCommandSpecs = [
   "npm run release:smoke:live-ui",
 ];
 
-const manualCheckDefinitions = {
-  memberLoginLaunchGate: "Member login + launch gate",
-  inviteWaitlistPath: "Invite and waitlist path",
-  verificationStatusSurface: "Verification status surface",
-  privacyExport: "Privacy export surface",
-  privacyDeletion: "Privacy deletion surface",
-  reportToModerationCase: "Report submission -> moderation case creation",
-  adminOpsVisibility: "Admin ops visibility",
-  workerCronHealthVisibility: "Worker / cron health visibility",
-  launchModeAuditTrail: "Launch mode visibility and audit trail",
-};
-
-const drillDefinitions = {
-  verification_vendor_outage: "Verification vendor outage",
-  report_spike: "Report spike",
-  waitlist_only_mode: "Waitlist-only mode",
-  worker_cron_stopped: "Worker / cron stopped",
-  mistaken_invite_flood: "Mistaken invite flood",
-  purge_backlog: "Purge backlog",
-};
-
-const requiredPhase28DrillKeys = [
-  "verification_vendor_outage",
-  "report_spike",
-  "waitlist_only_mode",
-  "worker_cron_stopped",
-];
+const manualCheckDefinitions = MANUAL_CHECK_LABELS;
+const drillDefinitions = DRILL_LABELS;
+const requiredPhase28DrillKeys = REQUIRED_DRILL_KEYS;
 
 function runJsonScript(scriptName) {
   const result = spawnSync(process.execPath, [path.join("scripts", "release", scriptName), "--json"], {
@@ -90,18 +74,21 @@ function getDefaultManualChecks() {
   }, {});
 }
 
-function getDefaultAttestation(expectedLaunchMode, recordedAt) {
+function getDefaultAttestation(preflight, commitSha, recordedAt) {
   return {
     operatorName: "unknown",
     operatorRole: null,
     approverName: "unknown",
     approverRole: null,
+    commitSha,
+    apiUrlUsed: preflight.apiUrl || null,
+    webUrlUsed: preflight.webUrl || null,
     startedAt: recordedAt,
     endedAt: recordedAt,
     correctUrlsConfirmed: false,
     correctLaunchModeConfirmed: false,
     goNoGoCriteriaAcknowledged: false,
-    expectedLaunchMode: expectedLaunchMode || "unknown",
+    expectedLaunchMode: preflight.expectedLaunchMode || "unknown",
     observedLaunchMode: null,
     notes: null,
     evidenceLinks: [],
@@ -189,7 +176,7 @@ function notRunCommand(command, reason) {
 
 function getRequiredDrillMaxAgeHours() {
   const parsed = Number.parseInt(process.env.RELEASE_REQUIRED_DRILL_MAX_AGE_HOURS ?? "", 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 168;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_REQUIRED_DRILL_MAX_AGE_HOURS;
 }
 
 function normalizeDrills(drills) {
@@ -378,10 +365,28 @@ async function persistSignoff(apiUrl, token, payload) {
   }
 }
 
+function buildManagedRunnerMetadata() {
+  const workflowRunId = readString(process.env.GITHUB_RUN_ID);
+  const repository = readString(process.env.GITHUB_REPOSITORY);
+  const serverUrl = readString(process.env.GITHUB_SERVER_URL) ?? "https://github.com";
+  return {
+    runnerType: process.env.GITHUB_ACTIONS === "true" ? "managed" : "local",
+    environmentName: readString(process.env.GITHUB_ENVIRONMENT) ?? "pilot-live-signoff",
+    workflowName: readString(process.env.GITHUB_WORKFLOW),
+    workflowRunId,
+    workflowRunAttempt: readString(process.env.GITHUB_RUN_ATTEMPT),
+    workflowRunUrl:
+      workflowRunId && repository ? `${serverUrl}/${repository}/actions/runs/${workflowRunId}` : null,
+  };
+}
+
 function buildRecommendation(input) {
   const blockers = [];
   const warnings = [];
 
+  if (!input.doctor.ok) {
+    blockers.push(...(input.doctor.failures || []));
+  }
   if (!input.preflight.ok) {
     blockers.push(...(input.preflight.failures || []));
   }
@@ -399,6 +404,15 @@ function buildRecommendation(input) {
   blockers.push(...listRequiredCommandFailures(input.commands));
   blockers.push(...listManualFailures(input.manualChecks));
 
+  if (!input.attestation.commitSha || input.attestation.commitSha !== input.commitSha) {
+    blockers.push("Attestation commit SHA does not match the signoff commit.");
+  }
+  if (!input.attestation.apiUrlUsed || input.attestation.apiUrlUsed !== input.preflight.apiUrl) {
+    blockers.push("Attestation does not confirm the correct API URL was used.");
+  }
+  if (!input.attestation.webUrlUsed || input.attestation.webUrlUsed !== input.preflight.webUrl) {
+    blockers.push("Attestation does not confirm the correct web URL was used.");
+  }
   if (!input.attestation.correctUrlsConfirmed) {
     blockers.push("Attestation does not confirm the correct URLs were used.");
   }
@@ -457,6 +471,9 @@ function buildRecommendation(input) {
         .join(", ")}.`,
     );
   }
+  if (input.drillSummary.items.some((item) => item.commitSha && item.commitSha !== input.commitSha)) {
+    blockers.push("Drill evidence commit SHA does not match the signoff commit.");
+  }
   if (input.drillSummary.failed > 0) {
     blockers.push("At least one required drill is marked failed.");
   }
@@ -506,7 +523,7 @@ function buildBlockerLedger(blockers, context) {
           `node=${context.preflight.toolchain?.actualNode || "unknown"}`,
           `npm=${context.preflight.toolchain?.actualNpm || "unknown"}`,
         ],
-        nextAction: "Re-run the release lane on the supported Node 20.x / npm 10.x toolchain.",
+        nextAction: "Re-run the release lane on the supported Node 20.19.x / npm 10.x toolchain.",
       };
     }
     if (lower.includes("repo-proof") || lower.includes("worktree")) {
@@ -514,7 +531,7 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "release operator",
         severity: "critical",
-        evidence: [context.preflight.repoProof?.artifactPath || "docs/release-signoff/<date>-phase-2-8-repo-proof.json"],
+        evidence: [context.preflight.repoProof?.artifactPath || "docs/release-signoff/<date>-phase-2-9-repo-proof.json"],
         nextAction: "Run npm run release:repo-proof on the current commit from a clean worktree before live signoff.",
       };
     }
@@ -533,7 +550,7 @@ function buildBlockerLedger(blockers, context) {
         owner: "launch operator",
         severity: "critical",
         evidence: ["Backend drill records or drill JSON evidence"],
-        nextAction: "Complete the required Phase 2.8 drills, attach evidence, and ensure the records are fresh.",
+        nextAction: "Complete the required Phase 2.9 drills, attach evidence, and ensure the records are fresh.",
       };
     }
     if (lower.includes("health capture") || lower.includes("worker") || lower.includes("cron") || lower.includes("readiness")) {
@@ -550,7 +567,7 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "release operator",
         severity: "critical",
-        evidence: ["Live command output in the Phase 2.8 signoff artifact"],
+        evidence: ["Live command output in the Phase 2.9 signoff artifact"],
         nextAction: "Fix the failing verification command and re-run the official release lane from repo-proof onward.",
       };
     }
@@ -559,7 +576,7 @@ function buildBlockerLedger(blockers, context) {
         blocker,
         owner: "backend admin",
         severity: "high",
-        evidence: ["Admin audit persistence result in the Phase 2.8 artifact"],
+        evidence: ["Admin audit persistence result in the Phase 2.9 artifact"],
         nextAction: "Restore admin write access or token validity, then re-run the affected persistence step.",
       };
     }
@@ -576,7 +593,7 @@ function buildBlockerLedger(blockers, context) {
       blocker,
       owner: "release operator",
       severity: "critical",
-      evidence: ["Phase 2.8 signoff artifact"],
+      evidence: ["Phase 2.9 signoff artifact"],
       nextAction: "Resolve the blocker and repeat the live signoff lane from repo-proof.",
     };
   });
@@ -611,11 +628,17 @@ function buildMarkdown(artifact) {
 
 ## Phase
 
-- Phase: 2.8 live launch execution + first cohort GO/FREEZE
+- Phase: ${PHASE_LABEL} managed release runner + human evidence closure
 - Launch state: ${artifact.launchState}
 - Recommendation: ${artifact.decision.recommendation}
 - Commit: ${artifact.commitSha}
 - Environment: ${signoff.environmentLabel} (${signoff.environmentTag || "unknown"})
+- Runner: ${signoff.managedRunner?.runnerType || "local"}${signoff.managedRunner?.workflowRunUrl ? ` · ${signoff.managedRunner.workflowRunUrl}` : ""}
+
+## Doctor
+
+- Passed: ${artifact.doctor?.ok ? "yes" : "no"}
+- Checked at: ${artifact.doctor?.checkedAt || "n/a"}
 
 ## Repo-Proof
 
@@ -692,6 +715,13 @@ function buildFallbackPreflight(run, commitSha) {
       passed: false,
       commands: [],
     },
+    adminAuth: run.parsed?.adminAuth || {
+      ok: false,
+      failures: ["Admin auth check did not run."],
+      warnings: [],
+      checklist: [],
+      endpoints: [],
+    },
     attestationSource: "backend_capture",
     drillSource: "backend_capture",
     attestationCapture: null,
@@ -705,6 +735,17 @@ function buildFallbackPreflight(run, commitSha) {
 async function main() {
   const generatedAt = new Date().toISOString();
   const commitSha = getCommitSha();
+  const doctorRun = runJsonScript("doctor.cjs");
+  const doctor =
+    doctorRun.parsed && typeof doctorRun.parsed === "object" && "ok" in doctorRun.parsed
+      ? doctorRun.parsed
+      : {
+          ok: false,
+          checkedAt: generatedAt,
+          failures: Array.isArray(doctorRun.parsed?.failures) ? doctorRun.parsed.failures : ["Doctor failed."],
+          warnings: [],
+          adminAuth: { ok: false, failures: ["Doctor failed."], warnings: [], checklist: [], endpoints: [] },
+        };
   runJsonScript("repo-proof.cjs");
   const preflightRun = runJsonScript("preflight.cjs");
   const preflight =
@@ -713,7 +754,7 @@ async function main() {
       : buildFallbackPreflight(preflightRun, commitSha);
   const recordedAt = new Date().toISOString();
   const attestationCapture = preflight.attestationCapture;
-  const attestation = attestationCapture?.attestation ?? getDefaultAttestation(preflight.expectedLaunchMode, recordedAt);
+  const attestation = attestationCapture?.attestation ?? getDefaultAttestation(preflight, commitSha, recordedAt);
   const manualChecks = attestationCapture?.manualChecks ?? getDefaultManualChecks();
   const defaultProtectedHealth = getDefaultProtectedHealth(preflight.failures);
   const defaultDrills = getDefaultRequiredDrills(preflight.drills);
@@ -731,20 +772,22 @@ async function main() {
     staleTaskCount: 0,
     taskCount: 0,
   };
-  const blockedReason = preflight.failures?.join(" ") || "Preflight failed before the live command lane started.";
+  const blockedReason =
+    [...(doctor.failures || []), ...(preflight.failures || [])].join(" ") ||
+    "Doctor or preflight failed before the live command lane started.";
   let commands = liveCommandSpecs.map((command) => notRunCommand(command, blockedReason));
   let attestationPersist = {
     persisted: false,
     attempted: false,
     source: preflight.attestationSource,
     item: attestationCapture ?? null,
-    reason: "Not attempted because preflight failed.",
-  };
+      reason: "Not attempted because doctor or preflight failed.",
+    };
   let drillPersist = {
     persisted: false,
     attempted: false,
     source: preflight.drillSource,
-    failures: preflight.ok ? [] : ["Not attempted because preflight failed."],
+    failures: doctor.ok && preflight.ok ? [] : ["Not attempted because doctor or preflight failed."],
     items: normalizeDrills(preflight.drills),
   };
   let healthCapture = null;
@@ -755,11 +798,11 @@ async function main() {
   let signoffPersist = {
     persisted: false,
     attempted: false,
-    reason: "Not attempted because preflight failed.",
-    item: null,
-  };
+      reason: "Not attempted because doctor or preflight failed.",
+      item: null,
+    };
 
-  if (preflight.ok) {
+  if (doctor.ok && preflight.ok) {
     commands = liveCommandSpecs.map(runCommand);
     attestationPersist = await persistAttestation(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
     drillPersist = await persistDrills(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, preflight);
@@ -789,9 +832,10 @@ async function main() {
     requiredDrillMaxAgeHours: getRequiredDrillMaxAgeHours(),
     bundleJsonPath: path.relative(cwd, jsonOutputFile).replace(/\\/g, "/"),
   };
+  const managedRunner = buildManagedRunnerMetadata();
 
   const payload = {
-    schemaVersion: "phase_2_8",
+    schemaVersion: PHASE_SCHEMA_VERSION,
     reviewer: process.env.RELEASE_SIGNOFF_REVIEWER || attestation.approverName || process.env.USERNAME || "unknown",
     environmentLabel: preflight.environmentLabel || "unknown",
     environmentTag: preflight.environmentTag || "unknown",
@@ -841,11 +885,13 @@ async function main() {
     recommendation: "no_go",
     summary: null,
     liveEvidence,
+    managedRunner,
     recordedAt,
   };
 
   let decision = buildRecommendation({
     commitSha,
+    doctor,
     preflight,
     commands,
     manualChecks,
@@ -863,10 +909,11 @@ async function main() {
   payload.recommendation = decision.recommendation;
   payload.summary = decision.blockers.join(" ") || decision.warnings.join(" ") || "All required live evidence is present.";
 
-  if (preflight.ok) {
+  if (doctor.ok && preflight.ok) {
     signoffPersist = await persistSignoff(preflight.apiUrl, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN, payload);
     decision = buildRecommendation({
       commitSha,
+      doctor,
       preflight,
       commands,
       manualChecks,
@@ -887,7 +934,7 @@ async function main() {
   }
 
   let evidenceBundle = null;
-  if (preflight.ok) {
+  if (doctor.ok && preflight.ok) {
     try {
       evidenceBundle = (await getJson(`${preflight.apiUrl}/api/admin/release/evidence`, process.env.RELEASE_SIGNOFF_ADMIN_TOKEN)).item ?? null;
     } catch (error) {
@@ -911,7 +958,8 @@ async function main() {
 
   const artifact = {
     generatedAt,
-    phase: "2.8",
+    phase: PHASE_LABEL,
+    doctor,
     commitSha,
     launchState: decision.recommendation === "pilot_go" ? "GO" : "NO_GO/FREEZE",
     repoProof: {
@@ -934,6 +982,7 @@ async function main() {
       recommendation: decision.recommendation,
       blockers: decision.blockers,
       warnings: decision.warnings,
+      freezeReason: decision.blockers[0] ?? null,
       blockerLedger: buildBlockerLedger(decision.blockers, { preflight: payload.preflight }),
     },
     activation: {
@@ -954,9 +1003,9 @@ async function main() {
             "Begin the 72-hour watch and record T+1h, T+6h, T+24h, T+48h, and T+72h checkpoints.",
           ]
         : [
-            "Re-run the release lane from npm run release:repo-proof on a supported Node 20.x / npm 10.x toolchain.",
-            "Capture named human attestation, protected live health, and the required Phase 2.8 drills in /admin/ops.",
-            "Re-run npm run release:preflight:live and npm run release:go-no-go from the safe environment after the blockers are cleared.",
+            "Resolve the first blocker in the ledger, then re-run npm run release:doctor.",
+            "Capture named human attestation, protected live health, and the required Phase 2.9 drills in /admin/ops.",
+            "Re-run npm run release:preflight:live and npm run release:go-no-go from the protected environment after the blockers are cleared.",
           ],
   };
 

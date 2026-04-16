@@ -1,21 +1,22 @@
 # Pilot Go / No-Go / Freeze
 
-Use this with `/admin/ops`, the latest persisted release evidence bundle, and the current watch snapshot.
+Use this with `/admin/ops`, the latest persisted release evidence bundle, and the managed-runner artifact set from `.github/workflows/release-go-no-go.yml`.
 
 ## Real go criteria
 
 Only use `pilot_go` when all are true:
 
+- `npm run release:doctor` passed on the managed runner
 - `npm run release:repo-proof` passed on the current release commit
 - `npm run release:preflight:live` passed
 - `npm run release:go-no-go` completed with recommendation `pilot_go`
-- named operator and approver attestation are present and backend-captured
+- named operator and approver attestation are present, backend-captured, and match the release commit and environment
 - every manual live check is attested `passed`
-- protected worker and cron health are fresh and not red
+- protected worker, cron, and readiness health are fresh and not red
 - protected live health capture commit SHA matches the release commit
 - required live suites, live smoke, and live UI smoke all passed
-- required Phase 2.8 drills are completed and inside the recency window
-- `/admin/ops` shows `activationGate.allowed=true`
+- required Phase 2.9 drills are completed and inside the recency window
+- `/admin/ops` shows `launchPosture.status=pilot_go` and `activationGate.allowed=true`
 
 ## Restricted go
 
@@ -30,15 +31,14 @@ Use `pilot_go_with_restrictions` only when the signoff output says so and the co
 
 Use `no_go` or freeze immediately when any of these are true:
 
-- repo-proof fails or was not recorded on the current commit
-- preflight fails
+- doctor, repo-proof, or preflight fails
 - latest signoff recommendation is not `pilot_go`
-- latest attestation is missing or file-sourced
+- latest attestation is missing, malformed, stale, or file-sourced
 - latest protected live health capture is missing, stale, red, or on a different commit
 - worker or cron health is red or unavailable
 - required live suites did not run cleanly
 - any manual attestation item is missing or failed
-- any required drill is missing, failed, or stale
+- any required drill is missing, failed, stale, or on the wrong commit/environment
 - launch mode visibility or audit trail is ambiguous
 - privacy export or deletion execution cannot be proven
 - report submission does not reliably create moderation work
@@ -46,11 +46,12 @@ Use `no_go` or freeze immediately when any of these are true:
 
 ## First cohort activation guardrail
 
-Do not activate the first invite cohort unless `/api/admin/pilot/health` shows:
+Do not activate the first invite cohort unless all are true:
 
-- `cohort.activationGate.allowed=true`
-- `readiness.recommendation=pilot_go`
-- no activation blockers in `cohort.activationGate.blockers`
+- `/api/admin/pilot/health` shows `cohort.activationGate.allowed=true`
+- `/api/admin/release/posture` shows `status=pilot_go`
+- the latest persisted signoff is no more than 4 hours old
+- the signoff commit SHA, environment label, and expected launch mode match the activation target
 
 Activation must go through the explicit first-cohort route and confirmation text. If `release:go-no-go` returns anything except a real `pilot_go`, stay blocked.
 
@@ -83,7 +84,7 @@ At each checkpoint, record:
 
 1. Open `/admin/ops`.
 2. Use the explicit freeze control with target `waitlist_only`.
-3. Verify `/admin/ops` shows the new effective mode and cohort event.
+3. Verify `/admin/ops` shows the new effective mode, cohort event, and launch posture.
 
 ### Freeze new admissions
 
@@ -100,5 +101,5 @@ At each checkpoint, record:
 ### Revert deploy
 
 1. Roll back backend, worker, cron, and web to the last known-good deploy.
-2. Re-run repo-proof, preflight, and the live smoke commands.
+2. Re-run doctor, repo-proof, preflight, and the live smoke commands.
 3. Record the rollback in the next signoff artifact.

@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://verami.app/schemas/release-signoff/attestation.schema.json",
+  "title": "Verami Release Attestation",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "environmentLabel",
+    "environmentTag",
+    "recordedAt",
+    "attestation",
+    "manualChecks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "phase_2_9_attestation"
+    },
+    "environmentLabel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "environmentTag": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "attestation": {
+      "type": "object",
+      "required": [
+        "operatorName",
+        "approverName",
+        "commitSha",
+        "apiUrlUsed",
+        "webUrlUsed",
+        "startedAt",
+        "endedAt",
+        "correctUrlsConfirmed",
+        "correctLaunchModeConfirmed",
+        "goNoGoCriteriaAcknowledged",
+        "expectedLaunchMode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "operatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "operatorRole": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "approverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "approverRole": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "commitSha": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 120
+        },
+        "apiUrlUsed": {
+          "type": "string",
+          "format": "uri"
+        },
+        "webUrlUsed": {
+          "type": "string",
+          "format": "uri"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "correctUrlsConfirmed": {
+          "type": "boolean"
+        },
+        "correctLaunchModeConfirmed": {
+          "type": "boolean"
+        },
+        "goNoGoCriteriaAcknowledged": {
+          "type": "boolean"
+        },
+        "expectedLaunchMode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "observedLaunchMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "evidenceLinks": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "manualChecks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memberLoginLaunchGate",
+        "inviteWaitlistPath",
+        "verificationStatusSurface",
+        "privacyExport",
+        "privacyDeletion",
+        "reportToModerationCase",
+        "adminOpsVisibility",
+        "workerCronHealthVisibility",
+        "launchModeAuditTrail"
+      ],
+      "properties": {
+        "memberLoginLaunchGate": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "inviteWaitlistPath": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "verificationStatusSurface": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "privacyExport": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "privacyDeletion": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "reportToModerationCase": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "adminOpsVisibility": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "workerCronHealthVisibility": {
+          "$ref": "#/$defs/manualCheck"
+        },
+        "launchModeAuditTrail": {
+          "$ref": "#/$defs/manualCheck"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "manualCheck": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped",
+            "not_run"
+          ]
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "evidenceLinks": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    }
+  }
+}
