@@ -69,6 +69,7 @@ jobs:
     env:
       VERAMI_API_URL: ${{ inputs.verami_api_url }}
       VERAMI_WEB_URL: ${{ inputs.verami_web_url }}
+      RELEASE_SIGNOFF_REQUESTED_SHA: ${{ inputs.release_sha }}
       RELEASE_SIGNOFF_ENV_LABEL: ${{ inputs.environment_label }}
       RELEASE_SIGNOFF_ENV_TAG: ${{ inputs.environment_tag }}
       RELEASE_SIGNOFF_EXPECTED_LAUNCH_MODE: ${{ inputs.expected_launch_mode }}
@@ -91,16 +92,20 @@ jobs:
       RELEASE_WATCH_OUTPUT: .release-artifacts/watch.json
       RELEASE_WORKFLOW_METADATA_OUTPUT: .release-artifacts/workflow-metadata.json
     steps:
-      - name: Checkout release ref
+      - name: Prepare workflow artifacts
+        shell: bash
+        run: mkdir -p .release-artifacts .release-inputs
+
+      - name: Checkout workflow ref
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Verify exact release SHA
         shell: bash
         run: |
-          target_sha="$(git rev-parse "${{ inputs.release_sha }}^{commit}")"
+          target_sha="$(git rev-parse "${RELEASE_SIGNOFF_REQUESTED_SHA}^{commit}")"
           head_sha="$(git rev-parse HEAD)"
           if [[ "${target_sha}" != "${head_sha}" ]]; then
             echo "Expected ${target_sha} but checked out ${head_sha}" >&2
@@ -228,6 +233,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          mkdir -p .release-artifacts .release-inputs
           if [[ -z "${RELEASE_SIGNOFF_ADMIN_TOKEN}" ]]; then
             printf '%s\n' '{"ok":false,"skipped":true,"reason":"RELEASE_SIGNOFF_ADMIN_TOKEN is required for watch summary capture."}' > .release-artifacts/watch.json
             exit 0

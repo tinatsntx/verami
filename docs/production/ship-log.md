@@ -3,6 +3,7 @@
 ## 2026-04-16
 
 - Hardened the managed release lane for Phase 2.10 so `.github/workflows/release-go-no-go.yml` now pins the exact release SHA, distinguishes `dry_run` vs `live`, writes workflow metadata, and drives the authoritative outcomes `pilot_go`, `no_go/freeze`, or `awaiting_operator_dispatch`.
+- Fixed the protected Phase 2.10 managed runner after a real dry-run exposed two concrete workflow defects: GitHub rejected direct raw-SHA checkout fetches, and always-run watch capture needed artifact directories even when an earlier step failed.
 - Extended release evidence persistence and `/admin/ops` exports so signoff, attestation, health captures, drills, and cohort events now carry shared release metadata (`releaseSha`, workflow run, source, operator/approver, dry-run flag) plus a decision summary and blocker ledger.
 - Updated admin ops visibility and tests to surface the Phase 2.10 launch posture, authoritative outcome, dry-run/live mode, and export actions for the full release packet, decision summary, and blocker ledger.
 - Refreshed the release runbooks, templates, and example evidence files around the Phase 2.10 managed-runner contract and first-cohort watch rules.
