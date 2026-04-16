@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { authMiddleware } from "../middleware/auth";
 import { validate } from "../middleware/validate";
+import { createModerationCaseFromReport } from "../services/moderationCases";
 
 const router = Router();
 const reportLimiter = rateLimit({
@@ -25,6 +26,10 @@ const reportSchema = z
     details: z.string().max(500).optional()
   })
   .strict();
+
+function buildReportReference(reportId: string): string {
+  return `RPT-${reportId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
+}
 
 router.post("/", reportLimiter, authMiddleware(), validate(reportSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof reportSchema>;
@@ -48,20 +53,29 @@ router.post("/", reportLimiter, authMiddleware(), validate(reportSchema), async 
     metadata = { ...metadata, matchId: message.matchId };
   }
 
-  const report = await prisma.report.create({
-    data: {
-      reporter: reporterId,
-      reported: reportedUserId,
-      reason: payload.reason.trim(),
-      metadata: {
-        ...metadata,
-        details: payload.details?.trim() || undefined
-      }
-    },
-    select: { id: true }
+  if (!reportedUserId) {
+    res.status(404).json({ ok: false, error: "report_target_not_found" });
+    return;
+  }
+
+  const report = await createModerationCaseFromReport({
+    reporterUserId: reporterId,
+    subjectUserId: reportedUserId,
+    targetType: payload.targetType,
+    targetId: payload.targetId,
+    reason: payload.reason.trim(),
+    details: payload.details?.trim() || null,
+    metadata,
   });
 
-  res.status(201).json({ ok: true, reportId: report.id });
+  res.status(201).json({
+    ok: true,
+    reportId: report.reportId,
+    caseId: report.caseId,
+    severity: report.severity,
+    reference: buildReportReference(report.reportId),
+    message: "Thanks. We logged your report and our team can review it.",
+  });
 });
 
 export { router as reportsRouter };

@@ -130,6 +130,128 @@ describe("OpsPage", () => {
           );
         }
 
+        if (url.includes("/api/admin/pilot/health")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                item: {
+                  generatedAt: "2026-03-16T12:00:00.000Z",
+                  region: {
+                    regionKey: "dfw",
+                    name: "Dallas-Fort Worth",
+                    mode: "INVITE_ONLY",
+                    regionEnabled: true,
+                    admitsPaused: false,
+                    invitesPaused: false,
+                    newMemberDailyCap: 25,
+                    activeMemberCap: 250,
+                    fallbackMessage: "Pilot access is limited while we pace admissions.",
+                  },
+                  waitlist: {
+                    total: 120,
+                    last7d: 24,
+                  },
+                  invites: {
+                    created: 80,
+                    redeemed: 36,
+                    active: 18,
+                  },
+                  members: {
+                    usersInScope: 58,
+                    active: 34,
+                    newToday: 4,
+                  },
+                  verificationFunnel: {
+                    intakeComplete: 52,
+                    phoneVerified: 40,
+                    selfieApproved: 36,
+                    rcfaCompleted: 28,
+                    matchable: 34,
+                  },
+                  trust: [
+                    {
+                      key: "phone_verification",
+                      label: "Phone verification",
+                      mode: "vendor_backed",
+                      providerConfigured: true,
+                      providerName: "twilio_verify",
+                      memberClaim: "Phone is confirmed with a one-time verification code.",
+                      health: "healthy",
+                      disabledReason: null,
+                    },
+                    {
+                      key: "chemistry",
+                      label: "Chemistry signals",
+                      mode: "internal_eval_only",
+                      providerConfigured: true,
+                      providerName: "internal_chemistry_model_v2",
+                      memberClaim: "Chemistry cues are experimental profile signals and not a verification result.",
+                      health: "healthy",
+                      disabledReason: null,
+                    },
+                  ],
+                  moderation: {
+                    openCases: 7,
+                    urgentCases: 2,
+                    casesLast7d: 11,
+                    reportsLast7d: 9,
+                    severityMix: {
+                      low: 3,
+                      medium: 2,
+                      high: 1,
+                      critical: 1,
+                    },
+                  },
+                  concierge: {
+                    threads: 14,
+                    backlogThreads: 3,
+                    userMessages24h: 19,
+                    assistantMessages24h: 18,
+                    fallbackResponses24h: 4,
+                    modelResponses24h: 14,
+                    averageLatencyMs24h: 860,
+                  },
+                  stakes: {
+                    activeIntents: 5,
+                    releasedBothLast7d: 6,
+                    failedLast7d: 2,
+                  },
+                  privacy: {
+                    dueCounts: {
+                      chemistryPhotosDue: 3,
+                      faceCheckMediaDue: 1,
+                      selfieSessionsDue: 2,
+                      exportsDue: 1,
+                      pendingDeletionRequests: 2,
+                      blockedDeletionRequests: 1,
+                      readyExports: 4,
+                    },
+                    backlog: {
+                      oldestPendingDeletionAgeHours: 18,
+                      oldestReadyExportAgeHours: 6,
+                    },
+                    latestJobs: {
+                      purge: { status: "SUCCEEDED", completedAt: "2026-03-16T11:45:00.000Z" },
+                      accountDeletion: { status: "SUCCEEDED", completedAt: "2026-03-16T11:40:00.000Z" },
+                    },
+                  },
+                  alerts: [
+                    {
+                      key: "report_spike",
+                      title: "Reports in last 7 days",
+                      status: "watch",
+                      value: 9,
+                      threshold: 10,
+                      summary: "Reports in last 7 days is above the watch threshold.",
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+
         return Promise.resolve(
           new Response(JSON.stringify({ items: [] }), {
             status: 200,
@@ -148,6 +270,12 @@ describe("OpsPage", () => {
     render(<OpsPage />);
 
     expect(await screen.findByText("Match operating system")).toBeInTheDocument();
+    expect(screen.getByText("Pilot health snapshot")).toBeInTheDocument();
+    expect(screen.getByText("Trust registry")).toBeInTheDocument();
+    expect(screen.getByText("Verification, moderation, and concierge")).toBeInTheDocument();
+    expect(screen.getByText("Dallas-Fort Worth")).toBeInTheDocument();
+    expect(screen.getByText("Phone verification")).toBeInTheDocument();
+    expect(screen.getByText("Concierge load")).toBeInTheDocument();
     expect(screen.getByText("Ranking rollout")).toBeInTheDocument();
     expect(screen.getByText("Canonical backend")).toBeInTheDocument();
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();

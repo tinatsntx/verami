@@ -4,6 +4,7 @@ import { API, HttpError, getJSON, postJSON } from '../../api/http';
 import { clearLocalIntakeDraft, clearLocalIntakeStatus } from '../../api/intakeStorage';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { ensureBackendToken } from '../../lib/authClient';
+import { ModerationQueuePanel, PilotControlsPanel, TrustStatusPanel } from './Phase2Panels';
 
 type Verification = {
   id: string;
@@ -241,7 +242,7 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 
 export const AdminConsole: React.FC = () => {
   const [tab, setTab] = useState<
-    'verifications' | 'disputes' | 'flags' | 'selfies' | 'users' | 'pilot' | 'referrals'
+    'verifications' | 'disputes' | 'flags' | 'selfies' | 'users' | 'pilot' | 'referrals' | 'moderation' | 'trust'
   >('verifications');
   const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
@@ -2228,6 +2229,15 @@ export const AdminConsole: React.FC = () => {
           <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
             Users
           </button>
+          <button
+            className={tab === 'moderation' ? 'active' : ''}
+            onClick={() => setTab('moderation')}
+          >
+            Moderation
+          </button>
+          <button className={tab === 'trust' ? 'active' : ''} onClick={() => setTab('trust')}>
+            Trust
+          </button>
           <button className={tab === 'selfies' ? 'active' : ''} onClick={() => setTab('selfies')}>
             Selfies
           </button>
@@ -2252,9 +2262,12 @@ export const AdminConsole: React.FC = () => {
         {tab === 'disputes' && renderDisputes}
         {tab === 'flags' && renderFlags}
         {tab === 'users' && renderUsers}
+        {tab === 'moderation' && <ModerationQueuePanel />}
+        {tab === 'trust' && <TrustStatusPanel />}
         {tab === 'selfies' && renderSelfies}
         {tab === 'selfies' && renderDangerZone}
         {tab === 'referrals' && renderReferrals}
+        {tab === 'pilot' && <PilotControlsPanel />}
         {tab === 'pilot' && renderPilot}
       </main>
     </div>

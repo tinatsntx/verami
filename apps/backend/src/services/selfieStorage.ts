@@ -1,5 +1,5 @@
 import { promises as fs } from "fs";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -96,6 +96,23 @@ async function uploadSelfieLocal(safeKeyValue: string, file: Express.Multer.File
   await fs.mkdir(path.dirname(targetPath), { recursive: true });
   await fs.writeFile(targetPath, file.buffer);
   return safeKeyValue;
+}
+
+async function deleteSelfieLocal(safeKeyValue: string): Promise<void> {
+  await ensureDir();
+  const targetPath = path.resolve(uploadsDir, safeKeyValue.replace(/^selfies\//, ""));
+  if (!targetPath.startsWith(uploadsDir)) {
+    console.warn("[selfie] resolved path outside base", { safe: safeKeyValue, targetPath });
+    throw new Error("invalid_selfie_key");
+  }
+
+  try {
+    await fs.unlink(targetPath);
+  } catch (error: any) {
+    if (error?.code !== "ENOENT") {
+      throw error;
+    }
+  }
 }
 
 function assertSafeKey(key: string): string {
@@ -227,6 +244,32 @@ export async function downloadSelfieBytes(key: string): Promise<Buffer> {
     throw new Error("invalid_selfie_key");
   }
   return fs.readFile(fullPath);
+}
+
+export async function deleteSelfie(key: string): Promise<void> {
+  const safe = assertSafeKey(key);
+  const provider = resolveStorageProvider();
+
+  if (provider === "s3") {
+    const bucket = resolveS3Bucket();
+    if (!bucket) {
+      throw new Error("Missing SELFIE_S3_BUCKET");
+    }
+    const client = getS3Client();
+    try {
+      await client.send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+          Key: safe,
+        }),
+      );
+      return;
+    } catch (error: any) {
+      console.error("[selfie] s3 delete failed, falling back to local cleanup", error?.message || error);
+    }
+  }
+
+  await deleteSelfieLocal(safe);
 }
 
 export function buildPublicSelfieUrl(key: string): string {

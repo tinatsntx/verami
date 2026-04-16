@@ -1,3 +1,5 @@
+import { collectTrustRegistryIssues } from "../services/trustRegistry";
+
 type RuntimeEnv = NodeJS.ProcessEnv;
 
 type RuntimeSafetyIssue = {
@@ -169,6 +171,13 @@ export function collectRuntimeSafetyIssues(env: RuntimeEnv = process.env): Runti
         "Selfie age gate is heuristic-only. Disable it in production or set ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true intentionally.",
     });
   }
+
+  collectTrustRegistryIssues(env).forEach((issue) => {
+    issues.push({
+      code: issue.code,
+      message: issue.message,
+    });
+  });
 
   return issues;
 }

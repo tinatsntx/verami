@@ -33,7 +33,7 @@
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
     "release:smoke:live": "node scripts/release/live-smoke.cjs",
     "release:smoke:live-ui": "node scripts/release/live-ui-check.cjs",
-    "release:signoff": "npm run test:backend && npm run test:web && npm run test:e2e && npm run test:e2e:live && npm run release:smoke:live && npm run release:smoke:live-ui",
+    "release:signoff": "npm run lint && npm run typecheck && npm run test && npm run build && npm run test:e2e && npm run test:e2e:live && npm run release:smoke:live && npm run release:smoke:live-ui",
     "db:migrate": "npm run db:migrate --workspace apps/backend",
     "db:seed": "npm run db:seed --workspace apps/backend",
     "qa:seed:match-chat": "npm run qa:seed:match-chat --workspace apps/backend",

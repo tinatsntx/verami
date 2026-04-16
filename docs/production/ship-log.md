@@ -14,3 +14,8 @@
 - Added targeted route throttles for concierge generation and report submission.
 - Removed member-facing numeric match scoring and score-component UI so matching stays explanation- and vector-based.
 - Replaced remaining production-facing "coming soon" copy with current-state messaging for membership, chemistry mobile flow, concierge placeholders, and intake media upload.
+- Added an explicit trust registry with admin and ops visibility so production modes are `vendor_backed`, `manual_review_only`, `disabled`, or `internal_eval_only`.
+- Turned member reports into moderation cases with severity, status, assignee, event history, and admin audit.
+- Added retention job tracking, sensitive-artifact purge paths, export expiry pruning, and deletion-time artifact cleanup.
+- Added pilot-health and launch-control admin surfaces for region enablement, admit pause, invite pause, cohort caps, and fallback messaging.
+- Expanded CI-safe browser coverage for admin ops health and dashboard privacy request flows.

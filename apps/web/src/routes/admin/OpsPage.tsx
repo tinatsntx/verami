@@ -111,6 +111,110 @@ type MatchRankingRollout = {
   }>;
 };
 
+type TrustFeatureStatus = {
+  key: string;
+  label: string;
+  mode: string;
+  providerConfigured: boolean;
+  providerName: string | null;
+  memberClaim: string;
+  health: "healthy" | "degraded" | "disabled";
+  disabledReason: string | null;
+  lastHealthCheckAt: string;
+};
+
+type PilotHealthAlert = {
+  key: string;
+  title: string;
+  status: "healthy" | "watch" | "alert";
+  value: number;
+  threshold: number;
+  summary: string;
+};
+
+type PilotHealthSnapshot = {
+  generatedAt: string;
+  region: {
+    regionKey: string;
+    name: string;
+    mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+    regionEnabled: boolean;
+    admitsPaused: boolean;
+    invitesPaused: boolean;
+    newMemberDailyCap: number | null;
+    activeMemberCap: number | null;
+    fallbackMessage: string | null;
+  };
+  waitlist: {
+    total: number;
+    last7d: number;
+  };
+  invites: {
+    created: number;
+    redeemed: number;
+    active: number;
+  };
+  members: {
+    usersInScope: number;
+    active: number;
+    newToday: number;
+  };
+  verificationFunnel: {
+    intakeComplete: number;
+    phoneVerified: number;
+    selfieApproved: number;
+    rcfaCompleted: number;
+    matchable: number;
+  };
+  trust: TrustFeatureStatus[];
+  moderation: {
+    openCases: number;
+    urgentCases: number;
+    casesLast7d: number;
+    reportsLast7d: number;
+    severityMix: {
+      low: number;
+      medium: number;
+      high: number;
+      critical: number;
+    };
+  };
+  concierge: {
+    threads: number;
+    backlogThreads: number;
+    userMessages24h: number;
+    assistantMessages24h: number;
+    fallbackResponses24h: number;
+    modelResponses24h: number;
+    averageLatencyMs24h: number | null;
+  };
+  stakes: {
+    activeIntents: number;
+    releasedBothLast7d: number;
+    failedLast7d: number;
+  };
+  privacy: {
+    dueCounts: {
+      chemistryPhotosDue: number;
+      faceCheckMediaDue: number;
+      selfieSessionsDue: number;
+      exportsDue: number;
+      pendingDeletionRequests: number;
+      blockedDeletionRequests: number;
+      readyExports: number;
+    };
+    backlog: {
+      oldestPendingDeletionAgeHours: number;
+      oldestReadyExportAgeHours: number;
+    };
+    latestJobs: {
+      purge: { status: string; completedAt: string | null } | null;
+      accountDeletion: { status: string; completedAt: string | null } | null;
+    };
+  };
+  alerts: PilotHealthAlert[];
+};
+
 type LoadState = "idle" | "loading" | "error";
 
 async function fetchJson<T>(path: string): Promise<T> {
@@ -128,6 +232,7 @@ export function OpsPage() {
   const [identity, setIdentity] = useState<IdentityItem[]>([]);
   const [matchOps, setMatchOps] = useState<MatchOpsMetrics | null>(null);
   const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
+  const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
   const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -136,18 +241,20 @@ export function OpsPage() {
     setState("loading");
     setError(null);
     try {
-      const [stakesResp, membershipResp, identityResp, matchOpsResp, rolloutResp] = await Promise.all([
+      const [stakesResp, membershipResp, identityResp, matchOpsResp, rolloutResp, pilotHealthResp] = await Promise.all([
         fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
         fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
         fetchJson<{ ok: true; metrics: MatchOpsMetrics }>("/api/admin/match-ops/metrics?limit=7"),
         fetchJson<{ ok: true } & MatchRankingRollout>("/api/admin/experiments/match-ranking/rollout"),
+        fetchJson<{ item: PilotHealthSnapshot }>("/api/admin/pilot/health"),
       ]);
       setStakes(stakesResp.items);
       setMemberships(membershipResp.items);
       setIdentity(identityResp.items);
       setMatchOps(matchOpsResp.metrics);
       setRankingRollout(rolloutResp);
+      setPilotHealth(pilotHealthResp.item);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -250,10 +357,41 @@ export function OpsPage() {
         <div key={alert.key} className={`ops-kpi ops-kpi--${alert.status}`}>
           <span>{alert.title}</span>
           <strong>{alert.value == null ? "n/a" : `${alert.value.toFixed(2)}%`}</strong>
-          <small>{alert.summary}</small>
+          <small>
+            {alert.summary} Watch {alert.watchThreshold}% · Alert {alert.alertThreshold}%
+          </small>
         </div>
       )),
     [matchOpsAlerts],
+  );
+
+  const pilotHealthAlertCards = useMemo(
+    () =>
+      (pilotHealth?.alerts ?? []).map((alert) => (
+        <div key={alert.key} className={`ops-kpi ops-kpi--${alert.status}`}>
+          <span>{alert.title}</span>
+          <strong>{alert.value}</strong>
+          <small>
+            {alert.summary} Threshold {alert.threshold}
+          </small>
+        </div>
+      )),
+    [pilotHealth],
+  );
+
+  const trustRows = useMemo(
+    () =>
+      (pilotHealth?.trust ?? []).map((item) => (
+        <tr key={item.key}>
+          <td>{item.label}</td>
+          <td>{item.mode}</td>
+          <td>{item.health}</td>
+          <td>{item.providerConfigured ? item.providerName ?? "Configured" : "Not configured"}</td>
+          <td>{new Date(item.lastHealthCheckAt).toLocaleString()}</td>
+          <td>{item.disabledReason ?? item.memberClaim}</td>
+        </tr>
+      )),
+    [pilotHealth],
   );
 
   return (
@@ -283,6 +421,123 @@ export function OpsPage() {
       {error ? <div className="ops-error">Error: {error}</div> : null}
 
       <section className="ops-grid">
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Pilot health snapshot</h2>
+            <p className="muted">One view for launch controls, funnel health, moderation load, concierge usage, and retention.</p>
+          </div>
+          {pilotHealth ? (
+            <>
+              <div className="ops-kpi-grid">
+                <div className="ops-kpi">
+                  <span>Region</span>
+                  <strong>{pilotHealth.region.name}</strong>
+                  <small>{pilotHealth.region.regionKey.toUpperCase()} · {pilotHealth.region.mode}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Region enabled</span>
+                  <strong>{pilotHealth.region.regionEnabled ? "Yes" : "No"}</strong>
+                  <small>Admits {pilotHealth.region.admitsPaused ? "paused" : "open"} · Invites {pilotHealth.region.invitesPaused ? "paused" : "open"}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Waitlist</span>
+                  <strong>{pilotHealth.waitlist.total}</strong>
+                  <small>{pilotHealth.waitlist.last7d} new in last 7 days</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Invites</span>
+                  <strong>{pilotHealth.invites.redeemed}</strong>
+                  <small>{pilotHealth.invites.active} active / {pilotHealth.invites.created} created</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Active members</span>
+                  <strong>{pilotHealth.members.active}</strong>
+                  <small>{pilotHealth.members.newToday} new today</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Matchable members</span>
+                  <strong>{pilotHealth.verificationFunnel.matchable}</strong>
+                  <small>{pilotHealth.verificationFunnel.selfieApproved} passed phone + photo review</small>
+                </div>
+              </div>
+              {pilotHealth.region.fallbackMessage ? (
+                <div className="ops-note">
+                  Fallback message: {pilotHealth.region.fallbackMessage}
+                </div>
+              ) : null}
+              <div className="ops-note">Snapshot generated {new Date(pilotHealth.generatedAt).toLocaleString()}</div>
+              {pilotHealthAlertCards.length ? <div className="ops-kpi-grid">{pilotHealthAlertCards}</div> : null}
+            </>
+          ) : (
+            <p className="muted">Pilot health is not available yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Verification, moderation, and concierge</h2>
+            <p className="muted">Operator-facing trust and support state.</p>
+          </div>
+          {pilotHealth ? (
+            <div className="ops-kpi-grid">
+              <div className="ops-kpi">
+                <span>Intake complete</span>
+                <strong>{pilotHealth.verificationFunnel.intakeComplete}</strong>
+                <small>{pilotHealth.verificationFunnel.phoneVerified} phone verified · {pilotHealth.verificationFunnel.rcfaCompleted} RCFA complete</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Moderation queue</span>
+                <strong>{pilotHealth.moderation.openCases}</strong>
+                <small>{pilotHealth.moderation.urgentCases} urgent · {pilotHealth.moderation.reportsLast7d} reports last 7 days</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Concierge load</span>
+                <strong>{pilotHealth.concierge.userMessages24h}</strong>
+                <small>{pilotHealth.concierge.backlogThreads} backlog threads · avg {pilotHealth.concierge.averageLatencyMs24h ?? "n/a"} ms</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Fallback responses</span>
+                <strong>{pilotHealth.concierge.fallbackResponses24h}</strong>
+                <small>{pilotHealth.concierge.modelResponses24h} model responses in last 24h</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Stake outcomes</span>
+                <strong>{pilotHealth.stakes.releasedBothLast7d}</strong>
+                <small>{pilotHealth.stakes.failedLast7d} failed in last 7 days</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Retention backlog</span>
+                <strong>{pilotHealth.privacy.dueCounts.exportsDue + pilotHealth.privacy.dueCounts.pendingDeletionRequests}</strong>
+                <small>{pilotHealth.privacy.dueCounts.readyExports} ready exports · {pilotHealth.privacy.dueCounts.blockedDeletionRequests} blocked deletions</small>
+              </div>
+            </div>
+          ) : (
+            <p className="muted">Trust ops metrics are not available yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Trust registry</h2>
+            <p className="muted">Explicit production mode for each trust-sensitive feature.</p>
+          </div>
+          <div className="ops-table-wrapper">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Mode</th>
+                  <th>Health</th>
+                  <th>Provider</th>
+                  <th>Last check</th>
+                  <th>Member claim / reason</th>
+                </tr>
+              </thead>
+              <tbody>{trustRows.length ? trustRows : <tr><td colSpan={6}>No trust registry data yet.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Match operating system</h2>
@@ -488,6 +743,7 @@ const opsStyles = `
   .ops-kpi--watch { border-color: #fcd34d; background: #fffbeb; }
   .ops-kpi--healthy { border-color: #86efac; background: #f0fdf4; }
   .ops-kpi--insufficient_data { border-color: #cbd5e1; background: #f8fafc; }
+  .ops-note { border: 1px solid #e5e7eb; background: #f8fafc; border-radius: 10px; padding: 0.75rem; color: #334155; }
   .ops-table-wrapper { overflow-x: auto; }
   .ops-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .ops-table th, .ops-table td { padding: 0.45rem 0.35rem; border-bottom: 1px solid #e5e7eb; text-align: left; }

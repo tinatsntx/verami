@@ -1,98 +1,91 @@
 # Release-Grade Sign-Off Checklist
 
-This checklist is for shipping the intake + RCFA + matching stack to production without clinical framing and without exposing server-only scoring internals.
+Use this when deciding whether the invite-only pilot can safely admit real members.
 
-## 1) Preflight
-
-- Verify target commit and branch (`main`) match the release candidate.
-- Confirm feature flags are set intentionally:
-  - `FEATURE_RCFA_ENABLED`
-  - `FEATURE_RCFA_MATCH_RANKING_ENABLED`
-  - `FEATURE_RCFA_EXPLANATIONS_ENABLED`
-- Confirm required RCFA artifacts are present on backend:
-  - `apps/backend/config/rcfa/rcfa_v1/participant_view.json`
-  - `apps/backend/config/rcfa/rcfa_v1/scoring_key.json`
-
-## 2) Build + Test Gates
+## 1) One-command local gate
 
 Run from repo root:
 
 ```bash
-npm run test:backend
-npm run test:web
+npm run release:signoff
+```
+
+That command now runs:
+
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
 npm run test:e2e
+npm run test:e2e:live
 npm run release:smoke:live
 npm run release:smoke:live-ui
 ```
 
-`release:smoke:live` checks:
+## 2) Trust and launch review
 
-- API: `/health`, `/v1/meta`, `/`
-- Web: `/health`, `/api/auth/providers`, `/api/auth/session`, `/launch-gate`
+Before go-live, confirm these in-product surfaces are green:
 
-`release:smoke:live-ui` checks (real browser):
+- `/admin` -> `Trust`
+- `/admin` -> `Moderation`
+- `/admin` -> `Pilot`
+- `/admin/ops`
 
-- `/launch-gate` renders
-- ZIP gate path (`Use ZIP instead` + pilot ZIP) routes to `/login`
-- login heading renders and provider CTA(s) are visible
+Verify:
 
-Override endpoints when needed:
+- every `TRUST_MODE_*` value is explicit in production
+- no internal-only trust feature claims `vendor_backed`
+- the launch region is in the intended mode
+- admit and active-member caps are intentional
+- fallback launch message is safe and current
+
+## 3) Privacy and retention review
+
+Confirm:
+
+- `/admin/ops` shows current retention job status
+- purge backlog is below the warning threshold
+- export backlog is understood
+- deletion backlog is understood
+- the retention defaults match [docs/production/retention-matrix.md](docs/production/retention-matrix.md)
+
+## 4) Moderation and support review
+
+Confirm:
+
+- urgent moderation cases are assigned
+- open queue volume is inside staffing capacity
+- concierge backlog and fallback usage are acceptable
+- no known report spike or verification-failure spike is unresolved
+
+## 5) Smoke expectations
+
+`test:e2e` is the CI-safe browser pass. It covers local browser journeys without external-vendor dependence.
+
+`test:e2e:live`, `release:smoke:live`, and `release:smoke:live-ui` are the live checks. They must verify:
+
+- launch gate
+- waitlist
+- auth session surfaces
+- privacy request path
+- admin ops read-only health view
+
+Override live endpoints when needed:
 
 ```bash
 VERAMI_API_URL=https://api.verami.app VERAMI_WEB_URL=https://intake.verami.app npm run release:smoke:live
 ```
 
-## 3) Database + Migration Safety
+## 6) Sign-off record
 
-- Confirm production DB has RCFA tables:
-  - `rcfa_assessment_sessions`
-  - `rcfa_assessment_responses`
-  - `rcfa_assessment_results`
-  - `rcfa_compatibility_cache`
-- Confirm `users` has:
-  - `rcfa_status`
-  - `rcfa_updated_at`
-- If migration history contains legacy failed rows (`P3009`), startup fallback must log either:
-  - RCFA bootstrap succeeded, or
-  - explicit no-op path with service still healthy.
-
-## 4) Runtime Verification
-
-- Verify API service responds `200` on `/health`.
-- Verify web service responds JSON `200` on `/health` (not HTML fallback).
-- Verify launch gate flow:
-  - `/launch-gate` renders
-  - ZIP check in pilot region routes to `/login?callbackUrl=%2Fintake%2Faccount`
-- Verify login page:
-  - provider list loads
-  - session-loading state exits or presents retry options
-- Verify protected intake route:
-  - unauthenticated request redirects to login with callback
-
-## 5) RCFA-Specific Safety
-
-- Participant UI must not show trait labels or scoring keys.
-- API responses must not expose item-to-construct mappings.
-- Compatibility output must remain a vector (no single deterministic score).
-- Deal-breaker flags must be preference-only (kids/structure/goals) and never inferred from pathology.
-- Low data quality must gate RCFA influence in ranking.
-
-## 6) Operational Hardening
-
-- Confirm error rate and 5xx alerts are clean after deployment.
-- Confirm no repeated auth error spam from platform probes.
-- Confirm health endpoints are stable across rolling restarts.
-- Confirm rollback path:
-  - prior stable deploy id recorded
-  - feature flags can disable RCFA ranking independently.
-
-## 7) Sign-Off Record
-
-For each production release, record:
+Record for every pilot release:
 
 - commit SHA
-- deploy ids (API + web)
-- test command results
-- live smoke output
-- open known risks (if any)
-- explicit go/no-go decision
+- deploy ids for backend, worker, cron, and web
+- output of `npm run release:signoff`
+- trust-mode review outcome
+- launch-control review outcome
+- moderation queue status
+- retention backlog status
+- explicit go / no-go decision

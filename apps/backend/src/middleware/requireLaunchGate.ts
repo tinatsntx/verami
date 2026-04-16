@@ -10,6 +10,7 @@ import { evaluateLaunchGate, type LaunchMode } from "../services/launchGate";
 import { getRequestIp } from "../services/requestIp";
 import { lookupIpGeo } from "../services/ipGeo";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { evaluateAdmissionControls } from "../services/launchControls";
 import { isGodModeRequest } from "../services/godMode";
 import { AppError, asyncHandler } from "./errors";
 
@@ -179,6 +180,15 @@ const normalizeMode = (value: string | null | undefined): LaunchMode | null => {
   return null;
 };
 
+function buildLaunchControlError(regionName: string, reason: string, fallbackMessage: string | null): AppError {
+  return new AppError(403, "FORBIDDEN", fallbackMessage ?? "Pilot access is unavailable right now.", {
+    reason,
+    pilotRegionName: regionName,
+    fallbackMessage,
+    waitlistUrl: "/waitlist",
+  });
+}
+
 export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRegionKey) => {
   return asyncHandler(async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const skipLaunchGate =
@@ -200,14 +210,6 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     const region = await getRegionLaunchConfig(regionKey);
     const pilotRegionName = region.name;
 
-    if (isWaitlistOnly(region.mode)) {
-      throw new AppError(403, "FORBIDDEN", "Pilot is waitlist-only", {
-        reason: "WAITLIST_ONLY",
-        pilotRegionName,
-        waitlistUrl: "/waitlist",
-      });
-    }
-
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { launchMode: true, launchRiskFlags: true, inviteConsumedAt: true, inviteId: true, valuesMap: { select: { map: true } } },
@@ -217,6 +219,21 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     }
 
     const launchMode = normalizeMode(user?.launchMode);
+    const existingAdmittedUser = launchMode === "IN_PILOT" || Boolean(user.inviteConsumedAt && user.inviteId);
+    if (existingAdmittedUser) {
+      next();
+      return;
+    }
+
+    if (isWaitlistOnly(region.mode)) {
+      throw new AppError(403, "FORBIDDEN", "Pilot is waitlist-only", {
+        reason: "WAITLIST_ONLY",
+        pilotRegionName,
+        waitlistUrl: "/waitlist",
+        fallbackMessage: region.fallbackMessage ?? null,
+      });
+    }
+
     let resolvedMode: LaunchMode | null = launchMode;
     let resolvedRiskFlags: string[] | undefined;
 
@@ -252,6 +269,7 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
           where: { id: userId },
           data: {
             launchMode: resolvedMode,
+            launchRegionKey: region.regionKey,
             launchCheckedAt: new Date(),
             launchRiskFlags: buildRiskFlagRecords(resolvedRiskFlags ?? [], new Date()),
           },
@@ -272,34 +290,74 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     const inviteToken = readInviteToken(req);
     const hasInvite = Boolean(user.inviteConsumedAt && user.inviteId);
 
-    const attemptInvite = async (): Promise<"accepted" | "missing" | "invalid"> => {
+    const attemptInvite = async (): Promise<{
+      state: "accepted" | "missing" | "invalid" | "blocked";
+      reason?: string | null;
+      fallbackMessage?: string | null;
+    }> => {
       if (hasInvite) {
-        return "accepted";
+        return { state: "accepted" };
       }
       if (!inviteToken) {
-        return "missing";
+        return { state: "missing" };
+      }
+      const controls = await evaluateAdmissionControls({
+        region,
+        path: "invite",
+      });
+      if (controls.blocked) {
+        return {
+          state: "blocked",
+          reason: controls.reason,
+          fallbackMessage: controls.fallbackMessage,
+        };
       }
       const validation = await validateInviteToken(inviteToken);
       if (!validation.valid) {
         console.info("[launch] invite rejected", { userId, reason: validation.reason });
-        return "invalid";
+        return { state: "invalid" };
       }
       const consumed = await consumeInviteToken(inviteToken, userId);
       if (!consumed.valid) {
         console.info("[launch] invite consume failed", { userId, reason: consumed.reason });
-        return "invalid";
+        return { state: "invalid" };
       }
-      return "accepted";
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          launchRegionKey: region.regionKey,
+        },
+      });
+      return { state: "accepted" };
     };
 
     if (resolvedMode === "IN_PILOT") {
       if (inviteRequired) {
         const inviteState = await attemptInvite();
-        if (inviteState === "missing") {
+        if (inviteState.state === "missing") {
           throw new AppError(403, "FORBIDDEN", "Invite required", { reason: "INVITE_REQUIRED" });
         }
-        if (inviteState === "invalid") {
+        if (inviteState.state === "invalid") {
           throw new AppError(403, "FORBIDDEN", "Invite invalid", { reason: "INVITE_INVALID" });
+        }
+        if (inviteState.state === "blocked") {
+          throw buildLaunchControlError(
+            pilotRegionName,
+            inviteState.reason ?? "INVITES_PAUSED",
+            inviteState.fallbackMessage ?? null,
+          );
+        }
+      } else {
+        const controls = await evaluateAdmissionControls({
+          region,
+          path: "admit",
+        });
+        if (controls.blocked) {
+          throw buildLaunchControlError(
+            pilotRegionName,
+            controls.reason ?? "ADMITS_PAUSED",
+            controls.fallbackMessage,
+          );
         }
       }
       return next();
@@ -314,10 +372,17 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
     }
 
     const inviteState = await attemptInvite();
-    if (inviteState === "accepted") {
+    if (inviteState.state === "accepted") {
       return next();
     }
-    if (inviteState === "invalid") {
+    if (inviteState.state === "blocked") {
+      throw buildLaunchControlError(
+        pilotRegionName,
+        inviteState.reason ?? "INVITES_PAUSED",
+        inviteState.fallbackMessage ?? null,
+      );
+    }
+    if (inviteState.state === "invalid") {
       throw new AppError(403, "FORBIDDEN", "Invite invalid", { reason: "INVITE_INVALID" });
     }
 

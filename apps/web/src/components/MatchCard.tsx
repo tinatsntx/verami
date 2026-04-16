@@ -585,12 +585,16 @@ export function MatchCard({
                   setReportBusy(true);
                   setReportNotice(null);
                   try {
-                    await submitReport({
+                    const response = await submitReport({
                       targetType: "profile",
                       targetId: item.id,
                       reason: reportReason
                     });
-                    setReportNotice("Report submitted.");
+                    setReportNotice(
+                      response.reference
+                        ? `Report received. Reference: ${response.reference}.`
+                        : "Report received.",
+                    );
                   } catch (error) {
                     console.error("report profile failed", error);
                     setReportNotice("Could not submit report.");
@@ -610,12 +614,16 @@ export function MatchCard({
                   setReportBusy(true);
                   setReportNotice(null);
                   try {
-                    await submitReport({
+                    const response = await submitReport({
                       targetType: "message",
                       targetId: lastOtherMessage.id,
                       reason: reportReason
                     });
-                    setReportNotice("Report submitted.");
+                    setReportNotice(
+                      response.reference
+                        ? `Report received. Reference: ${response.reference}.`
+                        : "Report received.",
+                    );
                   } catch (error) {
                     console.error("report message failed", error);
                     setReportNotice("Could not submit report.");

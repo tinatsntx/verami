@@ -154,7 +154,7 @@ export function IdAgeCheckPage() {
   } else {
     body = (
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        <p className="text-sm text-slate-700">Capture your ID and a quick selfie for an automated 18+ check.</p>
+        <p className="text-sm text-slate-700">Capture your ID and a quick selfie for an 18+ review and authenticity check.</p>
         <ul className="list-disc space-y-1 pl-4 text-xs text-slate-600">
           <li>Used only for eligibility (18+) and authenticity</li>
           <li>Not used for matching</li>

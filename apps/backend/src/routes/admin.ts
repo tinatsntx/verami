@@ -35,6 +35,7 @@ import { setExperimentAssignmentOverride } from "../services/experimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
+import { adminPhase2Router } from "./adminPhase2";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -544,6 +545,7 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
 router.use(adminLimiter as unknown as express.RequestHandler);
 router.use(requireAdmin);
 router.use(express.json());
+router.use(adminPhase2Router);
 
 // Verifications ----------------------------------------------------------------
 router.get("/verifications", asyncHandler(async (req, res) => {

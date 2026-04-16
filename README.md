@@ -63,6 +63,32 @@ Trust/assessment rollout flags:
 - `FACE_CHECK_ENABLED`
 - `CHEMISTRY_ENABLED`
 
+Explicit production trust modes:
+- `TRUST_MODE_PHONE_VERIFICATION`
+- `TRUST_MODE_SELFIE_REVIEW`
+- `TRUST_MODE_SELFIE_AGE_GATE`
+- `TRUST_MODE_ID_AGE_CHECK`
+- `TRUST_MODE_FACE_CHECK`
+- `TRUST_MODE_CHEMISTRY`
+- `TRUST_MODE_CREDENTIAL_CLAIMS`
+- `TRUST_MODE_LAUNCH_GATE`
+
+Pilot launch controls:
+- `PILOT_WAITLIST_ONLY`
+- `PILOT_REGION_DISABLED`
+- `PILOT_ADMITS_PAUSED`
+- `PILOT_INVITES_PAUSED`
+- `PILOT_NEW_MEMBER_DAILY_CAP`
+- `PILOT_ACTIVE_MEMBER_CAP`
+- `PILOT_FALLBACK_MESSAGE`
+
+Ops thresholds:
+- `REPORT_SLA_WARNING_MINUTES`
+- `REPORT_SLA_CRITICAL_MINUTES`
+- `CONCIERGE_BACKLOG_WARNING_COUNT`
+- `PURGE_BACKLOG_WARNING_COUNT`
+- `VERIFICATION_FAILURE_SPIKE_THRESHOLD`
+
 Stub-backed ID-age and selfie-age features are blocked in production by default. Override only intentionally with `ALLOW_STUB_TRUST_PROVIDERS_IN_PRODUCTION=true`.
 
 ### CORS (fail closed)
@@ -128,13 +154,11 @@ Backend listens on `http://127.0.0.1:4000` by default; the web wizard proxies to
 
 ## Release checklist
 
-- `npm run lint`
-- `npm run typecheck`
-- Start Postgres (`cd infra && docker compose up -d`) and set `DATABASE_URL`, then run `npm run db:migrate` + `npm run test`
-- `npm run build`
-- `npm run test --workspace apps/backend -- --runInBand` or the targeted workspace suite you changed
-- `npm run test:e2e`
-- Verify health endpoints and a basic intake flow in production
+- `npm run release:signoff`
+- Review `/admin` -> `Trust`, `Moderation`, and `Pilot`
+- Review `/admin/ops`
+- Confirm worker + cron health, moderation queue health, and privacy backlog health
+- Record the result in [docs/release-grade-signoff.md](docs/release-grade-signoff.md)
 
 ## Sprint 0 (Verami Platform) Quickstart
 
@@ -233,7 +257,10 @@ Sprint 0 ships a Render blueprint under `infra/render/render.yaml`. The canonica
 - [Face Check + Chemistry](docs/FACECHECK_CHEMISTRY.md)
 - [Canonical Backend](docs/production/canonical-backend.md)
 - [Route Ownership](docs/production/route-ownership.md)
+- [Trust Modes](docs/production/trust-modes.md)
+- [Retention Matrix](docs/production/retention-matrix.md)
 - [Ship Log](docs/production/ship-log.md)
+- [Release Sign-Off](docs/release-grade-signoff.md)
 
 ## Current Status
 - ? Repo-level tooling scaffolding (`eslint`, `prettier`, workspace scripts)

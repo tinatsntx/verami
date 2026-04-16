@@ -381,7 +381,10 @@ export function DashboardVerificationPage() {
     <section className="space-y-4">
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Verification &amp; Safety</h1>
-        <p className="text-sm text-slate-600">Safety Verification is required for everyone (phone + selfie).</p>
+        <p className="text-sm text-slate-600">
+          Phone verification is required. Photo review or a live selfie check can be required before some trust
+          features unlock.
+        </p>
       </header>
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
@@ -438,7 +441,9 @@ export function DashboardVerificationPage() {
                 {faceCheckStatus === "passed" ? "Run safety re-check" : "Start live selfie check"}
               </button>
               <p className="text-xs text-slate-500">
-                {faceCheckRequired ? "Required for access." : "Optional trust upgrade."}
+                {faceCheckRequired
+                  ? "Required before some matching or messaging features unlock."
+                  : "Optional trust upgrade."}
               </p>
             </div>
           ) : (

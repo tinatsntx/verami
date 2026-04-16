@@ -52,6 +52,18 @@ describe("collectRuntimeSafetyIssues", () => {
       ALLOWED_ORIGINS: "https://app.example.com",
       PAYMENTS_PROVIDER: "paypal",
       PAYPAL_WEBHOOK_ID: "WH-12345",
+      PHONE_VERIFICATION_PROVIDER: "twilio",
+      TWILIO_ACCOUNT_SID: "AC12345",
+      TWILIO_AUTH_TOKEN: "twilio-auth-token",
+      TWILIO_VERIFY_SERVICE_SID: "VA12345",
+      TRUST_MODE_PHONE_VERIFICATION: "vendor_backed",
+      TRUST_MODE_SELFIE_REVIEW: "manual_review_only",
+      TRUST_MODE_SELFIE_AGE_GATE: "disabled",
+      TRUST_MODE_ID_AGE_CHECK: "disabled",
+      TRUST_MODE_FACE_CHECK: "disabled",
+      TRUST_MODE_CHEMISTRY: "disabled",
+      TRUST_MODE_CREDENTIAL_CLAIMS: "manual_review_only",
+      TRUST_MODE_LAUNCH_GATE: "internal_eval_only",
     });
 
     expect(issues).toEqual([]);

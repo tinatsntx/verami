@@ -1,7 +1,8 @@
 import { getRegionLaunchConfig } from "../services/launchConfig";
 import { maybeAutoPromoteRegion, refreshPilotKpis } from "../services/pilotKpi";
 import { evaluatePendingReferrals } from "../services/referralProgram";
-import { processDueAccountDeletionRequests } from "../services/accountDeletionService";
+import { purgeDueSensitiveArtifacts } from "../services/retentionOps";
+import { runAccountDeletionProcessingJob } from "../services/accountDeletionService";
 import {
   refreshRecentMatchSystemKpis,
   refreshRecentUserMatchMetricProjections,
@@ -11,7 +12,8 @@ type CronTaskName =
   | "pilot_kpi_refresh"
   | "referral_evaluation"
   | "match_metrics_refresh"
-  | "account_deletion_processing";
+  | "account_deletion_processing"
+  | "sensitive_artifact_purge";
 
 type CronTaskDefinition = {
   name: CronTaskName;
@@ -29,6 +31,7 @@ const DEFAULT_INTERVALS: Record<CronTaskName, number> = {
   referral_evaluation: 6 * 60 * 60 * 1000,
   match_metrics_refresh: 60 * 60 * 1000,
   account_deletion_processing: 60 * 60 * 1000,
+  sensitive_artifact_purge: 60 * 60 * 1000,
 };
 
 function parseInterval(name: string, fallback: number): number {
@@ -78,7 +81,15 @@ function buildCronTasks(): CronTaskDefinition[] {
       intervalMs: parseInterval("ACCOUNT_DELETION_CRON_MS", DEFAULT_INTERVALS.account_deletion_processing),
       disabled: process.env.NODE_ENV === "test" || process.env.DISABLE_ACCOUNT_DELETION_CRON === "1",
       run: async () => {
-        await processDueAccountDeletionRequests();
+        await runAccountDeletionProcessingJob();
+      },
+    },
+    {
+      name: "sensitive_artifact_purge",
+      intervalMs: parseInterval("SENSITIVE_ARTIFACT_PURGE_MS", DEFAULT_INTERVALS.sensitive_artifact_purge),
+      disabled: process.env.NODE_ENV === "test" || process.env.DISABLE_SENSITIVE_ARTIFACT_PURGE_CRON === "1",
+      run: async () => {
+        await purgeDueSensitiveArtifacts();
       },
     },
   ];

@@ -211,7 +211,7 @@ export function MembershipPage() {
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Membership</p>
         <h1 className="text-3xl font-bold text-slate-900">Duet Concierge plan</h1>
         <p className="mt-2 text-base text-slate-600">
-          Safety Verification is required for everyone (phone + selfie).
+          Phone verification is required, and photo review can be required before some trust features unlock.
         </p>
         <p className="mt-2 text-base text-slate-600">
           Free Core is active by default. Upgrade to Founding ($7 seat-capped) or Member ($19 with trial).

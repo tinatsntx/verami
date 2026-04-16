@@ -156,7 +156,7 @@ export function DashboardPrivacyPage() {
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = href;
-      anchor.download = "verami-data-export.zip";
+      anchor.download = "verami-account-export.json";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -256,10 +256,10 @@ export function DashboardPrivacyPage() {
 
       {apiUnavailable ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-          <h2 className="text-lg font-semibold text-slate-900">Privacy workflows are being finalized</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Privacy request API is unavailable in this environment</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Data export and deletion endpoints are not active in this environment yet. Use the actions below and our team
-            will process requests manually.
+            Data export and deletion requests can still be handled manually. Use the actions below and our team will
+            process the request outside the product flow.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a
@@ -281,7 +281,7 @@ export function DashboardPrivacyPage() {
           <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-slate-900">Data export</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Generate a downloadable export of your account data. You may be asked for password or 2FA.
+              Generate a downloadable JSON export of your account data. You may be asked for password or 2FA.
             </p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-sm text-slate-600">
@@ -321,7 +321,7 @@ export function DashboardPrivacyPage() {
                   disabled={downloadBusy}
                   className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
                 >
-                  {downloadBusy ? "Preparing download..." : "Download export"}
+                  {downloadBusy ? "Preparing download..." : "Download JSON export"}
                 </button>
               ) : null}
               <span className="text-xs text-slate-500">

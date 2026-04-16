@@ -337,6 +337,10 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
         threadId: thread.id,
         role: "user",
         text,
+        metadata: {
+          mode,
+          selectedActionKey: payload.selectedActionKey ?? null,
+        } as Prisma.InputJsonValue,
       },
     });
 
@@ -383,6 +387,13 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
         threadId: thread.id,
         role: "assistant",
         text: assistant.assistantText,
+        metadata: {
+          mode,
+          source: assistant.source,
+          fallbackReason: assistant.fallbackReason ?? null,
+          latencyMs: assistant.latencyMs,
+          selectedActionKey: payload.selectedActionKey ?? null,
+        } as Prisma.InputJsonValue,
       },
       select: {
         id: true,
@@ -396,6 +407,8 @@ router.post("/message", conciergeMessageLimiter, validate(conciergeThreadMessage
       ok: true,
       assistantText: assistant.assistantText,
       suggestions: assistant.suggestions ?? [],
+      source: assistant.source,
+      fallbackReason: assistant.fallbackReason ?? null,
       threadMessage: {
         id: threadMessage.id,
         role: threadMessage.role,
