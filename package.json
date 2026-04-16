@@ -11,7 +11,7 @@
     "packages/*"
   ],
   "scripts": {
-    "bootstrap": "npm install && npm run prisma:generate --workspaces --if-present",
+    "bootstrap": "npm ci && npm run prisma:generate --workspaces --if-present",
     "dev": "npm run dev:backend",
     "dev:backend": "npm run dev --workspace apps/backend",
     "dev:backend:worker": "npm run dev:worker --workspace apps/backend",

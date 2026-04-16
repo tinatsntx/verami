@@ -113,10 +113,10 @@ jobs:
           fi
           echo "RELEASE_SIGNOFF_REQUESTED_SHA=${target_sha}" >> "$GITHUB_ENV"
 
-      - name: Setup Node 20.19.0
+      - name: Setup Node 20.19.4
         uses: actions/setup-node@v4
         with:
-          node-version: 20.19.0
+          node-version: 20.19.4
           cache: npm
 
       - name: Show toolchain
@@ -264,3 +264,4 @@ jobs:
           path: |
             .release-artifacts
             .release-inputs
+          include-hidden-files: true
