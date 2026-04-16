@@ -102,16 +102,16 @@ jobs:
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=${{ inputs.attestation_json_path }}" >> "$GITHUB_ENV"
           elif [[ -n "${{ inputs.attestation_json }}" ]]; then
             cat > .release-inputs/attestation.json <<'JSON'
-${{ inputs.attestation_json }}
-JSON
+          ${{ inputs.attestation_json }}
+          JSON
             echo "RELEASE_SIGNOFF_ATTESTATION_FILE=.release-inputs/attestation.json" >> "$GITHUB_ENV"
           fi
           if [[ -n "${{ inputs.drills_json_path }}" ]]; then
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=${{ inputs.drills_json_path }}" >> "$GITHUB_ENV"
           elif [[ -n "${{ inputs.drills_json }}" ]]; then
             cat > .release-inputs/drills.json <<'JSON'
-${{ inputs.drills_json }}
-JSON
+          ${{ inputs.drills_json }}
+          JSON
             echo "RELEASE_SIGNOFF_DRILL_EVIDENCE_FILE=.release-inputs/drills.json" >> "$GITHUB_ENV"
           fi
 
