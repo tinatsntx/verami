@@ -30,8 +30,7 @@ export default defineConfig({
         ...process.env,
         HOST: '127.0.0.1',
         PORT: String(API_PORT),
-        DATABASE_URL:
-          process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:5432/duet',
+        ...(process.env.DATABASE_URL ? { DATABASE_URL: process.env.DATABASE_URL } : {}),
         JWT_SECRET: process.env.JWT_SECRET ?? 'live-e2e-jwt-secret-1234567890',
         JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET ?? 'live-e2e-jwt-access-secret-1234567890',
         EMAIL_JWT_SECRET: process.env.EMAIL_JWT_SECRET ?? 'live-e2e-email-secret-1234567890',

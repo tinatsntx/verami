@@ -3,7 +3,7 @@ import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
 import { mockAuthenticatedUser } from "./helpers/auth";
 
 test.describe("Pilot intake smoke", () => {
-  test("launch gate to concierge", async ({ page }) => {
+  test("launch gate to chemistry", async ({ page }) => {
     const now = new Date().toISOString();
     const userId = "user-pilot-1";
     let phoneVerified = false;
@@ -12,7 +12,7 @@ test.describe("Pilot intake smoke", () => {
       userId,
       email: "pilot@example.com",
       backendToken: "backend-token-123",
-      seedLaunchGate: false,
+      seedLaunchGate: true,
     });
     const context = page.context();
 
@@ -67,6 +67,19 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
+    await context.route(apiPath("/v1/intake/status(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          progressPercent: intakeSubmitted ? 100 : 10,
+          nextStepPath: intakeSubmitted ? "/dashboard" : "/intake/account",
+          isComplete: intakeSubmitted,
+        }),
+      });
+    });
+
     await context.route(apiPath("/v1/intake/save-draft(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
@@ -76,19 +89,14 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await context.route(apiPath("/onboarding/intake(?:\\?.*)?"), (route) => {
-      if (fulfillPreflight(route)) return;
-      route.fulfill({ status: 204, headers: CORS_HEADERS, body: "" });
-    });
-
-    await context.route(apiPath("/onboarding/submit(?:\\?.*)?"), (route) => {
+    await context.route(apiPath("/v1/intake/submit(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
       intakeSubmitted = true;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
-          intake: { id: "intake-1", status: "SUBMITTED" },
+          intake: { id: "intake-1", status: "SUBMITTED", updatedAt: now },
           user: {
             id: userId,
             email: "pilot@example.com",
@@ -151,27 +159,6 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await context.route(apiPath("/v1/concierge/turn(?:\\?.*)?"), (route) => {
-      if (fulfillPreflight(route)) return;
-      route.fulfill({
-        status: 200,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({
-          stateToken: null,
-          confidence: { overall: 0.62 },
-          missingSignals: [],
-          followUps: [],
-          turn: {
-            type: "done",
-            snapshot: { valuesMap: {} },
-            slate: [],
-            explanations: ["Stop reason: confidence_target_met"],
-          },
-          requestId: "req-concierge",
-        }),
-      });
-    });
-
     await context.route(apiPath("/v1/rcfa/start(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
@@ -193,62 +180,55 @@ test.describe("Pilot intake smoke", () => {
       });
     });
 
-    await context.route(apiPath("/v1/rcfa/skip(?:\\?.*)?"), (route) => {
-      if (fulfillPreflight(route)) return;
-      route.fulfill({
-        status: 200,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({ ok: true }),
-      });
-    });
-
-    await context.route(apiPath("/v1/verification/phone/start(?:\\?.*)?"), (route) => {
-      if (fulfillPreflight(route)) return;
-      route.fulfill({
-        status: 200,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({ ok: true, result: { status: "pending" } }),
-      });
-    });
-
-    await context.route(apiPath("/v1/verification/phone/check(?:\\?.*)?"), (route) => {
-      if (fulfillPreflight(route)) return;
-      phoneVerified = true;
-      route.fulfill({
-        status: 200,
-        headers: CORS_HEADERS,
-        body: JSON.stringify({ ok: true, result: { status: "approved" } }),
-      });
-    });
-
-    await context.route(apiPath("/v1/verification/phone/status(?:\\?.*)?"), (route) => {
+    await context.route(apiPath("/v1/me/chemistry(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
           ok: true,
-          status: phoneVerified
-            ? {
-                status: "approved",
-                phone: "+12125551010",
-                verifiedAt: now,
-              }
-            : null,
+          chemistry: {
+            enabled: false,
+            v2Enabled: false,
+            status: "off",
+            updatedAt: null,
+            photoCount: 0,
+            maxPhotos: 0,
+            consentAt: null,
+            hasInsights: false,
+            consentVersion: null,
+            modules: {
+              visualAttraction: true,
+              styleTrendFit: true,
+              premiumPolishCues: true,
+              bodyPresentation: false,
+            },
+            selectedPhotoIds: [],
+            bodyConsentAt: null,
+            availablePhotos: [],
+            insightsVersion: null,
+            scan: {
+              status: "off",
+              createdAt: null,
+              expiresAt: null,
+              uploadedCount: 0,
+              mobileDeepLink: null,
+              mobileWebLink: null,
+              sessionTtlMinutes: 15,
+            },
+          },
         }),
       });
     });
 
     await page.goto("/launch-gate");
     await page.waitForResponse("**/api/auth/session");
+    await expect(page.getByRole("heading", { name: "You’re in the Dallas–Fort Worth beta." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+    await page.goto("/intake/account");
+    await expect(page.getByRole("heading", { name: "Verify your contact info" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Use ZIP instead" }).click();
-    await page.getByPlaceholder("ZIP code").fill("75201");
-    await page.getByRole("button", { name: "Check ZIP" }).click();
-
-    await page.waitForURL("**/intake/account");
-
-    await page.getByRole("textbox", { name: /Phone number \+1/i }).fill("2125551010");
+    await page.getByRole("textbox", { name: /Phone number/i }).fill("2125551010");
     await page.getByLabel("I consent to Duet sending one-time passcodes to verify this phone number.").check();
     await page.getByRole("button", { name: "Send code" }).click();
 
@@ -261,13 +241,15 @@ test.describe("Pilot intake smoke", () => {
     await continueBasics.click();
 
     await page.getByLabel("What should we call you?").fill("Jamie");
+    await page.getByLabel("Date of birth").fill("02 / 14 / 1989");
     await page.getByRole("button", { name: "Woman", exact: true }).click();
     await page.getByRole("button", { name: "Straight", exact: true }).click();
     await page.getByRole("button", { name: "Monogamous", exact: true }).click();
     await page.getByRole("radio", { name: "Long-term partnership" }).check();
-    await page.getByRole("button", { name: "Continue to Location" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
 
     await page.getByLabel("City or neighborhood").fill("Dallas");
+    await page.getByLabel("Postal or ZIP code").fill("75201");
     await page.getByLabel("Preferred timezone").selectOption("America/Chicago");
     await page.getByRole("button", { name: "Continue to Preferences" }).click();
 
@@ -289,8 +271,8 @@ test.describe("Pilot intake smoke", () => {
     await expect(page.getByText("Intake submitted.")).toBeVisible();
     await page.getByRole("link", { name: "Start RCFA Quick check-in" }).click();
     await expect(page.getByRole("heading", { name: "Thanks - you're done." })).toBeVisible();
-    await page.getByRole("button", { name: "Continue to concierge" }).click();
+    await page.getByRole("button", { name: "Continue to Chemistry" }).click();
 
-    await expect(page.getByRole("heading", { name: "AI Matchmaker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Chemistry" })).toBeVisible();
   });
 });

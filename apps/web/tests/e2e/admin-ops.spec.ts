@@ -107,6 +107,11 @@ test.describe("Admin ops health", () => {
         body: JSON.stringify({
           item: {
             generatedAt: new Date().toISOString(),
+            readiness: {
+              status: "yellow",
+              recommendation: "pilot_go_with_restrictions",
+              reasons: ["Launch is running invite-only while trust-sensitive operations stay within SLA."],
+            },
             region: {
               regionKey: "dfw",
               name: "Dallas-Fort Worth",
@@ -117,16 +122,87 @@ test.describe("Admin ops health", () => {
               newMemberDailyCap: 25,
               activeMemberCap: 150,
               fallbackMessage: null,
+              effectiveMode: "invite_only_small_cohort",
+              effectiveLabel: "Invite only · small cohort",
             },
-            waitlist: { total: 11, last7d: 5 },
-            invites: { created: 8, redeemed: 3, active: 5 },
-            members: { usersInScope: 14, active: 9, newToday: 2 },
+            launch: {
+              effectiveMode: "invite_only_small_cohort",
+              effectiveLabel: "Invite only · small cohort",
+              admissionsOpen: true,
+              invitesOpen: true,
+              reasons: ["Admissions are capped while operator staffing ramps."],
+              recentChanges: [
+                {
+                  id: "launch-change-1",
+                  actor: "admin@example.com",
+                  action: "pilot_controls_updated",
+                  createdAt: new Date().toISOString(),
+                  rawMode: "INVITE_ONLY",
+                  effectiveMode: "invite_only_small_cohort",
+                  effectiveLabel: "Invite only · small cohort",
+                  notes: "Holding cohort size during launch week.",
+                },
+              ],
+              suggestedPresets: [
+                {
+                  effectiveMode: "invite_only_small_cohort",
+                  mode: "INVITE_ONLY",
+                  regionEnabled: true,
+                  admitsPaused: false,
+                  invitesPaused: false,
+                  newMemberDailyCap: 25,
+                  activeMemberCap: 150,
+                  fallbackMessage: null,
+                },
+              ],
+            },
+            kpis: {
+              last24h: {
+                invitesSent: 4,
+                invitesRedeemed: 2,
+                waitlistEntries: 3,
+                onboardingStarts: 5,
+                onboardingCompleted: 4,
+                onboardingCompletionRate: 80,
+                verificationStarts: 4,
+                verificationCompleted: 3,
+                verificationStartRate: 100,
+                verificationCompletionRate: 75,
+                reportsCreated: 1,
+                reportsEscalated: 1,
+                privacyExportRequests: 1,
+                deletionRequests: 0,
+              },
+              last7d: {
+                invitesSent: 20,
+                invitesRedeemed: 10,
+                waitlistEntries: 11,
+                onboardingStarts: 13,
+                onboardingCompleted: 10,
+                onboardingCompletionRate: 76.92,
+                verificationStarts: 11,
+                verificationCompleted: 8,
+                verificationStartRate: 84.62,
+                verificationCompletionRate: 72.73,
+                reportsCreated: 3,
+                reportsEscalated: 2,
+                privacyExportRequests: 2,
+                deletionRequests: 1,
+              },
+            },
+            waitlist: { total: 11, last24h: 3, last7d: 5 },
+            invites: { created: 8, redeemed: 3, active: 5, last24h: 4, last7d: 8, redeemedLast24h: 2, redeemedLast7d: 3 },
+            members: { usersInScope: 14, active: 9, newToday: 2, onboardingStarts24h: 5, onboardingStarts7d: 13 },
             verificationFunnel: {
               intakeComplete: 12,
               phoneVerified: 10,
               selfieApproved: 8,
               rcfaCompleted: 7,
               matchable: 9,
+              verificationStarts24h: 4,
+              verificationStarts7d: 11,
+              verificationCompleted24h: 3,
+              verificationCompleted7d: 8,
             },
             trust: [
               {
@@ -138,6 +214,7 @@ test.describe("Admin ops health", () => {
                 health: "healthy",
                 memberClaim: "Phone is confirmed with a one-time verification code.",
                 disabledReason: null,
+                lastHealthCheckAt: new Date().toISOString(),
               },
             ],
             moderation: {
@@ -145,6 +222,10 @@ test.describe("Admin ops health", () => {
               urgentCases: 1,
               casesLast7d: 3,
               reportsLast7d: 3,
+              reportsEscalated24h: 1,
+              reportsEscalated7d: 2,
+              medianOpenCaseAgeHours: 6,
+              slaBreaches: 0,
               severityMix: { low: 1, medium: 1, high: 1, critical: 0 },
             },
             concierge: {
@@ -155,6 +236,11 @@ test.describe("Admin ops health", () => {
               fallbackResponses24h: 2,
               modelResponses24h: 11,
               averageLatencyMs24h: 840,
+            },
+            trustSummary: {
+              manualReviewOnly: 1,
+              degraded: 0,
+              disabled: 0,
             },
             matchFlow: {
               latest: null,
@@ -191,6 +277,62 @@ test.describe("Admin ops health", () => {
                 accountDeletion: { status: "completed", completedAt: new Date().toISOString() },
               },
             },
+            operations: {
+              worker: {
+                enabled: true,
+                status: "healthy",
+                summary: "Background worker is publishing evidence and privacy jobs on time.",
+                reasons: [],
+                unpublishedCount: 0,
+                failedCount: 0,
+                oldestUnpublishedAgeMinutes: null,
+                latestPublishedAt: new Date().toISOString(),
+                latestAttemptAt: new Date().toISOString(),
+              },
+              cron: {
+                status: "healthy",
+                summary: "Cron tasks are current.",
+                reasons: [],
+                tasks: [
+                  {
+                    key: "privacy-retention",
+                    label: "Privacy retention",
+                    status: "healthy",
+                    lastSuccessAt: new Date().toISOString(),
+                    lastAttemptAt: new Date().toISOString(),
+                    backlogCount: 0,
+                    errorCount: 0,
+                    staleMinutes: 5,
+                    summary: "Last run completed successfully.",
+                  },
+                ],
+              },
+              smoke: {
+                status: "yellow",
+                latest: {
+                  reviewer: "codex",
+                  environmentLabel: "staging",
+                  commitSha: "abc1234",
+                  apiUrl: "https://api.verami.app",
+                  webUrl: "https://verami.app",
+                  migrationVersion: "20260416_phase_2_5",
+                  workerHealth: { status: "green", notes: null },
+                  cronHealth: { status: "green", notes: null },
+                  commands: [{ name: "npm run lint", status: "passed", output: "ok" }],
+                  manualChecks: {
+                    reportToModeration: "passed",
+                    moderationVisible: "passed",
+                    privacyExport: "passed",
+                    deletionPath: "passed",
+                    launchModeChange: "passed",
+                    trustModeTruthfulness: "passed",
+                  },
+                  recommendation: "pilot_go_with_restrictions",
+                  summary: "All automated checks passed; cohort remains invite only.",
+                  recordedAt: new Date().toISOString(),
+                },
+              },
+            },
             alerts: [
               {
                 key: "concierge_backlog",
@@ -209,9 +351,12 @@ test.describe("Admin ops health", () => {
     await page.goto("/admin/ops");
 
     await expect(page.getByRole("heading", { name: "Pilot support dashboard" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Pilot health snapshot" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Launch readiness" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Release signoff and background jobs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Pilot KPIs" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Trust registry" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Verification, moderation, and concierge" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Launch control audit" })).toBeVisible();
     await expect(page.getByText("Dallas-Fort Worth")).toBeVisible();
     await expect(page.getByText("Phone verification")).toBeVisible();
     await expect(page.getByText("Concierge load")).toBeVisible();

@@ -136,6 +136,11 @@ describe("OpsPage", () => {
               JSON.stringify({
                 item: {
                   generatedAt: "2026-03-16T12:00:00.000Z",
+                  readiness: {
+                    status: "yellow",
+                    recommendation: "pilot_go_with_restrictions",
+                    reasons: ["Latest signoff requires rollout restrictions."],
+                  },
                   region: {
                     regionKey: "dfw",
                     name: "Dallas-Fort Worth",
@@ -146,20 +151,83 @@ describe("OpsPage", () => {
                     newMemberDailyCap: 25,
                     activeMemberCap: 250,
                     fallbackMessage: "Pilot access is limited while we pace admissions.",
+                    effectiveMode: "invite_only_small_cohort",
+                    effectiveLabel: "Invite only · small cohort",
+                  },
+                  launch: {
+                    effectiveMode: "invite_only_small_cohort",
+                    effectiveLabel: "Invite only · small cohort",
+                    admissionsOpen: true,
+                    invitesOpen: true,
+                    reasons: ["Invite issuance is controlled through a cohort cap."],
+                    recentChanges: [
+                      {
+                        id: "audit-1",
+                        actor: "ops-admin",
+                        action: "launch.controls.update",
+                        createdAt: "2026-03-16T11:30:00.000Z",
+                        rawMode: "INVITE_ONLY",
+                        effectiveMode: "invite_only_small_cohort",
+                        effectiveLabel: "Invite only · small cohort",
+                        notes: "preset=invite_only_small_cohort",
+                      },
+                    ],
+                    suggestedPresets: [],
+                  },
+                  kpis: {
+                    last24h: {
+                      invitesSent: 6,
+                      invitesRedeemed: 3,
+                      waitlistEntries: 5,
+                      onboardingStarts: 4,
+                      onboardingCompleted: 3,
+                      onboardingCompletionRate: 75,
+                      verificationStarts: 3,
+                      verificationCompleted: 2,
+                      verificationStartRate: 75,
+                      verificationCompletionRate: 66.67,
+                      reportsCreated: 2,
+                      reportsEscalated: 1,
+                      privacyExportRequests: 1,
+                      deletionRequests: 0,
+                    },
+                    last7d: {
+                      invitesSent: 18,
+                      invitesRedeemed: 9,
+                      waitlistEntries: 24,
+                      onboardingStarts: 12,
+                      onboardingCompleted: 8,
+                      onboardingCompletionRate: 66.67,
+                      verificationStarts: 10,
+                      verificationCompleted: 7,
+                      verificationStartRate: 83.33,
+                      verificationCompletionRate: 70,
+                      reportsCreated: 9,
+                      reportsEscalated: 4,
+                      privacyExportRequests: 3,
+                      deletionRequests: 2,
+                    },
                   },
                   waitlist: {
                     total: 120,
+                    last24h: 5,
                     last7d: 24,
                   },
                   invites: {
                     created: 80,
                     redeemed: 36,
                     active: 18,
+                    last24h: 6,
+                    last7d: 18,
+                    redeemedLast24h: 3,
+                    redeemedLast7d: 9,
                   },
                   members: {
                     usersInScope: 58,
                     active: 34,
                     newToday: 4,
+                    onboardingStarts24h: 4,
+                    onboardingStarts7d: 12,
                   },
                   verificationFunnel: {
                     intakeComplete: 52,
@@ -167,6 +235,10 @@ describe("OpsPage", () => {
                     selfieApproved: 36,
                     rcfaCompleted: 28,
                     matchable: 34,
+                    verificationStarts24h: 3,
+                    verificationStarts7d: 10,
+                    verificationCompleted24h: 2,
+                    verificationCompleted7d: 7,
                   },
                   trust: [
                     {
@@ -178,6 +250,7 @@ describe("OpsPage", () => {
                       memberClaim: "Phone is confirmed with a one-time verification code.",
                       health: "healthy",
                       disabledReason: null,
+                      lastHealthCheckAt: "2026-03-16T11:55:00.000Z",
                     },
                     {
                       key: "chemistry",
@@ -188,13 +261,23 @@ describe("OpsPage", () => {
                       memberClaim: "Chemistry cues are experimental profile signals and not a verification result.",
                       health: "healthy",
                       disabledReason: null,
+                      lastHealthCheckAt: "2026-03-16T11:55:00.000Z",
                     },
                   ],
+                  trustSummary: {
+                    manualReviewOnly: 1,
+                    degraded: 0,
+                    disabled: 0,
+                  },
                   moderation: {
                     openCases: 7,
                     urgentCases: 2,
                     casesLast7d: 11,
                     reportsLast7d: 9,
+                    reportsEscalated24h: 1,
+                    reportsEscalated7d: 4,
+                    medianOpenCaseAgeHours: 6,
+                    slaBreaches: 0,
                     severityMix: {
                       low: 3,
                       medium: 2,
@@ -235,6 +318,77 @@ describe("OpsPage", () => {
                       accountDeletion: { status: "SUCCEEDED", completedAt: "2026-03-16T11:40:00.000Z" },
                     },
                   },
+                  operations: {
+                    worker: {
+                      enabled: true,
+                      status: "healthy",
+                      summary: "Worker health is inside the healthy band.",
+                      reasons: [],
+                      unpublishedCount: 0,
+                      failedCount: 0,
+                      oldestUnpublishedAgeMinutes: null,
+                      latestPublishedAt: "2026-03-16T11:59:00.000Z",
+                      latestAttemptAt: "2026-03-16T11:59:00.000Z",
+                    },
+                    cron: {
+                      status: "watch",
+                      summary: "Cron health needs attention.",
+                      reasons: ["Sensitive artifact purge is aging or building backlog."],
+                      tasks: [
+                        {
+                          key: "pilot_kpi_refresh",
+                          label: "Pilot KPI refresh",
+                          status: "healthy",
+                          lastSuccessAt: "2026-03-16T10:00:00.000Z",
+                          lastAttemptAt: "2026-03-16T10:00:00.000Z",
+                          backlogCount: 0,
+                          errorCount: 0,
+                          staleMinutes: 120,
+                          summary: "Pilot KPI refresh is fresh.",
+                        },
+                        {
+                          key: "sensitive_artifact_purge",
+                          label: "Sensitive artifact purge",
+                          status: "watch",
+                          lastSuccessAt: "2026-03-16T09:00:00.000Z",
+                          lastAttemptAt: "2026-03-16T11:45:00.000Z",
+                          backlogCount: 6,
+                          errorCount: 0,
+                          staleMinutes: 180,
+                          summary: "Sensitive artifact purge is aging or building backlog.",
+                        },
+                      ],
+                    },
+                    smoke: {
+                      status: "yellow",
+                      latest: {
+                        reviewer: "codex",
+                        environmentLabel: "staging",
+                        commitSha: "4191981",
+                        apiUrl: "https://api.verami.app",
+                        webUrl: "https://intake.verami.app",
+                        migrationVersion: "202604151200_phase2",
+                        workerHealth: { status: "green", notes: null },
+                        cronHealth: { status: "yellow", notes: "purge backlog clearing" },
+                        commands: [
+                          { name: "npm run test:e2e:live", status: "passed", output: "pass" },
+                          { name: "npm run release:smoke:live", status: "passed", output: "pass" },
+                          { name: "npm run release:smoke:live-ui", status: "passed", output: "pass" },
+                        ],
+                        manualChecks: {
+                          reportToModeration: "passed",
+                          moderationVisible: "passed",
+                          privacyExport: "passed",
+                          deletionPath: "pending",
+                          launchModeChange: "passed",
+                          trustModeTruthfulness: "passed",
+                        },
+                        recommendation: "pilot_go_with_restrictions",
+                        summary: "Maintain invite-only cohort while purge backlog clears.",
+                        recordedAt: "2026-03-16T12:00:00.000Z",
+                      },
+                    },
+                  },
                   alerts: [
                     {
                       key: "report_spike",
@@ -270,18 +424,24 @@ describe("OpsPage", () => {
     render(<OpsPage />);
 
     expect(await screen.findByText("Match operating system")).toBeInTheDocument();
-    expect(screen.getByText("Pilot health snapshot")).toBeInTheDocument();
+    expect(screen.getByText("Launch readiness")).toBeInTheDocument();
+    expect(screen.getByText("Release signoff and background jobs")).toBeInTheDocument();
+    expect(screen.getByText("Launch control audit")).toBeInTheDocument();
+    expect(screen.getByText("Pilot KPIs")).toBeInTheDocument();
     expect(screen.getByText("Trust registry")).toBeInTheDocument();
     expect(screen.getByText("Verification, moderation, and concierge")).toBeInTheDocument();
     expect(screen.getByText("Dallas-Fort Worth")).toBeInTheDocument();
+    expect(screen.getByText("pilot go with restrictions · Invite only · small cohort")).toBeInTheDocument();
     expect(screen.getByText("Phone verification")).toBeInTheDocument();
-    expect(screen.getByText("Concierge load")).toBeInTheDocument();
+    expect(screen.getByText("Worker backlog")).toBeInTheDocument();
     expect(screen.getByText("Ranking rollout")).toBeInTheDocument();
     expect(screen.getByText("Canonical backend")).toBeInTheDocument();
     expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
     expect(screen.getByText("Successful dates / 100 verified actives")).toBeInTheDocument();
     expect(screen.getByText("Date stake authorizations")).toBeInTheDocument();
     expect(screen.getByText("No-show rate")).toBeInTheDocument();
+    expect(screen.getByText("Invites sent")).toBeInTheDocument();
+    expect(screen.getByText("ops-admin")).toBeInTheDocument();
     expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();

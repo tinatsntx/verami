@@ -15,6 +15,41 @@ test.describe("dashboard messages UI", () => {
       seedLaunchGate: true,
     });
 
+    await context.route(apiPath("/me(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          user: {
+            id: "dashboard-user-1",
+            email: "dashboard-user@example.com",
+            emailVerifiedAt: now,
+            intakeComplete: true,
+            phone: "+12125550101",
+            phoneVerifiedAt: now,
+            state: "ACTIVE",
+            role: "USER",
+            createdAt: now,
+            updatedAt: now,
+          },
+          profile: null,
+          intake: {
+            id: "intake-1",
+            status: "SUBMITTED",
+            updatedAt: now,
+          },
+          features: {
+            canAccessIntake: true,
+            canUseMessaging: true,
+            canSeeDiscovery: true,
+            profileStatus: "ACTIVE",
+          },
+          nextStep: "READY_TO_USE",
+        }),
+      });
+    });
+
     await context.route(apiPath("/v1/me/dashboard(?:\\?.*)?"), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({

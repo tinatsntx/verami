@@ -19,3 +19,7 @@
 - New users are routed to waitlist instead of admission.
 - Existing admitted members continue to function normally.
 - Audit trail shows the operator and payload of the change.
+
+## Drill evidence
+
+Record the state change in [docs/production/drill-evidence.md](../production/drill-evidence.md) with the effective launch mode shown in `/admin/ops` and the audit entry from `/admin` -> `Pilot`.

@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Live waitlist smoke', () => {
   test('submits the public waitlist form against the local backend', async ({ page }) => {
+    test.skip(
+      !process.env.DATABASE_URL,
+      'Live waitlist smoke requires an explicit non-production DATABASE_URL because the form writes real rows.',
+    );
+
     await page.goto('/waitlist');
 
     await expect(page.getByRole('heading', { name: 'Join the waitlist' })).toBeVisible();

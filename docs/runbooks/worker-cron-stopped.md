@@ -22,3 +22,12 @@
 - Retention and pilot KPI jobs resume.
 - Backlog counts stop increasing.
 - `/admin/ops` shows fresh job completion timestamps.
+
+## Drill evidence
+
+Record the stopped-process drill in [docs/production/drill-evidence.md](../production/drill-evidence.md) with:
+
+- which path was stopped
+- stale task evidence from `/admin/ops`
+- restart action
+- the first healthy post-recovery timestamp

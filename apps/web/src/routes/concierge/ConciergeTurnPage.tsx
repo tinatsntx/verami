@@ -278,6 +278,18 @@ export function ConciergeTurnPage() {
     [executeTurn],
   );
 
+  const handleSkip = useCallback(
+    (question: { id: string }) => {
+      const event: ConciergeTurnEvent = {
+        type: "skip",
+        questionId: question.id,
+      };
+      lastEventRef.current = event;
+      void executeTurn(event);
+    },
+    [executeTurn],
+  );
+
   const handleRetry = useCallback(() => {
     if (busy) return;
     const event = lastEventRef.current ?? { type: "start" };
@@ -361,6 +373,7 @@ export function ConciergeTurnPage() {
               <ConciergeQuestion
                 question={currentQuestion}
                 onSubmit={handleAnswer}
+                onSkip={handleSkip}
                 busy={busy}
               />
             </>

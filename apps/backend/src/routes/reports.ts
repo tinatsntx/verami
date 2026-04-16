@@ -7,15 +7,15 @@ import { validate } from "../middleware/validate";
 import { createModerationCaseFromReport } from "../services/moderationCases";
 
 const router = Router();
+export const reportRateLimitKey = (req: { user?: { id?: string }; ip?: string | undefined }) =>
+  req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip ?? "unknown");
+
 const reportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: (req) => {
-    const request = req as { user?: { id?: string }; ip?: string | undefined };
-    return request.user?.id ? `user:${request.user.id}` : ipKeyGenerator(request.ip ?? "unknown");
-  },
+  keyGenerator: (req) => reportRateLimitKey(req as { user?: { id?: string }; ip?: string | undefined }),
 }) as unknown as RequestHandler;
 
 const reportSchema = z
@@ -31,7 +31,7 @@ function buildReportReference(reportId: string): string {
   return `RPT-${reportId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
-router.post("/", reportLimiter, authMiddleware(), validate(reportSchema), async (req, res) => {
+router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), async (req, res) => {
   const payload = req.body as z.infer<typeof reportSchema>;
   const reporterId = req.user!.id;
 

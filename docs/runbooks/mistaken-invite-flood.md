@@ -21,3 +21,7 @@
 
 - No new invites can be redeemed unintentionally.
 - A corrected campaign or region state is in place and audited.
+
+## Drill evidence
+
+Record the containment drill in [docs/production/drill-evidence.md](../production/drill-evidence.md) with invite pause evidence, the corrected cohort state, and the relevant launch audit row.

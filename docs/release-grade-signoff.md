@@ -1,91 +1,102 @@
-# Release-Grade Sign-Off Checklist
+# Release-Grade Sign-Off
 
-Use this when deciding whether the invite-only pilot can safely admit real members.
+Use this flow when deciding whether the current branch is safe to run as a small, reversible Verami pilot.
 
-## 1) One-command local gate
+## 1. Local gate
 
-Run from repo root:
+From repo root:
 
 ```bash
 npm run release:signoff
 ```
 
-That command now runs:
+That command remains the deterministic local/CI gate:
+
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test`
+- `npm run build`
+- `npm run test:e2e`
+- `npm run test:e2e:live`
+- `npm run release:smoke:live`
+- `npm run release:smoke:live-ui`
+
+Do not start a pilot signoff until this command passes on the candidate commit.
+
+## 2. Staging signoff artifact
+
+The operator-facing signoff flow is:
 
 ```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-npm run test:e2e
-npm run test:e2e:live
-npm run release:smoke:live
-npm run release:smoke:live-ui
+$env:VERAMI_API_URL="https://api.verami.app"
+$env:VERAMI_WEB_URL="https://intake.verami.app"
+$env:RELEASE_SIGNOFF_ADMIN_TOKEN="<admin bearer token>"
+$env:RELEASE_SIGNOFF_REVIEWER="operator name"
+$env:RELEASE_SIGNOFF_ENV_LABEL="staging"
+$env:RELEASE_SIGNOFF_MIGRATION_VERSION="202604151200_phase2"
+npm run release:signoff:staging
 ```
 
-## 2) Trust and launch review
+That command:
 
-Before go-live, confirm these in-product surfaces are green:
+1. Runs the release gate commands individually.
+2. Pulls `/api/admin/pilot/health` to capture launch readiness, worker health, and cron health.
+3. Writes a human-readable Markdown signoff record to `artifacts/release-signoff/` unless `RELEASE_SIGNOFF_OUTPUT` overrides the path.
+4. Posts the same signoff payload to `/api/admin/release/signoff` when `RELEASE_SIGNOFF_ADMIN_TOKEN` is present.
+5. Fails closed to `no_go` if required proof is missing, live commands fail, or manual checks are not marked `passed`.
 
+## 3. Manual check inputs
+
+Before running `release:signoff:staging`, set these environment variables to record the live trust/privacy checks:
+
+- `RELEASE_CHECK_REPORT_TO_MODERATION=passed|failed|skipped|not_run`
+- `RELEASE_CHECK_MODERATION_VISIBLE=passed|failed|skipped|not_run`
+- `RELEASE_CHECK_PRIVACY_EXPORT=passed|failed|skipped|not_run`
+- `RELEASE_CHECK_DELETION_PATH=passed|failed|skipped|not_run`
+- `RELEASE_CHECK_LAUNCH_MODE_CHANGE=passed|failed|skipped|not_run`
+- `RELEASE_CHECK_TRUST_MODE_TRUTHFULNESS=passed|failed|skipped|not_run`
+
+If any check is omitted, the script records `not_run` and returns `no_go`.
+
+## 4. Required admin review
+
+Confirm these surfaces before approving a pilot:
+
+- `/admin` -> `Pilot`
 - `/admin` -> `Trust`
 - `/admin` -> `Moderation`
-- `/admin` -> `Pilot`
 - `/admin/ops`
 
 Verify:
 
-- every `TRUST_MODE_*` value is explicit in production
-- no internal-only trust feature claims `vendor_backed`
-- the launch region is in the intended mode
-- admit and active-member caps are intentional
-- fallback launch message is safe and current
+- the effective launch mode is the intended pilot state
+- worker and cron status are visible and not red
+- live signoff is recorded against the candidate commit
+- trust-sensitive features show truthful modes
+- export/deletion backlog is measurable
+- report intake is converting into moderation cases
 
-## 3) Privacy and retention review
+## 5. Failure classification
 
-Confirm:
+Treat the signoff as blocked by the first failing lane:
 
-- `/admin/ops` shows current retention job status
-- purge backlog is below the warning threshold
-- export backlog is understood
-- deletion backlog is understood
-- the retention defaults match [docs/production/retention-matrix.md](docs/production/retention-matrix.md)
+- migration/config: missing or wrong migration version, startup config, or admin token
+- HTTP/live smoke: `test:e2e:live`, `release:smoke:live`, or `release:smoke:live-ui`
+- worker path: unpublished event backlog, failed events, or stale publisher health
+- cron path: stale purge/deletion/KPI refresh state
+- trust truthfulness: trust mode or member/admin copy does not match reality
+- privacy/reporting: export, deletion, or report-to-case checks not proven
 
-## 4) Moderation and support review
+## 6. Evidence to retain
 
-Confirm:
+Every release signoff should leave:
 
-- urgent moderation cases are assigned
-- open queue volume is inside staffing capacity
-- concierge backlog and fallback usage are acceptable
-- no known report spike or verification-failure spike is unresolved
-
-## 5) Smoke expectations
-
-`test:e2e` is the CI-safe browser pass. It covers local browser journeys without external-vendor dependence.
-
-`test:e2e:live`, `release:smoke:live`, and `release:smoke:live-ui` are the live checks. They must verify:
-
-- launch gate
-- waitlist
-- auth session surfaces
-- privacy request path
-- admin ops read-only health view
-
-Override live endpoints when needed:
-
-```bash
-VERAMI_API_URL=https://api.verami.app VERAMI_WEB_URL=https://intake.verami.app npm run release:smoke:live
-```
-
-## 6) Sign-off record
-
-Record for every pilot release:
-
-- commit SHA
-- deploy ids for backend, worker, cron, and web
-- output of `npm run release:signoff`
-- trust-mode review outcome
-- launch-control review outcome
-- moderation queue status
-- retention backlog status
-- explicit go / no-go decision
+- the generated Markdown artifact
+- the latest `/api/admin/release/signoff` record
+- the operator name and timestamp
+- the candidate commit SHA
+- environment URLs
+- migration version
+- live command outcomes
+- manual trust/privacy/reporting check outcomes
+- the final `pilot_go`, `pilot_go_with_restrictions`, or `no_go` decision

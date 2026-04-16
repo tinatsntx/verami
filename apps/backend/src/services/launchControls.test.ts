@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { evaluateAdmissionControls } from "./launchControls";
+import {
+  buildLaunchControlPreset,
+  evaluateAdmissionControls,
+  summarizePilotLaunchState,
+} from "./launchControls";
 import { getPilotActiveMemberCount, getPilotNewMemberCountToday } from "./pilotHealth";
 
 vi.mock("./pilotHealth", () => ({
@@ -84,5 +88,60 @@ describe("evaluateAdmissionControls", () => {
       reason: "ACTIVE_MEMBER_CAP_REACHED",
       fallbackMessage: "This pilot cohort is full right now.",
     });
+  });
+
+  it("classifies a tightly capped invite-only region as internal-only", () => {
+    const summary = summarizePilotLaunchState(
+      {
+        ...baseRegion,
+        mode: "INVITE_ONLY",
+        activeMemberCap: 8,
+      } as any,
+      {
+        activeMembers: 4,
+        newMembersToday: 1,
+      },
+    );
+
+    expect(summary.effectiveMode).toBe("internal_only");
+    expect(summary.label).toBe("Internal only");
+    expect(summary.admissionsOpen).toBe(true);
+  });
+
+  it("classifies a disabled region as pilot-paused", () => {
+    const summary = summarizePilotLaunchState(
+      {
+        ...baseRegion,
+        mode: "INVITE_ONLY",
+        regionEnabled: false,
+      } as any,
+      {
+        activeMembers: 30,
+        newMembersToday: 3,
+      },
+    );
+
+    expect(summary.effectiveMode).toBe("pilot_paused");
+    expect(summary.admissionsOpen).toBe(false);
+    expect(summary.reasons).toContain("Region is disabled, so new admissions are blocked.");
+  });
+
+  it("builds a waitlist-only preset without pausing existing support surfaces", () => {
+    const preset = buildLaunchControlPreset(
+      {
+        ...baseRegion,
+        mode: "INVITE_ONLY",
+      } as any,
+      "waitlist_only",
+    );
+
+    expect(preset).toMatchObject({
+      effectiveMode: "waitlist_only",
+      mode: "WAITLIST_ONLY",
+      regionEnabled: true,
+      admitsPaused: false,
+      invitesPaused: false,
+    });
+    expect(preset.fallbackMessage).toContain("waitlist");
   });
 });

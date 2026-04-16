@@ -132,8 +132,99 @@ type PilotHealthAlert = {
   summary: string;
 };
 
+type ReadinessStatus = "green" | "yellow" | "red";
+
+type PilotWindowKpis = {
+  invitesSent: number;
+  invitesRedeemed: number;
+  waitlistEntries: number;
+  onboardingStarts: number;
+  onboardingCompleted: number;
+  onboardingCompletionRate: number | null;
+  verificationStarts: number;
+  verificationCompleted: number;
+  verificationStartRate: number | null;
+  verificationCompletionRate: number | null;
+  reportsCreated: number;
+  reportsEscalated: number;
+  privacyExportRequests: number;
+  deletionRequests: number;
+};
+
+type LaunchChange = {
+  id: string;
+  actor: string;
+  action: string;
+  createdAt: string;
+  rawMode: string | null;
+  effectiveMode: string | null;
+  effectiveLabel: string | null;
+  notes: string | null;
+};
+
+type LaunchPreset = {
+  effectiveMode: string;
+  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  regionEnabled: boolean;
+  admitsPaused: boolean;
+  invitesPaused: boolean;
+  newMemberDailyCap: number | null;
+  activeMemberCap: number | null;
+  fallbackMessage: string | null;
+};
+
+type CronTaskHealth = {
+  key: string;
+  label: string;
+  status: "healthy" | "watch" | "alert";
+  lastSuccessAt: string | null;
+  lastAttemptAt: string | null;
+  backlogCount: number;
+  errorCount: number;
+  staleMinutes: number | null;
+  summary: string;
+};
+
+type ReleaseSignoffRecord = {
+  reviewer: string;
+  environmentLabel: string;
+  commitSha: string;
+  apiUrl: string;
+  webUrl: string;
+  migrationVersion: string;
+  workerHealth: {
+    status: ReadinessStatus;
+    notes: string | null;
+  };
+  cronHealth: {
+    status: ReadinessStatus;
+    notes: string | null;
+  };
+  commands: Array<{
+    name: string;
+    status: "passed" | "failed" | "skipped" | "not_run";
+    output: string | null;
+  }>;
+  manualChecks: {
+    reportToModeration: string;
+    moderationVisible: string;
+    privacyExport: string;
+    deletionPath: string;
+    launchModeChange: string;
+    trustModeTruthfulness: string;
+  };
+  recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+  summary: string | null;
+  recordedAt: string;
+};
+
 type PilotHealthSnapshot = {
   generatedAt: string;
+  readiness: {
+    status: ReadinessStatus;
+    recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    reasons: string[];
+  };
   region: {
     regionKey: string;
     name: string;
@@ -144,20 +235,42 @@ type PilotHealthSnapshot = {
     newMemberDailyCap: number | null;
     activeMemberCap: number | null;
     fallbackMessage: string | null;
+    effectiveMode: string;
+    effectiveLabel: string;
+  };
+  launch: {
+    effectiveMode: string;
+    effectiveLabel: string;
+    admissionsOpen: boolean;
+    invitesOpen: boolean;
+    reasons: string[];
+    recentChanges: LaunchChange[];
+    suggestedPresets: LaunchPreset[];
+  };
+  kpis: {
+    last24h: PilotWindowKpis;
+    last7d: PilotWindowKpis;
   };
   waitlist: {
     total: number;
+    last24h: number;
     last7d: number;
   };
   invites: {
     created: number;
     redeemed: number;
     active: number;
+    last24h: number;
+    last7d: number;
+    redeemedLast24h: number;
+    redeemedLast7d: number;
   };
   members: {
     usersInScope: number;
     active: number;
     newToday: number;
+    onboardingStarts24h: number;
+    onboardingStarts7d: number;
   };
   verificationFunnel: {
     intakeComplete: number;
@@ -165,13 +278,26 @@ type PilotHealthSnapshot = {
     selfieApproved: number;
     rcfaCompleted: number;
     matchable: number;
+    verificationStarts24h: number;
+    verificationStarts7d: number;
+    verificationCompleted24h: number;
+    verificationCompleted7d: number;
   };
   trust: TrustFeatureStatus[];
+  trustSummary: {
+    manualReviewOnly: number;
+    degraded: number;
+    disabled: number;
+  };
   moderation: {
     openCases: number;
     urgentCases: number;
     casesLast7d: number;
     reportsLast7d: number;
+    reportsEscalated24h: number;
+    reportsEscalated7d: number;
+    medianOpenCaseAgeHours: number | null;
+    slaBreaches: number;
     severityMix: {
       low: number;
       medium: number;
@@ -208,8 +334,31 @@ type PilotHealthSnapshot = {
       oldestReadyExportAgeHours: number;
     };
     latestJobs: {
-      purge: { status: string; completedAt: string | null } | null;
-      accountDeletion: { status: string; completedAt: string | null } | null;
+        purge: { status: string; completedAt: string | null } | null;
+        accountDeletion: { status: string; completedAt: string | null } | null;
+      };
+  };
+  operations: {
+    worker: {
+      enabled: boolean;
+      status: "healthy" | "watch" | "alert";
+      summary: string;
+      reasons: string[];
+      unpublishedCount: number;
+      failedCount: number;
+      oldestUnpublishedAgeMinutes: number | null;
+      latestPublishedAt: string | null;
+      latestAttemptAt: string | null;
+    };
+    cron: {
+      status: "healthy" | "watch" | "alert";
+      summary: string;
+      reasons: string[];
+      tasks: CronTaskHealth[];
+    };
+    smoke: {
+      status: ReadinessStatus;
+      latest: ReleaseSignoffRecord | null;
     };
   };
   alerts: PilotHealthAlert[];
@@ -224,6 +373,16 @@ async function fetchJson<T>(path: string): Promise<T> {
     throw new Error(text || `Request failed (${res.status})`);
   }
   return (await res.json()) as T;
+}
+
+function readinessTone(status: ReadinessStatus): "healthy" | "watch" | "alert" {
+  if (status === "green") return "healthy";
+  if (status === "yellow") return "watch";
+  return "alert";
+}
+
+function formatPercent(value: number | null): string {
+  return value == null ? "n/a" : `${value.toFixed(2)}%`;
 }
 
 export function OpsPage() {
@@ -379,6 +538,84 @@ export function OpsPage() {
     [pilotHealth],
   );
 
+  const launchChangeRows = useMemo(
+    () =>
+      (pilotHealth?.launch.recentChanges ?? []).map((change) => (
+        <tr key={change.id}>
+          <td>{new Date(change.createdAt).toLocaleString()}</td>
+          <td>{change.actor}</td>
+          <td>{change.effectiveLabel ?? change.effectiveMode ?? "n/a"}</td>
+          <td>{change.rawMode ?? "n/a"}</td>
+          <td>{change.notes ?? "—"}</td>
+        </tr>
+      )),
+    [pilotHealth],
+  );
+
+  const cronRows = useMemo(
+    () =>
+      (pilotHealth?.operations.cron.tasks ?? []).map((task) => (
+        <tr key={task.key}>
+          <td>{task.label}</td>
+          <td>{task.status}</td>
+          <td>{task.lastSuccessAt ? new Date(task.lastSuccessAt).toLocaleString() : "—"}</td>
+          <td>{task.backlogCount}</td>
+          <td>{task.errorCount}</td>
+          <td>{task.summary}</td>
+        </tr>
+      )),
+    [pilotHealth],
+  );
+
+  const kpiRows = useMemo(() => {
+    if (!pilotHealth) {
+      return [];
+    }
+
+    return [
+      {
+        label: "Invites sent",
+        last24h: pilotHealth.kpis.last24h.invitesSent.toString(),
+        last7d: pilotHealth.kpis.last7d.invitesSent.toString(),
+      },
+      {
+        label: "Invites redeemed",
+        last24h: pilotHealth.kpis.last24h.invitesRedeemed.toString(),
+        last7d: pilotHealth.kpis.last7d.invitesRedeemed.toString(),
+      },
+      {
+        label: "Waitlist entries",
+        last24h: pilotHealth.kpis.last24h.waitlistEntries.toString(),
+        last7d: pilotHealth.kpis.last7d.waitlistEntries.toString(),
+      },
+      {
+        label: "Onboarding completion rate",
+        last24h: formatPercent(pilotHealth.kpis.last24h.onboardingCompletionRate),
+        last7d: formatPercent(pilotHealth.kpis.last7d.onboardingCompletionRate),
+      },
+      {
+        label: "Verification start rate",
+        last24h: formatPercent(pilotHealth.kpis.last24h.verificationStartRate),
+        last7d: formatPercent(pilotHealth.kpis.last7d.verificationStartRate),
+      },
+      {
+        label: "Verification completion rate",
+        last24h: formatPercent(pilotHealth.kpis.last24h.verificationCompletionRate),
+        last7d: formatPercent(pilotHealth.kpis.last7d.verificationCompletionRate),
+      },
+      {
+        label: "Reports escalated",
+        last24h: pilotHealth.kpis.last24h.reportsEscalated.toString(),
+        last7d: pilotHealth.kpis.last7d.reportsEscalated.toString(),
+      },
+      {
+        label: "Privacy requests",
+        last24h: `${pilotHealth.kpis.last24h.privacyExportRequests} export / ${pilotHealth.kpis.last24h.deletionRequests} deletion`,
+        last7d: `${pilotHealth.kpis.last7d.privacyExportRequests} export / ${pilotHealth.kpis.last7d.deletionRequests} deletion`,
+      },
+    ];
+  }, [pilotHealth]);
+
   const trustRows = useMemo(
     () =>
       (pilotHealth?.trust ?? []).map((item) => (
@@ -423,43 +660,54 @@ export function OpsPage() {
       <section className="ops-grid">
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
-            <h2>Pilot health snapshot</h2>
-            <p className="muted">One view for launch controls, funnel health, moderation load, concierge usage, and retention.</p>
+            <h2>Launch readiness</h2>
+            <p className="muted">Go or no-go state for the active pilot, with the effective launch mode and the reasons behind it.</p>
           </div>
           {pilotHealth ? (
             <>
+              <div className={`ops-note ops-note--${readinessTone(pilotHealth.readiness.status)}`}>
+                <strong>
+                  {pilotHealth.readiness.recommendation.replaceAll("_", " ")} · {pilotHealth.launch.effectiveLabel}
+                </strong>
+                <div>{pilotHealth.readiness.reasons.join(" ") || "Pilot readiness is green."}</div>
+              </div>
               <div className="ops-kpi-grid">
                 <div className="ops-kpi">
                   <span>Region</span>
                   <strong>{pilotHealth.region.name}</strong>
-                  <small>{pilotHealth.region.regionKey.toUpperCase()} · {pilotHealth.region.mode}</small>
+                  <small>{pilotHealth.region.regionKey.toUpperCase()} · raw {pilotHealth.region.mode}</small>
                 </div>
                 <div className="ops-kpi">
-                  <span>Region enabled</span>
-                  <strong>{pilotHealth.region.regionEnabled ? "Yes" : "No"}</strong>
-                  <small>Admits {pilotHealth.region.admitsPaused ? "paused" : "open"} · Invites {pilotHealth.region.invitesPaused ? "paused" : "open"}</small>
+                  <span>Effective launch mode</span>
+                  <strong>{pilotHealth.launch.effectiveLabel}</strong>
+                  <small>Admissions {pilotHealth.launch.admissionsOpen ? "open" : "closed"} · Invites {pilotHealth.launch.invitesOpen ? "open" : "closed"}</small>
                 </div>
                 <div className="ops-kpi">
-                  <span>Waitlist</span>
-                  <strong>{pilotHealth.waitlist.total}</strong>
-                  <small>{pilotHealth.waitlist.last7d} new in last 7 days</small>
-                </div>
-                <div className="ops-kpi">
-                  <span>Invites</span>
-                  <strong>{pilotHealth.invites.redeemed}</strong>
-                  <small>{pilotHealth.invites.active} active / {pilotHealth.invites.created} created</small>
-                </div>
-                <div className="ops-kpi">
-                  <span>Active members</span>
+                  <span>Active cohort</span>
                   <strong>{pilotHealth.members.active}</strong>
-                  <small>{pilotHealth.members.newToday} new today</small>
+                  <small>{pilotHealth.members.newToday} new today · {pilotHealth.region.activeMemberCap ?? "n/a"} cap</small>
                 </div>
                 <div className="ops-kpi">
-                  <span>Matchable members</span>
-                  <strong>{pilotHealth.verificationFunnel.matchable}</strong>
-                  <small>{pilotHealth.verificationFunnel.selfieApproved} passed phone + photo review</small>
+                  <span>Launch changes</span>
+                  <strong>{pilotHealth.launch.recentChanges.length}</strong>
+                  <small>Most recent {pilotHealth.launch.recentChanges[0] ? new Date(pilotHealth.launch.recentChanges[0].createdAt).toLocaleString() : "n/a"}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Live smoke</span>
+                  <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "unrecorded"}</strong>
+                  <small>{pilotHealth.operations.smoke.latest ? `Recorded ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No signoff record yet"}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Worker / cron</span>
+                  <strong>{pilotHealth.operations.worker.status} / {pilotHealth.operations.cron.status}</strong>
+                  <small>Backlog {pilotHealth.operations.worker.unpublishedCount} · {pilotHealth.operations.cron.tasks.length} cron tasks</small>
                 </div>
               </div>
+              {pilotHealth.launch.reasons.length ? (
+                <div className="ops-note">
+                  Launch controls: {pilotHealth.launch.reasons.join(" ")}
+                </div>
+              ) : null}
               {pilotHealth.region.fallbackMessage ? (
                 <div className="ops-note">
                   Fallback message: {pilotHealth.region.fallbackMessage}
@@ -471,6 +719,90 @@ export function OpsPage() {
           ) : (
             <p className="muted">Pilot health is not available yet.</p>
           )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Release signoff and background jobs</h2>
+            <p className="muted">Last live signoff result, worker backlog, and cron freshness from the same surface.</p>
+          </div>
+          {pilotHealth ? (
+            <>
+              <div className="ops-kpi-grid">
+                <div className={`ops-kpi ops-kpi--${pilotHealth.operations.worker.status}`}>
+                  <span>Worker</span>
+                  <strong>{pilotHealth.operations.worker.status}</strong>
+                  <small>{pilotHealth.operations.worker.summary}</small>
+                </div>
+                <div className={`ops-kpi ops-kpi--${pilotHealth.operations.cron.status}`}>
+                  <span>Cron</span>
+                  <strong>{pilotHealth.operations.cron.status}</strong>
+                  <small>{pilotHealth.operations.cron.summary}</small>
+                </div>
+                <div className={`ops-kpi ops-kpi--${readinessTone(pilotHealth.operations.smoke.status)}`}>
+                  <span>Latest signoff</span>
+                  <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "missing"}</strong>
+                  <small>{pilotHealth.operations.smoke.latest?.reviewer ? `${pilotHealth.operations.smoke.latest.reviewer} · ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No live signoff on record"}</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Worker backlog</span>
+                  <strong>{pilotHealth.operations.worker.unpublishedCount}</strong>
+                  <small>{pilotHealth.operations.worker.failedCount} failed · oldest {pilotHealth.operations.worker.oldestUnpublishedAgeMinutes ?? "n/a"} min</small>
+                </div>
+              </div>
+              <div className="ops-table-wrapper">
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>Cron task</th>
+                      <th>Status</th>
+                      <th>Last success</th>
+                      <th>Backlog</th>
+                      <th>Errors</th>
+                      <th>Summary</th>
+                    </tr>
+                  </thead>
+                  <tbody>{cronRows.length ? cronRows : <tr><td colSpan={6}>No cron health yet.</td></tr>}</tbody>
+                </table>
+              </div>
+              {pilotHealth.operations.smoke.latest ? (
+                <div className="ops-note">
+                  Signoff commit {pilotHealth.operations.smoke.latest.commitSha} · migration {pilotHealth.operations.smoke.latest.migrationVersion} · {pilotHealth.operations.smoke.latest.environmentLabel}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="muted">Release signoff is not available yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Pilot KPIs</h2>
+            <p className="muted">24h and 7d rollups for admissions, verification, reporting, and privacy demand.</p>
+          </div>
+          <div className="ops-table-wrapper">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>KPI</th>
+                  <th>Last 24h</th>
+                  <th>Last 7d</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kpiRows.length
+                  ? kpiRows.map((row) => (
+                      <tr key={row.label}>
+                        <td>{row.label}</td>
+                        <td>{row.last24h}</td>
+                        <td>{row.last7d}</td>
+                      </tr>
+                    ))
+                  : <tr><td colSpan={3}>No KPI data yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div className="ops-card ops-card--wide">
@@ -488,7 +820,12 @@ export function OpsPage() {
               <div className="ops-kpi">
                 <span>Moderation queue</span>
                 <strong>{pilotHealth.moderation.openCases}</strong>
-                <small>{pilotHealth.moderation.urgentCases} urgent · {pilotHealth.moderation.reportsLast7d} reports last 7 days</small>
+                <small>{pilotHealth.moderation.urgentCases} urgent · median age {pilotHealth.moderation.medianOpenCaseAgeHours ?? "n/a"} h</small>
+              </div>
+              <div className="ops-kpi">
+                <span>Reports escalated</span>
+                <strong>{pilotHealth.moderation.reportsEscalated24h}</strong>
+                <small>{pilotHealth.moderation.reportsEscalated7d} in last 7 days · {pilotHealth.moderation.slaBreaches} SLA breaches</small>
               </div>
               <div className="ops-kpi">
                 <span>Concierge load</span>
@@ -496,14 +833,9 @@ export function OpsPage() {
                 <small>{pilotHealth.concierge.backlogThreads} backlog threads · avg {pilotHealth.concierge.averageLatencyMs24h ?? "n/a"} ms</small>
               </div>
               <div className="ops-kpi">
-                <span>Fallback responses</span>
-                <strong>{pilotHealth.concierge.fallbackResponses24h}</strong>
-                <small>{pilotHealth.concierge.modelResponses24h} model responses in last 24h</small>
-              </div>
-              <div className="ops-kpi">
-                <span>Stake outcomes</span>
-                <strong>{pilotHealth.stakes.releasedBothLast7d}</strong>
-                <small>{pilotHealth.stakes.failedLast7d} failed in last 7 days</small>
+                <span>Trust modes needing humans</span>
+                <strong>{pilotHealth.trustSummary.manualReviewOnly}</strong>
+                <small>{pilotHealth.trustSummary.degraded} degraded · {pilotHealth.trustSummary.disabled} disabled</small>
               </div>
               <div className="ops-kpi">
                 <span>Retention backlog</span>
@@ -534,6 +866,27 @@ export function OpsPage() {
                 </tr>
               </thead>
               <tbody>{trustRows.length ? trustRows : <tr><td colSpan={6}>No trust registry data yet.</td></tr>}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Launch control audit</h2>
+            <p className="muted">Recent launch-control changes with the effective state that operators actually created.</p>
+          </div>
+          <div className="ops-table-wrapper">
+            <table className="ops-table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Actor</th>
+                  <th>Effective state</th>
+                  <th>Raw mode</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>{launchChangeRows.length ? launchChangeRows : <tr><td colSpan={5}>No launch-control changes recorded yet.</td></tr>}</tbody>
             </table>
           </div>
         </div>
@@ -744,6 +1097,9 @@ const opsStyles = `
   .ops-kpi--healthy { border-color: #86efac; background: #f0fdf4; }
   .ops-kpi--insufficient_data { border-color: #cbd5e1; background: #f8fafc; }
   .ops-note { border: 1px solid #e5e7eb; background: #f8fafc; border-radius: 10px; padding: 0.75rem; color: #334155; }
+  .ops-note--alert { border-color: #fca5a5; background: #fff1f2; color: #9f1239; }
+  .ops-note--watch { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+  .ops-note--healthy { border-color: #86efac; background: #f0fdf4; color: #166534; }
   .ops-table-wrapper { overflow-x: auto; }
   .ops-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .ops-table th, .ops-table td { padding: 0.45rem 0.35rem; border-bottom: 1px solid #e5e7eb; text-align: left; }

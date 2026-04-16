@@ -35,4 +35,5 @@ Phase 2 requires every trust-sensitive feature to run in an explicit production 
 
 - Admin truth table: `/admin` -> `Trust`
 - Ops health summary: `/admin/ops`
+- Pilot launch state and launch-control audit: `/admin` -> `Pilot`
 - Backend source of truth: `apps/backend/src/services/trustRegistry.ts`

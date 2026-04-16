@@ -25,3 +25,7 @@
 
 - Backlog falls below the warning threshold.
 - Latest purge job status is `SUCCEEDED`.
+
+## Drill evidence
+
+Record the backlog drill in [docs/production/drill-evidence.md](../production/drill-evidence.md) with the backlog count before and after recovery plus the `RetentionJobRun` evidence for the successful purge.

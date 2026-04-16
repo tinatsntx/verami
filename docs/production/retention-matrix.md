@@ -19,5 +19,6 @@ Defaults come from `apps/backend/src/services/retentionOps.ts` and can be overri
 
 - Purge runs belong to the cron / worker path, never the HTTP request path.
 - The admin retention health view is available at `/api/admin/privacy/retention-health` and summarized in `/admin/ops`.
+- `/admin/ops` now also exposes worker backlog, cron freshness, and the latest release signoff recommendation so privacy backlog can be read in launch context.
 - Account deletion removes or schedules removal of sensitive artifacts before the user row is erased.
 - Raw verification and chemistry media are not part of the member export bundle.

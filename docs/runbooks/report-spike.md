@@ -23,3 +23,7 @@
 - Urgent queue is assigned.
 - New severe cases are triaged inside SLA.
 - Launch controls are intentionally left open, paused, or moved to waitlist-only.
+
+## Drill evidence
+
+Record the drill in [docs/production/drill-evidence.md](../production/drill-evidence.md) with queue screenshots, audit ids, and the specific launch-control decision taken.

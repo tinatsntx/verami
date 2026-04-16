@@ -458,6 +458,11 @@ export function ModerationQueuePanel() {
 
 type PilotHealthResponse = {
   item: {
+    readiness: {
+      status: "green" | "yellow" | "red";
+      recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+      reasons: string[];
+    };
     region: {
       regionKey: string;
       name: string;
@@ -468,6 +473,20 @@ type PilotHealthResponse = {
       newMemberDailyCap: number | null;
       activeMemberCap: number | null;
       fallbackMessage: string | null;
+      effectiveMode: string;
+      effectiveLabel: string;
+    };
+    launch: {
+      effectiveMode: string;
+      effectiveLabel: string;
+      recentChanges: Array<{
+        id: string;
+        actor: string;
+        action: string;
+        createdAt: string;
+        effectiveLabel: string | null;
+        notes: string | null;
+      }>;
     };
   };
 };
@@ -476,6 +495,12 @@ export function PilotControlsPanel() {
   const [form, setForm] = useState({
     regionKey: "",
     name: "",
+    effectiveMode: "invite_only_small_cohort" as
+      | "internal_only"
+      | "invite_only_small_cohort"
+      | "invite_only_expanded"
+      | "waitlist_only"
+      | "pilot_paused",
     mode: "INVITE_ONLY" as "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC",
     regionEnabled: true,
     admitsPaused: false,
@@ -483,6 +508,11 @@ export function PilotControlsPanel() {
     newMemberDailyCap: "",
     activeMemberCap: "",
     fallbackMessage: "",
+    readinessStatus: "red" as "green" | "yellow" | "red",
+    readinessRecommendation: "no_go" as "pilot_go" | "pilot_go_with_restrictions" | "no_go",
+    readinessReasons: [] as string[],
+    currentEffectiveLabel: "",
+    recentChanges: [] as PilotHealthResponse["item"]["launch"]["recentChanges"],
   });
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -496,6 +526,10 @@ export function PilotControlsPanel() {
       setForm({
         regionKey: response.item.region.regionKey,
         name: response.item.region.name,
+        effectiveMode:
+          response.item.launch.effectiveMode === "public_open"
+            ? "invite_only_expanded"
+            : (response.item.launch.effectiveMode as any),
         mode: response.item.region.mode,
         regionEnabled: response.item.region.regionEnabled,
         admitsPaused: response.item.region.admitsPaused,
@@ -503,6 +537,11 @@ export function PilotControlsPanel() {
         newMemberDailyCap: response.item.region.newMemberDailyCap?.toString() ?? "",
         activeMemberCap: response.item.region.activeMemberCap?.toString() ?? "",
         fallbackMessage: response.item.region.fallbackMessage ?? "",
+        readinessStatus: response.item.readiness.status,
+        readinessRecommendation: response.item.readiness.recommendation,
+        readinessReasons: response.item.readiness.reasons,
+        currentEffectiveLabel: response.item.launch.effectiveLabel,
+        recentChanges: response.item.launch.recentChanges,
       });
     } catch (err) {
       setError((err as Error).message);
@@ -523,6 +562,7 @@ export function PilotControlsPanel() {
       await requestAdmin(`/pilot/${form.regionKey}/controls`, {
         method: "POST",
         body: {
+          effectiveMode: form.effectiveMode,
           mode: form.mode,
           regionEnabled: form.regionEnabled,
           admitsPaused: form.admitsPaused,
@@ -544,13 +584,31 @@ export function PilotControlsPanel() {
     <div className="admin-card">
       <div className="admin-card__header">
         <h3>Launch controls</h3>
-        <p className="admin-card__desc">Pause admits or invites, cap the cohort, disable the region, or set the safe fallback message.</p>
+        <p className="admin-card__desc">Apply a named pilot state, then fine-tune the raw controls only when the preset needs an explicit override.</p>
       </div>
       {error ? <div className="admin-error">Error: {error}</div> : null}
+      <div className="admin-user-meta">
+        <strong>{form.currentEffectiveLabel || "Unknown launch state"}</strong>
+        <span>{form.readinessRecommendation.replaceAll("_", " ")}</span>
+        <span>{form.readinessReasons.join(" ") || "No readiness reasons reported."}</span>
+      </div>
       <div className="admin-pilot__form">
         <label>
           Region
           <input type="text" value={form.name} disabled />
+        </label>
+        <label>
+          Pilot state
+          <select
+            value={form.effectiveMode}
+            onChange={(event) => setForm((prev) => ({ ...prev, effectiveMode: event.target.value as any }))}
+          >
+            <option value="internal_only">Internal only</option>
+            <option value="invite_only_small_cohort">Invite only · small cohort</option>
+            <option value="invite_only_expanded">Invite only · expanded</option>
+            <option value="waitlist_only">Waitlist only</option>
+            <option value="pilot_paused">Pilot paused</option>
+          </select>
         </label>
         <label>
           Mode
@@ -618,6 +676,30 @@ export function PilotControlsPanel() {
             {saving ? "Saving..." : "Save launch controls"}
           </button>
         </div>
+      </div>
+      <div className="admin-table">
+        <div className="admin-table__head" style={{ gridTemplateColumns: "1.2fr 0.8fr 1.2fr 2fr" }}>
+          <span>When</span>
+          <span>Actor</span>
+          <span>State</span>
+          <span>Notes</span>
+        </div>
+        {form.recentChanges.length ? (
+          form.recentChanges.map((change) => (
+            <div
+              key={change.id}
+              className="admin-table__row"
+              style={{ gridTemplateColumns: "1.2fr 0.8fr 1.2fr 2fr" }}
+            >
+              <span>{new Date(change.createdAt).toLocaleString()}</span>
+              <span>{change.actor}</span>
+              <span>{change.effectiveLabel ?? change.action}</span>
+              <span>{change.notes ?? "—"}</span>
+            </div>
+          ))
+        ) : (
+          <div className="admin-table__empty">No launch-control changes recorded yet.</div>
+        )}
       </div>
     </div>
   );

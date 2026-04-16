@@ -1,5 +1,13 @@
 # Ship Log
 
+## 2026-04-16
+- Added a derived pilot launch-state contract so admin and ops now standardize on `internal_only`, `invite_only_small_cohort`, `invite_only_expanded`, `waitlist_only`, and `pilot_paused` without changing the underlying launch gate schema.
+- Extended `/api/admin/pilot/health` to include 24h and 7d pilot KPIs, launch-control audit history, worker backlog health, cron task freshness, and the latest recorded release signoff evidence.
+- Added a persisted release-signoff record path at `/api/admin/release/signoff` plus a stricter `npm run release:signoff:staging` operator script that writes a human-readable evidence artifact and fails closed when proof is missing.
+- Reworked `/admin/ops` into a launch-readiness surface with effective launch mode, last signoff state, worker/cron health, pilot KPI tables, and recent launch-control history.
+- Reworked `/admin` -> `Pilot` so operators can apply named pilot presets and inspect recent launch-control audit history from one panel.
+- Added Phase 2.5 production docs for signoff, drills, and pilot go/no-go / rollback.
+
 ## 2026-04-15
 - Declared `apps/backend` as the canonical production member backend and documented route ownership.
 - Moved scheduled business jobs off the HTTP server path into dedicated `worker` and `cron` entrypoints.

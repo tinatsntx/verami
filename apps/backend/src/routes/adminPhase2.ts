@@ -13,7 +13,21 @@ import {
   resolveModerationCase,
   updateModerationCaseSeverity,
 } from "../services/moderationCases";
-import { getPilotHealthSnapshot } from "../services/pilotHealth";
+import {
+  buildLaunchControlPreset,
+  type EffectivePilotMode,
+  summarizePilotLaunchState,
+} from "../services/launchControls";
+import {
+  getPilotActiveMemberCount,
+  getPilotHealthSnapshot,
+  getPilotNewMemberCountToday,
+} from "../services/pilotHealth";
+import {
+  getLatestReleaseSignoffRecord,
+  recordReleaseSignoff,
+  type ReleaseSignoffRecord,
+} from "../services/releaseSignoff";
 import { getRetentionHealthSnapshot } from "../services/retentionOps";
 import { getRegionLaunchConfig } from "../services/launchConfig";
 import { collectTrustRegistryIssues, getTrustFeatureStatuses } from "../services/trustRegistry";
@@ -70,6 +84,15 @@ const pilotHealthQuerySchema = z
 const regionParamSchema = z.object({ regionKey: z.string().trim().min(1) });
 const pilotControlsSchema = z
   .object({
+    effectiveMode: z
+      .enum([
+        "internal_only",
+        "invite_only_small_cohort",
+        "invite_only_expanded",
+        "waitlist_only",
+        "pilot_paused",
+      ] satisfies [EffectivePilotMode, ...EffectivePilotMode[]])
+      .optional(),
     mode: z.enum(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"]).optional(),
     regionEnabled: z.boolean().optional(),
     admitsPaused: z.boolean().optional(),
@@ -77,6 +100,54 @@ const pilotControlsSchema = z
     newMemberDailyCap: z.number().int().positive().nullable().optional(),
     activeMemberCap: z.number().int().positive().nullable().optional(),
     fallbackMessage: z.string().trim().max(240).nullable().optional(),
+  })
+  .strict();
+const releaseCheckStatusSchema = z.enum(["passed", "failed", "skipped", "not_run"]);
+const releaseSignoffSchema = z
+  .object({
+    reviewer: z.string().trim().min(1).max(120),
+    environmentLabel: z.string().trim().min(1).max(120),
+    commitSha: z.string().trim().min(7).max(120),
+    apiUrl: z.string().trim().url(),
+    webUrl: z.string().trim().url(),
+    migrationVersion: z.string().trim().min(1).max(120),
+    workerHealth: z
+      .object({
+        status: z.enum(["green", "yellow", "red"]),
+        notes: z.string().trim().max(500).nullable().optional(),
+      })
+      .strict(),
+    cronHealth: z
+      .object({
+        status: z.enum(["green", "yellow", "red"]),
+        notes: z.string().trim().max(500).nullable().optional(),
+      })
+      .strict(),
+    commands: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(120),
+            status: releaseCheckStatusSchema,
+            output: z.string().max(10_000).nullable().optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
+    manualChecks: z
+      .object({
+        reportToModeration: releaseCheckStatusSchema,
+        moderationVisible: releaseCheckStatusSchema,
+        privacyExport: releaseCheckStatusSchema,
+        deletionPath: releaseCheckStatusSchema,
+        launchModeChange: releaseCheckStatusSchema,
+        trustModeTruthfulness: releaseCheckStatusSchema,
+      })
+      .strict(),
+    recommendation: z.enum(["pilot_go", "pilot_go_with_restrictions", "no_go"]),
+    summary: z.string().trim().max(4000).nullable().optional(),
+    recordedAt: z.string().datetime(),
   })
   .strict();
 
@@ -262,6 +333,32 @@ router.get(
   }),
 );
 
+router.get(
+  "/release/signoff/latest",
+  asyncHandler(async (_req, res) => {
+    res.json({
+      item: await getLatestReleaseSignoffRecord(),
+    });
+  }),
+);
+
+router.post(
+  "/release/signoff",
+  validateResource({ body: releaseSignoffSchema }),
+  asyncHandler(async (req, res) => {
+    const payload = releaseSignoffSchema.parse(req.body ?? {});
+    await recordReleaseSignoff({
+      actor: adminActor(req),
+      payload: payload as ReleaseSignoffRecord,
+      requestId: requestId(req),
+    });
+    res.json({
+      ok: true,
+      item: payload,
+    });
+  }),
+);
+
 router.post(
   "/pilot/:regionKey/controls",
   validateResource({ params: regionParamSchema, body: pilotControlsSchema }),
@@ -270,21 +367,32 @@ router.post(
     const payload = pilotControlsSchema.parse(req.body ?? {});
     const actor = adminActor(req);
     const region = await getRegionLaunchConfig(regionKey);
+    const [activeMembers, newMembersToday] = await Promise.all([
+      getPilotActiveMemberCount(region.regionKey),
+      getPilotNewMemberCountToday(region.regionKey),
+    ]);
+    const beforeLaunch = summarizePilotLaunchState(region, { activeMembers, newMembersToday });
+    const preset = payload.effectiveMode ? buildLaunchControlPreset(region, payload.effectiveMode) : null;
 
     const updated = await prisma.regionLaunchConfig.update({
       where: { regionKey: region.regionKey },
       data: {
-        mode: payload.mode ?? undefined,
-        regionEnabled: payload.regionEnabled,
-        admitsPaused: payload.admitsPaused,
-        invitesPaused: payload.invitesPaused,
-        newMemberDailyCap: payload.newMemberDailyCap === undefined ? undefined : payload.newMemberDailyCap,
-        activeMemberCap: payload.activeMemberCap === undefined ? undefined : payload.activeMemberCap,
+        mode: payload.mode ?? preset?.mode ?? undefined,
+        regionEnabled: payload.regionEnabled ?? preset?.regionEnabled,
+        admitsPaused: payload.admitsPaused ?? preset?.admitsPaused,
+        invitesPaused: payload.invitesPaused ?? preset?.invitesPaused,
+        newMemberDailyCap:
+          payload.newMemberDailyCap === undefined ? preset?.newMemberDailyCap ?? undefined : payload.newMemberDailyCap,
+        activeMemberCap:
+          payload.activeMemberCap === undefined ? preset?.activeMemberCap ?? undefined : payload.activeMemberCap,
         fallbackMessage:
-          payload.fallbackMessage === undefined ? undefined : payload.fallbackMessage?.trim() || null,
+          payload.fallbackMessage === undefined
+            ? preset?.fallbackMessage ?? undefined
+            : payload.fallbackMessage?.trim() || null,
         updatedByAdminId: actor,
       },
     });
+    const afterLaunch = summarizePilotLaunchState(updated, { activeMembers, newMembersToday });
 
     await writeAdminAudit({
       actor,
@@ -292,13 +400,29 @@ router.post(
       entityType: "region_launch_config",
       entityId: updated.regionKey,
       before: region,
-      after: updated,
-      notes: requestId(req),
+      after: {
+        ...updated,
+        effectiveMode: afterLaunch.effectiveMode,
+        effectiveLabel: afterLaunch.label,
+      },
+      notes:
+        [
+          requestId(req),
+          payload.effectiveMode ? `preset=${payload.effectiveMode}` : null,
+          `before=${beforeLaunch.effectiveMode}`,
+          `after=${afterLaunch.effectiveMode}`,
+        ]
+          .filter(Boolean)
+          .join(" | "),
     });
 
     res.json({
       ok: true,
-      item: updated,
+      item: {
+        ...updated,
+        effectiveMode: afterLaunch.effectiveMode,
+        effectiveLabel: afterLaunch.label,
+      },
     });
   }),
 );

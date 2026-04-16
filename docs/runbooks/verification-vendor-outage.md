@@ -21,3 +21,13 @@
 1. Restore provider credentials or service health.
 2. Move the trust mode back only after `/admin` -> `Trust` shows provider configured and healthy.
 3. Audit any cases or pending verification sessions that require manual follow-up.
+
+## Drill evidence
+
+Record the outage drill in [docs/production/drill-evidence.md](../production/drill-evidence.md) with:
+
+- trigger used
+- launch control or trust-mode action taken
+- visible admin state change
+- customer-facing effect
+- recovery evidence
