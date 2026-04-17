@@ -2,6 +2,9 @@
 
 ## 2026-04-17
 
+- Phase G1 ended with the same truthful blocker state: `operator_blocked_no_repo_changes`. The locked candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no truthful managed live dispatch was authorized.
+- I rechecked the protected-environment and fallback-governance paths and neither is available yet: `pilot-live-signoff` still has no protection rules, required-reviewer setup still fails with GitHub `422`, secret scopes remain empty, and no owner-approved fallback document exists in repo evidence.
+
 - Phase O3 ended with the same terminal launch state: `operator_blocked_no_repo_changes`. The locked candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no truthful managed live dispatch was possible.
 - I rechecked the two allowed governance paths and neither exists yet: required-reviewer protection still fails with GitHub `422` on the current billing plan, and there is still no owner-approved fallback path in repo evidence; secret scopes and fresh protected live evidence are still missing.
 
