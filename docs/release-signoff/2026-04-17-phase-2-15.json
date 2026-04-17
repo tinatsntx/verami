@@ -1,0 +1,164 @@
+{
+  "phase": "2.15",
+  "title": "Authoritative Candidate Lock + Platform Gate Closure",
+  "recordedAt": "2026-04-17T15:55:55Z",
+  "closure": "operator_blocked_no_repo_changes",
+  "branch": "codex/phase-2-15-authoritative-candidate-lock-platform-gate-closure",
+  "candidateReleaseSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+  "candidateReconciliation": {
+    "authoritativeCandidateLocked": true,
+    "supersedingCandidateFound": false,
+    "authoritativeDryRunRunId": "24566521976",
+    "authoritativeDryRunOutcome": "awaiting_operator_dispatch",
+    "examinedRuns": [
+      {
+        "runId": "24566521976",
+        "sha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+        "runMode": "dry_run",
+        "artifactsDownloaded": true,
+        "authoritativeOutcome": "awaiting_operator_dispatch",
+        "recommendation": "no_go",
+        "supersedesCandidate": false,
+        "reason": "This is the current authoritative candidate proof."
+      },
+      {
+        "runId": "24536846268",
+        "sha": "e446aecc41f5f77aa4e70da21d625b3ba1bdd0ed",
+        "runMode": "dry_run",
+        "artifactsDownloaded": true,
+        "authoritativeOutcome": "no_go/freeze",
+        "recommendation": "no_go",
+        "supersedesCandidate": false,
+        "reason": "Artifact-backed run exists, but its outcome is weaker than awaiting_operator_dispatch."
+      },
+      {
+        "runId": "24536365493",
+        "sha": "914311ae7cf71a72bc8f641caf827ac9cd933334",
+        "runMode": "dry_run",
+        "artifactsDownloaded": true,
+        "authoritativeOutcome": "no_go/freeze",
+        "recommendation": "no_go",
+        "supersedesCandidate": false,
+        "reason": "Artifact-backed run exists, but its outcome is weaker than awaiting_operator_dispatch."
+      },
+      {
+        "runId": "24535718673",
+        "sha": "75b3b86c637da519751e61d18de94e7b15fe7c0b",
+        "runMode": "dry_run",
+        "artifactsDownloaded": true,
+        "authoritativeOutcome": "no_go/freeze",
+        "recommendation": "no_go",
+        "supersedesCandidate": false,
+        "reason": "Artifact-backed run exists, but its outcome is weaker than awaiting_operator_dispatch."
+      },
+      {
+        "runId": "24535457432",
+        "sha": "52315ed8c8a32b80de959da2fb5c9f7e65031e05",
+        "runMode": "dry_run",
+        "artifactsDownloaded": false,
+        "authoritativeOutcome": null,
+        "recommendation": null,
+        "supersedesCandidate": false,
+        "reason": "No downloadable artifact bundle was available."
+      }
+    ]
+  },
+  "platformGate": {
+    "environmentName": "pilot-live-signoff",
+    "environmentExists": true,
+    "environmentId": "14270326724",
+    "canAdminsBypass": true,
+    "protectionRules": [],
+    "deploymentBranchPolicy": null,
+    "requiredReviewerAttempted": true,
+    "requiredReviewerUserId": "29621088",
+    "requiredReviewerLogin": "tinatsntx",
+    "requiredReviewerAttemptOutcome": "failed_plan_limit",
+    "requiredReviewerAttemptError": "422 Failed to create the environment protection rule. Please ensure the billing plan supports the required reviewers protection rule.",
+    "chosenPath": "B1_upgrade_plan_fix"
+  },
+  "secretContract": {
+    "repoSecretsPresent": false,
+    "dryRunEnvironmentSecretsPresent": false,
+    "liveEnvironmentSecretsPresent": false,
+    "requiredMissingSecrets": ["RELEASE_SIGNOFF_ADMIN_TOKEN", "DATABASE_URL"],
+    "adminAuthVerifiableInSession": false,
+    "protectedHealthVerifiableInSession": false
+  },
+  "humanEvidence": {
+    "attestationPresent": false,
+    "drillsPresent": false,
+    "protectedHealthPresent": false,
+    "candidateShaMatches": true
+  },
+  "managedLiveWorkflow": {
+    "attempted": false,
+    "runId": null,
+    "url": null,
+    "reason": "The platform gate, live secrets, and fresh human evidence were all still unresolved, so no truthful managed live dispatch was authorized."
+  },
+  "activation": {
+    "activated": false,
+    "watchStarted": false
+  },
+  "repoOriginBlockers": [],
+  "operatorOrPlatformBlockers": [
+    {
+      "blocker": "pilot-live-signoff exists but required-reviewer protection still fails with 422 because the current GitHub billing plan does not support that rule.",
+      "category": "platform"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret is present for RELEASE_SIGNOFF_ADMIN_TOKEN.",
+      "category": "auth"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret is present for DATABASE_URL.",
+      "category": "database"
+    },
+    {
+      "blocker": "Fresh named operator / approver attestation on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "attestation"
+    },
+    {
+      "blocker": "Fresh required drill evidence on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "drills"
+    },
+    {
+      "blocker": "Fresh protected live pilot / worker / cron / readiness capture on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "health"
+    }
+  ],
+  "repoOriginBlockerNewlyProven": false,
+  "anotherCodingPhaseJustified": false,
+  "phase2CycleShouldStop": true,
+  "exactNextActionOwner": "human_platform_owner",
+  "humanNextActions": [
+    "Resolve the live environment protection contract outside repo code: either upgrade/configure GitHub so pilot-live-signoff can use required reviewers, or provide explicit written owner approval for an auditable temporary fallback before any repo policy change is made.",
+    "Configure the intended reviewer or reviewers for pilot-live-signoff.",
+    "Populate the live workflow secret path with RELEASE_SIGNOFF_ADMIN_TOKEN and a safe live DATABASE_URL.",
+    "Capture fresh named operator / approver attestation in /admin/ops on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Record the required fresh drill evidence on the same candidate SHA.",
+    "Capture fresh protected live health on the same candidate SHA immediately before dispatch.",
+    "Dispatch .github/workflows/release-go-no-go.yml with release_sha=5c81351df37e6f51501fe143b4e6e4f00786f646, confirmed environment_label, confirmed environment_tag, confirmed expected_launch_mode, confirmed verami_web_url, confirmed verami_api_url, dry_run=false, and run_activation_if_go=false unless explicitly approved to activate on success.",
+    "Only if that managed live run returns pilot_go, activate first cohort and start the 72-hour watch."
+  ],
+  "verificationCommands": [
+    "gh run list --workflow release-go-no-go.yml --limit 50 --json databaseId,headSha,status,conclusion,displayTitle,createdAt,updatedAt,url,headBranch,event",
+    "gh run download 24566521976 --dir .codex-temp/phase215-artifacts/24566521976",
+    "gh run download 24536846268 --dir .codex-temp/phase215-artifacts/24536846268",
+    "gh run download 24536365493 --dir .codex-temp/phase215-artifacts/24536365493",
+    "gh run download 24535718673 --dir .codex-temp/phase215-artifacts/24535718673",
+    "gh run download 24535457432 --dir .codex-temp/phase215-artifacts/24535457432",
+    "gh api repos/tinatsntx/duet-concierge/environments/pilot-live-signoff",
+    "gh api repos/tinatsntx/duet-concierge/collaborators?affiliation=all",
+    "gh secret list",
+    "gh secret list --env pilot-release-dry-run",
+    "gh secret list --env pilot-live-signoff",
+    "gh api --method PUT repos/tinatsntx/duet-concierge/environments/pilot-live-signoff --input <payload>",
+    "git rev-parse 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git cat-file -t 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git branch -r --contains 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git diff --name-only 5c81351df37e6f51501fe143b4e6e4f00786f646..HEAD",
+    "gh workflow view .github/workflows/release-go-no-go.yml"
+  ]
+}

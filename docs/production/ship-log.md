@@ -2,6 +2,9 @@
 
 ## 2026-04-17
 
+- Phase 2.15 locked the authoritative candidate at `5c81351df37e6f51501fe143b4e6e4f00786f646`: I downloaded the later candidate-like managed-runner artifacts and confirmed they either resolved to `no_go/freeze` (`24536846268`, `24536365493`, `24535718673`) or never uploaded a usable artifact pack (`24535457432`), so none superseded run [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976).
+- I re-attempted required-reviewer protection on `pilot-live-signoff` and GitHub returned the same `422` billing-plan limitation; repo-level, dry-run environment, and live environment secret scopes are still empty, so Phase 2.15 ends as a terminal `operator_blocked_no_repo_changes` handoff back to platform owners rather than another 2.x coding loop.
+
 - Phase 2.14 ended with a third truthful `operator_blocked_no_repo_changes` closure: the approved candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative managed dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no later artifact-backed managed run superseded that proof.
 - I provisioned the `pilot-live-signoff` environment name in GitHub, but the live contract still cannot be treated as protected because GitHub rejected required-reviewer setup with `422` on the current billing plan, and the repo plus environment secret scopes are still empty for the live lane.
 
