@@ -2,6 +2,9 @@
 
 ## 2026-04-17
 
+- Phase 2.12 ended with a truthful `operator_blocked_no_repo_changes` closure: the approved live candidate remains `5c81351df37e6f51501fe143b4e6e4f00786f646`, the latest managed dry-run already resolves to `awaiting_operator_dispatch`, and no new repo-origin blockers were found.
+- I did not dispatch a fake or under-specified live run because the remaining blockers are protected/operator inputs only: the live `pilot-live-signoff` environment is not configured in GitHub, and fresh live attestation, drill evidence, protected health, and protected secrets were not available in-session.
+
 - Closed the last deterministic Phase 2.10/2.11 managed-runner repo defect: `scripts/release/signoff.cjs` now classifies `Protected live health capture is missing.` as an operator-dispatch blocker, which is the condition the dry-run artifact proved was misclassified.
 - Re-ran the managed release lane on branch `codex/phase-2-11-authoritative-dry-run-closure-live-go` at commit `5c81351df37e6f51501fe143b4e6e4f00786f646`; run [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976) completed successfully, uploaded the full artifact pack, and resolved to `awaiting_operator_dispatch`.
 - Froze further repo changes after that rerun because the remaining blockers are protected env/auth/live-evidence inputs only; live signoff, first-cohort activation, and watch start now require human/operator execution through the managed runner.

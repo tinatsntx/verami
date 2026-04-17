@@ -1,0 +1,77 @@
+{
+  "phase": "2.12",
+  "title": "Protected Live Release Dispatch + First Cohort Decision",
+  "recordedAt": "2026-04-17T13:12:25Z",
+  "closure": "operator_blocked_no_repo_changes",
+  "branch": "codex/phase-2-12-live-dispatch-first-cohort-decision",
+  "candidateReleaseSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+  "candidateIntegrity": {
+    "stillValid": true,
+    "laterCommitsDocsOnly": true,
+    "laterChangedPaths": [
+      "docs/production/ship-log.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.json"
+    ]
+  },
+  "dryRunProof": {
+    "runId": "24566521976",
+    "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976",
+    "jobId": "71828022069",
+    "jobUrl": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976/job/71828022069",
+    "authoritativeOutcome": "awaiting_operator_dispatch",
+    "actionsConclusion": "success",
+    "artifactPackUploaded": true
+  },
+  "managedPath": {
+    "workflowDispatchAvailable": true,
+    "liveEnvironmentPresent": false,
+    "liveEnvironmentName": "pilot-live-signoff",
+    "dryRunEnvironmentPresent": true,
+    "dryRunEnvironmentName": "pilot-release-dry-run"
+  },
+  "repoOriginBlockers": [],
+  "operatorOriginBlockers": [
+    {
+      "blocker": "Protected live environment pilot-live-signoff is missing or not configured.",
+      "category": "environment"
+    },
+    {
+      "blocker": "Protected live RELEASE_SIGNOFF_ADMIN_TOKEN could not be verified in-session.",
+      "category": "auth"
+    },
+    {
+      "blocker": "Safe non-production DATABASE_URL for the live lane could not be verified in-session.",
+      "category": "database"
+    },
+    {
+      "blocker": "Fresh named operator / approver attestation on the candidate SHA was not available in-session.",
+      "category": "attestation"
+    },
+    {
+      "blocker": "Fresh required live drill evidence on the candidate SHA was not available in-session.",
+      "category": "drills"
+    },
+    {
+      "blocker": "Fresh protected live health capture on the candidate SHA was not available in-session.",
+      "category": "health"
+    }
+  ],
+  "liveDispatch": {
+    "attempted": false,
+    "reason": "The phase rules require an early stop when protected/operator inputs are unavailable in-session."
+  },
+  "activation": {
+    "activated": false,
+    "watchStarted": false
+  },
+  "nextActions": [
+    "Create or configure the protected GitHub environment pilot-live-signoff.",
+    "Provide RELEASE_SIGNOFF_ADMIN_TOKEN and a safe non-production DATABASE_URL for the live lane.",
+    "Capture fresh named operator / approver attestation in /admin/ops on commit 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Record fresh required drill evidence on the same commit.",
+    "Capture protected live health on the same commit immediately before dispatch.",
+    "Dispatch .github/workflows/release-go-no-go.yml with dry_run=false for commit 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Only if the managed live run returns pilot_go, activate the first cohort and start the 72-hour watch."
+  ]
+}
