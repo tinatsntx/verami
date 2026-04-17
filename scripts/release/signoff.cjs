@@ -498,6 +498,7 @@ function classifyOperatorDispatchBlocker(blocker) {
     lower.includes('drill evidence') ||
     lower.includes('release_signoff_admin_token') ||
     lower.includes('protected admin endpoint') ||
+    lower.includes('protected live health capture is missing') ||
     lower.includes('workflow run audit trail') ||
     lower.includes('awaiting operator dispatch') ||
     lower.includes('protected evidence request failed (401') ||
