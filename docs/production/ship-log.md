@@ -2,6 +2,9 @@
 
 ## 2026-04-17
 
+- Phase 2.13 ended with a second truthful `operator_blocked_no_repo_changes` closure: the approved candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative managed dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976) with outcome `awaiting_operator_dispatch`, and no later code changes invalidate that proof.
+- I did not dispatch a fake or under-specified live run because the protected live prerequisites are still missing in-session: `pilot-live-signoff` is still absent from the repo environments list, and fresh live auth, DB confirmation, attestation, drill evidence, and protected health capture were not available.
+
 - Phase 2.12 ended with a truthful `operator_blocked_no_repo_changes` closure: the approved live candidate remains `5c81351df37e6f51501fe143b4e6e4f00786f646`, the latest managed dry-run already resolves to `awaiting_operator_dispatch`, and no new repo-origin blockers were found.
 - I did not dispatch a fake or under-specified live run because the remaining blockers are protected/operator inputs only: the live `pilot-live-signoff` environment is not configured in GitHub, and fresh live attestation, drill evidence, protected health, and protected secrets were not available in-session.
 

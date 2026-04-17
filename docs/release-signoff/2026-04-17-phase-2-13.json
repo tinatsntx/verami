@@ -1,0 +1,86 @@
+{
+  "phase": "2.13",
+  "title": "Protected Live Signoff + First Cohort Activation",
+  "recordedAt": "2026-04-17T14:31:07Z",
+  "closure": "operator_blocked_no_repo_changes",
+  "branch": "codex/phase-2-13-live-signoff-first-cohort-activation",
+  "candidateReleaseSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+  "candidateIntegrity": {
+    "stillValid": true,
+    "existsLocally": true,
+    "existsOnOrigin": true,
+    "matchesLatestAuthoritativeDryRun": true,
+    "laterCommitsDocsOnly": true,
+    "laterChangedPaths": [
+      "docs/production/ship-log.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.json",
+      "docs/release-signoff/2026-04-17-phase-2-12.md",
+      "docs/release-signoff/2026-04-17-phase-2-12.json"
+    ]
+  },
+  "authoritativeDryRun": {
+    "runId": "24566521976",
+    "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976",
+    "authoritativeOutcome": "awaiting_operator_dispatch",
+    "candidateShaMatches": true
+  },
+  "managedLiveWorkflow": {
+    "attempted": false,
+    "runId": null,
+    "url": null,
+    "reason": "Protected live prerequisites were still missing in-session, so no truthful live dispatch was authorized."
+  },
+  "repoOriginBlockers": [],
+  "operatorOrEnvironmentBlockers": [
+    {
+      "blocker": "Protected live GitHub environment pilot-live-signoff is still missing or unverified for the live lane.",
+      "category": "environment"
+    },
+    {
+      "blocker": "Protected live RELEASE_SIGNOFF_ADMIN_TOKEN could not be verified in-session.",
+      "category": "auth"
+    },
+    {
+      "blocker": "Safe live DATABASE_URL for DB-backed verification could not be verified in-session.",
+      "category": "database"
+    },
+    {
+      "blocker": "Fresh named operator / approver attestation on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "attestation"
+    },
+    {
+      "blocker": "Fresh required drill evidence on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "drills"
+    },
+    {
+      "blocker": "Fresh protected live health / worker / cron / readiness capture on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "health"
+    }
+  ],
+  "activation": {
+    "activated": false,
+    "watchStarted": false
+  },
+  "repoOriginBlockerNewlyProven": false,
+  "anotherCodingPhaseJustified": false,
+  "humanNextActions": [
+    "Configure the protected GitHub environment pilot-live-signoff or update the managed workflow to the actually approved protected live environment.",
+    "Make the protected live RELEASE_SIGNOFF_ADMIN_TOKEN available to the managed workflow path.",
+    "Provide and explicitly confirm a safe live DATABASE_URL for DB-backed verification.",
+    "Capture fresh named operator / approver attestation in /admin/ops on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Record fresh required drill evidence on the same candidate SHA.",
+    "Capture fresh protected live health immediately before dispatch on the same candidate SHA.",
+    "Dispatch .github/workflows/release-go-no-go.yml with dry_run=false for candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Only if that managed live workflow returns pilot_go, activate first cohort and start the 72-hour watch."
+  ],
+  "verificationCommands": [
+    "gh run list --workflow release-go-no-go.yml --limit 10 --json databaseId,headSha,status,conclusion,displayTitle,createdAt,updatedAt,url,headBranch",
+    "git rev-parse 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git cat-file -t 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git branch -r --contains 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git diff --name-only 5c81351df37e6f51501fe143b4e6e4f00786f646..HEAD",
+    "gh api repos/tinatsntx/duet-concierge/environments",
+    "gh workflow view .github/workflows/release-go-no-go.yml"
+  ]
+}
