@@ -1,5 +1,11 @@
 # Ship Log
 
+## 2026-04-17
+
+- Closed the last deterministic Phase 2.10/2.11 managed-runner repo defect: `scripts/release/signoff.cjs` now classifies `Protected live health capture is missing.` as an operator-dispatch blocker, which is the condition the dry-run artifact proved was misclassified.
+- Re-ran the managed release lane on branch `codex/phase-2-11-authoritative-dry-run-closure-live-go` at commit `5c81351df37e6f51501fe143b4e6e4f00786f646`; run [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976) completed successfully, uploaded the full artifact pack, and resolved to `awaiting_operator_dispatch`.
+- Froze further repo changes after that rerun because the remaining blockers are protected env/auth/live-evidence inputs only; live signoff, first-cohort activation, and watch start now require human/operator execution through the managed runner.
+
 ## 2026-04-16
 
 - Hardened the managed release lane for Phase 2.10 so `.github/workflows/release-go-no-go.yml` now pins the exact release SHA, distinguishes `dry_run` vs `live`, writes workflow metadata, and drives the authoritative outcomes `pilot_go`, `no_go/freeze`, or `awaiting_operator_dispatch`.

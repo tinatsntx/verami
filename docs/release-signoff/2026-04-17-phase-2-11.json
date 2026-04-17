@@ -1,0 +1,111 @@
+{
+  "phase": "2.11",
+  "title": "Authoritative Dry-Run Closure + Human Live GO",
+  "recordedAt": "2026-04-17T13:12:25Z",
+  "closure": "operator_ready_dry_run",
+  "baseline": {
+    "sourceBranch": "codex/phase-2-10-managed-release-execution-authoritative-go-freeze",
+    "confirmedRemoteHead": "e446aecc41f5f77aa4e70da21d625b3ba1bdd0ed",
+    "latestManagedDryRun": {
+      "runId": "24536846268",
+      "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24536846268",
+      "headSha": "e446aecc41f5f77aa4e70da21d625b3ba1bdd0ed",
+      "actionsConclusion": "failure",
+      "authoritativeOutcome": "no_go/freeze",
+      "provenRepoDefect": "scripts/release/signoff.cjs did not classify 'Protected live health capture is missing.' as an operator-dispatch blocker during dry-run evaluation."
+    }
+  },
+  "toolchain": {
+    "nodeVersionFile": "20.19.4",
+    "nvmrc": "20.19.4",
+    "workflowSetupNode": "20.19.4"
+  },
+  "repoFix": {
+    "required": true,
+    "commitSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "branch": "codex/phase-2-11-authoritative-dry-run-closure-live-go",
+    "files": ["scripts/release/signoff.cjs"],
+    "verification": [
+      "node --check scripts/release/signoff.cjs",
+      "npx prettier --check scripts/release/signoff.cjs",
+      "git diff --check -- scripts/release/signoff.cjs"
+    ]
+  },
+  "finalManagedDryRun": {
+    "runId": "24566521976",
+    "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976",
+    "jobId": "71828022069",
+    "jobUrl": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976/job/71828022069",
+    "branch": "codex/phase-2-11-authoritative-dry-run-closure-live-go",
+    "commitSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "actionsConclusion": "success",
+    "artifactPackUploaded": true,
+    "authoritativeOutcome": "awaiting_operator_dispatch",
+    "recommendation": "no_go",
+    "artifactFiles": [
+      ".release-artifacts/signoff.json",
+      ".release-artifacts/signoff.md",
+      ".release-artifacts/preflight.json",
+      ".release-artifacts/repo-proof.json",
+      ".release-artifacts/doctor.json",
+      ".release-artifacts/workflow-metadata.json",
+      ".release-artifacts/watch.json",
+      ".release-inputs/attestation.json",
+      ".release-inputs/drills.json"
+    ]
+  },
+  "remainingBlockers": [
+    {
+      "blocker": "DATABASE_URL is required.",
+      "category": "protected_env"
+    },
+    {
+      "blocker": "RELEASE_SIGNOFF_ADMIN_TOKEN is required.",
+      "category": "protected_env"
+    },
+    {
+      "blocker": "DATABASE_URL is required for DB-backed live verification.",
+      "category": "protected_env"
+    },
+    {
+      "blocker": "Repo-proof did not pass on the current release SHA.",
+      "category": "protected_env"
+    },
+    {
+      "blocker": "Repo-proof command did not pass: npm run test.",
+      "category": "protected_env"
+    },
+    {
+      "blocker": "Protected pilot health check failed (401) at https://duet-concierge.onrender.com/api/admin/pilot/health.",
+      "category": "protected_auth"
+    },
+    {
+      "blocker": "Protected live health capture is missing.",
+      "category": "protected_live_evidence"
+    }
+  ],
+  "warnings": [
+    "Dry-run is using file-backed attestation evidence.",
+    "Dry-run is using file-backed drill evidence.",
+    "Dry-run protected worker health is red.",
+    "Dry-run protected cron health is red.",
+    "Dry-run protected readiness snapshot is red.",
+    "Dry-run protected live health capture does not recommend go."
+  ],
+  "repoBlockersRemaining": [],
+  "liveExecution": {
+    "attempted": false,
+    "reason": "Fresh named operator/approver attestation, protected admin auth, protected DB access, and live drill evidence were not available in this session."
+  },
+  "activation": {
+    "activated": false,
+    "watchStarted": false
+  },
+  "nextActions": [
+    "Capture or confirm the named operator / approver evidence required for a real live dispatch.",
+    "Populate the protected pilot-live-signoff environment with RELEASE_SIGNOFF_ADMIN_TOKEN, DATABASE_URL, and the intended safe-environment values.",
+    "Dispatch .github/workflows/release-go-no-go.yml with dry_run=false against commit 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Confirm backend persistence of live attestation, protected health, drill evidence, and the final signoff bundle.",
+    "Only if the managed live run returns pilot_go, activate the first cohort and begin the 72-hour watch."
+  ]
+}
