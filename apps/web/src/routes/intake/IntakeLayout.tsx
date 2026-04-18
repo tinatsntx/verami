@@ -1,12 +1,20 @@
-﻿import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { StepIndicator } from "../../components/StepIndicator";
+import { setLocalIntakeProgress } from "../../api/intakeStatus";
 import { SignedInBar } from "../../components/SignedInBar";
+import { StepIndicator } from "../../components/StepIndicator";
+import { IntakeProgressCard } from "../../components/member/IntakeProgressCard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { intakeSteps } from "../../config/intakeSteps";
 import { useAuthSession } from "../../hooks/useAuthSession";
-import { setLocalIntakeProgress } from "../../api/intakeStatus";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
+import {
+  buildIntakeProgressModel,
+  buildStaticMemberJourney,
+  resolveMemberJourneyStepFromPath,
+  type IntakeFlowStepId,
+} from "../../lib/memberJourney";
 
 export function IntakeLayout() {
   const location = useLocation();
@@ -24,8 +32,29 @@ export function IntakeLayout() {
   } = useIntakeWizard();
   const networkMessage = validationErrors.network;
   const alertMessages = [sessionErrorMessage, networkMessage && networkMessage !== sessionErrorMessage ? networkMessage : null].filter(
-    (message): message is string => Boolean(message)
+    (message): message is string => Boolean(message),
   );
+  const resolvedMemberStep = resolveMemberJourneyStepFromPath(location.pathname);
+  const intakeJourney = buildStaticMemberJourney({
+    title: "Member journey",
+    summary:
+      "Join, build your profile, verify trust basics, use guided follow-up, review curated matches, and keep safety tools visible at every step.",
+    currentStepId: resolvedMemberStep,
+    completedStepIds: resolvedMemberStep === "verify" ? ["join"] : ["join", "verify"],
+    attentionStepIds: [resolvedMemberStep],
+    nextAction: {
+      label: "Return to dashboard",
+      detail: "You can pause this flow and come back later without losing progress.",
+      href: "/dashboard",
+    },
+    customSummaries: {
+      verify: "Contact and selfie checks reduce trust blockers before messaging opens.",
+      profile: "Finish the core intake so curated matches and concierge follow-up feel grounded in your real preferences.",
+      matches: "Match fit stays human-readable and directional, not a deterministic score.",
+      plans: "Membership and Date Stakes only matter after profile and trust basics are in place.",
+    },
+  });
+  const intakeProgress = buildIntakeProgressModel((currentStep || intakeSteps[0].id) as IntakeFlowStepId);
 
   useEffect(() => {
     const step = intakeSteps.find((item) => location.pathname.startsWith(item.path));
@@ -36,17 +65,6 @@ export function IntakeLayout() {
           userId,
           email: userEmail,
           stepId: step.id,
-        });
-      }
-    } else if (location.pathname.startsWith("/intake/rcfa") || location.pathname.startsWith("/intake/chemistry")) {
-      // Post-submit flow runs through RCFA, then Chemistry, before membership.
-      setCurrentStep("chemistry");
-      if (userId || userEmail) {
-        setLocalIntakeProgress({
-          userId,
-          email: userEmail,
-          stepId: "chemistry",
-          isComplete: true,
         });
       }
     } else if (location.pathname.startsWith("/intake/conversational")) {
@@ -98,8 +116,8 @@ export function IntakeLayout() {
                   {sessionReauthStatus === "pending"
                     ? "Sending…"
                     : sessionReauthStatus === "sent"
-                    ? "Send again"
-                    : "Send a new sign-in link"}
+                      ? "Send again"
+                      : "Send a new sign-in link"}
                 </button>
                 <button
                   type="button"
@@ -113,6 +131,10 @@ export function IntakeLayout() {
           </div>
         )}
         <StepIndicator steps={intakeSteps} currentStep={currentStep || intakeSteps[0].id} />
+        <div className="mb-6 space-y-4">
+          <MemberJourneyCard model={intakeJourney} compact />
+          <IntakeProgressCard model={intakeProgress} />
+        </div>
         <main className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <Outlet />
         </main>

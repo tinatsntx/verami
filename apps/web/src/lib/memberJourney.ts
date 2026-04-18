@@ -1,7 +1,19 @@
 import type { DashboardSummary } from "../api/dashboard";
+import type { Step } from "../components/StepIndicator";
 
 export type MemberJourneyStepId = "join" | "verify" | "profile" | "matches" | "plans" | "safety";
 export type MemberJourneyStepStatus = "complete" | "attention" | "upcoming";
+export type IntakeFlowStepId =
+  | "account"
+  | "basics"
+  | "location"
+  | "preferences"
+  | "dealbreakers"
+  | "media"
+  | "review"
+  | "rcfa"
+  | "chemistry";
+export type IntakeFlowStepStatus = "complete" | "current" | "upcoming";
 
 export type MemberJourneyStep = {
   id: MemberJourneyStepId;
@@ -24,6 +36,24 @@ export type MemberJourneyModel = {
   summary: string;
   nextAction: MemberJourneyAction | null;
   steps: MemberJourneyStep[];
+};
+
+export type IntakeFlowStep = Step & {
+  id: IntakeFlowStepId;
+  required: boolean;
+  status: IntakeFlowStepStatus;
+  note: string;
+};
+
+export type IntakeProgressModel = {
+  title: string;
+  summary: string;
+  currentStepLabel: string;
+  progressLabel: string;
+  completionLabel: string;
+  resumeLabel: string;
+  afterCompletion: string;
+  steps: IntakeFlowStep[];
 };
 
 type MemberJourneyDefinition = {
@@ -271,6 +301,128 @@ export function buildDashboardMemberJourney(
 
 export function buildStaticMemberJourney(options: BuildMemberJourneyOptions): MemberJourneyModel {
   return createJourneyModel(options);
+}
+
+const INTAKE_FLOW_STEPS: Array<{
+  id: IntakeFlowStepId;
+  title: string;
+  description: string;
+  path: string;
+  required: boolean;
+  note: string;
+}> = [
+  {
+    id: "account",
+    title: "Account",
+    description: "Required contact verification",
+    path: "/intake/account",
+    required: true,
+    note: "Required before concierge can safely reach you.",
+  },
+  {
+    id: "basics",
+    title: "Basics",
+    description: "Identity, age, and intent",
+    path: "/intake/basics",
+    required: true,
+    note: "Required so curated intros have the right baseline.",
+  },
+  {
+    id: "location",
+    title: "Location",
+    description: "Where you are and when you are free",
+    path: "/intake/location",
+    required: true,
+    note: "Required for realistic timing and local planning.",
+  },
+  {
+    id: "preferences",
+    title: "Preferences",
+    description: "Values, interests, and optional politics",
+    path: "/intake/preferences",
+    required: true,
+    note: "Required step. Politics questions inside it stay optional.",
+  },
+  {
+    id: "dealbreakers",
+    title: "Boundaries",
+    description: "Lifestyle, safety, and must-nots",
+    path: "/intake/dealbreakers",
+    required: true,
+    note: "Required so explicit preference mismatches stay transparent.",
+  },
+  {
+    id: "media",
+    title: "Photos & trust",
+    description: "Profile photos plus selfie review",
+    path: "/intake/media",
+    required: true,
+    note: "Profile photos are additive. Selfie or trust review can still be required.",
+  },
+  {
+    id: "review",
+    title: "Review",
+    description: "Confirm, consent, and submit",
+    path: "/intake/review",
+    required: true,
+    note: "Required before Verami can turn your answers into curated intros.",
+  },
+  {
+    id: "rcfa",
+    title: "RCFA",
+    description: "Quick readiness check-in",
+    path: "/intake/rcfa",
+    required: true,
+    note: "Quick, non-diagnostic check-in that improves curation before matches.",
+  },
+  {
+    id: "chemistry",
+    title: "Chemistry",
+    description: "Optional photo-based polish",
+    path: "/intake/chemistry",
+    required: false,
+    note: "Optional and additive. You can do it later from Profile.",
+  },
+];
+
+export function buildIntakeProgressModel(currentStepId: IntakeFlowStepId): IntakeProgressModel {
+  const currentIndex = Math.max(
+    0,
+    INTAKE_FLOW_STEPS.findIndex((step) => step.id === currentStepId),
+  );
+  const steps = INTAKE_FLOW_STEPS.map((step, index) => ({
+    ...step,
+    status: (index < currentIndex ? "complete" : index === currentIndex ? "current" : "upcoming") as IntakeFlowStepStatus,
+  }));
+  const requiredSteps = steps.filter((step) => step.required);
+  const optionalSteps = steps.filter((step) => !step.required);
+  const completedRequired = requiredSteps.filter((step) => step.status === "complete").length;
+  const remainingRequired = requiredSteps.filter((step) => step.status !== "complete").length;
+  const remainingOptional = optionalSteps.filter((step) => step.status !== "complete").length;
+  const currentStep = steps[currentIndex] ?? steps[0];
+
+  return {
+    title: "Profile setup progress",
+    summary:
+      "This is one guided flow: finish the required profile and trust steps, then move into readiness checks, curated matches, and real plans.",
+    currentStepLabel: `${currentStep.title}: ${currentStep.note}`,
+    progressLabel: `${completedRequired}/${requiredSteps.length} required steps completed`,
+    completionLabel:
+      remainingRequired > 1
+        ? `${remainingRequired} required steps remain`
+        : remainingRequired === 1
+          ? "1 required step remains"
+          : "Required profile setup is complete",
+    resumeLabel:
+      remainingOptional > 0
+        ? `You can pause and resume later. ${remainingOptional} optional polish step remains after the required path.`
+        : "You can pause and resume later without losing progress.",
+    afterCompletion:
+      currentStep.id === "chemistry"
+        ? "After Chemistry, return to membership and curated matches. Chemistry stays additive and never changes your safety tools."
+        : "After the required steps, you move into RCFA quick check-in and then optional Chemistry before membership and curated matches.",
+    steps,
+  };
 }
 
 export function resolveMemberJourneyStepFromPath(path: string): MemberJourneyStepId {
