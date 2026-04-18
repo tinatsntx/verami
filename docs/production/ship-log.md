@@ -60,6 +60,10 @@
 
 ## 2026-04-18
 
+- Slice 6C extended the shared member-journey/status layer through intake, so profile setup now shows one guided rail with explicit required vs optional steps, clearer save/continue labels, and a truthful handoff into RCFA quick check-in, Chemistry, and post-submit next steps.
+- Slice 6C also aligned Concierge and the planning/payment path with the same journey language: Concierge now explains why follow-up questions matter, what output it produces, and how resume works; membership, dashboard payments, Date Stakes, and PayPal success/cancel screens now describe Free Core vs paid lanes in plain language and route members back into the product instead of dead-end detours.
+- Shared trust copy was tightened again for this slice by letting the safety tools card render a support-only state when report actions are not relevant, so concierge can keep manual-block/help visibility without pretending a reporting action exists there.
+- Intentionally left out of scope for Slice 6C: launch-governance work, backend architecture changes, ranking/algorithm changes, and any Chemistry or RCFA expansion beyond copy and journey framing.
 - Added a reusable member journey model and status rail across launch gate, waitlist, login, dashboard overview, profile, verification, privacy, matches, and messages so members see one coherent path from access through trust, profile signal, curated intros, planning, and safety.
 - Extended trust and safety cues into match-detail and live-message surfaces with consistent report/manual-block support, while aligning match explainability copy so fit notes read as conversation starters rather than deterministic scores.
 

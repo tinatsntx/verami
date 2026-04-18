@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
@@ -66,6 +66,7 @@ function deletionSummary(state: AccountDeletionState | null): string {
 }
 
 export function DashboardPrivacyPage() {
+  const loadRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -98,6 +99,8 @@ export function DashboardPrivacyPage() {
   }, [deletionState?.phase]);
 
   const loadPrivacyState = useCallback(async () => {
+    const requestId = loadRequestRef.current + 1;
+    loadRequestRef.current = requestId;
     setLoading(true);
     setLoadError(null);
     const [deletionResult, exportResult, dashboardResult] = await Promise.allSettled([
@@ -105,6 +108,10 @@ export function DashboardPrivacyPage() {
       fetchDataExportStatus(),
       fetchDashboardSummary(),
     ]);
+
+    if (requestId !== loadRequestRef.current) {
+      return;
+    }
 
     if (dashboardResult.status === "fulfilled") {
       setDashboardSummary(dashboardResult.value);
@@ -208,10 +215,11 @@ export function DashboardPrivacyPage() {
         intent: "deletion",
       });
       const next = await requestAccountDeletion({ reason: deletionReason.trim() || undefined }, proof);
-      setDeletionState(next);
+      setDeletionState(next ?? (await fetchAccountDeletionState()));
       setDeletionConfirm("");
       setDeletionReason("");
       setStatusMessage("Deletion request submitted.");
+      await loadPrivacyState();
     } catch (error) {
       if (isApiUnavailable(error)) {
         setApiUnavailable(true);
@@ -221,7 +229,7 @@ export function DashboardPrivacyPage() {
     } finally {
       setDeletionBusy(false);
     }
-  }, [deletionConfirm, deletionReason, password, totp]);
+  }, [deletionConfirm, deletionReason, loadPrivacyState, password, totp]);
 
   const handleDeletionCancel = useCallback(async () => {
     setDeletionBusy(true);
@@ -234,8 +242,9 @@ export function DashboardPrivacyPage() {
         intent: "deletion",
       });
       const next = await cancelAccountDeletion(proof);
-      setDeletionState(next);
+      setDeletionState(next ?? (await fetchAccountDeletionState()));
       setStatusMessage("Deletion request cancelled.");
+      await loadPrivacyState();
     } catch (error) {
       if (isApiUnavailable(error)) {
         setApiUnavailable(true);
@@ -245,7 +254,7 @@ export function DashboardPrivacyPage() {
     } finally {
       setDeletionBusy(false);
     }
-  }, [password, totp]);
+  }, [loadPrivacyState, password, totp]);
 
   return (
     <section className="space-y-4">

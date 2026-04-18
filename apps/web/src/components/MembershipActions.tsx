@@ -111,10 +111,12 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
       <div>
         <p className="text-sm font-semibold text-slate-900">Membership options</p>
         <p className="text-sm text-slate-600">
-          Free Core stays open. Member lanes unlock faster Match Drops and higher queue priority.
+          Free Core stays open. Paid lanes increase match-drop cadence, queue priority, and concierge turnaround.
         </p>
-        <p className="text-xs text-slate-500">Safety Verification is required for everyone (phone + selfie).</p>
-        <p className="text-xs text-slate-500">Most members upgrade for faster introductions and priority handling.</p>
+        <p className="text-xs text-slate-500">
+          Phone verification is required for everyone, and photo review or selfie checks can still be required on some accounts.
+        </p>
+        <p className="text-xs text-slate-500">PayPal handles billing approval outside Verami, then routes you back here.</p>
         <p className="text-xs text-slate-500">Date Stakes remains an optional trust feature, not a required fee.</p>
       </div>
 
@@ -183,9 +185,9 @@ export function MembershipActions({ freeSelected = false, onChooseFreeCore }: Me
           </div>
         </div>
         <p className="mt-1 text-sm text-slate-600">
-          Complete onboarding, receive matches, and message after mutual match.
+          Finish onboarding, receive curated matches, and message once chat opens.
         </p>
-        <p className="mt-1 text-xs text-slate-500">Standard match cadence and standard queue priority.</p>
+        <p className="mt-1 text-xs text-slate-500">Standard match cadence, standard queue priority, and upgrade later if you want more speed.</p>
         <p className="mt-1 text-xs text-slate-500">Up to 3 profile photos.</p>
         <button
           type="button"

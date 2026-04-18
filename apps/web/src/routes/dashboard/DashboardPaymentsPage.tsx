@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 
 import { fetchGodModeStatus, setGodModeTier, type GodModeStatus, type GodModeTier } from "../../api/dashboard";
 import { fetchMembershipStatus } from "../../api/paypal";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { useSession } from "../../hooks/useSession";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 
 type MembershipSnapshot = Awaited<ReturnType<typeof fetchMembershipStatus>>;
 
@@ -29,6 +31,19 @@ export function DashboardPaymentsPage() {
   const [godModeLoading, setGodModeLoading] = useState(true);
   const [godModeBusyTier, setGodModeBusyTier] = useState<GodModeTier | null>(null);
   const [godModeError, setGodModeError] = useState<string | null>(null);
+  const journeyModel = buildStaticMemberJourney({
+    title: "Member journey",
+    summary:
+      "Payments and Date Stakes belong at the planning stage. They help warm conversations move forward, but they do not replace trust checks or curated fit.",
+    currentStepId: "plans",
+    completedStepIds: ["join", "verify", "profile", "matches"],
+    attentionStepIds: ["plans"],
+    nextAction: {
+      label: "Open Date Stakes",
+      detail: "Use stakes only once a conversation is warm enough to move toward a real plan.",
+      href: "/stakes",
+    },
+  });
 
   useEffect(() => {
     if (!userId) {
@@ -101,19 +116,24 @@ export function DashboardPaymentsPage() {
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Membership &amp; payments</h1>
         <p className="text-sm text-slate-600">
-          Core matching is active. Upgrade to a Member lane for priority and higher cadence.
+          Free Core keeps the product moving. Paid lanes change cadence and queue priority, while Date Stakes remain an optional planning tool.
         </p>
       </header>
+
+      <MemberJourneyCard model={journeyModel} compact />
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         {loading ? <p className="text-sm text-slate-600">Loading membership…</p> : null}
         {!loading && error ? <p className="text-sm text-rose-600">{error}</p> : null}
         {!loading && membership ? (
-          <div className="space-y-1 text-sm text-slate-700">
-            <p>Tier: {tierLabel(membership.tier)}</p>
+          <div className="space-y-2 text-sm text-slate-700">
+            <p className="font-semibold text-slate-900">Current lane: {tierLabel(membership.tier)}</p>
             <p>Status: {membership.planStatus}</p>
-            <p>Source: {membership.membershipSource ?? "n/a"}</p>
-            <p>Profile photos: up to {tierPhotoLimit(membership.tier)}</p>
+            <p>Billing source: {membership.membershipSource ?? "n/a"}</p>
+            <p>Profile photos included: up to {tierPhotoLimit(membership.tier)}</p>
+            <p className="text-xs text-slate-500">
+              Paid lanes affect speed and support priority. They do not remove verification or safety steps.
+            </p>
           </div>
         ) : null}
 
