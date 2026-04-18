@@ -225,6 +225,23 @@ export function MembershipPage() {
           .
         </p>
       </header>
+      <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Free Core</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Default starting lane</p>
+          <p className="mt-1 text-xs text-slate-600">You can keep matching and upgrade later without losing progress.</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Paid lanes</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Higher cadence, higher queue priority</p>
+          <p className="mt-1 text-xs text-slate-600">Paid access changes speed and support priority, not your safety requirements.</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Billing</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Handled in PayPal</p>
+          <p className="mt-1 text-xs text-slate-600">You approve externally, then we confirm the membership state back here.</p>
+        </div>
+      </div>
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -273,6 +290,9 @@ export function MembershipPage() {
       <MembershipActions freeSelected={freeSelected} onChooseFreeCore={handleChooseFreeCore} />
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
         <p className="mb-2">Ready to continue?</p>
+        <p className="mb-3 text-xs text-slate-500">
+          Free Core stays available even if you skip the paid lanes today.
+        </p>
         <Link
           to={nextPath}
           className="inline-flex rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"

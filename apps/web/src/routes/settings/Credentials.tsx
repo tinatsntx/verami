@@ -370,9 +370,9 @@ export function CredentialsPage() {
 
         {featureUnavailable ? (
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">Credentials are not available yet.</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Self-serve credentials are unavailable in this environment.</h2>
             <p className="mt-2 text-sm text-slate-600">
-              This feature is still rolling out for this environment. Please check back soon.
+              If you need a manual trust review for work, school, or licensing context, contact support and we can review it outside the self-serve flow.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <a

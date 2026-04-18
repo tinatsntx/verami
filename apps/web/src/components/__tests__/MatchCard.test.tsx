@@ -58,6 +58,23 @@ describe("MatchCard trust ladder", () => {
     expect(screen.getByRole("button", { name: "Signal I am ready to chat" })).toBeDisabled();
   });
 
+  it("shows safety tools before chat opens", () => {
+    render(
+      <MatchCard
+        viewerEmail="viewer@example.com"
+        viewerVerificationLevel={2}
+        item={baseItem}
+      />,
+    );
+
+    expect(screen.getByText("Safety tools")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Report profile" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request block help" })).toHaveAttribute(
+      "href",
+      "mailto:support@verami.app?subject=Manual%20block%20request",
+    );
+  });
+
   it("shows the moderation reference after a report is submitted", async () => {
     const submitReportMock = vi
       .spyOn(reportsApi, "submitReport")

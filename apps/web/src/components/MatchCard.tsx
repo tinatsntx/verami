@@ -92,6 +92,34 @@ function statusChipClasses(status: string): string {
   return "bg-slate-100 text-slate-700";
 }
 
+function compatibilityTypeLabel(type: string): string {
+  const normalized = type.trim().toUpperCase();
+  if (normalized === "FOUNDATIONAL") {
+    return "Foundational fit";
+  }
+  if (normalized === "PROCESS") {
+    return "Process fit";
+  }
+  return "Compatibility";
+}
+
+function compatibilityStatusLabel(status: string): string {
+  const normalized = status.trim().toUpperCase();
+  if (normalized === "STRONG") {
+    return "Strong alignment";
+  }
+  if (normalized === "GOOD") {
+    return "Good alignment";
+  }
+  if (normalized === "MIXED") {
+    return "Mixed signal";
+  }
+  if (normalized === "WATCH") {
+    return "Worth discussing early";
+  }
+  return "Still forming";
+}
+
 export function MatchCard({
   item,
   viewerEmail,
@@ -337,6 +365,61 @@ export function MatchCard({
   const compatibilityVector = item.compatibility?.vector ?? [];
   const foundationalMismatches = item.compatibility?.foundationalFit?.mismatches ?? [];
   const sharedChemistryTags = item.chemistry?.sharedTags ?? [];
+  const compatibilityPreview = compatibilityVector.slice(0, 4);
+  const compatibilityStrengths = compatibilityPreview
+    .filter((dimension) => {
+      const status = dimension.status.trim().toUpperCase();
+      return status === "STRONG" || status === "GOOD";
+    })
+    .map((dimension) => dimension.label);
+  const compatibilityWatchouts = compatibilityPreview
+    .filter((dimension) => {
+      const status = dimension.status.trim().toUpperCase();
+      return status === "MIXED" || status === "WATCH";
+    })
+    .map((dimension) => dimension.label);
+
+  const handleReportProfile = useCallback(async () => {
+    if (reportBusy) return;
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "profile",
+        targetId: item.id,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (error) {
+      console.error("report profile failed", error);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  }, [item.id, reportBusy, reportReason]);
+
+  const handleReportLastMessage = useCallback(async () => {
+    if (reportBusy || !lastOtherMessage) return;
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "message",
+        targetId: lastOtherMessage.id,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (error) {
+      console.error("report message failed", error);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  }, [lastOtherMessage, reportBusy, reportReason]);
 
   return (
     <article
@@ -396,16 +479,35 @@ export function MatchCard({
           ) : null}
           {compatibilityVector.length ? (
             <section>
-              <h4 className="text-sm font-semibold text-slate-800">Compatibility dimensions</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {compatibilityVector.slice(0, 6).map((dimension) => (
-                  <span
-                    key={dimension.id}
-                    className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
-                    title={dimension.explanation}
-                  >
-                    {dimension.label}: {dimension.status}
-                  </span>
+              <h4 className="text-sm font-semibold text-slate-800">Compatibility snapshot</h4>
+              <p className="mt-1 text-sm text-slate-700">
+                {compatibilityStrengths.length
+                  ? `Strongest early fit: ${compatibilityStrengths.join(", ")}.`
+                  : "This match is still forming, so treat the fit as directional rather than settled."}
+              </p>
+              {compatibilityWatchouts.length ? (
+                <p className="mt-1 text-sm text-slate-700">
+                  Worth discussing early: {compatibilityWatchouts.join(", ")}.
+                </p>
+              ) : null}
+              <div className="mt-3 space-y-2">
+                {compatibilityPreview.map((dimension) => (
+                  <div key={dimension.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{dimension.label}</p>
+                        <p className="text-xs text-slate-500">
+                          {compatibilityTypeLabel(dimension.type)} · {compatibilityStatusLabel(dimension.status)}
+                        </p>
+                      </div>
+                      <span
+                        className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
+                      >
+                        {compatibilityStatusLabel(dimension.status)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-600">{dimension.explanation}</p>
+                  </div>
                 ))}
               </div>
               {foundationalMismatches.length ? (
@@ -431,6 +533,54 @@ export function MatchCard({
           </section>
         </div>
       ) : null}
+
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-semibold text-slate-800">Safety tools</h4>
+            <p className="text-sm text-slate-600">
+              You can report the profile before chat opens. If you need space from this person, support can help with a manual block request.
+            </p>
+          </div>
+          <a
+            href="mailto:support@verami.app?subject=Manual%20block%20request"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-500 hover:text-brand-700"
+          >
+            Request block help
+          </a>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <select
+            aria-label="Report reason"
+            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+            value={reportReason}
+            onChange={(event) => setReportReason(event.target.value)}
+            disabled={reportBusy}
+          >
+            <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
+            <option value="HARASSMENT">Harassment</option>
+            <option value="JOB_SOLICITATION">Job solicitation / recruiting / networking</option>
+            <option value="NETWORKING_SALES">Networking / sales</option>
+          </select>
+          <button
+            type="button"
+            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+            disabled={reportBusy}
+            onClick={() => void handleReportProfile()}
+          >
+            Report profile
+          </button>
+          <button
+            type="button"
+            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+            disabled={reportBusy || !lastOtherMessage}
+            onClick={() => void handleReportLastMessage()}
+          >
+            Report last message
+          </button>
+          {reportNotice ? <span className="text-xs text-slate-500">{reportNotice}</span> : null}
+        </div>
+      </div>
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-start justify-between gap-3">
@@ -564,78 +714,6 @@ export function MatchCard({
               </button>
             </div>
             <p className="text-xs text-slate-500">Work talk is fine - job solicitation isn't.</p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <select
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
-                value={reportReason}
-                onChange={(event) => setReportReason(event.target.value)}
-                disabled={reportBusy}
-              >
-                <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
-                <option value="HARASSMENT">Harassment</option>
-                <option value="JOB_SOLICITATION">Job solicitation / recruiting / networking</option>
-                <option value="NETWORKING_SALES">Networking / sales</option>
-              </select>
-              <button
-                type="button"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-                disabled={reportBusy}
-                onClick={async () => {
-                  if (reportBusy) return;
-                  setReportBusy(true);
-                  setReportNotice(null);
-                  try {
-                    const response = await submitReport({
-                      targetType: "profile",
-                      targetId: item.id,
-                      reason: reportReason
-                    });
-                    setReportNotice(
-                      response.reference
-                        ? `Report received. Reference: ${response.reference}.`
-                        : "Report received.",
-                    );
-                  } catch (error) {
-                    console.error("report profile failed", error);
-                    setReportNotice("Could not submit report.");
-                  } finally {
-                    setReportBusy(false);
-                  }
-                }}
-              >
-                Report profile
-              </button>
-              <button
-                type="button"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-                disabled={reportBusy || !lastOtherMessage}
-                onClick={async () => {
-                  if (reportBusy || !lastOtherMessage) return;
-                  setReportBusy(true);
-                  setReportNotice(null);
-                  try {
-                    const response = await submitReport({
-                      targetType: "message",
-                      targetId: lastOtherMessage.id,
-                      reason: reportReason
-                    });
-                    setReportNotice(
-                      response.reference
-                        ? `Report received. Reference: ${response.reference}.`
-                        : "Report received.",
-                    );
-                  } catch (error) {
-                    console.error("report message failed", error);
-                    setReportNotice("Could not submit report.");
-                  } finally {
-                    setReportBusy(false);
-                  }
-                }}
-              >
-                Report last message
-              </button>
-              {reportNotice ? <span className="text-xs text-slate-500">{reportNotice}</span> : null}
-            </div>
           </div>
         ) : null}
 

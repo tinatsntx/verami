@@ -236,6 +236,30 @@ export function DashboardPrivacyPage() {
         <p className="text-sm text-slate-600">Manage data export and account deletion requests from one place.</p>
       </header>
 
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+        <h2 className="text-lg font-semibold text-slate-900">What happens here</h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Data export</p>
+            <p className="mt-1 text-xs text-slate-600">Request a JSON copy of your account records for your own archives.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Account deletion</p>
+            <p className="mt-1 text-xs text-slate-600">Schedule deletion with a clear confirmation flow and time window.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Urgent trust issue</p>
+            <p className="mt-1 text-xs text-slate-600">
+              If a member feels unsafe, use match reporting first, then email{" "}
+              <a href="mailto:support@verami.app" className="font-semibold text-[var(--verami-color-primary)] hover:opacity-80">
+                support@verami.app
+              </a>
+              .
+            </p>
+          </div>
+        </div>
+      </article>
+
       {loading ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 text-sm text-slate-600 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           Loading privacy controls...

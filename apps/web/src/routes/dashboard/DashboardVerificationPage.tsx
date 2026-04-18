@@ -182,6 +182,48 @@ export function DashboardVerificationPage() {
     if (!faceCheckSession) return null;
     return faceCheckSession.steps.find((entry) => !faceCheckSession.completedSteps.includes(entry.step)) ?? null;
   }, [faceCheckSession]);
+  const verificationChecklist = useMemo(
+    () => [
+      {
+        key: "phone",
+        label: "Phone verification",
+        complete: phoneVerified,
+        detail: phoneVerified ? "Ready" : "Required before trust-gated features unlock.",
+      },
+      {
+        key: "selfie",
+        label: "Selfie review",
+        complete: status?.selfieStatus === "approved",
+        detail:
+          status?.selfieStatus === "approved"
+            ? "Approved"
+            : status?.selfieStatus === "pending"
+              ? "Review in progress"
+              : "Needed for a stronger trust profile.",
+      },
+      {
+        key: "facecheck",
+        label: faceCheckRequired ? "Live selfie check" : "Optional live selfie re-check",
+        complete: !faceCheckEnabled || faceCheckStatus === "passed" || !faceCheckRequired,
+        detail:
+          !faceCheckEnabled
+            ? "Not required in this environment"
+            : faceCheckStatus === "passed"
+              ? "Passed"
+              : faceCheckRequired
+                ? "Needed before some matching or messaging features unlock."
+                : "Available if we need a stronger trust signal later.",
+      },
+    ],
+    [faceCheckEnabled, faceCheckRequired, faceCheckStatus, phoneVerified, status?.selfieStatus],
+  );
+  const nextStepMessage = useMemo(() => {
+    const incomplete = verificationChecklist.find((item) => !item.complete);
+    if (!incomplete) {
+      return "Your trust basics are in place. You can move back into matches and messages with fewer blockers.";
+    }
+    return `Next best move: ${incomplete.label}. ${incomplete.detail}`;
+  }, [verificationChecklist]);
 
   const refreshStatus = async () => {
     const requestId = statusRequestIdRef.current + 1;
@@ -401,6 +443,39 @@ export function DashboardVerificationPage() {
           </div>
         ) : null}
 
+        <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h2 className="text-sm font-semibold text-slate-900">Verification checklist</h2>
+            <div className="mt-3 space-y-2">
+              {verificationChecklist.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{item.label}</p>
+                    <p className="text-xs text-slate-600">{item.detail}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      item.complete ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {item.complete ? "Ready" : "Needs action"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h2 className="text-sm font-semibold text-slate-900">What this unlocks</h2>
+            <p className="mt-2 text-sm text-slate-700">{nextStepMessage}</p>
+            <p className="mt-3 text-xs text-slate-500">
+              Trust checks never change your preferences or matching logic. They only affect access to trust-gated features.
+            </p>
+          </div>
+        </div>
+
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to="/intake/media"
@@ -409,10 +484,16 @@ export function DashboardVerificationPage() {
             Open verification flow
           </Link>
           <Link
+            to="/dashboard/privacy"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+          >
+            Privacy & support
+          </Link>
+          <Link
             to="/settings/credentials"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
-            Trust & credentials
+            Credentials
           </Link>
         </div>
       </article>

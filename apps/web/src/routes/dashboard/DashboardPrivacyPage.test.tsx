@@ -30,6 +30,7 @@ describe("DashboardPrivacyPage", () => {
     expect(
       await screen.findByText("Privacy request API is unavailable in this environment"),
     ).toBeInTheDocument();
+    expect(screen.getByText("What happens here")).toBeInTheDocument();
     expect(screen.queryByText("Privacy workflows are being finalized")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request data export" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request account deletion" })).toBeInTheDocument();
