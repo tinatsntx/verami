@@ -1,5 +1,10 @@
 # Ship Log
 
+## 2026-04-18
+
+- Phase F1 ended as the final truthful launch-execution stop state: `operator_blocked_no_repo_changes`. The locked candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no truthful managed live dispatch was authorized.
+- I rechecked the final governance gate and the stop packet is unchanged: `pilot-live-signoff` still has `protection_rules=[]`, a fresh required-reviewer attempt still fails with GitHub `422`, repo and environment secret scopes are still empty, and there is still no owner-approved fallback governance artifact in repo evidence.
+
 ## 2026-04-17
 
 - Phase L1 ended with the same truthful stop state: `operator_blocked_no_repo_changes`. The locked candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no truthful managed live dispatch was authorized.
