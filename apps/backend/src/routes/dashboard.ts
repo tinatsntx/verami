@@ -26,6 +26,7 @@ import {
 import { getFaceCheckState } from "../services/faceCheck";
 import { buildMatchOperatingMetricsForUser } from "../services/matchOperatingMetrics";
 import { buildMemberActionPlan } from "../services/memberActionPlan";
+import { listStakesForMatch } from "../services/dateStakeService";
 
 export const dashboardRouter = Router();
 
@@ -813,6 +814,34 @@ function isMissingDateStakeTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ["datestake", "date_stakes"]);
 }
 
+function serializeDashboardDateStake(stake: {
+  id: string;
+  status: string;
+  amountCents: number;
+  currency: string;
+  graceWindowHours: number;
+  ruleOutcome: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  authorizedAt: Date | null;
+  releasedAt: Date | null;
+  completedAt: Date | null;
+}) {
+  return {
+    id: stake.id,
+    status: stake.status,
+    amountCents: stake.amountCents,
+    currency: stake.currency,
+    graceWindowHours: stake.graceWindowHours,
+    ruleOutcome: stake.ruleOutcome,
+    createdAt: stake.createdAt.toISOString(),
+    updatedAt: stake.updatedAt.toISOString(),
+    authorizedAt: stake.authorizedAt?.toISOString() ?? null,
+    releasedAt: stake.releasedAt?.toISOString() ?? null,
+    completedAt: stake.completedAt?.toISOString() ?? null,
+  };
+}
+
 function isMissingMatchSlateTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ["matchslate", "match_slates"]);
 }
@@ -1288,6 +1317,15 @@ dashboardRouter.get(
       requestOrigin,
     );
     const mapValue = asRecord(partner.valuesMap?.map);
+    let latestDateStake = null;
+    try {
+      const [stake] = await listStakesForMatch(match.id);
+      latestDateStake = stake ? serializeDashboardDateStake(stake) : null;
+    } catch (error) {
+      if (!isMissingDateStakeTableError(error)) {
+        throw error;
+      }
+    }
 
     res.json({
       ok: true,
@@ -1301,6 +1339,7 @@ dashboardRouter.get(
         state: asString(mapValue.state),
         bio: partner.profile.bio ?? null,
         photos: profilePhotos,
+        dateStake: latestDateStake,
         snapshotSummary: buildSnapshotSummary(mapValue),
       },
     });

@@ -160,9 +160,26 @@ describeDb("dashboard hub routes", () => {
         body: "Hey there!",
       },
     });
+    await prisma.dateStake.create({
+      data: {
+        matchId: match.id,
+        initiatorId: userId,
+        counterpartId: otherUserId,
+        amountCents: 500,
+        currency: "USD",
+        status: "authorized",
+        graceWindowHours: 4,
+        authorizedAt: new Date(),
+      },
+    });
   });
 
   afterAll(async () => {
+    await prisma.dateStake.deleteMany({
+      where: {
+        OR: [{ initiatorId: userId }, { initiatorId: otherUserId }, { counterpartId: userId }, { counterpartId: otherUserId }],
+      },
+    });
     await prisma.matchMessage.deleteMany({
       where: {
         OR: [{ senderId: userId }, { senderId: otherUserId }],
@@ -211,6 +228,7 @@ describeDb("dashboard hub routes", () => {
     expect(response.body?.profile?.displayName).toBe("Ari");
     expect(response.body?.profile?.city).toBe("Austin");
     expect(response.body?.profile?.state).toBe("TX");
+    expect(response.body?.profile?.dateStake?.status).toBe("authorized");
     expect(response.body?.profile?.snapshotSummary?.relationshipIntent).toBe("long_term");
   });
 

@@ -219,6 +219,19 @@ export type DashboardMatchProfile = {
     phoneVerified?: boolean;
     selfieVerified?: boolean;
   } | null;
+  dateStake?: {
+    id: string;
+    status: string;
+    amountCents: number;
+    currency: string;
+    graceWindowHours: number;
+    ruleOutcome?: string | null;
+    createdAt: string;
+    updatedAt: string;
+    authorizedAt?: string | null;
+    releasedAt?: string | null;
+    completedAt?: string | null;
+  } | null;
   snapshotSummary: DashboardSummary["profile"]["snapshotSummary"];
 };
 
