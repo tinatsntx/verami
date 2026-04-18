@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
 import {
   cancelAccountDeletion,
   downloadDataExport,
@@ -12,7 +13,9 @@ import {
   type AccountDeletionState,
   type DataExportStatus,
 } from "../../api/accountDeletion";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { HttpError } from "../../api/http";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -66,6 +69,7 @@ export function DashboardPrivacyPage() {
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
 
   const [deletionState, setDeletionState] = useState<AccountDeletionState | null>(null);
   const [exportStatus, setExportStatus] = useState<DataExportStatus | null>(null);
@@ -96,26 +100,46 @@ export function DashboardPrivacyPage() {
   const loadPrivacyState = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
-    try {
-      const [nextDeletionState, nextExportStatus] = await Promise.all([
-        fetchAccountDeletionState(),
-        fetchDataExportStatus(),
-      ]);
-      setDeletionState(nextDeletionState);
-      setExportStatus(nextExportStatus);
-      setApiUnavailable(false);
-    } catch (error) {
-      if (isApiUnavailable(error)) {
-        setApiUnavailable(true);
-        setDeletionState(null);
-        setExportStatus(null);
-      } else {
-        setLoadError(toMessage(error, "We couldn’t load privacy status right now."));
-      }
-    } finally {
-      setLoading(false);
+    const [deletionResult, exportResult, dashboardResult] = await Promise.allSettled([
+      fetchAccountDeletionState(),
+      fetchDataExportStatus(),
+      fetchDashboardSummary(),
+    ]);
+
+    if (dashboardResult.status === "fulfilled") {
+      setDashboardSummary(dashboardResult.value);
+    } else {
+      console.error("dashboard summary fetch failed", dashboardResult.reason);
+      setDashboardSummary(null);
     }
+
+    if (deletionResult.status === "fulfilled" && exportResult.status === "fulfilled") {
+      setDeletionState(deletionResult.value);
+      setExportStatus(exportResult.value);
+      setApiUnavailable(false);
+      setLoading(false);
+      return;
+    }
+
+    const error =
+      deletionResult.status === "rejected"
+        ? deletionResult.reason
+        : exportResult.status === "rejected"
+          ? exportResult.reason
+          : new Error("privacy_state_unavailable");
+    if (isApiUnavailable(error)) {
+      setApiUnavailable(true);
+      setDeletionState(null);
+      setExportStatus(null);
+    } else {
+      setLoadError(toMessage(error, "We couldn’t load privacy status right now."));
+    }
+    setLoading(false);
   }, []);
+  const memberJourney = useMemo(
+    () => (dashboardSummary ? buildDashboardMemberJourney(dashboardSummary, "safety") : null),
+    [dashboardSummary],
+  );
 
   useEffect(() => {
     void loadPrivacyState();
@@ -235,6 +259,8 @@ export function DashboardPrivacyPage() {
         <h1 className="mt-2 text-2xl font-semibold text-slate-900">Privacy</h1>
         <p className="text-sm text-slate-600">Manage data export and account deletion requests from one place.</p>
       </header>
+
+      {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <h2 className="text-lg font-semibold text-slate-900">What happens here</h2>

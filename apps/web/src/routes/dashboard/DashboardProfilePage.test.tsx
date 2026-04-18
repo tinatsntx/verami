@@ -241,6 +241,7 @@ describe('DashboardProfilePage', () => {
     );
 
     expect(await screen.findByText('Chemistry (optional)')).toBeInTheDocument();
+    expect(screen.getByText('Member journey')).toBeInTheDocument();
     expect(screen.getByText('No profile photos')).toBeInTheDocument();
     expect(screen.getByText('Selected profile photos: 0')).toBeInTheDocument();
     expect(

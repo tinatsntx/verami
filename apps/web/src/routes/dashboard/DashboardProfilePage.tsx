@@ -20,10 +20,12 @@ import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { ConversationPrompts } from "../../components/ConversationPrompts";
 import { ProfileStrengthCard } from "../../components/ProfileStrengthCard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { ProfilePhotoManagerCard } from "../../components/profile/ProfilePhotoManagerCard";
 import { ProfileQuickEditCard } from "../../components/profile/ProfileQuickEditCard";
 import { ProfileSafetyCard } from "../../components/profile/ProfileSafetyCard";
 import { ProfileSnapshotCard } from "../../components/profile/ProfileSnapshotCard";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import { buildProfileFieldVariants, type ProfileFieldVariant } from "../../lib/suggestions";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -237,6 +239,10 @@ export function DashboardProfilePage() {
 
   const verificationComplete = Boolean(
     summary?.verification.phoneVerified && summary?.verification.selfieStatus === "approved",
+  );
+  const memberJourney = useMemo(
+    () => (summary ? buildDashboardMemberJourney(summary, "profile") : null),
+    [summary],
   );
 
   const photoHelperText = useMemo(() => {
@@ -624,6 +630,8 @@ export function DashboardProfilePage() {
           </Link>
         </div>
       </header>
+
+      {memberJourney ? <MemberJourneyCard model={memberJourney} /> : null}
 
       <ProfileSnapshotCard
         relationshipIntent={snapshotSummary.relationshipIntent}

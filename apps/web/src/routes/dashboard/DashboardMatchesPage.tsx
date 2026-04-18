@@ -13,8 +13,12 @@ import {
 } from "../../api/dashboard";
 import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
+import { submitReport } from "../../api/reports";
+import { SafetyToolsCard } from "../../components/SafetyToolsCard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { ResultsPage } from "../results/ResultsPage";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from "../../lib/suggestions";
 
 type TriageTab = "new" | "reply_needed" | "planning" | "all";
@@ -87,6 +91,9 @@ export function DashboardMatchesPage() {
   const [resultsKey, setResultsKey] = useState(0);
   const [activeTab, setActiveTab] = useState<TriageTab>("new");
   const [planningIds, setPlanningIds] = useState<string[]>([]);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("UNSAFE_BEHAVIOR");
 
   useEffect(() => {
     let active = true;
@@ -352,6 +359,40 @@ export function DashboardMatchesPage() {
       !selectedThread.introWindowClosed &&
       selectedThread.lastMessage,
   );
+  const memberJourney = useMemo(
+    () =>
+      summary
+        ? buildDashboardMemberJourney(summary, selectedThreadEligibleForStake ? "plans" : "matches")
+        : null,
+    [selectedThreadEligibleForStake, summary],
+  );
+
+  useEffect(() => {
+    setReportNotice(null);
+  }, [selectedMatchId]);
+
+  const handleReportSelectedProfile = async () => {
+    if (reportBusy || !selectedThread) {
+      return;
+    }
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "profile",
+        targetId: selectedProfile?.partnerId ?? selectedThread.partnerId ?? selectedThread.matchId,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (error) {
+      console.error("dashboard matches report failed", error);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -360,7 +401,7 @@ export function DashboardMatchesPage() {
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Matches</h1>
             <p className="text-sm text-slate-600">
-              Curated drops — fewer, better matches so you can focus on real conversations.
+              Curated drops, explainable fit notes, and clear safety exits so you can focus on real conversations.
             </p>
           </div>
           {canSeed ? (
@@ -381,6 +422,8 @@ export function DashboardMatchesPage() {
           <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{seedError}</p>
         ) : null}
       </section>
+
+      {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
 
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -517,7 +560,19 @@ export function DashboardMatchesPage() {
                     <p className="mt-2 text-xs text-slate-500">No profile photos shared yet.</p>
                   )}
                   {selectedProfile.bio ? <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p> : null}
-                  <WhyThisMatch bullets={whyThisMatchBullets} className="mt-3" />
+                  <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" className="mt-3" />
+                  <p className="mt-2 text-xs text-slate-500">
+                    Treat this as a conversation starter, not a deterministic score.
+                  </p>
+                  <SafetyToolsCard
+                    className="mt-3"
+                    description="Report this profile before chat opens, or ask support for a manual block if you need distance from this person."
+                    reportReason={reportReason}
+                    reportBusy={reportBusy}
+                    reportNotice={reportNotice}
+                    onReportReasonChange={setReportReason}
+                    onReportProfile={() => void handleReportSelectedProfile()}
+                  />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"

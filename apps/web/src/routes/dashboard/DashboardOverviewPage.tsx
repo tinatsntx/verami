@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
@@ -62,6 +64,7 @@ export function DashboardOverviewPage() {
   }, []);
 
   const focusItems = useMemo(() => summary?.nextBestActions.slice(0, 3) ?? [], [summary]);
+  const journey = useMemo(() => (summary ? buildDashboardMemberJourney(summary) : null), [summary]);
 
   if (loading) {
     return (
@@ -95,6 +98,8 @@ export function DashboardOverviewPage() {
           Everything you need to date intentionally—profile, matches, messages, and help.
         </p>
       </header>
+
+      {journey ? <MemberJourneyCard model={journey} /> : null}
 
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="mb-3 flex items-center justify-between gap-2">

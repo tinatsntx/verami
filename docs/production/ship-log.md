@@ -58,6 +58,11 @@
 - Reworked `/admin` -> `Pilot` so operators can apply named pilot presets and inspect recent launch-control audit history from one panel.
 - Added Phase 2.5 production docs for signoff, drills, and pilot go/no-go / rollback.
 
+## 2026-04-18
+
+- Added a reusable member journey model and status rail across launch gate, waitlist, login, dashboard overview, profile, verification, privacy, matches, and messages so members see one coherent path from access through trust, profile signal, curated intros, planning, and safety.
+- Extended trust and safety cues into match-detail and live-message surfaces with consistent report/manual-block support, while aligning match explainability copy so fit notes read as conversation starters rather than deterministic scores.
+
 ## 2026-04-15
 
 - Declared `apps/backend` as the canonical production member backend and documented route ownership.

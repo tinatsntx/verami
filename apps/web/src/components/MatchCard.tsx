@@ -8,6 +8,7 @@ import {
   type MatchChatState,
 } from "../api/matches";
 import { JobSolicitationModal } from "./JobSolicitationModal";
+import { SafetyToolsCard } from "./SafetyToolsCard";
 import { submitReport } from "../api/reports";
 import { submitSafetySignalFeedback } from "../api/safety";
 
@@ -534,53 +535,16 @@ export function MatchCard({
         </div>
       ) : null}
 
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h4 className="text-sm font-semibold text-slate-800">Safety tools</h4>
-            <p className="text-sm text-slate-600">
-              You can report the profile before chat opens. If you need space from this person, support can help with a manual block request.
-            </p>
-          </div>
-          <a
-            href="mailto:support@verami.app?subject=Manual%20block%20request"
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-500 hover:text-brand-700"
-          >
-            Request block help
-          </a>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <select
-            aria-label="Report reason"
-            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
-            value={reportReason}
-            onChange={(event) => setReportReason(event.target.value)}
-            disabled={reportBusy}
-          >
-            <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
-            <option value="HARASSMENT">Harassment</option>
-            <option value="JOB_SOLICITATION">Job solicitation / recruiting / networking</option>
-            <option value="NETWORKING_SALES">Networking / sales</option>
-          </select>
-          <button
-            type="button"
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-            disabled={reportBusy}
-            onClick={() => void handleReportProfile()}
-          >
-            Report profile
-          </button>
-          <button
-            type="button"
-            className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-            disabled={reportBusy || !lastOtherMessage}
-            onClick={() => void handleReportLastMessage()}
-          >
-            Report last message
-          </button>
-          {reportNotice ? <span className="text-xs text-slate-500">{reportNotice}</span> : null}
-        </div>
-      </div>
+      <SafetyToolsCard
+        description="Report the profile before chat opens, report the latest incoming message if needed, or ask support for a manual block."
+        reportReason={reportReason}
+        reportBusy={reportBusy}
+        reportNotice={reportNotice}
+        canReportLastMessage={Boolean(lastOtherMessage)}
+        onReportReasonChange={setReportReason}
+        onReportProfile={() => void handleReportProfile()}
+        onReportLastMessage={() => void handleReportLastMessage()}
+      />
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-start justify-between gap-3">

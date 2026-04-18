@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
+import { submitReport } from "../../api/reports";
 import {
   fetchMatchChatMessages,
   sendMatchChatMessage,
@@ -17,12 +18,15 @@ import {
   type DashboardMatchProfile,
   type DashboardSummary,
 } from "../../api/dashboard";
+import { SafetyToolsCard } from "../../components/SafetyToolsCard";
 import { ConvoStarters } from "../../components/ConvoStarters";
 import { DraftWithVerami } from "../../components/DraftWithVerami";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { Composer } from "../../components/messages/Composer";
 import { ConversationLayout } from "../../components/messages/ConversationLayout";
 import { MessageList, type ConversationMessage } from "../../components/messages/MessageList";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import {
   buildConvoStarters,
   buildWhyThisMatchBullets,
@@ -102,6 +106,9 @@ export function DashboardMessagesPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [matchProfileCache, setMatchProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("UNSAFE_BEHAVIOR");
   const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const keepPinnedToBottomRef = useRef(true);
 
@@ -498,6 +505,74 @@ export function DashboardMessagesPage() {
       : selectedMatchCanChat
         ? "Write your message…"
         : "Chat opens once both people confirm.";
+  const memberJourney = useMemo(
+    () =>
+      summary
+        ? buildDashboardMemberJourney(
+            summary,
+            selectedConversation === "concierge"
+              ? "matches"
+              : selectedMatchCanChat
+                ? "plans"
+                : "matches",
+          )
+        : null,
+    [selectedConversation, selectedMatchCanChat, summary],
+  );
+  const selectedMatchLastIncomingMessage = useMemo(
+    () => [...selectedMatchMessages].reverse().find((message) => !message.isYou) ?? null,
+    [selectedMatchMessages],
+  );
+
+  useEffect(() => {
+    setReportNotice(null);
+  }, [selectedConversation]);
+
+  const handleReportSelectedProfile = async () => {
+    if (reportBusy || !selectedMatchThread) {
+      return;
+    }
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "profile",
+        targetId: selectedMatchProfile?.partnerId ?? selectedMatchThread.partnerId ?? selectedMatchThread.matchId,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (err) {
+      console.error("dashboard messages report profile failed", err);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
+  const handleReportSelectedMessage = async () => {
+    if (reportBusy || !selectedMatchLastIncomingMessage) {
+      return;
+    }
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "message",
+        targetId: selectedMatchLastIncomingMessage.id,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (err) {
+      console.error("dashboard messages report message failed", err);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   const conversationList = (
     <section className="space-y-2">
@@ -572,10 +647,10 @@ export function DashboardMessagesPage() {
     selectedConversation === "concierge"
       ? "Your concierge helps you start, follow up, and plan dates — drafts only."
       : selectedMatchChatState?.windowClosed
-        ? "Intro window closed before first message."
+        ? "Intro window closed before first message. Safety tools still stay available."
       : selectedMatchThread?.status === "chat_open"
-        ? "Conversation is active."
-        : "Both people need to confirm chat before messaging.";
+        ? "Conversation is active. Use fit notes and safety tools before you send."
+        : "Both people need to confirm chat before messaging. Safety tools are still live.";
 
   const threadHeader = (
     <div className="min-w-0">
@@ -648,7 +723,8 @@ export function DashboardMessagesPage() {
           </div>
         </article>
       ) : null}
-      <WhyThisMatch bullets={whyThisMatchBullets} />
+      <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" />
+      <p className="text-xs text-slate-500">Treat this as a conversation starter, not a deterministic score.</p>
     </div>
   ) : null;
 
@@ -703,6 +779,22 @@ export function DashboardMessagesPage() {
     </section>
   ) : (
     <section className="space-y-3">
+      {selectedMatchThread ? (
+        <SafetyToolsCard
+          description={
+            selectedMatchCanChat
+              ? "If something feels off during chat, report the profile or the latest incoming message, or ask support for a manual block."
+              : "Before chat opens, you can still report this profile or ask support for a manual block."
+          }
+          reportReason={reportReason}
+          reportBusy={reportBusy}
+          reportNotice={reportNotice}
+          canReportLastMessage={Boolean(selectedMatchLastIncomingMessage)}
+          onReportReasonChange={setReportReason}
+          onReportProfile={() => void handleReportSelectedProfile()}
+          onReportLastMessage={() => void handleReportSelectedMessage()}
+        />
+      ) : null}
       <ConvoStarters starters={convoStarters} onSelect={(value) => setSelectedMatchInput(value)} disabled={!selectedMatchCanChat} />
       {selectedMatchThread ? (
         <DraftWithVerami
@@ -729,6 +821,8 @@ export function DashboardMessagesPage() {
       <p className="text-sm text-slate-600">
         Your concierge helps you start, follow up, and plan dates — drafts only. You choose what to send.
       </p>
+
+      {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
 
       <ConversationLayout
         conversationList={conversationList}

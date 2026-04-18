@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
 import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { fetchSession } from "../../api/session";
+import { buildStaticMemberJourney, resolveMemberJourneyStepFromPath } from "../../lib/memberJourney";
 
 const INTAKE_START_PATH = "/intake/account";
 const DASHBOARD_PATH = "/dashboard";
@@ -38,12 +40,33 @@ export function LoginPage() {
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
   const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
   const emailCallbackUrl = useMemo(() => INTAKE_START_PATH, []);
+  const loginStep = useMemo(() => resolveMemberJourneyStepFromPath(callbackUrl), [callbackUrl]);
   const sentFromQuery = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return params.get("sent") === "1";
   }, [location.search]);
   const isEmailFlow = emailEnabled && (emailStatus === "sent" || sentFromQuery);
   const redirectTarget = isEmailFlow ? INTAKE_START_PATH : callbackUrl;
+  const loginJourney = useMemo(() => {
+    const completedStepIds: Array<"join"> = loginStep === "join" ? [] : ["join"];
+
+    return buildStaticMemberJourney({
+      title: "What happens after sign-in",
+      summary:
+        "Verami checks whether you should land in verification, profile setup, curated matches, planning, or safety tools instead of forcing you back to the start.",
+      currentStepId: loginStep,
+      completedStepIds,
+      nextAction: null,
+      customSummaries: {
+        join: "Existing members keep their access and previous progress when they log back in.",
+        verify: "If trust checks are still missing, we route you there before chat blockers surprise you.",
+        profile: "If your profile still needs work, we send you back into setup instead of dropping you in the dashboard cold.",
+        matches: "If your profile is ready, you land where curated intros and conversations already live.",
+        plans: "Warm conversations can move into Date Stakes and planning without another disconnected handoff.",
+        safety: "Privacy, reporting, and support tools stay accessible after login without leaving the member flow.",
+      },
+    });
+  }, [loginStep]);
 
   const resolveRedirectTarget = async (
     target: string,
@@ -262,9 +285,11 @@ export function LoginPage() {
               </span>
               <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Log into your account</h1>
               <p className="text-sm text-slate-600 sm:text-base">
-                Continue with a trusted provider to access your concierge dashboard and intake flow.
+                Continue with a trusted provider to pick up at the right member step instead of guessing where Verami will send you next.
               </p>
             </div>
+
+            <MemberJourneyCard model={loginJourney} compact />
 
             <div className="space-y-4">
               {sessionLoading && forceShowLogin && (

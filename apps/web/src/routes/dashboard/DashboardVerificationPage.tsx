@@ -8,7 +8,9 @@ import {
   uploadFaceCheckStep,
   type IdentityStatusResponse,
 } from "../../api/identity";
-import { fetchDashboardSummary } from "../../api/dashboard";
+import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import {
   faceCheckResolvedForAttempt,
   mergeIdentityStatusForActiveFaceCheck,
@@ -66,6 +68,7 @@ function sleep(ms: number): Promise<void> {
 
 export function DashboardVerificationPage() {
   const [status, setStatus] = useState<IdentityStatusResponse | null>(null);
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
   const [dashboardPhoneVerified, setDashboardPhoneVerified] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,9 +137,11 @@ export function DashboardVerificationPage() {
         }
 
         if (dashboardResult.status === "fulfilled") {
+          setDashboardSummary(dashboardResult.value);
           setDashboardPhoneVerified(Boolean(dashboardResult.value.verification.phoneVerified));
         } else {
           console.error("dashboard summary fetch failed", dashboardResult.reason);
+          setDashboardSummary(null);
           setDashboardPhoneVerified(null);
         }
 
@@ -224,6 +229,11 @@ export function DashboardVerificationPage() {
     }
     return `Next best move: ${incomplete.label}. ${incomplete.detail}`;
   }, [verificationChecklist]);
+  const dashboardJourney = useMemo(
+    () =>
+      dashboardSummary ? <MemberJourneyCard model={buildDashboardMemberJourney(dashboardSummary, "verify")} /> : null,
+    [dashboardSummary],
+  );
 
   const refreshStatus = async () => {
     const requestId = statusRequestIdRef.current + 1;
@@ -428,6 +438,8 @@ export function DashboardVerificationPage() {
           features unlock.
         </p>
       </header>
+
+      {dashboardJourney}
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         {loading ? <p className="text-sm text-slate-600">Loading verification status…</p> : null}
