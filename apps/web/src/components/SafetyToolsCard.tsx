@@ -1,14 +1,14 @@
 type SafetyToolsCardProps = {
   title?: string;
   description: string;
-  reportReason: string;
+  reportReason?: string;
   reportNotice?: string | null;
   reportBusy?: boolean;
   canReportLastMessage?: boolean;
   supportHref?: string;
   supportLabel?: string;
   className?: string;
-  onReportReasonChange: (value: string) => void;
+  onReportReasonChange?: (value: string) => void;
   onReportProfile?: () => void;
   onReportLastMessage?: () => void;
 };
@@ -16,7 +16,7 @@ type SafetyToolsCardProps = {
 export function SafetyToolsCard({
   title = "Safety tools",
   description,
-  reportReason,
+  reportReason = "UNSAFE_BEHAVIOR",
   reportNotice = null,
   reportBusy = false,
   canReportLastMessage = false,
@@ -27,7 +27,7 @@ export function SafetyToolsCard({
   onReportProfile,
   onReportLastMessage,
 }: SafetyToolsCardProps) {
-  const showReportActions = Boolean(onReportProfile || onReportLastMessage);
+  const showReportActions = Boolean((onReportProfile || onReportLastMessage) && onReportReasonChange);
 
   return (
     <section
@@ -57,7 +57,7 @@ export function SafetyToolsCard({
             aria-label="Safety report reason"
             className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
             value={reportReason}
-            onChange={(event) => onReportReasonChange(event.target.value)}
+            onChange={(event) => onReportReasonChange?.(event.target.value)}
             disabled={reportBusy}
           >
             <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>

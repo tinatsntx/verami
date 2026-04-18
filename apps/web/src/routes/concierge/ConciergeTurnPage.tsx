@@ -11,9 +11,12 @@ import {
 } from "../../api/conciergeTurn";
 import { HttpError } from "../../api/http";
 import { logRequestId, readErrorEnvelope, resolveRequestId } from "../../api/errorEnvelope";
+import { SafetyToolsCard } from "../../components/SafetyToolsCard";
 import { ConciergeQuestion } from "../../components/concierge/ConciergeQuestion";
 import { ConciergeSlate } from "../../components/concierge/ConciergeSlate";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { useSession } from "../../hooks/useSession";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 import { formatDistance } from "../../utils/formatDistance";
 
 const STATE_TOKEN_STORAGE_KEY = "verami:concierge-turn-token";
@@ -97,8 +100,7 @@ function SnapshotSummary({ snapshot }: { snapshot: Record<string, unknown> }) {
   }
   const record = valuesMap as Record<string, unknown>;
   const intent = formatIntent(record.intent);
-  const distance =
-    typeof record.distance_km === "number" ? formatDistance(record.distance_km) : null;
+  const distance = typeof record.distance_km === "number" ? formatDistance(record.distance_km) : null;
   const ageRange = formatAgeRange(record.age_range);
   const lifestyle = formatLifestyle(record.lifestyle);
   const kids = formatKidsPreference(record.family);
@@ -154,6 +156,32 @@ export function ConciergeTurnPage() {
     return Math.round(safeValue * 100);
   }, [confidence, flowClosed]);
   const confidenceLabel = flowClosed && confidencePct === 0 ? "Ready" : `${confidencePct}%`;
+  const journeyModel = useMemo(
+    () =>
+      buildStaticMemberJourney({
+        title: "Member journey",
+        summary:
+          "Concierge is the guided bridge between profile setup and curated matches. It tightens signal, suggests better intros, and keeps fit explanations human.",
+        currentStepId: "matches",
+        completedStepIds: ["join", "verify", "profile"],
+        attentionStepIds: ["matches"],
+        nextAction: flowClosed
+          ? {
+              label: "Review curated matches",
+              detail: "Your updated snapshot is ready. Use it to compare curated intros and conversation starters.",
+              href: "/results",
+            }
+          : {
+              label: "Return to dashboard",
+              detail: "Your progress is saved to this browser, so you can leave and resume later.",
+              href: "/dashboard",
+            },
+        customSummaries: {
+          matches: "Guided follow-up improves curation, but it does not guarantee outcomes or replace your judgment.",
+        },
+      }),
+    [flowClosed],
+  );
 
   const executeTurn = useCallback(
     async (event: ConciergeTurnEvent, overrideToken?: string | null) => {
@@ -179,7 +207,7 @@ export function ConciergeTurnPage() {
         const callbackUrl = encodeURIComponent(`${location.pathname}${location.search}`);
 
         if (err instanceof HttpError) {
-          const status = err.response.status;
+          const statusCode = err.response.status;
           const envelope = await readErrorEnvelope(err);
           const reason =
             envelope?.details && typeof envelope.details.reason === "string" ? envelope.details.reason : null;
@@ -190,30 +218,30 @@ export function ConciergeTurnPage() {
           requestId = resolveRequestId(err, envelope);
           logRequestId("concierge-turn", requestId);
 
-          if (status === 401) {
-            message = "Please sign in to continue with the AI matchmaker.";
+          if (statusCode === 401) {
+            message = "Please sign in to continue with Verami Concierge.";
             actionLabel = "Sign in";
             actionPath = `/login?callbackUrl=${callbackUrl}`;
-          } else if (status === 403) {
+          } else if (statusCode === 403) {
             switch (normalizedReason) {
               case "out_of_pilot":
               case "waitlist_only":
               case "geo_required": {
                 message =
-                  "We are currently rolling out in Dallas–Fort Worth. Join the waitlist or re-check eligibility.";
+                  "We are currently rolling out in Dallas-Fort Worth. Join the waitlist or re-check eligibility.";
                 actionLabel = "Go to launch gate";
                 actionPath = `/launch-gate?callbackUrl=${callbackUrl}`;
                 break;
               }
               case "membership_required": {
-                message = "Membership is required before using the AI matchmaker.";
+                message = "Membership is required before using Verami Concierge.";
                 actionLabel = "View membership options";
                 actionPath = "/membership";
                 break;
               }
               case "step_up_verification_required":
               case "additional_verification_required": {
-                message = "Additional verification is required before using the AI matchmaker.";
+                message = "Additional verification is required before using Verami Concierge.";
                 actionLabel = "Complete verification";
                 actionPath = "/verify/selfie";
                 break;
@@ -225,13 +253,13 @@ export function ConciergeTurnPage() {
                 break;
               }
             }
-          } else if (status === 428) {
+          } else if (statusCode === 428) {
             if (code === "RCFA_REQUIRED" || (reason && reason.startsWith("RCFA"))) {
-              message = "RCFA is required before the AI matchmaker can continue.";
+              message = "RCFA is required before Concierge can continue.";
               actionLabel = "Complete RCFA";
               actionPath = "/intake/rcfa";
             } else if (code === "MEMBERSHIP_REQUIRED") {
-              message = "Membership is required before the AI matchmaker can continue.";
+              message = "Membership is required before Concierge can continue.";
               actionLabel = "View membership options";
               actionPath = "/membership";
             } else {
@@ -301,19 +329,47 @@ export function ConciergeTurnPage() {
       <main className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10">
         <div className="space-y-2">
           <p className="text-sm font-semibold uppercase tracking-widest text-indigo-500">Concierge</p>
-          <h1 className="text-3xl font-semibold text-slate-900">AI Matchmaker</h1>
+          <h1 className="text-3xl font-semibold text-slate-900">Verami Concierge</h1>
           <p className="max-w-2xl text-base text-slate-600">
-            Answer one question at a time and we&apos;ll shape your profile and match slate in real time.
+            One question at a time, Concierge tightens your profile signal, improves curated match drops, and suggests
+            better conversation starters. You can pause and resume later.
           </p>
         </div>
 
+        <MemberJourneyCard model={journeyModel} compact />
+
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Confidence</p>
-            <p className="mt-1 text-3xl font-semibold text-slate-900">{confidenceLabel}</p>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {flowClosed ? "Curated match readiness" : "Profile signal gathered"}
+              </p>
+              <p className="mt-1 text-3xl font-semibold text-slate-900">{confidenceLabel}</p>
+              <p className="mt-2 text-sm text-slate-600">
+                {flowClosed
+                  ? "You have enough signal for Concierge to hand you back to curated matches."
+                  : "Each answer sharpens curation around intent, timing, and conversation style without turning fit into a deterministic score."}
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Why the follow-up matters</p>
+                <p className="mt-2">
+                  Concierge asks follow-ups to fill the specific gaps that still affect curation, not to interrogate you
+                  or promise perfect outcomes.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What happens next</p>
+                <p className="mt-2">
+                  Answers update your snapshot, improve curated match selection, and surface conversation starters you
+                  can actually use later in matches and chat.
+                </p>
+              </div>
+            </div>
           </div>
-            <div className="max-w-md text-sm text-slate-600">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl text-sm text-slate-600">
               {missingSignals.length ? (
                 <p>
                   To improve matches, confirm one of these:{" "}
@@ -323,9 +379,10 @@ export function ConciergeTurnPage() {
                   .
                 </p>
               ) : (
-                <p>We have the core signals we need to start matching.</p>
+                <p>We have the core signal needed to move you toward curated matches and better opener suggestions.</p>
               )}
             </div>
+            <p className="text-xs text-slate-500">Progress saves in this browser, so you can leave and come back later.</p>
           </div>
           {followUps.length ? (
             <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
@@ -338,6 +395,11 @@ export function ConciergeTurnPage() {
             </div>
           ) : null}
         </section>
+
+        <SafetyToolsCard
+          description="Concierge helps with curation and conversation starters. Reporting, manual block help, and other safety tools stay visible later in matches and messaging."
+          className="bg-white"
+        />
 
         {error ? (
           <section className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700 shadow-sm">
@@ -369,31 +431,31 @@ export function ConciergeTurnPage() {
 
         <section className="space-y-4">
           {currentQuestion ? (
-            <>
-              <ConciergeQuestion
-                question={currentQuestion}
-                onSubmit={handleAnswer}
-                onSkip={handleSkip}
-                busy={busy}
-              />
-            </>
+            <ConciergeQuestion
+              question={currentQuestion}
+              onSubmit={handleAnswer}
+              onSkip={handleSkip}
+              busy={busy}
+            />
           ) : null}
 
-          {currentSlate ? (
-            <ConciergeSlate cards={currentSlate} />
-          ) : null}
+          {currentSlate ? <ConciergeSlate cards={currentSlate} /> : null}
 
           {flowClosed && snapshot ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-col gap-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Profile snapshot</p>
-                  <h2 className="text-lg font-semibold text-slate-900">Your values map</h2>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Updated profile snapshot</p>
+                  <h2 className="text-lg font-semibold text-slate-900">Your curation summary is ready</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Use this as a directional snapshot of what you care about most. It improves curation, but it does
+                    not lock you into a score or a guaranteed outcome.
+                  </p>
                 </div>
                 <SnapshotSummary snapshot={snapshot} />
                 {explanations.length ? (
                   <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Why we stopped</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What Concierge completed</p>
                     <ul className="mt-2 list-disc space-y-1 pl-4">
                       {explanations.map((line, index) => (
                         <li key={`${line}-${index}`}>{line}</li>
@@ -406,7 +468,7 @@ export function ConciergeTurnPage() {
                   className="inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-500"
                   onClick={() => navigate("/results")}
                 >
-                  See matches
+                  Review curated matches
                 </button>
               </div>
             </div>
