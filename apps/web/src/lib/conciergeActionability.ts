@@ -1,5 +1,74 @@
 import { buildWhyThisMatchBullets } from "./suggestions";
 
+export type ConciergeQueueBucket = "needs_action" | "waiting_on_member" | "resolved" | "safety_review";
+export type ConciergeQueuePriority = "light" | "normal" | "high";
+export type ConciergeActionTargetType = "member" | "match";
+export type ConciergeActionStatus =
+  | "needs_action"
+  | "waiting_on_member"
+  | "resolved"
+  | "closed"
+  | "safety_review";
+export type ConciergeActionType =
+  | "member_follow_up"
+  | "match_plan_support"
+  | "post_date_follow_up"
+  | "stake_support"
+  | "safety_review"
+  | "internal_note";
+
+export type ConciergeActionSummary = {
+  id: string;
+  targetType: ConciergeActionTargetType;
+  targetId: string;
+  actionType: string;
+  status: ConciergeActionStatus;
+  summary: string;
+  reasonTags: string[];
+  assignedTo: string | null;
+  updatedAt: string;
+};
+
+export type ConciergeActionRecord = {
+  id: string;
+  targetType: ConciergeActionTargetType;
+  targetId: string;
+  actionType: string;
+  status: ConciergeActionStatus;
+  summary: string;
+  body: string | null;
+  reasonTags: string[];
+  draftText: string | null;
+  createdBy: string;
+  assignedTo: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+  closedAt: string | null;
+};
+
+export type ConciergeActionTimelineEvent = {
+  id: string;
+  actionId: string;
+  actor: string;
+  eventType: string;
+  targetType: ConciergeActionTargetType | null;
+  targetId: string | null;
+  status: ConciergeActionStatus | null;
+  summary: string | null;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type ConciergeQueueState = {
+  bucket: ConciergeQueueBucket;
+  priority: ConciergeQueuePriority;
+  reasonSummary: string;
+  lastTouchedAt: string | null;
+  latestAction: ConciergeActionSummary | null;
+  actionCount: number;
+};
+
 export type QueueMember = {
   id: string;
   displayName: string;
@@ -12,6 +81,7 @@ export type QueueMember = {
   pendingPlanCount: number;
   cooledConversationCount: number;
   relatedMatchId: string | null;
+  queueState: ConciergeQueueState;
 };
 
 export type QueueMatch = {
@@ -22,6 +92,7 @@ export type QueueMatch = {
   messageCount: number;
   planStatus: string | null;
   stakeStatus: string | null;
+  queueState: ConciergeQueueState;
 };
 
 export type ConciergeSnapshotSummary = {
@@ -157,6 +228,7 @@ export type MemberDossier = {
   }>;
   recentOutcomeHighlights: MemberOutcomeHighlight[];
   relatedMatches: MemberRelatedMatch[];
+  queueState: ConciergeQueueState;
 };
 
 export type MatchParticipant = {
@@ -201,11 +273,14 @@ export type MatchDossier = {
     pairReportCount: number;
     openModerationCases: number;
   };
+  queueState: ConciergeQueueState;
 };
 
 export type AdminConciergeWorkspace = {
   generatedAt: string;
+  viewerAdminId: string | null;
   queue: {
+    bucketCounts: Record<ConciergeQueueBucket, number>;
     members: QueueMember[];
     matches: QueueMatch[];
   };
@@ -213,7 +288,53 @@ export type AdminConciergeWorkspace = {
   selectedMatchId: string | null;
   member: MemberDossier | null;
   match: MatchDossier | null;
+  actions: {
+    member: {
+      targetType: "member";
+      targetId: string | null;
+      latestAction: ConciergeActionRecord | null;
+      activeAction: ConciergeActionRecord | null;
+      history: ConciergeActionRecord[];
+      timeline: ConciergeActionTimelineEvent[];
+    };
+    match: {
+      targetType: "match";
+      targetId: string | null;
+      latestAction: ConciergeActionRecord | null;
+      activeAction: ConciergeActionRecord | null;
+      history: ConciergeActionRecord[];
+      timeline: ConciergeActionTimelineEvent[];
+    };
+  };
 };
+
+export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = {
+  needs_action: "Needs action",
+  waiting_on_member: "Waiting on member",
+  resolved: "Resolved",
+  safety_review: "Safety / review",
+};
+
+export const conciergeActionStatusLabels: Record<ConciergeActionStatus, string> = {
+  needs_action: "Needs action",
+  waiting_on_member: "Waiting on member",
+  resolved: "Resolved",
+  closed: "Closed",
+  safety_review: "Safety / review",
+};
+
+export const conciergeActionTypeLabels: Record<ConciergeActionType, string> = {
+  member_follow_up: "Member follow-up",
+  match_plan_support: "Match plan support",
+  post_date_follow_up: "Post-date follow-up",
+  stake_support: "Date Stake support",
+  safety_review: "Safety review",
+  internal_note: "Internal note",
+};
+
+export const conciergeActionTypeOptions = Object.keys(
+  conciergeActionTypeLabels,
+) as ConciergeActionType[];
 
 export type ConciergeActionabilityState =
   | "intro_ready"

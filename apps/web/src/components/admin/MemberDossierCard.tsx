@@ -68,10 +68,12 @@ export function MemberDossierCard({
             Queue state
           </p>
           <div className="mt-2 space-y-1 text-sm text-slate-700">
+            <p>{formatStatusLabel(dossier.queueState.bucket)} · {dossier.queueState.priority} priority</p>
             <p>{dossier.counts.activeConversationCount} active conversations</p>
             <p>{dossier.counts.pendingPlanCount} live plans or planning threads</p>
             <p>{dossier.counts.pendingReflectionCount} past plans still missing reflection</p>
             <p>{dossier.counts.cooledConversationCount} cooled conversations</p>
+            <p>{dossier.queueState.latestAction?.assignedTo ? `Owner ${dossier.queueState.latestAction.assignedTo}` : "Owner unassigned"}</p>
           </div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">

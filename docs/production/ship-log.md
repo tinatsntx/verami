@@ -2,6 +2,11 @@
 
 ## 2026-04-19
 
+- Phase 3G added a durable concierge queue-triage layer on top of the Phase 3F operator workspace: the admin payload now carries bucketed member and match queues (`needs_action`, `waiting_on_member`, `resolved`, `safety_review`), latest ownership/state, last-touch timestamps, and selected-target action history instead of a purely read-only dossier snapshot.
+- Concierge actions are now first-class internal workflow records with assignment, status, reason tags, internal notes, optional assistive draft text, and immutable audit history, so operators can create or update follow-up threads without hiding the work inside ad hoc notes or ephemeral browser state.
+- The ops UI now exposes queue bucket filters, target switching, assignment/status controls, an action editor, and a timeline card that reflects saved concierge action threads plus audit events for the selected member or match.
+- Intentionally left out of scope for Phase 3G: launch-governance changes, fake scheduler/booking behavior, public reliability scores, autonomous outbound messaging, or any operator action that implies a message was sent when it was only drafted.
+
 - Phase 3F turned the admin ops surface into a real concierge workspace instead of a release-only dashboard: operators can now open one read-only workspace payload that carries a member queue, match queue, member dossier, match dossier, and assistive draft context without stitching together disconnected member/admin screens.
 - The new internal member dossier summarizes grounded operator truth already present in shipped systems, including verification and membership state, live conversation and planning counts, outcome-memory highlights, relationship profile summary, safety/reliability-adjacent flags, and a concise next-best-action list without inventing new risk labels or public scores.
 - The new internal match dossier turns existing overlap, conversation, plan, Date Stakes, post-plan reflection, and report/moderation truth into human-readable operator guidance such as whether a match is warming up, ready for a plan prompt, needs confirmation, needs a soft re-open, or should pause for safety review.

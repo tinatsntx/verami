@@ -16,9 +16,445 @@ function renderOpsPage() {
 describe("OpsPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    let conciergeActionMode: "none" | "created" | "updated" = "none";
+    const buildConciergeWorkspace = () => {
+      const latestAction =
+        conciergeActionMode === "none"
+          ? null
+          : {
+              id: "action-1",
+              targetType: "match",
+              targetId: "match-1",
+              actionType: "match_plan_support",
+              status: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+              summary:
+                conciergeActionMode === "updated"
+                  ? "Waiting on Jordan to confirm the time window."
+                  : "Confirm the coffee plan before day-of reminders.",
+              body: "Check that both members still agree on Oak Cliff and Thursday evening.",
+              reasonTags: ["plan_pending", "day_of_follow_through"],
+              draftText:
+                conciergeActionMode === "updated"
+                  ? "Quick check-in: does Thursday at 6 still work for both of you?"
+                  : null,
+              createdBy: "admin-user-1",
+              assignedTo: "admin-user-1",
+              createdAt: "2026-03-16T11:30:00.000Z",
+              updatedAt:
+                conciergeActionMode === "updated"
+                  ? "2026-03-16T11:45:00.000Z"
+                  : "2026-03-16T11:30:00.000Z",
+              resolvedAt: null,
+              closedAt: null,
+            };
+
+      return {
+        generatedAt: "2026-03-16T12:06:00.000Z",
+        viewerAdminId: "admin-user-1",
+        selectedMemberId: "member-1",
+        selectedMatchId: "match-1",
+        queue: {
+          bucketCounts: {
+            needs_action: conciergeActionMode === "none" ? 2 : conciergeActionMode === "created" ? 2 : 0,
+            waiting_on_member: conciergeActionMode === "updated" ? 2 : 0,
+            resolved: 0,
+            safety_review: 0,
+          },
+          members: [
+            {
+              id: "member-1",
+              displayName: "Avery",
+              email: "avery@example.com",
+              city: "Dallas",
+              state: "TX",
+              membershipTier: "MEMBER",
+              verificationLabel: "Phone + selfie verified",
+              activeConversationCount: 1,
+              pendingPlanCount: 1,
+              cooledConversationCount: 0,
+              relatedMatchId: "match-1",
+              queueState: {
+                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+                priority: "normal",
+                reasonSummary:
+                  conciergeActionMode === "updated"
+                    ? "Waiting on Jordan to confirm the time window."
+                    : "1 planning thread still needs operator follow-through.",
+                lastTouchedAt:
+                  conciergeActionMode === "none"
+                    ? "2026-03-16T11:00:00.000Z"
+                    : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+                latestAction: latestAction
+                  ? {
+                      id: latestAction.id,
+                      targetType: latestAction.targetType,
+                      targetId: latestAction.targetId,
+                      actionType: latestAction.actionType,
+                      status: latestAction.status,
+                      summary: latestAction.summary,
+                      reasonTags: latestAction.reasonTags,
+                      assignedTo: latestAction.assignedTo,
+                      updatedAt: latestAction.updatedAt,
+                    }
+                  : null,
+                actionCount: latestAction ? 1 : 0,
+              },
+            },
+          ],
+          matches: [
+            {
+              matchId: "match-1",
+              label: "Avery + Jordan",
+              status: "chat_open",
+              lastActivityAt: "2026-03-16T11:00:00.000Z",
+              messageCount: 3,
+              planStatus: "confirmed",
+              stakeStatus: "authorized",
+              queueState: {
+                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+                priority: "normal",
+                reasonSummary:
+                  conciergeActionMode === "updated"
+                    ? "Waiting on Jordan to confirm the time window."
+                    : "An upcoming confirmed plan still needs operator follow-through.",
+                lastTouchedAt:
+                  conciergeActionMode === "none"
+                    ? "2026-03-16T11:00:00.000Z"
+                    : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+                latestAction: latestAction
+                  ? {
+                      id: latestAction.id,
+                      targetType: latestAction.targetType,
+                      targetId: latestAction.targetId,
+                      actionType: latestAction.actionType,
+                      status: latestAction.status,
+                      summary: latestAction.summary,
+                      reasonTags: latestAction.reasonTags,
+                      assignedTo: latestAction.assignedTo,
+                      updatedAt: latestAction.updatedAt,
+                    }
+                  : null,
+                actionCount: latestAction ? 1 : 0,
+              },
+            },
+          ],
+        },
+        member: {
+          member: {
+            id: "member-1",
+            displayName: "Avery",
+            email: "avery@example.com",
+            city: "Dallas",
+            state: "TX",
+            bio: "Warm communicator who likes direct plans.",
+            launchMode: "IN_PILOT",
+            intakeStatus: "submitted",
+            membershipTier: "MEMBER",
+            planStatus: "active_paid",
+            membershipActiveUntil: null,
+            membershipSource: "PAYPAL",
+            verificationLabel: "Phone + selfie verified",
+            phoneVerified: true,
+            selfieStatus: "approved",
+            faceCheckStatus: "passed",
+            moderationState: "CLEAR",
+            profileReadinessPercent: 92,
+          },
+          snapshotSummary: {
+            relationshipIntent: "long_term",
+            ageRange: { min: 28, max: 38 },
+            distanceKm: 25,
+            values: ["kindness", "consistency"],
+            interests: ["coffee", "walks"],
+            dealbreakers: [],
+            politicsConsent: false,
+            politics: null,
+          },
+          relationshipProfile: {
+            band: "HIGH_SIGNAL",
+            overallScore: 84,
+            trustScore: 88,
+            outcomeScore: 74,
+            summaryBullets: ["Usually follows through once plans are explicit."],
+            behavior: {
+              activeDays30: 8,
+              chatsOpened30: 4,
+              messagesSent30: 18,
+              successfulDates90: 2,
+              noShowOrFailedDates90: 0,
+              reportsAgainst90: 0,
+              outcomeScore: 74,
+            },
+          },
+          counts: {
+            totalMatches: 3,
+            activeConversationCount: 1,
+            cooledConversationCount: 0,
+            pendingPlanCount: 1,
+            pendingReflectionCount: 0,
+            unreadMatches: 0,
+            reportsAgainst90: 0,
+            openModerationCases: 0,
+          },
+          flags: [],
+          nextBestActions: [
+            {
+              key: "move_to_plan",
+              title: "Turn the warm conversation into a plan",
+              detail: "The thread is ready for a concrete next step.",
+              conciergeMode: "planner",
+              ctaPath: "/dashboard/messages?tab=matches",
+            },
+          ],
+          recentOutcomeHighlights: [
+            {
+              matchId: "match-1",
+              partnerName: "Jordan",
+              planStartsAt: "2026-03-15T18:00:00.000Z",
+              submittedAt: "2026-03-15T22:00:00.000Z",
+              followUpInterest: "yes",
+              connection: 4,
+              logistics: 4,
+              feltSafe: 5,
+              notes: "Easy follow-through.",
+            },
+          ],
+          relatedMatches: [
+            {
+              matchId: "match-1",
+              partnerId: "member-2",
+              partnerName: "Jordan",
+              status: "chat_open",
+              lastActivityAt: "2026-03-16T11:00:00.000Z",
+              introWindowClosed: false,
+              unread: false,
+              messageCount: 3,
+              plan: {
+                id: "plan-1",
+                status: "confirmed",
+                activity: "Coffee",
+                venue: "Oak Cliff",
+                startsAt: "2026-03-17T18:00:00.000Z",
+                isPast: false,
+                feedbacks: [],
+              },
+              dateStake: {
+                id: "stake-1",
+                status: "authorized",
+                amountCents: 500,
+                currency: "USD",
+                graceWindowHours: 4,
+                ruleOutcome: null,
+                authorizedAt: "2026-03-16T10:30:00.000Z",
+                releasedAt: null,
+                completedAt: null,
+                createdAt: "2026-03-16T10:00:00.000Z",
+                updatedAt: "2026-03-16T10:30:00.000Z",
+              },
+            },
+          ],
+          queueState: {
+            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+            priority: "normal",
+            reasonSummary:
+              conciergeActionMode === "updated"
+                ? "Waiting on Jordan to confirm the time window."
+                : "1 plan thread still needs operator follow-through.",
+            lastTouchedAt:
+              conciergeActionMode === "none"
+                ? "2026-03-16T11:00:00.000Z"
+                : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+            latestAction: latestAction
+              ? {
+                  id: latestAction.id,
+                  targetType: latestAction.targetType,
+                  targetId: latestAction.targetId,
+                  actionType: latestAction.actionType,
+                  status: latestAction.status,
+                  summary: latestAction.summary,
+                  reasonTags: latestAction.reasonTags,
+                  assignedTo: latestAction.assignedTo,
+                  updatedAt: latestAction.updatedAt,
+                }
+              : null,
+            actionCount: latestAction ? 1 : 0,
+          },
+        },
+        match: {
+          match: {
+            matchId: "match-1",
+            status: "chat_open",
+            createdAt: "2026-03-14T10:00:00.000Z",
+            chatOpenedAt: "2026-03-14T10:05:00.000Z",
+            closesAt: null,
+            introWindowClosed: false,
+            lastActivityAt: "2026-03-16T11:00:00.000Z",
+          },
+          members: [
+            {
+              id: "member-1",
+              displayName: "Avery",
+              email: "avery@example.com",
+              age: 32,
+              city: "Dallas",
+              state: "TX",
+              membershipTier: "MEMBER",
+              verificationLabel: "Phone + selfie verified",
+              phoneVerified: true,
+              selfieStatus: "approved",
+              moderationState: "CLEAR",
+              snapshotSummary: {
+                relationshipIntent: "long_term",
+                ageRange: { min: 28, max: 38 },
+                distanceKm: 25,
+                values: ["kindness", "consistency"],
+                interests: ["coffee", "walks"],
+                dealbreakers: [],
+                politicsConsent: false,
+                politics: null,
+              },
+            },
+            {
+              id: "member-2",
+              displayName: "Jordan",
+              email: "jordan@example.com",
+              age: 33,
+              city: "Dallas",
+              state: "TX",
+              membershipTier: "MEMBER",
+              verificationLabel: "Phone verified",
+              phoneVerified: true,
+              selfieStatus: "pending",
+              moderationState: "CLEAR",
+              snapshotSummary: {
+                relationshipIntent: "long_term",
+                ageRange: { min: 29, max: 39 },
+                distanceKm: 20,
+                values: ["kindness", "consistency"],
+                interests: ["coffee", "music"],
+                dealbreakers: [],
+                politicsConsent: false,
+                politics: null,
+              },
+            },
+          ],
+          conversation: {
+            messageCount: 3,
+            reciprocalExchange: true,
+            lastMessage: {
+              senderId: "member-2",
+              senderName: "Jordan",
+              text: "Thursday works for me.",
+              createdAt: "2026-03-16T11:00:00.000Z",
+            },
+          },
+          plan: {
+            id: "plan-1",
+            status: "confirmed",
+            activity: "Coffee",
+            venue: "Oak Cliff",
+            startsAt: "2026-03-17T18:00:00.000Z",
+            isPast: false,
+            feedbacks: [],
+          },
+          dateStake: {
+            id: "stake-1",
+            status: "authorized",
+            amountCents: 500,
+            currency: "USD",
+            graceWindowHours: 4,
+            ruleOutcome: null,
+            authorizedAt: "2026-03-16T10:30:00.000Z",
+            releasedAt: null,
+            completedAt: null,
+            createdAt: "2026-03-16T10:00:00.000Z",
+            updatedAt: "2026-03-16T10:30:00.000Z",
+          },
+          safety: {
+            pairReportCount: 0,
+            openModerationCases: 0,
+          },
+          queueState: {
+            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+            priority: "normal",
+            reasonSummary:
+              conciergeActionMode === "updated"
+                ? "Waiting on Jordan to confirm the time window."
+                : "An upcoming confirmed plan still needs operator follow-through.",
+            lastTouchedAt:
+              conciergeActionMode === "none"
+                ? "2026-03-16T11:00:00.000Z"
+                : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+            latestAction: latestAction
+              ? {
+                  id: latestAction.id,
+                  targetType: latestAction.targetType,
+                  targetId: latestAction.targetId,
+                  actionType: latestAction.actionType,
+                  status: latestAction.status,
+                  summary: latestAction.summary,
+                  reasonTags: latestAction.reasonTags,
+                  assignedTo: latestAction.assignedTo,
+                  updatedAt: latestAction.updatedAt,
+                }
+              : null,
+            actionCount: latestAction ? 1 : 0,
+          },
+        },
+        actions: {
+          member: {
+            targetType: "member",
+            targetId: "member-1",
+            latestAction: null,
+            activeAction: null,
+            history: [],
+            timeline: [],
+          },
+          match: {
+            targetType: "match",
+            targetId: "match-1",
+            latestAction: latestAction,
+            activeAction: latestAction,
+            history: latestAction ? [latestAction] : [],
+            timeline: latestAction
+              ? [
+                  {
+                    id: "audit-1",
+                    actionId: "action-1",
+                    actor: "admin-user-1",
+                    eventType: "concierge_action.create",
+                    targetType: "match",
+                    targetId: "match-1",
+                    status: "needs_action",
+                    summary: "Confirm the coffee plan before day-of reminders.",
+                    notes: null,
+                    createdAt: "2026-03-16T11:30:00.000Z",
+                  },
+                  ...(conciergeActionMode === "updated"
+                    ? [
+                        {
+                          id: "audit-2",
+                          actionId: "action-1",
+                          actor: "admin-user-1",
+                          eventType: "concierge_action.update",
+                          targetType: "match",
+                          targetId: "match-1",
+                          status: "waiting_on_member",
+                          summary: "Waiting on Jordan to confirm the time window.",
+                          notes: null,
+                          createdAt: "2026-03-16T11:45:00.000Z",
+                        },
+                      ]
+                    : []),
+                ]
+              : [],
+          },
+        },
+      };
+    };
     vi.stubGlobal(
       "fetch",
-      vi.fn((input: RequestInfo | URL) => {
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
         if (url.includes("/api/admin/match-ops/metrics")) {
           return Promise.resolve(
@@ -483,254 +919,38 @@ describe("OpsPage", () => {
           );
         }
 
+        if (url.includes("/api/admin/concierge/actions") && init?.method === "POST") {
+          conciergeActionMode = "created";
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ok: true,
+                item: buildConciergeWorkspace().actions.match.latestAction,
+              }),
+              { status: 201, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+
+        if (url.includes("/api/admin/concierge/actions/") && init?.method === "PATCH") {
+          conciergeActionMode = "updated";
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ok: true,
+                item: buildConciergeWorkspace().actions.match.latestAction,
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+
         if (url.includes("/api/admin/concierge/workspace")) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
-                workspace: {
-                  generatedAt: "2026-03-16T12:06:00.000Z",
-                  selectedMemberId: "member-1",
-                  selectedMatchId: "match-1",
-                  queue: {
-                    members: [
-                      {
-                        id: "member-1",
-                        displayName: "Avery",
-                        email: "avery@example.com",
-                        city: "Dallas",
-                        state: "TX",
-                        membershipTier: "MEMBER",
-                        verificationLabel: "Phone + selfie verified",
-                        activeConversationCount: 1,
-                        pendingPlanCount: 1,
-                        cooledConversationCount: 0,
-                        relatedMatchId: "match-1",
-                      },
-                    ],
-                    matches: [
-                      {
-                        matchId: "match-1",
-                        label: "Avery + Jordan",
-                        status: "chat_open",
-                        lastActivityAt: "2026-03-16T11:00:00.000Z",
-                        messageCount: 3,
-                        planStatus: "confirmed",
-                        stakeStatus: "authorized",
-                      },
-                    ],
-                  },
-                  member: {
-                    member: {
-                      id: "member-1",
-                      displayName: "Avery",
-                      email: "avery@example.com",
-                      city: "Dallas",
-                      state: "TX",
-                      bio: "Warm communicator who likes direct plans.",
-                      launchMode: "IN_PILOT",
-                      intakeStatus: "submitted",
-                      membershipTier: "MEMBER",
-                      planStatus: "active_paid",
-                      membershipActiveUntil: null,
-                      membershipSource: "PAYPAL",
-                      verificationLabel: "Phone + selfie verified",
-                      phoneVerified: true,
-                      selfieStatus: "approved",
-                      faceCheckStatus: "passed",
-                      moderationState: "CLEAR",
-                      profileReadinessPercent: 92,
-                    },
-                    snapshotSummary: {
-                      relationshipIntent: "long_term",
-                      ageRange: { min: 28, max: 38 },
-                      distanceKm: 25,
-                      values: ["kindness", "consistency"],
-                      interests: ["coffee", "walks"],
-                      dealbreakers: [],
-                      politicsConsent: false,
-                      politics: null,
-                    },
-                    relationshipProfile: {
-                      band: "HIGH_SIGNAL",
-                      overallScore: 84,
-                      trustScore: 88,
-                      outcomeScore: 74,
-                      summaryBullets: ["Usually follows through once plans are explicit."],
-                      behavior: {
-                        activeDays30: 8,
-                        chatsOpened30: 4,
-                        messagesSent30: 18,
-                        successfulDates90: 2,
-                        noShowOrFailedDates90: 0,
-                        reportsAgainst90: 0,
-                        outcomeScore: 74,
-                      },
-                    },
-                    counts: {
-                      totalMatches: 3,
-                      activeConversationCount: 1,
-                      cooledConversationCount: 0,
-                      pendingPlanCount: 1,
-                      pendingReflectionCount: 0,
-                      unreadMatches: 0,
-                      reportsAgainst90: 0,
-                      openModerationCases: 0,
-                    },
-                    flags: [],
-                    nextBestActions: [
-                      {
-                        key: "move_to_plan",
-                        title: "Turn the warm conversation into a plan",
-                        detail: "The thread is ready for a concrete next step.",
-                        conciergeMode: "planner",
-                        ctaPath: "/dashboard/messages?tab=matches",
-                      },
-                    ],
-                    recentOutcomeHighlights: [
-                      {
-                        matchId: "match-1",
-                        partnerName: "Jordan",
-                        planStartsAt: "2026-03-15T18:00:00.000Z",
-                        submittedAt: "2026-03-15T22:00:00.000Z",
-                        followUpInterest: "yes",
-                        connection: 4,
-                        logistics: 4,
-                        feltSafe: 5,
-                        notes: "Easy follow-through.",
-                      },
-                    ],
-                    relatedMatches: [
-                      {
-                        matchId: "match-1",
-                        partnerId: "member-2",
-                        partnerName: "Jordan",
-                        status: "chat_open",
-                        lastActivityAt: "2026-03-16T11:00:00.000Z",
-                        introWindowClosed: false,
-                        unread: false,
-                        messageCount: 3,
-                        plan: {
-                          id: "plan-1",
-                          status: "confirmed",
-                          activity: "Coffee",
-                          venue: "Oak Cliff",
-                          startsAt: "2026-03-17T18:00:00.000Z",
-                          isPast: false,
-                          feedbacks: [],
-                        },
-                        dateStake: {
-                          id: "stake-1",
-                          status: "authorized",
-                          amountCents: 500,
-                          currency: "USD",
-                          graceWindowHours: 4,
-                          ruleOutcome: null,
-                          authorizedAt: "2026-03-16T10:30:00.000Z",
-                          releasedAt: null,
-                          completedAt: null,
-                          createdAt: "2026-03-16T10:00:00.000Z",
-                          updatedAt: "2026-03-16T10:30:00.000Z",
-                        },
-                      },
-                    ],
-                  },
-                  match: {
-                    match: {
-                      matchId: "match-1",
-                      status: "chat_open",
-                      createdAt: "2026-03-14T10:00:00.000Z",
-                      chatOpenedAt: "2026-03-14T10:05:00.000Z",
-                      closesAt: null,
-                      introWindowClosed: false,
-                      lastActivityAt: "2026-03-16T11:00:00.000Z",
-                    },
-                    members: [
-                      {
-                        id: "member-1",
-                        displayName: "Avery",
-                        email: "avery@example.com",
-                        age: 32,
-                        city: "Dallas",
-                        state: "TX",
-                        membershipTier: "MEMBER",
-                        verificationLabel: "Phone + selfie verified",
-                        phoneVerified: true,
-                        selfieStatus: "approved",
-                        moderationState: "CLEAR",
-                        snapshotSummary: {
-                          relationshipIntent: "long_term",
-                          ageRange: { min: 28, max: 38 },
-                          distanceKm: 25,
-                          values: ["kindness", "consistency"],
-                          interests: ["coffee", "walks"],
-                          dealbreakers: [],
-                          politicsConsent: false,
-                          politics: null,
-                        },
-                      },
-                      {
-                        id: "member-2",
-                        displayName: "Jordan",
-                        email: "jordan@example.com",
-                        age: 33,
-                        city: "Dallas",
-                        state: "TX",
-                        membershipTier: "MEMBER",
-                        verificationLabel: "Phone verified",
-                        phoneVerified: true,
-                        selfieStatus: "pending",
-                        moderationState: "CLEAR",
-                        snapshotSummary: {
-                          relationshipIntent: "long_term",
-                          ageRange: { min: 29, max: 39 },
-                          distanceKm: 20,
-                          values: ["kindness", "consistency"],
-                          interests: ["coffee", "music"],
-                          dealbreakers: [],
-                          politicsConsent: false,
-                          politics: null,
-                        },
-                      },
-                    ],
-                    conversation: {
-                      messageCount: 3,
-                      reciprocalExchange: true,
-                      lastMessage: {
-                        senderId: "member-2",
-                        senderName: "Jordan",
-                        text: "Thursday works for me.",
-                        createdAt: "2026-03-16T11:00:00.000Z",
-                      },
-                    },
-                    plan: {
-                      id: "plan-1",
-                      status: "confirmed",
-                      activity: "Coffee",
-                      venue: "Oak Cliff",
-                      startsAt: "2026-03-17T18:00:00.000Z",
-                      isPast: false,
-                      feedbacks: [],
-                    },
-                    dateStake: {
-                      id: "stake-1",
-                      status: "authorized",
-                      amountCents: 500,
-                      currency: "USD",
-                      graceWindowHours: 4,
-                      ruleOutcome: null,
-                      authorizedAt: "2026-03-16T10:30:00.000Z",
-                      releasedAt: null,
-                      completedAt: null,
-                      createdAt: "2026-03-16T10:00:00.000Z",
-                      updatedAt: "2026-03-16T10:30:00.000Z",
-                    },
-                    safety: {
-                      pairReportCount: 0,
-                      openModerationCases: 0,
-                    },
-                  },
-                },
+                workspace: buildConciergeWorkspace(),
               }),
               { status: 200, headers: { "Content-Type": "application/json" } },
             ),
@@ -1249,5 +1469,35 @@ describe("OpsPage", () => {
     expect(screen.getByText(/Turn the warm conversation into a plan/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Generate draft" }));
     expect(screen.getByDisplayValue(/this looks close to a real plan/i)).toBeInTheDocument();
+  });
+
+  it("creates and updates concierge actions with queue and timeline visibility", async () => {
+    renderOpsPage();
+
+    expect(await screen.findByText("Queue buckets")).toBeInTheDocument();
+    expect(screen.getByText("Assignment and status")).toBeInTheDocument();
+    expect(screen.getByText("Action editor")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim to me" }));
+    fireEvent.change(screen.getByLabelText("Action summary"), {
+      target: { value: "Confirm the coffee plan before day-of reminders." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create action" }));
+
+    expect(await screen.findByText("Concierge action created.")).toBeInTheDocument();
+    expect(screen.getAllByText("Assigned to admin-user-1").length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText("Action status"), {
+      target: { value: "waiting_on_member" },
+    });
+    fireEvent.change(screen.getByLabelText("Action summary"), {
+      target: { value: "Waiting on Jordan to confirm the time window." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save action" }));
+
+    expect(await screen.findByText("Concierge action updated.")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting on member").length).toBeGreaterThan(0);
+    expect(screen.getByText("Timeline and saved threads")).toBeInTheDocument();
+    expect(screen.getByText("Action updated")).toBeInTheDocument();
   });
 });

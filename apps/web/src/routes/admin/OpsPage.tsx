@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
+import { ConciergeActionEditorCard, type ConciergeActionFormState } from "../../components/admin/ConciergeActionEditorCard";
+import { ConciergeActionTimelineCard } from "../../components/admin/ConciergeActionTimelineCard";
+import { ConciergeAssignmentCard } from "../../components/admin/ConciergeAssignmentCard";
 import { ConciergeDraftCard } from "../../components/admin/ConciergeDraftCard";
+import { ConciergeQueueList } from "../../components/admin/ConciergeQueueList";
 import { MatchDossierCard } from "../../components/admin/MatchDossierCard";
 import { MemberDossierCard } from "../../components/admin/MemberDossierCard";
 import {
   buildConciergeActionability,
   buildMatchFollowThroughSummary,
   buildMemberReliabilitySummary,
+  conciergeActionStatusLabels,
+  conciergeActionTypeLabels,
   type AdminConciergeWorkspace,
+  type ConciergeActionTargetType,
+  type ConciergeActionType,
+  type ConciergeQueueBucket,
 } from "../../lib/conciergeActionability";
 
 type StakeItem = {
@@ -758,6 +767,22 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || `Request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
 function isoToLocalInput(value: string | null): string {
   if (!value) {
     return "";
@@ -840,6 +865,53 @@ const drillLabels: Record<string, string> = {
 const manualCheckKeys = Object.keys(releaseManualCheckLabels);
 const drillKeys = Object.keys(drillLabels);
 
+function buildEmptyConciergeActionForm(targetType: ConciergeActionTargetType): ConciergeActionFormState {
+  return {
+    actionType: targetType === "member" ? "member_follow_up" : "match_plan_support",
+    status: "needs_action",
+    summary: "",
+    body: "",
+    reasonTagsCsv: "",
+    draftText: "",
+    assignedTo: "",
+  };
+}
+
+function hydrateConciergeActionForm(
+  targetType: ConciergeActionTargetType,
+  action: AdminConciergeWorkspace["actions"]["member"]["activeAction"] | AdminConciergeWorkspace["actions"]["member"]["latestAction"] | null,
+  fallbackSummary: string | null,
+): ConciergeActionFormState {
+  if (!action) {
+    const empty = buildEmptyConciergeActionForm(targetType);
+    return {
+      ...empty,
+      summary: fallbackSummary ?? "",
+    };
+  }
+
+  return {
+    actionType: action.actionType as ConciergeActionType,
+    status: action.status,
+    summary: action.summary,
+    body: action.body ?? "",
+    reasonTagsCsv: action.reasonTags.join(", "),
+    draftText: action.draftText ?? "",
+    assignedTo: action.assignedTo ?? "",
+  };
+}
+
+function parseReasonTagsCsv(value: string): string[] {
+  return Array.from(
+    new Set(
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 8);
+}
+
 function defaultManualCheckSelections() {
   return manualCheckKeys.reduce<Record<string, boolean>>((acc, key) => {
     acc[key] = false;
@@ -862,6 +934,14 @@ export function OpsPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionState, setActionState] = useState<"idle" | "working" | "error" | "success">("idle");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [conciergeQueueBucket, setConciergeQueueBucket] = useState<ConciergeQueueBucket>("needs_action");
+  const [conciergeTargetType, setConciergeTargetType] = useState<ConciergeActionTargetType>("match");
+  const [conciergeDraftMode, setConciergeDraftMode] = useState<"current" | "new">("current");
+  const [conciergeActionState, setConciergeActionState] = useState<"idle" | "working" | "error" | "success">("idle");
+  const [conciergeActionMessage, setConciergeActionMessage] = useState<string | null>(null);
+  const [conciergeActionForm, setConciergeActionForm] = useState<ConciergeActionFormState>(
+    buildEmptyConciergeActionForm("match"),
+  );
   const [attestationForm, setAttestationForm] = useState({
     environmentLabel: "staging",
     environmentTag: "staging-live",
@@ -1330,6 +1410,48 @@ export function OpsPage() {
     () => buildMatchFollowThroughSummary(conciergeWorkspace?.match ?? null),
     [conciergeWorkspace],
   );
+  const selectedConciergeTargetLabel =
+    conciergeTargetType === "member"
+      ? conciergeWorkspace?.member?.member.displayName ?? "No member selected"
+      : conciergeWorkspace?.match?.members.map((item) => item.displayName).join(" + ") || "No match selected";
+  const selectedConciergeQueueState =
+    conciergeTargetType === "member"
+      ? conciergeWorkspace?.member?.queueState ?? null
+      : conciergeWorkspace?.match?.queueState ?? null;
+  const selectedConciergePanel =
+    conciergeTargetType === "member"
+      ? conciergeWorkspace?.actions.member ?? null
+      : conciergeWorkspace?.actions.match ?? null;
+
+  useEffect(() => {
+    if (!conciergeWorkspace) {
+      return;
+    }
+
+    if (conciergeTargetType === "match" && !conciergeWorkspace.match && conciergeWorkspace.member) {
+      setConciergeTargetType("member");
+      return;
+    }
+    if (conciergeTargetType === "member" && !conciergeWorkspace.member && conciergeWorkspace.match) {
+      setConciergeTargetType("match");
+    }
+  }, [conciergeTargetType, conciergeWorkspace]);
+
+  useEffect(() => {
+    if (!conciergeWorkspace || !selectedConciergePanel) {
+      return;
+    }
+
+    const sourceAction = selectedConciergePanel.activeAction ?? selectedConciergePanel.latestAction ?? null;
+    setConciergeDraftMode(sourceAction ? "current" : "new");
+    setConciergeActionForm(
+      hydrateConciergeActionForm(
+        conciergeTargetType,
+        sourceAction,
+        selectedConciergeQueueState?.reasonSummary ?? null,
+      ),
+    );
+  }, [conciergeTargetType, conciergeWorkspace, selectedConciergePanel, selectedConciergeQueueState]);
 
   const runAction = async (work: () => Promise<void>, successMessage: string) => {
     setActionState("working");
@@ -1344,6 +1466,107 @@ export function OpsPage() {
       setActionState("error");
       setActionMessage((err as Error).message);
     }
+  };
+
+  const runConciergeAction = async (work: () => Promise<void>, successMessage: string) => {
+    setConciergeActionState("working");
+    setConciergeActionMessage(null);
+    try {
+      await work();
+      await load();
+      setConciergeActionState("success");
+      setConciergeActionMessage(successMessage);
+    } catch (err) {
+      console.error(err);
+      setConciergeActionState("error");
+      setConciergeActionMessage((err as Error).message);
+    }
+  };
+
+  const resetConciergeActionForm = () => {
+    const sourceAction = selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null;
+    setConciergeDraftMode(sourceAction ? "current" : "new");
+    setConciergeActionForm(
+      hydrateConciergeActionForm(
+        conciergeTargetType,
+        sourceAction,
+        selectedConciergeQueueState?.reasonSummary ?? null,
+      ),
+    );
+  };
+
+  const startNewConciergeAction = () => {
+    setConciergeDraftMode("new");
+    setConciergeActionForm({
+      ...buildEmptyConciergeActionForm(conciergeTargetType),
+      status:
+        selectedConciergeQueueState?.bucket === "safety_review"
+          ? "safety_review"
+          : "needs_action",
+      summary: selectedConciergeQueueState?.reasonSummary ?? "",
+      assignedTo: conciergeWorkspace?.viewerAdminId ?? "",
+    });
+  };
+
+  const claimConciergeActionToViewer = () => {
+    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? null;
+    if (!viewerAdminId) {
+      return;
+    }
+
+    if (selectedConciergePanel?.latestAction && conciergeDraftMode !== "new") {
+      void runConciergeAction(async () => {
+        await patchJson<{ ok: true }>("/api/admin/concierge/actions/" + selectedConciergePanel.latestAction!.id, {
+          assignedTo: viewerAdminId,
+        });
+      }, "Concierge action claimed.");
+      return;
+    }
+
+    setConciergeActionForm((current) => ({
+      ...current,
+      assignedTo: viewerAdminId,
+    }));
+  };
+
+  const saveConciergeAction = () => {
+    const targetId =
+      conciergeTargetType === "member"
+        ? conciergeWorkspace?.member?.member.id ?? null
+        : conciergeWorkspace?.match?.match.matchId ?? null;
+    if (!targetId) {
+      return;
+    }
+
+    const payload = {
+      actionType: conciergeActionForm.actionType,
+      status: conciergeActionForm.status,
+      summary: conciergeActionForm.summary.trim(),
+      body: conciergeActionForm.body.trim() || null,
+      reasonTags: parseReasonTagsCsv(conciergeActionForm.reasonTagsCsv),
+      draftText: conciergeActionForm.draftText.trim() || null,
+      assignedTo: conciergeActionForm.assignedTo.trim() || null,
+    };
+
+    if (!payload.summary) {
+      setConciergeActionState("error");
+      setConciergeActionMessage("Action summary is required.");
+      return;
+    }
+
+    const currentAction = selectedConciergePanel?.latestAction ?? null;
+    void runConciergeAction(async () => {
+      if (conciergeDraftMode === "new" || !currentAction) {
+        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
+          targetType: conciergeTargetType,
+          targetId,
+          ...payload,
+        });
+        return;
+      }
+
+      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${currentAction.id}`, payload);
+    }, conciergeDraftMode === "new" || !currentAction ? "Concierge action created." : "Concierge action updated.");
   };
 
   const saveAttestation = () =>
@@ -1519,95 +1742,92 @@ export function OpsPage() {
                 {conciergeWorkspace.member?.member.displayName ?? "none"} · selected match{" "}
                 {conciergeWorkspace.match?.members.map((item) => item.displayName).join(" + ") ?? "none"}
               </div>
-              <div className="grid gap-4 xl:grid-cols-[19rem,minmax(0,1fr)]">
+              {conciergeActionMessage ? (
+                <div
+                  className={`ops-note ops-note--${
+                    conciergeActionState === "error"
+                      ? "alert"
+                      : conciergeActionState === "success"
+                        ? "healthy"
+                        : "watch"
+                  }`}
+                >
+                  {conciergeActionMessage}
+                </div>
+              ) : null}
+              <div className="grid gap-4 xl:grid-cols-[22rem,minmax(0,1fr)]">
                 <aside className="space-y-4">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                        Member queue
-                      </p>
-                      <span className="text-xs text-slate-500">{conciergeWorkspace.queue.members.length}</span>
-                    </div>
-                    <div className="mt-3 space-y-2">
-                      {conciergeWorkspace.queue.members.length ? (
-                        conciergeWorkspace.queue.members.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() =>
-                              setConciergeSelection({
-                                memberId: item.id,
-                                matchId: item.relatedMatchId ?? conciergeWorkspace.selectedMatchId,
-                              })
-                            }
-                            className={[
-                              "w-full rounded-lg border px-3 py-2 text-left",
-                              conciergeWorkspace.selectedMemberId === item.id
-                                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
-                                : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                            ].join(" ")}
-                          >
-                            <p className="text-sm font-semibold text-slate-900">{item.displayName}</p>
-                            <p className="mt-1 text-xs text-slate-600">
-                              {item.activeConversationCount} live chats · {item.pendingPlanCount} planning
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">{item.verificationLabel}</p>
-                          </button>
-                        ))
-                      ) : (
-                        <p className="text-sm text-slate-500">No queued members yet.</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                        Match queue
-                      </p>
-                      <span className="text-xs text-slate-500">{conciergeWorkspace.queue.matches.length}</span>
-                    </div>
-                    <div className="mt-3 space-y-2">
-                      {conciergeWorkspace.queue.matches.length ? (
-                        conciergeWorkspace.queue.matches.map((item) => (
-                          <button
-                            key={item.matchId}
-                            type="button"
-                            onClick={() =>
-                              setConciergeSelection({ memberId: null, matchId: item.matchId })
-                            }
-                            className={[
-                              "w-full rounded-lg border px-3 py-2 text-left",
-                              conciergeWorkspace.selectedMatchId === item.matchId
-                                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
-                                : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                            ].join(" ")}
-                          >
-                            <p className="text-sm font-semibold text-slate-900">{item.label}</p>
-                            <p className="mt-1 text-xs text-slate-600">
-                              {item.messageCount} messages · {item.planStatus ? item.planStatus : "no plan"}
-                            </p>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {item.lastActivityAt
-                                ? `Last activity ${new Date(item.lastActivityAt).toLocaleString()}`
-                                : "No activity yet"}
-                            </p>
-                          </button>
-                        ))
-                      ) : (
-                        <p className="text-sm text-slate-500">No queued matches yet.</p>
-                      )}
-                    </div>
-                  </div>
+                  <ConciergeQueueList
+                    bucketCounts={conciergeWorkspace.queue.bucketCounts}
+                    members={conciergeWorkspace.queue.members}
+                    matches={conciergeWorkspace.queue.matches}
+                    selectedBucket={conciergeQueueBucket}
+                    selectedMemberId={conciergeWorkspace.selectedMemberId}
+                    selectedMatchId={conciergeWorkspace.selectedMatchId}
+                    onSelectBucket={setConciergeQueueBucket}
+                    onSelectMember={(memberId, matchId) => {
+                      setConciergeTargetType("member");
+                      setConciergeSelection({
+                        memberId,
+                        matchId: matchId ?? conciergeWorkspace.selectedMatchId,
+                      });
+                    }}
+                    onSelectMatch={(matchId) => {
+                      setConciergeTargetType("match");
+                      setConciergeSelection({ memberId: null, matchId });
+                    }}
+                  />
                 </aside>
 
                 <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConciergeTargetType("member")}
+                      className={[
+                        "rounded-md border px-3 py-1.5 text-xs font-semibold",
+                        conciergeTargetType === "member"
+                          ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
+                      ].join(" ")}
+                    >
+                      Member target
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConciergeTargetType("match")}
+                      className={[
+                        "rounded-md border px-3 py-1.5 text-xs font-semibold",
+                        conciergeTargetType === "match"
+                          ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
+                      ].join(" ")}
+                    >
+                      Match target
+                    </button>
+                    {selectedConciergeQueueState ? (
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                        {conciergeActionStatusLabels[selectedConciergeQueueState.bucket]}
+                      </span>
+                    ) : null}
+                    {selectedConciergeQueueState?.latestAction ? (
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                        {conciergeActionTypeLabels[
+                          selectedConciergeQueueState.latestAction.actionType as ConciergeActionType
+                        ] ?? selectedConciergeQueueState.latestAction.actionType}
+                      </span>
+                    ) : null}
+                  </div>
+
                   {conciergeWorkspace.member ? (
                     <MemberDossierCard
                       dossier={conciergeWorkspace.member}
                       reliability={conciergeMemberReliability}
                       selectedMatchId={conciergeWorkspace.selectedMatchId}
-                      onSelectMatch={(matchId) => setConciergeSelection({ matchId })}
+                      onSelectMatch={(matchId) => {
+                        setConciergeTargetType("match");
+                        setConciergeSelection({ matchId });
+                      }}
                     />
                   ) : (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
@@ -1622,7 +1842,10 @@ export function OpsPage() {
                       actionability={conciergeActionability}
                       followThrough={conciergeFollowThrough}
                       selectedMemberId={conciergeWorkspace.selectedMemberId}
-                      onSelectMember={(memberId) => setConciergeSelection({ memberId })}
+                      onSelectMember={(memberId) => {
+                        setConciergeTargetType("member");
+                        setConciergeSelection({ memberId });
+                      }}
                     />
                   ) : (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
@@ -1630,10 +1853,42 @@ export function OpsPage() {
                     </div>
                   )}
 
+                  <ConciergeAssignmentCard
+                    targetType={conciergeTargetType}
+                    targetLabel={selectedConciergeTargetLabel}
+                    viewerAdminId={conciergeWorkspace.viewerAdminId}
+                    action={selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null}
+                    actionCount={selectedConciergePanel?.history.length ?? 0}
+                    onClaim={claimConciergeActionToViewer}
+                    onStartNew={startNewConciergeAction}
+                  />
+
+                  <ConciergeActionEditorCard
+                    targetType={conciergeTargetType}
+                    targetLabel={selectedConciergeTargetLabel}
+                    currentAction={selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null}
+                    createMode={conciergeDraftMode === "new"}
+                    busy={conciergeActionState === "working"}
+                    form={conciergeActionForm}
+                    onChange={(next) =>
+                      setConciergeActionForm((current) => ({
+                        ...current,
+                        ...next,
+                      }))
+                    }
+                    onSubmit={saveConciergeAction}
+                    onReset={resetConciergeActionForm}
+                  />
+
                   <ConciergeDraftCard
                     match={conciergeWorkspace.match}
                     member={conciergeWorkspace.member}
                     actionability={conciergeActionability}
+                  />
+
+                  <ConciergeActionTimelineCard
+                    history={selectedConciergePanel?.history ?? []}
+                    timeline={selectedConciergePanel?.timeline ?? []}
                   />
                 </div>
               </div>

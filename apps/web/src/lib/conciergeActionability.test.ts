@@ -83,6 +83,14 @@ function createMemberDossier(): MemberDossier {
       },
     ],
     relatedMatches: [],
+    queueState: {
+      bucket: "needs_action",
+      priority: "normal",
+      reasonSummary: "1 planning thread still needs operator follow-through.",
+      lastTouchedAt: new Date().toISOString(),
+      latestAction: null,
+      actionCount: 0,
+    },
   };
 }
 
@@ -160,6 +168,14 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     safety: {
       pairReportCount: 0,
       openModerationCases: 0,
+    },
+    queueState: {
+      bucket: "needs_action",
+      priority: "normal",
+      reasonSummary: "An upcoming confirmed plan still needs operator follow-through.",
+      lastTouchedAt: new Date().toISOString(),
+      latestAction: null,
+      actionCount: 0,
     },
   };
 

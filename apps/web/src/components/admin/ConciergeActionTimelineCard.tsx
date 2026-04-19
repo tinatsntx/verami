@@ -1,0 +1,90 @@
+import {
+  conciergeActionStatusLabels,
+  type ConciergeActionRecord,
+  type ConciergeActionTimelineEvent,
+} from "../../lib/conciergeActionability";
+
+type ConciergeActionTimelineCardProps = {
+  history: ConciergeActionRecord[];
+  timeline: ConciergeActionTimelineEvent[];
+};
+
+function formatEventTitle(event: ConciergeActionTimelineEvent): string {
+  if (event.eventType === "concierge_action.create") {
+    return "Action created";
+  }
+  if (event.eventType === "concierge_action.update") {
+    return "Action updated";
+  }
+  return event.eventType.replaceAll("_", " ");
+}
+
+export function ConciergeActionTimelineCard({ history, timeline }: ConciergeActionTimelineCardProps) {
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="space-y-1">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          Action history
+        </p>
+        <h3 className="text-lg font-semibold text-slate-900">Timeline and saved threads</h3>
+        <p className="text-sm text-slate-600">
+          Durable concierge threads plus immutable audit events for the selected target.
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,0.9fr),minmax(0,1.1fr)]">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Saved action threads
+          </p>
+          <div className="mt-3 space-y-2">
+            {history.length ? (
+              history.map((item) => (
+                <div key={item.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{item.summary}</p>
+                    <span className="text-xs text-slate-500">{conciergeActionStatusLabels[item.status]}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {item.assignedTo ? `Assigned to ${item.assignedTo}` : "Unassigned"} ·{" "}
+                    {new Date(item.updatedAt).toLocaleString()}
+                  </p>
+                  {item.reasonTags.length ? (
+                    <p className="mt-1 text-xs text-slate-500">{item.reasonTags.join(", ")}</p>
+                  ) : null}
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">No saved concierge actions yet.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Audit timeline
+          </p>
+          <div className="mt-3 space-y-2">
+            {timeline.length ? (
+              timeline.map((event) => (
+                <div key={event.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{formatEventTitle(event)}</p>
+                    <span className="text-xs text-slate-500">{new Date(event.createdAt).toLocaleString()}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {event.actor} {event.status ? `· ${conciergeActionStatusLabels[event.status]}` : ""}
+                  </p>
+                  {event.summary ? <p className="mt-1 text-xs text-slate-500">{event.summary}</p> : null}
+                  {event.notes ? <p className="mt-1 text-xs text-slate-500">{event.notes}</p> : null}
+                </div>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">Audit history will appear after the first saved action.</p>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

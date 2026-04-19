@@ -140,6 +140,19 @@ enum ChemistryStatus {
   error
 }
 
+enum ConciergeActionTargetType {
+  member
+  match
+}
+
+enum ConciergeActionStatus {
+  needs_action
+  waiting_on_member
+  resolved
+  closed
+  safety_review
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -910,6 +923,28 @@ model AdminAudit {
 
   @@index([entityType, entityId], map: "admin_audit_entity_idx")
   @@map("admin_audit")
+}
+
+model ConciergeAction {
+  id             String                    @id @default(uuid()) @db.Uuid
+  targetType     ConciergeActionTargetType @map("target_type")
+  targetId       String                    @db.Uuid @map("target_id")
+  actionType     String                    @map("action_type")
+  status         ConciergeActionStatus     @default(needs_action)
+  summary        String
+  body           String?
+  reasonTagsJson Json?                     @map("reason_tags_json")
+  draftText      String?                   @map("draft_text")
+  createdBy      String                    @map("created_by")
+  assignedTo     String?                   @map("assigned_to")
+  createdAt      DateTime                  @default(now()) @map("created_at")
+  updatedAt      DateTime                  @updatedAt @map("updated_at")
+  resolvedAt     DateTime?                 @map("resolved_at")
+  closedAt       DateTime?                 @map("closed_at")
+
+  @@index([targetType, targetId, updatedAt(sort: Desc)], map: "concierge_actions_target_updated_idx")
+  @@index([status, updatedAt(sort: Desc)], map: "concierge_actions_status_updated_idx")
+  @@map("concierge_actions")
 }
 
 model ModerationCase {

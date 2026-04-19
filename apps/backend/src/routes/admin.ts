@@ -1,7 +1,15 @@
 import express from "express";
 import crypto from "crypto";
 import rateLimit from "express-rate-limit";
-import { Prisma, AdminVerifyStatus, AdminDisputeState, InviteSource, LaunchAccessMode } from "../prismaClient";
+import {
+  Prisma,
+  AdminVerifyStatus,
+  AdminDisputeState,
+  ConciergeActionStatus,
+  ConciergeActionTargetType,
+  InviteSource,
+  LaunchAccessMode,
+} from "../prismaClient";
 import { z } from "zod";
 
 import {
@@ -37,6 +45,11 @@ import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "..
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
 import { buildAdminConciergeWorkspace } from "../services/adminConciergeWorkspace";
+import {
+  buildConciergeActionCreateData,
+  buildConciergeActionUpdateData,
+  serializeConciergeAction,
+} from "../services/conciergeActionLog";
 import { adminPhase2Router } from "./adminPhase2";
 
 const router = express.Router();
@@ -129,6 +142,74 @@ const conciergeWorkspaceQuerySchema = z.object({
   memberId: z.string().uuid().optional(),
   matchId: z.string().uuid().optional(),
 });
+const conciergeActionTypeValues = [
+  "member_follow_up",
+  "match_plan_support",
+  "post_date_follow_up",
+  "stake_support",
+  "safety_review",
+  "internal_note",
+] as const;
+const conciergeActionTypeSchema = z.enum(conciergeActionTypeValues);
+const conciergeAssignedToSchema = z
+  .string()
+  .trim()
+  .max(120)
+  .transform((value) => (value.length ? value : null))
+  .nullable()
+  .optional();
+const conciergeReasonTagsSchema = z.array(z.string().trim().min(1).max(40)).max(8).optional();
+const conciergeActionCreateSchema = z
+  .object({
+    targetType: z.nativeEnum(ConciergeActionTargetType),
+    targetId: z.string().uuid(),
+    actionType: conciergeActionTypeSchema,
+    status: z.nativeEnum(ConciergeActionStatus).default(ConciergeActionStatus.needs_action),
+    summary: z.string().trim().min(3).max(180),
+    body: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    reasonTags: conciergeReasonTagsSchema,
+    draftText: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    assignedTo: conciergeAssignedToSchema,
+  })
+  .strict();
+const conciergeActionPatchSchema = z
+  .object({
+    actionType: conciergeActionTypeSchema.optional(),
+    status: z.nativeEnum(ConciergeActionStatus).optional(),
+    summary: z.string().trim().min(3).max(180).optional(),
+    body: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    reasonTags: conciergeReasonTagsSchema,
+    draftText: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    assignedTo: conciergeAssignedToSchema,
+  })
+  .strict()
+  .refine((payload) => Object.values(payload).some((value) => value !== undefined), {
+    message: "At least one field must be updated.",
+  });
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -1963,12 +2044,102 @@ router.get(
     const workspace = await buildAdminConciergeWorkspace({
       memberId: query.memberId ?? null,
       matchId: query.matchId ?? null,
+      viewerAdminId: ((req as any).adminUser as string) ?? null,
     });
 
     res.json({
       ok: true,
       workspace,
     });
+  }),
+);
+
+router.post(
+  "/concierge/actions",
+  validateResource({ body: conciergeActionCreateSchema }),
+  asyncHandler(async (req, res) => {
+    const actor = (req as any).adminUser as string;
+    const payload = req.body as z.infer<typeof conciergeActionCreateSchema>;
+    const created = await prisma.conciergeAction.create({
+      data: buildConciergeActionCreateData({
+        targetType: payload.targetType,
+        targetId: payload.targetId,
+        actionType: payload.actionType,
+        status: payload.status,
+        summary: payload.summary.trim(),
+        body: payload.body ?? null,
+        reasonTags: payload.reasonTags ?? [],
+        draftText: payload.draftText ?? null,
+        createdBy: actor,
+        assignedTo: payload.assignedTo ?? null,
+      }),
+    });
+
+    await writeAudit({
+      actor,
+      action: "concierge_action.create",
+      entityType: "concierge_action",
+      entityId: created.id,
+      after: created,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        targetType: created.targetType,
+        targetId: created.targetId,
+        actionType: created.actionType,
+        status: created.status,
+        assignedTo: created.assignedTo,
+        summary: created.summary,
+      },
+    });
+
+    res.status(201).json({ ok: true, item: serializeConciergeAction(created) });
+  }),
+);
+
+router.patch(
+  "/concierge/actions/:id",
+  validateResource({ params: idParamSchema, body: conciergeActionPatchSchema }),
+  asyncHandler(async (req, res) => {
+    const actor = (req as any).adminUser as string;
+    const id = req.params.id;
+    const payload = req.body as z.infer<typeof conciergeActionPatchSchema>;
+    const current = await prisma.conciergeAction.findUnique({ where: { id } });
+    if (!current) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    const updated = await prisma.conciergeAction.update({
+      where: { id },
+      data: buildConciergeActionUpdateData(current, {
+        actionType: payload.actionType,
+        status: payload.status,
+        summary: payload.summary?.trim(),
+        body: payload.body,
+        reasonTags: payload.reasonTags,
+        draftText: payload.draftText,
+        assignedTo: payload.assignedTo,
+      }),
+    });
+
+    await writeAudit({
+      actor,
+      action: "concierge_action.update",
+      entityType: "concierge_action",
+      entityId: updated.id,
+      before: current,
+      after: updated,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        targetType: updated.targetType,
+        targetId: updated.targetId,
+        actionType: updated.actionType,
+        status: updated.status,
+        assignedTo: updated.assignedTo,
+        summary: updated.summary,
+      },
+    });
+
+    res.json({ ok: true, item: serializeConciergeAction(updated) });
   }),
 );
 

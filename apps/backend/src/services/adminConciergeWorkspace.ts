@@ -1,4 +1,4 @@
-import { type Prisma } from "../prismaClient";
+import { type ConciergeAction, type Prisma } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import {
   buildConciergeOperatorContext,
@@ -6,15 +6,48 @@ import {
   deriveConciergeDisplayName,
   type ConciergeSnapshotSummary,
 } from "./conciergeOperatorContext";
+import {
+  pickActiveConciergeAction,
+  serializeConciergeAction,
+  serializeConciergeActionSummary,
+  serializeConciergeActionTimeline,
+  type ConciergeActionRecord,
+  type ConciergeActionSummary,
+  type ConciergeActionTimelineEvent,
+} from "./conciergeActionLog";
 import { resolveMembershipTier } from "./membershipTier";
 import { isPhoneVerified } from "./phoneVerificationState";
 
 type WorkspaceParams = {
   memberId?: string | null;
   matchId?: string | null;
+  viewerAdminId?: string | null;
 };
 
-type QueueMember = {
+type ConciergeQueueBucket = "needs_action" | "waiting_on_member" | "resolved" | "safety_review";
+type ConciergeQueuePriority = "light" | "normal" | "high";
+
+type ConciergeQueueState = {
+  bucket: ConciergeQueueBucket;
+  priority: ConciergeQueuePriority;
+  reasonSummary: string;
+  lastTouchedAt: string | null;
+  latestAction: ConciergeActionSummary | null;
+  actionCount: number;
+};
+
+type ConciergeBucketCounts = Record<ConciergeQueueBucket, number>;
+
+type ConciergeTargetActionPanel = {
+  targetType: "member" | "match";
+  targetId: string | null;
+  latestAction: ConciergeActionRecord | null;
+  activeAction: ConciergeActionRecord | null;
+  history: ConciergeActionRecord[];
+  timeline: ConciergeActionTimelineEvent[];
+};
+
+type BaseQueueMember = {
   id: string;
   displayName: string;
   email: string | null;
@@ -28,7 +61,11 @@ type QueueMember = {
   relatedMatchId: string | null;
 };
 
-type QueueMatch = {
+type QueueMember = BaseQueueMember & {
+  queueState: ConciergeQueueState;
+};
+
+type BaseQueueMatch = {
   matchId: string;
   label: string;
   status: string;
@@ -36,6 +73,10 @@ type QueueMatch = {
   messageCount: number;
   planStatus: string | null;
   stakeStatus: string | null;
+};
+
+type QueueMatch = BaseQueueMatch & {
+  queueState: ConciergeQueueState;
 };
 
 type MatchFeedbackSummary = {
@@ -98,7 +139,7 @@ type MemberRelatedMatch = {
   dateStake: MatchStakeSummary | null;
 };
 
-type MemberDossier = {
+type BaseMemberDossier = {
   member: {
     id: string;
     displayName: string;
@@ -158,6 +199,10 @@ type MemberDossier = {
   relatedMatches: MemberRelatedMatch[];
 };
 
+type MemberDossier = BaseMemberDossier & {
+  queueState: ConciergeQueueState;
+};
+
 type MatchParticipant = {
   id: string;
   displayName: string;
@@ -173,7 +218,7 @@ type MatchParticipant = {
   snapshotSummary: ConciergeSnapshotSummary;
 };
 
-type MatchDossier = {
+type BaseMatchDossier = {
   match: {
     matchId: string;
     status: string;
@@ -202,9 +247,15 @@ type MatchDossier = {
   };
 };
 
+type MatchDossier = BaseMatchDossier & {
+  queueState: ConciergeQueueState;
+};
+
 export type AdminConciergeWorkspace = {
   generatedAt: string;
+  viewerAdminId: string | null;
   queue: {
+    bucketCounts: ConciergeBucketCounts;
     members: QueueMember[];
     matches: QueueMatch[];
   };
@@ -212,6 +263,10 @@ export type AdminConciergeWorkspace = {
   selectedMatchId: string | null;
   member: MemberDossier | null;
   match: MatchDossier | null;
+  actions: {
+    member: ConciergeTargetActionPanel;
+    match: ConciergeTargetActionPanel;
+  };
 };
 
 type RichMatchRecord = Prisma.MatchGetPayload<{
@@ -345,6 +400,137 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
 const QUEUE_MATCH_LIMIT = 8;
 const MEMBER_MATCH_LIMIT = 8;
 const COOLED_ACTIVITY_DAYS = 4;
+
+function emptyBucketCounts(): ConciergeBucketCounts {
+  return {
+    needs_action: 0,
+    waiting_on_member: 0,
+    resolved: 0,
+    safety_review: 0,
+  };
+}
+
+function compareQueuePriority(left: ConciergeQueuePriority, right: ConciergeQueuePriority): number {
+  const weight: Record<ConciergeQueuePriority, number> = {
+    high: 3,
+    normal: 2,
+    light: 1,
+  };
+  return weight[right] - weight[left];
+}
+
+function buildBucketCounts(
+  members: QueueMember[],
+  matches: QueueMatch[],
+): ConciergeBucketCounts {
+  const counts = emptyBucketCounts();
+  for (const item of [...members, ...matches]) {
+    counts[item.queueState.bucket] += 1;
+  }
+  return counts;
+}
+
+function groupActionsByTarget(
+  actions: ConciergeAction[],
+): {
+  members: Map<string, ConciergeAction[]>;
+  matches: Map<string, ConciergeAction[]>;
+} {
+  const members = new Map<string, ConciergeAction[]>();
+  const matches = new Map<string, ConciergeAction[]>();
+
+  for (const action of actions) {
+    const map = action.targetType === "member" ? members : matches;
+    const current = map.get(action.targetId) ?? [];
+    current.push(action);
+    map.set(action.targetId, current);
+  }
+
+  return { members, matches };
+}
+
+function deriveQueueState(params: {
+  latestAction: ConciergeAction | null;
+  actionCount: number;
+  lastTouchedAt: Date | null;
+  hasSafetySignal: boolean;
+  hasOpenWork: boolean;
+  defaultReason: string;
+  waitingReason?: string;
+  resolvedReason?: string;
+  safetyReason?: string;
+}): ConciergeQueueState {
+  const {
+    latestAction,
+    actionCount,
+    lastTouchedAt,
+    hasSafetySignal,
+    hasOpenWork,
+    defaultReason,
+    waitingReason = "Waiting on member follow-through before the next operator step.",
+    resolvedReason = "The current thread is stable and no active concierge follow-up is open.",
+    safetyReason = "Safety or moderation review needs an operator decision.",
+  } = params;
+
+  let bucket: ConciergeQueueBucket;
+  if (latestAction?.status === "safety_review" || hasSafetySignal) {
+    bucket = "safety_review";
+  } else if (latestAction?.status === "waiting_on_member") {
+    bucket = "waiting_on_member";
+  } else if (latestAction?.status === "resolved" || latestAction?.status === "closed") {
+    bucket = "resolved";
+  } else if (hasOpenWork || latestAction) {
+    bucket = "needs_action";
+  } else {
+    bucket = "resolved";
+  }
+
+  let priority: ConciergeQueuePriority;
+  if (bucket === "safety_review") {
+    priority = "high";
+  } else if (bucket === "needs_action") {
+    priority = hasOpenWork ? "normal" : "light";
+  } else if (bucket === "waiting_on_member") {
+    priority = "normal";
+  } else {
+    priority = "light";
+  }
+
+  const reasonSummary =
+    bucket === "safety_review"
+      ? latestAction?.summary ?? safetyReason
+      : bucket === "waiting_on_member"
+        ? latestAction?.summary ?? waitingReason
+        : bucket === "resolved"
+          ? latestAction?.summary ?? resolvedReason
+          : latestAction?.summary ?? defaultReason;
+
+  return {
+    bucket,
+    priority,
+    reasonSummary,
+    lastTouchedAt: (latestAction?.updatedAt ?? lastTouchedAt)?.toISOString() ?? null,
+    latestAction: serializeConciergeActionSummary(latestAction),
+    actionCount,
+  };
+}
+
+function buildActionPanel(
+  targetType: "member" | "match",
+  targetId: string | null,
+  actions: ConciergeAction[],
+  audits: ConciergeActionTimelineEvent[],
+): ConciergeTargetActionPanel {
+  const activeAction = pickActiveConciergeAction(actions);
+  return {
+    targetType,
+    targetId,
+    latestAction: actions[0] ? serializeConciergeAction(actions[0]) : null,
+    activeAction: activeAction ? serializeConciergeAction(activeAction) : null,
+    history: actions.slice(0, 8).map((action) => serializeConciergeAction(action)),
+    timeline: audits,
+  };
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -572,8 +758,8 @@ function buildParticipant(
   };
 }
 
-function buildQueueMembers(matches: RichMatchRecord[]): QueueMember[] {
-  const items = new Map<string, QueueMember>();
+function buildQueueMembers(matches: RichMatchRecord[]): BaseQueueMember[] {
+  const items = new Map<string, BaseQueueMember>();
 
   for (const match of matches) {
     const plan = serializePlan(match);
@@ -626,7 +812,7 @@ function buildQueueMembers(matches: RichMatchRecord[]): QueueMember[] {
   });
 }
 
-function buildQueueMatches(matches: RichMatchRecord[]): QueueMatch[] {
+function buildQueueMatches(matches: RichMatchRecord[]): BaseQueueMatch[] {
   return matches
     .map((match) => {
       const memberA = buildParticipant(match.userA);
@@ -781,7 +967,53 @@ async function loadMatchRecords(params: { userId?: string; matchId?: string; tak
   });
 }
 
-async function buildMemberDossier(memberId: string): Promise<MemberDossier | null> {
+async function loadOpenModerationCounts(userIds: string[]): Promise<Map<string, number>> {
+  if (!userIds.length) {
+    return new Map();
+  }
+
+  const rows = await prisma.moderationCase.groupBy({
+    by: ["subjectUserId"],
+    where: {
+      subjectUserId: { in: userIds },
+      resolvedAt: null,
+    },
+    _count: {
+      _all: true,
+    },
+  });
+
+  return new Map(rows.map((row) => [row.subjectUserId, row._count._all] as const));
+}
+
+async function loadConciergeActions(params: { memberIds: string[]; matchIds: string[] }): Promise<ConciergeAction[]> {
+  const filters: Prisma.ConciergeActionWhereInput[] = [];
+  if (params.memberIds.length) {
+    filters.push({
+      targetType: "member",
+      targetId: { in: params.memberIds },
+    });
+  }
+  if (params.matchIds.length) {
+    filters.push({
+      targetType: "match",
+      targetId: { in: params.matchIds },
+    });
+  }
+
+  if (!filters.length) {
+    return [];
+  }
+
+  return prisma.conciergeAction.findMany({
+    where: {
+      OR: filters,
+    },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+  });
+}
+
+async function buildMemberDossier(memberId: string): Promise<BaseMemberDossier | null> {
   try {
     const operatorContext = await buildConciergeOperatorContext({ userId: memberId });
     const memberBasics = await prisma.user.findUnique({
@@ -946,7 +1178,7 @@ async function buildMemberDossier(memberId: string): Promise<MemberDossier | nul
   }
 }
 
-async function buildMatchDossier(matchId: string): Promise<MatchDossier | null> {
+async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | null> {
   const [match] = await loadMatchRecords({ matchId, take: 1 });
   if (!match) {
     return null;
@@ -1009,16 +1241,13 @@ async function buildMatchDossier(matchId: string): Promise<MatchDossier | null> 
 
 export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Promise<AdminConciergeWorkspace> {
   const queueMatches = await loadMatchRecords({ take: QUEUE_MATCH_LIMIT });
-  const queue = {
-    members: buildQueueMembers(queueMatches),
-    matches: buildQueueMatches(queueMatches),
-  };
-
-  const queueMatchIds = new Set(queue.matches.map((item) => item.matchId));
+  const baseQueueMembers = buildQueueMembers(queueMatches);
+  const baseQueueMatches = buildQueueMatches(queueMatches);
+  const queueMatchIds = new Set(baseQueueMatches.map((item) => item.matchId));
   let selectedMatchId =
     params.matchId && params.matchId.trim().length > 0
       ? params.matchId.trim()
-      : queue.matches[0]?.matchId ?? null;
+      : baseQueueMatches[0]?.matchId ?? null;
 
   let selectedMatch = selectedMatchId ? queueMatches.find((match) => match.id === selectedMatchId) ?? null : null;
   if (selectedMatchId && !selectedMatch && !queueMatchIds.has(selectedMatchId)) {
@@ -1035,20 +1264,230 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
     selectedMemberId = selectedMatch.a ?? selectedMatch.b ?? null;
   }
   if (!selectedMemberId) {
-    selectedMemberId = queue.members[0]?.id ?? null;
+    selectedMemberId = baseQueueMembers[0]?.id ?? null;
   }
 
-  const [member, match] = await Promise.all([
+  const memberIds = Array.from(
+    new Set([
+      ...baseQueueMembers.map((item) => item.id),
+      ...(selectedMemberId ? [selectedMemberId] : []),
+      ...(selectedMatch ? [selectedMatch.a, selectedMatch.b].filter((value): value is string => Boolean(value)) : []),
+    ]),
+  );
+  const matchIds = Array.from(
+    new Set([
+      ...baseQueueMatches.map((item) => item.matchId),
+      ...(selectedMatchId ? [selectedMatchId] : []),
+    ]),
+  );
+
+  const [memberBase, matchBase, openModerationCounts, conciergeActions] = await Promise.all([
     selectedMemberId ? buildMemberDossier(selectedMemberId) : Promise.resolve(null),
     selectedMatchId ? buildMatchDossier(selectedMatchId) : Promise.resolve(null),
+    loadOpenModerationCounts(memberIds),
+    loadConciergeActions({ memberIds, matchIds }),
   ]);
+
+  const groupedActions = groupActionsByTarget(conciergeActions);
+
+  const queueMembers = baseQueueMembers
+    .map((item) => {
+      const actions = groupedActions.members.get(item.id) ?? [];
+      const latestAction = actions[0] ?? null;
+      const openCaseCount = openModerationCounts.get(item.id) ?? 0;
+      const defaultReason =
+        openCaseCount > 0
+          ? `${openCaseCount} open moderation case(s) require concierge review.`
+          : item.pendingPlanCount > 0
+            ? `${item.pendingPlanCount} planning thread(s) still need operator follow-through.`
+            : item.cooledConversationCount > 0
+              ? `${item.cooledConversationCount} cooled conversation(s) could use a recovery nudge.`
+              : item.activeConversationCount > 0
+                ? `${item.activeConversationCount} active conversation(s) are still waiting on the next operator step.`
+                : "Recent member activity is available for concierge review.";
+
+      return {
+        ...item,
+        queueState: deriveQueueState({
+          latestAction,
+          actionCount: actions.length,
+          lastTouchedAt: item.relatedMatchId
+            ? (() => {
+                const relatedMatch = queueMatches.find((match) => match.id === item.relatedMatchId);
+                return relatedMatch ? computeLastActivityAt(relatedMatch) : null;
+              })()
+            : null,
+          hasSafetySignal: openCaseCount > 0,
+          hasOpenWork:
+            item.activeConversationCount > 0 || item.pendingPlanCount > 0 || item.cooledConversationCount > 0,
+          defaultReason,
+          safetyReason: `${openCaseCount} open moderation case(s) place this member in review.`,
+        }),
+      };
+    })
+    .sort((left, right) => {
+      const priorityDiff = compareQueuePriority(left.queueState.priority, right.queueState.priority);
+      if (priorityDiff !== 0) {
+        return priorityDiff;
+      }
+      const leftTime = left.queueState.lastTouchedAt ? new Date(left.queueState.lastTouchedAt).getTime() : 0;
+      const rightTime = right.queueState.lastTouchedAt ? new Date(right.queueState.lastTouchedAt).getTime() : 0;
+      if (rightTime !== leftTime) {
+        return rightTime - leftTime;
+      }
+      return left.displayName.localeCompare(right.displayName);
+    });
+
+  const queueMatchesWithState = baseQueueMatches
+    .map((item) => {
+      const matchRecord = queueMatches.find((record) => record.id === item.matchId) ?? selectedMatch ?? null;
+      const actions = groupedActions.matches.get(item.matchId) ?? [];
+      const latestAction = actions[0] ?? null;
+      const participantIds = [matchRecord?.a, matchRecord?.b].filter((value): value is string => Boolean(value));
+      const openCaseCount = participantIds.reduce((sum, participantId) => sum + (openModerationCounts.get(participantId) ?? 0), 0);
+      const plan = matchRecord ? serializePlan(matchRecord) : null;
+      const needsReflection =
+        Boolean(plan?.isPast) && (plan?.feedbacks.length ?? 0) < Math.max(participantIds.length, 1);
+      const defaultReason =
+        openCaseCount > 0
+          ? `${openCaseCount} open moderation case(s) touch this match and need review.`
+          : plan && !plan.isPast
+            ? "An upcoming confirmed plan still needs operator follow-through."
+            : needsReflection
+              ? "A past plan is still missing private follow-through from at least one member."
+              : item.status === "chat_open" && item.messageCount > 0
+                ? "The conversation is active enough for concierge planning support."
+                : "This match is stable and no active concierge issue is open.";
+
+      return {
+        ...item,
+        queueState: deriveQueueState({
+          latestAction,
+          actionCount: actions.length,
+          lastTouchedAt: matchRecord ? computeLastActivityAt(matchRecord) : item.lastActivityAt ? new Date(item.lastActivityAt) : null,
+          hasSafetySignal: openCaseCount > 0,
+          hasOpenWork:
+            Boolean(plan && !plan.isPast) ||
+            needsReflection ||
+            (item.status === "chat_open" && item.messageCount > 0),
+          defaultReason,
+          safetyReason: `${openCaseCount} open moderation case(s) place this match in safety review.`,
+        }),
+      };
+    })
+    .sort((left, right) => {
+      const priorityDiff = compareQueuePriority(left.queueState.priority, right.queueState.priority);
+      if (priorityDiff !== 0) {
+        return priorityDiff;
+      }
+      const leftTime = left.queueState.lastTouchedAt ? new Date(left.queueState.lastTouchedAt).getTime() : 0;
+      const rightTime = right.queueState.lastTouchedAt ? new Date(right.queueState.lastTouchedAt).getTime() : 0;
+      if (rightTime !== leftTime) {
+        return rightTime - leftTime;
+      }
+      return left.label.localeCompare(right.label);
+    });
+
+  const member = memberBase
+    ? {
+        ...memberBase,
+        queueState: deriveQueueState({
+          latestAction: (groupedActions.members.get(memberBase.member.id) ?? [])[0] ?? null,
+          actionCount: groupedActions.members.get(memberBase.member.id)?.length ?? 0,
+          lastTouchedAt: memberBase.relatedMatches[0]?.lastActivityAt ? new Date(memberBase.relatedMatches[0].lastActivityAt) : null,
+          hasSafetySignal: memberBase.counts.openModerationCases > 0,
+          hasOpenWork:
+            memberBase.counts.activeConversationCount > 0 ||
+            memberBase.counts.pendingPlanCount > 0 ||
+            memberBase.counts.pendingReflectionCount > 0 ||
+            memberBase.counts.cooledConversationCount > 0,
+          defaultReason:
+            memberBase.counts.pendingPlanCount > 0
+              ? `${memberBase.counts.pendingPlanCount} plan thread(s) still need operator follow-through.`
+              : memberBase.counts.pendingReflectionCount > 0
+                ? `${memberBase.counts.pendingReflectionCount} past plan(s) still need private follow-through.`
+                : memberBase.counts.cooledConversationCount > 0
+                  ? `${memberBase.counts.cooledConversationCount} cooled conversation(s) could use recovery outreach.`
+                  : memberBase.counts.activeConversationCount > 0
+                    ? `${memberBase.counts.activeConversationCount} active conversation(s) still need the next concierge step.`
+                    : "No active concierge issue is open for this member.",
+          safetyReason: `${memberBase.counts.openModerationCases} open moderation case(s) place this member in review.`,
+        }),
+      }
+    : null;
+
+  const match = matchBase
+    ? {
+        ...matchBase,
+        queueState: deriveQueueState({
+          latestAction: (groupedActions.matches.get(matchBase.match.matchId) ?? [])[0] ?? null,
+          actionCount: groupedActions.matches.get(matchBase.match.matchId)?.length ?? 0,
+          lastTouchedAt: matchBase.match.lastActivityAt ? new Date(matchBase.match.lastActivityAt) : null,
+          hasSafetySignal: matchBase.safety.openModerationCases > 0 || matchBase.safety.pairReportCount > 0,
+          hasOpenWork:
+            Boolean(matchBase.plan && !matchBase.plan.isPast) ||
+            (Boolean(matchBase.plan?.isPast) &&
+              (matchBase.plan?.feedbacks.length ?? 0) < Math.max(matchBase.members.length, 1)) ||
+            (matchBase.match.status === "chat_open" && matchBase.conversation.messageCount > 0),
+          defaultReason:
+            matchBase.plan && !matchBase.plan.isPast
+              ? "This upcoming plan still needs concierge follow-through."
+              : matchBase.plan?.isPast &&
+                  (matchBase.plan.feedbacks.length ?? 0) < Math.max(matchBase.members.length, 1)
+                ? "This past plan is still missing private follow-through from at least one member."
+                : matchBase.match.status === "chat_open" && matchBase.conversation.messageCount > 0
+                  ? "The conversation is active enough for concierge planning support."
+                  : "No active concierge issue is open for this match.",
+          safetyReason:
+            matchBase.safety.openModerationCases > 0
+              ? `${matchBase.safety.openModerationCases} open moderation case(s) place this match in review.`
+              : `${matchBase.safety.pairReportCount} pair report(s) place this match in review.`,
+        }),
+      }
+    : null;
+
+  const memberActionIds = new Set((groupedActions.members.get(member?.member.id ?? "") ?? []).map((action) => action.id));
+  const matchActionIds = new Set((groupedActions.matches.get(match?.match.matchId ?? "") ?? []).map((action) => action.id));
+  const selectedActionIds = Array.from(new Set([...memberActionIds, ...matchActionIds]));
+  const selectedAudits = selectedActionIds.length
+    ? await prisma.adminAudit.findMany({
+        where: {
+          entityType: "concierge_action",
+          entityId: { in: selectedActionIds },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+      })
+    : [];
+  const serializedAudits = serializeConciergeActionTimeline(selectedAudits);
+
+  const queue = {
+    bucketCounts: buildBucketCounts(queueMembers, queueMatchesWithState),
+    members: queueMembers,
+    matches: queueMatchesWithState,
+  };
 
   return {
     generatedAt: new Date().toISOString(),
+    viewerAdminId: params.viewerAdminId ?? null,
     queue,
     selectedMemberId: member?.member.id ?? selectedMemberId ?? null,
     selectedMatchId: match?.match.matchId ?? selectedMatchId ?? null,
     member,
     match,
+    actions: {
+      member: buildActionPanel(
+        "member",
+        member?.member.id ?? selectedMemberId ?? null,
+        groupedActions.members.get(member?.member.id ?? selectedMemberId ?? "") ?? [],
+        serializedAudits.filter((event) => memberActionIds.has(event.actionId)),
+      ),
+      match: buildActionPanel(
+        "match",
+        match?.match.matchId ?? selectedMatchId ?? null,
+        groupedActions.matches.get(match?.match.matchId ?? selectedMatchId ?? "") ?? [],
+        serializedAudits.filter((event) => matchActionIds.has(event.actionId)),
+      ),
+    },
   };
 }

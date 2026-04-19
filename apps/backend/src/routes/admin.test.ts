@@ -20,6 +20,7 @@ describeDb("admin match ops metrics", () => {
   let matchId = "";
   let experimentId = "";
   let planId = "";
+  let conciergeActionId = "";
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -249,6 +250,10 @@ describeDb("admin match ops metrics", () => {
   });
 
   afterAll(async () => {
+    if (conciergeActionId) {
+      await prisma.adminAudit.deleteMany({ where: { entityType: "concierge_action", entityId: conciergeActionId } });
+    }
+    await prisma.conciergeAction.deleteMany({ where: { targetId: { in: [userAId, matchId] } } });
     await prisma.experimentOutcome.deleteMany({ where: { experimentId } });
     await prisma.experimentExposure.deleteMany({ where: { experimentId } });
     await prisma.experimentAssignment.deleteMany({ where: { experimentId } });
@@ -337,6 +342,84 @@ describeDb("admin match ops metrics", () => {
           followUpInterest: "yes",
           connection: 4,
         }),
+      ]),
+    );
+  });
+
+  it("creates, updates, and surfaces durable concierge action history", async () => {
+    const createResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "match_plan_support",
+        status: "needs_action",
+        summary: "Confirm the coffee plan before day-of reminders.",
+        body: "Check that both members still agree on Oak Cliff and Thursday evening.",
+        reasonTags: ["plan_pending", "day_of_follow_through"],
+        assignedTo: "ops-owner-1",
+      })
+      .expect(201);
+
+    conciergeActionId = createResponse.body?.item?.id ?? "";
+    expect(createResponse.body?.ok).toBe(true);
+    expect(createResponse.body?.item?.status).toBe("needs_action");
+    expect(createResponse.body?.item?.assignedTo).toBe("ops-owner-1");
+
+    const updateResponse = await request(app)
+      .patch(`/api/admin/concierge/actions/${conciergeActionId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        status: "waiting_on_member",
+        summary: "Waiting on Jordan to confirm the final time window.",
+        draftText: "Quick check-in: does Thursday at 6 still work for both of you?",
+      })
+      .expect(200);
+
+    expect(updateResponse.body?.item?.status).toBe("waiting_on_member");
+    expect(updateResponse.body?.item?.draftText).toContain("Thursday at 6");
+
+    const workspaceResponse = await request(app)
+      .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userAId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(workspaceResponse.body?.workspace?.viewerAdminId).toBe(adminId);
+    expect(workspaceResponse.body?.workspace?.queue?.bucketCounts?.waiting_on_member).toBeGreaterThanOrEqual(1);
+    expect(workspaceResponse.body?.workspace?.queue?.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          matchId,
+          queueState: expect.objectContaining({
+            bucket: "waiting_on_member",
+            latestAction: expect.objectContaining({
+              id: conciergeActionId,
+              status: "waiting_on_member",
+              assignedTo: "ops-owner-1",
+            }),
+          }),
+        }),
+      ]),
+    );
+    expect(workspaceResponse.body?.workspace?.actions?.match?.activeAction).toEqual(
+      expect.objectContaining({
+        id: conciergeActionId,
+        status: "waiting_on_member",
+      }),
+    );
+    expect(workspaceResponse.body?.workspace?.actions?.match?.history).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: conciergeActionId,
+          actionType: "match_plan_support",
+        }),
+      ]),
+    );
+    expect(workspaceResponse.body?.workspace?.actions?.match?.timeline).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ eventType: "concierge_action.create" }),
+        expect.objectContaining({ eventType: "concierge_action.update", status: "waiting_on_member" }),
       ]),
     );
   });

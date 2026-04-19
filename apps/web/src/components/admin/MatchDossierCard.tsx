@@ -71,6 +71,9 @@ export function MatchDossierCard({
               {formatStatusLabel(actionability.state)}
             </span>
             <p className="text-xs text-slate-500">{promptFamilyLabels[actionability.suggestedPromptFamily]}</p>
+            <p className="text-xs text-slate-500">
+              Queue {formatStatusLabel(dossier.queueState.bucket)} · {dossier.queueState.latestAction?.assignedTo ?? "unassigned"}
+            </p>
           </div>
         ) : null}
       </div>
