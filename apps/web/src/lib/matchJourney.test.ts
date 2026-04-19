@@ -243,4 +243,29 @@ describe("buildMatchJourneyModel", () => {
     expect(model.planningState).toBe("conversation_cooled");
     expect(model.nextAction?.label).toBe("Reopen the thread");
   });
+
+  it("respects a null messages path override for embedded message-page cards", () => {
+    const model = buildMatchJourneyModel({
+      partnerName: "Ari",
+      matchId: "match-1",
+      chat: {
+        youConfirmed: true,
+        themConfirmed: true,
+        canChat: true,
+        windowClosed: false,
+      },
+      thread: {
+        status: "chat_open",
+        introWindowClosed: false,
+        unread: false,
+        hasMessages: false,
+      },
+      paths: {
+        messages: null,
+      },
+    });
+
+    expect(model.nextAction?.label).toBe("Send first message");
+    expect(model.nextAction?.href).toBeNull();
+  });
 });

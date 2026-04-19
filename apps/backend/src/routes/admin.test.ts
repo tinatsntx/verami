@@ -19,6 +19,7 @@ describeDb("admin match ops metrics", () => {
   const token = jwt.sign({ sub: adminId, roles: ["admin"] }, JWT_SECRET);
   let matchId = "";
   let experimentId = "";
+  let planId = "";
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -45,6 +46,50 @@ describeDb("admin match ops metrics", () => {
           phoneVerified: true,
           selfieStatus: "approved",
           planStatus: "active_paid",
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    await prisma.profile.createMany({
+      data: [
+        {
+          userId: userAId,
+          displayName: "Avery",
+          birthdate: new Date("1993-02-14"),
+          bio: "Warm communicator who likes direct plans.",
+        },
+        {
+          userId: userBId,
+          displayName: "Jordan",
+          birthdate: new Date("1992-08-09"),
+          bio: "Intentional dater with a low-pressure style.",
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    await prisma.valuesMap.createMany({
+      data: [
+        {
+          userId: userAId,
+          map: {
+            city: "Dallas",
+            state: "TX",
+            relationship_intent: "long_term",
+            values: ["kindness", "consistency"],
+            interests: ["coffee", "walks"],
+          },
+        },
+        {
+          userId: userBId,
+          map: {
+            city: "Dallas",
+            state: "TX",
+            relationship_intent: "long_term",
+            values: ["kindness", "consistency"],
+            interests: ["coffee", "live music"],
+          },
         },
       ],
       skipDuplicates: true,
@@ -100,6 +145,32 @@ describeDb("admin match ops metrics", () => {
         releasedAt: now,
         completedAt: now,
         ruleOutcome: "both_show",
+      },
+    });
+
+    const plan = await prisma.datePlan.create({
+      data: {
+        matchId,
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 24 * 60 * 60 * 1000),
+        status: "confirmed",
+      },
+      select: { id: true },
+    });
+    planId = plan.id;
+
+    await prisma.feedback.create({
+      data: {
+        dateId: planId,
+        fromUser: userAId,
+        scores: {
+          followUpInterest: "yes",
+          connection: 4,
+          logistics: 4,
+          feltSafe: 5,
+        },
+        notes: "Conversation felt easy after the plan.",
       },
     });
 
@@ -182,6 +253,8 @@ describeDb("admin match ops metrics", () => {
     await prisma.experimentExposure.deleteMany({ where: { experimentId } });
     await prisma.experimentAssignment.deleteMany({ where: { experimentId } });
     await prisma.experiment.deleteMany({ where: { id: experimentId } });
+    await prisma.feedback.deleteMany({ where: { dateId: planId } });
+    await prisma.datePlan.deleteMany({ where: { id: planId } });
     await prisma.matchFeedback.deleteMany({ where: { matchId } });
     await prisma.dateStake.deleteMany({ where: { matchId } });
     await prisma.matchMessage.deleteMany({ where: { matchId } });
@@ -191,6 +264,8 @@ describeDb("admin match ops metrics", () => {
       .catch(() => undefined);
     await prisma.$executeRawUnsafe('DELETE FROM "match_system_kpi_daily"')
       .catch(() => undefined);
+    await prisma.valuesMap.deleteMany({ where: { userId: { in: [userAId, userBId] } } });
+    await prisma.profile.deleteMany({ where: { userId: { in: [userAId, userBId] } } });
     await prisma.user.deleteMany({ where: { id: { in: [adminId, userAId, userBId] } } });
   });
 
@@ -235,6 +310,34 @@ describeDb("admin match ops metrics", () => {
     );
     expect(response.body?.outcomes).toEqual(
       expect.arrayContaining([expect.objectContaining({ variant: "stability_rcfa", type: "successful_date", count: 1 })]),
+    );
+  });
+
+  it("returns a concierge workspace with member and match dossiers", async () => {
+    const response = await request(app)
+      .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userAId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body?.ok).toBe(true);
+    expect(response.body?.workspace?.queue?.matches).toEqual(
+      expect.arrayContaining([expect.objectContaining({ matchId })]),
+    );
+    expect(response.body?.workspace?.member?.member?.id).toBe(userAId);
+    expect(response.body?.workspace?.member?.member?.displayName).toBe("Avery");
+    expect(response.body?.workspace?.member?.nextBestActions?.length).toBeGreaterThan(0);
+    expect(response.body?.workspace?.match?.match?.matchId).toBe(matchId);
+    expect(response.body?.workspace?.match?.members).toEqual(
+      expect.arrayContaining([expect.objectContaining({ displayName: "Jordan" })]),
+    );
+    expect(response.body?.workspace?.match?.plan?.feedbacks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          memberId: userAId,
+          followUpInterest: "yes",
+          connection: 4,
+        }),
+      ]),
     );
   });
 });

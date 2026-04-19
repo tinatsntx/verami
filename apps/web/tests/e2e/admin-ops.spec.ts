@@ -367,6 +367,205 @@ test.describe("Admin ops health", () => {
         }),
       });
     });
+    await page.route("**/api/admin/concierge/workspace**", (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          workspace: {
+            generatedAt: new Date().toISOString(),
+            selectedMemberId: "member-1",
+            selectedMatchId: "match-1",
+            queue: {
+              members: [
+                {
+                  id: "member-1",
+                  displayName: "Avery",
+                  email: "avery@example.com",
+                  city: "Dallas",
+                  state: "TX",
+                  membershipTier: "MEMBER",
+                  verificationLabel: "Phone + selfie verified",
+                  activeConversationCount: 1,
+                  pendingPlanCount: 1,
+                  cooledConversationCount: 0,
+                  relatedMatchId: "match-1",
+                },
+              ],
+              matches: [
+                {
+                  matchId: "match-1",
+                  label: "Avery + Jordan",
+                  status: "chat_open",
+                  lastActivityAt: new Date().toISOString(),
+                  messageCount: 3,
+                  planStatus: "confirmed",
+                  stakeStatus: "authorized",
+                },
+              ],
+            },
+            member: {
+              member: {
+                id: "member-1",
+                displayName: "Avery",
+                email: "avery@example.com",
+                city: "Dallas",
+                state: "TX",
+                bio: "Warm communicator",
+                launchMode: "IN_PILOT",
+                intakeStatus: "submitted",
+                membershipTier: "MEMBER",
+                planStatus: "active_paid",
+                membershipActiveUntil: null,
+                membershipSource: "PAYPAL",
+                verificationLabel: "Phone + selfie verified",
+                phoneVerified: true,
+                selfieStatus: "approved",
+                faceCheckStatus: "passed",
+                moderationState: "CLEAR",
+                profileReadinessPercent: 90,
+              },
+              snapshotSummary: {
+                relationshipIntent: "long_term",
+                ageRange: { min: 28, max: 38 },
+                distanceKm: 25,
+                values: ["kindness", "consistency"],
+                interests: ["coffee", "walks"],
+                dealbreakers: [],
+                politicsConsent: false,
+                politics: null,
+              },
+              relationshipProfile: {
+                band: "HIGH_SIGNAL",
+                overallScore: 84,
+                trustScore: 88,
+                outcomeScore: 74,
+                summaryBullets: ["Usually follows through once plans are explicit."],
+                behavior: {
+                  activeDays30: 8,
+                  chatsOpened30: 4,
+                  messagesSent30: 18,
+                  successfulDates90: 2,
+                  noShowOrFailedDates90: 0,
+                  reportsAgainst90: 0,
+                  outcomeScore: 74,
+                },
+              },
+              counts: {
+                totalMatches: 3,
+                activeConversationCount: 1,
+                cooledConversationCount: 0,
+                pendingPlanCount: 1,
+                pendingReflectionCount: 0,
+                unreadMatches: 0,
+                reportsAgainst90: 0,
+                openModerationCases: 0,
+              },
+              flags: [],
+              nextBestActions: [],
+              recentOutcomeHighlights: [],
+              relatedMatches: [],
+            },
+            match: {
+              match: {
+                matchId: "match-1",
+                status: "chat_open",
+                createdAt: new Date().toISOString(),
+                chatOpenedAt: new Date().toISOString(),
+                closesAt: null,
+                introWindowClosed: false,
+                lastActivityAt: new Date().toISOString(),
+              },
+              members: [
+                {
+                  id: "member-1",
+                  displayName: "Avery",
+                  email: "avery@example.com",
+                  age: 32,
+                  city: "Dallas",
+                  state: "TX",
+                  membershipTier: "MEMBER",
+                  verificationLabel: "Phone + selfie verified",
+                  phoneVerified: true,
+                  selfieStatus: "approved",
+                  moderationState: "CLEAR",
+                  snapshotSummary: {
+                    relationshipIntent: "long_term",
+                    ageRange: { min: 28, max: 38 },
+                    distanceKm: 25,
+                    values: ["kindness", "consistency"],
+                    interests: ["coffee", "walks"],
+                    dealbreakers: [],
+                    politicsConsent: false,
+                    politics: null,
+                  },
+                },
+                {
+                  id: "member-2",
+                  displayName: "Jordan",
+                  email: "jordan@example.com",
+                  age: 33,
+                  city: "Dallas",
+                  state: "TX",
+                  membershipTier: "MEMBER",
+                  verificationLabel: "Phone verified",
+                  phoneVerified: true,
+                  selfieStatus: "pending",
+                  moderationState: "CLEAR",
+                  snapshotSummary: {
+                    relationshipIntent: "long_term",
+                    ageRange: { min: 29, max: 39 },
+                    distanceKm: 20,
+                    values: ["kindness", "consistency"],
+                    interests: ["coffee", "music"],
+                    dealbreakers: [],
+                    politicsConsent: false,
+                    politics: null,
+                  },
+                },
+              ],
+              conversation: {
+                messageCount: 3,
+                reciprocalExchange: true,
+                lastMessage: {
+                  senderId: "member-2",
+                  senderName: "Jordan",
+                  text: "Thursday works for me.",
+                  createdAt: new Date().toISOString(),
+                },
+              },
+              plan: {
+                id: "plan-1",
+                status: "confirmed",
+                activity: "Coffee",
+                venue: "Oak Cliff",
+                startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                isPast: false,
+                feedbacks: [],
+              },
+              dateStake: {
+                id: "stake-1",
+                status: "authorized",
+                amountCents: 500,
+                currency: "USD",
+                graceWindowHours: 4,
+                ruleOutcome: null,
+                authorizedAt: new Date().toISOString(),
+                releasedAt: null,
+                completedAt: null,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              safety: {
+                pairReportCount: 0,
+                openModerationCases: 0,
+              },
+            },
+          },
+        }),
+      });
+    });
     await page.route("**/api/admin/pilot/health", (route) => {
       route.fulfill({
         status: 200,
@@ -772,6 +971,7 @@ test.describe("Admin ops health", () => {
     await page.goto("/admin/ops");
 
     await expect(page.getByRole("heading", { name: "Pilot support dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Concierge workspace" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Release evidence controls" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Launch readiness" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Release signoff and background jobs" })).toBeVisible();
@@ -784,6 +984,7 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Dallas-Fort Worth")).toBeVisible();
     await expect(page.getByText("Phone verification")).toBeVisible();
     await expect(page.getByText("Concierge load")).toBeVisible();
+    await expect(page.getByText("Operator message support")).toBeVisible();
     await expect(page.getByRole("button", { name: "Capture attestation" })).toBeVisible();
   });
 });

@@ -1,8 +1,17 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OpsPage } from "./OpsPage";
+
+function renderOpsPage() {
+  return render(
+    <MemoryRouter>
+      <OpsPage />
+    </MemoryRouter>,
+  );
+}
 
 describe("OpsPage", () => {
   beforeEach(() => {
@@ -474,6 +483,260 @@ describe("OpsPage", () => {
           );
         }
 
+        if (url.includes("/api/admin/concierge/workspace")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ok: true,
+                workspace: {
+                  generatedAt: "2026-03-16T12:06:00.000Z",
+                  selectedMemberId: "member-1",
+                  selectedMatchId: "match-1",
+                  queue: {
+                    members: [
+                      {
+                        id: "member-1",
+                        displayName: "Avery",
+                        email: "avery@example.com",
+                        city: "Dallas",
+                        state: "TX",
+                        membershipTier: "MEMBER",
+                        verificationLabel: "Phone + selfie verified",
+                        activeConversationCount: 1,
+                        pendingPlanCount: 1,
+                        cooledConversationCount: 0,
+                        relatedMatchId: "match-1",
+                      },
+                    ],
+                    matches: [
+                      {
+                        matchId: "match-1",
+                        label: "Avery + Jordan",
+                        status: "chat_open",
+                        lastActivityAt: "2026-03-16T11:00:00.000Z",
+                        messageCount: 3,
+                        planStatus: "confirmed",
+                        stakeStatus: "authorized",
+                      },
+                    ],
+                  },
+                  member: {
+                    member: {
+                      id: "member-1",
+                      displayName: "Avery",
+                      email: "avery@example.com",
+                      city: "Dallas",
+                      state: "TX",
+                      bio: "Warm communicator who likes direct plans.",
+                      launchMode: "IN_PILOT",
+                      intakeStatus: "submitted",
+                      membershipTier: "MEMBER",
+                      planStatus: "active_paid",
+                      membershipActiveUntil: null,
+                      membershipSource: "PAYPAL",
+                      verificationLabel: "Phone + selfie verified",
+                      phoneVerified: true,
+                      selfieStatus: "approved",
+                      faceCheckStatus: "passed",
+                      moderationState: "CLEAR",
+                      profileReadinessPercent: 92,
+                    },
+                    snapshotSummary: {
+                      relationshipIntent: "long_term",
+                      ageRange: { min: 28, max: 38 },
+                      distanceKm: 25,
+                      values: ["kindness", "consistency"],
+                      interests: ["coffee", "walks"],
+                      dealbreakers: [],
+                      politicsConsent: false,
+                      politics: null,
+                    },
+                    relationshipProfile: {
+                      band: "HIGH_SIGNAL",
+                      overallScore: 84,
+                      trustScore: 88,
+                      outcomeScore: 74,
+                      summaryBullets: ["Usually follows through once plans are explicit."],
+                      behavior: {
+                        activeDays30: 8,
+                        chatsOpened30: 4,
+                        messagesSent30: 18,
+                        successfulDates90: 2,
+                        noShowOrFailedDates90: 0,
+                        reportsAgainst90: 0,
+                        outcomeScore: 74,
+                      },
+                    },
+                    counts: {
+                      totalMatches: 3,
+                      activeConversationCount: 1,
+                      cooledConversationCount: 0,
+                      pendingPlanCount: 1,
+                      pendingReflectionCount: 0,
+                      unreadMatches: 0,
+                      reportsAgainst90: 0,
+                      openModerationCases: 0,
+                    },
+                    flags: [],
+                    nextBestActions: [
+                      {
+                        key: "move_to_plan",
+                        title: "Turn the warm conversation into a plan",
+                        detail: "The thread is ready for a concrete next step.",
+                        conciergeMode: "planner",
+                        ctaPath: "/dashboard/messages?tab=matches",
+                      },
+                    ],
+                    recentOutcomeHighlights: [
+                      {
+                        matchId: "match-1",
+                        partnerName: "Jordan",
+                        planStartsAt: "2026-03-15T18:00:00.000Z",
+                        submittedAt: "2026-03-15T22:00:00.000Z",
+                        followUpInterest: "yes",
+                        connection: 4,
+                        logistics: 4,
+                        feltSafe: 5,
+                        notes: "Easy follow-through.",
+                      },
+                    ],
+                    relatedMatches: [
+                      {
+                        matchId: "match-1",
+                        partnerId: "member-2",
+                        partnerName: "Jordan",
+                        status: "chat_open",
+                        lastActivityAt: "2026-03-16T11:00:00.000Z",
+                        introWindowClosed: false,
+                        unread: false,
+                        messageCount: 3,
+                        plan: {
+                          id: "plan-1",
+                          status: "confirmed",
+                          activity: "Coffee",
+                          venue: "Oak Cliff",
+                          startsAt: "2026-03-17T18:00:00.000Z",
+                          isPast: false,
+                          feedbacks: [],
+                        },
+                        dateStake: {
+                          id: "stake-1",
+                          status: "authorized",
+                          amountCents: 500,
+                          currency: "USD",
+                          graceWindowHours: 4,
+                          ruleOutcome: null,
+                          authorizedAt: "2026-03-16T10:30:00.000Z",
+                          releasedAt: null,
+                          completedAt: null,
+                          createdAt: "2026-03-16T10:00:00.000Z",
+                          updatedAt: "2026-03-16T10:30:00.000Z",
+                        },
+                      },
+                    ],
+                  },
+                  match: {
+                    match: {
+                      matchId: "match-1",
+                      status: "chat_open",
+                      createdAt: "2026-03-14T10:00:00.000Z",
+                      chatOpenedAt: "2026-03-14T10:05:00.000Z",
+                      closesAt: null,
+                      introWindowClosed: false,
+                      lastActivityAt: "2026-03-16T11:00:00.000Z",
+                    },
+                    members: [
+                      {
+                        id: "member-1",
+                        displayName: "Avery",
+                        email: "avery@example.com",
+                        age: 32,
+                        city: "Dallas",
+                        state: "TX",
+                        membershipTier: "MEMBER",
+                        verificationLabel: "Phone + selfie verified",
+                        phoneVerified: true,
+                        selfieStatus: "approved",
+                        moderationState: "CLEAR",
+                        snapshotSummary: {
+                          relationshipIntent: "long_term",
+                          ageRange: { min: 28, max: 38 },
+                          distanceKm: 25,
+                          values: ["kindness", "consistency"],
+                          interests: ["coffee", "walks"],
+                          dealbreakers: [],
+                          politicsConsent: false,
+                          politics: null,
+                        },
+                      },
+                      {
+                        id: "member-2",
+                        displayName: "Jordan",
+                        email: "jordan@example.com",
+                        age: 33,
+                        city: "Dallas",
+                        state: "TX",
+                        membershipTier: "MEMBER",
+                        verificationLabel: "Phone verified",
+                        phoneVerified: true,
+                        selfieStatus: "pending",
+                        moderationState: "CLEAR",
+                        snapshotSummary: {
+                          relationshipIntent: "long_term",
+                          ageRange: { min: 29, max: 39 },
+                          distanceKm: 20,
+                          values: ["kindness", "consistency"],
+                          interests: ["coffee", "music"],
+                          dealbreakers: [],
+                          politicsConsent: false,
+                          politics: null,
+                        },
+                      },
+                    ],
+                    conversation: {
+                      messageCount: 3,
+                      reciprocalExchange: true,
+                      lastMessage: {
+                        senderId: "member-2",
+                        senderName: "Jordan",
+                        text: "Thursday works for me.",
+                        createdAt: "2026-03-16T11:00:00.000Z",
+                      },
+                    },
+                    plan: {
+                      id: "plan-1",
+                      status: "confirmed",
+                      activity: "Coffee",
+                      venue: "Oak Cliff",
+                      startsAt: "2026-03-17T18:00:00.000Z",
+                      isPast: false,
+                      feedbacks: [],
+                    },
+                    dateStake: {
+                      id: "stake-1",
+                      status: "authorized",
+                      amountCents: 500,
+                      currency: "USD",
+                      graceWindowHours: 4,
+                      ruleOutcome: null,
+                      authorizedAt: "2026-03-16T10:30:00.000Z",
+                      releasedAt: null,
+                      completedAt: null,
+                      createdAt: "2026-03-16T10:00:00.000Z",
+                      updatedAt: "2026-03-16T10:30:00.000Z",
+                    },
+                    safety: {
+                      pairReportCount: 0,
+                      openModerationCases: 0,
+                    },
+                  },
+                },
+              }),
+              { status: 200, headers: { "Content-Type": "application/json" } },
+            ),
+          );
+        }
+
         if (url.includes("/api/admin/pilot/health")) {
           return Promise.resolve(
             new Response(
@@ -932,7 +1195,7 @@ describe("OpsPage", () => {
   });
 
   it("renders match operating metrics alongside existing ops cards", async () => {
-    render(<OpsPage />);
+    renderOpsPage();
 
     expect(await screen.findByText("Match operating system")).toBeInTheDocument();
     expect(screen.getByText("Release evidence controls")).toBeInTheDocument();
@@ -972,5 +1235,19 @@ describe("OpsPage", () => {
     expect(screen.getByText("Active stakes")).toBeInTheDocument();
     expect(screen.getByText("Past-due memberships")).toBeInTheDocument();
     expect(screen.getByText("Identity")).toBeInTheDocument();
+  });
+
+  it("renders the concierge workspace dossiers and assistive draft helper", async () => {
+    renderOpsPage();
+
+    expect(await screen.findByText("Concierge workspace")).toBeInTheDocument();
+    expect(await screen.findByText("Member dossier")).toBeInTheDocument();
+    expect(screen.getByText("Match dossier")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Avery" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
+    expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
+    expect(screen.getByText(/Turn the warm conversation into a plan/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Generate draft" }));
+    expect(screen.getByDisplayValue(/this looks close to a real plan/i)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,226 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildConciergeActionability,
+  buildConciergeDraft,
+  buildMatchFollowThroughSummary,
+  buildMemberReliabilitySummary,
+  type MatchDossier,
+  type MemberDossier,
+} from "./conciergeActionability";
+
+function createMemberDossier(): MemberDossier {
+  return {
+    member: {
+      id: "member-a",
+      displayName: "Avery",
+      email: "avery@example.com",
+      city: "Dallas",
+      state: "TX",
+      bio: "Warm communicator",
+      launchMode: "IN_PILOT",
+      intakeStatus: "submitted",
+      membershipTier: "MEMBER",
+      planStatus: "active_paid",
+      membershipActiveUntil: null,
+      membershipSource: "PAYPAL",
+      verificationLabel: "Phone + selfie verified",
+      phoneVerified: true,
+      selfieStatus: "approved",
+      faceCheckStatus: "passed",
+      moderationState: "CLEAR",
+      profileReadinessPercent: 90,
+    },
+    snapshotSummary: {
+      relationshipIntent: "long_term",
+      ageRange: { min: 28, max: 38 },
+      distanceKm: 25,
+      values: ["kindness", "consistency"],
+      interests: ["coffee", "walks"],
+      dealbreakers: [],
+      politicsConsent: false,
+      politics: null,
+    },
+    relationshipProfile: {
+      band: "HIGH_SIGNAL",
+      overallScore: 84,
+      trustScore: 86,
+      outcomeScore: 78,
+      summaryBullets: ["Usually follows through once plans are explicit."],
+      behavior: {
+        activeDays30: 8,
+        chatsOpened30: 4,
+        messagesSent30: 18,
+        successfulDates90: 3,
+        noShowOrFailedDates90: 0,
+        reportsAgainst90: 0,
+        outcomeScore: 78,
+      },
+    },
+    counts: {
+      totalMatches: 3,
+      activeConversationCount: 1,
+      cooledConversationCount: 0,
+      pendingPlanCount: 1,
+      pendingReflectionCount: 0,
+      unreadMatches: 0,
+      reportsAgainst90: 0,
+      openModerationCases: 0,
+    },
+    flags: [],
+    nextBestActions: [],
+    recentOutcomeHighlights: [
+      {
+        matchId: "match-1",
+        partnerName: "Jordan",
+        planStartsAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
+        submittedAt: new Date().toISOString(),
+        followUpInterest: "yes",
+        connection: 4,
+        logistics: 4,
+        feltSafe: 5,
+        notes: "Easy follow-through.",
+      },
+    ],
+    relatedMatches: [],
+  };
+}
+
+function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier {
+  const base: MatchDossier = {
+    match: {
+      matchId: "match-1",
+      status: "chat_open",
+      createdAt: new Date().toISOString(),
+      chatOpenedAt: new Date().toISOString(),
+      closesAt: null,
+      introWindowClosed: false,
+      lastActivityAt: new Date().toISOString(),
+    },
+    members: [
+      {
+        id: "member-a",
+        displayName: "Avery",
+        email: "avery@example.com",
+        age: 32,
+        city: "Dallas",
+        state: "TX",
+        membershipTier: "MEMBER",
+        verificationLabel: "Phone + selfie verified",
+        phoneVerified: true,
+        selfieStatus: "approved",
+        moderationState: "CLEAR",
+        snapshotSummary: {
+          relationshipIntent: "long_term",
+          ageRange: { min: 28, max: 38 },
+          distanceKm: 25,
+          values: ["kindness", "consistency"],
+          interests: ["coffee", "walks"],
+          dealbreakers: [],
+          politicsConsent: false,
+          politics: null,
+        },
+      },
+      {
+        id: "member-b",
+        displayName: "Jordan",
+        email: "jordan@example.com",
+        age: 33,
+        city: "Dallas",
+        state: "TX",
+        membershipTier: "MEMBER",
+        verificationLabel: "Phone verified",
+        phoneVerified: true,
+        selfieStatus: "pending",
+        moderationState: "CLEAR",
+        snapshotSummary: {
+          relationshipIntent: "long_term",
+          ageRange: { min: 29, max: 39 },
+          distanceKm: 20,
+          values: ["kindness", "consistency"],
+          interests: ["coffee", "music"],
+          dealbreakers: [],
+          politicsConsent: false,
+          politics: null,
+        },
+      },
+    ],
+    conversation: {
+      messageCount: 3,
+      reciprocalExchange: true,
+      lastMessage: {
+        senderId: "member-b",
+        senderName: "Jordan",
+        text: "Thursday works for me.",
+        createdAt: new Date().toISOString(),
+      },
+    },
+    plan: null,
+    dateStake: null,
+    safety: {
+      pairReportCount: 0,
+      openModerationCases: 0,
+    },
+  };
+
+  return {
+    ...base,
+    ...overrides,
+    match: { ...base.match, ...(overrides.match ?? {}) },
+    conversation: { ...base.conversation, ...(overrides.conversation ?? {}) },
+    safety: { ...base.safety, ...(overrides.safety ?? {}) },
+    members: overrides.members ?? base.members,
+    plan: overrides.plan ?? base.plan,
+    dateStake: overrides.dateStake ?? base.dateStake,
+  };
+}
+
+describe("conciergeActionability", () => {
+  it("holds for safety review when safety signals are present", () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        safety: { pairReportCount: 1, openModerationCases: 0 },
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.state).toBe("hold_for_safety_review");
+    expect(actionability?.suggestedPromptFamily).toBe("safety_support_check_in");
+  });
+
+  it("recommends a plan prompt once the exchange is reciprocal", () => {
+    const actionability = buildConciergeActionability(createMatchDossier(), createMemberDossier());
+
+    expect(actionability?.state).toBe("ready_for_plan_prompt");
+    expect(actionability?.suggestedPromptFamily).toBe("plan_confirmation_nudge");
+  });
+
+  it("builds a reflection follow-up draft after a past plan without reflections", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        feedbacks: [],
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("reflection_follow_up", match, member, actionability);
+
+    expect(actionability?.state).toBe("post_plan_reflection_needed");
+    expect(draft?.draft).toContain("quick private follow-up");
+  });
+
+  it("summarizes member reliability and match follow-through without numeric labels", () => {
+    const memberSummary = buildMemberReliabilitySummary(createMemberDossier());
+    const matchSummary = buildMatchFollowThroughSummary(createMatchDossier());
+
+    expect(memberSummary?.summary).toContain("follows through");
+    expect(matchSummary?.summary).toContain("No confirmed plan");
+  });
+});

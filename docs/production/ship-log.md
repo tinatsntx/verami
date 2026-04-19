@@ -1,5 +1,13 @@
 # Ship Log
 
+## 2026-04-19
+
+- Phase 3F turned the admin ops surface into a real concierge workspace instead of a release-only dashboard: operators can now open one read-only workspace payload that carries a member queue, match queue, member dossier, match dossier, and assistive draft context without stitching together disconnected member/admin screens.
+- The new internal member dossier summarizes grounded operator truth already present in shipped systems, including verification and membership state, live conversation and planning counts, outcome-memory highlights, relationship profile summary, safety/reliability-adjacent flags, and a concise next-best-action list without inventing new risk labels or public scores.
+- The new internal match dossier turns existing overlap, conversation, plan, Date Stakes, post-plan reflection, and report/moderation truth into human-readable operator guidance such as whether a match is warming up, ready for a plan prompt, needs confirmation, needs a soft re-open, or should pause for safety review.
+- Concierge operators now also get assistive-only draft helpers for warm intros, first-message nudges, plan-confirmation follow-ups, post-plan reflections, soft reopen prompts, and safety/support check-ins; drafts are editable and copyable, and nothing in this slice auto-sends or invents hidden scheduling behavior.
+- Intentionally left out of scope for Phase 3F: launch-governance changes, fake booking/scheduler state, public reliability or safety scores, realtime architecture changes, and any autonomous concierge messaging.
+
 ## 2026-04-18
 
 - Phase 3B extended the shared match journey model beyond simple chat-open state into a truthful conversation-to-plan layer: warm conversations now distinguish between “chat just opened,” “waiting for a more meaningful exchange,” “ready for next-step planning,” “reply needed,” and “momentum cooling,” while still reusing only shipped match, message, verification, membership, and Date Stakes data.

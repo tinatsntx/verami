@@ -1,4 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+
+import { ConciergeDraftCard } from "../../components/admin/ConciergeDraftCard";
+import { MatchDossierCard } from "../../components/admin/MatchDossierCard";
+import { MemberDossierCard } from "../../components/admin/MemberDossierCard";
+import {
+  buildConciergeActionability,
+  buildMatchFollowThroughSummary,
+  buildMemberReliabilitySummary,
+  type AdminConciergeWorkspace,
+} from "../../lib/conciergeActionability";
 
 type StakeItem = {
   id: string;
@@ -837,6 +848,7 @@ function defaultManualCheckSelections() {
 }
 
 export function OpsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [stakes, setStakes] = useState<StakeItem[]>([]);
   const [memberships, setMemberships] = useState<MembershipItem[]>([]);
   const [identity, setIdentity] = useState<IdentityItem[]>([]);
@@ -844,6 +856,7 @@ export function OpsPage() {
   const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
   const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
   const [releaseEvidence, setReleaseEvidence] = useState<ReleaseEvidenceBundle | null>(null);
+  const [conciergeWorkspace, setConciergeWorkspace] = useState<AdminConciergeWorkspace | null>(null);
   const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -893,6 +906,27 @@ export function OpsPage() {
   const [freezeReason, setFreezeReason] = useState("");
   const [freezeConfirmation, setFreezeConfirmation] = useState("");
   const [freezeTargetMode, setFreezeTargetMode] = useState<"waitlist_only" | "pilot_paused">("waitlist_only");
+  const selectedMemberId = searchParams.get("memberId");
+  const selectedMatchId = searchParams.get("matchId");
+
+  const setConciergeSelection = (next: { memberId?: string | null; matchId?: string | null }) => {
+    const params = new URLSearchParams(searchParams);
+    if ("memberId" in next) {
+      if (next.memberId) {
+        params.set("memberId", next.memberId);
+      } else {
+        params.delete("memberId");
+      }
+    }
+    if ("matchId" in next) {
+      if (next.matchId) {
+        params.set("matchId", next.matchId);
+      } else {
+        params.delete("matchId");
+      }
+    }
+    setSearchParams(params, { replace: true });
+  };
 
   const load = async () => {
     setState("loading");
@@ -906,6 +940,7 @@ export function OpsPage() {
         rolloutResp,
         pilotHealthResp,
         releaseEvidenceResp,
+        conciergeWorkspaceResp,
       ] = await Promise.all([
         fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
         fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
@@ -914,6 +949,16 @@ export function OpsPage() {
         fetchJson<{ ok: true } & MatchRankingRollout>("/api/admin/experiments/match-ranking/rollout"),
         fetchJson<{ item: PilotHealthSnapshot }>("/api/admin/pilot/health"),
         fetchJson<{ item: ReleaseEvidenceBundle }>("/api/admin/release/evidence"),
+        fetchJson<{ ok: true; workspace: AdminConciergeWorkspace }>(
+          `/api/admin/concierge/workspace${selectedMemberId || selectedMatchId ? `?${new URLSearchParams(
+            Object.fromEntries(
+              Object.entries({
+                ...(selectedMemberId ? { memberId: selectedMemberId } : {}),
+                ...(selectedMatchId ? { matchId: selectedMatchId } : {}),
+              }).filter(([, value]) => Boolean(value)),
+            ),
+          ).toString()}` : ""}`,
+        ),
       ]);
       setStakes(stakesResp.items);
       setMemberships(membershipResp.items);
@@ -922,6 +967,7 @@ export function OpsPage() {
       setRankingRollout(rolloutResp);
       setPilotHealth(pilotHealthResp.item);
       setReleaseEvidence(releaseEvidenceResp.item);
+      setConciergeWorkspace(conciergeWorkspaceResp.workspace);
       setState("idle");
     } catch (err) {
       console.error(err);
@@ -933,7 +979,7 @@ export function OpsPage() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identityFilter]);
+  }, [identityFilter, selectedMemberId, selectedMatchId]);
 
   useEffect(() => {
     if (!pilotHealth) {
@@ -1272,6 +1318,18 @@ export function OpsPage() {
     ? `FREEZE PILOT ${pilotHealth.region.regionKey.toUpperCase()}`
     : "FREEZE PILOT";
   const evidenceExportDate = new Date().toISOString().slice(0, 10);
+  const conciergeActionability = useMemo(
+    () => buildConciergeActionability(conciergeWorkspace?.match ?? null, conciergeWorkspace?.member ?? null),
+    [conciergeWorkspace],
+  );
+  const conciergeMemberReliability = useMemo(
+    () => buildMemberReliabilitySummary(conciergeWorkspace?.member ?? null),
+    [conciergeWorkspace],
+  );
+  const conciergeFollowThrough = useMemo(
+    () => buildMatchFollowThroughSummary(conciergeWorkspace?.match ?? null),
+    [conciergeWorkspace],
+  );
 
   const runAction = async (work: () => Promise<void>, successMessage: string) => {
     setActionState("working");
@@ -1449,6 +1507,142 @@ export function OpsPage() {
       {error ? <div className="ops-error">Error: {error}</div> : null}
 
       <section className="ops-grid">
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Concierge workspace</h2>
+            <p className="muted">Open one operator view for member state, match state, next-best action, and an assistive draft.</p>
+          </div>
+          {conciergeWorkspace ? (
+            <div className="space-y-4">
+              <div className="ops-note">
+                Workspace generated {new Date(conciergeWorkspace.generatedAt).toLocaleString()} · selected member{" "}
+                {conciergeWorkspace.member?.member.displayName ?? "none"} · selected match{" "}
+                {conciergeWorkspace.match?.members.map((item) => item.displayName).join(" + ") ?? "none"}
+              </div>
+              <div className="grid gap-4 xl:grid-cols-[19rem,minmax(0,1fr)]">
+                <aside className="space-y-4">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        Member queue
+                      </p>
+                      <span className="text-xs text-slate-500">{conciergeWorkspace.queue.members.length}</span>
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {conciergeWorkspace.queue.members.length ? (
+                        conciergeWorkspace.queue.members.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() =>
+                              setConciergeSelection({
+                                memberId: item.id,
+                                matchId: item.relatedMatchId ?? conciergeWorkspace.selectedMatchId,
+                              })
+                            }
+                            className={[
+                              "w-full rounded-lg border px-3 py-2 text-left",
+                              conciergeWorkspace.selectedMemberId === item.id
+                                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
+                                : "border-slate-200 bg-slate-50 hover:border-slate-300",
+                            ].join(" ")}
+                          >
+                            <p className="text-sm font-semibold text-slate-900">{item.displayName}</p>
+                            <p className="mt-1 text-xs text-slate-600">
+                              {item.activeConversationCount} live chats · {item.pendingPlanCount} planning
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">{item.verificationLabel}</p>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="text-sm text-slate-500">No queued members yet.</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                        Match queue
+                      </p>
+                      <span className="text-xs text-slate-500">{conciergeWorkspace.queue.matches.length}</span>
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {conciergeWorkspace.queue.matches.length ? (
+                        conciergeWorkspace.queue.matches.map((item) => (
+                          <button
+                            key={item.matchId}
+                            type="button"
+                            onClick={() =>
+                              setConciergeSelection({ memberId: null, matchId: item.matchId })
+                            }
+                            className={[
+                              "w-full rounded-lg border px-3 py-2 text-left",
+                              conciergeWorkspace.selectedMatchId === item.matchId
+                                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
+                                : "border-slate-200 bg-slate-50 hover:border-slate-300",
+                            ].join(" ")}
+                          >
+                            <p className="text-sm font-semibold text-slate-900">{item.label}</p>
+                            <p className="mt-1 text-xs text-slate-600">
+                              {item.messageCount} messages · {item.planStatus ? item.planStatus : "no plan"}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {item.lastActivityAt
+                                ? `Last activity ${new Date(item.lastActivityAt).toLocaleString()}`
+                                : "No activity yet"}
+                            </p>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="text-sm text-slate-500">No queued matches yet.</p>
+                      )}
+                    </div>
+                  </div>
+                </aside>
+
+                <div className="space-y-4">
+                  {conciergeWorkspace.member ? (
+                    <MemberDossierCard
+                      dossier={conciergeWorkspace.member}
+                      reliability={conciergeMemberReliability}
+                      selectedMatchId={conciergeWorkspace.selectedMatchId}
+                      onSelectMatch={(matchId) => setConciergeSelection({ matchId })}
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+                      Select a member to load their dossier.
+                    </div>
+                  )}
+
+                  {conciergeWorkspace.match ? (
+                    <MatchDossierCard
+                      dossier={conciergeWorkspace.match}
+                      member={conciergeWorkspace.member}
+                      actionability={conciergeActionability}
+                      followThrough={conciergeFollowThrough}
+                      selectedMemberId={conciergeWorkspace.selectedMemberId}
+                      onSelectMember={(memberId) => setConciergeSelection({ memberId })}
+                    />
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+                      Select a match to load the dossier.
+                    </div>
+                  )}
+
+                  <ConciergeDraftCard
+                    match={conciergeWorkspace.match}
+                    member={conciergeWorkspace.member}
+                    actionability={conciergeActionability}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="muted">Concierge workspace is not available yet.</p>
+          )}
+        </div>
+
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Release evidence controls</h2>

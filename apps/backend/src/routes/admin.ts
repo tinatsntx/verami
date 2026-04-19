@@ -36,6 +36,7 @@ import { setExperimentAssignmentOverride } from "../services/experimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
+import { buildAdminConciergeWorkspace } from "../services/adminConciergeWorkspace";
 import { adminPhase2Router } from "./adminPhase2";
 
 const router = express.Router();
@@ -123,6 +124,10 @@ const experimentKeySchema = z.object({ key: z.string().min(1) });
 const experimentOverrideSchema = z.object({
   userId: z.string().uuid().or(z.string().min(1)),
   variant: z.string().min(1),
+});
+const conciergeWorkspaceQuerySchema = z.object({
+  memberId: z.string().uuid().optional(),
+  matchId: z.string().uuid().optional(),
 });
 
 const toInt = (value: string | undefined, fallback: number): number => {
@@ -1951,6 +1956,22 @@ router.post(
 );
 
 // Match ops -------------------------------------------------------------------
+router.get(
+  "/concierge/workspace",
+  asyncHandler(async (req, res) => {
+    const query = conciergeWorkspaceQuerySchema.parse(req.query ?? {});
+    const workspace = await buildAdminConciergeWorkspace({
+      memberId: query.memberId ?? null,
+      matchId: query.matchId ?? null,
+    });
+
+    res.json({
+      ok: true,
+      workspace,
+    });
+  }),
+);
+
 router.get(
   "/match-ops/metrics",
   asyncHandler(async (req, res) => {

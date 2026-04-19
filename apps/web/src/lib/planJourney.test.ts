@@ -292,4 +292,32 @@ describe('buildMatchPlanModel', () => {
     expect(model?.reliabilityStatus).toBe('cooled_after_plan');
     expect(model?.summary).toContain('still no visible follow-up');
   });
+
+  it('respects a null messages path override for inline message-page plan cards', () => {
+    const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchPlanModel({
+      partnerName: 'Ari',
+      matchId: 'match-1',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt,
+        isPast: false,
+        currentUserFeedback: null,
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+      },
+      paths: {
+        messages: null,
+      },
+    });
+
+    expect(model.nextAction?.label).toBe('Open messages');
+    expect(model.nextAction?.href).toBeNull();
+  });
 });

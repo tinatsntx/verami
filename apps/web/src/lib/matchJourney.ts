@@ -97,16 +97,49 @@ function normalizeStatus(value: string | null | undefined): string {
 
 function buildPaths(input: MatchJourneyInput): MatchJourneyPaths {
   const encodedMatchId = input.matchId ? encodeURIComponent(input.matchId) : null;
+  const defaultMessages = encodedMatchId
+    ? `${DEFAULT_PATHS.messages}&matchId=${encodedMatchId}`
+    : DEFAULT_PATHS.messages;
+  const defaultStakes = encodedMatchId
+    ? `${DEFAULT_PATHS.stakes}?matchId=${encodedMatchId}`
+    : DEFAULT_PATHS.stakes;
+  const matches =
+    input.paths && "matches" in input.paths
+      ? input.paths.matches === undefined
+        ? DEFAULT_PATHS.matches
+        : input.paths.matches
+      : DEFAULT_PATHS.matches;
+  const messages =
+    input.paths && "messages" in input.paths
+      ? input.paths.messages === undefined
+        ? defaultMessages
+        : input.paths.messages
+      : defaultMessages;
+  const stakes =
+    input.paths && "stakes" in input.paths
+      ? input.paths.stakes === undefined
+        ? defaultStakes
+        : input.paths.stakes
+      : defaultStakes;
+  const payments =
+    input.paths && "payments" in input.paths
+      ? input.paths.payments === undefined
+        ? DEFAULT_PATHS.payments
+        : input.paths.payments
+      : DEFAULT_PATHS.payments;
+  const verification =
+    input.paths && "verification" in input.paths
+      ? input.paths.verification === undefined
+        ? DEFAULT_PATHS.verification
+        : input.paths.verification
+      : DEFAULT_PATHS.verification;
+
   return {
-    matches: input.paths?.matches ?? DEFAULT_PATHS.matches,
-    messages:
-      input.paths?.messages ??
-      (encodedMatchId ? `${DEFAULT_PATHS.messages}&matchId=${encodedMatchId}` : DEFAULT_PATHS.messages),
-    stakes:
-      input.paths?.stakes ??
-      (encodedMatchId ? `${DEFAULT_PATHS.stakes}?matchId=${encodedMatchId}` : DEFAULT_PATHS.stakes),
-    payments: input.paths?.payments ?? DEFAULT_PATHS.payments,
-    verification: input.paths?.verification ?? DEFAULT_PATHS.verification,
+    matches,
+    messages,
+    stakes,
+    payments,
+    verification,
   };
 }
 

@@ -131,16 +131,35 @@ function normalizeStatus(value: string | null | undefined): string {
 
 function buildPaths(input: MatchPlanInput) {
   const encodedMatchId = input.matchId ? encodeURIComponent(input.matchId) : null;
+  const defaultMessages = encodedMatchId
+    ? `${DEFAULT_PATHS.messages}&matchId=${encodedMatchId}`
+    : DEFAULT_PATHS.messages;
+  const defaultStakes = encodedMatchId
+    ? `${DEFAULT_PATHS.stakes}?matchId=${encodedMatchId}`
+    : DEFAULT_PATHS.stakes;
+  const matches =
+    input.paths && "matches" in input.paths
+      ? input.paths.matches === undefined
+        ? DEFAULT_PATHS.matches
+        : input.paths.matches
+      : DEFAULT_PATHS.matches;
+  const messages =
+    input.paths && "messages" in input.paths
+      ? input.paths.messages === undefined
+        ? defaultMessages
+        : input.paths.messages
+      : defaultMessages;
+  const stakes =
+    input.paths && "stakes" in input.paths
+      ? input.paths.stakes === undefined
+        ? defaultStakes
+        : input.paths.stakes
+      : defaultStakes;
+
   return {
-    matches: input.paths?.matches ?? DEFAULT_PATHS.matches,
-    messages:
-      input.paths?.messages ??
-      (encodedMatchId
-        ? `${DEFAULT_PATHS.messages}&matchId=${encodedMatchId}`
-        : DEFAULT_PATHS.messages),
-    stakes:
-      input.paths?.stakes ??
-      (encodedMatchId ? `${DEFAULT_PATHS.stakes}?matchId=${encodedMatchId}` : DEFAULT_PATHS.stakes),
+    matches,
+    messages,
+    stakes,
   };
 }
 

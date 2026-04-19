@@ -1,0 +1,222 @@
+import {
+  buildMatchFollowThroughSummary,
+  promptFamilyLabels,
+  type ConciergeActionability,
+  type MatchDossier,
+  type MatchFollowThroughSummary,
+  type MemberDossier,
+} from "../../lib/conciergeActionability";
+import { buildWhyThisMatchBullets } from "../../lib/suggestions";
+
+type MatchDossierCardProps = {
+  dossier: MatchDossier;
+  member: MemberDossier | null;
+  actionability: ConciergeActionability | null;
+  followThrough?: MatchFollowThroughSummary | null;
+  selectedMemberId?: string | null;
+  onSelectMember?: (memberId: string) => void;
+};
+
+function formatStatusLabel(value: string | null | undefined): string {
+  if (!value) {
+    return "Unknown";
+  }
+  return value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
+  if (priority === "high") {
+    return "bg-rose-100 text-rose-800";
+  }
+  if (priority === "normal") {
+    return "bg-amber-100 text-amber-900";
+  }
+  return "bg-slate-100 text-slate-700";
+}
+
+export function MatchDossierCard({
+  dossier,
+  member,
+  actionability,
+  followThrough = null,
+  selectedMemberId = null,
+  onSelectMember,
+}: MatchDossierCardProps) {
+  const whyMatched = dossier.members.length >= 2
+    ? buildWhyThisMatchBullets(dossier.members[0].snapshotSummary, dossier.members[1].snapshotSummary)
+    : [];
+  const followThroughSummary = followThrough ?? buildMatchFollowThroughSummary(dossier);
+
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Match dossier
+          </p>
+          <h3 className="text-lg font-semibold text-slate-900">
+            {dossier.members.map((item) => item.displayName).join(" + ")}
+          </h3>
+          <p className="text-sm text-slate-600">
+            {formatStatusLabel(dossier.match.status)} · {dossier.conversation.messageCount} messages ·{" "}
+            {dossier.match.lastActivityAt ? new Date(dossier.match.lastActivityAt).toLocaleString() : "No activity yet"}
+          </p>
+        </div>
+        {actionability ? (
+          <div className="space-y-2 text-right">
+            <span className={["inline-flex rounded-full px-2 py-1 text-xs font-semibold", priorityClasses(actionability.priority)].join(" ")}>
+              {formatStatusLabel(actionability.state)}
+            </span>
+            <p className="text-xs text-slate-500">{promptFamilyLabels[actionability.suggestedPromptFamily]}</p>
+          </div>
+        ) : null}
+      </div>
+
+      {actionability ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Best next concierge action
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">{actionability.recommendedAction}</p>
+          <p className="mt-1 text-sm text-slate-600">{actionability.reasonSummary}</p>
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {dossier.members.map((participant) => (
+          <button
+            key={participant.id}
+            type="button"
+            onClick={() => onSelectMember?.(participant.id)}
+            className={[
+              "rounded-xl border p-3 text-left",
+              selectedMemberId === participant.id
+                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
+                : "border-slate-200 bg-slate-50",
+            ].join(" ")}
+          >
+            <p className="text-sm font-semibold text-slate-900">{participant.displayName}</p>
+            <p className="mt-1 text-xs text-slate-600">
+              {participant.verificationLabel} · {participant.membershipTier.replaceAll("_", " ")}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {[participant.city, participant.state].filter(Boolean).join(", ") || "Location not saved"}
+            </p>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Why they were matched
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-slate-700">
+            {(whyMatched.length ? whyMatched : member?.relationshipProfile.summaryBullets ?? []).map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Conversation state
+          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-700">
+            <p>{dossier.conversation.reciprocalExchange ? "Reciprocal exchange is visible." : "Still one-sided or not started."}</p>
+            <p>
+              {dossier.conversation.lastMessage
+                ? `Last message came from ${dossier.conversation.lastMessage.senderName}.`
+                : "No visible message history yet."}
+            </p>
+            {dossier.conversation.lastMessage ? (
+              <p className="text-xs text-slate-500">{dossier.conversation.lastMessage.text}</p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Plan
+          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-700">
+            {dossier.plan ? (
+              <>
+                <p>{dossier.plan.activity ?? "Plan activity still fuzzy"}</p>
+                <p>{dossier.plan.venue ?? "Venue still fuzzy"}</p>
+                <p>{dossier.plan.startsAt ? new Date(dossier.plan.startsAt).toLocaleString() : "Time still fuzzy"}</p>
+                <p>{dossier.plan.feedbacks.length} private reflection(s)</p>
+              </>
+            ) : (
+              <p>No plan is confirmed yet.</p>
+            )}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Date Stakes
+          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-700">
+            {dossier.dateStake ? (
+              <>
+                <p>{formatStatusLabel(dossier.dateStake.status)}</p>
+                <p>${(dossier.dateStake.amountCents / 100).toFixed(2)} {dossier.dateStake.currency}</p>
+                <p>Grace window {dossier.dateStake.graceWindowHours}h</p>
+              </>
+            ) : (
+              <p>No active Date Stake record.</p>
+            )}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Safety visibility
+          </p>
+          <div className="mt-2 space-y-1 text-sm text-slate-700">
+            <p>{dossier.safety.pairReportCount} pair report(s)</p>
+            <p>{dossier.safety.openModerationCases} open moderation case(s)</p>
+          </div>
+        </div>
+      </div>
+
+      {followThroughSummary ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Follow-through summary
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">{followThroughSummary.summary}</p>
+          <ul className="mt-2 space-y-1 text-xs text-slate-600">
+            {followThroughSummary.bullets.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {dossier.plan?.feedbacks.length ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Private reflections on file
+          </p>
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {dossier.plan.feedbacks.map((feedback) => (
+              <div key={`${feedback.memberId ?? feedback.memberName}-${feedback.submittedAt}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                <p className="text-sm font-semibold text-slate-900">{feedback.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {feedback.followUpInterest ? `Follow-up ${feedback.followUpInterest}. ` : ""}
+                  {typeof feedback.connection === "number" ? `Connection ${feedback.connection}/5. ` : ""}
+                  {typeof feedback.feltSafe === "number" ? `Safety ${feedback.feltSafe}/5.` : ""}
+                </p>
+                {feedback.notes ? <p className="mt-1 text-xs text-slate-500">{feedback.notes}</p> : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
