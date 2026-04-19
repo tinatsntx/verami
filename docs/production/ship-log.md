@@ -2,6 +2,11 @@
 
 ## 2026-04-19
 
+- Phase 3I closed the warm-intro loop by capturing member-side intro responses as durable internal state rather than guessing from message activity: dashboard warm intro packets now carry viewer-safe lifecycle state, private response intent, and timestamps for viewed/responded without exposing any scoring keys or hidden traits.
+- Members can now react to a live warm intro directly from overview, matches, and messages with four truthful private outcomes: interested, help me open, not now, or pass. Those responses update the existing warm intro state, can route into real chat or concierge drafting, and explicitly do not auto-message the other person.
+- Admin concierge workspace now shows the same conversion truth in one place: queue rows, member dossier, match dossier, and the action timeline can all reflect whether a member still needs to respond, asked concierge for help, or otherwise closed the intro, with immutable `concierge_intro.viewed` and `concierge_intro.responded` audit events.
+- Intentionally left out of scope for Phase 3I: autonomous outbound messaging, fake delivery/read guarantees, launch-governance work, scheduler/booking behavior, or any public reliability score.
+
 - Phase 3H added a durable warm-intro and guided-nudge loop to the existing concierge workspace instead of creating another subsystem: operators can now save member-facing warm intro packets with audience and workflow state, preview the exact member-safe card, and keep private rationale separate from anything shown to members.
 - Members now see that warm intro guidance directly in the shipped dashboard overview, matches, and messages flows, with the same neutral explanation structure each time: why this could work, one easy first topic, one grounded next step, and an optional safety reminder. The viewed signal is logged truthfully as an internal audit event only when the card is actually rendered; nothing here pretends a message was sent.
 - Admin `/ops` now has dedicated warm-intro and guided-nudge controls layered into the concierge workspace, including packet creation, preview meta, manual workflow states like `copied` or `sent_via_existing_channel`, and timeline visibility through the existing action log rather than a separate analytics surface.

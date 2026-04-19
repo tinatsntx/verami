@@ -83,6 +83,7 @@ function createMemberDossier(): MemberDossier {
       },
     ],
     relatedMatches: [],
+    warmIntroLoops: [],
     queueState: {
       bucket: "needs_action",
       priority: "normal",
@@ -165,6 +166,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     },
     plan: null,
     dateStake: null,
+    warmIntroLoop: null,
     safety: {
       pairReportCount: 0,
       openModerationCases: 0,
@@ -188,6 +190,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     members: overrides.members ?? base.members,
     plan: overrides.plan ?? base.plan,
     dateStake: overrides.dateStake ?? base.dateStake,
+    warmIntroLoop: overrides.warmIntroLoop ?? base.warmIntroLoop,
   };
 }
 

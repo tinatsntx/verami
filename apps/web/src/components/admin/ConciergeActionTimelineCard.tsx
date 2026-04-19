@@ -22,6 +22,9 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "concierge_intro.viewed") {
     return "Warm intro viewed";
   }
+  if (event.eventType === "concierge_intro.responded") {
+    return "Warm intro response captured";
+  }
   if (event.eventType === "concierge_intro.superseded") {
     return "Warm intro superseded";
   }

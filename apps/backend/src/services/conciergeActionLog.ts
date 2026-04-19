@@ -13,16 +13,39 @@ const GUIDED_NUDGE_WORKFLOW_STATUSES = [
   "dismissed",
 ] as const;
 const WARM_INTRO_AUDIENCES = ["member_a", "member_b", "both"] as const;
+const WARM_INTRO_MEMBER_LIFECYCLE_STATUSES = [
+  "intro_pending_view",
+  "intro_response_needed",
+  "intro_interested",
+  "intro_need_help",
+  "intro_not_now",
+  "intro_pass",
+  "intro_archived",
+] as const;
+const WARM_INTRO_RESPONSE_INTENTS = ["interested", "need_help", "not_now", "pass"] as const;
 
 export type WarmIntroWorkflowStatus = (typeof WARM_INTRO_WORKFLOW_STATUSES)[number];
 export type GuidedNudgeWorkflowStatus = (typeof GUIDED_NUDGE_WORKFLOW_STATUSES)[number];
 export type WarmIntroAudience = (typeof WARM_INTRO_AUDIENCES)[number];
+export type WarmIntroMemberLifecycleStatus =
+  (typeof WARM_INTRO_MEMBER_LIFECYCLE_STATUSES)[number];
+export type WarmIntroResponseIntent = (typeof WARM_INTRO_RESPONSE_INTENTS)[number];
+export type WarmIntroMemberSide = Exclude<WarmIntroAudience, "both">;
 
 export type WarmIntroMemberContent = {
   whyThisCouldWork: string[];
   conversationStarter: string;
   goodNextStep: string;
   safetyNote: string | null;
+};
+
+export type WarmIntroMemberStateRecord = {
+  memberId: string;
+  memberSide: WarmIntroMemberSide;
+  viewedAt: string | null;
+  responseIntent: WarmIntroResponseIntent | null;
+  respondedAt: string | null;
+  lifecycleStatus: WarmIntroMemberLifecycleStatus;
 };
 
 export type WarmIntroPacketRecord = {
@@ -40,6 +63,7 @@ export type WarmIntroPacketRecord = {
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
+  memberStates: WarmIntroMemberStateRecord[];
 };
 
 export type GuidedNudgeRecord = {
@@ -69,6 +93,7 @@ export type ConciergeActionRecord = {
   body: string | null;
   reasonTags: string[];
   memberContent: WarmIntroMemberContent | null;
+  memberStates: WarmIntroMemberStateRecord[];
   draftText: string | null;
   createdBy: string;
   updatedBy: string | null;
@@ -211,6 +236,39 @@ function normalizeWarmIntroAudience(value: unknown): WarmIntroAudience | null {
   return null;
 }
 
+function normalizeWarmIntroMemberSide(value: unknown): WarmIntroMemberSide | null {
+  const normalized = asString(value)?.toLowerCase() ?? null;
+  if (normalized === "member_a" || normalized === "member_b") {
+    return normalized;
+  }
+  return null;
+}
+
+function normalizeWarmIntroResponseIntent(value: unknown): WarmIntroResponseIntent | null {
+  const normalized = asString(value)?.toLowerCase() ?? null;
+  if (
+    normalized === "interested" ||
+    normalized === "need_help" ||
+    normalized === "not_now" ||
+    normalized === "pass"
+  ) {
+    return normalized;
+  }
+  return null;
+}
+
+function normalizeIsoTimestamp(value: unknown): string | null {
+  const normalized = asString(value);
+  if (!normalized) {
+    return null;
+  }
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed.toISOString();
+}
+
 function normalizeWarmIntroContent(value: unknown): WarmIntroMemberContent | null {
   const record = asRecord(value);
   const whyThisCouldWork = Array.from(
@@ -233,6 +291,151 @@ function normalizeWarmIntroContent(value: unknown): WarmIntroMemberContent | nul
     goodNextStep,
     safetyNote,
   };
+}
+
+export function deriveWarmIntroMemberLifecycleStatus(params: {
+  workflowStatus: WarmIntroWorkflowStatus | null;
+  viewedAt: string | null;
+  responseIntent: WarmIntroResponseIntent | null;
+}): WarmIntroMemberLifecycleStatus {
+  if (params.workflowStatus === "superseded" || params.workflowStatus === "archived") {
+    return "intro_archived";
+  }
+  if (params.responseIntent === "interested") {
+    return "intro_interested";
+  }
+  if (params.responseIntent === "need_help") {
+    return "intro_need_help";
+  }
+  if (params.responseIntent === "not_now") {
+    return "intro_not_now";
+  }
+  if (params.responseIntent === "pass") {
+    return "intro_pass";
+  }
+  if (params.viewedAt) {
+    return "intro_response_needed";
+  }
+  return "intro_pending_view";
+}
+
+export function normalizeWarmIntroMemberStates(
+  value: unknown,
+  workflowStatus: WarmIntroWorkflowStatus | null,
+): WarmIntroMemberStateRecord[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const deduped = new Map<string, WarmIntroMemberStateRecord>();
+  for (const entry of value) {
+    const record = asRecord(entry);
+    const memberId = asString(record.memberId);
+    const memberSide = normalizeWarmIntroMemberSide(record.memberSide);
+    if (!memberId || !memberSide) {
+      continue;
+    }
+    const viewedAt = normalizeIsoTimestamp(record.viewedAt);
+    const responseIntent = normalizeWarmIntroResponseIntent(record.responseIntent);
+    const respondedAt = normalizeIsoTimestamp(record.respondedAt);
+    deduped.set(memberId, {
+      memberId,
+      memberSide,
+      viewedAt,
+      responseIntent,
+      respondedAt,
+      lifecycleStatus: deriveWarmIntroMemberLifecycleStatus({
+        workflowStatus,
+        viewedAt,
+        responseIntent,
+      }),
+    });
+  }
+
+  return Array.from(deduped.values()).sort((left, right) =>
+    left.memberSide.localeCompare(right.memberSide),
+  );
+}
+
+export function getWarmIntroMemberState(
+  value: unknown,
+  params: {
+    workflowStatus: WarmIntroWorkflowStatus | null;
+    memberId: string;
+    memberSide: WarmIntroMemberSide;
+  },
+): WarmIntroMemberStateRecord {
+  const existing = normalizeWarmIntroMemberStates(value, params.workflowStatus).find(
+    (state) => state.memberId === params.memberId,
+  );
+  if (existing) {
+    return existing;
+  }
+  return {
+    memberId: params.memberId,
+    memberSide: params.memberSide,
+    viewedAt: null,
+    responseIntent: null,
+    respondedAt: null,
+    lifecycleStatus: deriveWarmIntroMemberLifecycleStatus({
+      workflowStatus: params.workflowStatus,
+      viewedAt: null,
+      responseIntent: null,
+    }),
+  };
+}
+
+export function upsertWarmIntroMemberState(
+  value: unknown,
+  params: {
+    workflowStatus: WarmIntroWorkflowStatus | null;
+    memberId: string;
+    memberSide: WarmIntroMemberSide;
+    viewedAt?: string | null;
+    responseIntent?: WarmIntroResponseIntent | null;
+    respondedAt?: string | null;
+  },
+): Prisma.InputJsonValue {
+  const states = normalizeWarmIntroMemberStates(value, params.workflowStatus);
+  const nextByMemberId = new Map(states.map((state) => [state.memberId, state] as const));
+  const current = nextByMemberId.get(params.memberId) ?? {
+    memberId: params.memberId,
+    memberSide: params.memberSide,
+    viewedAt: null,
+    responseIntent: null,
+    respondedAt: null,
+    lifecycleStatus: "intro_pending_view" as WarmIntroMemberLifecycleStatus,
+  };
+  const viewedAt = params.viewedAt === undefined ? current.viewedAt : normalizeIsoTimestamp(params.viewedAt);
+  const responseIntent =
+    params.responseIntent === undefined
+      ? current.responseIntent
+      : normalizeWarmIntroResponseIntent(params.responseIntent);
+  const respondedAt =
+    params.respondedAt === undefined ? current.respondedAt : normalizeIsoTimestamp(params.respondedAt);
+
+  nextByMemberId.set(params.memberId, {
+    memberId: params.memberId,
+    memberSide: params.memberSide,
+    viewedAt,
+    responseIntent,
+    respondedAt,
+    lifecycleStatus: deriveWarmIntroMemberLifecycleStatus({
+      workflowStatus: params.workflowStatus,
+      viewedAt,
+      responseIntent,
+    }),
+  });
+
+  return Array.from(nextByMemberId.values())
+    .sort((left, right) => left.memberSide.localeCompare(right.memberSide))
+    .map((state) => ({
+      memberId: state.memberId,
+      memberSide: state.memberSide,
+      viewedAt: state.viewedAt,
+      responseIntent: state.responseIntent,
+      respondedAt: state.respondedAt,
+    }));
 }
 
 function toMemberContentInput(value: unknown): Prisma.InputJsonValue | undefined {
@@ -288,6 +491,7 @@ export function serializeWarmIntroPacket(action: ConciergeAction): WarmIntroPack
   const content = normalizeWarmIntroContent(action.memberContentJson);
   const status = normalizeWarmIntroWorkflowStatus(action.workflowStatus) ?? "draft";
   const audience = normalizeWarmIntroAudience(action.audience) ?? "both";
+  const memberStates = normalizeWarmIntroMemberStates(action.memberStateJson, status);
   if (!content) {
     return null;
   }
@@ -306,6 +510,7 @@ export function serializeWarmIntroPacket(action: ConciergeAction): WarmIntroPack
     updatedBy: action.updatedBy ?? action.createdBy,
     createdAt: action.createdAt.toISOString(),
     updatedAt: action.updatedAt.toISOString(),
+    memberStates,
   };
 }
 
@@ -344,6 +549,10 @@ export function serializeConciergeAction(action: ConciergeAction): ConciergeActi
     body: action.body ?? null,
     reasonTags: normalizeReasonTags(action.reasonTagsJson),
     memberContent: normalizeWarmIntroContent(action.memberContentJson),
+    memberStates: normalizeWarmIntroMemberStates(
+      action.memberStateJson,
+      normalizeWarmIntroWorkflowStatus(action.workflowStatus),
+    ),
     draftText: action.draftText ?? null,
     createdBy: action.createdBy,
     updatedBy: action.updatedBy ?? null,

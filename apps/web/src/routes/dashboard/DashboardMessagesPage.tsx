@@ -16,10 +16,12 @@ import {
   fetchDashboardMatchProfile,
   fetchDashboardSummary,
   logDashboardWarmIntroViewed,
+  respondToDashboardWarmIntro,
   sendConciergeMessage,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardWarmIntroPacket,
   type DashboardSummary,
 } from '../../api/dashboard';
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
@@ -111,6 +113,22 @@ function threadCanMoveToPlanning(
   return thread.status === 'chat_open' && !thread.introWindowClosed && diffDays < 4;
 }
 
+function replaceWarmIntroInSummary(
+  summary: DashboardSummary,
+  matchId: string,
+  warmIntro: DashboardWarmIntroPacket | null,
+): DashboardSummary {
+  return {
+    ...summary,
+    messages: {
+      ...summary.messages,
+      matches: summary.messages.matches.map((thread) =>
+        thread.matchId === matchId ? { ...thread, warmIntro } : thread,
+      ),
+    },
+  };
+}
+
 export function DashboardMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -143,6 +161,9 @@ export function DashboardMessagesPage() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [respondingIntent, setRespondingIntent] = useState<
+    'interested' | 'need_help' | 'not_now' | 'pass' | null
+  >(null);
   const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const keepPinnedToBottomRef = useRef(true);
 
@@ -819,9 +840,69 @@ export function DashboardMessagesPage() {
 
   const handleWarmIntroViewed = async (matchId: string) => {
     try {
-      await logDashboardWarmIntroViewed(matchId);
+      const response = await logDashboardWarmIntroViewed(matchId);
+      setSummary((current) =>
+        current ? replaceWarmIntroInSummary(current, matchId, response.warmIntro ?? null) : current,
+      );
+      setMatchProfileCache((current) =>
+        current[matchId]
+          ? {
+              ...current,
+              [matchId]: {
+                ...current[matchId],
+                warmIntro: response.warmIntro ?? null,
+              },
+            }
+          : current,
+      );
     } catch (error) {
       console.error('dashboard messages warm intro viewed log failed', error);
+    }
+  };
+
+  const handleWarmIntroResponse = async (
+    matchId: string,
+    partnerName: string,
+    intent: 'interested' | 'need_help' | 'not_now' | 'pass',
+  ) => {
+    setRespondingIntent(intent);
+    try {
+      const response = await respondToDashboardWarmIntro(matchId, intent);
+      setSummary((current) =>
+        current ? replaceWarmIntroInSummary(current, matchId, response.warmIntro ?? null) : current,
+      );
+      setMatchProfileCache((current) =>
+        current[matchId]
+          ? {
+              ...current,
+              [matchId]: {
+                ...current[matchId],
+                warmIntro: response.warmIntro ?? null,
+              },
+            }
+          : current,
+      );
+
+      if (intent === 'need_help') {
+        setSelectedConversation('concierge');
+        setConciergeMode('comms');
+        setConciergeInput(
+          `Help me open with ${partnerName}. Keep it low-pressure, honest, and grounded in the warm intro guidance.`,
+        );
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.set('tab', 'concierge');
+            next.delete('matchId');
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    } catch (error) {
+      console.error('dashboard messages warm intro response failed', error);
+    } finally {
+      setRespondingIntent(null);
     }
   };
 
@@ -1133,7 +1214,19 @@ export function DashboardMessagesPage() {
         {selectedMatchWarmIntro ? (
           <WarmIntroCard
             packet={selectedMatchWarmIntro}
+            partnerName={selectedMatchThread?.partnerName ?? null}
             onViewed={() => handleWarmIntroViewed(selectedMatchThread.matchId)}
+            onRespond={(intent) =>
+              handleWarmIntroResponse(
+                selectedMatchThread.matchId,
+                selectedMatchThread.partnerName,
+                intent,
+              )
+            }
+            respondingIntent={respondingIntent}
+            reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+              selectedMatchThread.matchId,
+            )}`}
           />
         ) : null}
         <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" />

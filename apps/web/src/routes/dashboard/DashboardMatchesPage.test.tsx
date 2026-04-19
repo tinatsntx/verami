@@ -16,6 +16,7 @@ const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMat
 const fetchGodModeStatusMock = vi.spyOn(dashboardApi, 'fetchGodModeStatus');
 const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMatchPlan');
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
+const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 
 function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
   return {
@@ -31,6 +32,12 @@ function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
     goodNextStep: 'Keep the first move to one easy question and one public plan idea.',
     safetyNote: 'Keep the first plan public until details feel settled.',
     updatedAt: new Date().toISOString(),
+    viewerState: {
+      lifecycleStatus: 'intro_response_needed',
+      viewedAt: new Date().toISOString(),
+      responseIntent: null,
+      respondedAt: null,
+    },
   };
 }
 
@@ -203,6 +210,7 @@ describe('DashboardMatchesPage', () => {
     fetchGodModeStatusMock.mockReset();
     confirmDashboardMatchPlanMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
+    respondToDashboardWarmIntroMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
@@ -220,6 +228,7 @@ describe('DashboardMatchesPage', () => {
       },
     });
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
+    respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
   });
 
   it('shows match state, stake availability, and the next action in context', async () => {
@@ -311,9 +320,15 @@ describe('DashboardMatchesPage', () => {
     expect(screen.getByText('A good first topic')).toBeInTheDocument();
     expect(screen.getByText('What to do next')).toBeInTheDocument();
     expect(screen.getByText('Safety note')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Interested' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(logDashboardWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Interested' }));
+    await waitFor(() => {
+      expect(respondToDashboardWarmIntroMock).toHaveBeenCalledWith('match-1', 'interested');
     });
   });
 });

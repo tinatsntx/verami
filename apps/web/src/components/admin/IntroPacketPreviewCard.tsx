@@ -28,12 +28,20 @@ export function IntroPacketPreviewCard({ packet, viewedEvent }: IntroPacketPrevi
       <WarmIntroCard
         packet={{
           id: packet.id,
+          status: packet.warmIntro.status,
+          audience: packet.warmIntro.audience,
           headline: packet.warmIntro.headline,
           whyThisCouldWork: packet.warmIntro.whyThisCouldWork,
           conversationStarter: packet.warmIntro.conversationStarter,
           goodNextStep: packet.warmIntro.goodNextStep,
           safetyNote: packet.warmIntro.safetyNote,
           updatedAt: packet.updatedAt,
+          viewerState: {
+            lifecycleStatus: 'intro_pending_view',
+            viewedAt: null,
+            responseIntent: null,
+            respondedAt: null,
+          },
         }}
         preview
       />

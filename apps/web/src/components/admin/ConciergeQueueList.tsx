@@ -100,6 +100,11 @@ export function ConciergeQueueList({
                   {item.cooledConversationCount} cooled
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{item.queueState.reasonSummary}</p>
+                {item.warmIntroLoop ? (
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
+                    {item.warmIntroLoop.label}
+                  </p>
+                ) : null}
                 <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
                   {item.queueState.latestAction?.assignedTo
                     ? `Assigned to ${item.queueState.latestAction.assignedTo}`
@@ -142,6 +147,11 @@ export function ConciergeQueueList({
                   {item.messageCount} messages · {item.planStatus ?? "no plan"} · {item.stakeStatus ?? "no stake"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{item.queueState.reasonSummary}</p>
+                {item.warmIntroLoop ? (
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
+                    {item.warmIntroLoop.label}
+                  </p>
+                ) : null}
                 <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
                   {item.queueState.latestAction?.assignedTo
                     ? `Assigned to ${item.queueState.latestAction.assignedTo}`

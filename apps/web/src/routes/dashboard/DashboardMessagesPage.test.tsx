@@ -13,6 +13,7 @@ const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
 const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
+const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
   dashboardApi,
   'submitDashboardMatchPlanFeedback',
@@ -33,6 +34,12 @@ function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
     goodNextStep: 'Keep the reply simple, then narrow to one public plan idea.',
     safetyNote: 'Stay with public first-date settings until the details feel clear.',
     updatedAt: new Date().toISOString(),
+    viewerState: {
+      lifecycleStatus: 'intro_response_needed',
+      viewedAt: new Date().toISOString(),
+      responseIntent: null,
+      respondedAt: null,
+    },
   };
 }
 
@@ -219,6 +226,7 @@ describe('DashboardMessagesPage', () => {
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
+    respondToDashboardWarmIntroMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
     submitDashboardMatchPlanFeedbackMock.mockReset();
 
@@ -229,6 +237,7 @@ describe('DashboardMessagesPage', () => {
     });
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
+    respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     fetchMatchChatMessagesMock.mockResolvedValue({
       ok: true,
       chat: {
@@ -418,7 +427,7 @@ describe('DashboardMessagesPage', () => {
     expect(screen.getByText('Private signal summary')).toBeInTheDocument();
   });
 
-  it('shows the warm intro card inside the match conversation rail and logs the view', async () => {
+  it('shows the warm intro card inside the match conversation rail and captures help requests', async () => {
     const warmIntro = buildWarmIntro();
     fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(null, warmIntro));
     fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(null, warmIntro));
@@ -432,9 +441,15 @@ describe('DashboardMessagesPage', () => {
     expect(await screen.findByText('Ari is already warm enough for a simple first move.')).toBeInTheDocument();
     expect(screen.getByText('Why this could work')).toBeInTheDocument();
     expect(screen.getByText('A good first topic')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Help me open' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(logDashboardWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Help me open' }));
+    await waitFor(() => {
+      expect(respondToDashboardWarmIntroMock).toHaveBeenCalledWith('match-1', 'need_help');
     });
   });
 });

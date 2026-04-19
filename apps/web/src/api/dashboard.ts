@@ -228,6 +228,24 @@ export type DashboardMatchPlan = {
   currentUserFeedback: DashboardMatchPlanFeedback | null;
 };
 
+export type DashboardWarmIntroLifecycleStatus =
+  | 'intro_pending_view'
+  | 'intro_response_needed'
+  | 'intro_interested'
+  | 'intro_need_help'
+  | 'intro_not_now'
+  | 'intro_pass'
+  | 'intro_archived';
+
+export type DashboardWarmIntroResponseIntent = 'interested' | 'need_help' | 'not_now' | 'pass';
+
+export type DashboardWarmIntroViewerState = {
+  lifecycleStatus: DashboardWarmIntroLifecycleStatus;
+  viewedAt: string | null;
+  responseIntent: DashboardWarmIntroResponseIntent | null;
+  respondedAt: string | null;
+};
+
 export type DashboardWarmIntroPacket = {
   id: string;
   status: 'draft' | 'ready' | 'superseded' | 'archived';
@@ -238,6 +256,7 @@ export type DashboardWarmIntroPacket = {
   goodNextStep: string;
   safetyNote: string | null;
   updatedAt: string;
+  viewerState: DashboardWarmIntroViewerState;
 };
 
 export type DashboardMatchProfile = {
@@ -473,6 +492,18 @@ export async function logDashboardWarmIntroViewed(matchId: string): Promise<{
   warmIntro: DashboardWarmIntroPacket | null;
 }> {
   return postMemberJSON(`/v1/me/matches/${encodeURIComponent(matchId)}/warm-intro-viewed`, {});
+}
+
+export async function respondToDashboardWarmIntro(
+  matchId: string,
+  intent: DashboardWarmIntroResponseIntent,
+): Promise<{
+  ok: true;
+  warmIntro: DashboardWarmIntroPacket | null;
+}> {
+  return postMemberJSON(`/v1/me/matches/${encodeURIComponent(matchId)}/warm-intro-response`, {
+    intent,
+  });
 }
 
 export async function patchDashboardProfile(payload: {

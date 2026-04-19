@@ -7,10 +7,12 @@ import {
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
   logDashboardWarmIntroViewed,
+  respondToDashboardWarmIntro,
   seedGodModeDemoMatches,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardWarmIntroPacket,
   type DashboardSummary,
   type GodModeSeedDemoMatchesResponse,
   type GodModeStatus,
@@ -119,6 +121,22 @@ function threadNeedsPlanAttention(
   );
 }
 
+function replaceWarmIntroInSummary(
+  summary: DashboardSummary,
+  matchId: string,
+  warmIntro: DashboardWarmIntroPacket | null,
+): DashboardSummary {
+  return {
+    ...summary,
+    messages: {
+      ...summary.messages,
+      matches: summary.messages.matches.map((thread) =>
+        thread.matchId === matchId ? { ...thread, warmIntro } : thread,
+      ),
+    },
+  };
+}
+
 export function DashboardMatchesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -142,6 +160,9 @@ export function DashboardMatchesPage() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [respondingIntent, setRespondingIntent] = useState<
+    'interested' | 'need_help' | 'not_now' | 'pass' | null
+  >(null);
 
   useEffect(() => {
     let active = true;
@@ -537,9 +558,64 @@ export function DashboardMatchesPage() {
 
   const handleWarmIntroViewed = async (matchId: string) => {
     try {
-      await logDashboardWarmIntroViewed(matchId);
+      const response = await logDashboardWarmIntroViewed(matchId);
+      setSummary((current) =>
+        current ? replaceWarmIntroInSummary(current, matchId, response.warmIntro ?? null) : current,
+      );
+      setProfileCache((current) =>
+        current[matchId]
+          ? {
+              ...current,
+              [matchId]: {
+                ...current[matchId],
+                warmIntro: response.warmIntro ?? null,
+              },
+            }
+          : current,
+      );
     } catch (error) {
       console.error('dashboard warm intro viewed log failed', error);
+    }
+  };
+
+  const handleWarmIntroResponse = async (
+    matchId: string,
+    partnerName: string,
+    intent: 'interested' | 'need_help' | 'not_now' | 'pass',
+  ) => {
+    setRespondingIntent(intent);
+    try {
+      const response = await respondToDashboardWarmIntro(matchId, intent);
+      setSummary((current) =>
+        current ? replaceWarmIntroInSummary(current, matchId, response.warmIntro ?? null) : current,
+      );
+      setProfileCache((current) =>
+        current[matchId]
+          ? {
+              ...current,
+              [matchId]: {
+                ...current[matchId],
+                warmIntro: response.warmIntro ?? null,
+              },
+            }
+          : current,
+      );
+
+      if (intent === 'interested') {
+        navigate(`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}`);
+        return;
+      }
+      if (intent === 'need_help') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me open with ${partnerName}. Keep it low-pressure, honest, and grounded in the warm intro guidance.`,
+          )}`,
+        );
+      }
+    } catch (error) {
+      console.error('dashboard warm intro response failed', error);
+    } finally {
+      setRespondingIntent(null);
     }
   };
 
@@ -824,8 +900,20 @@ export function DashboardMatchesPage() {
                   {selectedWarmIntro && selectedThread ? (
                     <WarmIntroCard
                       packet={selectedWarmIntro}
+                      partnerName={selectedThread.partnerName}
                       className="mt-3"
                       onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
+                      onRespond={(intent) =>
+                        handleWarmIntroResponse(
+                          selectedThread.matchId,
+                          selectedThread.partnerName,
+                          intent,
+                        )
+                      }
+                      respondingIntent={respondingIntent}
+                      reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                        selectedThread.matchId,
+                      )}`}
                     />
                   ) : null}
                   <WhyThisMatch

@@ -379,6 +379,19 @@ test.describe("Admin ops health", () => {
         payload.workflowStatus === "ready"
           ? "2026-03-16T12:10:00.000Z"
           : "2026-03-16T12:00:00.000Z";
+      const memberStates = savedGuidedNudgeAction
+        ? [
+            {
+              memberId: "member-2",
+              memberName: "Jordan",
+              memberSide: "member_b",
+              lifecycleStatus: "intro_need_help",
+              responseIntent: "need_help",
+              viewedAt: "2026-03-16T12:12:00.000Z",
+              respondedAt: "2026-03-16T12:18:00.000Z",
+            },
+          ]
+        : [];
       return {
         id: existing?.id ?? "warm-intro-1",
         targetType: "match",
@@ -390,6 +403,7 @@ test.describe("Admin ops health", () => {
         summary: payload.summary ?? "Warm intro packet ready for both members.",
         body: payload.body ?? "Operator-only note about shared fit.",
         reasonTags: payload.reasonTags ?? ["intro_ready", "shared_fit"],
+        memberStates,
         memberContent: payload.memberContent ?? {
           headline: "This match already has enough signal to feel easy to start.",
           whyThisCouldWork: [
@@ -435,6 +449,7 @@ test.describe("Admin ops health", () => {
           updatedBy: "admin-user-1",
           createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
           updatedAt: now,
+          memberStates,
         },
         guidedNudge: null,
       };
@@ -487,7 +502,57 @@ test.describe("Admin ops health", () => {
       };
     };
 
+    const buildWarmIntroLoop = () => {
+      const warmIntroAction = savedWarmIntroAction as Record<string, any> | null;
+      if (!warmIntroAction) {
+        return null;
+      }
+
+      const helpRequested = Boolean(savedGuidedNudgeAction);
+      return {
+        packetId: String(warmIntroAction.id),
+        status: helpRequested ? "concierge_help_requested" : "awaiting_member_response",
+        label: helpRequested ? "Concierge help requested" : "Awaiting member response",
+        summary: helpRequested
+          ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
+          : "The intro was viewed, but no explicit next-step response is on file yet.",
+        createdAt: String(warmIntroAction.createdAt),
+        surfacedAt: String(warmIntroAction.updatedAt),
+        latestResponseAt: helpRequested ? "2026-03-16T12:18:00.000Z" : null,
+        memberStates: helpRequested
+          ? [
+              {
+                memberId: "member-2",
+                memberName: "Jordan",
+                memberSide: "member_b",
+                lifecycleStatus: "intro_need_help",
+                responseIntent: "need_help",
+                viewedAt: "2026-03-16T12:12:00.000Z",
+                respondedAt: "2026-03-16T12:18:00.000Z",
+              },
+            ]
+          : [
+              {
+                memberId: "member-2",
+                memberName: "Jordan",
+                memberSide: "member_b",
+                lifecycleStatus: "intro_response_needed",
+                responseIntent: null,
+                viewedAt: "2026-03-16T12:12:00.000Z",
+                respondedAt: null,
+              },
+            ],
+        conversionSignals: helpRequested
+          ? [
+              "Jordan viewed the intro packet.",
+              "Jordan asked concierge for help opening this match.",
+            ]
+          : ["Jordan viewed the intro packet.", "Jordan still needs to choose the next step."],
+      };
+    };
+
     const buildConciergeWorkspace = () => {
+      const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
           ? null
@@ -558,6 +623,40 @@ test.describe("Admin ops health", () => {
                 : []),
             ]
           : []),
+        ...(warmIntroLoop
+          ? [
+              {
+                id: "audit-warm-intro-viewed",
+                actionId: warmIntroLoop.packetId,
+                actor: "member-2",
+                eventType: "concierge_intro.viewed",
+                targetType: "match",
+                targetId: "match-1",
+                status: "needs_action",
+                workflowStatus: "ready",
+                summary: "Jordan viewed the member-facing intro packet.",
+                notes: null,
+                createdAt: "2026-03-16T12:12:00.000Z",
+              },
+              ...(warmIntroLoop.status === "concierge_help_requested"
+                ? [
+                    {
+                      id: "audit-warm-intro-responded",
+                      actionId: warmIntroLoop.packetId,
+                      actor: "member-2",
+                      eventType: "concierge_intro.responded",
+                      targetType: "match",
+                      targetId: "match-1",
+                      status: "needs_action",
+                      workflowStatus: "ready",
+                      summary: "Jordan asked concierge for help opening this match.",
+                      notes: null,
+                      createdAt: "2026-03-16T12:18:00.000Z",
+                    },
+                  ]
+                : []),
+            ]
+          : []),
         ...(savedWarmIntroAction
           ? [
               {
@@ -619,6 +718,7 @@ test.describe("Admin ops health", () => {
               pendingPlanCount: 1,
               cooledConversationCount: 0,
               relatedMatchId: "match-1",
+              warmIntroLoop,
               queueState: {
                 bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
                 priority: "normal",
@@ -654,6 +754,7 @@ test.describe("Admin ops health", () => {
               messageCount: 3,
               planStatus: "confirmed",
               stakeStatus: "authorized",
+              warmIntroLoop,
               queueState: {
                 bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
                 priority: "normal",
@@ -741,7 +842,51 @@ test.describe("Admin ops health", () => {
           flags: [],
           nextBestActions: [],
           recentOutcomeHighlights: [],
-          relatedMatches: [],
+          relatedMatches: [
+            {
+              matchId: "match-1",
+              partnerId: "member-2",
+              partnerName: "Jordan",
+              status: "chat_open",
+              lastActivityAt: new Date().toISOString(),
+              introWindowClosed: false,
+              unread: false,
+              messageCount: 3,
+              plan: {
+                id: "plan-1",
+                status: "confirmed",
+                activity: "Coffee",
+                venue: "Oak Cliff",
+                startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                isPast: false,
+                feedbacks: [],
+              },
+              dateStake: {
+                id: "stake-1",
+                status: "authorized",
+                amountCents: 500,
+                currency: "USD",
+                graceWindowHours: 4,
+                ruleOutcome: null,
+                authorizedAt: new Date().toISOString(),
+                releasedAt: null,
+                completedAt: null,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              },
+              warmIntroLoop,
+            },
+          ],
+          warmIntroLoops: warmIntroLoop
+            ? [
+                {
+                  matchId: "match-1",
+                  partnerName: "Jordan",
+                  label: warmIntroLoop.label,
+                  summary: warmIntroLoop.summary,
+                },
+              ]
+            : [],
           queueState: {
             bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
             priority: "normal",
@@ -844,6 +989,7 @@ test.describe("Admin ops health", () => {
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           },
+          warmIntroLoop,
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
@@ -1420,5 +1566,9 @@ test.describe("Admin ops health", () => {
 
     await expect(page.getByText("Guided nudge created.")).toBeVisible();
     await expect(page.getByText("Sent via existing channel").first()).toBeVisible();
+    await expect(page.getByText("Warm intro conversion")).toBeVisible();
+    await expect(page.getByText("Warm intro loops")).toBeVisible();
+    await expect(page.getByText("Warm intro response captured")).toBeVisible();
+    await expect(page.getByText("Concierge help requested").first()).toBeVisible();
   });
 });

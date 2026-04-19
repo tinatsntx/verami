@@ -25,6 +25,19 @@ describe("OpsPage", () => {
       existing?: Record<string, unknown> | null,
     ) => {
       const now = payload.workflowStatus === "ready" ? "2026-03-16T12:10:00.000Z" : "2026-03-16T12:00:00.000Z";
+      const memberStates = savedGuidedNudgeAction
+        ? [
+            {
+              memberId: "member-2",
+              memberName: "Jordan",
+              memberSide: "member_b",
+              lifecycleStatus: "intro_need_help",
+              responseIntent: "need_help",
+              viewedAt: "2026-03-16T12:12:00.000Z",
+              respondedAt: "2026-03-16T12:18:00.000Z",
+            },
+          ]
+        : [];
       return {
         id: existing?.id ?? "warm-intro-1",
         targetType: "match",
@@ -36,6 +49,7 @@ describe("OpsPage", () => {
         summary: payload.summary ?? "Warm intro packet ready for both members.",
         body: payload.body ?? "Operator-only note about shared fit.",
         reasonTags: payload.reasonTags ?? ["intro_ready", "shared_fit"],
+        memberStates,
         memberContent: payload.memberContent ?? {
           headline: "This match already has enough signal to feel easy to start.",
           whyThisCouldWork: [
@@ -77,6 +91,7 @@ describe("OpsPage", () => {
           updatedBy: "admin-user-1",
           createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
           updatedAt: now,
+          memberStates,
         },
         guidedNudge: null,
       };
@@ -129,7 +144,57 @@ describe("OpsPage", () => {
       };
     };
 
+    const buildWarmIntroLoop = () => {
+      const warmIntroAction = savedWarmIntroAction as Record<string, any> | null;
+      if (!warmIntroAction) {
+        return null;
+      }
+
+      const helpRequested = Boolean(savedGuidedNudgeAction);
+      return {
+        packetId: String(warmIntroAction.id),
+        status: helpRequested ? "concierge_help_requested" : "awaiting_member_response",
+        label: helpRequested ? "Concierge help requested" : "Awaiting member response",
+        summary: helpRequested
+          ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
+          : "The intro was viewed, but no explicit next-step response is on file yet.",
+        createdAt: String(warmIntroAction.createdAt),
+        surfacedAt: String(warmIntroAction.updatedAt),
+        latestResponseAt: helpRequested ? "2026-03-16T12:18:00.000Z" : null,
+        memberStates: helpRequested
+          ? [
+              {
+                memberId: "member-2",
+                memberName: "Jordan",
+                memberSide: "member_b",
+                lifecycleStatus: "intro_need_help",
+                responseIntent: "need_help",
+                viewedAt: "2026-03-16T12:12:00.000Z",
+                respondedAt: "2026-03-16T12:18:00.000Z",
+              },
+            ]
+          : [
+              {
+                memberId: "member-2",
+                memberName: "Jordan",
+                memberSide: "member_b",
+                lifecycleStatus: "intro_response_needed",
+                responseIntent: null,
+                viewedAt: "2026-03-16T12:12:00.000Z",
+                respondedAt: null,
+              },
+            ],
+        conversionSignals: helpRequested
+          ? [
+              "Jordan viewed the intro packet.",
+              "Jordan asked concierge for help opening this match.",
+            ]
+          : ["Jordan viewed the intro packet.", "Jordan still needs to choose the next step."],
+      };
+    };
+
     const buildConciergeWorkspace = () => {
+      const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
           ? null
@@ -202,6 +267,40 @@ describe("OpsPage", () => {
                 : []),
             ]
           : []),
+        ...(warmIntroLoop
+          ? [
+              {
+                id: "audit-warm-intro-viewed",
+                actionId: warmIntroLoop.packetId,
+                actor: "member-2",
+                eventType: "concierge_intro.viewed",
+                targetType: "match",
+                targetId: "match-1",
+                status: "needs_action",
+                workflowStatus: "ready",
+                summary: "Jordan viewed the member-facing intro packet.",
+                notes: null,
+                createdAt: "2026-03-16T12:12:00.000Z",
+              },
+              ...(warmIntroLoop.status === "concierge_help_requested"
+                ? [
+                    {
+                      id: "audit-warm-intro-responded",
+                      actionId: warmIntroLoop.packetId,
+                      actor: "member-2",
+                      eventType: "concierge_intro.responded",
+                      targetType: "match",
+                      targetId: "match-1",
+                      status: "needs_action",
+                      workflowStatus: "ready",
+                      summary: "Jordan asked concierge for help opening this match.",
+                      notes: null,
+                      createdAt: "2026-03-16T12:18:00.000Z",
+                    },
+                  ]
+                : []),
+            ]
+          : []),
         ...(savedWarmIntroAction
           ? [
               {
@@ -263,6 +362,7 @@ describe("OpsPage", () => {
               pendingPlanCount: 1,
               cooledConversationCount: 0,
               relatedMatchId: "match-1",
+              warmIntroLoop,
               queueState: {
                 bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
                 priority: "normal",
@@ -301,6 +401,7 @@ describe("OpsPage", () => {
               messageCount: 3,
               planStatus: "confirmed",
               stakeStatus: "authorized",
+              warmIntroLoop,
               queueState: {
                 bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
                 priority: "normal",
@@ -443,8 +544,19 @@ describe("OpsPage", () => {
                 createdAt: "2026-03-16T10:00:00.000Z",
                 updatedAt: "2026-03-16T10:30:00.000Z",
               },
+              warmIntroLoop,
             },
           ],
+          warmIntroLoops: warmIntroLoop
+            ? [
+                {
+                  matchId: "match-1",
+                  partnerName: "Jordan",
+                  label: warmIntroLoop.label,
+                  summary: warmIntroLoop.summary,
+                },
+              ]
+            : [],
           queueState: {
             bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
             priority: "normal",
@@ -563,6 +675,7 @@ describe("OpsPage", () => {
             createdAt: "2026-03-16T10:00:00.000Z",
             updatedAt: "2026-03-16T10:30:00.000Z",
           },
+          warmIntroLoop,
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
@@ -1763,5 +1876,9 @@ describe("OpsPage", () => {
 
     expect(await screen.findByText("Guided nudge created.")).toBeInTheDocument();
     expect(screen.getAllByText("Sent via existing channel").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Concierge help requested").length).toBeGreaterThan(0);
+    expect(screen.getByText("Warm intro conversion")).toBeInTheDocument();
+    expect(screen.getByText("Warm intro loops")).toBeInTheDocument();
+    expect(screen.getByText("Warm intro response captured")).toBeInTheDocument();
   });
 });

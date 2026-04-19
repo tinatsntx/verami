@@ -26,6 +26,23 @@ export type GuidedNudgeWorkflowStatus =
   | "sent_via_existing_channel"
   | "dismissed";
 export type WarmIntroAudience = "member_a" | "member_b" | "both";
+export type WarmIntroMemberLifecycleStatus =
+  | "intro_pending_view"
+  | "intro_response_needed"
+  | "intro_interested"
+  | "intro_need_help"
+  | "intro_not_now"
+  | "intro_pass"
+  | "intro_archived";
+export type WarmIntroResponseIntent = "interested" | "need_help" | "not_now" | "pass";
+export type WarmIntroMemberSide = "member_a" | "member_b";
+export type WarmIntroLoopStatus =
+  | "awaiting_member_response"
+  | "member_interested"
+  | "concierge_help_requested"
+  | "not_now_revisit_later"
+  | "passed_archive"
+  | "archived";
 
 export type WarmIntroMemberContent = {
   headline: string;
@@ -36,6 +53,7 @@ export type WarmIntroMemberContent = {
 };
 
 export type WarmIntroPacketRecord = {
+  id: string;
   matchId: string;
   status: WarmIntroWorkflowStatus;
   audience: WarmIntroAudience;
@@ -49,6 +67,29 @@ export type WarmIntroPacketRecord = {
   updatedBy: string | null;
   createdAt: string;
   updatedAt: string;
+  memberStates: WarmIntroLoopMemberState[];
+};
+
+export type WarmIntroLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  memberSide: WarmIntroMemberSide;
+  lifecycleStatus: WarmIntroMemberLifecycleStatus;
+  responseIntent: WarmIntroResponseIntent | null;
+  viewedAt: string | null;
+  respondedAt: string | null;
+};
+
+export type WarmIntroLoopSummary = {
+  packetId: string;
+  status: WarmIntroLoopStatus;
+  label: string;
+  summary: string;
+  createdAt: string;
+  surfacedAt: string;
+  latestResponseAt: string | null;
+  memberStates: WarmIntroLoopMemberState[];
+  conversionSignals: string[];
 };
 
 export type GuidedNudgeRecord = {
@@ -88,6 +129,7 @@ export type ConciergeActionRecord = {
   body: string | null;
   reasonTags: string[];
   memberContent: WarmIntroMemberContent | null;
+  memberStates: WarmIntroLoopMemberState[];
   draftText: string | null;
   createdBy: string;
   updatedBy: string | null;
@@ -136,6 +178,7 @@ export type QueueMember = {
   cooledConversationCount: number;
   relatedMatchId: string | null;
   queueState: ConciergeQueueState;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 export type QueueMatch = {
@@ -147,6 +190,7 @@ export type QueueMatch = {
   planStatus: string | null;
   stakeStatus: string | null;
   queueState: ConciergeQueueState;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 export type ConciergeSnapshotSummary = {
@@ -222,6 +266,7 @@ export type MemberRelatedMatch = {
   messageCount: number;
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 export type MemberDossier = {
@@ -282,6 +327,12 @@ export type MemberDossier = {
   }>;
   recentOutcomeHighlights: MemberOutcomeHighlight[];
   relatedMatches: MemberRelatedMatch[];
+  warmIntroLoops: Array<{
+    matchId: string;
+    partnerName: string;
+    label: string;
+    summary: string;
+  }>;
   queueState: ConciergeQueueState;
 };
 
@@ -323,6 +374,7 @@ export type MatchDossier = {
   };
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
+  warmIntroLoop: WarmIntroLoopSummary | null;
   safety: {
     pairReportCount: number;
     openModerationCases: number;

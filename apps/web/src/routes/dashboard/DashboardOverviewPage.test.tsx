@@ -203,8 +203,34 @@ describe('DashboardOverviewPage', () => {
           goodNextStep: 'Keep it to one easy reply and one public plan idea.',
           safetyNote: 'Keep the first plan public until details feel clear.',
           updatedAt: '2026-02-18T00:00:00.000Z',
+          viewerState: {
+            lifecycleStatus: 'intro_response_needed',
+            viewedAt: '2026-02-18T00:01:00.000Z',
+            responseIntent: null,
+            respondedAt: null,
+          },
         },
       });
+    vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro').mockResolvedValue({
+      ok: true,
+      warmIntro: {
+        id: 'warm-intro-1',
+        status: 'ready',
+        audience: 'both',
+        headline: 'Alex is already warm enough for a simple first move.',
+        whyThisCouldWork: ['Both members already exchanged a live message.'],
+        conversationStarter: 'Ask what a low-pressure first date looks like this week.',
+        goodNextStep: 'Keep it to one easy reply and one public plan idea.',
+        safetyNote: 'Keep the first plan public until details feel clear.',
+        updatedAt: '2026-02-18T00:00:00.000Z',
+        viewerState: {
+          lifecycleStatus: 'intro_interested',
+          viewedAt: '2026-02-18T00:01:00.000Z',
+          responseIntent: 'interested',
+          respondedAt: '2026-02-18T00:02:00.000Z',
+        },
+      },
+    });
 
     vi.spyOn(dashboardApi, 'fetchDashboardSummary').mockResolvedValue({
       ok: true,
@@ -304,6 +330,12 @@ describe('DashboardOverviewPage', () => {
               goodNextStep: 'Keep it to one easy reply and one public plan idea.',
               safetyNote: 'Keep the first plan public until details feel clear.',
               updatedAt: '2026-02-18T00:00:00.000Z',
+              viewerState: {
+                lifecycleStatus: 'intro_response_needed',
+                viewedAt: '2026-02-18T00:01:00.000Z',
+                responseIntent: null,
+                respondedAt: null,
+              },
             },
             lastMessage: {
               id: 'msg-1',
@@ -349,6 +381,7 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('Curated guidance')).toBeInTheDocument();
     expect(screen.getByText('A good first topic')).toBeInTheDocument();
     expect(screen.getByText('What to do next')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Interested' })).toBeInTheDocument();
     await waitFor(() => {
       expect(logWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
     });

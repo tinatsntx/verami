@@ -126,6 +126,28 @@ export function MemberDossierCard({
         </div>
       ) : null}
 
+      {dossier.warmIntroLoops.length ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Warm intro loops
+          </p>
+          <div className="mt-2 space-y-2">
+            {dossier.warmIntroLoops.map((loop) => (
+              <div
+                key={`${loop.matchId}-${loop.label}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{loop.partnerName}</p>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
+                  {loop.label}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">{loop.summary}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
@@ -197,6 +219,11 @@ export function MemberDossierCard({
                   {match.messageCount} messages ·{" "}
                   {match.plan ? (match.plan.isPast ? "Past plan" : formatStatusLabel(match.plan.status)) : "No plan"}
                 </p>
+                {match.warmIntroLoop ? (
+                  <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
+                    {match.warmIntroLoop.label}
+                  </p>
+                ) : null}
               </button>
             ))
           ) : (

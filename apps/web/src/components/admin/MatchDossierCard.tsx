@@ -27,6 +27,13 @@ function formatStatusLabel(value: string | null | undefined): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatLifecycleLabel(value: string): string {
+  return value
+    .replace(/^intro_/, '')
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
   if (priority === "high") {
     return "bg-rose-100 text-rose-800";
@@ -85,6 +92,45 @@ export function MatchDossierCard({
           </p>
           <p className="mt-2 text-sm font-semibold text-slate-900">{actionability.recommendedAction}</p>
           <p className="mt-1 text-sm text-slate-600">{actionability.reasonSummary}</p>
+        </div>
+      ) : null}
+
+      {dossier.warmIntroLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Warm intro conversion
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">{dossier.warmIntroLoop.label}</p>
+          <p className="mt-1 text-sm text-slate-600">{dossier.warmIntroLoop.summary}</p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.warmIntroLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.memberSide}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatLifecycleLabel(state.lifecycleStatus)}
+                  {state.responseIntent ? ` · ${formatStatusLabel(state.responseIntent)}` : ''}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
+                </p>
+                {state.respondedAt ? (
+                  <p className="text-xs text-slate-500">
+                    Responded {new Date(state.respondedAt).toLocaleString()}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+          {dossier.warmIntroLoop.conversionSignals.length ? (
+            <ul className="mt-3 space-y-1 text-xs text-slate-600">
+              {dossier.warmIntroLoop.conversionSignals.map((signal) => (
+                <li key={signal}>{signal}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 

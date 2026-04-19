@@ -184,13 +184,6 @@ describeDb('dashboard hub routes', () => {
         where: { id: warmIntroActionId },
       });
     }
-    await prisma.adminAudit.deleteMany({
-      where: {
-        entityType: 'match',
-        entityId: matchId,
-        action: 'concierge_intro.viewed',
-      },
-    });
     await prisma.feedback.deleteMany({
       where: {
         OR: [{ fromUser: userId }, { fromUser: otherUserId }],
@@ -266,7 +259,7 @@ describeDb('dashboard hub routes', () => {
     expect(response.body?.profile?.snapshotSummary?.relationshipIntent).toBe('long_term');
   });
 
-  it('returns warm intro guidance and logs member views without duplicating the audit event', async () => {
+  it('returns warm intro guidance, persists member view state, and captures member responses without duplicating audits', async () => {
     const warmIntroAction = await prisma.conciergeAction.create({
       data: {
         targetType: 'match',
@@ -306,6 +299,10 @@ describeDb('dashboard hub routes', () => {
         id: warmIntroActionId,
         status: 'ready',
         headline: 'This match already has enough signal to feel easy to start.',
+        viewerState: expect.objectContaining({
+          lifecycleStatus: 'intro_pending_view',
+          responseIntent: null,
+        }),
       }),
     );
 
@@ -319,6 +316,9 @@ describeDb('dashboard hub routes', () => {
         id: warmIntroActionId,
         audience: 'both',
         goodNextStep: 'Keep the first move to one simple question and one public plan idea.',
+        viewerState: expect.objectContaining({
+          lifecycleStatus: 'intro_pending_view',
+        }),
       }),
     );
 
@@ -330,6 +330,10 @@ describeDb('dashboard hub routes', () => {
     expect(firstViewedResponse.body?.warmIntro).toEqual(
       expect.objectContaining({
         id: warmIntroActionId,
+        viewerState: expect.objectContaining({
+          lifecycleStatus: 'intro_response_needed',
+          responseIntent: null,
+        }),
       }),
     );
 
@@ -347,6 +351,57 @@ describeDb('dashboard hub routes', () => {
       },
     });
     expect(viewedAuditCount).toBe(1);
+
+    const firstResponse = await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-response`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ intent: 'need_help' })
+      .expect(200);
+
+    expect(firstResponse.body?.warmIntro).toEqual(
+      expect.objectContaining({
+        id: warmIntroActionId,
+        viewerState: expect.objectContaining({
+          lifecycleStatus: 'intro_need_help',
+          responseIntent: 'need_help',
+        }),
+      }),
+    );
+
+    await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-response`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ intent: 'need_help' })
+      .expect(200);
+
+    const updatedWarmIntroAction = await prisma.conciergeAction.findUnique({
+      where: { id: warmIntroActionId },
+      select: {
+        status: true,
+        memberStateJson: true,
+      },
+    });
+
+    expect(updatedWarmIntroAction?.status).toBe('needs_action');
+    expect(updatedWarmIntroAction?.memberStateJson).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          memberId: userId,
+          memberSide: 'member_a',
+          responseIntent: 'need_help',
+        }),
+      ]),
+    );
+
+    const respondedAuditCount = await prisma.adminAudit.count({
+      where: {
+        entityType: 'concierge_action',
+        entityId: warmIntroActionId,
+        action: 'concierge_intro.responded',
+        actor: `member:${userId}`,
+      },
+    });
+    expect(respondedAuditCount).toBe(1);
   });
 
   it('creates and returns a confirmed plan for the member match loop', async () => {

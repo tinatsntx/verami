@@ -17,6 +17,7 @@ describeDb("admin match ops metrics", () => {
   const userAId = "40000000-0000-0000-0000-000000000002";
   const userBId = "40000000-0000-0000-0000-000000000003";
   const token = jwt.sign({ sub: adminId, roles: ["admin"] }, JWT_SECRET);
+  const userBToken = jwt.sign({ sub: userBId }, JWT_SECRET);
   let matchId = "";
   let experimentId = "";
   let planId = "";
@@ -536,8 +537,19 @@ describeDb("admin match ops metrics", () => {
 
     expect(guidedNudgeUpdateResponse.body?.item?.workflowStatus).toBe("sent_via_existing_channel");
 
+    await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-viewed`)
+      .set("Authorization", `Bearer ${userBToken}`)
+      .expect(200);
+
+    await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-response`)
+      .set("Authorization", `Bearer ${userBToken}`)
+      .send({ intent: "need_help" })
+      .expect(200);
+
     const workspaceResponse = await request(app)
-      .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userAId}`)
+      .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userBId}`)
       .set("Authorization", `Bearer ${token}`)
       .expect(200);
 
@@ -573,12 +585,54 @@ describeDb("admin match ops metrics", () => {
     expect(workspaceResponse.body?.workspace?.actions?.match?.timeline).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ eventType: "concierge_intro.superseded", actionId: warmIntroActionId }),
+        expect.objectContaining({ eventType: "concierge_intro.viewed", actionId: latestWarmIntroId }),
+        expect.objectContaining({
+          eventType: "concierge_intro.responded",
+          actionId: latestWarmIntroId,
+        }),
         expect.objectContaining({
           eventType: "concierge_action.update",
           actionId: guidedNudgeActionId,
           workflowStatus: "sent_via_existing_channel",
         }),
       ]),
+    );
+    expect(workspaceResponse.body?.workspace?.queue?.matches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          matchId,
+          queueState: expect.objectContaining({
+            bucket: "needs_action",
+          }),
+          warmIntroLoop: expect.objectContaining({
+            status: "concierge_help_requested",
+            label: "Concierge help requested",
+            memberStates: expect.arrayContaining([
+              expect.objectContaining({
+                memberId: userBId,
+                responseIntent: "need_help",
+                lifecycleStatus: "intro_need_help",
+              }),
+            ]),
+          }),
+        }),
+      ]),
+    );
+    expect(workspaceResponse.body?.workspace?.member?.warmIntroLoops).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          matchId,
+          label: "Concierge help requested",
+        }),
+      ]),
+    );
+    expect(workspaceResponse.body?.workspace?.match?.warmIntroLoop).toEqual(
+      expect.objectContaining({
+        status: "concierge_help_requested",
+        conversionSignals: expect.arrayContaining([
+          expect.stringContaining("asked for help opening"),
+        ]),
+      }),
     );
   });
 });

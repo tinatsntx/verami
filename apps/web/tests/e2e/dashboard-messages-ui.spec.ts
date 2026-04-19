@@ -31,6 +31,19 @@ type WarmIntroFixture = {
   goodNextStep: string;
   safetyNote: string | null;
   updatedAt: string;
+  viewerState: {
+    lifecycleStatus:
+      | 'intro_pending_view'
+      | 'intro_response_needed'
+      | 'intro_interested'
+      | 'intro_need_help'
+      | 'intro_not_now'
+      | 'intro_pass'
+      | 'intro_archived';
+    viewedAt: string | null;
+    responseIntent: 'interested' | 'need_help' | 'not_now' | 'pass' | null;
+    respondedAt: string | null;
+  };
 } | null;
 
 async function mockDashboardMessagesPage(
@@ -49,11 +62,18 @@ async function mockDashboardMessagesPage(
     goodNextStep: 'Keep it to one easy reply and one public plan idea.',
     safetyNote: 'Keep the first plan public until details feel settled.',
     updatedAt: new Date().toISOString(),
+    viewerState: {
+      lifecycleStatus: 'intro_response_needed',
+      viewedAt: new Date().toISOString(),
+      responseIntent: null,
+      respondedAt: null,
+    },
   },
 ) {
   const now = new Date().toISOString();
   const context = page.context();
   let warmIntroViewedCount = 0;
+  let warmIntroResponseCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -319,8 +339,41 @@ async function mockDashboardMessagesPage(
     });
   });
 
+  await context.route(apiPath('/v1/me/matches/match-1/warm-intro-response(?:\\?.*)?'), async (route) => {
+    if (fulfillPreflight(route)) return;
+    warmIntroResponseCount += 1;
+    const postData = route.request().postDataJSON() as { intent?: string };
+    const intent = postData?.intent ?? 'need_help';
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        warmIntro: warmIntro
+          ? {
+              ...warmIntro,
+              viewerState: {
+                lifecycleStatus:
+                  intent === 'interested'
+                    ? 'intro_interested'
+                    : intent === 'need_help'
+                      ? 'intro_need_help'
+                      : intent === 'not_now'
+                        ? 'intro_not_now'
+                        : 'intro_pass',
+                viewedAt: warmIntro.viewerState.viewedAt ?? now,
+                responseIntent: intent,
+                respondedAt: now,
+              },
+            }
+          : null,
+      }),
+    });
+  });
+
   return {
     getWarmIntroViewedCount: () => warmIntroViewedCount,
+    getWarmIntroResponseCount: () => warmIntroResponseCount,
   };
 }
 
@@ -346,6 +399,7 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByText('A good first topic')).toBeVisible();
     await expect(page.getByText('What to do next')).toBeVisible();
     await expect(page.getByText('Safety note')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Help me open' })).toBeVisible();
     await expect
       .poll(() => dashboardMessages.getWarmIntroViewedCount())
       .toBe(1);
@@ -360,6 +414,20 @@ test.describe('dashboard messages UI', () => {
     });
     expect(sizing.threadWidth).toBeGreaterThan(0);
     expect(sizing.bubbleWidth).toBeLessThan(sizing.threadWidth * 0.9);
+
+    await page.getByRole('button', { name: 'Help me open' }).click();
+    await expect
+      .poll(() => dashboardMessages.getWarmIntroResponseCount())
+      .toBe(1);
+    await expect(page.getByRole('heading', { name: 'Verami Concierge' })).toBeVisible();
+    await expect(page.getByLabel('Mode')).toHaveValue('comms');
+    await expect(
+      page.getByRole('textbox', {
+        name: 'Ask Verami Concierge for coaching, comms, or planning help…',
+      }),
+    ).toHaveValue(
+      'Help me open with Ari. Keep it low-pressure, honest, and grounded in the warm intro guidance.',
+    );
   });
 
   test('shows personal reminder helpers for an upcoming confirmed plan', async ({ page }) => {

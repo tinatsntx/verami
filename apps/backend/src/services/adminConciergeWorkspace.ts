@@ -7,13 +7,22 @@ import {
   type ConciergeSnapshotSummary,
 } from "./conciergeOperatorContext";
 import {
+  getWarmIntroMemberState,
   pickActiveConciergeAction,
+  pickCurrentGuidedNudgeAction,
+  serializeGuidedNudge,
   serializeConciergeAction,
   serializeConciergeActionSummary,
   serializeConciergeActionTimeline,
+  serializeWarmIntroPacket,
   type ConciergeActionRecord,
   type ConciergeActionSummary,
   type ConciergeActionTimelineEvent,
+  type GuidedNudgeRecord,
+  type WarmIntroMemberLifecycleStatus,
+  type WarmIntroMemberSide,
+  type WarmIntroPacketRecord,
+  WARM_INTRO_ACTION_TYPE,
 } from "./conciergeActionLog";
 import { resolveMembershipTier } from "./membershipTier";
 import { isPhoneVerified } from "./phoneVerificationState";
@@ -37,6 +46,36 @@ type ConciergeQueueState = {
 };
 
 type ConciergeBucketCounts = Record<ConciergeQueueBucket, number>;
+
+type WarmIntroLoopStatus =
+  | "awaiting_member_response"
+  | "member_interested"
+  | "concierge_help_requested"
+  | "not_now_revisit_later"
+  | "passed_archive"
+  | "archived";
+
+type WarmIntroLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  memberSide: WarmIntroMemberSide;
+  lifecycleStatus: WarmIntroMemberLifecycleStatus;
+  responseIntent: "interested" | "need_help" | "not_now" | "pass" | null;
+  viewedAt: string | null;
+  respondedAt: string | null;
+};
+
+type WarmIntroLoopSummary = {
+  packetId: string;
+  status: WarmIntroLoopStatus;
+  label: string;
+  summary: string;
+  createdAt: string;
+  surfacedAt: string;
+  latestResponseAt: string | null;
+  memberStates: WarmIntroLoopMemberState[];
+  conversionSignals: string[];
+};
 
 type ConciergeTargetActionPanel = {
   targetType: "member" | "match";
@@ -63,6 +102,7 @@ type BaseQueueMember = {
 
 type QueueMember = BaseQueueMember & {
   queueState: ConciergeQueueState;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 type BaseQueueMatch = {
@@ -77,6 +117,7 @@ type BaseQueueMatch = {
 
 type QueueMatch = BaseQueueMatch & {
   queueState: ConciergeQueueState;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 type MatchFeedbackSummary = {
@@ -137,6 +178,7 @@ type MemberRelatedMatch = {
   messageCount: number;
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
+  warmIntroLoop: WarmIntroLoopSummary | null;
 };
 
 type BaseMemberDossier = {
@@ -197,6 +239,12 @@ type BaseMemberDossier = {
   }>;
   recentOutcomeHighlights: MemberOutcomeHighlight[];
   relatedMatches: MemberRelatedMatch[];
+  warmIntroLoops: Array<{
+    matchId: string;
+    partnerName: string;
+    label: string;
+    summary: string;
+  }>;
 };
 
 type MemberDossier = BaseMemberDossier & {
@@ -241,6 +289,7 @@ type BaseMatchDossier = {
   };
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
+  warmIntroLoop: WarmIntroLoopSummary | null;
   safety: {
     pairReportCount: number;
     openModerationCases: number;
@@ -397,6 +446,197 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
   };
 }>;
 
+function warmIntroLoopLabel(status: WarmIntroLoopStatus): string {
+  if (status === "member_interested") {
+    return "Member interested";
+  }
+  if (status === "concierge_help_requested") {
+    return "Concierge help requested";
+  }
+  if (status === "not_now_revisit_later") {
+    return "Not now / revisit later";
+  }
+  if (status === "passed_archive") {
+    return "Passed / archive";
+  }
+  if (status === "archived") {
+    return "Archived";
+  }
+  return "Awaiting member response";
+}
+
+function warmIntroQueueOverride(loop: WarmIntroLoopSummary | null): {
+  bucket: ConciergeQueueBucket;
+  priority: ConciergeQueuePriority;
+  reasonSummary: string;
+} | null {
+  if (!loop) {
+    return null;
+  }
+
+  if (loop.status === "concierge_help_requested") {
+    return {
+      bucket: "needs_action",
+      priority: "high",
+      reasonSummary: loop.summary,
+    };
+  }
+  if (loop.status === "member_interested") {
+    return {
+      bucket: "needs_action",
+      priority: "normal",
+      reasonSummary: loop.summary,
+    };
+  }
+  if (loop.status === "not_now_revisit_later" || loop.status === "awaiting_member_response") {
+    return {
+      bucket: "waiting_on_member",
+      priority: "normal",
+      reasonSummary: loop.summary,
+    };
+  }
+  return {
+    bucket: "resolved",
+    priority: "light",
+    reasonSummary: loop.summary,
+  };
+}
+
+function selectWarmIntroParticipants(match: RichMatchRecord, audience: WarmIntroPacketRecord["audience"]) {
+  const selected: Array<{
+    memberId: string;
+    memberName: string;
+    memberSide: WarmIntroMemberSide;
+  }> = [];
+
+  if ((audience === "member_a" || audience === "both") && match.a && match.userA) {
+    selected.push({
+      memberId: match.a,
+      memberName: deriveConciergeDisplayName(match.userA.profile?.displayName ?? null, match.userA.email ?? null),
+      memberSide: "member_a",
+    });
+  }
+  if ((audience === "member_b" || audience === "both") && match.b && match.userB) {
+    selected.push({
+      memberId: match.b,
+      memberName: deriveConciergeDisplayName(match.userB.profile?.displayName ?? null, match.userB.email ?? null),
+      memberSide: "member_b",
+    });
+  }
+
+  return selected;
+}
+
+function buildWarmIntroLoopSummary(params: {
+  match: RichMatchRecord;
+  warmIntro: WarmIntroPacketRecord | null;
+  guidedNudge: GuidedNudgeRecord | null;
+}): WarmIntroLoopSummary | null {
+  const { match, warmIntro, guidedNudge } = params;
+  if (!warmIntro) {
+    return null;
+  }
+
+  const members = selectWarmIntroParticipants(match, warmIntro.audience).map((participant) => {
+    const state = getWarmIntroMemberState(warmIntro.memberStates, {
+      workflowStatus: warmIntro.status,
+      memberId: participant.memberId,
+      memberSide: participant.memberSide,
+    });
+    return {
+      memberId: participant.memberId,
+      memberName: participant.memberName,
+      memberSide: participant.memberSide,
+      lifecycleStatus: state.lifecycleStatus,
+      responseIntent: state.responseIntent,
+      viewedAt: state.viewedAt,
+      respondedAt: state.respondedAt,
+    } satisfies WarmIntroLoopMemberState;
+  });
+
+  const lastMessageAt = match.messages[0]?.createdAt ?? null;
+  const cooled = isCooled(lastMessageAt ?? match.chatOpenedAt ?? match.createdAt);
+  const status: WarmIntroLoopStatus =
+    warmIntro.status === "superseded" || warmIntro.status === "archived"
+      ? "archived"
+      : members.some((member) => member.lifecycleStatus === "intro_need_help")
+        ? "concierge_help_requested"
+        : members.some((member) => member.lifecycleStatus === "intro_interested")
+          ? "member_interested"
+          : members.some((member) => member.lifecycleStatus === "intro_not_now")
+            ? "not_now_revisit_later"
+            : members.some((member) => member.lifecycleStatus === "intro_pass")
+              ? "passed_archive"
+              : "awaiting_member_response";
+
+  const latestResponseAt =
+    members
+      .map((member) => member.respondedAt)
+      .filter((value): value is string => Boolean(value))
+      .sort((left, right) => new Date(right).getTime() - new Date(left).getTime())[0] ?? null;
+
+  const conversionSignals = members.flatMap((member) => {
+    if (member.lifecycleStatus === "intro_response_needed") {
+      return [
+        `${member.memberName} viewed the intro${member.viewedAt ? ` on ${new Date(member.viewedAt).toLocaleString()}` : ""} but has not sent a next-step signal yet.`,
+      ];
+    }
+    if (member.lifecycleStatus === "intro_interested") {
+      if (match.messages.length > 0 && lastMessageAt && member.respondedAt && lastMessageAt > new Date(member.respondedAt)) {
+        return [`${member.memberName} marked interested and chat activity continued afterward.`];
+      }
+      if (cooled) {
+        return [`${member.memberName} marked interested, but the conversation later cooled.`];
+      }
+      return [`${member.memberName} marked interested and the next step is to move the thread forward.`];
+    }
+    if (member.lifecycleStatus === "intro_need_help") {
+      return [
+        guidedNudge
+          ? `${member.memberName} asked for help opening, and a guided nudge draft is already on file.`
+          : `${member.memberName} asked for help opening, and concierge still owes a follow-up draft.`,
+      ];
+    }
+    if (member.lifecycleStatus === "intro_not_now") {
+      return [`${member.memberName} said not now, so this should be revisited later instead of pushed.`];
+    }
+    if (member.lifecycleStatus === "intro_pass") {
+      return [`${member.memberName} passed on this intro, so it should be archived rather than nudged.`];
+    }
+    if (member.lifecycleStatus === "intro_archived") {
+      return [`${member.memberName}'s intro packet is archived and no longer live for follow-up.`];
+    }
+    return [`${member.memberName} has not viewed the current intro yet.`];
+  });
+
+  const summary =
+    status === "concierge_help_requested"
+      ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
+      : status === "member_interested"
+        ? "A member explicitly marked this intro as interesting, so the next step is to convert that intent into real conversation momentum."
+        : status === "not_now_revisit_later"
+          ? "The latest intro response is not now, so this should pause without forcing a momentum nudge."
+          : status === "passed_archive"
+            ? "A member passed on this intro, so the correct operator action is to archive rather than continue nudging."
+            : status === "archived"
+              ? "This intro packet is archived or superseded, so it no longer represents live member-facing momentum."
+              : members.some((member) => member.lifecycleStatus === "intro_response_needed")
+                ? "The intro was viewed, but no explicit next-step response is on file yet."
+                : "The intro is ready for members, but no view has been recorded yet.";
+
+  return {
+    packetId: warmIntro.id,
+    status,
+    label: warmIntroLoopLabel(status),
+    summary,
+    createdAt: warmIntro.createdAt,
+    surfacedAt: warmIntro.updatedAt,
+    latestResponseAt,
+    memberStates: members,
+    conversionSignals,
+  };
+}
+
 const QUEUE_MATCH_LIMIT = 8;
 const MEMBER_MATCH_LIMIT = 8;
 const COOLED_ACTIVITY_DAYS = 4;
@@ -459,6 +699,11 @@ function deriveQueueState(params: {
   waitingReason?: string;
   resolvedReason?: string;
   safetyReason?: string;
+  override?: {
+    bucket: ConciergeQueueBucket;
+    priority: ConciergeQueuePriority;
+    reasonSummary: string;
+  } | null;
 }): ConciergeQueueState {
   const {
     latestAction,
@@ -470,11 +715,14 @@ function deriveQueueState(params: {
     waitingReason = "Waiting on member follow-through before the next operator step.",
     resolvedReason = "The current thread is stable and no active concierge follow-up is open.",
     safetyReason = "Safety or moderation review needs an operator decision.",
+    override = null,
   } = params;
 
   let bucket: ConciergeQueueBucket;
   if (latestAction?.status === "safety_review" || hasSafetySignal) {
     bucket = "safety_review";
+  } else if (override) {
+    bucket = override.bucket;
   } else if (latestAction?.status === "waiting_on_member") {
     bucket = "waiting_on_member";
   } else if (latestAction?.status === "resolved" || latestAction?.status === "closed") {
@@ -488,6 +736,8 @@ function deriveQueueState(params: {
   let priority: ConciergeQueuePriority;
   if (bucket === "safety_review") {
     priority = "high";
+  } else if (override) {
+    priority = override.priority;
   } else if (bucket === "needs_action") {
     priority = hasOpenWork ? "normal" : "light";
   } else if (bucket === "waiting_on_member") {
@@ -499,6 +749,8 @@ function deriveQueueState(params: {
   const reasonSummary =
     bucket === "safety_review"
       ? latestAction?.summary ?? safetyReason
+      : override
+        ? override.reasonSummary
       : bucket === "waiting_on_member"
         ? latestAction?.summary ?? waitingReason
         : bucket === "resolved"
@@ -1062,6 +1314,7 @@ async function buildMemberDossier(memberId: string): Promise<BaseMemberDossier |
         messageCount: match.messages.length,
         plan: serializePlan(match),
         dateStake: serializeStake(match),
+        warmIntroLoop: null,
       };
     });
 
@@ -1169,6 +1422,7 @@ async function buildMemberDossier(memberId: string): Promise<BaseMemberDossier |
       })),
       recentOutcomeHighlights,
       relatedMatches,
+      warmIntroLoops: [],
     };
   } catch (error) {
     if (error instanceof Error && error.message === "user_not_found") {
@@ -1232,6 +1486,7 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
     },
     plan: serializePlan(match),
     dateStake: serializeStake(match),
+    warmIntroLoop: null,
     safety: {
       pairReportCount,
       openModerationCases,
@@ -1289,15 +1544,80 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
   ]);
 
   const groupedActions = groupActionsByTarget(conciergeActions);
+  const matchRecordById = new Map(queueMatches.map((record) => [record.id, record] as const));
+  if (selectedMatch && !matchRecordById.has(selectedMatch.id)) {
+    matchRecordById.set(selectedMatch.id, selectedMatch);
+  }
+
+  const warmIntroLoopByMatch = new Map<string, WarmIntroLoopSummary>();
+  for (const [matchId, matchRecord] of matchRecordById) {
+    const actions = groupedActions.matches.get(matchId) ?? [];
+    const latestWarmIntroAction =
+      actions.find((action) => action.actionType === WARM_INTRO_ACTION_TYPE) ?? null;
+    const latestGuidedNudgeAction = pickCurrentGuidedNudgeAction(actions);
+    const warmIntro = latestWarmIntroAction ? serializeWarmIntroPacket(latestWarmIntroAction) : null;
+    const guidedNudge = latestGuidedNudgeAction ? serializeGuidedNudge(latestGuidedNudgeAction) : null;
+    const loop = buildWarmIntroLoopSummary({
+      match: matchRecord,
+      warmIntro,
+      guidedNudge,
+    });
+    if (loop) {
+      warmIntroLoopByMatch.set(matchId, loop);
+    }
+  }
+
+  const enhancedMemberBase = memberBase
+    ? {
+        ...memberBase,
+        relatedMatches: memberBase.relatedMatches.map((relatedMatch) => ({
+          ...relatedMatch,
+          warmIntroLoop: warmIntroLoopByMatch.get(relatedMatch.matchId) ?? null,
+        })),
+        warmIntroLoops: memberBase.relatedMatches
+          .map((relatedMatch) => {
+            const loop = warmIntroLoopByMatch.get(relatedMatch.matchId);
+            if (!loop) {
+              return null;
+            }
+            return {
+              matchId: relatedMatch.matchId,
+              partnerName: relatedMatch.partnerName,
+              label: loop.label,
+              summary: loop.summary,
+            };
+          })
+          .filter(
+            (
+              entry,
+            ): entry is {
+              matchId: string;
+              partnerName: string;
+              label: string;
+              summary: string;
+            } => Boolean(entry),
+          ),
+      }
+    : null;
+
+  const enhancedMatchBase = matchBase
+    ? {
+        ...matchBase,
+        warmIntroLoop: warmIntroLoopByMatch.get(matchBase.match.matchId) ?? null,
+      }
+    : null;
 
   const queueMembers = baseQueueMembers
     .map((item) => {
       const actions = groupedActions.members.get(item.id) ?? [];
       const latestAction = actions[0] ?? null;
       const openCaseCount = openModerationCounts.get(item.id) ?? 0;
+      const relatedLoop = item.relatedMatchId ? warmIntroLoopByMatch.get(item.relatedMatchId) ?? null : null;
       const defaultReason =
         openCaseCount > 0
           ? `${openCaseCount} open moderation case(s) require concierge review.`
+          : relatedLoop
+            ? relatedLoop.summary
           : item.pendingPlanCount > 0
             ? `${item.pendingPlanCount} planning thread(s) still need operator follow-through.`
             : item.cooledConversationCount > 0
@@ -1322,7 +1642,9 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
             item.activeConversationCount > 0 || item.pendingPlanCount > 0 || item.cooledConversationCount > 0,
           defaultReason,
           safetyReason: `${openCaseCount} open moderation case(s) place this member in review.`,
+          override: warmIntroQueueOverride(relatedLoop),
         }),
+        warmIntroLoop: relatedLoop,
       };
     })
     .sort((left, right) => {
@@ -1343,6 +1665,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       const matchRecord = queueMatches.find((record) => record.id === item.matchId) ?? selectedMatch ?? null;
       const actions = groupedActions.matches.get(item.matchId) ?? [];
       const latestAction = actions[0] ?? null;
+      const warmIntroLoop = warmIntroLoopByMatch.get(item.matchId) ?? null;
       const participantIds = [matchRecord?.a, matchRecord?.b].filter((value): value is string => Boolean(value));
       const openCaseCount = participantIds.reduce((sum, participantId) => sum + (openModerationCounts.get(participantId) ?? 0), 0);
       const plan = matchRecord ? serializePlan(matchRecord) : null;
@@ -1351,6 +1674,8 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       const defaultReason =
         openCaseCount > 0
           ? `${openCaseCount} open moderation case(s) touch this match and need review.`
+          : warmIntroLoop
+            ? warmIntroLoop.summary
           : plan && !plan.isPast
             ? "An upcoming confirmed plan still needs operator follow-through."
             : needsReflection
@@ -1372,7 +1697,9 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
             (item.status === "chat_open" && item.messageCount > 0),
           defaultReason,
           safetyReason: `${openCaseCount} open moderation case(s) place this match in safety review.`,
+          override: warmIntroQueueOverride(warmIntroLoop),
         }),
+        warmIntroLoop,
       };
     })
     .sort((left, right) => {
@@ -1388,60 +1715,67 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       return left.label.localeCompare(right.label);
     });
 
-  const member = memberBase
+  const member = enhancedMemberBase
     ? {
-        ...memberBase,
+        ...enhancedMemberBase,
         queueState: deriveQueueState({
-          latestAction: (groupedActions.members.get(memberBase.member.id) ?? [])[0] ?? null,
-          actionCount: groupedActions.members.get(memberBase.member.id)?.length ?? 0,
-          lastTouchedAt: memberBase.relatedMatches[0]?.lastActivityAt ? new Date(memberBase.relatedMatches[0].lastActivityAt) : null,
-          hasSafetySignal: memberBase.counts.openModerationCases > 0,
+          latestAction: (groupedActions.members.get(enhancedMemberBase.member.id) ?? [])[0] ?? null,
+          actionCount: groupedActions.members.get(enhancedMemberBase.member.id)?.length ?? 0,
+          lastTouchedAt: enhancedMemberBase.relatedMatches[0]?.lastActivityAt ? new Date(enhancedMemberBase.relatedMatches[0].lastActivityAt) : null,
+          hasSafetySignal: enhancedMemberBase.counts.openModerationCases > 0,
           hasOpenWork:
-            memberBase.counts.activeConversationCount > 0 ||
-            memberBase.counts.pendingPlanCount > 0 ||
-            memberBase.counts.pendingReflectionCount > 0 ||
-            memberBase.counts.cooledConversationCount > 0,
+            enhancedMemberBase.counts.activeConversationCount > 0 ||
+            enhancedMemberBase.counts.pendingPlanCount > 0 ||
+            enhancedMemberBase.counts.pendingReflectionCount > 0 ||
+            enhancedMemberBase.counts.cooledConversationCount > 0,
           defaultReason:
-            memberBase.counts.pendingPlanCount > 0
-              ? `${memberBase.counts.pendingPlanCount} plan thread(s) still need operator follow-through.`
-              : memberBase.counts.pendingReflectionCount > 0
-                ? `${memberBase.counts.pendingReflectionCount} past plan(s) still need private follow-through.`
-                : memberBase.counts.cooledConversationCount > 0
-                  ? `${memberBase.counts.cooledConversationCount} cooled conversation(s) could use recovery outreach.`
-                  : memberBase.counts.activeConversationCount > 0
-                    ? `${memberBase.counts.activeConversationCount} active conversation(s) still need the next concierge step.`
-                    : "No active concierge issue is open for this member.",
-          safetyReason: `${memberBase.counts.openModerationCases} open moderation case(s) place this member in review.`,
+            enhancedMemberBase.warmIntroLoops[0]?.summary ??
+            (enhancedMemberBase.counts.pendingPlanCount > 0
+              ? `${enhancedMemberBase.counts.pendingPlanCount} plan thread(s) still need operator follow-through.`
+              : enhancedMemberBase.counts.pendingReflectionCount > 0
+                ? `${enhancedMemberBase.counts.pendingReflectionCount} past plan(s) still need private follow-through.`
+                : enhancedMemberBase.counts.cooledConversationCount > 0
+                  ? `${enhancedMemberBase.counts.cooledConversationCount} cooled conversation(s) could use recovery outreach.`
+                  : enhancedMemberBase.counts.activeConversationCount > 0
+                    ? `${enhancedMemberBase.counts.activeConversationCount} active conversation(s) still need the next concierge step.`
+                    : "No active concierge issue is open for this member."),
+          safetyReason: `${enhancedMemberBase.counts.openModerationCases} open moderation case(s) place this member in review.`,
+          override:
+            enhancedMemberBase.relatedMatches[0]?.warmIntroLoop
+              ? warmIntroQueueOverride(enhancedMemberBase.relatedMatches[0].warmIntroLoop)
+              : null,
         }),
       }
     : null;
 
-  const match = matchBase
+  const match = enhancedMatchBase
     ? {
-        ...matchBase,
+        ...enhancedMatchBase,
         queueState: deriveQueueState({
-          latestAction: (groupedActions.matches.get(matchBase.match.matchId) ?? [])[0] ?? null,
-          actionCount: groupedActions.matches.get(matchBase.match.matchId)?.length ?? 0,
-          lastTouchedAt: matchBase.match.lastActivityAt ? new Date(matchBase.match.lastActivityAt) : null,
-          hasSafetySignal: matchBase.safety.openModerationCases > 0 || matchBase.safety.pairReportCount > 0,
+          latestAction: (groupedActions.matches.get(enhancedMatchBase.match.matchId) ?? [])[0] ?? null,
+          actionCount: groupedActions.matches.get(enhancedMatchBase.match.matchId)?.length ?? 0,
+          lastTouchedAt: enhancedMatchBase.match.lastActivityAt ? new Date(enhancedMatchBase.match.lastActivityAt) : null,
+          hasSafetySignal: enhancedMatchBase.safety.openModerationCases > 0 || enhancedMatchBase.safety.pairReportCount > 0,
           hasOpenWork:
-            Boolean(matchBase.plan && !matchBase.plan.isPast) ||
-            (Boolean(matchBase.plan?.isPast) &&
-              (matchBase.plan?.feedbacks.length ?? 0) < Math.max(matchBase.members.length, 1)) ||
-            (matchBase.match.status === "chat_open" && matchBase.conversation.messageCount > 0),
+            Boolean(enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast) ||
+            (Boolean(enhancedMatchBase.plan?.isPast) &&
+              (enhancedMatchBase.plan?.feedbacks.length ?? 0) < Math.max(enhancedMatchBase.members.length, 1)) ||
+            (enhancedMatchBase.match.status === "chat_open" && enhancedMatchBase.conversation.messageCount > 0),
           defaultReason:
-            matchBase.plan && !matchBase.plan.isPast
+            enhancedMatchBase.warmIntroLoop?.summary ??
+            (enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast
               ? "This upcoming plan still needs concierge follow-through."
-              : matchBase.plan?.isPast &&
-                  (matchBase.plan.feedbacks.length ?? 0) < Math.max(matchBase.members.length, 1)
+              : enhancedMatchBase.plan?.isPast &&
+                  (enhancedMatchBase.plan.feedbacks.length ?? 0) < Math.max(enhancedMatchBase.members.length, 1)
                 ? "This past plan is still missing private follow-through from at least one member."
-                : matchBase.match.status === "chat_open" && matchBase.conversation.messageCount > 0
+                : enhancedMatchBase.match.status === "chat_open" && enhancedMatchBase.conversation.messageCount > 0
                   ? "The conversation is active enough for concierge planning support."
-                  : "No active concierge issue is open for this match.",
+                  : "No active concierge issue is open for this match."),
           safetyReason:
-            matchBase.safety.openModerationCases > 0
-              ? `${matchBase.safety.openModerationCases} open moderation case(s) place this match in review.`
-              : `${matchBase.safety.pairReportCount} pair report(s) place this match in review.`,
+            enhancedMatchBase.safety.openModerationCases > 0
+              ? `${enhancedMatchBase.safety.openModerationCases} open moderation case(s) place this match in review.`
+              : `${enhancedMatchBase.safety.pairReportCount} pair report(s) place this match in review.`,
+          override: warmIntroQueueOverride(enhancedMatchBase.warmIntroLoop),
         }),
       }
     : null;
