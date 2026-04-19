@@ -179,7 +179,7 @@ export function ConciergeTurnPage() {
           ? {
               label: 'Review curated matches',
               detail:
-                'Your updated snapshot is ready. Use it to compare curated intros, draft better follow-ups, and move warm matches toward confirmed plans with cleaner follow-through.',
+                'Your updated snapshot is ready. Use it to compare curated intros, draft better follow-ups, and move warm matches toward confirmed plans, personal reminders, and private post-plan check-ins.',
               href: '/results',
             }
           : {
@@ -378,7 +378,7 @@ export function ConciergeTurnPage() {
                   Concierge asks follow-ups to fill the specific gaps that still affect curation,
                   not to interrogate you or promise perfect outcomes. Later, the same logic helps
                   you decide whether a live match needs a better reply, a clearer plan confirmation,
-                  or a calm post-plan follow-up.
+                  a personal calendar reminder, or a calm post-plan follow-up.
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
@@ -388,7 +388,7 @@ export function ConciergeTurnPage() {
                 <p className="mt-2">
                   Answers update your snapshot, improve curated match selection, and later surface
                   planning-assist prompts you can actually use in matches and chat when it is time
-                  to confirm a plan or close the loop afterward.
+                  to confirm a plan, save a personal reminder, or close the loop afterward.
                 </p>
               </div>
             </div>
@@ -439,8 +439,9 @@ export function ConciergeTurnPage() {
               </h2>
               <p className="mt-1 text-sm text-slate-600">
                 This is assistive planning, not hidden scheduling. When a match is live, Concierge
-                can help with ideas, timing prompts, plan-confirmation wording, post-plan
-                follow-ups, and cleaner next-step messages.
+                can help with ideas, timing prompts, plan-confirmation wording, change-of-plan
+                drafts, personal reminder prep, post-plan follow-ups, and cleaner next-step
+                messages.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

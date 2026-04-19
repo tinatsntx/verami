@@ -301,6 +301,37 @@ describe('DashboardMessagesPage', () => {
     });
   });
 
+  it('shows personal reminder utilities for an upcoming confirmed plan', async () => {
+    const upcomingPlan: dashboardApi.DashboardMatchPlan = {
+      id: 'plan-1',
+      status: 'confirmed',
+      activity: 'Coffee',
+      venue: 'Bishop Arts',
+      startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+      isPast: false,
+      currentUserFeedback: null,
+    };
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(upcomingPlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(upcomingPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Plan utilities')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add calendar reminder' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('calendar.google.com'),
+    );
+    expect(screen.getByRole('link', { name: 'Download .ics' })).toHaveAttribute(
+      'download',
+      'verami-plan-ari.ics',
+    );
+    expect(screen.getAllByText('Need to change plans?').length).toBeGreaterThan(0);
+  });
+
   it('lets the member submit a post-plan follow-through check-in', async () => {
     const pastPlan: dashboardApi.DashboardMatchPlan = {
       id: 'plan-1',
@@ -320,7 +351,8 @@ describe('DashboardMessagesPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Post-plan check-in')).toBeInTheDocument();
+    expect(await screen.findByText('Private check-in')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remind me later' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Interested in another date?'), 'yes');
     await userEvent.click(screen.getByRole('button', { name: 'Submit check-in' }));
 

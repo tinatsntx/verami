@@ -214,6 +214,24 @@ export function DashboardOverviewPage() {
                   {planLoopMatch.thread.partnerName}: {planLoopMatch.model.title}
                 </p>
                 <p className="mt-1 text-xs text-slate-600">{planLoopMatch.model.summary}</p>
+                {planLoopMatch.model.utility ? (
+                  <p className="mt-2 text-xs text-slate-600">
+                    {planLoopMatch.model.utility.timingLabel}: {planLoopMatch.model.utility.detailSummary}
+                  </p>
+                ) : null}
+                {planLoopMatch.model.reflection ? (
+                  <p className="mt-2 text-xs text-slate-600">
+                    {planLoopMatch.model.reflection.summary}
+                  </p>
+                ) : null}
+                {planLoopMatch.model.nextAction?.href ? (
+                  <Link
+                    to={planLoopMatch.model.nextAction.href}
+                    className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                  >
+                    {planLoopMatch.model.nextAction.label}
+                  </Link>
+                ) : null}
               </article>
             ) : null}
             {warmMatch ? (

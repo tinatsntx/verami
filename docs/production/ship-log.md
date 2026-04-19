@@ -70,6 +70,13 @@
 
 ## 2026-04-18
 
+- Phase 3D made the confirmed-plan path feel like a real member tool without inventing a scheduler: the shared plan-loop model now derives personal reminder utilities, change-of-plan guidance, and private post-plan reflection states from the existing `DatePlan`, `DateStake`, and viewer `Feedback` truth already on the dashboard payload.
+- Matches and messages now render plan utilities from one shared card: upcoming confirmed plans can generate a personal Google Calendar reminder or `.ics` reminder file and copy plan details, while past plans shift into a private check-in flow with an optional local-only “remind me later” hide state.
+- The same shared model now carries recovery guidance so members can update saved plan details, reopen messages, or use Concierge for a cleaner re-proposal without implying that Verami books venues, sends invites, or knows whether the date happened.
+- Dashboard overview and Concierge copy were tightened around the same truth: overview now surfaces the live plan-loop timing and next action, and Concierge explicitly frames later help as drafts for reminders, plan changes, and post-plan follow-through instead of hidden automation.
+- Intentionally left out of scope for Phase 3D: calendar booking integration, shared invite sending, any inference that a past plan means the date happened, launch-governance work, and any public reliability score.
+- Phase 3D also closed one real repo defect exposed by the canonical validation gate: the dashboard matches test that was intermittently racing the selected-detail pane now waits for the plan-loop surface deterministically before asserting deep links.
+
 - Phase 3C extended the match-to-date loop with truthful plan confirmation and follow-through state instead of inventing a scheduler: the dashboard summary/profile payload now exposes the latest per-match `DatePlan`, current viewer `Feedback`, and existing `DateStake` state through one member-safe plan summary.
 - Members can now confirm one simple plan from live match surfaces and submit a post-plan check-in after the scheduled time passes, using the existing backend `DatePlan` and `Feedback` models rather than fake completion heuristics or hidden scoring.
 - Matches, messages, and the overview hub now share one plan-loop model with states for ready-to-confirm, confirmed, stake pending/confirmed, follow-up due, and check-in submitted, while concierge copy now explicitly frames plan-confirmation and post-plan follow-through as assistive drafting rather than hidden scheduling.

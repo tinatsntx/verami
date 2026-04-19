@@ -17,10 +17,11 @@ describe('buildMatchPlanModel', () => {
     expect(model.state).toBe('ready_to_confirm_plan');
     expect(model.canConfirmPlan).toBe(true);
     expect(model.quickStarts.map((item) => item.key)).toContain('draft_plan_confirmation');
+    expect(model.recovery?.canEdit).toBe(true);
   });
 
-  it('surfaces a confirmed plan before follow-through is due', () => {
-    const startsAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+  it('builds truthful calendar helpers for an upcoming confirmed plan', () => {
+    const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
       plan: {
@@ -41,6 +42,33 @@ describe('buildMatchPlanModel', () => {
 
     expect(model.state).toBe('plan_confirmed');
     expect(model.canConfirmPlan).toBe(false);
+    expect(model.utility?.googleCalendarHref).toContain('calendar.google.com');
+    expect(model.utility?.icsHref).toContain('data:text/calendar');
+    expect(model.utility?.copyDetails).toContain('Personal reminder only');
+  });
+
+  it('shows an incomplete reminder state when a plan still lacks a time', () => {
+    const model = buildMatchPlanModel({
+      partnerName: 'Ari',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt: null,
+        isPast: false,
+        currentUserFeedback: null,
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+      },
+    });
+
+    expect(model.state).toBe('plan_confirmed');
+    expect(model.utility?.googleCalendarHref).toBeNull();
+    expect(model.utility?.incompleteReason).toContain('confirmed time');
   });
 
   it('asks for follow-through after the scheduled time passes without inferring date completion', () => {
@@ -66,6 +94,8 @@ describe('buildMatchPlanModel', () => {
     expect(model.state).toBe('follow_up_after_plan');
     expect(model.canSubmitFeedback).toBe(true);
     expect(model.summary).toContain('scheduled plan time');
+    expect(model.reflection?.canRemindLater).toBe(true);
+    expect(model.utility?.googleCalendarHref).toBeNull();
   });
 
   it('shows feedback submitted once a viewer check-in exists', () => {
@@ -94,10 +124,11 @@ describe('buildMatchPlanModel', () => {
 
     expect(model.state).toBe('feedback_submitted');
     expect(model.canSubmitFeedback).toBe(false);
+    expect(model.reflection?.title).toBe('Private check-in saved');
   });
 
   it('lets active stakes override the generic confirmed-plan state', () => {
-    const startsAt = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+    const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
       plan: {
@@ -131,5 +162,6 @@ describe('buildMatchPlanModel', () => {
 
     expect(model.state).toBe('stake_confirmed');
     expect(model.nextAction?.href).toContain('/dashboard/stakes');
+    expect(model.recovery?.stakesHref).toContain('/dashboard/stakes');
   });
 });

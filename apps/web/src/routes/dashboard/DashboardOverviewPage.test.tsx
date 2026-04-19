@@ -176,6 +176,7 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('My next step')).toBeInTheDocument();
     expect(screen.getByText("Today's Focus")).toBeInTheDocument();
     expect(screen.getByText('Plan loop')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Open messages' }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Reply to Alex').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Draft with concierge' })).toHaveAttribute(
       'href',

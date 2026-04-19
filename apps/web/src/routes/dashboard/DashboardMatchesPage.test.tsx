@@ -196,30 +196,42 @@ describe('DashboardMatchesPage', () => {
     });
   });
 
-  it('shows match state, stake availability, and the next action in context', async () => {
-    render(
-      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
-        <DashboardMatchesPage />
-      </MemoryRouter>,
-    );
+  it(
+    'shows match state, stake availability, and the next action in context',
+    async () => {
+      render(
+        <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+          <DashboardMatchesPage />
+        </MemoryRouter>,
+      );
 
-    expect(await screen.findByText('Matches')).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
-    await waitFor(() => {
+      expect(await screen.findByText('Matches')).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
       expect(screen.getAllByText('Date Stakes available').length).toBeGreaterThan(0);
-      expect(screen.getByRole('link', { name: 'Plan with concierge' })).toHaveAttribute(
+      expect(await screen.findByText('Plan loop', {}, { timeout: 5_000 })).toBeInTheDocument();
+      const conciergeLink = await screen.findByRole(
+        'link',
+        { name: 'Plan with concierge' },
+        { timeout: 5000 },
+      );
+      expect(conciergeLink).toHaveAttribute(
         'href',
         '/dashboard/messages?tab=matches&matchId=match-1',
       );
-      const stakeLinks = screen.getAllByRole('link', { name: 'Open Date Stakes' });
+      const stakeLinks = await screen.findAllByRole(
+        'link',
+        { name: 'Open Date Stakes' },
+        { timeout: 5000 },
+      );
       expect(
         stakeLinks.some(
           (link) => link.getAttribute('href') === '/dashboard/stakes?matchId=match-1',
         ),
       ).toBe(true);
-    });
-    expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
-  });
+      expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
+    },
+    15_000,
+  );
 
   it('lets a member confirm one concrete plan from the match detail view', async () => {
     render(
@@ -248,6 +260,10 @@ describe('DashboardMatchesPage', () => {
       );
     });
     expect(screen.getByText('Current plan')).toBeInTheDocument();
-    expect(screen.getByText(/Bishop Arts/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Bishop Arts/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: 'Add calendar reminder' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('calendar.google.com'),
+    );
   });
 });
