@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
+import { Prisma } from '../prismaClient';
 
 import { chemistryV2Enabled } from '../config/flags';
 import { prisma } from '../db/prisma';
@@ -26,6 +27,12 @@ import {
 import { getFaceCheckState } from '../services/faceCheck';
 import { buildMatchOperatingMetricsForUser } from '../services/matchOperatingMetrics';
 import { buildMemberActionPlan } from '../services/memberActionPlan';
+import {
+  serializeWarmIntroPacket,
+  warmIntroMatchesAudience,
+  WARM_INTRO_ACTION_TYPE,
+  type WarmIntroPacketRecord,
+} from '../services/conciergeActionLog';
 
 export const dashboardRouter = Router();
 
@@ -1082,6 +1089,59 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
   return latestByMatch;
 }
 
+function serializeDashboardWarmIntroPacket(packet: WarmIntroPacketRecord) {
+  return {
+    id: packet.id,
+    status: packet.status,
+    audience: packet.audience,
+    headline: packet.headline,
+    whyThisCouldWork: packet.whyThisCouldWork,
+    conversationStarter: packet.conversationStarter,
+    goodNextStep: packet.goodNextStep,
+    safetyNote: packet.safetyNote,
+    updatedAt: packet.updatedAt,
+  };
+}
+
+async function loadLatestDashboardWarmIntroPackets(
+  matches: Array<{ id: string; a: string | null; b: string | null }>,
+  userId: string,
+) {
+  const latestByMatch = new Map<string, ReturnType<typeof serializeDashboardWarmIntroPacket>>();
+  if (!matches.length) {
+    return latestByMatch;
+  }
+
+  const matchById = new Map(matches.map((match) => [match.id, match] as const));
+  const actions = await prisma.conciergeAction.findMany({
+    where: {
+      targetType: 'match',
+      targetId: { in: matches.map((match) => match.id) },
+      actionType: WARM_INTRO_ACTION_TYPE,
+      workflowStatus: 'ready',
+    },
+    orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+  });
+
+  for (const action of actions) {
+    if (latestByMatch.has(action.targetId)) {
+      continue;
+    }
+    const match = matchById.get(action.targetId);
+    const packet = serializeWarmIntroPacket(action);
+    if (!match || !packet || packet.status !== 'ready') {
+      continue;
+    }
+    const memberSide = match.a === userId ? 'member_a' : match.b === userId ? 'member_b' : null;
+    if (!memberSide || !warmIntroMatchesAudience(packet.audience, memberSide)) {
+      continue;
+    }
+    latestByMatch.set(action.targetId, serializeDashboardWarmIntroPacket(packet));
+  }
+
+  return latestByMatch;
+}
+
 function isMissingMatchSlateTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['matchslate', 'match_slates']);
 }
@@ -1271,6 +1331,11 @@ dashboardRouter.get(
       }
     }
 
+    const latestWarmIntroByMatch = await loadLatestDashboardWarmIntroPackets(
+      matchRows.map((match) => ({ id: match.id, a: match.a, b: match.b })),
+      userId,
+    );
+
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
       const partnerId = match.a === userId ? match.b : match.a;
@@ -1294,6 +1359,7 @@ dashboardRouter.get(
         unread,
         dateStake: latestDateStakeByMatch.get(match.id) ?? null,
         plan: latestPlanByMatch.get(match.id) ?? null,
+        warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
         lastMessage: lastMessage
           ? {
               id: lastMessage.id,
@@ -1608,6 +1674,11 @@ dashboardRouter.get(
       }
     }
 
+    const latestWarmIntroByMatch = await loadLatestDashboardWarmIntroPackets(
+      [{ id: match.id, a: match.a, b: match.b }],
+      userId,
+    );
+
     res.json({
       ok: true,
       profile: {
@@ -1622,8 +1693,91 @@ dashboardRouter.get(
         photos: profilePhotos,
         dateStake: latestDateStake,
         plan: latestPlan,
+        warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
         snapshotSummary: buildSnapshotSummary(mapValue),
       },
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/warm-intro-viewed',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match profile.');
+    }
+
+    const memberSide = match.a === userId ? 'member_a' : 'member_b';
+    const actions = await prisma.conciergeAction.findMany({
+      where: {
+        targetType: 'match',
+        targetId: match.id,
+        actionType: WARM_INTRO_ACTION_TYPE,
+        workflowStatus: 'ready',
+      },
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+    });
+    const packetAction =
+      actions.find((action) => {
+        const packet = serializeWarmIntroPacket(action);
+        return Boolean(packet && warmIntroMatchesAudience(packet.audience, memberSide));
+      }) ?? null;
+    if (!packetAction) {
+      throw new AppError(404, 'warm_intro_not_found', 'Warm intro guidance is unavailable for this match.');
+    }
+
+    const actor = `member:${userId}`;
+    const existingView = await prisma.adminAudit.findFirst({
+      where: {
+        actor,
+        action: 'concierge_intro.viewed',
+        entityType: 'concierge_action',
+        entityId: packetAction.id,
+      },
+      select: {
+        id: true,
+      },
+    });
+    if (!existingView) {
+      await prisma.adminAudit.create({
+        data: {
+          actor,
+          action: 'concierge_intro.viewed',
+          entityType: 'concierge_action',
+          entityId: packetAction.id,
+          after: {
+            targetType: packetAction.targetType,
+            targetId: packetAction.targetId,
+            actionType: packetAction.actionType,
+            workflowStatus: packetAction.workflowStatus,
+            summary: packetAction.summary,
+          } as Prisma.InputJsonValue,
+          notes: `member warm intro view | matchId=${match.id}`,
+        },
+      });
+    }
+
+    const packet = serializeWarmIntroPacket(packetAction);
+    res.json({
+      ok: true,
+      warmIntro: packet ? serializeDashboardWarmIntroPacket(packet) : null,
     });
   }),
 );

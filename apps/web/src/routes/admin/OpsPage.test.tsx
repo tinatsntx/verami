@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,118 @@ describe("OpsPage", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     let conciergeActionMode: "none" | "created" | "updated" = "none";
+    let savedWarmIntroAction: Record<string, unknown> | null = null;
+    let savedGuidedNudgeAction: Record<string, unknown> | null = null;
+
+    const buildWarmIntroAction = (
+      payload: Record<string, any>,
+      existing?: Record<string, unknown> | null,
+    ) => {
+      const now = payload.workflowStatus === "ready" ? "2026-03-16T12:10:00.000Z" : "2026-03-16T12:00:00.000Z";
+      return {
+        id: existing?.id ?? "warm-intro-1",
+        targetType: "match",
+        targetId: "match-1",
+        actionType: "warm_intro_packet",
+        status: payload.status ?? "needs_action",
+        workflowStatus: payload.workflowStatus ?? "draft",
+        audience: payload.audience ?? "both",
+        summary: payload.summary ?? "Warm intro packet ready for both members.",
+        body: payload.body ?? "Operator-only note about shared fit.",
+        reasonTags: payload.reasonTags ?? ["intro_ready", "shared_fit"],
+        memberContent: payload.memberContent ?? {
+          headline: "This match already has enough signal to feel easy to start.",
+          whyThisCouldWork: [
+            "Both members want long-term dating and low-pressure first plans.",
+          ],
+          conversationStarter: "Ask what a simple first date looks like for them this week.",
+          goodNextStep: "Keep the first move to one easy question and one public plan idea.",
+          safetyNote: "Keep the first plan public until details feel settled.",
+        },
+        draftText: null,
+        createdBy: "admin-user-1",
+        updatedBy: "admin-user-1",
+        assignedTo: payload.assignedTo ?? "admin-user-1",
+        createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+        updatedAt: now,
+        resolvedAt:
+          payload.workflowStatus === "archived" || payload.workflowStatus === "superseded"
+            ? now
+            : null,
+        closedAt: null,
+        warmIntro: {
+          matchId: "match-1",
+          status: payload.workflowStatus ?? "draft",
+          audience: payload.audience ?? "both",
+          headline: payload.memberContent?.headline ?? "This match already has enough signal to feel easy to start.",
+          whyThisCouldWork:
+            payload.memberContent?.whyThisCouldWork ?? [
+              "Both members want long-term dating and low-pressure first plans.",
+            ],
+          conversationStarter:
+            payload.memberContent?.conversationStarter ??
+            "Ask what a simple first date looks like for them this week.",
+          goodNextStep:
+            payload.memberContent?.goodNextStep ??
+            "Keep the first move to one easy question and one public plan idea.",
+          safetyNote: payload.memberContent?.safetyNote ?? "Keep the first plan public until details feel settled.",
+          internalNote: payload.body ?? "Operator-only note about shared fit.",
+          createdBy: "admin-user-1",
+          updatedBy: "admin-user-1",
+          createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+          updatedAt: now,
+        },
+        guidedNudge: null,
+      };
+    };
+
+    const buildGuidedNudgeAction = (
+      payload: Record<string, any>,
+      existing?: Record<string, unknown> | null,
+    ) => {
+      const now =
+        payload.workflowStatus === "sent_via_existing_channel"
+          ? "2026-03-16T12:20:00.000Z"
+          : "2026-03-16T12:15:00.000Z";
+      return {
+        id: existing?.id ?? "guided-nudge-1",
+        targetType: "match",
+        targetId: "match-1",
+        actionType: "guided_nudge",
+        status: payload.status ?? "needs_action",
+        workflowStatus: payload.workflowStatus ?? "drafted",
+        audience: null,
+        summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
+        body: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
+        reasonTags: payload.reasonTags ?? ["needs_warm_nudge"],
+        memberContent: null,
+        draftText:
+          payload.draftText ??
+          "Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.",
+        createdBy: "admin-user-1",
+        updatedBy: "admin-user-1",
+        assignedTo: payload.assignedTo ?? "admin-user-1",
+        createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+        updatedAt: now,
+        resolvedAt: payload.workflowStatus === "dismissed" ? now : null,
+        closedAt: null,
+        warmIntro: null,
+        guidedNudge: {
+          matchId: "match-1",
+          status: payload.workflowStatus ?? "drafted",
+          summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
+          draftText:
+            payload.draftText ??
+            "Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.",
+          internalNote: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
+          createdBy: "admin-user-1",
+          updatedBy: "admin-user-1",
+          createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+          updatedAt: now,
+        },
+      };
+    };
+
     const buildConciergeWorkspace = () => {
       const latestAction =
         conciergeActionMode === "none"
@@ -27,17 +139,21 @@ describe("OpsPage", () => {
               targetId: "match-1",
               actionType: "match_plan_support",
               status: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+              workflowStatus: null,
+              audience: null,
               summary:
                 conciergeActionMode === "updated"
                   ? "Waiting on Jordan to confirm the time window."
                   : "Confirm the coffee plan before day-of reminders.",
               body: "Check that both members still agree on Oak Cliff and Thursday evening.",
               reasonTags: ["plan_pending", "day_of_follow_through"],
+              memberContent: null,
               draftText:
                 conciergeActionMode === "updated"
                   ? "Quick check-in: does Thursday at 6 still work for both of you?"
                   : null,
               createdBy: "admin-user-1",
+              updatedBy: "admin-user-1",
               assignedTo: "admin-user-1",
               createdAt: "2026-03-16T11:30:00.000Z",
               updatedAt:
@@ -46,7 +162,81 @@ describe("OpsPage", () => {
                   : "2026-03-16T11:30:00.000Z",
               resolvedAt: null,
               closedAt: null,
+              warmIntro: null,
+              guidedNudge: null,
             };
+
+      const matchHistory = [savedGuidedNudgeAction, savedWarmIntroAction, latestAction].filter(Boolean);
+      const matchTimeline = [
+        ...(latestAction
+          ? [
+              {
+                id: "audit-1",
+                actionId: "action-1",
+                actor: "admin-user-1",
+                eventType: "concierge_action.create",
+                targetType: "match",
+                targetId: "match-1",
+                status: "needs_action",
+                workflowStatus: null,
+                summary: "Confirm the coffee plan before day-of reminders.",
+                notes: null,
+                createdAt: "2026-03-16T11:30:00.000Z",
+              },
+              ...(conciergeActionMode === "updated"
+                ? [
+                    {
+                      id: "audit-2",
+                      actionId: "action-1",
+                      actor: "admin-user-1",
+                      eventType: "concierge_action.update",
+                      targetType: "match",
+                      targetId: "match-1",
+                      status: "waiting_on_member",
+                      workflowStatus: null,
+                      summary: "Waiting on Jordan to confirm the time window.",
+                      notes: null,
+                      createdAt: "2026-03-16T11:45:00.000Z",
+                    },
+                  ]
+                : []),
+            ]
+          : []),
+        ...(savedWarmIntroAction
+          ? [
+              {
+                id: "audit-warm-intro",
+                actionId: savedWarmIntroAction.id,
+                actor: "admin-user-1",
+                eventType: "concierge_action.create",
+                targetType: "match",
+                targetId: "match-1",
+                status: savedWarmIntroAction.status,
+                workflowStatus: savedWarmIntroAction.workflowStatus,
+                summary: savedWarmIntroAction.summary,
+                notes: null,
+                createdAt: savedWarmIntroAction.createdAt,
+              },
+            ]
+          : []),
+        ...(savedGuidedNudgeAction
+          ? [
+              {
+                id: "audit-guided-nudge",
+                actionId: savedGuidedNudgeAction.id,
+                actor: "admin-user-1",
+                eventType: "concierge_action.create",
+                targetType: "match",
+                targetId: "match-1",
+                status: savedGuidedNudgeAction.status,
+                workflowStatus: savedGuidedNudgeAction.workflowStatus,
+                summary: savedGuidedNudgeAction.summary,
+                notes: null,
+                createdAt: savedGuidedNudgeAction.createdAt,
+              },
+            ]
+          : []),
+      ];
 
       return {
         generatedAt: "2026-03-16T12:06:00.000Z",
@@ -91,6 +281,7 @@ describe("OpsPage", () => {
                       targetId: latestAction.targetId,
                       actionType: latestAction.actionType,
                       status: latestAction.status,
+                      workflowStatus: latestAction.workflowStatus ?? null,
                       summary: latestAction.summary,
                       reasonTags: latestAction.reasonTags,
                       assignedTo: latestAction.assignedTo,
@@ -128,6 +319,7 @@ describe("OpsPage", () => {
                       targetId: latestAction.targetId,
                       actionType: latestAction.actionType,
                       status: latestAction.status,
+                      workflowStatus: latestAction.workflowStatus ?? null,
                       summary: latestAction.summary,
                       reasonTags: latestAction.reasonTags,
                       assignedTo: latestAction.assignedTo,
@@ -271,6 +463,7 @@ describe("OpsPage", () => {
                   targetId: latestAction.targetId,
                   actionType: latestAction.actionType,
                   status: latestAction.status,
+                  workflowStatus: latestAction.workflowStatus ?? null,
                   summary: latestAction.summary,
                   reasonTags: latestAction.reasonTags,
                   assignedTo: latestAction.assignedTo,
@@ -415,39 +608,8 @@ describe("OpsPage", () => {
             targetId: "match-1",
             latestAction: latestAction,
             activeAction: latestAction,
-            history: latestAction ? [latestAction] : [],
-            timeline: latestAction
-              ? [
-                  {
-                    id: "audit-1",
-                    actionId: "action-1",
-                    actor: "admin-user-1",
-                    eventType: "concierge_action.create",
-                    targetType: "match",
-                    targetId: "match-1",
-                    status: "needs_action",
-                    summary: "Confirm the coffee plan before day-of reminders.",
-                    notes: null,
-                    createdAt: "2026-03-16T11:30:00.000Z",
-                  },
-                  ...(conciergeActionMode === "updated"
-                    ? [
-                        {
-                          id: "audit-2",
-                          actionId: "action-1",
-                          actor: "admin-user-1",
-                          eventType: "concierge_action.update",
-                          targetType: "match",
-                          targetId: "match-1",
-                          status: "waiting_on_member",
-                          summary: "Waiting on Jordan to confirm the time window.",
-                          notes: null,
-                          createdAt: "2026-03-16T11:45:00.000Z",
-                        },
-                      ]
-                    : []),
-                ]
-              : [],
+            history: matchHistory as any,
+            timeline: matchTimeline as any,
           },
         },
       };
@@ -920,6 +1082,31 @@ describe("OpsPage", () => {
         }
 
         if (url.includes("/api/admin/concierge/actions") && init?.method === "POST") {
+          const payload = init.body ? JSON.parse(String(init.body)) : {};
+          if (payload.actionType === "warm_intro_packet") {
+            savedWarmIntroAction = buildWarmIntroAction(payload);
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  ok: true,
+                  item: savedWarmIntroAction,
+                }),
+                { status: 201, headers: { "Content-Type": "application/json" } },
+              ),
+            );
+          }
+          if (payload.actionType === "guided_nudge") {
+            savedGuidedNudgeAction = buildGuidedNudgeAction(payload);
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  ok: true,
+                  item: savedGuidedNudgeAction,
+                }),
+                { status: 201, headers: { "Content-Type": "application/json" } },
+              ),
+            );
+          }
           conciergeActionMode = "created";
           return Promise.resolve(
             new Response(
@@ -933,6 +1120,31 @@ describe("OpsPage", () => {
         }
 
         if (url.includes("/api/admin/concierge/actions/") && init?.method === "PATCH") {
+          const payload = init.body ? JSON.parse(String(init.body)) : {};
+          if (savedWarmIntroAction && url.includes(String(savedWarmIntroAction.id))) {
+            savedWarmIntroAction = buildWarmIntroAction(payload, savedWarmIntroAction);
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  ok: true,
+                  item: savedWarmIntroAction,
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              ),
+            );
+          }
+          if (savedGuidedNudgeAction && url.includes(String(savedGuidedNudgeAction.id))) {
+            savedGuidedNudgeAction = buildGuidedNudgeAction(payload, savedGuidedNudgeAction);
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  ok: true,
+                  item: savedGuidedNudgeAction,
+                }),
+                { status: 200, headers: { "Content-Type": "application/json" } },
+              ),
+            );
+          }
           conciergeActionMode = "updated";
           return Promise.resolve(
             new Response(
@@ -1467,8 +1679,14 @@ describe("OpsPage", () => {
     expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
     expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
     expect(screen.getByText(/Turn the warm conversation into a plan/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Generate draft" }));
-    expect(screen.getByDisplayValue(/this looks close to a real plan/i)).toBeInTheDocument();
+    const assistiveDraftCard = screen
+      .getByText("Assistive draft helper")
+      .closest("article");
+    expect(assistiveDraftCard).not.toBeNull();
+    fireEvent.click(within(assistiveDraftCard!).getByRole("button", { name: "Generate draft" }));
+    expect(
+      within(assistiveDraftCard!).getByDisplayValue(/this looks close to a real plan/i),
+    ).toBeInTheDocument();
   });
 
   it("creates and updates concierge actions with queue and timeline visibility", async () => {
@@ -1499,5 +1717,51 @@ describe("OpsPage", () => {
     expect(screen.getAllByText("Waiting on member").length).toBeGreaterThan(0);
     expect(screen.getByText("Timeline and saved threads")).toBeInTheDocument();
     expect(screen.getByText("Action updated")).toBeInTheDocument();
+  });
+
+  it("saves warm intro packets and guided nudge workflow state inside the workspace", async () => {
+    renderOpsPage();
+
+    const introPacketCard = (await screen.findByRole("heading", {
+      name: "Draft member-facing intro",
+    })).closest("article");
+    expect(introPacketCard).not.toBeNull();
+
+    fireEvent.change(within(introPacketCard!).getByLabelText("Headline"), {
+      target: { value: "This match already has enough signal to feel easy to start." },
+    });
+    fireEvent.change(within(introPacketCard!).getByLabelText(/Why this could work/i), {
+      target: {
+        value:
+          "Both members want low-pressure first plans.\nTheir stated values overlap on consistency and kindness.",
+      },
+    });
+    fireEvent.change(within(introPacketCard!).getByLabelText("A good first topic"), {
+      target: { value: "Ask what a simple first date looks like for them this week." },
+    });
+    fireEvent.change(within(introPacketCard!).getByLabelText("What to do next"), {
+      target: { value: "Keep the first move to one easy question and one public plan idea." },
+    });
+    fireEvent.click(within(introPacketCard!).getByRole("button", { name: "Create packet" }));
+
+    expect(await screen.findByText("Warm intro packet created.")).toBeInTheDocument();
+    expect(screen.getByText("Preview meta")).toBeInTheDocument();
+    expect(
+      screen.getByText("This match already has enough signal to feel easy to start."),
+    ).toBeInTheDocument();
+
+    const nudgeCard = screen
+      .getByRole("heading", { name: "Draft guided nudge" })
+      .closest("article");
+    expect(nudgeCard).not.toBeNull();
+
+    fireEvent.change(within(nudgeCard!).getByLabelText("Workflow state"), {
+      target: { value: "sent_via_existing_channel" },
+    });
+    fireEvent.click(within(nudgeCard!).getByRole("button", { name: "Generate draft" }));
+    fireEvent.click(within(nudgeCard!).getByRole("button", { name: "Create nudge log" }));
+
+    expect(await screen.findByText("Guided nudge created.")).toBeInTheDocument();
+    expect(screen.getAllByText("Sent via existing channel").length).toBeGreaterThan(0);
   });
 });

@@ -2,6 +2,11 @@
 
 ## 2026-04-19
 
+- Phase 3H added a durable warm-intro and guided-nudge loop to the existing concierge workspace instead of creating another subsystem: operators can now save member-facing warm intro packets with audience and workflow state, preview the exact member-safe card, and keep private rationale separate from anything shown to members.
+- Members now see that warm intro guidance directly in the shipped dashboard overview, matches, and messages flows, with the same neutral explanation structure each time: why this could work, one easy first topic, one grounded next step, and an optional safety reminder. The viewed signal is logged truthfully as an internal audit event only when the card is actually rendered; nothing here pretends a message was sent.
+- Admin `/ops` now has dedicated warm-intro and guided-nudge controls layered into the concierge workspace, including packet creation, preview meta, manual workflow states like `copied` or `sent_via_existing_channel`, and timeline visibility through the existing action log rather than a separate analytics surface.
+- Intentionally left out of scope for Phase 3H: auto-send behavior, fake delivery/read guarantees, launch-governance work, scheduler/booking changes, public reliability scoring, or any operator affordance that implies a nudge was delivered when it was only drafted.
+
 - Phase 3G added a durable concierge queue-triage layer on top of the Phase 3F operator workspace: the admin payload now carries bucketed member and match queues (`needs_action`, `waiting_on_member`, `resolved`, `safety_review`), latest ownership/state, last-touch timestamps, and selected-target action history instead of a purely read-only dossier snapshot.
 - Concierge actions are now first-class internal workflow records with assignment, status, reason tags, internal notes, optional assistive draft text, and immutable audit history, so operators can create or update follow-up threads without hiding the work inside ad hoc notes or ephemeral browser state.
 - The ops UI now exposes queue bucket filters, target switching, assignment/status controls, an action editor, and a timeline card that reflects saved concierge action threads plus audit events for the selected member or match.

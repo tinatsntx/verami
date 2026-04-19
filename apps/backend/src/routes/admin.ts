@@ -49,6 +49,9 @@ import {
   buildConciergeActionCreateData,
   buildConciergeActionUpdateData,
   serializeConciergeAction,
+  GUIDED_NUDGE_ACTION_TYPE,
+  type WarmIntroMemberContent,
+  WARM_INTRO_ACTION_TYPE,
 } from "../services/conciergeActionLog";
 import { adminPhase2Router } from "./adminPhase2";
 
@@ -149,8 +152,32 @@ const conciergeActionTypeValues = [
   "stake_support",
   "safety_review",
   "internal_note",
+  WARM_INTRO_ACTION_TYPE,
+  GUIDED_NUDGE_ACTION_TYPE,
 ] as const;
 const conciergeActionTypeSchema = z.enum(conciergeActionTypeValues);
+const warmIntroWorkflowStatusSchema = z.enum(["draft", "ready", "superseded", "archived"]);
+const guidedNudgeWorkflowStatusSchema = z.enum([
+  "drafted",
+  "copied",
+  "sent_via_existing_channel",
+  "dismissed",
+]);
+const warmIntroAudienceSchema = z.enum(["member_a", "member_b", "both"]);
+const warmIntroMemberContentSchema = z
+  .object({
+    whyThisCouldWork: z.array(z.string().trim().min(3).max(180)).min(1).max(3),
+    conversationStarter: z.string().trim().min(3).max(280),
+    goodNextStep: z.string().trim().min(3).max(280),
+    safetyNote: z
+      .string()
+      .trim()
+      .max(240)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+  })
+  .strict();
 const conciergeAssignedToSchema = z
   .string()
   .trim()
@@ -165,6 +192,8 @@ const conciergeActionCreateSchema = z
     targetId: z.string().uuid(),
     actionType: conciergeActionTypeSchema,
     status: z.nativeEnum(ConciergeActionStatus).default(ConciergeActionStatus.needs_action),
+    workflowStatus: z.string().trim().min(1).max(64).optional(),
+    audience: warmIntroAudienceSchema.optional(),
     summary: z.string().trim().min(3).max(180),
     body: z
       .string()
@@ -181,13 +210,96 @@ const conciergeActionCreateSchema = z
       .transform((value) => (value.length ? value : null))
       .nullable()
       .optional(),
+    memberContent: warmIntroMemberContentSchema.optional(),
     assignedTo: conciergeAssignedToSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((payload, ctx) => {
+    if (payload.actionType === WARM_INTRO_ACTION_TYPE) {
+      if (!payload.audience) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Warm intro packets require an audience.",
+        });
+      }
+      if (!payload.memberContent) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Warm intro packets require member-visible content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+        });
+      }
+      return;
+    }
+
+    if (payload.actionType === GUIDED_NUDGE_ACTION_TYPE) {
+      if (payload.audience !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Guided nudges do not use audience targeting.",
+        });
+      }
+      if (payload.memberContent !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Guided nudges do not use warm intro member content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        });
+      }
+      return;
+    }
+
+    if (payload.workflowStatus !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["workflowStatus"],
+        message: "Workflow status is only supported for warm intro packets and guided nudges.",
+      });
+    }
+    if (payload.audience !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["audience"],
+        message: "Audience targeting is only supported for warm intro packets.",
+      });
+    }
+    if (payload.memberContent !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["memberContent"],
+        message: "Member-visible packet content is only supported for warm intro packets.",
+      });
+    }
+  });
 const conciergeActionPatchSchema = z
   .object({
     actionType: conciergeActionTypeSchema.optional(),
     status: z.nativeEnum(ConciergeActionStatus).optional(),
+    workflowStatus: z.string().trim().min(1).max(64).optional(),
+    audience: warmIntroAudienceSchema.optional(),
     summary: z.string().trim().min(3).max(180).optional(),
     body: z
       .string()
@@ -204,12 +316,135 @@ const conciergeActionPatchSchema = z
       .transform((value) => (value.length ? value : null))
       .nullable()
       .optional(),
+    memberContent: warmIntroMemberContentSchema.optional(),
     assignedTo: conciergeAssignedToSchema,
   })
   .strict()
+  .superRefine((payload, ctx) => {
+    if (payload.actionType === WARM_INTRO_ACTION_TYPE) {
+      if (
+        payload.workflowStatus !== undefined &&
+        !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+        });
+      }
+      return;
+    }
+
+    if (payload.actionType === GUIDED_NUDGE_ACTION_TYPE) {
+      if (payload.audience !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Guided nudges do not use audience targeting.",
+        });
+      }
+      if (payload.memberContent !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Guided nudges do not use warm intro member content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        });
+      }
+      return;
+    }
+
+  })
   .refine((payload) => Object.values(payload).some((value) => value !== undefined), {
     message: "At least one field must be updated.",
   });
+
+function normalizeWarmIntroMemberContent(
+  value:
+    | z.infer<typeof warmIntroMemberContentSchema>
+    | undefined,
+): WarmIntroMemberContent | undefined {
+  if (!value) {
+    return undefined;
+  }
+  return {
+    whyThisCouldWork: value.whyThisCouldWork,
+    conversationStarter: value.conversationStarter,
+    goodNextStep: value.goodNextStep,
+    safetyNote: value.safetyNote ?? null,
+  };
+}
+
+function resolveCreateWorkflowStatus(actionType: string, workflowStatus: string | undefined): string | null {
+  if (actionType === WARM_INTRO_ACTION_TYPE) {
+    return workflowStatus ?? "draft";
+  }
+  if (actionType === GUIDED_NUDGE_ACTION_TYPE) {
+    return workflowStatus ?? "drafted";
+  }
+  return workflowStatus ?? null;
+}
+
+function shouldSupersedeWarmIntroPacket(params: {
+  actionType: string;
+  targetType: ConciergeActionTargetType;
+  workflowStatus: string | null;
+}): boolean {
+  return (
+    params.actionType === WARM_INTRO_ACTION_TYPE &&
+    params.targetType === ConciergeActionTargetType.match &&
+    params.workflowStatus === "ready"
+  );
+}
+
+async function supersedeOtherWarmIntroPackets(params: {
+  tx: Prisma.TransactionClient;
+  targetId: string;
+  exceptId: string;
+  actor: string;
+}) {
+  const existing = await params.tx.conciergeAction.findMany({
+    where: {
+      targetType: ConciergeActionTargetType.match,
+      targetId: params.targetId,
+      actionType: WARM_INTRO_ACTION_TYPE,
+      workflowStatus: "ready",
+      id: { not: params.exceptId },
+    },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+  });
+
+  const changes: Array<{
+    before: Prisma.ConciergeActionGetPayload<object>;
+    after: Prisma.ConciergeActionGetPayload<object>;
+  }> = [];
+
+  for (const action of existing) {
+    const updated = await params.tx.conciergeAction.update({
+      where: { id: action.id },
+      data: {
+        workflowStatus: "superseded",
+        status: ConciergeActionStatus.resolved,
+        updatedBy: params.actor,
+        resolvedAt: action.resolvedAt ?? new Date(),
+        closedAt: null,
+      },
+    });
+    changes.push({ before: action, after: updated });
+  }
+
+  return changes;
+}
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -2060,19 +2295,39 @@ router.post(
   asyncHandler(async (req, res) => {
     const actor = (req as any).adminUser as string;
     const payload = req.body as z.infer<typeof conciergeActionCreateSchema>;
-    const created = await prisma.conciergeAction.create({
-      data: buildConciergeActionCreateData({
-        targetType: payload.targetType,
-        targetId: payload.targetId,
-        actionType: payload.actionType,
-        status: payload.status,
-        summary: payload.summary.trim(),
-        body: payload.body ?? null,
-        reasonTags: payload.reasonTags ?? [],
-        draftText: payload.draftText ?? null,
-        createdBy: actor,
-        assignedTo: payload.assignedTo ?? null,
-      }),
+    const workflowStatus = resolveCreateWorkflowStatus(payload.actionType, payload.workflowStatus);
+    const { created, superseded } = await prisma.$transaction(async (tx) => {
+      const createdAction = await tx.conciergeAction.create({
+        data: buildConciergeActionCreateData({
+          targetType: payload.targetType,
+          targetId: payload.targetId,
+          actionType: payload.actionType,
+          status: payload.status,
+          workflowStatus,
+          audience: payload.audience ?? null,
+          summary: payload.summary.trim(),
+          body: payload.body ?? null,
+          reasonTags: payload.reasonTags ?? [],
+          memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
+          draftText: payload.draftText ?? null,
+          createdBy: actor,
+          updatedBy: actor,
+          assignedTo: payload.assignedTo ?? null,
+        }),
+      });
+      const supersededActions = shouldSupersedeWarmIntroPacket({
+        actionType: createdAction.actionType,
+        targetType: createdAction.targetType,
+        workflowStatus: createdAction.workflowStatus,
+      })
+        ? await supersedeOtherWarmIntroPackets({
+            tx,
+            targetId: createdAction.targetId,
+            exceptId: createdAction.id,
+            actor,
+          })
+        : [];
+      return { created: createdAction, superseded: supersededActions };
     });
 
     await writeAudit({
@@ -2087,10 +2342,31 @@ router.post(
         targetId: created.targetId,
         actionType: created.actionType,
         status: created.status,
+        workflowStatus: created.workflowStatus,
+        audience: created.audience,
         assignedTo: created.assignedTo,
         summary: created.summary,
       },
     });
+
+    for (const change of superseded) {
+      await writeAudit({
+        actor,
+        action: "concierge_intro.superseded",
+        entityType: "concierge_action",
+        entityId: change.after.id,
+        before: change.before,
+        after: change.after,
+        requestId: (req as any).requestId,
+        payloadSummary: {
+          targetType: change.after.targetType,
+          targetId: change.after.targetId,
+          actionType: change.after.actionType,
+          workflowStatus: change.after.workflowStatus,
+          summary: change.after.summary,
+        },
+      });
+    }
 
     res.status(201).json({ ok: true, item: serializeConciergeAction(created) });
   }),
@@ -2108,17 +2384,41 @@ router.patch(
       return res.status(404).json({ error: "not_found" });
     }
 
-    const updated = await prisma.conciergeAction.update({
-      where: { id },
-      data: buildConciergeActionUpdateData(current, {
-        actionType: payload.actionType,
-        status: payload.status,
-        summary: payload.summary?.trim(),
-        body: payload.body,
-        reasonTags: payload.reasonTags,
-        draftText: payload.draftText,
-        assignedTo: payload.assignedTo,
-      }),
+    const nextActionType = payload.actionType ?? current.actionType;
+    const nextWorkflowStatus =
+      payload.workflowStatus === undefined
+        ? current.workflowStatus ?? null
+        : resolveCreateWorkflowStatus(nextActionType, payload.workflowStatus);
+    const { updated, superseded } = await prisma.$transaction(async (tx) => {
+      const updatedAction = await tx.conciergeAction.update({
+        where: { id },
+        data: buildConciergeActionUpdateData(current, {
+          actionType: payload.actionType,
+          status: payload.status,
+          workflowStatus: nextWorkflowStatus,
+          audience: payload.audience,
+          summary: payload.summary?.trim(),
+          body: payload.body,
+          reasonTags: payload.reasonTags,
+          memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
+          draftText: payload.draftText,
+          updatedBy: actor,
+          assignedTo: payload.assignedTo,
+        }),
+      });
+      const supersededActions = shouldSupersedeWarmIntroPacket({
+        actionType: updatedAction.actionType,
+        targetType: updatedAction.targetType,
+        workflowStatus: updatedAction.workflowStatus,
+      })
+        ? await supersedeOtherWarmIntroPackets({
+            tx,
+            targetId: updatedAction.targetId,
+            exceptId: updatedAction.id,
+            actor,
+          })
+        : [];
+      return { updated: updatedAction, superseded: supersededActions };
     });
 
     await writeAudit({
@@ -2134,10 +2434,31 @@ router.patch(
         targetId: updated.targetId,
         actionType: updated.actionType,
         status: updated.status,
+        workflowStatus: updated.workflowStatus,
+        audience: updated.audience,
         assignedTo: updated.assignedTo,
         summary: updated.summary,
       },
     });
+
+    for (const change of superseded) {
+      await writeAudit({
+        actor,
+        action: "concierge_intro.superseded",
+        entityType: "concierge_action",
+        entityId: change.after.id,
+        before: change.before,
+        after: change.after,
+        requestId: (req as any).requestId,
+        payloadSummary: {
+          targetType: change.after.targetType,
+          targetId: change.after.targetId,
+          actionType: change.after.actionType,
+          workflowStatus: change.after.workflowStatus,
+          summary: change.after.summary,
+        },
+      });
+    }
 
     res.json({ ok: true, item: serializeConciergeAction(updated) });
   }),

@@ -12,14 +12,33 @@ const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary'
 const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
 const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
+const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
   dashboardApi,
   'submitDashboardMatchPlanFeedback',
 );
 const fetchMatchChatMessagesMock = vi.spyOn(matchesApi, 'fetchMatchChatMessages');
 
+function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
+  return {
+    id: 'warm-intro-1',
+    status: 'ready',
+    audience: 'both',
+    headline: 'Ari is already warm enough for a simple first move.',
+    whyThisCouldWork: [
+      'Both members already exchanged live messages.',
+      'The fit is strong enough to keep the next step public and easy.',
+    ],
+    conversationStarter: 'Ask what a low-pressure first date looks like for them this week.',
+    goodNextStep: 'Keep the reply simple, then narrow to one public plan idea.',
+    safetyNote: 'Stay with public first-date settings until the details feel clear.',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 function buildSummary(
   plan: dashboardApi.DashboardMatchPlan | null = null,
+  warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
 ): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
@@ -123,6 +142,7 @@ function buildSummary(
           closesAt: null,
           introWindowClosed: false,
           unread: false,
+          warmIntro,
           lastMessage: {
             id: 'message-1',
             text: 'Thursday after work feels easy for me.',
@@ -160,6 +180,7 @@ function buildSummary(
 
 function buildMatchProfile(
   plan: dashboardApi.DashboardMatchPlan | null = null,
+  warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
 ): dashboardApi.DashboardMatchProfile {
   return {
     matchId: 'match-1',
@@ -173,6 +194,7 @@ function buildMatchProfile(
     photos: [],
     dateStake: null,
     plan,
+    warmIntro,
     snapshotSummary: {
       relationshipIntent: 'long_term',
       ageRange: { min: 30, max: 42 },
@@ -196,6 +218,7 @@ describe('DashboardMessagesPage', () => {
     fetchConciergeThreadMock.mockReset();
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
+    logDashboardWarmIntroViewedMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
     submitDashboardMatchPlanFeedbackMock.mockReset();
 
@@ -205,6 +228,7 @@ describe('DashboardMessagesPage', () => {
       thread: { id: 'concierge-thread', messages: [] },
     });
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
+    logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     fetchMatchChatMessagesMock.mockResolvedValue({
       ok: true,
       chat: {
@@ -392,5 +416,25 @@ describe('DashboardMessagesPage', () => {
     });
     expect(await screen.findByText('Your check-in: open to another date.')).toBeInTheDocument();
     expect(screen.getByText('Private signal summary')).toBeInTheDocument();
+  });
+
+  it('shows the warm intro card inside the match conversation rail and logs the view', async () => {
+    const warmIntro = buildWarmIntro();
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(null, warmIntro));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(null, warmIntro));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Ari is already warm enough for a simple first move.')).toBeInTheDocument();
+    expect(screen.getByText('Why this could work')).toBeInTheDocument();
+    expect(screen.getByText('A good first topic')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(logDashboardWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
+    });
   });
 });

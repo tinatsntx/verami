@@ -15,6 +15,7 @@ import {
   fetchConciergeThread,
   fetchDashboardMatchProfile,
   fetchDashboardSummary,
+  logDashboardWarmIntroViewed,
   sendConciergeMessage,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
@@ -29,6 +30,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
 import { MessageList, type ConversationMessage } from '../../components/messages/MessageList';
@@ -288,6 +290,8 @@ export function DashboardMessagesPage() {
   const selectedMatchPlan = selectedMatchProfile?.plan ?? selectedMatchThread?.plan ?? null;
   const selectedMatchDateStake =
     selectedMatchProfile?.dateStake ?? selectedMatchThread?.dateStake ?? null;
+  const selectedMatchWarmIntro =
+    selectedMatchProfile?.warmIntro ?? selectedMatchThread?.warmIntro ?? null;
 
   useEffect(() => {
     const viewerEmail = summary?.user.email?.trim() ?? '';
@@ -813,6 +817,14 @@ export function DashboardMessagesPage() {
     }
   };
 
+  const handleWarmIntroViewed = async (matchId: string) => {
+    try {
+      await logDashboardWarmIntroViewed(matchId);
+    } catch (error) {
+      console.error('dashboard messages warm intro viewed log failed', error);
+    }
+  };
+
   const runSelectedPlanQuickStart = async (quickStart: MatchJourneyQuickStart) => {
     if (!selectedMatchThread) {
       return;
@@ -1117,6 +1129,12 @@ export function DashboardMessagesPage() {
               </div>
             </div>
           </article>
+        ) : null}
+        {selectedMatchWarmIntro ? (
+          <WarmIntroCard
+            packet={selectedMatchWarmIntro}
+            onViewed={() => handleWarmIntroViewed(selectedMatchThread.matchId)}
+          />
         ) : null}
         <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" />
         <p className="text-xs text-slate-500">

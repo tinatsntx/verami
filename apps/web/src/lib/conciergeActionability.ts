@@ -15,7 +15,53 @@ export type ConciergeActionType =
   | "post_date_follow_up"
   | "stake_support"
   | "safety_review"
-  | "internal_note";
+  | "internal_note"
+  | "warm_intro_packet"
+  | "guided_nudge";
+
+export type WarmIntroWorkflowStatus = "draft" | "ready" | "superseded" | "archived";
+export type GuidedNudgeWorkflowStatus =
+  | "drafted"
+  | "copied"
+  | "sent_via_existing_channel"
+  | "dismissed";
+export type WarmIntroAudience = "member_a" | "member_b" | "both";
+
+export type WarmIntroMemberContent = {
+  headline: string;
+  whyThisCouldWork: string[];
+  conversationStarter: string;
+  goodNextStep: string;
+  safetyNote: string | null;
+};
+
+export type WarmIntroPacketRecord = {
+  matchId: string;
+  status: WarmIntroWorkflowStatus;
+  audience: WarmIntroAudience;
+  headline: string;
+  whyThisCouldWork: string[];
+  conversationStarter: string;
+  goodNextStep: string;
+  safetyNote: string | null;
+  internalNote: string | null;
+  createdBy: string;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GuidedNudgeRecord = {
+  matchId: string;
+  status: GuidedNudgeWorkflowStatus;
+  summary: string;
+  draftText: string | null;
+  internalNote: string | null;
+  createdBy: string;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export type ConciergeActionSummary = {
   id: string;
@@ -23,6 +69,7 @@ export type ConciergeActionSummary = {
   targetId: string;
   actionType: string;
   status: ConciergeActionStatus;
+  workflowStatus: string | null;
   summary: string;
   reasonTags: string[];
   assignedTo: string | null;
@@ -35,16 +82,22 @@ export type ConciergeActionRecord = {
   targetId: string;
   actionType: string;
   status: ConciergeActionStatus;
+  workflowStatus: string | null;
+  audience: WarmIntroAudience | null;
   summary: string;
   body: string | null;
   reasonTags: string[];
+  memberContent: WarmIntroMemberContent | null;
   draftText: string | null;
   createdBy: string;
+  updatedBy: string | null;
   assignedTo: string | null;
   createdAt: string;
   updatedAt: string;
   resolvedAt: string | null;
   closedAt: string | null;
+  warmIntro: WarmIntroPacketRecord | null;
+  guidedNudge: GuidedNudgeRecord | null;
 };
 
 export type ConciergeActionTimelineEvent = {
@@ -55,6 +108,7 @@ export type ConciergeActionTimelineEvent = {
   targetType: ConciergeActionTargetType | null;
   targetId: string | null;
   status: ConciergeActionStatus | null;
+  workflowStatus: string | null;
   summary: string | null;
   notes: string | null;
   createdAt: string;
@@ -330,11 +384,27 @@ export const conciergeActionTypeLabels: Record<ConciergeActionType, string> = {
   stake_support: "Date Stake support",
   safety_review: "Safety review",
   internal_note: "Internal note",
+  warm_intro_packet: "Warm intro packet",
+  guided_nudge: "Guided nudge",
 };
 
 export const conciergeActionTypeOptions = Object.keys(
   conciergeActionTypeLabels,
 ) as ConciergeActionType[];
+
+export const warmIntroWorkflowStatusLabels: Record<WarmIntroWorkflowStatus, string> = {
+  draft: "Draft",
+  ready: "Ready for members",
+  superseded: "Superseded",
+  archived: "Archived",
+};
+
+export const guidedNudgeWorkflowStatusLabels: Record<GuidedNudgeWorkflowStatus, string> = {
+  drafted: "Drafted",
+  copied: "Copied",
+  sent_via_existing_channel: "Sent via existing channel",
+  dismissed: "Dismissed",
+};
 
 export type ConciergeActionabilityState =
   | "intro_ready"
@@ -380,6 +450,25 @@ export type MatchFollowThroughSummary = {
   summary: string;
   bullets: string[];
 };
+
+export function findLatestConciergeActionByType(
+  actions: ConciergeActionRecord[] | null | undefined,
+  actionType: ConciergeActionType,
+): ConciergeActionRecord | null {
+  return actions?.find((action) => action.actionType === actionType) ?? null;
+}
+
+export function findLatestTimelineEvent(
+  timeline: ConciergeActionTimelineEvent[] | null | undefined,
+  eventType: string,
+  actionId?: string | null,
+): ConciergeActionTimelineEvent | null {
+  return (
+    timeline?.find(
+      (event) => event.eventType === eventType && (!actionId || event.actionId === actionId),
+    ) ?? null
+  );
+}
 
 export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   warm_intro: "Warm intro",

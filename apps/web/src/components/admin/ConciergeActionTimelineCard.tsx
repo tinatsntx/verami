@@ -1,5 +1,8 @@
 import {
+  conciergeActionTypeLabels,
   conciergeActionStatusLabels,
+  guidedNudgeWorkflowStatusLabels,
+  warmIntroWorkflowStatusLabels,
   type ConciergeActionRecord,
   type ConciergeActionTimelineEvent,
 } from "../../lib/conciergeActionability";
@@ -16,7 +19,26 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "concierge_action.update") {
     return "Action updated";
   }
+  if (event.eventType === "concierge_intro.viewed") {
+    return "Warm intro viewed";
+  }
+  if (event.eventType === "concierge_intro.superseded") {
+    return "Warm intro superseded";
+  }
   return event.eventType.replaceAll("_", " ");
+}
+
+function formatWorkflowStatusLabel(value: string | null): string | null {
+  if (!value) {
+    return null;
+  }
+  if (value in warmIntroWorkflowStatusLabels) {
+    return warmIntroWorkflowStatusLabels[value as keyof typeof warmIntroWorkflowStatusLabels];
+  }
+  if (value in guidedNudgeWorkflowStatusLabels) {
+    return guidedNudgeWorkflowStatusLabels[value as keyof typeof guidedNudgeWorkflowStatusLabels];
+  }
+  return value.replaceAll("_", " ");
 }
 
 export function ConciergeActionTimelineCard({ history, timeline }: ConciergeActionTimelineCardProps) {
@@ -46,9 +68,17 @@ export function ConciergeActionTimelineCard({ history, timeline }: ConciergeActi
                     <span className="text-xs text-slate-500">{conciergeActionStatusLabels[item.status]}</span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    {item.assignedTo ? `Assigned to ${item.assignedTo}` : "Unassigned"} ·{" "}
+                    {conciergeActionTypeLabels[item.actionType as keyof typeof conciergeActionTypeLabels] ??
+                      item.actionType}
+                    {" · "}
+                    {item.assignedTo ? `Assigned to ${item.assignedTo}` : "Unassigned"}{" · "}
                     {new Date(item.updatedAt).toLocaleString()}
                   </p>
+                  {item.workflowStatus ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Workflow: {formatWorkflowStatusLabel(item.workflowStatus)}
+                    </p>
+                  ) : null}
                   {item.reasonTags.length ? (
                     <p className="mt-1 text-xs text-slate-500">{item.reasonTags.join(", ")}</p>
                   ) : null}
@@ -73,7 +103,9 @@ export function ConciergeActionTimelineCard({ history, timeline }: ConciergeActi
                     <span className="text-xs text-slate-500">{new Date(event.createdAt).toLocaleString()}</span>
                   </div>
                   <p className="mt-1 text-xs text-slate-600">
-                    {event.actor} {event.status ? `· ${conciergeActionStatusLabels[event.status]}` : ""}
+                    {event.actor}
+                    {event.status ? ` · ${conciergeActionStatusLabels[event.status]}` : ""}
+                    {event.workflowStatus ? ` · ${formatWorkflowStatusLabel(event.workflowStatus)}` : ""}
                   </p>
                   {event.summary ? <p className="mt-1 text-xs text-slate-500">{event.summary}</p> : null}
                   {event.notes ? <p className="mt-1 text-xs text-slate-500">{event.notes}</p> : null}

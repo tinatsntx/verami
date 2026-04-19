@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { fetchDashboardSummary, type DashboardSummary } from '../../api/dashboard';
+import {
+  fetchDashboardSummary,
+  logDashboardWarmIntroViewed,
+  type DashboardSummary,
+} from '../../api/dashboard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 
@@ -80,6 +85,14 @@ function findPlanLoopMatch(summary: DashboardSummary) {
   return null;
 }
 
+async function handleWarmIntroViewed(matchId: string) {
+  try {
+    await logDashboardWarmIntroViewed(matchId);
+  } catch (error) {
+    console.error('dashboard overview warm intro viewed log failed', error);
+  }
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -139,6 +152,10 @@ export function DashboardOverviewPage() {
   const firstMatchPreview = summary.messages.matches[0];
   const featuredAction = focusItems[0] ?? null;
   const warmMatch = summary.messages.matches.find((thread) => threadFeelsWarm(thread)) ?? null;
+  const featuredWarmIntro =
+    summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
+  const featuredWarmIntroMatch =
+    summary.messages.matches.find((thread) => thread.warmIntro) ?? null;
   const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
   const planLoopMatch = findPlanLoopMatch(summary);
   const planLoopOutcome = planLoopMatch
@@ -259,7 +276,13 @@ export function DashboardOverviewPage() {
                 </article>
               )
             ) : null}
-            {warmMatch ? (
+            {featuredWarmIntro && featuredWarmIntroMatch ? (
+              <WarmIntroCard
+                packet={featuredWarmIntro}
+                title="Warm intro"
+                onViewed={() => handleWarmIntroViewed(featuredWarmIntroMatch.matchId)}
+              />
+            ) : warmMatch ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
                   Warm match

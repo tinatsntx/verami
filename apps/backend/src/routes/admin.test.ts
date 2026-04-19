@@ -21,6 +21,8 @@ describeDb("admin match ops metrics", () => {
   let experimentId = "";
   let planId = "";
   let conciergeActionId = "";
+  let warmIntroActionId = "";
+  let guidedNudgeActionId = "";
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -253,6 +255,12 @@ describeDb("admin match ops metrics", () => {
     if (conciergeActionId) {
       await prisma.adminAudit.deleteMany({ where: { entityType: "concierge_action", entityId: conciergeActionId } });
     }
+    if (warmIntroActionId) {
+      await prisma.adminAudit.deleteMany({ where: { entityType: "concierge_action", entityId: warmIntroActionId } });
+    }
+    if (guidedNudgeActionId) {
+      await prisma.adminAudit.deleteMany({ where: { entityType: "concierge_action", entityId: guidedNudgeActionId } });
+    }
     await prisma.conciergeAction.deleteMany({ where: { targetId: { in: [userAId, matchId] } } });
     await prisma.experimentOutcome.deleteMany({ where: { experimentId } });
     await prisma.experimentExposure.deleteMany({ where: { experimentId } });
@@ -420,6 +428,156 @@ describeDb("admin match ops metrics", () => {
       expect.arrayContaining([
         expect.objectContaining({ eventType: "concierge_action.create" }),
         expect.objectContaining({ eventType: "concierge_action.update", status: "waiting_on_member" }),
+      ]),
+    );
+  });
+
+  it("persists warm intro packets and guided nudge lifecycle state for the workspace", async () => {
+    const firstWarmIntroResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "warm_intro_packet",
+        status: "waiting_on_member",
+        workflowStatus: "ready",
+        audience: "both",
+        summary: "Warm intro packet ready for both members.",
+        body: "Operator-only note about shared fit.",
+        reasonTags: ["intro_ready", "shared_fit"],
+        assignedTo: "ops-owner-1",
+        memberContent: {
+          headline: "This match already has enough signal to feel easy to start.",
+          whyThisCouldWork: [
+            "Both members want a long-term connection and low-pressure first plans.",
+            "Their stated values overlap on consistency and kindness.",
+          ],
+          conversationStarter: "Ask what a simple first date looks like for them this week.",
+          goodNextStep: "Keep the first move to one easy question and one public plan idea.",
+          safetyNote: "Keep any first plan public until details feel settled.",
+        },
+      })
+      .expect(201);
+
+    warmIntroActionId = firstWarmIntroResponse.body?.item?.id ?? "";
+    expect(firstWarmIntroResponse.body?.item?.workflowStatus).toBe("ready");
+    expect(firstWarmIntroResponse.body?.item?.warmIntro).toEqual(
+      expect.objectContaining({
+        status: "ready",
+        audience: "both",
+        headline: "This match already has enough signal to feel easy to start.",
+      }),
+    );
+
+    const secondWarmIntroResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "warm_intro_packet",
+        status: "waiting_on_member",
+        workflowStatus: "ready",
+        audience: "member_b",
+        summary: "Refined warm intro packet for Jordan.",
+        body: "Use the member-b version now that Jordan is the quieter side.",
+        reasonTags: ["intro_ready", "member_b"],
+        assignedTo: "ops-owner-1",
+        memberContent: {
+          headline: "Jordan now has the clearest opener to keep this conversation moving.",
+          whyThisCouldWork: [
+            "The match already has reciprocal interest without needing a bigger push.",
+          ],
+          conversationStarter: "Reply with one easy preference and one time window.",
+          goodNextStep: "Use a low-pressure reply before trying to confirm a plan.",
+          safetyNote: null,
+        },
+      })
+      .expect(201);
+
+    const latestWarmIntroId = secondWarmIntroResponse.body?.item?.id ?? "";
+    expect(latestWarmIntroId).toBeTruthy();
+
+    const guidedNudgeCreateResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "guided_nudge",
+        status: "needs_action",
+        workflowStatus: "drafted",
+        summary: "Drafted a low-pressure nudge for the quieter side.",
+        body: "Only use if the thread stays one-sided through tomorrow.",
+        reasonTags: ["needs_warm_nudge", "quiet_thread"],
+        assignedTo: "ops-owner-1",
+        draftText:
+          "Hi Jordan - if you are still open to this match, one simple reply is enough to keep it moving.",
+      })
+      .expect(201);
+
+    guidedNudgeActionId = guidedNudgeCreateResponse.body?.item?.id ?? "";
+    expect(guidedNudgeCreateResponse.body?.item?.guidedNudge).toEqual(
+      expect.objectContaining({
+        status: "drafted",
+      }),
+    );
+
+    const guidedNudgeUpdateResponse = await request(app)
+      .patch(`/api/admin/concierge/actions/${guidedNudgeActionId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        status: "waiting_on_member",
+        workflowStatus: "sent_via_existing_channel",
+        summary: "Logged the guided nudge as sent through an existing operator channel.",
+      })
+      .expect(200);
+
+    expect(guidedNudgeUpdateResponse.body?.item?.workflowStatus).toBe("sent_via_existing_channel");
+
+    const workspaceResponse = await request(app)
+      .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userAId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+
+    expect(workspaceResponse.body?.workspace?.actions?.match?.history).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: warmIntroActionId,
+          actionType: "warm_intro_packet",
+          workflowStatus: "superseded",
+          warmIntro: expect.objectContaining({
+            status: "superseded",
+          }),
+        }),
+        expect.objectContaining({
+          id: latestWarmIntroId,
+          actionType: "warm_intro_packet",
+          workflowStatus: "ready",
+          warmIntro: expect.objectContaining({
+            status: "ready",
+            audience: "member_b",
+          }),
+        }),
+        expect.objectContaining({
+          id: guidedNudgeActionId,
+          actionType: "guided_nudge",
+          workflowStatus: "sent_via_existing_channel",
+          guidedNudge: expect.objectContaining({
+            status: "sent_via_existing_channel",
+          }),
+        }),
+      ]),
+    );
+    expect(workspaceResponse.body?.workspace?.actions?.match?.timeline).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ eventType: "concierge_intro.superseded", actionId: warmIntroActionId }),
+        expect.objectContaining({
+          eventType: "concierge_action.update",
+          actionId: guidedNudgeActionId,
+          workflowStatus: "sent_via_existing_channel",
+        }),
       ]),
     );
   });

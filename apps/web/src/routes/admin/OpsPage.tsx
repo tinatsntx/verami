@@ -5,19 +5,27 @@ import { ConciergeActionEditorCard, type ConciergeActionFormState } from "../../
 import { ConciergeActionTimelineCard } from "../../components/admin/ConciergeActionTimelineCard";
 import { ConciergeAssignmentCard } from "../../components/admin/ConciergeAssignmentCard";
 import { ConciergeDraftCard } from "../../components/admin/ConciergeDraftCard";
+import { IntroPacketEditorCard, type IntroPacketFormState } from "../../components/admin/IntroPacketEditorCard";
+import { IntroPacketPreviewCard } from "../../components/admin/IntroPacketPreviewCard";
+import { NudgeActionCard, type NudgeActionFormState } from "../../components/admin/NudgeActionCard";
 import { ConciergeQueueList } from "../../components/admin/ConciergeQueueList";
 import { MatchDossierCard } from "../../components/admin/MatchDossierCard";
 import { MemberDossierCard } from "../../components/admin/MemberDossierCard";
 import {
+  buildConciergeDraft,
   buildConciergeActionability,
   buildMatchFollowThroughSummary,
   buildMemberReliabilitySummary,
   conciergeActionStatusLabels,
   conciergeActionTypeLabels,
   type AdminConciergeWorkspace,
+  type ConciergeActionRecord,
+  type ConciergePromptFamily,
   type ConciergeActionTargetType,
   type ConciergeActionType,
   type ConciergeQueueBucket,
+  findLatestConciergeActionByType,
+  findLatestTimelineEvent,
 } from "../../lib/conciergeActionability";
 
 type StakeItem = {
@@ -912,6 +920,123 @@ function parseReasonTagsCsv(value: string): string[] {
   ).slice(0, 8);
 }
 
+function parseWarmIntroBullets(value: string): string[] {
+  return value
+    .split(/\r?\n/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function joinWarmIntroBullets(items: string[] | null | undefined): string {
+  return (items ?? []).join("\n");
+}
+
+function buildEmptyIntroPacketForm(): IntroPacketFormState {
+  return {
+    workflowStatus: "draft",
+    audience: "both",
+    summary: "",
+    headline: "",
+    whyThisCouldWorkText: "",
+    conversationStarter: "",
+    goodNextStep: "",
+    safetyNote: "",
+    internalNote: "",
+    assignedTo: "",
+    reasonTagsCsv: "",
+  };
+}
+
+function hydrateIntroPacketForm(
+  action: ConciergeActionRecord | null,
+  fallbackSummary: string | null,
+  assignedTo: string | null,
+): IntroPacketFormState {
+  if (!action?.warmIntro) {
+    return {
+      ...buildEmptyIntroPacketForm(),
+      summary: fallbackSummary ?? "",
+      assignedTo: assignedTo ?? "",
+    };
+  }
+
+  return {
+    workflowStatus: action.warmIntro.status,
+    audience: action.warmIntro.audience,
+    summary: action.summary,
+    headline: action.warmIntro.headline,
+    whyThisCouldWorkText: joinWarmIntroBullets(action.warmIntro.whyThisCouldWork),
+    conversationStarter: action.warmIntro.conversationStarter,
+    goodNextStep: action.warmIntro.goodNextStep,
+    safetyNote: action.warmIntro.safetyNote ?? "",
+    internalNote: action.body ?? "",
+    assignedTo: action.assignedTo ?? assignedTo ?? "",
+    reasonTagsCsv: action.reasonTags.join(", "),
+  };
+}
+
+function buildEmptyNudgeActionForm(promptFamily: ConciergePromptFamily): NudgeActionFormState {
+  return {
+    workflowStatus: "drafted",
+    promptFamily,
+    summary: "",
+    draftText: "",
+    internalNote: "",
+    assignedTo: "",
+    reasonTagsCsv: "",
+  };
+}
+
+function hydrateNudgeActionForm(
+  action: ConciergeActionRecord | null,
+  promptFamily: ConciergePromptFamily,
+  fallbackSummary: string | null,
+  assignedTo: string | null,
+): NudgeActionFormState {
+  if (!action?.guidedNudge) {
+    return {
+      ...buildEmptyNudgeActionForm(promptFamily),
+      summary: fallbackSummary ?? "",
+      assignedTo: assignedTo ?? "",
+    };
+  }
+
+  return {
+    workflowStatus: action.guidedNudge.status,
+    promptFamily,
+    summary: action.summary,
+    draftText: action.guidedNudge.draftText ?? action.draftText ?? "",
+    internalNote: action.body ?? "",
+    assignedTo: action.assignedTo ?? assignedTo ?? "",
+    reasonTagsCsv: action.reasonTags.join(", "),
+  };
+}
+
+function deriveWarmIntroActionStatus(
+  workflowStatus: IntroPacketFormState["workflowStatus"],
+): ConciergeActionFormState["status"] {
+  if (workflowStatus === "ready") {
+    return "waiting_on_member";
+  }
+  if (workflowStatus === "archived" || workflowStatus === "superseded") {
+    return "resolved";
+  }
+  return "needs_action";
+}
+
+function deriveGuidedNudgeActionStatus(
+  workflowStatus: NudgeActionFormState["workflowStatus"],
+): ConciergeActionFormState["status"] {
+  if (workflowStatus === "sent_via_existing_channel") {
+    return "waiting_on_member";
+  }
+  if (workflowStatus === "dismissed") {
+    return "resolved";
+  }
+  return "needs_action";
+}
+
 function defaultManualCheckSelections() {
   return manualCheckKeys.reduce<Record<string, boolean>>((acc, key) => {
     acc[key] = false;
@@ -941,6 +1066,12 @@ export function OpsPage() {
   const [conciergeActionMessage, setConciergeActionMessage] = useState<string | null>(null);
   const [conciergeActionForm, setConciergeActionForm] = useState<ConciergeActionFormState>(
     buildEmptyConciergeActionForm("match"),
+  );
+  const [introPacketForm, setIntroPacketForm] = useState<IntroPacketFormState>(
+    buildEmptyIntroPacketForm(),
+  );
+  const [nudgeActionForm, setNudgeActionForm] = useState<NudgeActionFormState>(
+    buildEmptyNudgeActionForm("warm_intro"),
   );
   const [attestationForm, setAttestationForm] = useState({
     environmentLabel: "staging",
@@ -1422,6 +1553,23 @@ export function OpsPage() {
     conciergeTargetType === "member"
       ? conciergeWorkspace?.actions.member ?? null
       : conciergeWorkspace?.actions.match ?? null;
+  const selectedWarmIntroAction = useMemo(
+    () => findLatestConciergeActionByType(selectedConciergePanel?.history, "warm_intro_packet"),
+    [selectedConciergePanel?.history],
+  );
+  const selectedGuidedNudgeAction = useMemo(
+    () => findLatestConciergeActionByType(selectedConciergePanel?.history, "guided_nudge"),
+    [selectedConciergePanel?.history],
+  );
+  const selectedWarmIntroViewedEvent = useMemo(
+    () =>
+      findLatestTimelineEvent(
+        selectedConciergePanel?.timeline,
+        "concierge_intro.viewed",
+        selectedWarmIntroAction?.id ?? null,
+      ),
+    [selectedConciergePanel?.timeline, selectedWarmIntroAction?.id],
+  );
 
   useEffect(() => {
     if (!conciergeWorkspace) {
@@ -1452,6 +1600,36 @@ export function OpsPage() {
       ),
     );
   }, [conciergeTargetType, conciergeWorkspace, selectedConciergePanel, selectedConciergeQueueState]);
+
+  useEffect(() => {
+    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? "";
+    setIntroPacketForm(
+      hydrateIntroPacketForm(
+        selectedWarmIntroAction,
+        selectedConciergeQueueState?.reasonSummary ?? null,
+        viewerAdminId,
+      ),
+    );
+  }, [conciergeWorkspace?.viewerAdminId, selectedConciergeQueueState?.reasonSummary, selectedWarmIntroAction]);
+
+  useEffect(() => {
+    const suggestedPromptFamily = conciergeActionability?.suggestedPromptFamily ?? "warm_intro";
+    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? "";
+    setNudgeActionForm(
+      hydrateNudgeActionForm(
+        selectedGuidedNudgeAction,
+        suggestedPromptFamily,
+        conciergeActionability?.reasonSummary ?? selectedConciergeQueueState?.reasonSummary ?? null,
+        viewerAdminId,
+      ),
+    );
+  }, [
+    conciergeActionability?.reasonSummary,
+    conciergeActionability?.suggestedPromptFamily,
+    conciergeWorkspace?.viewerAdminId,
+    selectedConciergeQueueState?.reasonSummary,
+    selectedGuidedNudgeAction,
+  ]);
 
   const runAction = async (work: () => Promise<void>, successMessage: string) => {
     setActionState("working");
@@ -1567,6 +1745,147 @@ export function OpsPage() {
 
       await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${currentAction.id}`, payload);
     }, conciergeDraftMode === "new" || !currentAction ? "Concierge action created." : "Concierge action updated.");
+  };
+
+  const resetIntroPacketForm = () => {
+    setIntroPacketForm(
+      hydrateIntroPacketForm(
+        selectedWarmIntroAction,
+        selectedConciergeQueueState?.reasonSummary ?? null,
+        conciergeWorkspace?.viewerAdminId ?? "",
+      ),
+    );
+  };
+
+  const saveIntroPacket = () => {
+    const targetId = conciergeWorkspace?.match?.match.matchId ?? null;
+    if (!targetId) {
+      return;
+    }
+
+    const whyThisCouldWork = parseWarmIntroBullets(introPacketForm.whyThisCouldWorkText);
+    const payload = {
+      actionType: "warm_intro_packet",
+      status: deriveWarmIntroActionStatus(introPacketForm.workflowStatus),
+      workflowStatus: introPacketForm.workflowStatus,
+      audience: introPacketForm.audience,
+      summary: introPacketForm.summary.trim(),
+      body: introPacketForm.internalNote.trim() || null,
+      reasonTags: parseReasonTagsCsv(introPacketForm.reasonTagsCsv),
+      assignedTo: introPacketForm.assignedTo.trim() || null,
+      memberContent: {
+        headline: introPacketForm.headline.trim(),
+        whyThisCouldWork,
+        conversationStarter: introPacketForm.conversationStarter.trim(),
+        goodNextStep: introPacketForm.goodNextStep.trim(),
+        safetyNote: introPacketForm.safetyNote.trim() || null,
+      },
+    };
+
+    if (
+      !payload.summary ||
+      !payload.memberContent.headline ||
+      !payload.memberContent.conversationStarter ||
+      !payload.memberContent.goodNextStep ||
+      !payload.memberContent.whyThisCouldWork.length
+    ) {
+      setConciergeActionState("error");
+      setConciergeActionMessage(
+        "Warm intro packets need a summary, headline, at least one why-this-could-work bullet, a conversation starter, and a next step.",
+      );
+      return;
+    }
+
+    void runConciergeAction(async () => {
+      if (!selectedWarmIntroAction) {
+        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
+          targetType: "match",
+          targetId,
+          ...payload,
+        });
+        return;
+      }
+
+      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${selectedWarmIntroAction.id}`, payload);
+    }, selectedWarmIntroAction ? "Warm intro packet updated." : "Warm intro packet created.");
+  };
+
+  const resetGuidedNudgeForm = () => {
+    setNudgeActionForm(
+      hydrateNudgeActionForm(
+        selectedGuidedNudgeAction,
+        conciergeActionability?.suggestedPromptFamily ?? "warm_intro",
+        conciergeActionability?.reasonSummary ?? selectedConciergeQueueState?.reasonSummary ?? null,
+        conciergeWorkspace?.viewerAdminId ?? "",
+      ),
+    );
+  };
+
+  const generateGuidedNudgeDraft = () => {
+    const draft = buildConciergeDraft(
+      nudgeActionForm.promptFamily,
+      conciergeWorkspace?.match ?? null,
+      conciergeWorkspace?.member ?? null,
+      conciergeActionability,
+    );
+    setNudgeActionForm((current) => ({
+      ...current,
+      summary: current.summary.trim() || draft?.title || conciergeActionability?.recommendedAction || "",
+      draftText: draft?.draft ?? current.draftText,
+      reasonTagsCsv:
+        current.reasonTagsCsv.trim() ||
+        [conciergeActionability?.state ?? null, nudgeActionForm.promptFamily]
+          .filter(Boolean)
+          .join(", "),
+    }));
+  };
+
+  const currentNudgeDraftPreview = useMemo(
+    () =>
+      buildConciergeDraft(
+        nudgeActionForm.promptFamily,
+        conciergeWorkspace?.match ?? null,
+        conciergeWorkspace?.member ?? null,
+        conciergeActionability,
+      ),
+    [conciergeActionability, conciergeWorkspace?.match, conciergeWorkspace?.member, nudgeActionForm.promptFamily],
+  );
+
+  const saveGuidedNudge = () => {
+    const targetId = conciergeWorkspace?.match?.match.matchId ?? null;
+    if (!targetId) {
+      return;
+    }
+
+    const payload = {
+      actionType: "guided_nudge",
+      status: deriveGuidedNudgeActionStatus(nudgeActionForm.workflowStatus),
+      workflowStatus: nudgeActionForm.workflowStatus,
+      summary: nudgeActionForm.summary.trim(),
+      body: nudgeActionForm.internalNote.trim() || null,
+      reasonTags: parseReasonTagsCsv(nudgeActionForm.reasonTagsCsv),
+      draftText: nudgeActionForm.draftText.trim() || null,
+      assignedTo: nudgeActionForm.assignedTo.trim() || null,
+    };
+
+    if (!payload.summary || !payload.draftText) {
+      setConciergeActionState("error");
+      setConciergeActionMessage("Guided nudges need a summary and draft text before they can be logged.");
+      return;
+    }
+
+    void runConciergeAction(async () => {
+      if (!selectedGuidedNudgeAction) {
+        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
+          targetType: "match",
+          targetId,
+          ...payload,
+        });
+        return;
+      }
+
+      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${selectedGuidedNudgeAction.id}`, payload);
+    }, selectedGuidedNudgeAction ? "Guided nudge updated." : "Guided nudge created.");
   };
 
   const saveAttestation = () =>
@@ -1879,6 +2198,47 @@ export function OpsPage() {
                     onSubmit={saveConciergeAction}
                     onReset={resetConciergeActionForm}
                   />
+
+                  {conciergeWorkspace.match ? (
+                    <>
+                      <IntroPacketEditorCard
+                        targetLabel={selectedConciergeTargetLabel}
+                        currentPacket={selectedWarmIntroAction}
+                        busy={conciergeActionState === "working"}
+                        form={introPacketForm}
+                        onChange={(next) =>
+                          setIntroPacketForm((current) => ({
+                            ...current,
+                            ...next,
+                          }))
+                        }
+                        onSubmit={saveIntroPacket}
+                        onReset={resetIntroPacketForm}
+                      />
+
+                      <IntroPacketPreviewCard
+                        packet={selectedWarmIntroAction}
+                        viewedEvent={selectedWarmIntroViewedEvent}
+                      />
+
+                      <NudgeActionCard
+                        currentAction={selectedGuidedNudgeAction}
+                        actionability={conciergeActionability}
+                        busy={conciergeActionState === "working"}
+                        form={nudgeActionForm}
+                        draftPreview={currentNudgeDraftPreview}
+                        onChange={(next) =>
+                          setNudgeActionForm((current) => ({
+                            ...current,
+                            ...next,
+                          }))
+                        }
+                        onGenerateDraft={generateGuidedNudgeDraft}
+                        onSubmit={saveGuidedNudge}
+                        onReset={resetGuidedNudgeForm}
+                      />
+                    </>
+                  ) : null}
 
                   <ConciergeDraftCard
                     match={conciergeWorkspace.match}

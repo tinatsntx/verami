@@ -931,11 +931,15 @@ model ConciergeAction {
   targetId       String                    @db.Uuid @map("target_id")
   actionType     String                    @map("action_type")
   status         ConciergeActionStatus     @default(needs_action)
+  workflowStatus String?                   @map("workflow_status")
+  audience       String?
   summary        String
   body           String?
   reasonTagsJson Json?                     @map("reason_tags_json")
+  memberContentJson Json?                  @map("member_content_json")
   draftText      String?                   @map("draft_text")
   createdBy      String                    @map("created_by")
+  updatedBy      String?                   @map("updated_by")
   assignedTo     String?                   @map("assigned_to")
   createdAt      DateTime                  @default(now()) @map("created_at")
   updatedAt      DateTime                  @updatedAt @map("updated_at")
@@ -944,6 +948,7 @@ model ConciergeAction {
 
   @@index([targetType, targetId, updatedAt(sort: Desc)], map: "concierge_actions_target_updated_idx")
   @@index([status, updatedAt(sort: Desc)], map: "concierge_actions_status_updated_idx")
+  @@index([actionType, targetType, targetId, updatedAt(sort: Desc)], map: "concierge_actions_type_target_updated_idx")
   @@map("concierge_actions")
 }
 

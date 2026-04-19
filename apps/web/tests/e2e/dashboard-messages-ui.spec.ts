@@ -21,9 +21,39 @@ type PlanFixture = {
   } | null;
 } | null;
 
-async function mockDashboardMessagesPage(page: Page, plan: PlanFixture) {
+type WarmIntroFixture = {
+  id: string;
+  status: 'draft' | 'ready' | 'superseded' | 'archived';
+  audience: 'member_a' | 'member_b' | 'both';
+  headline: string;
+  whyThisCouldWork: string[];
+  conversationStarter: string;
+  goodNextStep: string;
+  safetyNote: string | null;
+  updatedAt: string;
+} | null;
+
+async function mockDashboardMessagesPage(
+  page: Page,
+  plan: PlanFixture,
+  warmIntro: WarmIntroFixture = {
+    id: 'warm-intro-1',
+    status: 'ready',
+    audience: 'both',
+    headline: 'Ari is already warm enough for one easy first move.',
+    whyThisCouldWork: [
+      'Both members are already replying in a low-pressure, consistent way.',
+      'Their profile overlap points toward simple in-person plans.',
+    ],
+    conversationStarter: 'Ask what a simple first date looks like for them this week.',
+    goodNextStep: 'Keep it to one easy reply and one public plan idea.',
+    safetyNote: 'Keep the first plan public until details feel settled.',
+    updatedAt: new Date().toISOString(),
+  },
+) {
   const now = new Date().toISOString();
   const context = page.context();
+  let warmIntroViewedCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -162,6 +192,7 @@ async function mockDashboardMessagesPage(page: Page, plan: PlanFixture) {
               createdAt: now,
               unread: false,
               plan,
+              warmIntro,
               lastMessage: { id: 'm1', text: 'Great to meet you!', createdAt: now },
             },
           ],
@@ -259,6 +290,7 @@ async function mockDashboardMessagesPage(page: Page, plan: PlanFixture) {
           photos: [],
           verification: { phoneVerified: true, selfieVerified: true },
           plan,
+          warmIntro,
           snapshotSummary: {
             relationshipIntent: 'long term',
             ageRange: { min: 30, max: 42 },
@@ -273,11 +305,28 @@ async function mockDashboardMessagesPage(page: Page, plan: PlanFixture) {
       }),
     });
   });
+
+  await context.route(apiPath('/v1/me/matches/match-1/warm-intro-viewed(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    warmIntroViewedCount += 1;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        warmIntro,
+      }),
+    });
+  });
+
+  return {
+    getWarmIntroViewedCount: () => warmIntroViewedCount,
+  };
 }
 
 test.describe('dashboard messages UI', () => {
   test('renders constrained outgoing bubbles and visible composer', async ({ page }) => {
-    await mockDashboardMessagesPage(page, null);
+    const dashboardMessages = await mockDashboardMessagesPage(page, null);
 
     await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
@@ -293,6 +342,13 @@ test.describe('dashboard messages UI', () => {
         .locator('a[href="/dashboard/stakes?matchId=match-1"]', { hasText: 'Open Date Stakes' })
         .first(),
     ).toBeVisible();
+    await expect(page.getByText('Curated guidance')).toBeVisible();
+    await expect(page.getByText('A good first topic')).toBeVisible();
+    await expect(page.getByText('What to do next')).toBeVisible();
+    await expect(page.getByText('Safety note')).toBeVisible();
+    await expect
+      .poll(() => dashboardMessages.getWarmIntroViewedCount())
+      .toBe(1);
 
     const outgoing = page.getByTestId('message-bubble-outgoing').first();
     await expect(outgoing).toBeVisible();

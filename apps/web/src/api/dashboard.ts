@@ -145,6 +145,7 @@ export type DashboardSummary = {
       unread: boolean;
       dateStake?: DashboardMatchProfile['dateStake'];
       plan?: DashboardMatchPlan | null;
+      warmIntro?: DashboardWarmIntroPacket | null;
       lastMessage: {
         id: string;
         text: string;
@@ -227,6 +228,18 @@ export type DashboardMatchPlan = {
   currentUserFeedback: DashboardMatchPlanFeedback | null;
 };
 
+export type DashboardWarmIntroPacket = {
+  id: string;
+  status: 'draft' | 'ready' | 'superseded' | 'archived';
+  audience: 'member_a' | 'member_b' | 'both';
+  headline: string;
+  whyThisCouldWork: string[];
+  conversationStarter: string;
+  goodNextStep: string;
+  safetyNote: string | null;
+  updatedAt: string;
+};
+
 export type DashboardMatchProfile = {
   matchId: string;
   partnerId: string;
@@ -255,6 +268,7 @@ export type DashboardMatchProfile = {
     completedAt?: string | null;
   } | null;
   plan?: DashboardMatchPlan | null;
+  warmIntro?: DashboardWarmIntroPacket | null;
   snapshotSummary: DashboardSummary['profile']['snapshotSummary'];
 };
 
@@ -452,6 +466,13 @@ export async function fetchDashboardMatchProfile(matchId: string): Promise<Dashb
     ...payload.profile,
     photos: payload.profile.photos.map(normalizeStoredPhotoPath),
   };
+}
+
+export async function logDashboardWarmIntroViewed(matchId: string): Promise<{
+  ok: true;
+  warmIntro: DashboardWarmIntroPacket | null;
+}> {
+  return postMemberJSON(`/v1/me/matches/${encodeURIComponent(matchId)}/warm-intro-viewed`, {});
 }
 
 export async function patchDashboardProfile(payload: {

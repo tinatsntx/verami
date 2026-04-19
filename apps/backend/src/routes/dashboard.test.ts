@@ -20,6 +20,7 @@ describeDb('dashboard hub routes', () => {
   const token = jwt.sign({ sub: userId }, JWT_SECRET);
   const outsiderToken = jwt.sign({ sub: outsiderUserId }, JWT_SECRET);
   let matchId = '';
+  let warmIntroActionId = '';
 
   beforeAll(async () => {
     await ensureDatabaseReady();
@@ -175,6 +176,21 @@ describeDb('dashboard hub routes', () => {
   });
 
   afterAll(async () => {
+    if (warmIntroActionId) {
+      await prisma.adminAudit.deleteMany({
+        where: { entityType: 'concierge_action', entityId: warmIntroActionId },
+      });
+      await prisma.conciergeAction.deleteMany({
+        where: { id: warmIntroActionId },
+      });
+    }
+    await prisma.adminAudit.deleteMany({
+      where: {
+        entityType: 'match',
+        entityId: matchId,
+        action: 'concierge_intro.viewed',
+      },
+    });
     await prisma.feedback.deleteMany({
       where: {
         OR: [{ fromUser: userId }, { fromUser: otherUserId }],
@@ -248,6 +264,89 @@ describeDb('dashboard hub routes', () => {
     expect(response.body?.profile?.dateStake?.status).toBe('authorized');
     expect(response.body?.profile?.plan).toBeNull();
     expect(response.body?.profile?.snapshotSummary?.relationshipIntent).toBe('long_term');
+  });
+
+  it('returns warm intro guidance and logs member views without duplicating the audit event', async () => {
+    const warmIntroAction = await prisma.conciergeAction.create({
+      data: {
+        targetType: 'match',
+        targetId: matchId,
+        actionType: 'warm_intro_packet',
+        status: 'waiting_on_member',
+        workflowStatus: 'ready',
+        audience: 'both',
+        summary: 'Warm intro ready for the active match.',
+        body: 'Internal note for operators only.',
+        reasonTagsJson: ['intro_ready', 'shared_fit'] as any,
+        memberContentJson: {
+          headline: 'This match already has enough signal to feel easy to start.',
+          whyThisCouldWork: [
+            'Both members want long-term dating and low-pressure first plans.',
+            'Their values overlap on consistency and kindness.',
+          ],
+          conversationStarter: 'Ask what kind of first date feels easy this week.',
+          goodNextStep: 'Keep the first move to one simple question and one public plan idea.',
+          safetyNote: 'Keep any first plan public until details feel clear.',
+        } as any,
+        draftText: null,
+        createdBy: 'ops-admin',
+        updatedBy: 'ops-admin',
+        assignedTo: 'ops-owner-1',
+      },
+    });
+    warmIntroActionId = warmIntroAction.id;
+
+    const summaryResponse = await request(app)
+      .get('/v1/me/dashboard')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(summaryResponse.body?.messages?.matches?.[0]?.warmIntro).toEqual(
+      expect.objectContaining({
+        id: warmIntroActionId,
+        status: 'ready',
+        headline: 'This match already has enough signal to feel easy to start.',
+      }),
+    );
+
+    const profileResponse = await request(app)
+      .get(`/v1/me/matches/${matchId}/profile`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(profileResponse.body?.profile?.warmIntro).toEqual(
+      expect.objectContaining({
+        id: warmIntroActionId,
+        audience: 'both',
+        goodNextStep: 'Keep the first move to one simple question and one public plan idea.',
+      }),
+    );
+
+    const firstViewedResponse = await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-viewed`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(firstViewedResponse.body?.warmIntro).toEqual(
+      expect.objectContaining({
+        id: warmIntroActionId,
+      }),
+    );
+
+    await request(app)
+      .post(`/v1/me/matches/${matchId}/warm-intro-viewed`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    const viewedAuditCount = await prisma.adminAudit.count({
+      where: {
+        entityType: 'match',
+        entityId: matchId,
+        action: 'concierge_intro.viewed',
+        actor: `member:${userId}`,
+      },
+    });
+    expect(viewedAuditCount).toBe(1);
   });
 
   it('creates and returns a confirmed plan for the member match loop', async () => {

@@ -6,6 +6,7 @@ import {
   fetchDashboardSummary,
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
+  logDashboardWarmIntroViewed,
   seedGodModeDemoMatches,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
@@ -23,6 +24,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { ResultsPage } from '../results/ResultsPage';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
@@ -325,6 +327,19 @@ export function DashboardMatchesPage() {
     setSelectedMatchId(filteredThreads[0].matchId);
   }, [filteredThreads, selectedMatchId]);
 
+  useEffect(() => {
+    if (!selectedMatchId) {
+      return;
+    }
+    if (filteredThreads.some((thread) => thread.matchId === selectedMatchId)) {
+      return;
+    }
+    if (!matchedThreads.some((thread) => thread.matchId === selectedMatchId)) {
+      return;
+    }
+    setActiveTab('all');
+  }, [filteredThreads, matchedThreads, selectedMatchId]);
+
   const triageCounts = useMemo(
     () => ({
       new: matchedThreads.filter(
@@ -374,6 +389,7 @@ export function DashboardMatchesPage() {
   );
   const selectedPlan = selectedProfile?.plan ?? selectedThread?.plan ?? null;
   const selectedDateStake = selectedProfile?.dateStake ?? selectedThread?.dateStake ?? null;
+  const selectedWarmIntro = selectedProfile?.warmIntro ?? selectedThread?.warmIntro ?? null;
   const selectedJourneyModel = useMemo(
     () =>
       selectedThread
@@ -516,6 +532,14 @@ export function DashboardMatchesPage() {
       setReportNotice('Could not submit report.');
     } finally {
       setReportBusy(false);
+    }
+  };
+
+  const handleWarmIntroViewed = async (matchId: string) => {
+    try {
+      await logDashboardWarmIntroViewed(matchId);
+    } catch (error) {
+      console.error('dashboard warm intro viewed log failed', error);
     }
   };
 
@@ -796,6 +820,13 @@ export function DashboardMatchesPage() {
                   )}
                   {selectedProfile.bio ? (
                     <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p>
+                  ) : null}
+                  {selectedWarmIntro && selectedThread ? (
+                    <WarmIntroCard
+                      packet={selectedWarmIntro}
+                      className="mt-3"
+                      onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
+                    />
                   ) : null}
                   <WhyThisMatch
                     bullets={whyThisMatchBullets}
