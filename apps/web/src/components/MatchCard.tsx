@@ -12,6 +12,7 @@ import { SafetyToolsCard } from "./SafetyToolsCard";
 import { submitReport } from "../api/reports";
 import { submitSafetySignalFeedback } from "../api/safety";
 import { MatchJourneyCard } from "./member/MatchJourneyCard";
+import { MatchNextStepCard } from "./member/MatchNextStepCard";
 import { buildMatchJourneyModel } from "../lib/matchJourney";
 
 export type MatchCardProps = {
@@ -451,6 +452,7 @@ export function MatchCard({
           unread: false,
           hasMessages: Boolean(messages.length || chat?.lastMessage),
           planningEligible: Boolean(chat?.canChat && chat?.lastMessage && !chat.windowClosed),
+          lastActivityAt: chat?.lastMessage?.createdAt ?? chat?.chatOpenedAt ?? null,
         },
         messages: messagesLoaded ? messages : null,
         paths: {
@@ -506,6 +508,9 @@ export function MatchCard({
       </button>
 
       <MatchJourneyCard model={matchJourney} compact />
+      {matchJourney.planningState !== "new_intro" ? (
+        <MatchNextStepCard model={matchJourney} className="bg-slate-50" showPrimaryAction={false} />
+      ) : null}
 
       {open ? (
         <div id={"match-" + item.id + "-details"} className="space-y-3" aria-live="polite">

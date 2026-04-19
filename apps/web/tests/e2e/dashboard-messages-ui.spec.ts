@@ -198,8 +198,8 @@ test.describe("dashboard messages UI", () => {
     await expect(page.getByTestId("messages-composer")).toBeVisible();
     await expect(page.getByTestId("messages-thread-scroll")).toBeVisible();
     await expect(page.getByRole("heading", { name: "What happens next" })).toBeVisible();
-    await expect(page.getByText("Turn the chat into a concrete next step")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ask concierge for planning help" })).toBeVisible();
+    await expect(page.getByText("This match is ready for a concrete next step")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Move chat into a plan" })).toBeVisible();
     await expect(
       page.locator('a[href="/dashboard/stakes?matchId=match-1"]', { hasText: "Open Date Stakes" }).first(),
     ).toBeVisible();

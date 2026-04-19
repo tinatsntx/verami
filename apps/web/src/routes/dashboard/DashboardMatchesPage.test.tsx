@@ -192,6 +192,10 @@ describe("DashboardMatchesPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Planning \(1\)/ }));
     await waitFor(() => {
       expect(screen.getAllByText("Date Stakes available").length).toBeGreaterThan(0);
+      expect(screen.getByRole("link", { name: "Plan with concierge" })).toHaveAttribute(
+        "href",
+        "/dashboard/messages?tab=matches&matchId=match-1",
+      );
       const stakeLinks = screen.getAllByRole("link", { name: "Open Date Stakes" });
       expect(stakeLinks.some((link) => link.getAttribute("href") === "/dashboard/stakes?matchId=match-1")).toBe(
         true,

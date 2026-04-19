@@ -32,6 +32,18 @@ function relationshipBandLabel(band: DashboardSummary["relationshipProfile"]["ba
   return "Foundation";
 }
 
+function threadFeelsWarm(thread: DashboardSummary["messages"]["matches"][number]): boolean {
+  if (!thread.lastMessage || thread.status !== "chat_open" || thread.introWindowClosed) {
+    return false;
+  }
+  const lastMessageAt = new Date(thread.lastMessage.createdAt);
+  if (Number.isNaN(lastMessageAt.getTime())) {
+    return false;
+  }
+  const diffDays = (Date.now() - lastMessageAt.getTime()) / (1000 * 60 * 60 * 24);
+  return diffDays < 4;
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -88,6 +100,10 @@ export function DashboardOverviewPage() {
   const snapshot = summary.profile.snapshotSummary;
   const conciergePreview = summary.messages.concierge?.lastMessage?.text ?? "No concierge messages yet.";
   const firstMatchPreview = summary.messages.matches[0];
+  const featuredAction = focusItems[0] ?? null;
+  const warmMatch = summary.messages.matches.find((thread) => threadFeelsWarm(thread)) ?? null;
+  const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
+  const hasStakeStatus = summary.dateStakes.activeCount > 0 || summary.dateStakes.pendingCount > 0;
 
   return (
     <section className="space-y-4">
@@ -100,6 +116,79 @@ export function DashboardOverviewPage() {
       </header>
 
       {journey ? <MemberJourneyCard model={journey} /> : null}
+
+      <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">My next step</h2>
+            <p className="text-sm text-slate-600">See what is live now and what moves you closest to a real date.</p>
+          </div>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)]">
+          <article className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 via-white to-rose-50 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Priority now</p>
+            {featuredAction ? (
+              <>
+                <p className="mt-2 text-lg font-semibold text-slate-900">{featuredAction.title}</p>
+                <p className="mt-1 text-sm text-slate-600">{featuredAction.detail}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    to={featuredAction.ctaPath}
+                    className="inline-flex rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
+                  >
+                    {featuredAction.ctaLabel}
+                  </Link>
+                  {featuredAction.conciergePrompt ? (
+                    <Link
+                      to={`/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(featuredAction.conciergeMode)}&conciergePrefill=${encodeURIComponent(featuredAction.conciergePrompt)}`}
+                      className="inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                    >
+                      Draft with concierge
+                    </Link>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-lg font-semibold text-slate-900">You’re caught up on the basics</p>
+                <p className="mt-1 text-sm text-slate-600">
+                  Use Concierge or review your live matches if you want help moving a conversation toward something real.
+                </p>
+              </>
+            )}
+          </article>
+
+          <div className="space-y-3">
+            {warmMatch ? (
+              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Warm match</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{warmMatch.partnerName} is ready for a next step</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  The chat is already live, so the best move is a reply or a simple public plan while it still feels easy.
+                </p>
+              </article>
+            ) : null}
+            {replyMatch ? (
+              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Needs momentum</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{replyMatch.partnerName} is waiting on you</p>
+                <p className="mt-1 text-xs text-slate-600">A timely reply matters more than a perfect one when the conversation is already moving.</p>
+              </article>
+            ) : null}
+            {hasStakeStatus ? (
+              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Date Stakes status</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {summary.dateStakes.activeCount} active · {summary.dateStakes.pendingCount} pending
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Holds should read like plan follow-through, not just payments, so check them before the details drift.
+                </p>
+              </article>
+            ) : null}
+          </div>
+        </div>
+      </section>
 
       <section className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         <div className="mb-3 flex items-center justify-between gap-2">

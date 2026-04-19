@@ -249,14 +249,15 @@ describe("DashboardMessagesPage", () => {
 
     expect(await screen.findByText("What happens next")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText("Turn the chat into a concrete next step")).toBeInTheDocument();
+      expect(screen.getByText("This match is ready for a concrete next step")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Move chat into a plan" })).toBeInTheDocument();
       const stakeLinks = screen.getAllByRole("link", { name: "Open Date Stakes" });
       expect(stakeLinks.some((link) => link.getAttribute("href") === "/dashboard/stakes?matchId=match-1")).toBe(
         true,
       );
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Ask concierge for planning help" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move chat into a plan" }));
 
     await waitFor(() => {
       expect(sendConciergeMessageMock).toHaveBeenCalledWith(

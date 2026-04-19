@@ -23,12 +23,13 @@ import { ConvoStarters } from "../../components/ConvoStarters";
 import { DraftWithVerami } from "../../components/DraftWithVerami";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { MatchJourneyCard } from "../../components/member/MatchJourneyCard";
+import { MatchNextStepCard } from "../../components/member/MatchNextStepCard";
 import { Composer } from "../../components/messages/Composer";
 import { ConversationLayout } from "../../components/messages/ConversationLayout";
 import { MessageList, type ConversationMessage } from "../../components/messages/MessageList";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
 import { buildDashboardMemberJourney } from "../../lib/memberJourney";
-import { buildMatchJourneyModel } from "../../lib/matchJourney";
+import { buildMatchJourneyModel, type MatchJourneyQuickStart } from "../../lib/matchJourney";
 import {
   buildConvoStarters,
   buildWhyThisMatchBullets,
@@ -85,6 +86,18 @@ async function resolveConciergeErrorMessage(error: unknown): Promise<string> {
     return envelope.message.trim();
   }
   return "We couldn’t send your message.";
+}
+
+function threadCanMoveToPlanning(thread: DashboardSummary["messages"]["matches"][number] | null): boolean {
+  if (!thread?.lastMessage) {
+    return false;
+  }
+  const lastMessageAt = new Date(thread.lastMessage.createdAt);
+  if (Number.isNaN(lastMessageAt.getTime())) {
+    return false;
+  }
+  const diffDays = (Date.now() - lastMessageAt.getTime()) / (1000 * 60 * 60 * 24);
+  return thread.status === "chat_open" && !thread.introWindowClosed && diffDays < 4;
 }
 
 export function DashboardMessagesPage() {
@@ -208,6 +221,29 @@ export function DashboardMessagesPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  useEffect(() => {
+    const conciergePrefill = searchParams.get("conciergePrefill");
+    if (!conciergePrefill) {
+      return;
+    }
+    const requestedMode = searchParams.get("conciergeMode");
+    if (
+      requestedMode === "coach" ||
+      requestedMode === "comms" ||
+      requestedMode === "planner" ||
+      requestedMode === "profile"
+    ) {
+      setConciergeMode(requestedMode);
+    }
+    setSelectedConversation("concierge");
+    setConciergeInput(conciergePrefill);
+    const next = new URLSearchParams(searchParams);
+    next.delete("conciergePrefill");
+    next.delete("conciergeMode");
+    next.set("tab", "concierge");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   const selectedMatchId = selectedConversation === "concierge" ? null : selectedConversation;
 
   const selectedMatchThread = useMemo(() => {
@@ -223,12 +259,7 @@ export function DashboardMessagesPage() {
     }
     return matchProfileCache[selectedMatchId] ?? null;
   }, [matchProfileCache, selectedMatchId]);
-  const selectedMatchPlanningEligible = Boolean(
-    selectedMatchThread &&
-      selectedMatchThread.status === "chat_open" &&
-      !selectedMatchThread.introWindowClosed &&
-      selectedMatchThread.lastMessage,
-  );
+  const selectedMatchPlanningEligible = Boolean(selectedMatchThread && threadCanMoveToPlanning(selectedMatchThread));
 
   useEffect(() => {
     const viewerEmail = summary?.user.email?.trim() ?? "";
@@ -541,6 +572,7 @@ export function DashboardMessagesPage() {
               unread: selectedMatchThread.unread,
               hasMessages: Boolean(selectedMatchThread.lastMessage),
               planningEligible: selectedMatchPlanningEligible,
+              lastActivityAt: selectedMatchThread.lastMessage?.createdAt ?? selectedMatchThread.createdAt,
             },
             chat: selectedMatchChatState
               ? {
@@ -656,6 +688,7 @@ export function DashboardMessagesPage() {
       </button>
 
       {sortedMatchThreads.map((thread) => {
+        const threadProfile = matchProfileCache[thread.matchId];
         const threadJourney = buildMatchJourneyModel({
           partnerName: thread.partnerName,
           matchId: thread.matchId,
@@ -666,8 +699,10 @@ export function DashboardMessagesPage() {
             introWindowClosed: thread.introWindowClosed,
             unread: thread.unread,
             hasMessages: Boolean(thread.lastMessage),
-            planningEligible: thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
+            planningEligible: threadCanMoveToPlanning(thread),
+            lastActivityAt: thread.lastMessage?.createdAt ?? thread.createdAt,
           },
+          dateStake: threadProfile?.dateStake ?? null,
         });
         return (
           <button
@@ -804,6 +839,28 @@ export function DashboardMessagesPage() {
     </div>
   ) : null;
 
+  const runSelectedMatchQuickStart = async (quickStart: MatchJourneyQuickStart) => {
+    if (!selectedMatchThread) {
+      return;
+    }
+    await sendConcierge(quickStart.prompt, quickStart.mode, {
+      context: {
+        source: "dashboard_messages_next_step",
+        quickStartKey: quickStart.key,
+        planningState: selectedMatchJourney?.planningState ?? null,
+        match: {
+          id: selectedMatchThread.matchId,
+          name: selectedMatchThread.partnerName,
+          lastMessage:
+            selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
+            selectedMatchThread.lastMessage?.text ??
+            null,
+        },
+        stakeStatus: selectedMatchProfile?.dateStake?.status ?? null,
+      },
+    });
+  };
+
   const utilities = selectedConversation === "concierge" ? (
     <section className="space-y-3">
       <article className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -874,49 +931,15 @@ export function DashboardMessagesPage() {
         />
       ) : null}
       {selectedMatchThread ? (
-        <article className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="text-sm font-semibold text-slate-900">What happens next</h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Use concierge when you want help turning this chat into a better reply, a concrete plan, or a clearer blocker read.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                void sendConcierge(
-                  `Help me move the conversation with ${selectedMatchThread.partnerName} toward a simple first-date plan and a message I can send.`,
-                  "planner",
-                  {
-                    context: {
-                      source: "dashboard_messages_next_step",
-                      match: {
-                        id: selectedMatchThread.matchId,
-                        name: selectedMatchThread.partnerName,
-                        lastMessage:
-                          selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
-                          selectedMatchThread.lastMessage?.text ??
-                          null,
-                      },
-                      stakeStatus: selectedMatchProfile?.dateStake?.status ?? null,
-                    },
-                  },
-                )
-              }
-              disabled={sending || conciergeLocked}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Ask concierge for planning help
-            </button>
-            {selectedMatchJourney?.nextAction?.href ? (
-              <Link
-                to={selectedMatchJourney.nextAction.href}
-                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
-              >
-                {selectedMatchJourney.nextAction.label}
-              </Link>
-            ) : null}
-          </div>
-        </article>
+        selectedMatchJourney ? (
+          <MatchNextStepCard
+            model={selectedMatchJourney}
+            title="What happens next"
+            onQuickStart={(quickStart) => void runSelectedMatchQuickStart(quickStart)}
+            quickStartDisabled={sending || conciergeLocked}
+            showPrimaryAction={false}
+          />
+        ) : null
       ) : null}
       <ConvoStarters starters={convoStarters} onSelect={(value) => setSelectedMatchInput(value)} disabled={!selectedMatchCanChat} />
       {selectedMatchThread ? (

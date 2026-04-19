@@ -2,6 +2,11 @@
 
 ## 2026-04-18
 
+- Phase 3B extended the shared match journey model beyond simple chat-open state into a truthful conversation-to-plan layer: warm conversations now distinguish between “chat just opened,” “waiting for a more meaningful exchange,” “ready for next-step planning,” “reply needed,” and “momentum cooling,” while still reusing only shipped match, message, verification, membership, and Date Stakes data.
+- Match detail and live-message surfaces now share a reusable next-step planning card so members can see whether the correct move is keep talking, unblock verification or membership, open Date Stakes, or ask Concierge for planning help without dead-end copy or fake scheduling state.
+- Dashboard overview now surfaces a premium “My next step” module that highlights the highest-priority action, one warm match, one reply-needing momentum, and active/pending Date Stakes status so opening `/dashboard` reads like a guided path toward a real date instead of a pile of unrelated widgets.
+- Concierge now previews the later planning-assist use cases it supports in live match flows, including first-date ideas, timing prompts, momentum recovery, and moving a warm chat into a real plan, all framed as drafts and guidance rather than hidden automation.
+
 - Phase 3A started the match-to-date actionability slice by adding a shared match journey model that turns existing match, message, verification, membership, and Date Stakes state into human-readable states such as `new_match`, `conversation_ready`, `planning_next_step`, `follow_up_needed`, and `stake_confirmed`.
 - Match and dashboard surfaces now use that shared state so members can see why a match exists, what state it is in, whether Date Stakes are relevant yet, and what the best next move is without falling back to numeric compatibility framing or dead-end “planning” placeholders.
 - Messages now includes an explicit “What happens next” module and a concierge planning handoff, while the browser coverage now checks that a warm match surfaces planning guidance and a match-scoped Date Stakes CTA in the live messages flow.

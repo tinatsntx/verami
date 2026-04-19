@@ -17,6 +17,7 @@ import { submitReport } from "../../api/reports";
 import { SafetyToolsCard } from "../../components/SafetyToolsCard";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { MatchJourneyCard } from "../../components/member/MatchJourneyCard";
+import { MatchNextStepCard } from "../../components/member/MatchNextStepCard";
 import { ResultsPage } from "../results/ResultsPage";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
 import { buildDashboardMemberJourney } from "../../lib/memberJourney";
@@ -74,6 +75,15 @@ function matchIsStale(value: string | null | undefined): boolean {
   }
   const diffDays = (Date.now() - parsed.getTime()) / (1000 * 60 * 60 * 24);
   return diffDays >= STALE_DAYS_THRESHOLD;
+}
+
+function threadCanMoveToPlanning(thread: DashboardSummary["messages"]["matches"][number]): boolean {
+  return (
+    thread.status === "chat_open" &&
+    Boolean(thread.lastMessage) &&
+    !thread.introWindowClosed &&
+    !matchIsStale(thread.lastMessage?.createdAt)
+  );
 }
 
 export function DashboardMatchesPage() {
@@ -253,9 +263,7 @@ export function DashboardMatchesPage() {
       return matchedThreads;
     }
     if (activeTab === "planning") {
-      return matchedThreads.filter(
-        (thread) => thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
-      );
+      return matchedThreads.filter((thread) => threadCanMoveToPlanning(thread));
     }
     if (activeTab === "reply_needed") {
       return matchedThreads.filter((thread) => thread.unread);
@@ -277,9 +285,7 @@ export function DashboardMatchesPage() {
     () => ({
       new: matchedThreads.filter((thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt)).length,
       reply_needed: matchedThreads.filter((thread) => thread.unread).length,
-      planning: matchedThreads.filter(
-        (thread) => thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
-      ).length,
+      planning: matchedThreads.filter((thread) => threadCanMoveToPlanning(thread)).length,
       all: matchedThreads.length,
     }),
     [matchedThreads],
@@ -318,9 +324,7 @@ export function DashboardMatchesPage() {
 
   const selectedThreadEligibleForStake = Boolean(
     selectedThread &&
-      selectedThread.status === "chat_open" &&
-      !selectedThread.introWindowClosed &&
-      selectedThread.lastMessage,
+      threadCanMoveToPlanning(selectedThread),
   );
   const selectedJourneyModel = useMemo(
     () =>
@@ -336,6 +340,7 @@ export function DashboardMatchesPage() {
               unread: selectedThread.unread,
               hasMessages: Boolean(selectedThread.lastMessage),
               planningEligible: selectedThreadEligibleForStake,
+              lastActivityAt: selectedThread.lastMessage?.createdAt ?? selectedThread.createdAt,
             },
             dateStake: selectedProfile?.dateStake ?? null,
           })
@@ -464,7 +469,8 @@ export function DashboardMatchesPage() {
                     introWindowClosed: thread.introWindowClosed,
                     unread: thread.unread,
                     hasMessages: Boolean(thread.lastMessage),
-                    planningEligible: thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
+                    planningEligible: threadCanMoveToPlanning(thread),
+                    lastActivityAt: thread.lastMessage?.createdAt ?? thread.createdAt,
                   },
                   dateStake: profile?.dateStake ?? null,
                 });
@@ -515,7 +521,7 @@ export function DashboardMatchesPage() {
                       ) : null}
                     </div>
                     <p className="mt-2 text-xs text-slate-600">
-                      {threadJourney.nextAction?.detail ?? threadJourney.summary}
+                      {threadJourney.planningSummary}
                     </p>
                     <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Suggested next message
@@ -566,6 +572,9 @@ export function DashboardMatchesPage() {
                     Treat this as a conversation starter, not a deterministic score.
                   </p>
                   {selectedJourneyModel ? <MatchJourneyCard model={selectedJourneyModel} className="mt-3" /> : null}
+                  {selectedJourneyModel ? (
+                    <MatchNextStepCard model={selectedJourneyModel} className="mt-3" showPrimaryAction={false} />
+                  ) : null}
                   <SafetyToolsCard
                     className="mt-3"
                     description="Report this profile before chat opens, or ask support for a manual block if you need distance from this person."
@@ -590,6 +599,12 @@ export function DashboardMatchesPage() {
                     >
                       Get an opener
                     </button>
+                    <Link
+                      to={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(selectedThread.matchId)}`}
+                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                    >
+                      Plan with concierge
+                    </Link>
                   </div>
                 </>
               ) : null}

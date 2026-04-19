@@ -22,6 +22,7 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("conversation_ready");
+    expect(model.planningState).toBe("conversation_just_opened");
     expect(model.nextAction?.label).toBe("Send first message");
   });
 
@@ -53,6 +54,8 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("planning_next_step");
+    expect(model.planningState).toBe("ready_for_next_step_planning");
+    expect(model.planningAssistRecommended).toBe(true);
     expect(model.flags).toContain("membership_required");
     expect(model.nextAction?.href).toBe("/dashboard/payments");
   });
@@ -79,6 +82,7 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("planning_next_step");
+    expect(model.planningState).toBe("ready_for_next_step_planning");
     expect(model.nextAction?.label).toBe("Open Date Stakes");
   });
 
@@ -131,6 +135,7 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("follow_up_needed");
+    expect(model.planningState).toBe("follow_up_needed");
     expect(model.nextAction?.label).toBe("Reply now");
   });
 
@@ -167,6 +172,7 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("stake_confirmed");
+    expect(model.planningState).toBe("stake_confirmed");
     expect(model.nextAction?.label).toBe("Review Date Stakes");
   });
 
@@ -183,6 +189,58 @@ describe("buildMatchJourneyModel", () => {
     });
 
     expect(model.primaryState).toBe("conversation_closed");
+    expect(model.planningState).toBe("conversation_closed");
     expect(model.nextAction?.href).toBe("/dashboard/matches");
+  });
+
+  it("keeps early one-sided chats in a warm-up state before pushing planning", () => {
+    const model = buildMatchJourneyModel({
+      partnerName: "Ari",
+      matchId: "match-1",
+      chat: {
+        youConfirmed: true,
+        themConfirmed: true,
+        canChat: true,
+        windowClosed: false,
+      },
+      thread: {
+        status: "chat_open",
+        introWindowClosed: false,
+        unread: false,
+        hasMessages: true,
+      },
+      messages: [{ isYou: true }],
+    });
+
+    expect(model.primaryState).toBe("waiting_for_meaningful_exchange");
+    expect(model.planningState).toBe("waiting_for_first_meaningful_exchange");
+    expect(model.nextAction?.label).toBe("Continue conversation");
+  });
+
+  it("marks stale conversations as cooled instead of still planning-ready", () => {
+    const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchJourneyModel({
+      partnerName: "Ari",
+      matchId: "match-1",
+      chat: {
+        youConfirmed: true,
+        themConfirmed: true,
+        canChat: true,
+        windowClosed: false,
+      },
+      thread: {
+        status: "chat_open",
+        introWindowClosed: false,
+        unread: false,
+        hasMessages: true,
+        planningEligible: true,
+        lastActivityAt: fiveDaysAgo,
+      },
+      messages: [{ isYou: false }, { isYou: true }],
+    });
+
+    expect(model.primaryState).toBe("conversation_cooled");
+    expect(model.planningState).toBe("conversation_cooled");
+    expect(model.nextAction?.label).toBe("Reopen the thread");
   });
 });

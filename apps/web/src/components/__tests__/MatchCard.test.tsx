@@ -106,7 +106,9 @@ describe("MatchCard trust ladder", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Ready to chat")).toBeInTheDocument();
+    expect(screen.getByText("Chat just opened")).toBeInTheDocument();
+    expect(screen.getByText("Conversation just opened")).toBeInTheDocument();
+    expect(screen.getByText("Start with one easy exchange first")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Send first message" })).toHaveAttribute(
       "href",
       "/dashboard/messages?tab=matches&matchId=chat-1",

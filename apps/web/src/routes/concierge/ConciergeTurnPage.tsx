@@ -356,14 +356,14 @@ export function ConciergeTurnPage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Why the follow-up matters</p>
                 <p className="mt-2">
                   Concierge asks follow-ups to fill the specific gaps that still affect curation, not to interrogate you
-                  or promise perfect outcomes.
+                  or promise perfect outcomes. Later, the same logic helps you decide whether a live match needs a better reply, more warmth, or a simple plan.
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">What happens next</p>
                 <p className="mt-2">
-                  Answers update your snapshot, improve curated match selection, and surface conversation starters you
-                  can actually use later in matches and chat.
+                  Answers update your snapshot, improve curated match selection, and later surface planning-assist prompts you
+                  can actually use in matches and chat.
                 </p>
               </div>
             </div>
@@ -396,8 +396,68 @@ export function ConciergeTurnPage() {
           ) : null}
         </section>
 
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-col gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Planning assist later in messages</p>
+              <h2 className="text-lg font-semibold text-slate-900">Concierge helps move warm chats toward a real next step</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                This is assistive planning, not hidden scheduling. When a match is live, Concierge can help with ideas, timing prompts, recovery nudges, and cleaner next-step messages.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  key: "first_date_idea",
+                  title: "Help me pick a first-date idea",
+                  summary: "Best once the chat feels warm and you want two or three public, low-pressure options.",
+                  mode: "planner",
+                  prompt: "Help me pick a first-date idea for a warm match and give me a message I can send.",
+                },
+                {
+                  key: "suggest_timing",
+                  title: "Help me suggest timing",
+                  summary: "Use this when the vibe is good but you need a simple way to ask about time without overcomplicating it.",
+                  mode: "planner",
+                  prompt: "Help me suggest timing for a first date in a way that feels easy to answer.",
+                },
+                {
+                  key: "revive_momentum",
+                  title: "Help me revive momentum",
+                  summary: "Best when a conversation cooled off and you need a deliberate nudge or a decision to leave it alone.",
+                  mode: "coach",
+                  prompt: "Help me decide whether to revive a cooled conversation and draft a low-pressure nudge if it still makes sense.",
+                },
+                {
+                  key: "move_chat_to_plan",
+                  title: "Help me move from chat to a real plan",
+                  summary: "Use this once a back-and-forth exists and you want a cleaner bridge from messages into a real-world next step.",
+                  mode: "planner",
+                  prompt: "Help me move a warm conversation toward a real plan and a message I can actually send.",
+                },
+              ].map((item) => (
+                <article key={item.key} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                  <p className="mt-1 text-sm text-slate-600">{item.summary}</p>
+                  <button
+                    type="button"
+                    className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                    onClick={() =>
+                      navigate(
+                        `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(item.mode)}&conciergePrefill=${encodeURIComponent(item.prompt)}`,
+                      )
+                    }
+                  >
+                    Open as a draft
+                  </button>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <SafetyToolsCard
-          description="Concierge helps with curation and conversation starters. Reporting, manual block help, and other safety tools stay visible later in matches and messaging."
+          description="Concierge helps with curation, conversation starters, and later planning prompts. Reporting, manual block help, and other safety tools stay visible later in matches and messaging."
           className="bg-white"
         />
 

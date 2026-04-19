@@ -164,8 +164,13 @@ describe("DashboardOverviewPage", () => {
 
     expect(await screen.findByText("Your Verami Hub")).toBeInTheDocument();
     expect(screen.getByText("Member journey")).toBeInTheDocument();
+    expect(screen.getByText("My next step")).toBeInTheDocument();
     expect(screen.getByText("Today's Focus")).toBeInTheDocument();
-    expect(screen.getByText("Reply to Alex")).toBeInTheDocument();
+    expect(screen.getAllByText("Reply to Alex").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Draft with concierge" })).toHaveAttribute(
+      "href",
+      "/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=Help%20me%20reply%20to%20Alex.",
+    );
     expect(screen.getByText("Profile readiness")).toBeInTheDocument();
     expect(screen.getByText("Relationship profile")).toBeInTheDocument();
     expect(screen.getByText("Membership & Date Stakes")).toBeInTheDocument();
