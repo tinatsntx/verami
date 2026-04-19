@@ -2,6 +2,11 @@
 
 ## 2026-04-19
 
+- Phase 3J added a shared intro-resolution and opening-move layer on top of the existing warm-intro workflow instead of inventing another match state machine: member-safe dashboard payloads now carry a real `resolution` object for `intro_pending_response`, `intro_waiting_on_other_member`, `intro_help_requested`, `opener_ready`, `opener_sent_or_chat_started`, `intro_passed`, and `intro_closed`, derived from stored warm-intro responses plus real thread/chat activity.
+- Overview, matches, and messages now surface one truthful “Introduction status” card that separates opener readiness from a live chat handoff, routes members into existing messages or concierge draft help, and keeps the older warm-intro response controls as private guidance rather than pretending the intro itself sent a message.
+- Concierge operator tooling now uses the same resolution vocabulary for queue triage, draft-family recommendations, and audit history, including specific intro events for help requested, mutual interest, opener ready, and chat started after intro instead of a single generic response bucket.
+- Intentionally left out of scope for Phase 3J: autonomous messaging, fake read/delivery guarantees, scheduling or booking behavior, launch-governance work, and any deterministic compatibility score.
+
 - Phase 3I closed the warm-intro loop by capturing member-side intro responses as durable internal state rather than guessing from message activity: dashboard warm intro packets now carry viewer-safe lifecycle state, private response intent, and timestamps for viewed/responded without exposing any scoring keys or hidden traits.
 - Members can now react to a live warm intro directly from overview, matches, and messages with four truthful private outcomes: interested, help me open, not now, or pass. Those responses update the existing warm intro state, can route into real chat or concierge drafting, and explicitly do not auto-message the other person.
 - Admin concierge workspace now shows the same conversion truth in one place: queue rows, member dossier, match dossier, and the action timeline can all reflect whether a member still needs to respond, asked concierge for help, or otherwise closed the intro, with immutable `concierge_intro.viewed` and `concierge_intro.responded` audit events.

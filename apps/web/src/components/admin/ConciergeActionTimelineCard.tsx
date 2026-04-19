@@ -25,6 +25,18 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "concierge_intro.responded") {
     return "Warm intro response captured";
   }
+  if (event.eventType === "concierge_intro.help_requested") {
+    return "Warm intro help requested";
+  }
+  if (event.eventType === "concierge_intro.mutual_interest") {
+    return "Mutual interest recorded";
+  }
+  if (event.eventType === "concierge_intro.opener_ready") {
+    return "Opening move ready";
+  }
+  if (event.eventType === "concierge_intro.chat_started") {
+    return "Chat started after intro";
+  }
   if (event.eventType === "concierge_intro.superseded") {
     return "Warm intro superseded";
   }

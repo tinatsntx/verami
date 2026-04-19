@@ -27,6 +27,7 @@ import {
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
 import { ConvoStarters } from '../../components/ConvoStarters';
 import { DraftWithVerami } from '../../components/DraftWithVerami';
+import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
@@ -37,6 +38,7 @@ import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
 import { MessageList, type ConversationMessage } from '../../components/messages/MessageList';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
+import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
@@ -313,6 +315,12 @@ export function DashboardMessagesPage() {
     selectedMatchProfile?.dateStake ?? selectedMatchThread?.dateStake ?? null;
   const selectedMatchWarmIntro =
     selectedMatchProfile?.warmIntro ?? selectedMatchThread?.warmIntro ?? null;
+  const selectedMatchWarmIntroConciergePrompt =
+    selectedMatchWarmIntro && selectedMatchThread
+      ? buildIntroResolutionConciergePrompt(selectedMatchWarmIntro, {
+          partnerName: selectedMatchThread.partnerName,
+        })
+      : null;
 
   useEffect(() => {
     const viewerEmail = summary?.user.email?.trim() ?? '';
@@ -1212,22 +1220,52 @@ export function DashboardMessagesPage() {
           </article>
         ) : null}
         {selectedMatchWarmIntro ? (
-          <WarmIntroCard
-            packet={selectedMatchWarmIntro}
-            partnerName={selectedMatchThread?.partnerName ?? null}
-            onViewed={() => handleWarmIntroViewed(selectedMatchThread.matchId)}
-            onRespond={(intent) =>
-              handleWarmIntroResponse(
+          <>
+            <IntroResolutionCard
+              packet={selectedMatchWarmIntro}
+              partnerName={selectedMatchThread?.partnerName ?? null}
+              className="mt-3"
+              messagesHref={
+                selectedMatchThread
+                  ? `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                      selectedMatchThread.matchId,
+                    )}`
+                  : null
+              }
+              conciergeHref={
+                selectedMatchWarmIntroConciergePrompt
+                  ? `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(
+                      selectedMatchWarmIntroConciergePrompt.mode,
+                    )}&conciergePrefill=${encodeURIComponent(
+                      selectedMatchWarmIntroConciergePrompt.prompt,
+                    )}`
+                  : null
+              }
+              reportBlockHref={
+                selectedMatchThread
+                  ? `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                      selectedMatchThread.matchId,
+                    )}`
+                  : null
+              }
+            />
+            <WarmIntroCard
+              packet={selectedMatchWarmIntro}
+              partnerName={selectedMatchThread?.partnerName ?? null}
+              onViewed={() => handleWarmIntroViewed(selectedMatchThread.matchId)}
+              onRespond={(intent) =>
+                handleWarmIntroResponse(
+                  selectedMatchThread.matchId,
+                  selectedMatchThread.partnerName,
+                  intent,
+                )
+              }
+              respondingIntent={respondingIntent}
+              reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
                 selectedMatchThread.matchId,
-                selectedMatchThread.partnerName,
-                intent,
-              )
-            }
-            respondingIntent={respondingIntent}
-            reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
-              selectedMatchThread.matchId,
-            )}`}
-          />
+              )}`}
+            />
+          </>
         ) : null}
         <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" />
         <p className="text-xs text-slate-500">

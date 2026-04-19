@@ -31,6 +31,8 @@ type NudgeActionCardProps = {
 
 const promptFamilies: ConciergePromptFamily[] = [
   'warm_intro',
+  'opening_move_assist',
+  'warm_handoff_follow_up',
   'first_message_nudge',
   'plan_confirmation_nudge',
   'reflection_follow_up',

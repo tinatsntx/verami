@@ -28,11 +28,14 @@ import { getFaceCheckState } from '../services/faceCheck';
 import { buildMatchOperatingMetricsForUser } from '../services/matchOperatingMetrics';
 import { buildMemberActionPlan } from '../services/memberActionPlan';
 import {
+  deriveWarmIntroResolutionSnapshot,
+  deriveWarmIntroViewerResolution,
   getWarmIntroMemberState,
   serializeWarmIntroPacket,
   upsertWarmIntroMemberState,
   warmIntroMatchesAudience,
   WARM_INTRO_ACTION_TYPE,
+  type WarmIntroConversationSignals,
   type WarmIntroMemberSide,
   type WarmIntroPacketRecord,
   type WarmIntroResponseIntent,
@@ -1129,13 +1132,125 @@ function resolveMatchMemberSide(
   return null;
 }
 
+type DashboardWarmIntroMatchContext = {
+  id: string;
+  a: string | null;
+  b: string | null;
+  status?: string | null;
+  chatOpenedAt?: Date | null;
+  messages?: Array<{
+    createdAt: Date;
+  }>;
+};
+
+function buildWarmIntroConversationSignals(
+  match: DashboardWarmIntroMatchContext,
+): WarmIntroConversationSignals {
+  return {
+    matchStatus: match.status ?? null,
+    chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
+    lastMessageAt: match.messages?.[0]?.createdAt.toISOString() ?? null,
+    messageCount: match.messages?.length ?? 0,
+  };
+}
+
+function buildWarmIntroAudienceMembers(match: {
+  a: string | null;
+  b: string | null;
+}): Array<{
+  memberId: string;
+  memberSide: WarmIntroMemberSide;
+}> {
+  return [
+    match.a
+      ? {
+          memberId: match.a,
+          memberSide: 'member_a' as const,
+        }
+      : null,
+    match.b
+      ? {
+          memberId: match.b,
+          memberSide: 'member_b' as const,
+        }
+      : null,
+  ].filter(
+    (
+      member,
+    ): member is {
+      memberId: string;
+      memberSide: WarmIntroMemberSide;
+    } => Boolean(member),
+  );
+}
+
+function buildWarmIntroAuditPayload(action: {
+  targetType: string;
+  targetId: string;
+  actionType: string;
+  status: string;
+  workflowStatus: string | null;
+  summary: string;
+}) {
+  return {
+    targetType: action.targetType,
+    targetId: action.targetId,
+    actionType: action.actionType,
+    status: action.status,
+    workflowStatus: action.workflowStatus,
+    summary: action.summary,
+  };
+}
+
+async function ensureConciergeIntroAuditEvent(params: {
+  actor: string;
+  actionId: string;
+  eventType: string;
+  after: Prisma.InputJsonValue;
+  notes: string;
+}) {
+  const existingAudit = await prisma.adminAudit.findFirst({
+    where: {
+      action: params.eventType,
+      entityType: 'concierge_action',
+      entityId: params.actionId,
+    },
+    select: { id: true },
+  });
+  if (existingAudit) {
+    return;
+  }
+  await prisma.adminAudit.create({
+    data: {
+      actor: params.actor,
+      action: params.eventType,
+      entityType: 'concierge_action',
+      entityId: params.actionId,
+      after: params.after,
+      notes: params.notes,
+    },
+  });
+}
+
 function serializeDashboardWarmIntroPacket(
   packet: WarmIntroPacketRecord,
   params: {
     memberId: string;
     memberSide: WarmIntroMemberSide;
+    audienceMembers: Array<{
+      memberId: string;
+      memberSide: WarmIntroMemberSide;
+    }>;
+    conversation?: WarmIntroConversationSignals | null;
   },
 ) {
+  const viewerResolution = deriveWarmIntroViewerResolution({
+    packet,
+    audienceMembers: params.audienceMembers,
+    viewerMemberId: params.memberId,
+    viewerMemberSide: params.memberSide,
+    conversation: params.conversation,
+  });
   return {
     id: packet.id,
     status: packet.status,
@@ -1147,11 +1262,12 @@ function serializeDashboardWarmIntroPacket(
     safetyNote: packet.safetyNote,
     updatedAt: packet.updatedAt,
     viewerState: serializeDashboardWarmIntroViewerState(packet, params),
+    resolution: viewerResolution,
   };
 }
 
 async function loadLatestDashboardWarmIntroPackets(
-  matches: Array<{ id: string; a: string | null; b: string | null }>,
+  matches: DashboardWarmIntroMatchContext[],
   userId: string,
 ) {
   const latestByMatch = new Map<string, ReturnType<typeof serializeDashboardWarmIntroPacket>>();
@@ -1183,11 +1299,16 @@ async function loadLatestDashboardWarmIntroPackets(
     if (!memberSide || !warmIntroMatchesAudience(packet.audience, memberSide)) {
       continue;
     }
+    const audienceMembers = buildWarmIntroAudienceMembers(match).filter((member) =>
+      warmIntroMatchesAudience(packet.audience, member.memberSide),
+    );
     latestByMatch.set(
       action.targetId,
       serializeDashboardWarmIntroPacket(packet, {
         memberId: userId,
         memberSide,
+        audienceMembers,
+        conversation: buildWarmIntroConversationSignals(match),
       }),
     );
   }
@@ -1339,6 +1460,7 @@ dashboardRouter.get(
         a: true,
         b: true,
         createdAt: true,
+        chatOpenedAt: true,
         closesAt: true,
         userA: {
           select: {
@@ -1385,7 +1507,14 @@ dashboardRouter.get(
     }
 
     const latestWarmIntroByMatch = await loadLatestDashboardWarmIntroPackets(
-      matchRows.map((match) => ({ id: match.id, a: match.a, b: match.b })),
+      matchRows.map((match) => ({
+        id: match.id,
+        a: match.a,
+        b: match.b,
+        status: match.status,
+        chatOpenedAt: match.chatOpenedAt,
+        messages: match.messages,
+      })),
       userId,
     );
 
@@ -1656,6 +1785,7 @@ dashboardRouter.get(
         status: true,
         a: true,
         b: true,
+        chatOpenedAt: true,
         userA: {
           select: {
             id: true,
@@ -1684,6 +1814,13 @@ dashboardRouter.get(
               },
             },
             valuesMap: { select: { map: true } },
+          },
+        },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            createdAt: true,
           },
         },
       },
@@ -1728,7 +1865,16 @@ dashboardRouter.get(
     }
 
     const latestWarmIntroByMatch = await loadLatestDashboardWarmIntroPackets(
-      [{ id: match.id, a: match.a, b: match.b }],
+      [
+        {
+          id: match.id,
+          a: match.a,
+          b: match.b,
+          status: match.status,
+          chatOpenedAt: match.chatOpenedAt,
+          messages: match.messages,
+        },
+      ],
       userId,
     );
 
@@ -1766,8 +1912,17 @@ dashboardRouter.post(
       where: { id: params.matchId },
       select: {
         id: true,
+        status: true,
         a: true,
         b: true,
+        chatOpenedAt: true,
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            createdAt: true,
+          },
+        },
       },
     });
     if (!match) {
@@ -1861,6 +2016,9 @@ dashboardRouter.post(
     }
 
     const nextPacket = serializeWarmIntroPacket(nextPacketAction);
+    const audienceMembers = buildWarmIntroAudienceMembers(match).filter((member) =>
+      nextPacket ? warmIntroMatchesAudience(nextPacket.audience, member.memberSide) : true,
+    );
     res.json({
       ok: true,
       warmIntro:
@@ -1868,6 +2026,8 @@ dashboardRouter.post(
           ? serializeDashboardWarmIntroPacket(nextPacket, {
               memberId: userId,
               memberSide,
+              audienceMembers,
+              conversation: buildWarmIntroConversationSignals(match),
             })
           : null,
     });
@@ -1888,8 +2048,17 @@ dashboardRouter.post(
       where: { id: params.matchId },
       select: {
         id: true,
+        status: true,
         a: true,
         b: true,
+        chatOpenedAt: true,
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            createdAt: true,
+          },
+        },
       },
     });
     if (!match) {
@@ -1938,11 +2107,16 @@ dashboardRouter.post(
       existingState.respondedAt &&
       existingState.viewedAt
     ) {
+      const audienceMembers = buildWarmIntroAudienceMembers(match).filter((member) =>
+        warmIntroMatchesAudience(packet.audience, member.memberSide),
+      );
       res.json({
         ok: true,
         warmIntro: serializeDashboardWarmIntroPacket(packet, {
           memberId: userId,
           memberSide,
+          audienceMembers,
+          conversation: buildWarmIntroConversationSignals(match),
         }),
       });
       return;
@@ -1999,6 +2173,84 @@ dashboardRouter.post(
     });
 
     const nextPacket = serializeWarmIntroPacket(updatedAction);
+    const audienceMembers = buildWarmIntroAudienceMembers(match).filter((member) =>
+      nextPacket ? warmIntroMatchesAudience(nextPacket.audience, member.memberSide) : true,
+    );
+    const resolutionSnapshot =
+      nextPacket
+        ? deriveWarmIntroResolutionSnapshot({
+            packet: nextPacket,
+            audienceMembers,
+            conversation: buildWarmIntroConversationSignals(match),
+          })
+        : null;
+
+    if (nextPacket && resolutionSnapshot?.status === 'intro_help_requested') {
+      await ensureConciergeIntroAuditEvent({
+        actor,
+        actionId: packetAction.id,
+        eventType: 'concierge_intro.help_requested',
+        after: {
+          ...buildWarmIntroAuditPayload({
+            targetType: packetAction.targetType,
+            targetId: packetAction.targetId,
+            actionType: packetAction.actionType,
+            status: nextStatus,
+            workflowStatus: packetAction.workflowStatus,
+            summary: packetAction.summary,
+          }),
+          memberId: userId,
+          memberSide,
+          responseIntent: payload.intent,
+        } as Prisma.InputJsonValue,
+        notes: `concierge opener help requested | matchId=${match.id}`,
+      });
+    }
+
+    if (nextPacket && resolutionSnapshot?.mutualInterest) {
+      await ensureConciergeIntroAuditEvent({
+        actor,
+        actionId: packetAction.id,
+        eventType: 'concierge_intro.mutual_interest',
+        after: {
+          ...buildWarmIntroAuditPayload({
+            targetType: packetAction.targetType,
+            targetId: packetAction.targetId,
+            actionType: packetAction.actionType,
+            status: nextStatus,
+            workflowStatus: packetAction.workflowStatus,
+            summary: packetAction.summary,
+          }),
+          memberId: userId,
+          memberSide,
+          mutualInterest: true,
+        } as Prisma.InputJsonValue,
+        notes: `mutual intro interest is now on file | matchId=${match.id}`,
+      });
+    }
+
+    if (nextPacket && resolutionSnapshot?.openerReady) {
+      await ensureConciergeIntroAuditEvent({
+        actor,
+        actionId: packetAction.id,
+        eventType: 'concierge_intro.opener_ready',
+        after: {
+          ...buildWarmIntroAuditPayload({
+            targetType: packetAction.targetType,
+            targetId: packetAction.targetId,
+            actionType: packetAction.actionType,
+            status: nextStatus,
+            workflowStatus: packetAction.workflowStatus,
+            summary: packetAction.summary,
+          }),
+          memberId: userId,
+          memberSide,
+          openerReady: true,
+        } as Prisma.InputJsonValue,
+        notes: `both members are warm and an opener is the next step | matchId=${match.id}`,
+      });
+    }
+
     res.json({
       ok: true,
       warmIntro:
@@ -2006,6 +2258,8 @@ dashboardRouter.post(
           ? serializeDashboardWarmIntroPacket(nextPacket, {
               memberId: userId,
               memberSide,
+              audienceMembers,
+              conversation: buildWarmIntroConversationSignals(match),
             })
           : null,
     });

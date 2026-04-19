@@ -303,6 +303,11 @@ describeDb('dashboard hub routes', () => {
           lifecycleStatus: 'intro_pending_view',
           responseIntent: null,
         }),
+        resolution: expect.objectContaining({
+          status: 'opener_sent_or_chat_started',
+          openerSentOrChatStarted: true,
+          mutualInterest: false,
+        }),
       }),
     );
 
@@ -319,6 +324,10 @@ describeDb('dashboard hub routes', () => {
         viewerState: expect.objectContaining({
           lifecycleStatus: 'intro_pending_view',
         }),
+        resolution: expect.objectContaining({
+          status: 'opener_sent_or_chat_started',
+          openerSentOrChatStarted: true,
+        }),
       }),
     );
 
@@ -333,6 +342,10 @@ describeDb('dashboard hub routes', () => {
         viewerState: expect.objectContaining({
           lifecycleStatus: 'intro_response_needed',
           responseIntent: null,
+        }),
+        resolution: expect.objectContaining({
+          status: 'opener_sent_or_chat_started',
+          openerSentOrChatStarted: true,
         }),
       }),
     );
@@ -364,6 +377,11 @@ describeDb('dashboard hub routes', () => {
         viewerState: expect.objectContaining({
           lifecycleStatus: 'intro_need_help',
           responseIntent: 'need_help',
+        }),
+        resolution: expect.objectContaining({
+          status: 'opener_sent_or_chat_started',
+          openerSentOrChatStarted: true,
+          viewerAskedForHelp: true,
         }),
       }),
     );

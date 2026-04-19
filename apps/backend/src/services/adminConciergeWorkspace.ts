@@ -7,6 +7,7 @@ import {
   type ConciergeSnapshotSummary,
 } from "./conciergeOperatorContext";
 import {
+  deriveWarmIntroResolutionSnapshot,
   getWarmIntroMemberState,
   pickActiveConciergeAction,
   pickCurrentGuidedNudgeAction,
@@ -20,6 +21,7 @@ import {
   type ConciergeActionTimelineEvent,
   type GuidedNudgeRecord,
   type WarmIntroMemberLifecycleStatus,
+  type WarmIntroResolutionStatus,
   type WarmIntroMemberSide,
   type WarmIntroPacketRecord,
   WARM_INTRO_ACTION_TYPE,
@@ -47,13 +49,7 @@ type ConciergeQueueState = {
 
 type ConciergeBucketCounts = Record<ConciergeQueueBucket, number>;
 
-type WarmIntroLoopStatus =
-  | "awaiting_member_response"
-  | "member_interested"
-  | "concierge_help_requested"
-  | "not_now_revisit_later"
-  | "passed_archive"
-  | "archived";
+type WarmIntroLoopStatus = WarmIntroResolutionStatus;
 
 type WarmIntroLoopMemberState = {
   memberId: string;
@@ -75,6 +71,11 @@ type WarmIntroLoopSummary = {
   latestResponseAt: string | null;
   memberStates: WarmIntroLoopMemberState[];
   conversionSignals: string[];
+  waitingOnMemberIds: string[];
+  mutualInterest: boolean;
+  openerReady: boolean;
+  openerSentOrChatStarted: boolean;
+  conversationStartedAt: string | null;
 };
 
 type ConciergeTargetActionPanel = {
@@ -447,22 +448,28 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
 }>;
 
 function warmIntroLoopLabel(status: WarmIntroLoopStatus): string {
-  if (status === "member_interested") {
-    return "Member interested";
-  }
-  if (status === "concierge_help_requested") {
+  if (status === "intro_help_requested") {
     return "Concierge help requested";
   }
-  if (status === "not_now_revisit_later") {
-    return "Not now / revisit later";
+  if (status === "intro_mutual_interest") {
+    return "Mutual interest";
   }
-  if (status === "passed_archive") {
-    return "Passed / archive";
+  if (status === "opener_ready") {
+    return "Opener ready";
   }
-  if (status === "archived") {
-    return "Archived";
+  if (status === "opener_sent_or_chat_started") {
+    return "Chat started after intro";
   }
-  return "Awaiting member response";
+  if (status === "intro_waiting_on_other_member") {
+    return "Waiting on other member";
+  }
+  if (status === "intro_passed") {
+    return "Passed";
+  }
+  if (status === "intro_closed") {
+    return "Closed";
+  }
+  return "Pending response";
 }
 
 function warmIntroQueueOverride(loop: WarmIntroLoopSummary | null): {
@@ -474,21 +481,24 @@ function warmIntroQueueOverride(loop: WarmIntroLoopSummary | null): {
     return null;
   }
 
-  if (loop.status === "concierge_help_requested") {
+  if (loop.status === "intro_help_requested") {
     return {
       bucket: "needs_action",
       priority: "high",
       reasonSummary: loop.summary,
     };
   }
-  if (loop.status === "member_interested") {
+  if (loop.status === "intro_mutual_interest" || loop.status === "opener_ready") {
     return {
       bucket: "needs_action",
       priority: "normal",
       reasonSummary: loop.summary,
     };
   }
-  if (loop.status === "not_now_revisit_later" || loop.status === "awaiting_member_response") {
+  if (
+    loop.status === "intro_pending_response" ||
+    loop.status === "intro_waiting_on_other_member"
+  ) {
     return {
       bucket: "waiting_on_member",
       priority: "normal",
@@ -556,84 +566,101 @@ function buildWarmIntroLoopSummary(params: {
 
   const lastMessageAt = match.messages[0]?.createdAt ?? null;
   const cooled = isCooled(lastMessageAt ?? match.chatOpenedAt ?? match.createdAt);
-  const status: WarmIntroLoopStatus =
-    warmIntro.status === "superseded" || warmIntro.status === "archived"
-      ? "archived"
-      : members.some((member) => member.lifecycleStatus === "intro_need_help")
-        ? "concierge_help_requested"
-        : members.some((member) => member.lifecycleStatus === "intro_interested")
-          ? "member_interested"
-          : members.some((member) => member.lifecycleStatus === "intro_not_now")
-            ? "not_now_revisit_later"
-            : members.some((member) => member.lifecycleStatus === "intro_pass")
-              ? "passed_archive"
-              : "awaiting_member_response";
-
-  const latestResponseAt =
-    members
-      .map((member) => member.respondedAt)
-      .filter((value): value is string => Boolean(value))
-      .sort((left, right) => new Date(right).getTime() - new Date(left).getTime())[0] ?? null;
-
-  const conversionSignals = members.flatMap((member) => {
-    if (member.lifecycleStatus === "intro_response_needed") {
-      return [
-        `${member.memberName} viewed the intro${member.viewedAt ? ` on ${new Date(member.viewedAt).toLocaleString()}` : ""} but has not sent a next-step signal yet.`,
-      ];
-    }
-    if (member.lifecycleStatus === "intro_interested") {
-      if (match.messages.length > 0 && lastMessageAt && member.respondedAt && lastMessageAt > new Date(member.respondedAt)) {
-        return [`${member.memberName} marked interested and chat activity continued afterward.`];
-      }
-      if (cooled) {
-        return [`${member.memberName} marked interested, but the conversation later cooled.`];
-      }
-      return [`${member.memberName} marked interested and the next step is to move the thread forward.`];
-    }
-    if (member.lifecycleStatus === "intro_need_help") {
-      return [
-        guidedNudge
-          ? `${member.memberName} asked for help opening, and a guided nudge draft is already on file.`
-          : `${member.memberName} asked for help opening, and concierge still owes a follow-up draft.`,
-      ];
-    }
-    if (member.lifecycleStatus === "intro_not_now") {
-      return [`${member.memberName} said not now, so this should be revisited later instead of pushed.`];
-    }
-    if (member.lifecycleStatus === "intro_pass") {
-      return [`${member.memberName} passed on this intro, so it should be archived rather than nudged.`];
-    }
-    if (member.lifecycleStatus === "intro_archived") {
-      return [`${member.memberName}'s intro packet is archived and no longer live for follow-up.`];
-    }
-    return [`${member.memberName} has not viewed the current intro yet.`];
+  const resolution = deriveWarmIntroResolutionSnapshot({
+    packet: warmIntro,
+    audienceMembers: members.map((member) => ({
+      memberId: member.memberId,
+      memberSide: member.memberSide,
+    })),
+    conversation: {
+      matchStatus: match.status,
+      chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
+      lastMessageAt: lastMessageAt?.toISOString() ?? null,
+      messageCount: match.messages.length,
+    },
   });
 
+  const waitingOnNames = members
+    .filter((member) => resolution.waitingOnMemberIds.includes(member.memberId))
+    .map((member) => member.memberName);
+  const helpRequestedNames = members
+    .filter((member) => member.responseIntent === "need_help")
+    .map((member) => member.memberName);
+  const passedNames = members
+    .filter((member) => member.responseIntent === "pass")
+    .map((member) => member.memberName);
+  const deferredNames = members
+    .filter((member) => member.responseIntent === "not_now")
+    .map((member) => member.memberName);
+
+  const conversionSignals =
+    resolution.status === "opener_sent_or_chat_started"
+      ? [
+          resolution.conversationStartedAt
+            ? `A real opener or chat activity is on file since ${new Date(resolution.conversationStartedAt).toLocaleString()}.`
+            : "A real opener or chat activity is already on file after the warm intro.",
+          ...(cooled ? ["The conversation later cooled, so any follow-up should be deliberate rather than assumed."] : []),
+        ]
+      : resolution.status === "intro_help_requested"
+        ? helpRequestedNames.map((name) =>
+            guidedNudge
+              ? `${name} asked for opener help, and a guided draft is already on file.`
+              : `${name} asked for opener help, and concierge still owes an assistive draft.`,
+          )
+        : resolution.status === "intro_mutual_interest" || resolution.status === "opener_ready"
+          ? [
+              "Both members have positive intro responses on file, but the opener has not started yet.",
+              guidedNudge
+                ? "A guided opening-move draft already exists for the next assistive step."
+                : "The next useful operator action is an opening-move assist or low-pressure handoff draft.",
+            ]
+          : resolution.status === "intro_passed"
+            ? passedNames.map((name) => `${name} passed on this intro, so the correct next step is closure, not nudging.`)
+            : resolution.status === "intro_closed"
+              ? deferredNames.length
+                ? deferredNames.map((name) => `${name} said not now, so this intro should stay paused instead of being pushed.`)
+                : ["This intro is archived or superseded and no longer represents a live member-facing path."]
+              : members.map((member) => {
+                  if (resolution.waitingOnMemberIds.includes(member.memberId)) {
+                    return member.lifecycleStatus === "intro_response_needed"
+                      ? `${member.memberName} viewed the intro${member.viewedAt ? ` on ${new Date(member.viewedAt).toLocaleString()}` : ""} but has not replied yet.`
+                      : `${member.memberName} still has not responded to the live intro.`;
+                  }
+                  return `${member.memberName} already gave a live intro response, so the remaining blocker sits with the other member.`;
+                });
+
   const summary =
-    status === "concierge_help_requested"
-      ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
-      : status === "member_interested"
-        ? "A member explicitly marked this intro as interesting, so the next step is to convert that intent into real conversation momentum."
-        : status === "not_now_revisit_later"
-          ? "The latest intro response is not now, so this should pause without forcing a momentum nudge."
-          : status === "passed_archive"
-            ? "A member passed on this intro, so the correct operator action is to archive rather than continue nudging."
-            : status === "archived"
-              ? "This intro packet is archived or superseded, so it no longer represents live member-facing momentum."
-              : members.some((member) => member.lifecycleStatus === "intro_response_needed")
-                ? "The intro was viewed, but no explicit next-step response is on file yet."
-                : "The intro is ready for members, but no view has been recorded yet.";
+    resolution.status === "intro_help_requested"
+      ? "A member explicitly asked concierge for opening-move help, so the next real action is an assistive draft or operator handoff."
+      : resolution.status === "intro_mutual_interest" || resolution.status === "opener_ready"
+        ? "Both members are warm on record, but the first real opener has not started yet."
+        : resolution.status === "opener_sent_or_chat_started"
+          ? "A real opener or chat has already started after the intro, so the operator view should shift from intro resolution to message momentum."
+          : resolution.status === "intro_passed"
+            ? "A member passed on this intro, so the correct operator action is closure instead of more nudging."
+            : resolution.status === "intro_closed"
+              ? deferredNames.length
+                ? "The latest intro state is effectively closed for now, so concierge should not force momentum."
+                : "This intro packet is archived or superseded, so it no longer represents live member-facing momentum."
+              : waitingOnNames.length > 0
+                ? `The live blocker is still waiting on ${waitingOnNames.join(" and ")} to respond.`
+                : "The intro is live, but member response is still incomplete.";
 
   return {
     packetId: warmIntro.id,
-    status,
-    label: warmIntroLoopLabel(status),
+    status: resolution.status,
+    label: warmIntroLoopLabel(resolution.status),
     summary,
     createdAt: warmIntro.createdAt,
     surfacedAt: warmIntro.updatedAt,
-    latestResponseAt,
+    latestResponseAt: resolution.latestResponseAt,
     memberStates: members,
     conversionSignals,
+    waitingOnMemberIds: resolution.waitingOnMemberIds,
+    mutualInterest: resolution.mutualInterest,
+    openerReady: resolution.openerReady,
+    openerSentOrChatStarted: resolution.openerSentOrChatStarted,
+    conversationStartedAt: resolution.conversationStartedAt,
   };
 }
 

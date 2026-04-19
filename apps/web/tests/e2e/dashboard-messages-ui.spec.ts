@@ -44,6 +44,28 @@ type WarmIntroFixture = {
     responseIntent: 'interested' | 'need_help' | 'not_now' | 'pass' | null;
     respondedAt: string | null;
   };
+  resolution: {
+    status:
+      | 'intro_pending_response'
+      | 'intro_waiting_on_other_member'
+      | 'intro_mutual_interest'
+      | 'intro_help_requested'
+      | 'opener_ready'
+      | 'opener_sent_or_chat_started'
+      | 'intro_passed'
+      | 'intro_closed';
+    waitingOn: 'viewer' | 'other_member' | 'none';
+    otherMemberResponded: boolean;
+    otherMemberViewedAt: string | null;
+    otherMemberRespondedAt: string | null;
+    mutualInterest: boolean;
+    openerReady: boolean;
+    openerSentOrChatStarted: boolean;
+    viewerAskedForHelp: boolean;
+    closedReason: 'archived' | 'not_now' | 'pass' | null;
+    conversationStartedAt: string | null;
+    lastMessageAt: string | null;
+  };
 } | null;
 
 async function mockDashboardMessagesPage(
@@ -67,6 +89,20 @@ async function mockDashboardMessagesPage(
       viewedAt: new Date().toISOString(),
       responseIntent: null,
       respondedAt: null,
+    },
+    resolution: {
+      status: 'intro_pending_response',
+      waitingOn: 'viewer',
+      otherMemberResponded: false,
+      otherMemberViewedAt: null,
+      otherMemberRespondedAt: null,
+      mutualInterest: false,
+      openerReady: false,
+      openerSentOrChatStarted: false,
+      viewerAskedForHelp: false,
+      closedReason: null,
+      conversationStartedAt: null,
+      lastMessageAt: null,
     },
   },
 ) {
@@ -365,6 +401,12 @@ async function mockDashboardMessagesPage(
                 responseIntent: intent,
                 respondedAt: now,
               },
+              resolution: {
+                ...warmIntro.resolution,
+                status: intent === 'need_help' ? 'intro_help_requested' : warmIntro.resolution.status,
+                waitingOn: intent === 'need_help' ? 'none' : warmIntro.resolution.waitingOn,
+                viewerAskedForHelp: intent === 'need_help',
+              },
             }
           : null,
       }),
@@ -388,6 +430,9 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByRole('heading', { name: 'What happens next' })).toBeVisible();
     await expect(page.getByText('This match is ready for a concrete next step')).toBeVisible();
     await expect(page.getByText('Plan loop')).toBeVisible();
+    await expect(page.getByText('Introduction status')).toBeVisible();
+    await expect(page.getByText('Decide what you want with Ari')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Review intro' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open form' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Move chat into a plan' })).toBeVisible();
     await expect(

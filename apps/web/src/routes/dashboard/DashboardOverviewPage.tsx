@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import {
   fetchDashboardSummary,
-  logDashboardWarmIntroViewed,
-  respondToDashboardWarmIntro,
-  type DashboardWarmIntroPacket,
   type DashboardSummary,
 } from '../../api/dashboard';
+import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
-import { WarmIntroCard } from '../../components/member/WarmIntroCard';
+import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 
@@ -87,40 +85,11 @@ function findPlanLoopMatch(summary: DashboardSummary) {
   return null;
 }
 
-async function handleWarmIntroViewed(matchId: string) {
-  try {
-    return await logDashboardWarmIntroViewed(matchId);
-  } catch (error) {
-    console.error('dashboard overview warm intro viewed log failed', error);
-    return null;
-  }
-}
-
-function replaceMatchWarmIntro(
-  summary: DashboardSummary,
-  matchId: string,
-  warmIntro: DashboardWarmIntroPacket | null,
-): DashboardSummary {
-  return {
-    ...summary,
-    messages: {
-      ...summary.messages,
-      matches: summary.messages.matches.map((thread) =>
-        thread.matchId === matchId ? { ...thread, warmIntro } : thread,
-      ),
-    },
-  };
-}
-
 export function DashboardOverviewPage() {
-  const navigate = useNavigate();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeMessageTab, setActiveMessageTab] = useState<'concierge' | 'matches'>('concierge');
-  const [respondingIntent, setRespondingIntent] = useState<
-    'interested' | 'need_help' | 'not_now' | 'pass' | null
-  >(null);
 
   useEffect(() => {
     let active = true;
@@ -179,6 +148,12 @@ export function DashboardOverviewPage() {
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
     summary.messages.matches.find((thread) => thread.warmIntro) ?? null;
+  const featuredWarmIntroConciergePrompt =
+    featuredWarmIntro && featuredWarmIntroMatch
+      ? buildIntroResolutionConciergePrompt(featuredWarmIntro, {
+          partnerName: featuredWarmIntroMatch.partnerName,
+        })
+      : null;
   const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
   const planLoopMatch = findPlanLoopMatch(summary);
   const planLoopOutcome = planLoopMatch
@@ -197,36 +172,6 @@ export function DashboardOverviewPage() {
       })
     : null;
   const hasStakeStatus = summary.dateStakes.activeCount > 0 || summary.dateStakes.pendingCount > 0;
-
-  const handleWarmIntroResponse = async (
-    matchId: string,
-    partnerName: string,
-    intent: 'interested' | 'need_help' | 'not_now' | 'pass',
-  ) => {
-    setRespondingIntent(intent);
-    try {
-      const response = await respondToDashboardWarmIntro(matchId, intent);
-      setSummary((current) =>
-        current ? replaceMatchWarmIntro(current, matchId, response.warmIntro ?? null) : current,
-      );
-
-      if (intent === 'interested') {
-        navigate(`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}`);
-        return;
-      }
-      if (intent === 'need_help') {
-        navigate(
-          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
-            `Help me open with ${partnerName}. Keep it low-pressure, honest, and grounded in the warm intro guidance.`,
-          )}`,
-        );
-      }
-    } catch (responseError) {
-      console.error('dashboard overview warm intro response failed', responseError);
-    } finally {
-      setRespondingIntent(null);
-    }
-  };
 
   return (
     <section className="space-y-4">
@@ -330,32 +275,22 @@ export function DashboardOverviewPage() {
               )
             ) : null}
             {featuredWarmIntro && featuredWarmIntroMatch ? (
-              <WarmIntroCard
+              <IntroResolutionCard
                 packet={featuredWarmIntro}
                 partnerName={featuredWarmIntroMatch.partnerName}
-                title="Warm intro"
-                onViewed={async () => {
-                  const response = await handleWarmIntroViewed(featuredWarmIntroMatch.matchId);
-                  if (response?.warmIntro) {
-                    setSummary((current) =>
-                      current
-                        ? replaceMatchWarmIntro(
-                            current,
-                            featuredWarmIntroMatch.matchId,
-                            response.warmIntro,
-                          )
-                        : current,
-                    );
-                  }
-                }}
-                onRespond={(intent) =>
-                  handleWarmIntroResponse(
-                    featuredWarmIntroMatch.matchId,
-                    featuredWarmIntroMatch.partnerName,
-                    intent,
-                  )
+                title="Introduction status"
+                messagesHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                  featuredWarmIntroMatch.matchId,
+                )}`}
+                conciergeHref={
+                  featuredWarmIntroConciergePrompt
+                    ? `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(
+                        featuredWarmIntroConciergePrompt.mode,
+                      )}&conciergePrefill=${encodeURIComponent(
+                        featuredWarmIntroConciergePrompt.prompt,
+                      )}`
+                    : null
                 }
-                respondingIntent={respondingIntent}
                 reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
                   featuredWarmIntroMatch.matchId,
                 )}`}

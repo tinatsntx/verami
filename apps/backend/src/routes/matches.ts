@@ -51,6 +51,7 @@ import {
   extractRcfaHighlights,
   type SnapshotSummaryLike,
 } from "../services/relationshipProfile";
+import { WARM_INTRO_ACTION_TYPE } from "../services/conciergeActionLog";
 
 export const router = Router();
 
@@ -1655,6 +1656,61 @@ router.post(
         senderId: viewer.id,
         createdAt: now.toISOString(),
       });
+
+      if (priorCount === 0) {
+        const warmIntroAction = await tx.conciergeAction.findFirst({
+          where: {
+            targetType: "match",
+            targetId: match.id,
+            actionType: WARM_INTRO_ACTION_TYPE,
+            workflowStatus: "ready",
+          },
+          orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+          select: {
+            id: true,
+            targetType: true,
+            targetId: true,
+            actionType: true,
+            status: true,
+            workflowStatus: true,
+            summary: true,
+          },
+        });
+
+        if (warmIntroAction) {
+          const existingChatStartedAudit = await tx.adminAudit.findFirst({
+            where: {
+              action: "concierge_intro.chat_started",
+              entityType: "concierge_action",
+              entityId: warmIntroAction.id,
+            },
+            select: { id: true },
+          });
+
+          if (!existingChatStartedAudit) {
+            await tx.adminAudit.create({
+              data: {
+                actor: `member:${viewer.id}`,
+                action: "concierge_intro.chat_started",
+                entityType: "concierge_action",
+                entityId: warmIntroAction.id,
+                after: {
+                  targetType: warmIntroAction.targetType,
+                  targetId: warmIntroAction.targetId,
+                  actionType: warmIntroAction.actionType,
+                  status: warmIntroAction.status,
+                  workflowStatus: warmIntroAction.workflowStatus,
+                  summary: warmIntroAction.summary,
+                  messageId: created.id,
+                  senderId: viewer.id,
+                  startedAt: now.toISOString(),
+                } as any,
+                notes: `first message sent after warm intro | matchId=${match.id}`,
+              },
+            });
+          }
+        }
+      }
 
       return created;
     });

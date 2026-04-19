@@ -214,6 +214,109 @@ describe("conciergeActionability", () => {
     expect(actionability?.suggestedPromptFamily).toBe("plan_confirmation_nudge");
   });
 
+  it("prioritizes opening-move assist when mutual interest or concierge help is already on file", () => {
+    const helpRequested = buildConciergeActionability(
+      createMatchDossier({
+        conversation: {
+          messageCount: 0,
+          reciprocalExchange: false,
+          lastMessage: null,
+        },
+        warmIntroLoop: {
+          packetId: "warm-intro-1",
+          status: "intro_help_requested",
+          label: "Concierge help requested",
+          summary: "Jordan asked concierge for help opening this match.",
+          createdAt: new Date().toISOString(),
+          surfacedAt: new Date().toISOString(),
+          latestResponseAt: new Date().toISOString(),
+          memberStates: [],
+          conversionSignals: ["Jordan asked concierge for help opening this match."],
+          waitingOnMemberIds: [],
+          mutualInterest: false,
+          openerReady: false,
+          openerSentOrChatStarted: false,
+          conversationStartedAt: null,
+        },
+      }),
+      createMemberDossier(),
+    );
+    const openerReady = buildConciergeActionability(
+      createMatchDossier({
+        conversation: {
+          messageCount: 0,
+          reciprocalExchange: false,
+          lastMessage: null,
+        },
+        warmIntroLoop: {
+          packetId: "warm-intro-2",
+          status: "intro_mutual_interest",
+          label: "Mutual interest",
+          summary: "Both members are warm enough to move forward.",
+          createdAt: new Date().toISOString(),
+          surfacedAt: new Date().toISOString(),
+          latestResponseAt: new Date().toISOString(),
+          memberStates: [],
+          conversionSignals: ["Both members responded positively."],
+          waitingOnMemberIds: [],
+          mutualInterest: true,
+          openerReady: true,
+          openerSentOrChatStarted: false,
+          conversationStartedAt: null,
+        },
+      }),
+      createMemberDossier(),
+    );
+
+    expect(helpRequested?.state).toBe("opening_move_assist");
+    expect(helpRequested?.suggestedPromptFamily).toBe("opening_move_assist");
+    expect(openerReady?.state).toBe("opening_move_assist");
+    expect(openerReady?.suggestedPromptFamily).toBe("opening_move_assist");
+  });
+
+  it("uses a warm handoff follow-up once chat starts after the intro but the thread is still early", () => {
+    const match = createMatchDossier({
+      conversation: {
+        messageCount: 1,
+        reciprocalExchange: false,
+        lastMessage: {
+          senderId: "member-a",
+          senderName: "Avery",
+          text: "Hey, would a simple coffee sometime this week feel easy?",
+          createdAt: new Date().toISOString(),
+        },
+      },
+      warmIntroLoop: {
+        packetId: "warm-intro-3",
+        status: "opener_sent_or_chat_started",
+        label: "Chat started after intro",
+        summary: "The intro already converted into a live opener, but the handoff is still fresh.",
+        createdAt: new Date().toISOString(),
+        surfacedAt: new Date().toISOString(),
+        latestResponseAt: new Date().toISOString(),
+        memberStates: [],
+        conversionSignals: ["Avery sent the first real opener."],
+        waitingOnMemberIds: [],
+        mutualInterest: true,
+        openerReady: true,
+        openerSentOrChatStarted: true,
+        conversationStartedAt: new Date().toISOString(),
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, createMemberDossier());
+    const draft = buildConciergeDraft(
+      "warm_handoff_follow_up",
+      match,
+      createMemberDossier(),
+      actionability,
+    );
+
+    expect(actionability?.state).toBe("warm_handoff_follow_up");
+    expect(actionability?.suggestedPromptFamily).toBe("warm_handoff_follow_up");
+    expect(draft?.title).toBe("Warm handoff follow-up");
+  });
+
   it("builds a reflection follow-up draft after a past plan without reflections", () => {
     const member = createMemberDossier();
     const match = createMatchDossier({

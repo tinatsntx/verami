@@ -21,6 +21,7 @@ import { HttpError } from '../../api/http';
 import { readErrorEnvelope } from '../../api/errorEnvelope';
 import { submitReport } from '../../api/reports';
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
+import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
@@ -29,6 +30,7 @@ import { MatchPlanCard } from '../../components/member/MatchPlanCard';
 import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { ResultsPage } from '../results/ResultsPage';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
+import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
@@ -411,6 +413,12 @@ export function DashboardMatchesPage() {
   const selectedPlan = selectedProfile?.plan ?? selectedThread?.plan ?? null;
   const selectedDateStake = selectedProfile?.dateStake ?? selectedThread?.dateStake ?? null;
   const selectedWarmIntro = selectedProfile?.warmIntro ?? selectedThread?.warmIntro ?? null;
+  const selectedWarmIntroConciergePrompt =
+    selectedWarmIntro && selectedThread
+      ? buildIntroResolutionConciergePrompt(selectedWarmIntro, {
+          partnerName: selectedThread.partnerName,
+        })
+      : null;
   const selectedJourneyModel = useMemo(
     () =>
       selectedThread
@@ -898,23 +906,45 @@ export function DashboardMatchesPage() {
                     <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p>
                   ) : null}
                   {selectedWarmIntro && selectedThread ? (
-                    <WarmIntroCard
-                      packet={selectedWarmIntro}
-                      partnerName={selectedThread.partnerName}
-                      className="mt-3"
-                      onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
-                      onRespond={(intent) =>
-                        handleWarmIntroResponse(
+                    <>
+                      <IntroResolutionCard
+                        packet={selectedWarmIntro}
+                        partnerName={selectedThread.partnerName}
+                        className="mt-3"
+                        messagesHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
                           selectedThread.matchId,
-                          selectedThread.partnerName,
-                          intent,
-                        )
-                      }
-                      respondingIntent={respondingIntent}
-                      reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
-                        selectedThread.matchId,
-                      )}`}
-                    />
+                        )}`}
+                        conciergeHref={
+                          selectedWarmIntroConciergePrompt
+                            ? `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(
+                                selectedWarmIntroConciergePrompt.mode,
+                              )}&conciergePrefill=${encodeURIComponent(
+                                selectedWarmIntroConciergePrompt.prompt,
+                              )}`
+                            : null
+                        }
+                        reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                          selectedThread.matchId,
+                        )}`}
+                      />
+                      <WarmIntroCard
+                        packet={selectedWarmIntro}
+                        partnerName={selectedThread.partnerName}
+                        className="mt-3"
+                        onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
+                        onRespond={(intent) =>
+                          handleWarmIntroResponse(
+                            selectedThread.matchId,
+                            selectedThread.partnerName,
+                            intent,
+                          )
+                        }
+                        respondingIntent={respondingIntent}
+                        reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                          selectedThread.matchId,
+                        )}`}
+                      />
+                    </>
                   ) : null}
                   <WhyThisMatch
                     bullets={whyThisMatchBullets}

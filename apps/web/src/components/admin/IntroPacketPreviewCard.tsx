@@ -42,6 +42,20 @@ export function IntroPacketPreviewCard({ packet, viewedEvent }: IntroPacketPrevi
             responseIntent: null,
             respondedAt: null,
           },
+          resolution: {
+            status: 'intro_pending_response',
+            waitingOn: 'viewer',
+            otherMemberResponded: false,
+            otherMemberViewedAt: null,
+            otherMemberRespondedAt: null,
+            mutualInterest: false,
+            openerReady: false,
+            openerSentOrChatStarted: false,
+            viewerAskedForHelp: false,
+            closedReason: null,
+            conversationStartedAt: null,
+            lastMessageAt: null,
+          },
         }}
         preview
       />

@@ -10,6 +10,82 @@ function buildPacket(
   lifecycleStatus: DashboardWarmIntroPacket['viewerState']['lifecycleStatus'],
   responseIntent: DashboardWarmIntroPacket['viewerState']['responseIntent'] = null,
 ): DashboardWarmIntroPacket {
+  const resolution =
+    lifecycleStatus === 'intro_need_help'
+      ? {
+          status: 'intro_help_requested' as const,
+          waitingOn: 'none' as const,
+          otherMemberResponded: false,
+          otherMemberViewedAt: null,
+          otherMemberRespondedAt: null,
+          mutualInterest: false,
+          openerReady: false,
+          openerSentOrChatStarted: false,
+          viewerAskedForHelp: true,
+          closedReason: null,
+          conversationStartedAt: null,
+          lastMessageAt: null,
+        }
+      : lifecycleStatus === 'intro_not_now'
+        ? {
+            status: 'intro_closed' as const,
+            waitingOn: 'none' as const,
+            otherMemberResponded: false,
+            otherMemberViewedAt: null,
+            otherMemberRespondedAt: null,
+            mutualInterest: false,
+            openerReady: false,
+            openerSentOrChatStarted: false,
+            viewerAskedForHelp: false,
+            closedReason: 'not_now' as const,
+            conversationStartedAt: null,
+            lastMessageAt: null,
+          }
+        : lifecycleStatus === 'intro_pass'
+          ? {
+              status: 'intro_passed' as const,
+              waitingOn: 'none' as const,
+              otherMemberResponded: false,
+              otherMemberViewedAt: null,
+              otherMemberRespondedAt: null,
+              mutualInterest: false,
+              openerReady: false,
+              openerSentOrChatStarted: false,
+              viewerAskedForHelp: false,
+              closedReason: 'pass' as const,
+              conversationStartedAt: null,
+              lastMessageAt: null,
+            }
+          : lifecycleStatus === 'intro_interested'
+            ? {
+                status: 'intro_waiting_on_other_member' as const,
+                waitingOn: 'other_member' as const,
+                otherMemberResponded: false,
+                otherMemberViewedAt: null,
+                otherMemberRespondedAt: null,
+                mutualInterest: false,
+                openerReady: false,
+                openerSentOrChatStarted: false,
+                viewerAskedForHelp: false,
+                closedReason: null,
+                conversationStartedAt: null,
+                lastMessageAt: null,
+              }
+            : {
+                status: 'intro_pending_response' as const,
+                waitingOn: 'viewer' as const,
+                otherMemberResponded: false,
+                otherMemberViewedAt: null,
+                otherMemberRespondedAt: null,
+                mutualInterest: false,
+                openerReady: false,
+                openerSentOrChatStarted: false,
+                viewerAskedForHelp: false,
+                closedReason: null,
+                conversationStartedAt: null,
+                lastMessageAt: null,
+              };
+
   return {
     id: 'warm-intro-1',
     status: 'ready',
@@ -26,6 +102,7 @@ function buildPacket(
       responseIntent,
       respondedAt: responseIntent ? '2026-04-19T18:06:00.000Z' : null,
     },
+    resolution,
   };
 }
 

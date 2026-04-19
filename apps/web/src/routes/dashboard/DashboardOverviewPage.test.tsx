@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -189,49 +189,6 @@ describe('DashboardOverviewPage', () => {
   });
 
   it('shows the warm intro card when a curated packet exists', async () => {
-    const logWarmIntroViewedMock = vi
-      .spyOn(dashboardApi, 'logDashboardWarmIntroViewed')
-      .mockResolvedValue({
-        ok: true,
-        warmIntro: {
-          id: 'warm-intro-1',
-          status: 'ready',
-          audience: 'both',
-          headline: 'Alex is already warm enough for a simple first move.',
-          whyThisCouldWork: ['Both members already exchanged a live message.'],
-          conversationStarter: 'Ask what a low-pressure first date looks like this week.',
-          goodNextStep: 'Keep it to one easy reply and one public plan idea.',
-          safetyNote: 'Keep the first plan public until details feel clear.',
-          updatedAt: '2026-02-18T00:00:00.000Z',
-          viewerState: {
-            lifecycleStatus: 'intro_response_needed',
-            viewedAt: '2026-02-18T00:01:00.000Z',
-            responseIntent: null,
-            respondedAt: null,
-          },
-        },
-      });
-    vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro').mockResolvedValue({
-      ok: true,
-      warmIntro: {
-        id: 'warm-intro-1',
-        status: 'ready',
-        audience: 'both',
-        headline: 'Alex is already warm enough for a simple first move.',
-        whyThisCouldWork: ['Both members already exchanged a live message.'],
-        conversationStarter: 'Ask what a low-pressure first date looks like this week.',
-        goodNextStep: 'Keep it to one easy reply and one public plan idea.',
-        safetyNote: 'Keep the first plan public until details feel clear.',
-        updatedAt: '2026-02-18T00:00:00.000Z',
-        viewerState: {
-          lifecycleStatus: 'intro_interested',
-          viewedAt: '2026-02-18T00:01:00.000Z',
-          responseIntent: 'interested',
-          respondedAt: '2026-02-18T00:02:00.000Z',
-        },
-      },
-    });
-
     vi.spyOn(dashboardApi, 'fetchDashboardSummary').mockResolvedValue({
       ok: true,
       user: { id: 'user-1', name: 'Taylor', email: 'taylor@example.com' },
@@ -331,10 +288,24 @@ describe('DashboardOverviewPage', () => {
               safetyNote: 'Keep the first plan public until details feel clear.',
               updatedAt: '2026-02-18T00:00:00.000Z',
               viewerState: {
-                lifecycleStatus: 'intro_response_needed',
+                lifecycleStatus: 'intro_need_help',
                 viewedAt: '2026-02-18T00:01:00.000Z',
-                responseIntent: null,
-                respondedAt: null,
+                responseIntent: 'need_help',
+                respondedAt: '2026-02-18T00:02:00.000Z',
+              },
+              resolution: {
+                status: 'intro_help_requested',
+                waitingOn: 'none',
+                otherMemberResponded: false,
+                otherMemberViewedAt: null,
+                otherMemberRespondedAt: null,
+                mutualInterest: false,
+                openerReady: false,
+                openerSentOrChatStarted: false,
+                viewerAskedForHelp: true,
+                closedReason: null,
+                conversationStartedAt: null,
+                lastMessageAt: null,
               },
             },
             lastMessage: {
@@ -377,13 +348,15 @@ describe('DashboardOverviewPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Alex is already warm enough for a simple first move.')).toBeInTheDocument();
-    expect(screen.getByText('Curated guidance')).toBeInTheDocument();
-    expect(screen.getByText('A good first topic')).toBeInTheDocument();
-    expect(screen.getByText('What to do next')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Interested' })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(logWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
-    });
+    expect(await screen.findByText('Introduction status')).toBeInTheDocument();
+    expect(screen.getByText('Opening help is queued for Alex')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ask concierge for an opener' })).toHaveAttribute(
+      'href',
+      '/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=Help%20me%20open%20with%20Alex.%20Keep%20it%20low-pressure%2C%20honest%2C%20and%20grounded%20in%20the%20warm%20intro%20guidance.',
+    );
+    expect(screen.getByRole('link', { name: 'Report or block tools' })).toHaveAttribute(
+      'href',
+      '/dashboard/messages?tab=matches&matchId=match-1',
+    );
   });
 });

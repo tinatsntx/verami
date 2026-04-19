@@ -246,6 +246,31 @@ export type DashboardWarmIntroViewerState = {
   respondedAt: string | null;
 };
 
+export type DashboardWarmIntroResolutionStatus =
+  | 'intro_pending_response'
+  | 'intro_waiting_on_other_member'
+  | 'intro_mutual_interest'
+  | 'intro_help_requested'
+  | 'opener_ready'
+  | 'opener_sent_or_chat_started'
+  | 'intro_passed'
+  | 'intro_closed';
+
+export type DashboardWarmIntroResolution = {
+  status: DashboardWarmIntroResolutionStatus;
+  waitingOn: 'viewer' | 'other_member' | 'none';
+  otherMemberResponded: boolean;
+  otherMemberViewedAt: string | null;
+  otherMemberRespondedAt: string | null;
+  mutualInterest: boolean;
+  openerReady: boolean;
+  openerSentOrChatStarted: boolean;
+  viewerAskedForHelp: boolean;
+  closedReason: 'archived' | 'not_now' | 'pass' | null;
+  conversationStartedAt: string | null;
+  lastMessageAt: string | null;
+};
+
 export type DashboardWarmIntroPacket = {
   id: string;
   status: 'draft' | 'ready' | 'superseded' | 'archived';
@@ -257,6 +282,7 @@ export type DashboardWarmIntroPacket = {
   safetyNote: string | null;
   updatedAt: string;
   viewerState: DashboardWarmIntroViewerState;
+  resolution: DashboardWarmIntroResolution;
 };
 
 export type DashboardMatchProfile = {

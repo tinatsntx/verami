@@ -511,8 +511,8 @@ test.describe("Admin ops health", () => {
       const helpRequested = Boolean(savedGuidedNudgeAction);
       return {
         packetId: String(warmIntroAction.id),
-        status: helpRequested ? "concierge_help_requested" : "awaiting_member_response",
-        label: helpRequested ? "Concierge help requested" : "Awaiting member response",
+        status: helpRequested ? "intro_help_requested" : "intro_pending_response",
+        label: helpRequested ? "Concierge help requested" : "Pending response",
         summary: helpRequested
           ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
           : "The intro was viewed, but no explicit next-step response is on file yet.",
@@ -548,6 +548,11 @@ test.describe("Admin ops health", () => {
               "Jordan asked concierge for help opening this match.",
             ]
           : ["Jordan viewed the intro packet.", "Jordan still needs to choose the next step."],
+        waitingOnMemberIds: helpRequested ? [] : ["member-2"],
+        mutualInterest: false,
+        openerReady: false,
+        openerSentOrChatStarted: false,
+        conversationStartedAt: null,
       };
     };
 
@@ -638,13 +643,13 @@ test.describe("Admin ops health", () => {
                 notes: null,
                 createdAt: "2026-03-16T12:12:00.000Z",
               },
-              ...(warmIntroLoop.status === "concierge_help_requested"
+              ...(warmIntroLoop.status === "intro_help_requested"
                 ? [
                     {
                       id: "audit-warm-intro-responded",
                       actionId: warmIntroLoop.packetId,
                       actor: "member-2",
-                      eventType: "concierge_intro.responded",
+                      eventType: "concierge_intro.help_requested",
                       targetType: "match",
                       targetId: "match-1",
                       status: "needs_action",
@@ -1568,7 +1573,7 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Sent via existing channel").first()).toBeVisible();
     await expect(page.getByText("Warm intro conversion")).toBeVisible();
     await expect(page.getByText("Warm intro loops")).toBeVisible();
-    await expect(page.getByText("Warm intro response captured")).toBeVisible();
+    await expect(page.getByText("Warm intro help requested")).toBeVisible();
     await expect(page.getByText("Concierge help requested").first()).toBeVisible();
   });
 });

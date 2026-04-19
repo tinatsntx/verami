@@ -31,6 +31,17 @@ export type WarmIntroMemberLifecycleStatus =
   (typeof WARM_INTRO_MEMBER_LIFECYCLE_STATUSES)[number];
 export type WarmIntroResponseIntent = (typeof WARM_INTRO_RESPONSE_INTENTS)[number];
 export type WarmIntroMemberSide = Exclude<WarmIntroAudience, "both">;
+export type WarmIntroResolutionStatus =
+  | "intro_pending_response"
+  | "intro_waiting_on_other_member"
+  | "intro_mutual_interest"
+  | "intro_help_requested"
+  | "opener_ready"
+  | "opener_sent_or_chat_started"
+  | "intro_passed"
+  | "intro_closed";
+export type WarmIntroResolutionWaitingOn = "viewer" | "other_member" | "none";
+export type WarmIntroClosedReason = "archived" | "not_now" | "pass" | null;
 
 export type WarmIntroMemberContent = {
   whyThisCouldWork: string[];
@@ -64,6 +75,45 @@ export type WarmIntroPacketRecord = {
   createdAt: string;
   updatedAt: string;
   memberStates: WarmIntroMemberStateRecord[];
+};
+
+export type WarmIntroConversationSignals = {
+  matchStatus?: string | null;
+  chatOpenedAt?: string | null;
+  lastMessageAt?: string | null;
+  messageCount?: number | null;
+};
+
+export type WarmIntroResolutionSnapshot = {
+  status: WarmIntroResolutionStatus;
+  mutualInterest: boolean;
+  openerReady: boolean;
+  openerSentOrChatStarted: boolean;
+  waitingOnMemberIds: string[];
+  viewedAwaitingResponseMemberIds: string[];
+  interestedMemberIds: string[];
+  helpRequestedMemberIds: string[];
+  notNowMemberIds: string[];
+  passedMemberIds: string[];
+  latestResponseAt: string | null;
+  conversationStartedAt: string | null;
+  lastMessageAt: string | null;
+  closedReason: WarmIntroClosedReason;
+};
+
+export type WarmIntroViewerResolution = {
+  status: WarmIntroResolutionStatus;
+  waitingOn: WarmIntroResolutionWaitingOn;
+  otherMemberResponded: boolean;
+  otherMemberViewedAt: string | null;
+  otherMemberRespondedAt: string | null;
+  mutualInterest: boolean;
+  openerReady: boolean;
+  openerSentOrChatStarted: boolean;
+  viewerAskedForHelp: boolean;
+  closedReason: WarmIntroClosedReason;
+  conversationStartedAt: string | null;
+  lastMessageAt: string | null;
 };
 
 export type GuidedNudgeRecord = {
@@ -382,6 +432,179 @@ export function getWarmIntroMemberState(
       viewedAt: null,
       responseIntent: null,
     }),
+  };
+}
+
+function hasPositiveWarmIntroResponse(state: WarmIntroMemberStateRecord): boolean {
+  return state.responseIntent === "interested" || state.responseIntent === "need_help";
+}
+
+function hasWarmIntroConversationStarted(signals: WarmIntroConversationSignals | null | undefined): boolean {
+  if (!signals) {
+    return false;
+  }
+  if (typeof signals.messageCount === "number" && signals.messageCount > 0) {
+    return true;
+  }
+  if (signals.lastMessageAt) {
+    return true;
+  }
+  if (signals.chatOpenedAt) {
+    return true;
+  }
+  return (signals.matchStatus ?? "").trim().toLowerCase() === "chat_open";
+}
+
+export function deriveWarmIntroResolutionSnapshot(params: {
+  packet: WarmIntroPacketRecord;
+  audienceMembers: Array<{
+    memberId: string;
+    memberSide: WarmIntroMemberSide;
+  }>;
+  conversation?: WarmIntroConversationSignals | null;
+}): WarmIntroResolutionSnapshot {
+  const states = params.audienceMembers.map((member) =>
+    getWarmIntroMemberState(params.packet.memberStates, {
+      workflowStatus: params.packet.status,
+      memberId: member.memberId,
+      memberSide: member.memberSide,
+    }),
+  );
+
+  const interestedMemberIds = states.filter(hasPositiveWarmIntroResponse).map((state) => state.memberId);
+  const helpRequestedMemberIds = states
+    .filter((state) => state.responseIntent === "need_help")
+    .map((state) => state.memberId);
+  const notNowMemberIds = states
+    .filter((state) => state.responseIntent === "not_now")
+    .map((state) => state.memberId);
+  const passedMemberIds = states.filter((state) => state.responseIntent === "pass").map((state) => state.memberId);
+  const waitingOnMemberIds = states
+    .filter((state) => !state.responseIntent && state.lifecycleStatus !== "intro_archived")
+    .map((state) => state.memberId);
+  const viewedAwaitingResponseMemberIds = states
+    .filter((state) => state.lifecycleStatus === "intro_response_needed")
+    .map((state) => state.memberId);
+  const mutualInterest = states.length > 1 && states.every(hasPositiveWarmIntroResponse);
+  const openerSentOrChatStarted = hasWarmIntroConversationStarted(params.conversation);
+  const lastMessageAt = normalizeIsoTimestamp(params.conversation?.lastMessageAt);
+  const conversationStartedAt = lastMessageAt ?? normalizeIsoTimestamp(params.conversation?.chatOpenedAt);
+  const latestResponseAt =
+    states
+      .map((state) => state.respondedAt)
+      .filter((value): value is string => Boolean(value))
+      .sort((left, right) => new Date(right).getTime() - new Date(left).getTime())[0] ?? null;
+
+  const closedReason: WarmIntroClosedReason =
+    params.packet.status === "archived" || params.packet.status === "superseded"
+      ? "archived"
+      : passedMemberIds.length
+        ? "pass"
+        : notNowMemberIds.length
+          ? "not_now"
+          : null;
+
+  const openerReady =
+    mutualInterest &&
+    !openerSentOrChatStarted &&
+    !closedReason &&
+    params.packet.status === "ready";
+
+  const status: WarmIntroResolutionStatus =
+    openerSentOrChatStarted
+      ? "opener_sent_or_chat_started"
+      : closedReason === "pass"
+        ? "intro_passed"
+        : closedReason
+          ? "intro_closed"
+          : helpRequestedMemberIds.length
+            ? "intro_help_requested"
+            : mutualInterest
+              ? "intro_mutual_interest"
+              : waitingOnMemberIds.length === states.length
+                ? "intro_pending_response"
+                : "intro_waiting_on_other_member";
+
+  return {
+    status,
+    mutualInterest,
+    openerReady,
+    openerSentOrChatStarted,
+    waitingOnMemberIds,
+    viewedAwaitingResponseMemberIds,
+    interestedMemberIds,
+    helpRequestedMemberIds,
+    notNowMemberIds,
+    passedMemberIds,
+    latestResponseAt,
+    conversationStartedAt,
+    lastMessageAt,
+    closedReason,
+  };
+}
+
+export function deriveWarmIntroViewerResolution(params: {
+  packet: WarmIntroPacketRecord;
+  audienceMembers: Array<{
+    memberId: string;
+    memberSide: WarmIntroMemberSide;
+  }>;
+  viewerMemberId: string;
+  viewerMemberSide: WarmIntroMemberSide;
+  conversation?: WarmIntroConversationSignals | null;
+}): WarmIntroViewerResolution {
+  const snapshot = deriveWarmIntroResolutionSnapshot(params);
+  const viewerState = getWarmIntroMemberState(params.packet.memberStates, {
+    workflowStatus: params.packet.status,
+    memberId: params.viewerMemberId,
+    memberSide: params.viewerMemberSide,
+  });
+  const otherState =
+    params.audienceMembers
+      .filter((member) => member.memberId !== params.viewerMemberId)
+      .map((member) =>
+        getWarmIntroMemberState(params.packet.memberStates, {
+          workflowStatus: params.packet.status,
+          memberId: member.memberId,
+          memberSide: member.memberSide,
+        }),
+      )[0] ?? null;
+
+  const waitingOn: WarmIntroResolutionWaitingOn =
+    snapshot.waitingOnMemberIds.includes(params.viewerMemberId)
+      ? "viewer"
+      : snapshot.waitingOnMemberIds.length
+        ? "other_member"
+        : "none";
+
+  const status: WarmIntroResolutionStatus =
+    snapshot.openerSentOrChatStarted
+      ? "opener_sent_or_chat_started"
+      : snapshot.closedReason === "pass"
+        ? "intro_passed"
+        : snapshot.closedReason
+          ? "intro_closed"
+          : viewerState.responseIntent === "need_help"
+            ? "intro_help_requested"
+            : !viewerState.responseIntent
+              ? "intro_pending_response"
+              : snapshot.mutualInterest
+                ? "opener_ready"
+                : "intro_waiting_on_other_member";
+
+  return {
+    status,
+    waitingOn,
+    otherMemberResponded: Boolean(otherState?.responseIntent),
+    otherMemberViewedAt: otherState?.viewedAt ?? null,
+    otherMemberRespondedAt: otherState?.respondedAt ?? null,
+    mutualInterest: snapshot.mutualInterest,
+    openerReady: snapshot.openerReady,
+    openerSentOrChatStarted: snapshot.openerSentOrChatStarted,
+    viewerAskedForHelp: viewerState.responseIntent === "need_help",
+    closedReason: snapshot.closedReason,
+    conversationStartedAt: snapshot.conversationStartedAt,
+    lastMessageAt: snapshot.lastMessageAt,
   };
 }
 

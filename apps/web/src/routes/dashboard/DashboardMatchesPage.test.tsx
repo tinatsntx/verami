@@ -38,6 +38,20 @@ function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
       responseIntent: null,
       respondedAt: null,
     },
+    resolution: {
+      status: 'intro_pending_response',
+      waitingOn: 'viewer',
+      otherMemberResponded: false,
+      otherMemberViewedAt: null,
+      otherMemberRespondedAt: null,
+      mutualInterest: false,
+      openerReady: false,
+      openerSentOrChatStarted: false,
+      viewerAskedForHelp: false,
+      closedReason: null,
+      conversationStartedAt: null,
+      lastMessageAt: null,
+    },
   };
 }
 
@@ -316,6 +330,12 @@ describe('DashboardMatchesPage', () => {
     expect(
       await screen.findByText('This match already has enough signal to feel easy to start.'),
     ).toBeInTheDocument();
+    expect(screen.getByText('Introduction status')).toBeInTheDocument();
+    expect(screen.getByText('Decide what you want with Ari')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review intro' })).toHaveAttribute(
+      'href',
+      '/dashboard/messages?tab=matches&matchId=match-1',
+    );
     expect(screen.getByText('Why this could work')).toBeInTheDocument();
     expect(screen.getByText('A good first topic')).toBeInTheDocument();
     expect(screen.getByText('What to do next')).toBeInTheDocument();
