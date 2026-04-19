@@ -161,14 +161,14 @@ export function ConciergeTurnPage() {
       buildStaticMemberJourney({
         title: "Member journey",
         summary:
-          "Concierge is the guided bridge between profile setup and curated matches. It tightens signal, suggests better intros, and keeps fit explanations human.",
+          "Concierge is the guided bridge between profile setup, curated matches, and real plans. It tightens signal, drafts better intros, and helps warm conversations move toward actual dates.",
         currentStepId: "matches",
         completedStepIds: ["join", "verify", "profile"],
         attentionStepIds: ["matches"],
         nextAction: flowClosed
           ? {
               label: "Review curated matches",
-              detail: "Your updated snapshot is ready. Use it to compare curated intros and conversation starters.",
+              detail: "Your updated snapshot is ready. Use it to compare curated intros, draft better follow-ups, and move warm matches toward real plans.",
               href: "/results",
             }
           : {

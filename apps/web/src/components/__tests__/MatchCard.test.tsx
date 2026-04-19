@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, vi } from "vitest";
 
@@ -29,17 +30,19 @@ describe("MatchCard trust ladder", () => {
 
   it("shows photo verified badge in profile and chat header", () => {
     render(
-      <MatchCard
-        viewerEmail="viewer@example.com"
-        viewerVerificationLevel={2}
-        item={{
-          ...baseItem,
-          safeProfileSummary: {
-            ...baseItem.safeProfileSummary,
-            photoVerified: true,
-          },
-        }}
-      />,
+      <MemoryRouter>
+        <MatchCard
+          viewerEmail="viewer@example.com"
+          viewerVerificationLevel={2}
+          item={{
+            ...baseItem,
+            safeProfileSummary: {
+              ...baseItem.safeProfileSummary,
+              photoVerified: true,
+            },
+          }}
+        />
+      </MemoryRouter>,
     );
 
     expect(screen.getAllByText("Photo Verified")).toHaveLength(2);
@@ -47,11 +50,13 @@ describe("MatchCard trust ladder", () => {
 
   it("blocks chat readiness when viewer lacks photo verification", () => {
     render(
-      <MatchCard
-        viewerEmail="viewer@example.com"
-        viewerVerificationLevel={1}
-        item={baseItem}
-      />,
+      <MemoryRouter>
+        <MatchCard
+          viewerEmail="viewer@example.com"
+          viewerVerificationLevel={1}
+          item={baseItem}
+        />
+      </MemoryRouter>,
     );
 
     expect(screen.getByText("Complete photo verification to unlock chat.")).toBeInTheDocument();
@@ -60,18 +65,51 @@ describe("MatchCard trust ladder", () => {
 
   it("shows safety tools before chat opens", () => {
     render(
-      <MatchCard
-        viewerEmail="viewer@example.com"
-        viewerVerificationLevel={2}
-        item={baseItem}
-      />,
+      <MemoryRouter>
+        <MatchCard
+          viewerEmail="viewer@example.com"
+          viewerVerificationLevel={2}
+          item={baseItem}
+        />
+      </MemoryRouter>,
     );
 
     expect(screen.getByText("Safety tools")).toBeInTheDocument();
+    expect(screen.getByText("Review the fit, then decide whether to open chat")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Report profile" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request block help" })).toHaveAttribute(
       "href",
       "mailto:support@verami.app?subject=Manual%20block%20request",
+    );
+  });
+
+  it("shows a ready-to-chat next step when both people can message", () => {
+    render(
+      <MemoryRouter>
+        <MatchCard
+          viewerEmail="viewer@example.com"
+          viewerVerificationLevel={2}
+          item={{
+            ...baseItem,
+            chat: {
+              matchId: "chat-1",
+              youConfirmed: true,
+              themConfirmed: true,
+              canChat: true,
+              chatOpenedAt: new Date().toISOString(),
+              closesAt: null,
+              windowClosed: false,
+              lastMessage: null,
+            },
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Ready to chat")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Send first message" })).toHaveAttribute(
+      "href",
+      "/dashboard/messages?tab=matches&matchId=chat-1",
     );
   });
 
@@ -81,27 +119,29 @@ describe("MatchCard trust ladder", () => {
       .mockResolvedValue({ ok: true, reportId: "report-1", caseId: "case-1", reference: "RPT-ABC12345" });
 
     render(
-      <MatchCard
-        viewerEmail="viewer@example.com"
-        viewerVerificationLevel={2}
-        item={{
-          ...baseItem,
-          chat: {
-            matchId: "chat-1",
-            youConfirmed: true,
-            themConfirmed: true,
-            canChat: true,
-            chatOpenedAt: new Date().toISOString(),
-            closesAt: null,
-            windowClosed: false,
-            lastMessage: {
-              body: "Hi there",
-              senderId: "match-user",
-              createdAt: new Date().toISOString(),
+      <MemoryRouter>
+        <MatchCard
+          viewerEmail="viewer@example.com"
+          viewerVerificationLevel={2}
+          item={{
+            ...baseItem,
+            chat: {
+              matchId: "chat-1",
+              youConfirmed: true,
+              themConfirmed: true,
+              canChat: true,
+              chatOpenedAt: new Date().toISOString(),
+              closesAt: null,
+              windowClosed: false,
+              lastMessage: {
+                body: "Hi there",
+                senderId: "match-user",
+                createdAt: new Date().toISOString(),
+              },
             },
-          },
-        }}
-      />,
+          }}
+        />
+      </MemoryRouter>,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Report profile" }));

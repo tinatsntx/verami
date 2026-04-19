@@ -90,7 +90,7 @@ test.describe("dashboard messages UI", () => {
             paypalSubscriptionId: "sub_123",
           },
           dateStakes: { pendingCount: 0, activeCount: 0 },
-          counts: { unreadMessages: 1, newMatches: 1 },
+          counts: { unreadMessages: 0, newMatches: 1 },
           messages: {
             concierge: {
               threadId: "concierge-thread",
@@ -103,7 +103,7 @@ test.describe("dashboard messages UI", () => {
                 partnerName: "Ari",
                 status: "chat_open",
                 createdAt: now,
-                unread: true,
+                unread: false,
                 lastMessage: { id: "m1", text: "Great to meet you!", createdAt: now },
               },
             ],
@@ -197,6 +197,12 @@ test.describe("dashboard messages UI", () => {
 
     await expect(page.getByTestId("messages-composer")).toBeVisible();
     await expect(page.getByTestId("messages-thread-scroll")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "What happens next" })).toBeVisible();
+    await expect(page.getByText("Turn the chat into a concrete next step")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ask concierge for planning help" })).toBeVisible();
+    await expect(
+      page.locator('a[href="/dashboard/stakes?matchId=match-1"]', { hasText: "Open Date Stakes" }).first(),
+    ).toBeVisible();
 
     const outgoing = page.getByTestId("message-bubble-outgoing").first();
     await expect(outgoing).toBeVisible();

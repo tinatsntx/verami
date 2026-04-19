@@ -2,6 +2,11 @@
 
 ## 2026-04-18
 
+- Phase 3A started the match-to-date actionability slice by adding a shared match journey model that turns existing match, message, verification, membership, and Date Stakes state into human-readable states such as `new_match`, `conversation_ready`, `planning_next_step`, `follow_up_needed`, and `stake_confirmed`.
+- Match and dashboard surfaces now use that shared state so members can see why a match exists, what state it is in, whether Date Stakes are relevant yet, and what the best next move is without falling back to numeric compatibility framing or dead-end “planning” placeholders.
+- Messages now includes an explicit “What happens next” module and a concierge planning handoff, while the browser coverage now checks that a warm match surfaces planning guidance and a match-scoped Date Stakes CTA in the live messages flow.
+- This slice stayed intentionally out of launch-governance work and only added one small backend truthfulness change: dashboard match-profile payloads now include existing Date Stakes state so member surfaces can show real stake status instead of guessing.
+
 - Phase F1 ended as the final truthful launch-execution stop state: `operator_blocked_no_repo_changes`. The locked candidate is still `5c81351df37e6f51501fe143b4e6e4f00786f646`, the authoritative dry-run is still [24566521976](https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976), and no truthful managed live dispatch was authorized.
 - I rechecked the final governance gate and the stop packet is unchanged: `pilot-live-signoff` still has `protection_rules=[]`, a fresh required-reviewer attempt still fails with GitHub `422`, repo and environment secret scopes are still empty, and there is still no owner-approved fallback governance artifact in repo evidence.
 

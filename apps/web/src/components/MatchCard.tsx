@@ -11,6 +11,8 @@ import { JobSolicitationModal } from "./JobSolicitationModal";
 import { SafetyToolsCard } from "./SafetyToolsCard";
 import { submitReport } from "../api/reports";
 import { submitSafetySignalFeedback } from "../api/safety";
+import { MatchJourneyCard } from "./member/MatchJourneyCard";
+import { buildMatchJourneyModel } from "../lib/matchJourney";
 
 export type MatchCardProps = {
   viewerEmail: string;
@@ -422,6 +424,51 @@ export function MatchCard({
     }
   }, [lastOtherMessage, reportBusy, reportReason]);
 
+  const matchJourney = useMemo(
+    () =>
+      buildMatchJourneyModel({
+        partnerName: name,
+        matchId: chat?.matchId ?? null,
+        verification:
+          viewerVerificationKnown || viewerVerificationNextSteps?.length
+            ? {
+                phoneVerified: !requiresPhoneVerification,
+                selfieStatus: requiresPhotoVerification ? "pending" : "approved",
+              }
+            : null,
+        chat:
+          chat != null
+            ? {
+                youConfirmed: chat.youConfirmed,
+                themConfirmed: chat.themConfirmed,
+                canChat: chat.canChat,
+                windowClosed: chat.windowClosed,
+              }
+            : null,
+        thread: {
+          status: chat?.canChat ? "chat_open" : "chat_pending",
+          introWindowClosed: chat?.windowClosed ?? false,
+          unread: false,
+          hasMessages: Boolean(messages.length || chat?.lastMessage),
+          planningEligible: Boolean(chat?.canChat && chat?.lastMessage && !chat.windowClosed),
+        },
+        messages: messagesLoaded ? messages : null,
+        paths: {
+          matches: "/results",
+        },
+      }),
+    [
+      chat,
+      messages,
+      messagesLoaded,
+      name,
+      requiresPhoneVerification,
+      requiresPhotoVerification,
+      viewerVerificationKnown,
+      viewerVerificationNextSteps,
+    ],
+  );
+
   return (
     <article
       className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md focus-within:border-brand-500 focus-within:shadow-lg"
@@ -457,6 +504,8 @@ export function MatchCard({
         Why this match
         <span aria-hidden>{open ? "Hide" : "Show"}</span>
       </button>
+
+      <MatchJourneyCard model={matchJourney} compact />
 
       {open ? (
         <div id={"match-" + item.id + "-details"} className="space-y-3" aria-live="polite">

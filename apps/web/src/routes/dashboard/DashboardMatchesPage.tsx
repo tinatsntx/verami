@@ -16,9 +16,11 @@ import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { submitReport } from "../../api/reports";
 import { SafetyToolsCard } from "../../components/SafetyToolsCard";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { MatchJourneyCard } from "../../components/member/MatchJourneyCard";
 import { ResultsPage } from "../results/ResultsPage";
 import { WhyThisMatch } from "../../components/WhyThisMatch";
 import { buildDashboardMemberJourney } from "../../lib/memberJourney";
+import { buildMatchJourneyModel } from "../../lib/matchJourney";
 import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from "../../lib/suggestions";
 
 type TriageTab = "new" | "reply_needed" | "planning" | "all";
@@ -90,7 +92,6 @@ export function DashboardMatchesPage() {
   const [profileCache, setProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
   const [resultsKey, setResultsKey] = useState(0);
   const [activeTab, setActiveTab] = useState<TriageTab>("new");
-  const [planningIds, setPlanningIds] = useState<string[]>([]);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("UNSAFE_BEHAVIOR");
@@ -127,36 +128,6 @@ export function DashboardMatchesPage() {
       active = false;
     };
   }, []);
-
-  const planningStorageKey = summary ? `verami:dashboard:planning:${summary.user.id}` : null;
-
-  useEffect(() => {
-    if (!planningStorageKey) {
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(planningStorageKey);
-      if (!raw) {
-        setPlanningIds([]);
-        return;
-      }
-      const parsed = JSON.parse(raw) as string[];
-      if (Array.isArray(parsed)) {
-        setPlanningIds(parsed.filter((value) => typeof value === "string"));
-      } else {
-        setPlanningIds([]);
-      }
-    } catch {
-      setPlanningIds([]);
-    }
-  }, [planningStorageKey]);
-
-  useEffect(() => {
-    if (!planningStorageKey) {
-      return;
-    }
-    localStorage.setItem(planningStorageKey, JSON.stringify(planningIds));
-  }, [planningIds, planningStorageKey]);
 
   const canSeed = useMemo(() => Boolean(godMode?.enabled), [godMode?.enabled]);
 
@@ -282,13 +253,15 @@ export function DashboardMatchesPage() {
       return matchedThreads;
     }
     if (activeTab === "planning") {
-      return matchedThreads.filter((thread) => planningIds.includes(thread.matchId));
+      return matchedThreads.filter(
+        (thread) => thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
+      );
     }
     if (activeTab === "reply_needed") {
       return matchedThreads.filter((thread) => thread.unread);
     }
     return matchedThreads.filter((thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt));
-  }, [activeTab, matchedThreads, planningIds]);
+  }, [activeTab, matchedThreads]);
 
   useEffect(() => {
     if (!filteredThreads.length) {
@@ -304,10 +277,12 @@ export function DashboardMatchesPage() {
     () => ({
       new: matchedThreads.filter((thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt)).length,
       reply_needed: matchedThreads.filter((thread) => thread.unread).length,
-      planning: matchedThreads.filter((thread) => planningIds.includes(thread.matchId)).length,
+      planning: matchedThreads.filter(
+        (thread) => thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
+      ).length,
       all: matchedThreads.length,
     }),
-    [matchedThreads, planningIds],
+    [matchedThreads],
   );
 
   const selectedThread = useMemo(
@@ -320,20 +295,8 @@ export function DashboardMatchesPage() {
     [selectedProfile?.snapshotSummary, summary?.profile.snapshotSummary],
   );
 
-  const togglePlanning = (matchId: string) => {
-    setPlanningIds((current) =>
-      current.includes(matchId)
-        ? current.filter((value) => value !== matchId)
-        : [...current, matchId],
-    );
-  };
-
   const openChat = (matchId: string) => {
     navigate(`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}`);
-  };
-
-  const openStakes = (matchId: string) => {
-    navigate(`/dashboard/stakes?matchId=${encodeURIComponent(matchId)}`);
   };
 
   const getOpener = (matchId: string) => {
@@ -358,6 +321,26 @@ export function DashboardMatchesPage() {
       selectedThread.status === "chat_open" &&
       !selectedThread.introWindowClosed &&
       selectedThread.lastMessage,
+  );
+  const selectedJourneyModel = useMemo(
+    () =>
+      selectedThread
+        ? buildMatchJourneyModel({
+            partnerName: selectedThread.partnerName,
+            matchId: selectedThread.matchId,
+            membership: summary?.membership ?? null,
+            verification: summary?.verification ?? null,
+            thread: {
+              status: selectedThread.status,
+              introWindowClosed: selectedThread.introWindowClosed,
+              unread: selectedThread.unread,
+              hasMessages: Boolean(selectedThread.lastMessage),
+              planningEligible: selectedThreadEligibleForStake,
+            },
+            dateStake: selectedProfile?.dateStake ?? null,
+          })
+        : null,
+    [selectedProfile?.dateStake, selectedThread, selectedThreadEligibleForStake, summary?.membership, summary?.verification],
   );
   const memberJourney = useMemo(
     () =>
@@ -471,6 +454,20 @@ export function DashboardMatchesPage() {
             <div className="space-y-2">
               {filteredThreads.map((thread) => {
                 const profile = profileCache[thread.matchId];
+                const threadJourney = buildMatchJourneyModel({
+                  partnerName: thread.partnerName,
+                  matchId: thread.matchId,
+                  membership: summary?.membership ?? null,
+                  verification: summary?.verification ?? null,
+                  thread: {
+                    status: thread.status,
+                    introWindowClosed: thread.introWindowClosed,
+                    unread: thread.unread,
+                    hasMessages: Boolean(thread.lastMessage),
+                    planningEligible: thread.status === "chat_open" && Boolean(thread.lastMessage) && !thread.introWindowClosed,
+                  },
+                  dateStake: profile?.dateStake ?? null,
+                });
                 const suggested = buildSuggestedNextMessage({
                   matchName: thread.partnerName,
                   interests: profile?.snapshotSummary.interests ?? [],
@@ -507,6 +504,19 @@ export function DashboardMatchesPage() {
                       </p>
                     ) : null}
                     <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {threadJourney.primaryLabel}
+                      </span>
+                      {threadJourney.flags.includes("stake_available") ? (
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          Date Stakes available
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-2 text-xs text-slate-600">
+                      {threadJourney.nextAction?.detail ?? threadJourney.summary}
+                    </p>
                     <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Suggested next message
                     </p>
@@ -521,15 +531,6 @@ export function DashboardMatchesPage() {
                 <h3 className="text-base font-semibold text-slate-900">
                   {selectedProfile ? `${selectedProfile.displayName}` : "Match detail"}
                 </h3>
-                {selectedThread ? (
-                  <button
-                    type="button"
-                    onClick={() => togglePlanning(selectedThread.matchId)}
-                    className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400"
-                  >
-                    {planningIds.includes(selectedThread.matchId) ? "Remove planning flag" : "Mark planning"}
-                  </button>
-                ) : null}
               </div>
 
               {!selectedThread ? (
@@ -564,6 +565,7 @@ export function DashboardMatchesPage() {
                   <p className="mt-2 text-xs text-slate-500">
                     Treat this as a conversation starter, not a deterministic score.
                   </p>
+                  {selectedJourneyModel ? <MatchJourneyCard model={selectedJourneyModel} className="mt-3" /> : null}
                   <SafetyToolsCard
                     className="mt-3"
                     description="Report this profile before chat opens, or ask support for a manual block if you need distance from this person."
@@ -580,14 +582,6 @@ export function DashboardMatchesPage() {
                       className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
                     >
                       Open chat
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openStakes(selectedThread.matchId)}
-                      disabled={!selectedThreadEligibleForStake}
-                      className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Set Date Stake
                     </button>
                     <button
                       type="button"

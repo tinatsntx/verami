@@ -57,6 +57,31 @@ describe("buildMatchJourneyModel", () => {
     expect(model.nextAction?.href).toBe("/dashboard/payments");
   });
 
+  it("uses thread-level chat_open state when full chat data is not loaded yet", () => {
+    const model = buildMatchJourneyModel({
+      partnerName: "Ari",
+      matchId: "match-1",
+      membership: {
+        tier: "MEMBER",
+        status: "active_paid",
+      },
+      verification: {
+        phoneVerified: true,
+        selfieStatus: "approved",
+      },
+      thread: {
+        status: "chat_open",
+        introWindowClosed: false,
+        unread: false,
+        hasMessages: true,
+        planningEligible: true,
+      },
+    });
+
+    expect(model.primaryState).toBe("planning_next_step");
+    expect(model.nextAction?.label).toBe("Open Date Stakes");
+  });
+
   it("flags verification when planning tools would still be blocked", () => {
     const model = buildMatchJourneyModel({
       partnerName: "Ari",

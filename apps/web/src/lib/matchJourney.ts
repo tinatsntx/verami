@@ -47,6 +47,7 @@ export type MatchJourneyInput = {
     introWindowClosed?: boolean;
     unread?: boolean;
     hasMessages?: boolean;
+    planningEligible?: boolean;
   } | null;
   chat?: Pick<MatchChatState, "youConfirmed" | "themConfirmed" | "canChat" | "windowClosed"> | null;
   messages?: Array<Pick<MatchChatMessage, "isYou">> | null;
@@ -102,12 +103,12 @@ function hasReciprocalMessages(messages: Array<Pick<MatchChatMessage, "isYou">> 
 
 function verificationBlocksPlanning(
   verification: MatchJourneyInput["verification"],
-  chat: MatchJourneyInput["chat"],
+  canChat: boolean,
 ): boolean {
   if (!verification) {
     return false;
   }
-  if (chat?.canChat) {
+  if (canChat) {
     return false;
   }
   if (!verification.phoneVerified) {
@@ -137,22 +138,24 @@ function buildFlagNotes(flags: MatchJourneyFlag[]): string[] {
 
 export function buildMatchJourneyModel(input: MatchJourneyInput): MatchJourneyModel {
   const paths = buildPaths(input);
+  const threadStatus = normalizeStatus(input.thread?.status);
   const hasMessages = input.messages?.length ? true : Boolean(input.thread?.hasMessages);
   const reciprocalMessages = hasReciprocalMessages(input.messages);
   const introWindowClosed = Boolean(input.thread?.introWindowClosed || input.chat?.windowClosed);
   const unread = Boolean(input.thread?.unread);
-  const canChat = Boolean(input.chat?.canChat);
+  const canChat =
+    typeof input.chat?.canChat === "boolean" ? input.chat.canChat : threadStatus === "CHAT_OPEN";
   const youConfirmed = Boolean(input.chat?.youConfirmed);
   const themConfirmed = Boolean(input.chat?.themConfirmed);
   const stakeStatus = normalizeStatus(input.dateStake?.status);
-  const activeStake =
-    stakeStatus === "PENDING" || stakeStatus === "AUTHORIZED";
+  const activeStake = stakeStatus === "PENDING" || stakeStatus === "AUTHORIZED";
+  const planningEligible = Boolean(input.thread?.planningEligible || reciprocalMessages);
   const membershipRequired = membershipBlocksPlanning(input.membership);
-  const verificationRequired = verificationBlocksPlanning(input.verification, input.chat);
+  const verificationRequired = verificationBlocksPlanning(input.verification, canChat);
   const stakeAvailable =
     canChat &&
     !introWindowClosed &&
-    reciprocalMessages &&
+    planningEligible &&
     !activeStake &&
     !membershipRequired &&
     !verificationRequired;
@@ -248,7 +251,7 @@ export function buildMatchJourneyModel(input: MatchJourneyInput): MatchJourneyMo
     };
   }
 
-  if (canChat && reciprocalMessages) {
+  if (canChat && planningEligible) {
     const nextAction = membershipRequired
       ? {
           label: "Review membership lanes",
@@ -302,7 +305,11 @@ export function buildMatchJourneyModel(input: MatchJourneyInput): MatchJourneyMo
       summary: "They are open to the intro. Confirm chat where this match was surfaced to unlock the conversation.",
       flags,
       notes: buildFlagNotes(flags),
-      nextAction: null,
+      nextAction: {
+        label: "Confirm chat from the intro view",
+        detail: "Use the match controls where this intro originally surfaced to confirm chat and unlock messaging.",
+        href: null,
+      },
     };
   }
 
