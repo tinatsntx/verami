@@ -1,36 +1,37 @@
-import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import '@testing-library/jest-dom/vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as dashboardApi from "../../api/dashboard";
-import { DashboardMatchesPage } from "./DashboardMatchesPage";
+import * as dashboardApi from '../../api/dashboard';
+import { DashboardMatchesPage } from './DashboardMatchesPage';
 
-vi.mock("../results/ResultsPage", () => ({
+vi.mock('../results/ResultsPage', () => ({
   ResultsPage: () => <div data-testid="results-page" />,
 }));
 
-const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, "fetchDashboardSummary");
-const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, "fetchDashboardMatchProfile");
-const fetchGodModeStatusMock = vi.spyOn(dashboardApi, "fetchGodModeStatus");
+const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary');
+const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
+const fetchGodModeStatusMock = vi.spyOn(dashboardApi, 'fetchGodModeStatus');
+const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMatchPlan');
 
 function buildSummary(): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
     ok: true,
-    user: { id: "user-1", name: "Casey", email: "casey@example.com" },
-    launchGate: { mode: "IN_PILOT", checkedAt: now },
-    intake: { status: "submitted", lastUpdatedAt: now },
+    user: { id: 'user-1', name: 'Casey', email: 'casey@example.com' },
+    launchGate: { mode: 'IN_PILOT', checkedAt: now },
+    intake: { status: 'submitted', lastUpdatedAt: now },
     nextBestActions: [],
     profileReadinessPercent: 90,
     relationshipProfile: {
-      band: "HIGH_SIGNAL",
+      band: 'HIGH_SIGNAL',
       overallScore: 82,
       trustScore: 84,
       outcomeScore: 70,
       explicitSignals: {
-        relationshipIntent: "long_term",
+        relationshipIntent: 'long_term',
         valuesCount: 2,
         interestsCount: 2,
         dealbreakerCount: 1,
@@ -42,15 +43,15 @@ function buildSummary(): dashboardApi.DashboardSummary {
         faceCheckPassed: true,
       },
       chemistry: {
-        status: "ready",
+        status: 'ready',
         hasInsights: true,
         tagCount: 3,
       },
       rcfa: {
-        status: "COMPLETE",
-        interpretability: "INTERPRETABLE",
+        status: 'COMPLETE',
+        interpretability: 'INTERPRETABLE',
         dataQualityScore: 88,
-        highlights: ["Consistent answers"],
+        highlights: ['Consistent answers'],
       },
       behavior: {
         activeDays30: 10,
@@ -61,16 +62,16 @@ function buildSummary(): dashboardApi.DashboardSummary {
         reportsAgainst90: 0,
         outcomeScore: 70,
       },
-      summaryBullets: ["Strong trust and profile signal."],
+      summaryBullets: ['Strong trust and profile signal.'],
     },
     profile: {
       snapshotSummary: {
-        relationshipIntent: "long_term",
+        relationshipIntent: 'long_term',
         ageRange: { min: 30, max: 42 },
         distanceKm: 25,
-        values: ["kindness", "humor"],
-        interests: ["music", "coffee"],
-        dealbreakers: ["smoking"],
+        values: ['kindness', 'humor'],
+        interests: ['music', 'coffee'],
+        dealbreakers: ['smoking'],
         politicsConsent: false,
         politics: null,
       },
@@ -81,15 +82,15 @@ function buildSummary(): dashboardApi.DashboardSummary {
     verification: {
       phoneVerified: true,
       phoneVerifiedAt: now,
-      selfieStatus: "approved",
+      selfieStatus: 'approved',
       selfieReviewReason: null,
     },
     membership: {
-      status: "active_paid",
-      tier: "MEMBER",
-      membershipSource: "PAYPAL",
+      status: 'active_paid',
+      tier: 'MEMBER',
+      membershipSource: 'PAYPAL',
       membershipActiveUntil: null,
-      paypalSubscriptionId: "sub_123",
+      paypalSubscriptionId: 'sub_123',
     },
     dateStakes: {
       pendingCount: 0,
@@ -103,17 +104,17 @@ function buildSummary(): dashboardApi.DashboardSummary {
       concierge: null,
       matches: [
         {
-          matchId: "match-1",
-          partnerId: "partner-1",
-          partnerName: "Ari",
-          status: "chat_open",
+          matchId: 'match-1',
+          partnerId: 'partner-1',
+          partnerName: 'Ari',
+          status: 'chat_open',
           createdAt: now,
           closesAt: null,
           introWindowClosed: false,
           unread: false,
           lastMessage: {
-            id: "message-1",
-            text: "I’m free Thursday after work if that fits.",
+            id: 'message-1',
+            text: 'I’m free Thursday after work if that fits.',
             createdAt: now,
           },
         },
@@ -121,7 +122,7 @@ function buildSummary(): dashboardApi.DashboardSummary {
     },
     operatingMetrics: {
       personal: {
-        userId: "user-1",
+        userId: 'user-1',
         activeDays30: 10,
         chatsOpened30: 4,
         messagesSent30: 12,
@@ -147,60 +148,106 @@ function buildSummary(): dashboardApi.DashboardSummary {
 
 function buildMatchProfile(): dashboardApi.DashboardMatchProfile {
   return {
-    matchId: "match-1",
-    partnerId: "partner-1",
-    status: "chat_open",
-    displayName: "Ari",
+    matchId: 'match-1',
+    partnerId: 'partner-1',
+    status: 'chat_open',
+    displayName: 'Ari',
     age: 33,
-    city: "Dallas",
-    state: "TX",
-    bio: "Direct, playful, and ready to meet in person.",
+    city: 'Dallas',
+    state: 'TX',
+    bio: 'Direct, playful, and ready to meet in person.',
     photos: [],
     dateStake: null,
+    plan: null,
     snapshotSummary: {
-      relationshipIntent: "long_term",
+      relationshipIntent: 'long_term',
       ageRange: { min: 30, max: 42 },
       distanceKm: 20,
-      values: ["kindness", "humor"],
-      interests: ["coffee", "music"],
-      dealbreakers: ["smoking"],
+      values: ['kindness', 'humor'],
+      interests: ['coffee', 'music'],
+      dealbreakers: ['smoking'],
       politicsConsent: false,
       politics: null,
     },
   };
 }
 
-describe("DashboardMatchesPage", () => {
+describe('DashboardMatchesPage', () => {
   beforeEach(() => {
     fetchDashboardSummaryMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
     fetchGodModeStatusMock.mockReset();
+    confirmDashboardMatchPlanMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
     fetchGodModeStatusMock.mockResolvedValue({ ok: true, enabled: false, tier: null });
+    confirmDashboardMatchPlanMock.mockResolvedValue({
+      ok: true,
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt: '2026-04-19T23:30:00.000Z',
+        isPast: false,
+        currentUserFeedback: null,
+      },
+    });
   });
 
-  it("shows match state, stake availability, and the next action in context", async () => {
+  it('shows match state, stake availability, and the next action in context', async () => {
     render(
-      <MemoryRouter initialEntries={["/dashboard/matches?matchId=match-1"]}>
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
         <DashboardMatchesPage />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Matches")).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole("button", { name: /Planning \(1\)/ }));
+    expect(await screen.findByText('Matches')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
     await waitFor(() => {
-      expect(screen.getAllByText("Date Stakes available").length).toBeGreaterThan(0);
-      expect(screen.getByRole("link", { name: "Plan with concierge" })).toHaveAttribute(
-        "href",
-        "/dashboard/messages?tab=matches&matchId=match-1",
+      expect(screen.getAllByText('Date Stakes available').length).toBeGreaterThan(0);
+      expect(screen.getByRole('link', { name: 'Plan with concierge' })).toHaveAttribute(
+        'href',
+        '/dashboard/messages?tab=matches&matchId=match-1',
       );
-      const stakeLinks = screen.getAllByRole("link", { name: "Open Date Stakes" });
-      expect(stakeLinks.some((link) => link.getAttribute("href") === "/dashboard/stakes?matchId=match-1")).toBe(
-        true,
+      const stakeLinks = screen.getAllByRole('link', { name: 'Open Date Stakes' });
+      expect(
+        stakeLinks.some(
+          (link) => link.getAttribute('href') === '/dashboard/stakes?matchId=match-1',
+        ),
+      ).toBe(true);
+    });
+    expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
+  });
+
+  it('lets a member confirm one concrete plan from the match detail view', async () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+        <DashboardMatchesPage />
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
+    expect(await screen.findByText('Plan loop')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open form' }));
+    await userEvent.clear(screen.getByLabelText('Venue or area'));
+    await userEvent.type(screen.getByLabelText('Venue or area'), 'Bishop Arts');
+    await userEvent.clear(screen.getByLabelText('Time'));
+    await userEvent.type(screen.getByLabelText('Time'), '2026-04-19T18:30');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save confirmed plan' }));
+
+    await waitFor(() => {
+      expect(confirmDashboardMatchPlanMock).toHaveBeenCalledWith(
+        'match-1',
+        expect.objectContaining({
+          activity: 'Coffee',
+          venue: 'Bishop Arts',
+        }),
       );
     });
-    expect(screen.queryByRole("button", { name: /Mark planning/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Current plan')).toBeInTheDocument();
+    expect(screen.getByText(/Bishop Arts/)).toBeInTheDocument();
   });
 });

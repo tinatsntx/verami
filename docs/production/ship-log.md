@@ -70,6 +70,10 @@
 
 ## 2026-04-18
 
+- Phase 3C extended the match-to-date loop with truthful plan confirmation and follow-through state instead of inventing a scheduler: the dashboard summary/profile payload now exposes the latest per-match `DatePlan`, current viewer `Feedback`, and existing `DateStake` state through one member-safe plan summary.
+- Members can now confirm one simple plan from live match surfaces and submit a post-plan check-in after the scheduled time passes, using the existing backend `DatePlan` and `Feedback` models rather than fake completion heuristics or hidden scoring.
+- Matches, messages, and the overview hub now share one plan-loop model with states for ready-to-confirm, confirmed, stake pending/confirmed, follow-up due, and check-in submitted, while concierge copy now explicitly frames plan-confirmation and post-plan follow-through as assistive drafting rather than hidden scheduling.
+- Intentionally left out of scope for Phase 3C: calendar booking, fake date outcomes, launch-governance work, and any inference that a scheduled plan automatically became a successful date.
 - Slice 6C extended the shared member-journey/status layer through intake, so profile setup now shows one guided rail with explicit required vs optional steps, clearer save/continue labels, and a truthful handoff into RCFA quick check-in, Chemistry, and post-submit next steps.
 - Slice 6C also aligned Concierge and the planning/payment path with the same journey language: Concierge now explains why follow-up questions matter, what output it produces, and how resume works; membership, dashboard payments, Date Stakes, and PayPal success/cancel screens now describe Free Core vs paid lanes in plain language and route members back into the product instead of dead-end detours.
 - Shared trust copy was tightened again for this slice by letting the safety tools card render a support-only state when report actions are not relevant, so concierge can keep manual-block/help visibility without pretending a reporting action exists there.

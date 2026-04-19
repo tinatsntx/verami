@@ -1,35 +1,41 @@
-import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import '@testing-library/jest-dom/vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import * as dashboardApi from "../../api/dashboard";
-import * as matchesApi from "../../api/matches";
-import { DashboardMessagesPage } from "./DashboardMessagesPage";
+import * as dashboardApi from '../../api/dashboard';
+import * as matchesApi from '../../api/matches';
+import { DashboardMessagesPage } from './DashboardMessagesPage';
 
-const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, "fetchDashboardSummary");
-const fetchConciergeThreadMock = vi.spyOn(dashboardApi, "fetchConciergeThread");
-const sendConciergeMessageMock = vi.spyOn(dashboardApi, "sendConciergeMessage");
-const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, "fetchDashboardMatchProfile");
-const fetchMatchChatMessagesMock = vi.spyOn(matchesApi, "fetchMatchChatMessages");
+const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary');
+const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
+const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
+const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
+const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
+  dashboardApi,
+  'submitDashboardMatchPlanFeedback',
+);
+const fetchMatchChatMessagesMock = vi.spyOn(matchesApi, 'fetchMatchChatMessages');
 
-function buildSummary(): dashboardApi.DashboardSummary {
+function buildSummary(
+  plan: dashboardApi.DashboardMatchPlan | null = null,
+): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
     ok: true,
-    user: { id: "user-1", name: "Casey", email: "casey@example.com" },
-    launchGate: { mode: "IN_PILOT", checkedAt: now },
-    intake: { status: "submitted", lastUpdatedAt: now },
+    user: { id: 'user-1', name: 'Casey', email: 'casey@example.com' },
+    launchGate: { mode: 'IN_PILOT', checkedAt: now },
+    intake: { status: 'submitted', lastUpdatedAt: now },
     nextBestActions: [],
     profileReadinessPercent: 90,
     relationshipProfile: {
-      band: "HIGH_SIGNAL",
+      band: 'HIGH_SIGNAL',
       overallScore: 82,
       trustScore: 84,
       outcomeScore: 70,
       explicitSignals: {
-        relationshipIntent: "long_term",
+        relationshipIntent: 'long_term',
         valuesCount: 2,
         interestsCount: 2,
         dealbreakerCount: 1,
@@ -41,15 +47,15 @@ function buildSummary(): dashboardApi.DashboardSummary {
         faceCheckPassed: true,
       },
       chemistry: {
-        status: "ready",
+        status: 'ready',
         hasInsights: true,
         tagCount: 3,
       },
       rcfa: {
-        status: "COMPLETE",
-        interpretability: "INTERPRETABLE",
+        status: 'COMPLETE',
+        interpretability: 'INTERPRETABLE',
         dataQualityScore: 88,
-        highlights: ["Consistent answers"],
+        highlights: ['Consistent answers'],
       },
       behavior: {
         activeDays30: 10,
@@ -60,16 +66,16 @@ function buildSummary(): dashboardApi.DashboardSummary {
         reportsAgainst90: 0,
         outcomeScore: 70,
       },
-      summaryBullets: ["Strong trust and profile signal."],
+      summaryBullets: ['Strong trust and profile signal.'],
     },
     profile: {
       snapshotSummary: {
-        relationshipIntent: "long_term",
+        relationshipIntent: 'long_term',
         ageRange: { min: 30, max: 42 },
         distanceKm: 25,
-        values: ["kindness", "humor"],
-        interests: ["music", "coffee"],
-        dealbreakers: ["smoking"],
+        values: ['kindness', 'humor'],
+        interests: ['music', 'coffee'],
+        dealbreakers: ['smoking'],
         politicsConsent: false,
         politics: null,
       },
@@ -80,15 +86,15 @@ function buildSummary(): dashboardApi.DashboardSummary {
     verification: {
       phoneVerified: true,
       phoneVerifiedAt: now,
-      selfieStatus: "approved",
+      selfieStatus: 'approved',
       selfieReviewReason: null,
     },
     membership: {
-      status: "active_paid",
-      tier: "MEMBER",
-      membershipSource: "PAYPAL",
+      status: 'active_paid',
+      tier: 'MEMBER',
+      membershipSource: 'PAYPAL',
       membershipActiveUntil: null,
-      paypalSubscriptionId: "sub_123",
+      paypalSubscriptionId: 'sub_123',
     },
     dateStakes: {
       pendingCount: 0,
@@ -100,34 +106,35 @@ function buildSummary(): dashboardApi.DashboardSummary {
     },
     messages: {
       concierge: {
-        threadId: "concierge-thread",
+        threadId: 'concierge-thread',
         lastMessage: {
-          role: "assistant",
-          text: "I can help with your next message or a date plan.",
+          role: 'assistant',
+          text: 'I can help with your next message or a date plan.',
           createdAt: now,
         },
       },
       matches: [
         {
-          matchId: "match-1",
-          partnerId: "partner-1",
-          partnerName: "Ari",
-          status: "chat_open",
+          matchId: 'match-1',
+          partnerId: 'partner-1',
+          partnerName: 'Ari',
+          status: 'chat_open',
           createdAt: now,
           closesAt: null,
           introWindowClosed: false,
           unread: false,
           lastMessage: {
-            id: "message-1",
-            text: "Thursday after work feels easy for me.",
+            id: 'message-1',
+            text: 'Thursday after work feels easy for me.',
             createdAt: now,
           },
+          plan,
         },
       ],
     },
     operatingMetrics: {
       personal: {
-        userId: "user-1",
+        userId: 'user-1',
         activeDays30: 10,
         chatsOpened30: 4,
         messagesSent30: 12,
@@ -151,34 +158,37 @@ function buildSummary(): dashboardApi.DashboardSummary {
   };
 }
 
-function buildMatchProfile(): dashboardApi.DashboardMatchProfile {
+function buildMatchProfile(
+  plan: dashboardApi.DashboardMatchPlan | null = null,
+): dashboardApi.DashboardMatchProfile {
   return {
-    matchId: "match-1",
-    partnerId: "partner-1",
-    status: "chat_open",
-    displayName: "Ari",
+    matchId: 'match-1',
+    partnerId: 'partner-1',
+    status: 'chat_open',
+    displayName: 'Ari',
     age: 33,
-    city: "Dallas",
-    state: "TX",
-    bio: "Direct, playful, and ready to meet in person.",
+    city: 'Dallas',
+    state: 'TX',
+    bio: 'Direct, playful, and ready to meet in person.',
     photos: [],
     dateStake: null,
+    plan,
     snapshotSummary: {
-      relationshipIntent: "long_term",
+      relationshipIntent: 'long_term',
       ageRange: { min: 30, max: 42 },
       distanceKm: 20,
-      values: ["kindness", "humor"],
-      interests: ["coffee", "music"],
-      dealbreakers: ["smoking"],
+      values: ['kindness', 'humor'],
+      interests: ['coffee', 'music'],
+      dealbreakers: ['smoking'],
       politicsConsent: false,
       politics: null,
     },
   };
 }
 
-describe("DashboardMessagesPage", () => {
+describe('DashboardMessagesPage', () => {
   beforeEach(() => {
-    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+    Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
       configurable: true,
       value: vi.fn(),
     });
@@ -187,17 +197,18 @@ describe("DashboardMessagesPage", () => {
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
+    submitDashboardMatchPlanFeedbackMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
     fetchConciergeThreadMock.mockResolvedValue({
       ok: true,
-      thread: { id: "concierge-thread", messages: [] },
+      thread: { id: 'concierge-thread', messages: [] },
     });
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
     fetchMatchChatMessagesMock.mockResolvedValue({
       ok: true,
       chat: {
-        matchId: "match-1",
+        matchId: 'match-1',
         youConfirmed: true,
         themConfirmed: true,
         canChat: true,
@@ -205,23 +216,23 @@ describe("DashboardMessagesPage", () => {
         closesAt: null,
         windowClosed: false,
         lastMessage: {
-          body: "Thursday after work feels easy for me.",
-          senderId: "partner-1",
+          body: 'Thursday after work feels easy for me.',
+          senderId: 'partner-1',
           createdAt: new Date().toISOString(),
         },
       },
       messages: [
         {
-          id: "message-1",
-          senderId: "user-1",
-          body: "I’d be up for meeting this week.",
+          id: 'message-1',
+          senderId: 'user-1',
+          body: 'I’d be up for meeting this week.',
           createdAt: new Date().toISOString(),
           isYou: true,
         },
         {
-          id: "message-2",
-          senderId: "partner-1",
-          body: "Thursday after work feels easy for me.",
+          id: 'message-2',
+          senderId: 'partner-1',
+          body: 'Thursday after work feels easy for me.',
           createdAt: new Date().toISOString(),
           isYou: false,
         },
@@ -229,46 +240,101 @@ describe("DashboardMessagesPage", () => {
     });
     sendConciergeMessageMock.mockResolvedValue({
       ok: true,
-      assistantText: "Here is a simple date plan.",
-      suggestions: ["Thursday coffee near Bishop Arts?"],
+      assistantText: 'Here is a simple date plan.',
+      suggestions: ['Thursday coffee near Bishop Arts?'],
       threadMessage: {
-        id: "thread-message-1",
-        role: "assistant",
-        text: "Here is a simple date plan.",
+        id: 'thread-message-1',
+        role: 'assistant',
+        text: 'Here is a simple date plan.',
         createdAt: new Date().toISOString(),
+      },
+    });
+    submitDashboardMatchPlanFeedbackMock.mockResolvedValue({
+      ok: true,
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        currentUserFeedback: {
+          id: 'feedback-1',
+          submittedAt: new Date().toISOString(),
+          followUpInterest: 'yes',
+        },
       },
     });
   });
 
-  it("shows the next-step module and routes planning help through concierge", async () => {
+  it('shows the next-step module and routes planning help through concierge', async () => {
     render(
-      <MemoryRouter initialEntries={["/dashboard/messages?tab=matches&matchId=match-1"]}>
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
         <DashboardMessagesPage />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("What happens next")).toBeInTheDocument();
+    expect(await screen.findByText('What happens next')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText("This match is ready for a concrete next step")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Move chat into a plan" })).toBeInTheDocument();
-      const stakeLinks = screen.getAllByRole("link", { name: "Open Date Stakes" });
-      expect(stakeLinks.some((link) => link.getAttribute("href") === "/dashboard/stakes?matchId=match-1")).toBe(
-        true,
-      );
+      expect(screen.getByText('This match is ready for a concrete next step')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Move chat into a plan' })).toBeInTheDocument();
+      const stakeLinks = screen.getAllByRole('link', { name: 'Open Date Stakes' });
+      expect(
+        stakeLinks.some(
+          (link) => link.getAttribute('href') === '/dashboard/stakes?matchId=match-1',
+        ),
+      ).toBe(true);
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Move chat into a plan" }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move chat into a plan' }));
 
     await waitFor(() => {
       expect(sendConciergeMessageMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          mode: "planner",
-          text: expect.stringContaining("Ari"),
+          mode: 'planner',
+          text: expect.stringContaining('Ari'),
           context: expect.objectContaining({
-            source: "dashboard_messages_next_step",
+            source: 'dashboard_messages_next_step',
           }),
         }),
       );
     });
+  });
+
+  it('lets the member submit a post-plan follow-through check-in', async () => {
+    const pastPlan: dashboardApi.DashboardMatchPlan = {
+      id: 'plan-1',
+      status: 'confirmed',
+      activity: 'Coffee',
+      venue: 'Bishop Arts',
+      startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+      isPast: true,
+      currentUserFeedback: null,
+    };
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(pastPlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(pastPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Post-plan check-in')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Interested in another date?'), 'yes');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit check-in' }));
+
+    await waitFor(() => {
+      expect(submitDashboardMatchPlanFeedbackMock).toHaveBeenCalledWith(
+        'match-1',
+        expect.objectContaining({
+          followUpInterest: 'yes',
+          connection: 4,
+          logistics: 4,
+          feltSafe: 5,
+        }),
+      );
+    });
+    expect(await screen.findByText('Your check-in: open to another date.')).toBeInTheDocument();
   });
 });

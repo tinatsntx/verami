@@ -1,74 +1,74 @@
-import { expect, test } from "@playwright/test";
-import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
+import { expect, test } from '@playwright/test';
+import { CORS_HEADERS, apiPath, fulfillPreflight } from './helpers/route';
 
-import { mockAuthenticatedUser } from "./helpers/auth";
+import { mockAuthenticatedUser } from './helpers/auth';
 
-test.describe("dashboard messages UI", () => {
-  test("renders constrained outgoing bubbles and visible composer", async ({ page }) => {
+test.describe('dashboard messages UI', () => {
+  test('renders constrained outgoing bubbles and visible composer', async ({ page }) => {
     const now = new Date().toISOString();
     const context = page.context();
 
     await mockAuthenticatedUser(page, {
-      userId: "dashboard-user-1",
-      email: "dashboard-user@example.com",
-      backendToken: "dashboard-token",
+      userId: 'dashboard-user-1',
+      email: 'dashboard-user@example.com',
+      backendToken: 'dashboard-token',
       seedLaunchGate: true,
     });
 
-    await context.route(apiPath("/me(?:\\?.*)?"), (route) => {
+    await context.route(apiPath('/me(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
           user: {
-            id: "dashboard-user-1",
-            email: "dashboard-user@example.com",
+            id: 'dashboard-user-1',
+            email: 'dashboard-user@example.com',
             emailVerifiedAt: now,
             intakeComplete: true,
-            phone: "+12125550101",
+            phone: '+12125550101',
             phoneVerifiedAt: now,
-            state: "ACTIVE",
-            role: "USER",
+            state: 'ACTIVE',
+            role: 'USER',
             createdAt: now,
             updatedAt: now,
           },
           profile: null,
           intake: {
-            id: "intake-1",
-            status: "SUBMITTED",
+            id: 'intake-1',
+            status: 'SUBMITTED',
             updatedAt: now,
           },
           features: {
             canAccessIntake: true,
             canUseMessaging: true,
             canSeeDiscovery: true,
-            profileStatus: "ACTIVE",
+            profileStatus: 'ACTIVE',
           },
-          nextStep: "READY_TO_USE",
+          nextStep: 'READY_TO_USE',
         }),
       });
     });
 
-    await context.route(apiPath("/v1/me/dashboard(?:\\?.*)?"), (route) => {
+    await context.route(apiPath('/v1/me/dashboard(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
           ok: true,
-          user: { id: "dashboard-user-1", name: "Tina", email: "dashboard-user@example.com" },
-          launchGate: { mode: "IN_PILOT", checkedAt: now },
-          intake: { status: "submitted", lastUpdatedAt: now },
+          user: { id: 'dashboard-user-1', name: 'Tina', email: 'dashboard-user@example.com' },
+          launchGate: { mode: 'IN_PILOT', checkedAt: now },
+          intake: { status: 'submitted', lastUpdatedAt: now },
           profileReadinessPercent: 92,
           profile: {
             snapshotSummary: {
-              relationshipIntent: "long term",
+              relationshipIntent: 'long term',
               ageRange: { min: 30, max: 45 },
               distanceKm: 25,
-              values: ["Playfulness", "Adventure"],
-              interests: ["Live music", "Weekend trips"],
-              dealbreakers: ["Non-communicator"],
+              values: ['Playfulness', 'Adventure'],
+              interests: ['Live music', 'Weekend trips'],
+              dealbreakers: ['Non-communicator'],
               politicsConsent: false,
               politics: null,
             },
@@ -79,32 +79,33 @@ test.describe("dashboard messages UI", () => {
           verification: {
             phoneVerified: true,
             phoneVerifiedAt: now,
-            selfieStatus: "approved",
+            selfieStatus: 'approved',
             selfieReviewReason: null,
           },
           membership: {
-            status: "active",
-            tier: "MEMBER",
-            membershipSource: "PAYPAL",
+            status: 'active',
+            tier: 'MEMBER',
+            membershipSource: 'PAYPAL',
             membershipActiveUntil: null,
-            paypalSubscriptionId: "sub_123",
+            paypalSubscriptionId: 'sub_123',
           },
           dateStakes: { pendingCount: 0, activeCount: 0 },
           counts: { unreadMessages: 0, newMatches: 1 },
           messages: {
             concierge: {
-              threadId: "concierge-thread",
-              lastMessage: { role: "assistant", text: "How can I help?", createdAt: now },
+              threadId: 'concierge-thread',
+              lastMessage: { role: 'assistant', text: 'How can I help?', createdAt: now },
             },
             matches: [
               {
-                matchId: "match-1",
-                partnerId: "partner-1",
-                partnerName: "Ari",
-                status: "chat_open",
+                matchId: 'match-1',
+                partnerId: 'partner-1',
+                partnerName: 'Ari',
+                status: 'chat_open',
                 createdAt: now,
                 unread: false,
-                lastMessage: { id: "m1", text: "Great to meet you!", createdAt: now },
+                plan: null,
+                lastMessage: { id: 'm1', text: 'Great to meet you!', createdAt: now },
               },
             ],
           },
@@ -113,19 +114,19 @@ test.describe("dashboard messages UI", () => {
       });
     });
 
-    await context.route(apiPath("/v1/concierge/thread(?:\\?.*)?"), (route) => {
+    await context.route(apiPath('/v1/concierge/thread(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
           ok: true,
-          thread: { id: "concierge-thread", messages: [] },
+          thread: { id: 'concierge-thread', messages: [] },
         }),
       });
     });
 
-    await context.route(apiPath("/v1/matches/chat/messages(?:\\?.*)?"), (route) => {
+    await context.route(apiPath('/v1/matches/chat/messages(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
@@ -133,7 +134,7 @@ test.describe("dashboard messages UI", () => {
         body: JSON.stringify({
           ok: true,
           chat: {
-            matchId: "match-1",
+            matchId: 'match-1',
             youConfirmed: true,
             themConfirmed: true,
             canChat: true,
@@ -142,16 +143,16 @@ test.describe("dashboard messages UI", () => {
           },
           messages: [
             {
-              id: "incoming-1",
-              senderId: "partner-1",
-              body: "Great to meet you here.",
+              id: 'incoming-1',
+              senderId: 'partner-1',
+              body: 'Great to meet you here.',
               createdAt: now,
               isYou: false,
             },
             {
-              id: "outgoing-1",
-              senderId: "dashboard-user-1",
-              body: "Likewise. Would you like to chat this week?",
+              id: 'outgoing-1',
+              senderId: 'dashboard-user-1',
+              body: 'Likewise. Would you like to chat this week?',
               createdAt: now,
               isYou: true,
             },
@@ -160,7 +161,7 @@ test.describe("dashboard messages UI", () => {
       });
     });
 
-    await context.route(apiPath("/v1/me/matches/match-1/profile(?:\\?.*)?"), (route) => {
+    await context.route(apiPath('/v1/me/matches/match-1/profile(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
@@ -168,23 +169,24 @@ test.describe("dashboard messages UI", () => {
         body: JSON.stringify({
           ok: true,
           profile: {
-            matchId: "match-1",
-            partnerId: "partner-1",
-            status: "chat_open",
-            displayName: "Ari",
+            matchId: 'match-1',
+            partnerId: 'partner-1',
+            status: 'chat_open',
+            displayName: 'Ari',
             age: 34,
-            city: "Dallas",
-            state: "TX",
-            bio: "Music and travel.",
+            city: 'Dallas',
+            state: 'TX',
+            bio: 'Music and travel.',
             photos: [],
             verification: { phoneVerified: true, selfieVerified: true },
+            plan: null,
             snapshotSummary: {
-              relationshipIntent: "long term",
+              relationshipIntent: 'long term',
               ageRange: { min: 30, max: 42 },
               distanceKm: 25,
-              values: ["Playfulness", "Adventure"],
-              interests: ["Live music", "Coffee"],
-              dealbreakers: ["Non-communicator"],
+              values: ['Playfulness', 'Adventure'],
+              interests: ['Live music', 'Coffee'],
+              dealbreakers: ['Non-communicator'],
               politicsConsent: false,
               politics: null,
             },
@@ -193,18 +195,22 @@ test.describe("dashboard messages UI", () => {
       });
     });
 
-    await page.goto("/dashboard/messages?tab=matches&matchId=match-1");
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
-    await expect(page.getByTestId("messages-composer")).toBeVisible();
-    await expect(page.getByTestId("messages-thread-scroll")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "What happens next" })).toBeVisible();
-    await expect(page.getByText("This match is ready for a concrete next step")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Move chat into a plan" })).toBeVisible();
+    await expect(page.getByTestId('messages-composer')).toBeVisible();
+    await expect(page.getByTestId('messages-thread-scroll')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What happens next' })).toBeVisible();
+    await expect(page.getByText('This match is ready for a concrete next step')).toBeVisible();
+    await expect(page.getByText('Plan loop')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open form' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Move chat into a plan' })).toBeVisible();
     await expect(
-      page.locator('a[href="/dashboard/stakes?matchId=match-1"]', { hasText: "Open Date Stakes" }).first(),
+      page
+        .locator('a[href="/dashboard/stakes?matchId=match-1"]', { hasText: 'Open Date Stakes' })
+        .first(),
     ).toBeVisible();
 
-    const outgoing = page.getByTestId("message-bubble-outgoing").first();
+    const outgoing = page.getByTestId('message-bubble-outgoing').first();
     await expect(outgoing).toBeVisible();
     const sizing = await outgoing.evaluate((node) => {
       const bubbleWidth = node.getBoundingClientRect().width;

@@ -1,20 +1,20 @@
-import { Router, type Request } from "express";
-import multer from "multer";
-import { z } from "zod";
+import { Router, type Request } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
 
-import { chemistryV2Enabled } from "../config/flags";
-import { prisma } from "../db/prisma";
-import { AppError, asyncHandler } from "../middleware/errors";
-import { isGodModeRequest } from "../services/godMode";
-import { resolveMembershipTier } from "../services/membershipTier";
-import { isPhoneVerified, resolvePhoneVerifiedAt } from "../services/phoneVerificationState";
+import { chemistryV2Enabled } from '../config/flags';
+import { prisma } from '../db/prisma';
+import { AppError, asyncHandler } from '../middleware/errors';
+import { isGodModeRequest } from '../services/godMode';
+import { resolveMembershipTier } from '../services/membershipTier';
+import { isPhoneVerified, resolvePhoneVerifiedAt } from '../services/phoneVerificationState';
 import {
   PROFILE_PHOTO_KEY_PREFIX,
   PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX,
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
   uploadProfilePhoto,
-} from "../services/profilePhotoStorage";
+} from '../services/profilePhotoStorage';
 import {
   chemistryScanSessionTtlMinutes,
   chemistryEnabled,
@@ -22,11 +22,10 @@ import {
   getChemistryState,
   resetChemistryArtifacts,
   type ChemistrySessionCreateInput,
-} from "../services/chemistry";
-import { getFaceCheckState } from "../services/faceCheck";
-import { buildMatchOperatingMetricsForUser } from "../services/matchOperatingMetrics";
-import { buildMemberActionPlan } from "../services/memberActionPlan";
-import { listStakesForMatch } from "../services/dateStakeService";
+} from '../services/chemistry';
+import { getFaceCheckState } from '../services/faceCheck';
+import { buildMatchOperatingMetricsForUser } from '../services/matchOperatingMetrics';
+import { buildMemberActionPlan } from '../services/memberActionPlan';
 
 export const dashboardRouter = Router();
 
@@ -60,9 +59,27 @@ const matchProfileParamSchema = z
   })
   .strict();
 
+const matchPlanCreateSchema = z
+  .object({
+    activity: z.string().trim().min(1).max(120),
+    venue: z.string().trim().min(1).max(160),
+    startsAt: z.string().trim().min(1).max(64),
+  })
+  .strict();
+
+const matchPlanFeedbackSchema = z
+  .object({
+    followUpInterest: z.enum(['yes', 'maybe', 'no']),
+    connection: z.number().int().min(1).max(5),
+    logistics: z.number().int().min(1).max(5),
+    feltSafe: z.number().int().min(1).max(5),
+    notes: z.string().trim().max(500).optional().nullable(),
+  })
+  .strict();
+
 const godModeTierSchema = z
   .object({
-    tier: z.enum(["FREE_CORE", "FOUNDING", "MEMBER"]),
+    tier: z.enum(['FREE_CORE', 'FOUNDING', 'MEMBER']),
   })
   .strict();
 
@@ -86,15 +103,15 @@ const chemistrySessionCreateSchema = z
     if (!Object.values(value.modules).some(Boolean)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["modules"],
-        message: "Choose at least one Chemistry module.",
+        path: ['modules'],
+        message: 'Choose at least one Chemistry module.',
       });
     }
     if (value.modules.bodyPresentation && value.bodyPresentationConfirmed !== true) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["bodyPresentationConfirmed"],
-        message: "Body presentation requires separate consent.",
+        path: ['bodyPresentationConfirmed'],
+        message: 'Body presentation requires separate consent.',
       });
     }
   });
@@ -102,17 +119,18 @@ const chemistrySessionCreateSchema = z
 const profilePhotoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
-}).single("file");
+}).single('file');
 const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
   profilePhotoUpload(req, res, (err: unknown) => {
     if (!err) {
       return next();
     }
-    if ((err as { name?: string }).name === "MulterError") {
-      const code = (err as { code?: string }).code ?? "upload_error";
-      const message = code === "LIMIT_FILE_SIZE" ? "Photo file is too large." : "Could not upload that photo.";
+    if ((err as { name?: string }).name === 'MulterError') {
+      const code = (err as { code?: string }).code ?? 'upload_error';
+      const message =
+        code === 'LIMIT_FILE_SIZE' ? 'Photo file is too large.' : 'Could not upload that photo.';
       return next(
-        new AppError(413, "photo_upload_error", message, {
+        new AppError(413, 'photo_upload_error', message, {
           reason: code.toLowerCase(),
         }),
       );
@@ -121,7 +139,7 @@ const handleProfilePhotoUpload = (req: any, res: any, next: any) => {
   });
 };
 
-type TierLabel = "FREE_CORE" | "FOUNDING" | "MEMBER";
+type TierLabel = 'FREE_CORE' | 'FOUNDING' | 'MEMBER';
 type DemoSeedMatch = {
   matchId: string;
   partnerId: string;
@@ -138,14 +156,14 @@ const DEFAULT_PROFILE_PHOTO_LIMITS: Record<TierLabel, number> = {
 type JsonRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): JsonRecord {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return {};
   }
   return value as JsonRecord;
 }
 
 function asString(value: unknown): string | null {
-  if (typeof value !== "string") {
+  if (typeof value !== 'string') {
     return null;
   }
   const trimmed = value.trim();
@@ -157,13 +175,13 @@ function asStringArray(value: unknown): string[] {
     return [];
   }
   return value
-    .filter((item): item is string => typeof item === "string")
+    .filter((item): item is string => typeof item === 'string')
     .map((item) => item.trim())
     .filter((item) => item.length > 0);
 }
 
 function parsePositiveInt(value: string | undefined): number | null {
-  if (typeof value !== "string") {
+  if (typeof value !== 'string') {
     return null;
   }
   const trimmed = value.trim();
@@ -197,11 +215,11 @@ function serializeChemistryStateForDashboard(state: Awaited<ReturnType<typeof ge
 
 function getProfilePhotoLimit(tierLabel: TierLabel): number {
   const envValue =
-    tierLabel === "FREE_CORE"
+    tierLabel === 'FREE_CORE'
       ? process.env.PROFILE_PHOTO_LIMIT_FREE
-      : tierLabel === "FOUNDING"
-      ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
-      : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
+      : tierLabel === 'FOUNDING'
+        ? process.env.PROFILE_PHOTO_LIMIT_FOUNDING
+        : process.env.PROFILE_PHOTO_LIMIT_MEMBER;
   const parsed = parsePositiveInt(envValue);
   if (parsed !== null) {
     return parsed;
@@ -218,7 +236,7 @@ function normalizeProfilePhotoUrl(value: string): string | null {
   }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return null;
     }
     return parsed.toString();
@@ -234,7 +252,7 @@ function asProfilePhotos(value: unknown): string[] {
   const seen = new Set<string>();
   const photos: string[] = [];
   for (const item of value) {
-    if (typeof item !== "string") {
+    if (typeof item !== 'string') {
       continue;
     }
     const normalized = normalizeProfilePhotoUrl(item);
@@ -251,37 +269,42 @@ function asProfilePhotos(value: unknown): string[] {
 }
 
 function resolveRequestOrigin(req: Request): string | null {
-  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwardedHost || req.get("host")?.trim();
+  const forwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.get('host')?.trim();
   if (!host) {
     return null;
   }
-  const forwardedProto = req.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const protocol = forwardedProto || req.protocol || "https";
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const protocol = forwardedProto || req.protocol || 'https';
   return `${protocol}://${host}`;
 }
 
 function resolveChemistryDeepLinkBase(): string {
-  const configured = (process.env.CHEMISTRY_MOBILE_DEEP_LINK ?? "verami://chemistry-scan").trim();
-  return configured.length ? configured : "verami://chemistry-scan";
+  const configured = (process.env.CHEMISTRY_MOBILE_DEEP_LINK ?? 'verami://chemistry-scan').trim();
+  return configured.length ? configured : 'verami://chemistry-scan';
 }
 
-function buildChemistryScanLinks(req: Request, token: string): {
+function buildChemistryScanLinks(
+  req: Request,
+  token: string,
+): {
   mobileDeepLink: string;
   mobileWebLink: string;
 } {
-  const origin = resolveRequestOrigin(req) ?? "https://intake.verami.app";
+  const origin = resolveRequestOrigin(req) ?? 'https://intake.verami.app';
   const apiOrigin = resolveRequestOrigin(req) ?? origin;
-  const mobileDeepLinkBase = resolveChemistryDeepLinkBase().replace(/\?$/, "");
-  const separator = mobileDeepLinkBase.includes("?") ? "&" : "?";
+  const mobileDeepLinkBase = resolveChemistryDeepLinkBase().replace(/\?$/, '');
+  const separator = mobileDeepLinkBase.includes('?') ? '&' : '?';
   const mobileDeepLink = `${mobileDeepLinkBase}${separator}token=${encodeURIComponent(token)}`;
-  const mobileWebBase = (process.env.CHEMISTRY_MOBILE_WEB_LINK ?? `${origin}/mobile/chemistry-scan`).replace(/\/+$/, "");
+  const mobileWebBase = (
+    process.env.CHEMISTRY_MOBILE_WEB_LINK ?? `${origin}/mobile/chemistry-scan`
+  ).replace(/\/+$/, '');
   let mobileWebLink = `${mobileWebBase}?token=${encodeURIComponent(token)}`;
   try {
     const linkUrl = new URL(mobileWebBase);
-    linkUrl.searchParams.set("token", token);
-    linkUrl.searchParams.set("open", mobileDeepLink);
-    linkUrl.searchParams.set("api", apiOrigin);
+    linkUrl.searchParams.set('token', token);
+    linkUrl.searchParams.set('open', mobileDeepLink);
+    linkUrl.searchParams.set('api', apiOrigin);
     mobileWebLink = linkUrl.toString();
   } catch {
     // Keep a safe fallback even if CHEMISTRY_MOBILE_WEB_LINK is malformed.
@@ -295,10 +318,10 @@ function buildChemistryScanLinks(req: Request, token: string): {
 
 function normalizePhotoPath(key: string): string {
   const relative = key
-    .replace(PROFILE_PHOTO_KEY_PREFIX, "")
-    .split("/")
+    .replace(PROFILE_PHOTO_KEY_PREFIX, '')
+    .split('/')
     .map((segment) => encodeURIComponent(segment))
-    .join("/");
+    .join('/');
   return `${PROFILE_PHOTO_LOCAL_PUBLIC_PREFIX}/${relative}`;
 }
 
@@ -310,23 +333,26 @@ function ensureRenderablePhotoUrl(value: string, requestOrigin: string | null): 
   if (/^(https?:|data:|blob:)/i.test(trimmed)) {
     return trimmed;
   }
-  if (trimmed.startsWith("//")) {
+  if (trimmed.startsWith('//')) {
     return `https:${trimmed}`;
   }
 
-  let pathValue = trimmed.startsWith("/") ? trimmed : null;
+  let pathValue = trimmed.startsWith('/') ? trimmed : null;
   const key = normalizeProfilePhotoStorageKey(trimmed);
   if (key) {
     pathValue = normalizePhotoPath(key);
   }
 
-  if (pathValue?.startsWith("/") && requestOrigin) {
+  if (pathValue?.startsWith('/') && requestOrigin) {
     return `${requestOrigin}${pathValue}`;
   }
   return pathValue ?? trimmed;
 }
 
-async function resolvePhotoUrlsForResponse(values: string[], requestOrigin: string | null): Promise<string[]> {
+async function resolvePhotoUrlsForResponse(
+  values: string[],
+  requestOrigin: string | null,
+): Promise<string[]> {
   if (!values.length) {
     return [];
   }
@@ -410,21 +436,24 @@ async function filterStoredPhotoKeysByResolvable(values: string[]): Promise<stri
   return filtered;
 }
 
-function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
-  if (typeof profileName === "string" && profileName.trim().length > 0) {
+function deriveDisplayName(
+  profileName: string | null | undefined,
+  email: string | null | undefined,
+): string {
+  if (typeof profileName === 'string' && profileName.trim().length > 0) {
     return profileName.trim();
   }
-  if (typeof email === "string") {
-    const localPart = email.split("@", 1)[0]?.trim();
+  if (typeof email === 'string') {
+    const localPart = email.split('@', 1)[0]?.trim();
     if (localPart && localPart.length > 0) {
       return localPart;
     }
   }
-  return "Member";
+  return 'Member';
 }
 
 function demoEmailFor(userId: string, slot: number): string {
-  const suffix = userId.replace(/-/g, "").slice(0, 12);
+  const suffix = userId.replace(/-/g, '').slice(0, 12);
   return `demo.match.${slot}.${suffix}@verami.test`;
 }
 
@@ -436,35 +465,35 @@ function demoProfile(slot: number): {
 } {
   if (slot === 1) {
     return {
-      displayName: "Ari",
-      bio: "I like clear communication, playful energy, and intentional dating.",
-      values: ["Playfulness", "Reliability", "Growth"],
-      interests: ["Live music", "Cooking", "Weekend trips"],
+      displayName: 'Ari',
+      bio: 'I like clear communication, playful energy, and intentional dating.',
+      values: ['Playfulness', 'Reliability', 'Growth'],
+      interests: ['Live music', 'Cooking', 'Weekend trips'],
     };
   }
   if (slot === 2) {
     return {
-      displayName: "Jordan",
-      bio: "Looking for a steady relationship with kindness, curiosity, and follow-through.",
-      values: ["Kindness", "Consistency", "Adventure"],
-      interests: ["Coffee walks", "Museums", "Fitness"],
+      displayName: 'Jordan',
+      bio: 'Looking for a steady relationship with kindness, curiosity, and follow-through.',
+      values: ['Kindness', 'Consistency', 'Adventure'],
+      interests: ['Coffee walks', 'Museums', 'Fitness'],
     };
   }
   return {
-    displayName: "Taylor",
-    bio: "Big on respect, shared effort, and building something real.",
-    values: ["Respect", "Honesty", "Humor"],
-    interests: ["Brunch", "Hiking", "Comedy shows"],
+    displayName: 'Taylor',
+    bio: 'Big on respect, shared effort, and building something real.',
+    values: ['Respect', 'Honesty', 'Humor'],
+    interests: ['Brunch', 'Hiking', 'Comedy shows'],
   };
 }
 
 function demoPhotoSet(slot: number): string[] {
   const seeds =
     slot === 1
-      ? ["verami-demo-ari-1", "verami-demo-ari-2", "verami-demo-ari-3"]
+      ? ['verami-demo-ari-1', 'verami-demo-ari-2', 'verami-demo-ari-3']
       : slot === 2
-      ? ["verami-demo-jordan-1", "verami-demo-jordan-2", "verami-demo-jordan-3"]
-      : ["verami-demo-taylor-1", "verami-demo-taylor-2", "verami-demo-taylor-3"];
+        ? ['verami-demo-jordan-1', 'verami-demo-jordan-2', 'verami-demo-jordan-3']
+        : ['verami-demo-taylor-1', 'verami-demo-taylor-2', 'verami-demo-taylor-3'];
   return seeds.map((seed) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/720/960`);
 }
 
@@ -492,7 +521,11 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
     },
   });
   if (!actor || !actor.profile) {
-    throw new AppError(404, "profile_not_found", "Complete your profile before seeding demo matches.");
+    throw new AppError(
+      404,
+      'profile_not_found',
+      'Complete your profile before seeding demo matches.',
+    );
   }
 
   const seededMatches: DemoSeedMatch[] = [];
@@ -509,11 +542,11 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         intakeComplete: true,
         phoneVerified: true,
         phoneVerifiedAt: now,
-        selfieStatus: "approved",
+        selfieStatus: 'approved',
         selfieUploadedAt: now,
-        launchMode: "IN_PILOT",
+        launchMode: 'IN_PILOT',
         launchCheckedAt: now,
-        planStatus: "inactive",
+        planStatus: 'inactive',
       },
       update: {
         verified: true,
@@ -521,9 +554,9 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         intakeComplete: true,
         phoneVerified: true,
         phoneVerifiedAt: now,
-        selfieStatus: "approved",
+        selfieStatus: 'approved',
         selfieUploadedAt: now,
-        launchMode: "IN_PILOT",
+        launchMode: 'IN_PILOT',
         launchCheckedAt: now,
       },
       select: { id: true },
@@ -555,9 +588,9 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
       create: {
         userId: demoUser.id,
         map: {
-          city: "Dallas",
-          state: "TX",
-          relationship_intent: "long_term",
+          city: 'Dallas',
+          state: 'TX',
+          relationship_intent: 'long_term',
           values: seed.values,
           interests: seed.interests,
           dealbreakers: { must_not: [] },
@@ -566,9 +599,9 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
       },
       update: {
         map: {
-          city: "Dallas",
-          state: "TX",
-          relationship_intent: "long_term",
+          city: 'Dallas',
+          state: 'TX',
+          relationship_intent: 'long_term',
           values: seed.values,
           interests: seed.interests,
           dealbreakers: { must_not: [] },
@@ -592,7 +625,7 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         data: {
           a: userId,
           b: demoUser.id,
-          status: "chat_open",
+          status: 'chat_open',
           aChatConfirmedAt: now,
           bChatConfirmedAt: now,
           chatOpenedAt: now,
@@ -604,7 +637,7 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
       await prisma.match.update({
         where: { id: match.id },
         data: {
-          status: "chat_open",
+          status: 'chat_open',
           aChatConfirmedAt: now,
           bChatConfirmedAt: now,
           chatOpenedAt: now,
@@ -623,7 +656,10 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         data: {
           matchId: match.id,
           senderId: demoUser.id,
-          body: slot === 1 ? "Hey! Would love to chat and see if we click." : "Hi, your profile stood out to me.",
+          body:
+            slot === 1
+              ? 'Hey! Would love to chat and see if we click.'
+              : 'Hi, your profile stood out to me.',
           createdAt: firstCreatedAt,
         },
       });
@@ -631,7 +667,7 @@ async function seedDemoMatchesForUser(userId: string): Promise<DemoSeedMatch[]> 
         data: {
           matchId: match.id,
           senderId: userId,
-          body: "Great to meet you here. I’m open to planning something this week.",
+          body: 'Great to meet you here. I’m open to planning something this week.',
           createdAt: secondCreatedAt,
         },
       });
@@ -672,50 +708,52 @@ function computeProfileReadiness(params: {
 }
 
 function normalizeSelfieStatus(value: string | null | undefined): string {
-  const normalized = (value ?? "").trim().toLowerCase();
+  const normalized = (value ?? '').trim().toLowerCase();
   if (!normalized.length) {
-    return "none";
+    return 'none';
   }
   return normalized;
 }
 
-function formatTierLabel(tier: "FREE" | "FOUNDING_VERIFIED" | "VERIFIED"): "FREE_CORE" | "FOUNDING" | "MEMBER" {
-  if (tier === "FOUNDING_VERIFIED") {
-    return "FOUNDING";
+function formatTierLabel(
+  tier: 'FREE' | 'FOUNDING_VERIFIED' | 'VERIFIED',
+): 'FREE_CORE' | 'FOUNDING' | 'MEMBER' {
+  if (tier === 'FOUNDING_VERIFIED') {
+    return 'FOUNDING';
   }
-  if (tier === "VERIFIED") {
-    return "MEMBER";
+  if (tier === 'VERIFIED') {
+    return 'MEMBER';
   }
-  return "FREE_CORE";
+  return 'FREE_CORE';
 }
 
-function buildGodModeTierPatch(tier: "FREE_CORE" | "FOUNDING" | "MEMBER") {
+function buildGodModeTierPatch(tier: 'FREE_CORE' | 'FOUNDING' | 'MEMBER') {
   const farFuture = new Date();
   farFuture.setFullYear(farFuture.getFullYear() + 10);
-  if (tier === "FREE_CORE") {
+  if (tier === 'FREE_CORE') {
     return {
-      planStatus: "inactive" as const,
-      membershipStatus: "INACTIVE" as const,
+      planStatus: 'inactive' as const,
+      membershipStatus: 'INACTIVE' as const,
       membershipSource: null,
       membershipActiveUntil: null,
       paypalSubscriptionId: null,
       paypalPayerId: null,
     };
   }
-  if (tier === "FOUNDING") {
+  if (tier === 'FOUNDING') {
     return {
-      planStatus: "active_paid" as const,
-      membershipStatus: "ACTIVE" as const,
-      membershipSource: "FOUNDING" as const,
+      planStatus: 'active_paid' as const,
+      membershipStatus: 'ACTIVE' as const,
+      membershipSource: 'FOUNDING' as const,
       membershipActiveUntil: farFuture,
       paypalSubscriptionId: null,
       paypalPayerId: null,
     };
   }
   return {
-    planStatus: "active_paid" as const,
-    membershipStatus: "ACTIVE" as const,
-    membershipSource: "PAYPAL" as const,
+    planStatus: 'active_paid' as const,
+    membershipStatus: 'ACTIVE' as const,
+    membershipSource: 'PAYPAL' as const,
     membershipActiveUntil: farFuture,
     paypalSubscriptionId: null,
     paypalPayerId: null,
@@ -726,10 +764,15 @@ function buildSnapshotSummary(mapValue: JsonRecord) {
   const politicsRaw = asRecord(mapValue.politics);
   const ageMinRaw = mapValue.age_min;
   const ageMaxRaw = mapValue.age_max;
-  const ageMin = typeof ageMinRaw === "number" && Number.isFinite(ageMinRaw) ? Math.round(ageMinRaw) : null;
-  const ageMax = typeof ageMaxRaw === "number" && Number.isFinite(ageMaxRaw) ? Math.round(ageMaxRaw) : null;
+  const ageMin =
+    typeof ageMinRaw === 'number' && Number.isFinite(ageMinRaw) ? Math.round(ageMinRaw) : null;
+  const ageMax =
+    typeof ageMaxRaw === 'number' && Number.isFinite(ageMaxRaw) ? Math.round(ageMaxRaw) : null;
   const distanceRaw = mapValue.distance_km;
-  const distanceKm = typeof distanceRaw === "number" && Number.isFinite(distanceRaw) ? Math.round(distanceRaw) : null;
+  const distanceKm =
+    typeof distanceRaw === 'number' && Number.isFinite(distanceRaw)
+      ? Math.round(distanceRaw)
+      : null;
   const values = asStringArray(mapValue.values).slice(0, 4);
   const interests = asStringArray(mapValue.interests).slice(0, 4);
   const mustNot = asStringArray(asRecord(mapValue.dealbreakers).must_not).slice(0, 4);
@@ -741,9 +784,9 @@ function buildSnapshotSummary(mapValue: JsonRecord) {
   const politics =
     politicalLeaningRaw || politicalImportanceRaw || politicalOpennessRaw
       ? {
-          leaning: politicalLeaningRaw ?? "prefer_not",
-          importance: politicalImportanceRaw ?? "not_important",
-          openness: politicalOpennessRaw ?? "prefer_not",
+          leaning: politicalLeaningRaw ?? 'prefer_not',
+          importance: politicalImportanceRaw ?? 'not_important',
+          openness: politicalOpennessRaw ?? 'prefer_not',
         }
       : null;
 
@@ -776,42 +819,45 @@ function calculateAgeYears(birthdate: Date | null | undefined): number | null {
 }
 
 function isMissingConversationTableError(error: unknown): boolean {
-  if (!error || typeof error !== "object") {
+  if (!error || typeof error !== 'object') {
     return false;
   }
   const candidate = error as { code?: unknown; message?: unknown; meta?: JsonRecord };
-  const code = typeof candidate.code === "string" ? candidate.code : "";
-  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
-  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
-  if (code === "P2021" && (table.includes("conversation_threads") || table.includes("conversation_messages"))) {
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const table = typeof candidate.meta?.table === 'string' ? candidate.meta.table.toLowerCase() : '';
+  const message = typeof candidate.message === 'string' ? candidate.message.toLowerCase() : '';
+  if (
+    code === 'P2021' &&
+    (table.includes('conversation_threads') || table.includes('conversation_messages'))
+  ) {
     return true;
   }
   return (
-    message.includes("conversation_threads") ||
-    message.includes("conversation_messages")
-  ) && (message.includes("does not exist") || message.includes("not found"));
+    (message.includes('conversation_threads') || message.includes('conversation_messages')) &&
+    (message.includes('does not exist') || message.includes('not found'))
+  );
 }
 
 function isMissingKnownTable(error: unknown, tableTokens: string[]): boolean {
-  if (!error || typeof error !== "object") {
+  if (!error || typeof error !== 'object') {
     return false;
   }
   const candidate = error as { code?: unknown; message?: unknown; meta?: JsonRecord };
-  const code = typeof candidate.code === "string" ? candidate.code : "";
-  const table = typeof candidate.meta?.table === "string" ? candidate.meta.table.toLowerCase() : "";
-  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const table = typeof candidate.meta?.table === 'string' ? candidate.meta.table.toLowerCase() : '';
+  const message = typeof candidate.message === 'string' ? candidate.message.toLowerCase() : '';
   const hasToken = tableTokens.some((token) => table.includes(token) || message.includes(token));
   if (!hasToken) {
     return false;
   }
-  if (code === "P2021") {
+  if (code === 'P2021') {
     return true;
   }
-  return message.includes("does not exist") || message.includes("not found");
+  return message.includes('does not exist') || message.includes('not found');
 }
 
 function isMissingDateStakeTableError(error: unknown): boolean {
-  return isMissingKnownTable(error, ["datestake", "date_stakes"]);
+  return isMissingKnownTable(error, ['datestake', 'date_stakes']);
 }
 
 function serializeDashboardDateStake(stake: {
@@ -842,12 +888,191 @@ function serializeDashboardDateStake(stake: {
   };
 }
 
+function isMissingDatePlanTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ['dateplan', 'dates']);
+}
+
+function isMissingFeedbackTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ['feedback']);
+}
+
+function parseIsoDateInput(value: string): Date | null {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed;
+}
+
+function normalizeEntityStatus(value: string | null | undefined, fallback: string): string {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : fallback;
+}
+
+function normalizeFeedbackInterest(value: unknown): 'yes' | 'maybe' | 'no' | null {
+  const normalized = asString(value)?.toLowerCase();
+  if (normalized === 'yes' || normalized === 'maybe' || normalized === 'no') {
+    return normalized;
+  }
+  return null;
+}
+
+function serializeDashboardPlanSummary(
+  plan: {
+    id: string;
+    activity: string | null;
+    venue: string | null;
+    startsAt: Date | null;
+    status: string | null;
+  },
+  feedback:
+    | {
+        id: string;
+        createdAt: Date;
+        scores: unknown;
+      }
+    | null
+    | undefined,
+) {
+  const startsAtIso = plan.startsAt?.toISOString() ?? null;
+  const startsAtValue = startsAtIso ? new Date(startsAtIso).getTime() : null;
+  return {
+    id: plan.id,
+    status: normalizeEntityStatus(plan.status, 'confirmed'),
+    activity: plan.activity ?? null,
+    venue: plan.venue ?? null,
+    startsAt: startsAtIso,
+    isPast: typeof startsAtValue === 'number' ? startsAtValue <= Date.now() : false,
+    currentUserFeedback: feedback
+      ? {
+          id: feedback.id,
+          submittedAt: feedback.createdAt.toISOString(),
+          followUpInterest: normalizeFeedbackInterest(asRecord(feedback.scores).followUpInterest),
+        }
+      : null,
+  };
+}
+
+async function loadLatestDashboardDateStakes(matchIds: string[]) {
+  const latestByMatch = new Map<string, ReturnType<typeof serializeDashboardDateStake>>();
+  if (!matchIds.length) {
+    return latestByMatch;
+  }
+
+  const stakes = await prisma.dateStake.findMany({
+    where: {
+      matchId: { in: matchIds },
+    },
+    orderBy: [{ createdAt: 'desc' }, { updatedAt: 'desc' }],
+    select: {
+      id: true,
+      matchId: true,
+      status: true,
+      amountCents: true,
+      currency: true,
+      graceWindowHours: true,
+      ruleOutcome: true,
+      createdAt: true,
+      updatedAt: true,
+      authorizedAt: true,
+      releasedAt: true,
+      completedAt: true,
+    },
+  });
+
+  for (const stake of stakes) {
+    if (!latestByMatch.has(stake.matchId)) {
+      latestByMatch.set(stake.matchId, serializeDashboardDateStake(stake));
+    }
+  }
+
+  return latestByMatch;
+}
+
+async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
+  const latestByMatch = new Map<string, ReturnType<typeof serializeDashboardPlanSummary>>();
+  if (!matchIds.length) {
+    return latestByMatch;
+  }
+
+  const plans = await prisma.datePlan.findMany({
+    where: {
+      matchId: { in: matchIds },
+    },
+    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true,
+      matchId: true,
+      activity: true,
+      venue: true,
+      startsAt: true,
+      status: true,
+    },
+  });
+
+  const latestPlanByMatch = new Map<
+    string,
+    {
+      id: string;
+      matchId: string | null;
+      activity: string | null;
+      venue: string | null;
+      startsAt: Date | null;
+      status: string | null;
+    }
+  >();
+  for (const plan of plans) {
+    if (plan.matchId && !latestPlanByMatch.has(plan.matchId)) {
+      latestPlanByMatch.set(plan.matchId, plan);
+    }
+  }
+
+  const feedbackByDateId = new Map<
+    string,
+    {
+      id: string;
+      dateId: string | null;
+      createdAt: Date;
+      scores: unknown;
+    }
+  >();
+
+  const dateIds = [...latestPlanByMatch.values()].map((plan) => plan.id);
+  if (dateIds.length) {
+    const feedbackEntries = await prisma.feedback.findMany({
+      where: {
+        dateId: { in: dateIds },
+        fromUser: userId,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        dateId: true,
+        createdAt: true,
+        scores: true,
+      },
+    });
+
+    for (const feedback of feedbackEntries) {
+      if (feedback.dateId && !feedbackByDateId.has(feedback.dateId)) {
+        feedbackByDateId.set(feedback.dateId, feedback);
+      }
+    }
+  }
+
+  for (const [matchId, plan] of latestPlanByMatch.entries()) {
+    latestByMatch.set(matchId, serializeDashboardPlanSummary(plan, feedbackByDateId.get(plan.id)));
+  }
+
+  return latestByMatch;
+}
+
 function isMissingMatchSlateTableError(error: unknown): boolean {
-  return isMissingKnownTable(error, ["matchslate", "match_slates"]);
+  return isMissingKnownTable(error, ['matchslate', 'match_slates']);
 }
 
 function isMissingRcfaTableError(error: unknown): boolean {
-  return isMissingKnownTable(error, ["rcfa_assessment_results", "rcfaassessmentresult"]);
+  return isMissingKnownTable(error, ['rcfa_assessment_results', 'rcfaassessmentresult']);
 }
 
 async function buildProfileResponse(params: {
@@ -881,11 +1106,11 @@ async function buildProfileResponse(params: {
 }
 
 dashboardRouter.get(
-  "/dashboard",
+  '/dashboard',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const user = await prisma.user.findUnique({
@@ -920,7 +1145,7 @@ dashboardRouter.get(
     });
 
     if (!user) {
-      throw new AppError(404, "not_found");
+      throw new AppError(404, 'not_found');
     }
 
     const valuesMap = asRecord(user.valuesMap?.map);
@@ -931,7 +1156,11 @@ dashboardRouter.get(
       Boolean(valuesMap.relationship_intent) ||
       asStringArray(valuesMap.values).length > 0 ||
       asStringArray(valuesMap.interests).length > 0;
-    const intakeStatus = user.intakeComplete ? "submitted" : hasIntakeSignals ? "in_progress" : "not_started";
+    const intakeStatus = user.intakeComplete
+      ? 'submitted'
+      : hasIntakeSignals
+        ? 'in_progress'
+        : 'not_started';
     const selfieStatus = normalizeSelfieStatus(user.selfieStatus);
     const phoneVerified = isPhoneVerified({
       phoneVerified: user.phoneVerified,
@@ -960,20 +1189,21 @@ dashboardRouter.get(
       hasBio,
       hasLocation: Boolean(asString(valuesMap.city) || asString(valuesMap.state)),
       hasIntent: Boolean(snapshotSummary.relationshipIntent),
-      hasInterestsOrValues: snapshotSummary.values.length > 0 || snapshotSummary.interests.length > 0,
+      hasInterestsOrValues:
+        snapshotSummary.values.length > 0 || snapshotSummary.interests.length > 0,
       hasAgePrefs:
-        typeof user.preferences?.ageMin === "number" ||
-        typeof user.preferences?.ageMax === "number" ||
+        typeof user.preferences?.ageMin === 'number' ||
+        typeof user.preferences?.ageMax === 'number' ||
         Boolean(snapshotSummary.ageRange),
       phoneVerified,
-      selfieApproved: selfieStatus === "approved",
+      selfieApproved: selfieStatus === 'approved',
     });
 
     const matchRows = await prisma.match.findMany({
       where: {
         OR: [{ a: userId }, { b: userId }],
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: 'desc' },
       take: 20,
       select: {
         id: true,
@@ -995,7 +1225,7 @@ dashboardRouter.get(
           },
         },
         messages: {
-          orderBy: { createdAt: "desc" },
+          orderBy: { createdAt: 'desc' },
           take: 1,
           select: {
             id: true,
@@ -1007,22 +1237,48 @@ dashboardRouter.get(
       },
     });
 
+    const matchIds = matchRows.map((match) => match.id);
+    let latestDateStakeByMatch = new Map<string, ReturnType<typeof serializeDashboardDateStake>>();
+    try {
+      latestDateStakeByMatch = await loadLatestDashboardDateStakes(matchIds);
+    } catch (error) {
+      if (!isMissingDateStakeTableError(error)) {
+        throw error;
+      }
+    }
+
+    let latestPlanByMatch = new Map<string, ReturnType<typeof serializeDashboardPlanSummary>>();
+    try {
+      latestPlanByMatch = await loadLatestDashboardPlans(matchIds, userId);
+    } catch (error) {
+      if (!isMissingDatePlanTableError(error) && !isMissingFeedbackTableError(error)) {
+        throw error;
+      }
+    }
+
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
       const partnerId = match.a === userId ? match.b : match.a;
-      const partnerName = deriveDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
+      const partnerName = deriveDisplayName(
+        partner?.profile?.displayName ?? null,
+        partner?.email ?? null,
+      );
       const lastMessage = match.messages[0];
       const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
-      const introWindowClosed = Boolean(match.closesAt && match.closesAt <= new Date() && !lastMessage);
+      const introWindowClosed = Boolean(
+        match.closesAt && match.closesAt <= new Date() && !lastMessage,
+      );
       return {
         matchId: match.id,
         partnerId,
         partnerName,
-        status: match.status ?? "unknown",
+        status: match.status ?? 'unknown',
         createdAt: match.createdAt.toISOString(),
         closesAt: match.closesAt?.toISOString() ?? null,
         introWindowClosed,
         unread,
+        dateStake: latestDateStakeByMatch.get(match.id) ?? null,
+        plan: latestPlanByMatch.get(match.id) ?? null,
         lastMessage: lastMessage
           ? {
               id: lastMessage.id,
@@ -1035,7 +1291,7 @@ dashboardRouter.get(
 
     const unreadMatchesCount = matchItems.reduce((count, item) => count + (item.unread ? 1 : 0), 0);
     const pendingMatchesCount = matchItems.reduce(
-      (count, item) => count + (item.status === "chat_pending" ? 1 : 0),
+      (count, item) => count + (item.status === 'chat_pending' ? 1 : 0),
       0,
     );
 
@@ -1048,13 +1304,13 @@ dashboardRouter.get(
         where: {
           userId_kind: {
             userId,
-            kind: "concierge",
+            kind: 'concierge',
           },
         },
         select: {
           id: true,
           messages: {
-            orderBy: { createdAt: "desc" },
+            orderBy: { createdAt: 'desc' },
             take: 1,
             select: {
               role: true,
@@ -1093,13 +1349,13 @@ dashboardRouter.get(
         prisma.dateStake.count({
           where: {
             ...stakeWhere,
-            status: "pending",
+            status: 'pending',
           },
         }),
         prisma.dateStake.count({
           where: {
             ...stakeWhere,
-            status: { in: ["authorized", "released_one", "released_both"] },
+            status: { in: ['authorized', 'released_one', 'released_both'] },
           },
         }),
       ]);
@@ -1122,14 +1378,14 @@ dashboardRouter.get(
     }
 
     let latestRcfa: {
-      interpretability: "INTERPRETABLE" | "CAUTION" | "NOT_INTERPRETABLE";
+      interpretability: 'INTERPRETABLE' | 'CAUTION' | 'NOT_INTERPRETABLE';
       dataQualityScore: number;
       profileSummary: unknown;
     } | null = null;
     try {
       latestRcfa = await prisma.rcfaAssessmentResult.findFirst({
         where: { userId },
-        orderBy: { completedAt: "desc" },
+        orderBy: { completedAt: 'desc' },
         select: {
           interpretability: true,
           dataQualityScore: true,
@@ -1251,11 +1507,11 @@ dashboardRouter.get(
 );
 
 dashboardRouter.get(
-  "/matches/:matchId/profile",
+  '/matches/:matchId/profile',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const params = matchProfileParamSchema.parse(req.params);
@@ -1300,15 +1556,15 @@ dashboardRouter.get(
     });
 
     if (!match) {
-      throw new AppError(404, "match_not_found", "That match could not be found.");
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
     }
     if (match.a !== userId && match.b !== userId) {
-      throw new AppError(403, "forbidden", "You do not have access to that match profile.");
+      throw new AppError(403, 'forbidden', 'You do not have access to that match profile.');
     }
 
     const partner = match.a === userId ? match.userB : match.userA;
     if (!partner || !partner.profile) {
-      throw new AppError(404, "profile_not_found", "Match profile is unavailable.");
+      throw new AppError(404, 'profile_not_found', 'Match profile is unavailable.');
     }
 
     const requestOrigin = resolveRequestOrigin(req);
@@ -1319,10 +1575,20 @@ dashboardRouter.get(
     const mapValue = asRecord(partner.valuesMap?.map);
     let latestDateStake = null;
     try {
-      const [stake] = await listStakesForMatch(match.id);
-      latestDateStake = stake ? serializeDashboardDateStake(stake) : null;
+      const latestStakeByMatch = await loadLatestDashboardDateStakes([match.id]);
+      latestDateStake = latestStakeByMatch.get(match.id) ?? null;
     } catch (error) {
       if (!isMissingDateStakeTableError(error)) {
+        throw error;
+      }
+    }
+
+    let latestPlan = null;
+    try {
+      const latestPlanByMatch = await loadLatestDashboardPlans([match.id], userId);
+      latestPlan = latestPlanByMatch.get(match.id) ?? null;
+    } catch (error) {
+      if (!isMissingDatePlanTableError(error) && !isMissingFeedbackTableError(error)) {
         throw error;
       }
     }
@@ -1332,7 +1598,7 @@ dashboardRouter.get(
       profile: {
         matchId: match.id,
         partnerId: partner.id,
-        status: match.status ?? "chat_pending",
+        status: match.status ?? 'chat_pending',
         displayName: deriveDisplayName(partner.profile.displayName, partner.email),
         age: calculateAgeYears(partner.profile.birthdate),
         city: asString(mapValue.city),
@@ -1340,18 +1606,283 @@ dashboardRouter.get(
         bio: partner.profile.bio ?? null,
         photos: profilePhotos,
         dateStake: latestDateStake,
+        plan: latestPlan,
         snapshotSummary: buildSnapshotSummary(mapValue),
       },
     });
   }),
 );
 
-dashboardRouter.get(
-  "/god-mode",
+dashboardRouter.post(
+  '/matches/:matchId/plan',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const payload = matchPlanCreateSchema.parse(req.body);
+    const startsAt = parseIsoDateInput(payload.startsAt);
+    if (!startsAt) {
+      throw new AppError(400, 'validation_error', 'Enter a valid plan time.', {
+        reason: 'invalid_plan_time',
+        fields: { startsAt: ['Enter a valid plan time.'] },
+      });
+    }
+    if (startsAt.getTime() < Date.now()) {
+      throw new AppError(400, 'validation_error', 'Plan time needs to be in the future.', {
+        reason: 'plan_time_in_past',
+        fields: { startsAt: ['Plan time needs to be in the future.'] },
+      });
+    }
+
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    let planRecord: {
+      id: string;
+      activity: string | null;
+      venue: string | null;
+      startsAt: Date | null;
+      status: string | null;
+    };
+    try {
+      const latestExistingPlan = await prisma.datePlan.findFirst({
+        where: { matchId: match.id },
+        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          startsAt: true,
+          status: true,
+        },
+      });
+
+      const shouldUpdateExisting =
+        latestExistingPlan &&
+        normalizeEntityStatus(latestExistingPlan.status, 'confirmed').toLowerCase() !==
+          'canceled' &&
+        (!latestExistingPlan.startsAt ||
+          latestExistingPlan.startsAt.getTime() >= Date.now() - 12 * 60 * 60 * 1000);
+
+      if (shouldUpdateExisting) {
+        planRecord = await prisma.datePlan.update({
+          where: { id: latestExistingPlan.id },
+          data: {
+            activity: payload.activity,
+            venue: payload.venue,
+            startsAt,
+            status: 'confirmed',
+          },
+          select: {
+            id: true,
+            activity: true,
+            venue: true,
+            startsAt: true,
+            status: true,
+          },
+        });
+      } else {
+        planRecord = await prisma.datePlan.create({
+          data: {
+            matchId: match.id,
+            activity: payload.activity,
+            venue: payload.venue,
+            startsAt,
+            status: 'confirmed',
+          },
+          select: {
+            id: true,
+            activity: true,
+            venue: true,
+            startsAt: true,
+            status: true,
+          },
+        });
+      }
+    } catch (error) {
+      if (isMissingDatePlanTableError(error)) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan: serializeDashboardPlanSummary(planRecord, null),
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/plan-feedback',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const payload = matchPlanFeedbackSchema.parse(req.body);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    let latestPlan: {
+      id: string;
+      activity: string | null;
+      venue: string | null;
+      startsAt: Date | null;
+      status: string | null;
+    } | null = null;
+    try {
+      latestPlan = await prisma.datePlan.findFirst({
+        where: { matchId: match.id },
+        orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          activity: true,
+          venue: true,
+          startsAt: true,
+          status: true,
+        },
+      });
+    } catch (error) {
+      if (isMissingDatePlanTableError(error)) {
+        throw new AppError(
+          503,
+          'plan_unavailable',
+          'Follow-through check-ins are unavailable right now.',
+          {
+            reason: 'plan_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    if (!latestPlan) {
+      throw new AppError(
+        404,
+        'plan_not_found',
+        'Confirm a plan before you submit a follow-through check-in.',
+      );
+    }
+    if (latestPlan.startsAt && latestPlan.startsAt.getTime() > Date.now()) {
+      throw new AppError(
+        409,
+        'plan_feedback_not_ready',
+        'Check back in after the scheduled plan time passes.',
+        {
+          reason: 'plan_feedback_too_early',
+        },
+      );
+    }
+
+    const scores = {
+      followUpInterest: payload.followUpInterest,
+      connection: payload.connection,
+      logistics: payload.logistics,
+      feltSafe: payload.feltSafe,
+    };
+
+    let feedbackRecord: {
+      id: string;
+      createdAt: Date;
+      scores: unknown;
+    };
+    try {
+      const existingFeedback = await prisma.feedback.findFirst({
+        where: {
+          dateId: latestPlan.id,
+          fromUser: userId,
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+        },
+      });
+
+      if (existingFeedback) {
+        feedbackRecord = await prisma.feedback.update({
+          where: { id: existingFeedback.id },
+          data: {
+            scores: scores as any,
+            notes: payload.notes ? payload.notes.trim() : null,
+          },
+          select: {
+            id: true,
+            createdAt: true,
+            scores: true,
+          },
+        });
+      } else {
+        feedbackRecord = await prisma.feedback.create({
+          data: {
+            dateId: latestPlan.id,
+            fromUser: userId,
+            scores: scores as any,
+            notes: payload.notes ? payload.notes.trim() : null,
+          },
+          select: {
+            id: true,
+            createdAt: true,
+            scores: true,
+          },
+        });
+      }
+    } catch (error) {
+      if (isMissingFeedbackTableError(error)) {
+        throw new AppError(
+          503,
+          'plan_feedback_unavailable',
+          'Follow-through check-ins are unavailable right now.',
+          {
+            reason: 'feedback_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan: serializeDashboardPlanSummary(latestPlan, feedbackRecord),
+    });
+  }),
+);
+
+dashboardRouter.get(
+  '/god-mode',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
     }
     const enabled = await isGodModeRequest(req);
     if (!enabled) {
@@ -1373,7 +1904,7 @@ dashboardRouter.get(
       },
     });
     if (!user) {
-      throw new AppError(404, "not_found");
+      throw new AppError(404, 'not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1391,15 +1922,15 @@ dashboardRouter.get(
 );
 
 dashboardRouter.post(
-  "/god-mode/tier",
+  '/god-mode/tier',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!(await isGodModeRequest(req))) {
-      throw new AppError(403, "forbidden", "God mode is not enabled for this account.", {
-        reason: "god_mode_not_enabled",
+      throw new AppError(403, 'forbidden', 'God mode is not enabled for this account.', {
+        reason: 'god_mode_not_enabled',
       });
     }
     const payload = godModeTierSchema.parse(req.body);
@@ -1413,10 +1944,10 @@ dashboardRouter.post(
         intakeComplete: true,
         phoneVerified: true,
         phoneVerifiedAt: now,
-        selfieStatus: "approved",
-        selfieReviewReason: "manual_approved",
+        selfieStatus: 'approved',
+        selfieReviewReason: 'manual_approved',
         selfieLastCheckedAt: now,
-        launchMode: "IN_PILOT",
+        launchMode: 'IN_PILOT',
         launchCheckedAt: now,
       },
     });
@@ -1430,15 +1961,15 @@ dashboardRouter.post(
 );
 
 dashboardRouter.post(
-  "/god-mode/seed-demo-matches",
+  '/god-mode/seed-demo-matches',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!(await isGodModeRequest(req))) {
-      throw new AppError(403, "forbidden", "God mode is not enabled for this account.", {
-        reason: "god_mode_not_enabled",
+      throw new AppError(403, 'forbidden', 'God mode is not enabled for this account.', {
+        reason: 'god_mode_not_enabled',
       });
     }
 
@@ -1453,11 +1984,11 @@ dashboardRouter.post(
 );
 
 dashboardRouter.get(
-  "/profile",
+  '/profile',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const user = await prisma.user.findUnique({
@@ -1484,7 +2015,7 @@ dashboardRouter.get(
     });
 
     if (!user || !user.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1511,11 +2042,11 @@ dashboardRouter.get(
 );
 
 dashboardRouter.patch(
-  "/profile",
+  '/profile',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const payload = quickProfileUpdateSchema.parse(req.body);
@@ -1545,7 +2076,7 @@ dashboardRouter.patch(
     });
 
     if (!existing || !existing.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const profileUpdateData: { displayName?: string; bio?: string | null } = {};
@@ -1610,7 +2141,7 @@ dashboardRouter.patch(
     });
 
     if (!updated || !updated.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1636,11 +2167,11 @@ dashboardRouter.patch(
 );
 
 dashboardRouter.get(
-  "/profile/photos",
+  '/profile/photos',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const user = await prisma.user.findUnique({
@@ -1659,7 +2190,7 @@ dashboardRouter.get(
     });
 
     if (!user || !user.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1693,25 +2224,25 @@ dashboardRouter.get(
 );
 
 dashboardRouter.post(
-  "/profile/photos",
+  '/profile/photos',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const parsed = profilePhotoCreateSchema.safeParse(req.body);
     if (!parsed.success) {
-      throw new AppError(400, "validation_error", "Enter a valid photo URL.", {
-        reason: "invalid_photo_url",
-        fields: { url: ["Enter a valid photo URL."] },
+      throw new AppError(400, 'validation_error', 'Enter a valid photo URL.', {
+        reason: 'invalid_photo_url',
+        fields: { url: ['Enter a valid photo URL.'] },
       });
     }
     const normalizedUrl = normalizeProfilePhotoUrl(parsed.data.url);
     if (!normalizedUrl) {
-      throw new AppError(400, "validation_error", "Enter a valid photo URL.", {
-        reason: "invalid_photo_url",
-        fields: { url: ["Enter a valid photo URL."] },
+      throw new AppError(400, 'validation_error', 'Enter a valid photo URL.', {
+        reason: 'invalid_photo_url',
+        fields: { url: ['Enter a valid photo URL.'] },
       });
     }
 
@@ -1731,7 +2262,7 @@ dashboardRouter.post(
     });
 
     if (!user || !user.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1766,10 +2297,10 @@ dashboardRouter.post(
     if (photos.length >= photoLimit) {
       throw new AppError(
         403,
-        "photo_limit_reached",
+        'photo_limit_reached',
         `This plan allows up to ${photoLimit} profile photos.`,
         {
-          reason: "photo_limit_reached",
+          reason: 'photo_limit_reached',
           tier: tierLabel,
           limit: photoLimit,
           currentCount: photos.length,
@@ -1795,27 +2326,27 @@ dashboardRouter.post(
 );
 
 dashboardRouter.post(
-  "/profile/photos/upload",
+  '/profile/photos/upload',
   handleProfilePhotoUpload,
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const file = (req as { file?: Express.Multer.File }).file;
     if (!file) {
-      throw new AppError(400, "validation_error", "Upload a photo to continue.", {
-        reason: "photo_required",
-        fields: { file: ["Upload a photo to continue."] },
+      throw new AppError(400, 'validation_error', 'Upload a photo to continue.', {
+        reason: 'photo_required',
+        fields: { file: ['Upload a photo to continue.'] },
       });
     }
 
-    const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
     if (!allowedMimeTypes.has(file.mimetype)) {
-      throw new AppError(400, "validation_error", "Upload a JPG, PNG, or WEBP image.", {
-        reason: "invalid_photo_type",
-        fields: { file: ["Upload a JPG, PNG, or WEBP image."] },
+      throw new AppError(400, 'validation_error', 'Upload a JPG, PNG, or WEBP image.', {
+        reason: 'invalid_photo_type',
+        fields: { file: ['Upload a JPG, PNG, or WEBP image.'] },
       });
     }
 
@@ -1835,7 +2366,7 @@ dashboardRouter.post(
     });
 
     if (!user || !user.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1859,10 +2390,10 @@ dashboardRouter.post(
     if (photos.length >= photoLimit) {
       throw new AppError(
         403,
-        "photo_limit_reached",
+        'photo_limit_reached',
         `This plan allows up to ${photoLimit} profile photos.`,
         {
-          reason: "photo_limit_reached",
+          reason: 'photo_limit_reached',
           tier: tierLabel,
           limit: photoLimit,
           currentCount: photos.length,
@@ -1874,10 +2405,15 @@ dashboardRouter.post(
     try {
       storedKey = await uploadProfilePhoto(userId, file);
     } catch (error) {
-      throw new AppError(503, "photo_upload_failed", "Could not upload photo right now. Try again.", {
-        reason: "photo_upload_failed",
-        retryable: true,
-      });
+      throw new AppError(
+        503,
+        'photo_upload_failed',
+        'Could not upload photo right now. Try again.',
+        {
+          reason: 'photo_upload_failed',
+          retryable: true,
+        },
+      );
     }
 
     const nextPhotos = [...photos, storedKey];
@@ -1898,17 +2434,17 @@ dashboardRouter.post(
 );
 
 dashboardRouter.delete(
-  "/profile/photos/:index",
+  '/profile/photos/:index',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const parsed = profilePhotoDeleteParamSchema.safeParse(req.params);
     if (!parsed.success) {
-      throw new AppError(400, "validation_error", "Invalid photo selection.", {
-        reason: "invalid_photo_index",
+      throw new AppError(400, 'validation_error', 'Invalid photo selection.', {
+        reason: 'invalid_photo_index',
       });
     }
     const index = parsed.data.index;
@@ -1929,7 +2465,7 @@ dashboardRouter.delete(
     });
 
     if (!user || !user.profile) {
-      throw new AppError(404, "profile_not_found");
+      throw new AppError(404, 'profile_not_found');
     }
 
     const tier = resolveMembershipTier({
@@ -1951,7 +2487,7 @@ dashboardRouter.delete(
     }
 
     if (index >= photos.length) {
-      throw new AppError(404, "photo_not_found", "Photo not found.", { reason: "photo_not_found" });
+      throw new AppError(404, 'photo_not_found', 'Photo not found.', { reason: 'photo_not_found' });
     }
 
     const nextPhotos = photos.filter((_value, currentIndex) => currentIndex !== index);
@@ -1972,20 +2508,23 @@ dashboardRouter.delete(
 );
 
 dashboardRouter.get(
-  "/chemistry",
+  '/chemistry',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
 
     const state = await getChemistryState(userId);
     const requestOrigin = resolveRequestOrigin(req);
-    const availablePhotos = await resolveChemistryPhotoOptionsForResponse(state.availablePhotos, requestOrigin);
+    const availablePhotos = await resolveChemistryPhotoOptionsForResponse(
+      state.availablePhotos,
+      requestOrigin,
+    );
     const latestScanSession = chemistryEnabled()
       ? await prisma.chemistryScanSession.findFirst({
           where: { userId },
-          orderBy: { createdAt: "desc" },
+          orderBy: { createdAt: 'desc' },
           select: {
             token: true,
             status: true,
@@ -2014,7 +2553,7 @@ dashboardRouter.get(
               sessionTtlMinutes: chemistryScanSessionTtlMinutes(),
             }
           : {
-              status: "not_started",
+              status: 'not_started',
               createdAt: null,
               expiresAt: null,
               uploadedCount: 0,
@@ -2028,15 +2567,15 @@ dashboardRouter.get(
 );
 
 dashboardRouter.post(
-  "/chemistry/mobile-session",
+  '/chemistry/mobile-session',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
 
@@ -2045,34 +2584,52 @@ dashboardRouter.post(
       if (chemistryV2Enabled()) {
         const parsed = chemistrySessionCreateSchema.safeParse(req.body ?? {});
         if (!parsed.success) {
-          throw new AppError(400, "validation_error", "Update your Chemistry selections before starting scan.", {
-            reason: "invalid_chemistry_selection",
-            fields: parsed.error.flatten().fieldErrors,
-          });
+          throw new AppError(
+            400,
+            'validation_error',
+            'Update your Chemistry selections before starting scan.',
+            {
+              reason: 'invalid_chemistry_selection',
+              fields: parsed.error.flatten().fieldErrors,
+            },
+          );
         }
-        session = await createChemistryScanSession(userId, parsed.data as ChemistrySessionCreateInput);
+        session = await createChemistryScanSession(
+          userId,
+          parsed.data as ChemistrySessionCreateInput,
+        );
       } else {
         session = await createChemistryScanSession(userId);
       }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      if (reason === "chemistry_selected_photos_required") {
-        throw new AppError(400, "validation_error", "Choose at least one profile photo for Chemistry.", {
+      if (reason === 'chemistry_selected_photos_required') {
+        throw new AppError(
+          400,
+          'validation_error',
+          'Choose at least one profile photo for Chemistry.',
+          {
+            reason,
+            fields: { selectedPhotoIds: ['Choose at least one profile photo for Chemistry.'] },
+          },
+        );
+      }
+      if (reason === 'chemistry_modules_required') {
+        throw new AppError(400, 'validation_error', 'Choose at least one Chemistry module.', {
           reason,
-          fields: { selectedPhotoIds: ["Choose at least one profile photo for Chemistry."] },
+          fields: { modules: ['Choose at least one Chemistry module.'] },
         });
       }
-      if (reason === "chemistry_modules_required") {
-        throw new AppError(400, "validation_error", "Choose at least one Chemistry module.", {
-          reason,
-          fields: { modules: ["Choose at least one Chemistry module."] },
-        });
-      }
-      if (reason === "chemistry_body_consent_required") {
-        throw new AppError(400, "validation_error", "Body presentation requires separate consent.", {
-          reason,
-          fields: { bodyPresentationConfirmed: ["Body presentation requires separate consent."] },
-        });
+      if (reason === 'chemistry_body_consent_required') {
+        throw new AppError(
+          400,
+          'validation_error',
+          'Body presentation requires separate consent.',
+          {
+            reason,
+            fields: { bodyPresentationConfirmed: ['Body presentation requires separate consent.'] },
+          },
+        );
       }
       throw error;
     }
@@ -2090,15 +2647,15 @@ dashboardRouter.post(
 );
 
 dashboardRouter.delete(
-  "/chemistry",
+  '/chemistry',
   asyncHandler(async (req, res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
     await resetChemistryArtifacts(userId);
@@ -2107,85 +2664,85 @@ dashboardRouter.delete(
 );
 
 dashboardRouter.post(
-  "/chemistry/photos/upload",
+  '/chemistry/photos/upload',
   asyncHandler(async (req, _res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
     throw new AppError(
       410,
-      "chemistry_mobile_scan_required",
-      "Chemistry runs through the phone camera-roll scan only. Start from Enable on your phone.",
-      { reason: "chemistry_mobile_scan_required" },
+      'chemistry_mobile_scan_required',
+      'Chemistry runs through the phone camera-roll scan only. Start from Enable on your phone.',
+      { reason: 'chemistry_mobile_scan_required' },
     );
   }),
 );
 
 dashboardRouter.post(
-  "/chemistry/process",
+  '/chemistry/process',
   asyncHandler(async (req, _res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
     throw new AppError(
       410,
-      "chemistry_mobile_scan_required",
-      "Chemistry processing starts automatically from mobile scan sessions.",
-      { reason: "chemistry_mobile_scan_required" },
+      'chemistry_mobile_scan_required',
+      'Chemistry processing starts automatically from mobile scan sessions.',
+      { reason: 'chemistry_mobile_scan_required' },
     );
   }),
 );
 
 dashboardRouter.patch(
-  "/chemistry/tags",
+  '/chemistry/tags',
   asyncHandler(async (req, _res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
     throw new AppError(
       410,
-      "chemistry_auto_only",
-      "Chemistry tags are generated automatically from your mobile scan and can’t be edited manually.",
-      { reason: "chemistry_auto_only" },
+      'chemistry_auto_only',
+      'Chemistry tags are generated automatically from your mobile scan and can’t be edited manually.',
+      { reason: 'chemistry_auto_only' },
     );
   }),
 );
 
 dashboardRouter.delete(
-  "/chemistry/photos/:photoId",
+  '/chemistry/photos/:photoId',
   asyncHandler(async (req, _res) => {
     const userId = req.user?.id;
     if (!userId) {
-      throw new AppError(401, "unauthorized");
+      throw new AppError(401, 'unauthorized');
     }
     if (!chemistryEnabled()) {
-      throw new AppError(503, "chemistry_unavailable", "Chemistry is currently disabled.", {
-        reason: "chemistry_disabled",
+      throw new AppError(503, 'chemistry_unavailable', 'Chemistry is currently disabled.', {
+        reason: 'chemistry_disabled',
       });
     }
     throw new AppError(
       410,
-      "chemistry_mobile_scan_required",
-      "Chemistry upload artifacts are managed by scan session retention and account deletion controls.",
-      { reason: "chemistry_mobile_scan_required" },
+      'chemistry_mobile_scan_required',
+      'Chemistry upload artifacts are managed by scan session retention and account deletion controls.',
+      { reason: 'chemistry_mobile_scan_required' },
     );
   }),
 );

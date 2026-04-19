@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
-import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
-import { buildDashboardMemberJourney } from "../../lib/memberJourney";
+import { fetchDashboardSummary, type DashboardSummary } from '../../api/dashboard';
+import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
+import { buildDashboardMemberJourney } from '../../lib/memberJourney';
+import { buildMatchPlanModel } from '../../lib/planJourney';
 
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
   const next = new Date(nextIso);
   if (Number.isNaN(next.getTime())) return null;
   const diffMs = next.getTime() - Date.now();
-  if (diffMs <= 0) return "now";
+  if (diffMs <= 0) return 'now';
   const minutes = Math.ceil(diffMs / (1000 * 60));
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.ceil(minutes / 60);
@@ -20,20 +21,20 @@ function toRelative(nextIso: string | null): string | null {
 }
 
 function readinessLabel(percent: number): string {
-  if (percent >= 90) return "Near complete";
-  if (percent >= 60) return "In progress";
-  if (percent >= 25) return "Getting started";
-  return "Not started";
+  if (percent >= 90) return 'Near complete';
+  if (percent >= 60) return 'In progress';
+  if (percent >= 25) return 'Getting started';
+  return 'Not started';
 }
 
-function relationshipBandLabel(band: DashboardSummary["relationshipProfile"]["band"]): string {
-  if (band === "HIGH_SIGNAL") return "High signal";
-  if (band === "GROWING") return "Growing";
-  return "Foundation";
+function relationshipBandLabel(band: DashboardSummary['relationshipProfile']['band']): string {
+  if (band === 'HIGH_SIGNAL') return 'High signal';
+  if (band === 'GROWING') return 'Growing';
+  return 'Foundation';
 }
 
-function threadFeelsWarm(thread: DashboardSummary["messages"]["matches"][number]): boolean {
-  if (!thread.lastMessage || thread.status !== "chat_open" || thread.introWindowClosed) {
+function threadFeelsWarm(thread: DashboardSummary['messages']['matches'][number]): boolean {
+  if (!thread.lastMessage || thread.status !== 'chat_open' || thread.introWindowClosed) {
     return false;
   }
   const lastMessageAt = new Date(thread.lastMessage.createdAt);
@@ -44,11 +45,45 @@ function threadFeelsWarm(thread: DashboardSummary["messages"]["matches"][number]
   return diffDays < 4;
 }
 
+function findPlanLoopMatch(summary: DashboardSummary) {
+  const rankedStates = [
+    'follow_up_after_plan',
+    'stake_pending',
+    'stake_confirmed',
+    'plan_confirmed',
+    'ready_to_confirm_plan',
+    'feedback_submitted',
+  ] as const;
+
+  const models = summary.messages.matches.map((thread) => ({
+    thread,
+    model: buildMatchPlanModel({
+      partnerName: thread.partnerName,
+      matchId: thread.matchId,
+      thread: {
+        status: thread.status,
+        introWindowClosed: thread.introWindowClosed,
+        planningEligible: threadFeelsWarm(thread),
+      },
+      dateStake: thread.dateStake ?? null,
+      plan: thread.plan ?? null,
+    }),
+  }));
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeMessageTab, setActiveMessageTab] = useState<"concierge" | "matches">("concierge");
+  const [activeMessageTab, setActiveMessageTab] = useState<'concierge' | 'matches'>('concierge');
 
   useEffect(() => {
     let active = true;
@@ -61,8 +96,8 @@ export function DashboardOverviewPage() {
       })
       .catch((err) => {
         if (!active) return;
-        console.error("dashboard summary fetch failed", err);
-        setError("We couldn’t load your account hub right now.");
+        console.error('dashboard summary fetch failed', err);
+        setError('We couldn’t load your account hub right now.');
       })
       .finally(() => {
         if (active) {
@@ -92,23 +127,27 @@ export function DashboardOverviewPage() {
     return (
       <section className="rounded-3xl border border-rose-200 bg-rose-50 p-5">
         <h1 className="text-xl font-semibold text-rose-900">Your Verami Hub</h1>
-        <p className="mt-2 text-sm text-rose-700">{error ?? "We couldn’t load this page."}</p>
+        <p className="mt-2 text-sm text-rose-700">{error ?? 'We couldn’t load this page.'}</p>
       </section>
     );
   }
 
   const snapshot = summary.profile.snapshotSummary;
-  const conciergePreview = summary.messages.concierge?.lastMessage?.text ?? "No concierge messages yet.";
+  const conciergePreview =
+    summary.messages.concierge?.lastMessage?.text ?? 'No concierge messages yet.';
   const firstMatchPreview = summary.messages.matches[0];
   const featuredAction = focusItems[0] ?? null;
   const warmMatch = summary.messages.matches.find((thread) => threadFeelsWarm(thread)) ?? null;
   const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
+  const planLoopMatch = findPlanLoopMatch(summary);
   const hasStakeStatus = summary.dateStakes.activeCount > 0 || summary.dateStakes.pendingCount > 0;
 
   return (
     <section className="space-y-4">
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
-        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--verami-color-primary)]">Account Home</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-[var(--verami-color-primary)]">
+          Account Home
+        </p>
         <h1 className="text-2xl font-semibold text-slate-900">Your Verami Hub</h1>
         <p className="text-sm text-slate-600">
           Everything you need to date intentionally—profile, matches, messages, and help.
@@ -121,12 +160,16 @@ export function DashboardOverviewPage() {
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">My next step</h2>
-            <p className="text-sm text-slate-600">See what is live now and what moves you closest to a real date.</p>
+            <p className="text-sm text-slate-600">
+              See what is live now and what moves you closest to a real date.
+            </p>
           </div>
         </div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.9fr)]">
           <article className="rounded-2xl border border-slate-200 bg-gradient-to-br from-indigo-50 via-white to-rose-50 p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Priority now</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Priority now
+            </p>
             {featuredAction ? (
               <>
                 <p className="mt-2 text-lg font-semibold text-slate-900">{featuredAction.title}</p>
@@ -150,39 +193,69 @@ export function DashboardOverviewPage() {
               </>
             ) : (
               <>
-                <p className="mt-2 text-lg font-semibold text-slate-900">You’re caught up on the basics</p>
+                <p className="mt-2 text-lg font-semibold text-slate-900">
+                  You’re caught up on the basics
+                </p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Use Concierge or review your live matches if you want help moving a conversation toward something real.
+                  Use Concierge or review your live matches if you want help moving a conversation
+                  toward something real.
                 </p>
               </>
             )}
           </article>
 
           <div className="space-y-3">
+            {planLoopMatch ? (
+              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  Plan loop
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {planLoopMatch.thread.partnerName}: {planLoopMatch.model.title}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">{planLoopMatch.model.summary}</p>
+              </article>
+            ) : null}
             {warmMatch ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Warm match</p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">{warmMatch.partnerName} is ready for a next step</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  Warm match
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {warmMatch.partnerName} is ready for a next step
+                </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  The chat is already live, so the best move is a reply or a simple public plan while it still feels easy.
+                  The chat is already live, so the best move is a reply or a simple public plan
+                  while it still feels easy.
                 </p>
               </article>
             ) : null}
             {replyMatch ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Needs momentum</p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">{replyMatch.partnerName} is waiting on you</p>
-                <p className="mt-1 text-xs text-slate-600">A timely reply matters more than a perfect one when the conversation is already moving.</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  Needs momentum
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">
+                  {replyMatch.partnerName} is waiting on you
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  A timely reply matters more than a perfect one when the conversation is already
+                  moving.
+                </p>
               </article>
             ) : null}
             {hasStakeStatus ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Date Stakes status</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  Date Stakes status
+                </p>
                 <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {summary.dateStakes.activeCount} active · {summary.dateStakes.pendingCount} pending
+                  {summary.dateStakes.activeCount} active · {summary.dateStakes.pendingCount}{' '}
+                  pending
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  Holds should read like plan follow-through, not just payments, so check them before the details drift.
+                  Holds should read like plan follow-through, not just payments, so check them
+                  before the details drift.
                 </p>
               </article>
             ) : null}
@@ -212,7 +285,9 @@ export function DashboardOverviewPage() {
               </div>
             ))
           ) : (
-            <p className="text-sm text-slate-600">You’re up to date. Message concierge or review your latest matches.</p>
+            <p className="text-sm text-slate-600">
+              You’re up to date. Message concierge or review your latest matches.
+            </p>
           )}
         </div>
       </section>
@@ -236,14 +311,18 @@ export function DashboardOverviewPage() {
               style={{ width: `${summary.profileReadinessPercent}%` }}
             />
           </div>
-          <p className="mt-2 text-xs text-slate-500">{readinessLabel(summary.profileReadinessPercent)}</p>
+          <p className="mt-2 text-xs text-slate-500">
+            {readinessLabel(summary.profileReadinessPercent)}
+          </p>
           <div className="mt-3 space-y-1 text-sm text-slate-700">
-            <p>Intent: {snapshot.relationshipIntent ?? "Not set"}</p>
+            <p>Intent: {snapshot.relationshipIntent ?? 'Not set'}</p>
             <p>
-              Age range:{" "}
-              {snapshot.ageRange ? `${snapshot.ageRange.min ?? "?"}–${snapshot.ageRange.max ?? "?"}` : "Not set"}
+              Age range:{' '}
+              {snapshot.ageRange
+                ? `${snapshot.ageRange.min ?? '?'}–${snapshot.ageRange.max ?? '?'}`
+                : 'Not set'}
             </p>
-            <p>Distance: {snapshot.distanceKm != null ? `${snapshot.distanceKm} km` : "Not set"}</p>
+            <p>Distance: {snapshot.distanceKm != null ? `${snapshot.distanceKm} km` : 'Not set'}</p>
             <p>Dealbreakers: {snapshot.dealbreakers.length}</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -268,30 +347,31 @@ export function DashboardOverviewPage() {
             <button
               type="button"
               className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                activeMessageTab === "concierge"
-                  ? "bg-[var(--verami-color-primary)] text-white"
-                  : "bg-slate-100 text-slate-700"
+                activeMessageTab === 'concierge'
+                  ? 'bg-[var(--verami-color-primary)] text-white'
+                  : 'bg-slate-100 text-slate-700'
               }`}
-              onClick={() => setActiveMessageTab("concierge")}
+              onClick={() => setActiveMessageTab('concierge')}
             >
               Concierge
             </button>
             <button
               type="button"
               className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                activeMessageTab === "matches"
-                  ? "bg-[var(--verami-color-primary)] text-white"
-                  : "bg-slate-100 text-slate-700"
+                activeMessageTab === 'matches'
+                  ? 'bg-[var(--verami-color-primary)] text-white'
+                  : 'bg-slate-100 text-slate-700'
               }`}
-              onClick={() => setActiveMessageTab("matches")}
+              onClick={() => setActiveMessageTab('matches')}
             >
               Matches ({summary.counts.unreadMessages})
             </button>
           </div>
           <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
-            {activeMessageTab === "concierge"
+            {activeMessageTab === 'concierge'
               ? conciergePreview
-              : firstMatchPreview?.lastMessage?.text ?? "No match messages yet. They appear after a mutual chat opens."}
+              : (firstMatchPreview?.lastMessage?.text ??
+                'No match messages yet. They appear after a mutual chat opens.')}
           </div>
           <Link
             to="/dashboard/messages"
@@ -322,28 +402,34 @@ export function DashboardOverviewPage() {
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Trust</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">{summary.relationshipProfile.trustScore}</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {summary.relationshipProfile.trustScore}
+            </p>
             <p className="text-xs text-slate-600">
-              Phone {summary.relationshipProfile.verification.phoneVerified ? "verified" : "pending"} • Selfie{" "}
-              {summary.relationshipProfile.verification.selfieApproved ? "approved" : "pending"}
+              Phone{' '}
+              {summary.relationshipProfile.verification.phoneVerified ? 'verified' : 'pending'} •
+              Selfie{' '}
+              {summary.relationshipProfile.verification.selfieApproved ? 'approved' : 'pending'}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Momentum</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">{summary.relationshipProfile.outcomeScore}</p>
+            <p className="mt-1 text-2xl font-semibold text-slate-900">
+              {summary.relationshipProfile.outcomeScore}
+            </p>
             <p className="text-xs text-slate-600">
-              {summary.relationshipProfile.behavior.messagesSent30} messages in 30d •{" "}
+              {summary.relationshipProfile.behavior.messagesSent30} messages in 30d •{' '}
               {summary.relationshipProfile.behavior.successfulDates90} successful dates in 90d
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Signals</p>
             <p className="mt-1 text-sm font-semibold text-slate-900">
-              RCFA {summary.relationshipProfile.rcfa.interpretability ?? "not ready"}
+              RCFA {summary.relationshipProfile.rcfa.interpretability ?? 'not ready'}
             </p>
             <p className="text-xs text-slate-600">
-              Chemistry {summary.relationshipProfile.chemistry.hasInsights ? "ready" : "pending"} • Intent{" "}
-              {summary.relationshipProfile.explicitSignals.relationshipIntent ?? "not set"}
+              Chemistry {summary.relationshipProfile.chemistry.hasInsights ? 'ready' : 'pending'} •
+              Intent {summary.relationshipProfile.explicitSignals.relationshipIntent ?? 'not set'}
             </p>
           </div>
         </div>
@@ -355,7 +441,7 @@ export function DashboardOverviewPage() {
           ))}
         </ul>
         <p className="mt-4 text-xs text-slate-500">
-          Match north-star:{" "}
+          Match north-star:{' '}
           {summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers != null
             ? `${summary.operatingMetrics.system.successfulDatesPer100VerifiedActiveUsers} successful dates per 100 verified active users over ${summary.operatingMetrics.system.windowDays} days`
             : `waiting for enough verified activity over ${summary.operatingMetrics.system.windowDays} days`}
@@ -366,11 +452,17 @@ export function DashboardOverviewPage() {
       <section className="grid gap-4 lg:grid-cols-3">
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Matches</h2>
-          <p className="mt-1 text-sm text-slate-600">Your batch is refreshed on your match cadence.</p>
-          <p className="mt-3 text-sm text-slate-700">Open chats: {summary.messages.matches.length}</p>
+          <p className="mt-1 text-sm text-slate-600">
+            Your batch is refreshed on your match cadence.
+          </p>
+          <p className="mt-3 text-sm text-slate-700">
+            Open chats: {summary.messages.matches.length}
+          </p>
           <p className="text-sm text-slate-700">Pending intros: {summary.counts.newMatches}</p>
           {summary.matchDrop?.nextDropAt ? (
-            <p className="mt-1 text-xs text-slate-500">Next drop: {toRelative(summary.matchDrop.nextDropAt)}</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Next drop: {toRelative(summary.matchDrop.nextDropAt)}
+            </p>
           ) : null}
           <Link
             to="/dashboard/matches"
@@ -383,7 +475,7 @@ export function DashboardOverviewPage() {
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Verification &amp; Safety</h2>
           <p className="mt-2 text-sm text-slate-700">
-            Phone: {summary.verification.phoneVerified ? "Verified" : "Not verified"}
+            Phone: {summary.verification.phoneVerified ? 'Verified' : 'Not verified'}
           </p>
           <p className="text-sm text-slate-700">Selfie: {summary.verification.selfieStatus}</p>
           <Link
@@ -396,10 +488,13 @@ export function DashboardOverviewPage() {
 
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <h2 className="text-base font-semibold text-slate-900">Membership &amp; Date Stakes</h2>
-          <p className="mt-2 text-sm text-slate-700">Tier: {summary.membership.tier.replace("_", " ")}</p>
+          <p className="mt-2 text-sm text-slate-700">
+            Tier: {summary.membership.tier.replace('_', ' ')}
+          </p>
           <p className="text-sm text-slate-700">Status: {summary.membership.status}</p>
           <p className="text-sm text-slate-700">
-            Date Stakes: {summary.dateStakes.activeCount} active, {summary.dateStakes.pendingCount} pending
+            Date Stakes: {summary.dateStakes.activeCount} active, {summary.dateStakes.pendingCount}{' '}
+            pending
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link

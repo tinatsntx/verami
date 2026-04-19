@@ -1,36 +1,41 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
+  confirmDashboardMatchPlan,
   fetchDashboardSummary,
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
   seedGodModeDemoMatches,
+  submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
+  type DashboardMatchPlan,
   type DashboardSummary,
   type GodModeSeedDemoMatchesResponse,
   type GodModeStatus,
-} from "../../api/dashboard";
-import { HttpError } from "../../api/http";
-import { readErrorEnvelope } from "../../api/errorEnvelope";
-import { submitReport } from "../../api/reports";
-import { SafetyToolsCard } from "../../components/SafetyToolsCard";
-import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
-import { MatchJourneyCard } from "../../components/member/MatchJourneyCard";
-import { MatchNextStepCard } from "../../components/member/MatchNextStepCard";
-import { ResultsPage } from "../results/ResultsPage";
-import { WhyThisMatch } from "../../components/WhyThisMatch";
-import { buildDashboardMemberJourney } from "../../lib/memberJourney";
-import { buildMatchJourneyModel } from "../../lib/matchJourney";
-import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from "../../lib/suggestions";
+} from '../../api/dashboard';
+import { HttpError } from '../../api/http';
+import { readErrorEnvelope } from '../../api/errorEnvelope';
+import { submitReport } from '../../api/reports';
+import { SafetyToolsCard } from '../../components/SafetyToolsCard';
+import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
+import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
+import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
+import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { ResultsPage } from '../results/ResultsPage';
+import { WhyThisMatch } from '../../components/WhyThisMatch';
+import { buildDashboardMemberJourney } from '../../lib/memberJourney';
+import { buildMatchJourneyModel } from '../../lib/matchJourney';
+import { buildMatchPlanModel } from '../../lib/planJourney';
+import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from '../../lib/suggestions';
 
-type TriageTab = "new" | "reply_needed" | "planning" | "all";
+type TriageTab = 'new' | 'reply_needed' | 'planning' | 'all';
 
 const STALE_DAYS_THRESHOLD = 4;
 
 function summarizeSeededMatches(response: GodModeSeedDemoMatchesResponse): string {
   if (!response.matches.length) {
-    return "Demo matches seeded.";
+    return 'Demo matches seeded.';
   }
   const names = response.matches.map((entry) => entry.partnerName);
   if (names.length === 1) {
@@ -39,7 +44,7 @@ function summarizeSeededMatches(response: GodModeSeedDemoMatchesResponse): strin
   if (names.length === 2) {
     return `Demo matches ready with ${names[0]} and ${names[1]}.`;
   }
-  const head = names.slice(0, -1).join(", ");
+  const head = names.slice(0, -1).join(', ');
   const tail = names[names.length - 1];
   return `Demo matches ready with ${head}, and ${tail}.`;
 }
@@ -47,11 +52,11 @@ function summarizeSeededMatches(response: GodModeSeedDemoMatchesResponse): strin
 function formatRelativeDate(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    return "recently";
+    return 'recently';
   }
   const diff = Date.now() - parsed.getTime();
   if (diff < 60_000) {
-    return "just now";
+    return 'just now';
   }
   const minutes = Math.floor(diff / 60_000);
   if (minutes < 60) {
@@ -77,12 +82,37 @@ function matchIsStale(value: string | null | undefined): boolean {
   return diffDays >= STALE_DAYS_THRESHOLD;
 }
 
-function threadCanMoveToPlanning(thread: DashboardSummary["messages"]["matches"][number]): boolean {
+function threadCanMoveToPlanning(thread: DashboardSummary['messages']['matches'][number]): boolean {
   return (
-    thread.status === "chat_open" &&
+    thread.status === 'chat_open' &&
     Boolean(thread.lastMessage) &&
     !thread.introWindowClosed &&
     !matchIsStale(thread.lastMessage?.createdAt)
+  );
+}
+
+function threadNeedsPlanAttention(
+  thread: DashboardSummary['messages']['matches'][number],
+): boolean {
+  const planModel = buildMatchPlanModel({
+    partnerName: thread.partnerName,
+    matchId: thread.matchId,
+    thread: {
+      status: thread.status,
+      introWindowClosed: thread.introWindowClosed,
+      planningEligible: threadCanMoveToPlanning(thread),
+    },
+    dateStake: thread.dateStake ?? null,
+    plan: thread.plan ?? null,
+  });
+
+  return (
+    planModel.state === 'ready_to_confirm_plan' ||
+    planModel.state === 'plan_confirmed' ||
+    planModel.state === 'stake_pending' ||
+    planModel.state === 'stake_confirmed' ||
+    planModel.state === 'follow_up_after_plan' ||
+    planModel.state === 'feedback_submitted'
   );
 }
 
@@ -101,10 +131,14 @@ export function DashboardMatchesPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileCache, setProfileCache] = useState<Record<string, DashboardMatchProfile>>({});
   const [resultsKey, setResultsKey] = useState(0);
-  const [activeTab, setActiveTab] = useState<TriageTab>("new");
+  const [activeTab, setActiveTab] = useState<TriageTab>('new');
   const [reportBusy, setReportBusy] = useState(false);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
-  const [reportReason, setReportReason] = useState("UNSAFE_BEHAVIOR");
+  const [reportReason, setReportReason] = useState('UNSAFE_BEHAVIOR');
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -115,18 +149,18 @@ export function DashboardMatchesPage() {
     void Promise.allSettled([fetchGodModeStatus(), fetchDashboardSummary()])
       .then(([godModeResult, summaryResult]) => {
         if (!active) return;
-        if (godModeResult.status === "fulfilled") {
+        if (godModeResult.status === 'fulfilled') {
           setGodMode(godModeResult.value);
         } else {
-          console.error("god mode status fetch failed", godModeResult.reason);
+          console.error('god mode status fetch failed', godModeResult.reason);
           setGodMode(null);
         }
 
-        if (summaryResult.status === "fulfilled") {
+        if (summaryResult.status === 'fulfilled') {
           setSummary(summaryResult.value);
         } else {
-          console.error("dashboard summary fetch failed", summaryResult.reason);
-          setSummaryError("We couldn’t load your matched conversations.");
+          console.error('dashboard summary fetch failed', summaryResult.reason);
+          setSummaryError('We couldn’t load your matched conversations.');
         }
       })
       .finally(() => {
@@ -150,23 +184,28 @@ export function DashboardMatchesPage() {
     setSeedNotice(null);
     try {
       const payload = await seedGodModeDemoMatches();
-      setSeedNotice(`${summarizeSeededMatches(payload)} You can now test messages and Date Stakes.`);
+      setSeedNotice(
+        `${summarizeSeededMatches(payload)} You can now test messages and Date Stakes.`,
+      );
       const nextSummary = await fetchDashboardSummary();
       setSummary(nextSummary);
       setResultsKey((current) => current + 1);
     } catch (error) {
       if (error instanceof HttpError) {
         const envelope = await readErrorEnvelope(error);
-        setSeedError(envelope?.message ?? "Couldn’t seed demo matches right now.");
+        setSeedError(envelope?.message ?? 'Couldn’t seed demo matches right now.');
       } else {
-        setSeedError("Couldn’t seed demo matches right now.");
+        setSeedError('Couldn’t seed demo matches right now.');
       }
     } finally {
       setSeedBusy(false);
     }
   };
 
-  const matchedThreads = useMemo(() => summary?.messages.matches ?? [], [summary?.messages.matches]);
+  const matchedThreads = useMemo(
+    () => summary?.messages.matches ?? [],
+    [summary?.messages.matches],
+  );
 
   useEffect(() => {
     if (!matchedThreads.length) {
@@ -174,14 +213,16 @@ export function DashboardMatchesPage() {
       return;
     }
 
-    const requestedMatchId = searchParams.get("matchId");
+    const requestedMatchId = searchParams.get('matchId');
     if (requestedMatchId && matchedThreads.some((thread) => thread.matchId === requestedMatchId)) {
       setSelectedMatchId(requestedMatchId);
       return;
     }
 
     setSelectedMatchId((current) =>
-      current && matchedThreads.some((thread) => thread.matchId === current) ? current : matchedThreads[0].matchId,
+      current && matchedThreads.some((thread) => thread.matchId === current)
+        ? current
+        : matchedThreads[0].matchId,
     );
   }, [matchedThreads, searchParams]);
 
@@ -224,7 +265,7 @@ export function DashboardMatchesPage() {
     };
   }, [matchedThreads, profileCache]);
 
-  const selectedProfile = selectedMatchId ? profileCache[selectedMatchId] ?? null : null;
+  const selectedProfile = selectedMatchId ? (profileCache[selectedMatchId] ?? null) : null;
 
   useEffect(() => {
     if (!selectedMatchId || profileCache[selectedMatchId]) {
@@ -240,8 +281,8 @@ export function DashboardMatchesPage() {
       })
       .catch((error) => {
         if (!active) return;
-        console.error("dashboard match profile load failed", error);
-        setProfileError("We couldn’t load that match profile right now.");
+        console.error('dashboard match profile load failed', error);
+        setProfileError('We couldn’t load that match profile right now.');
       })
       .finally(() => {
         if (active) {
@@ -259,16 +300,18 @@ export function DashboardMatchesPage() {
       return [];
     }
 
-    if (activeTab === "all") {
+    if (activeTab === 'all') {
       return matchedThreads;
     }
-    if (activeTab === "planning") {
-      return matchedThreads.filter((thread) => threadCanMoveToPlanning(thread));
+    if (activeTab === 'planning') {
+      return matchedThreads.filter((thread) => threadNeedsPlanAttention(thread));
     }
-    if (activeTab === "reply_needed") {
+    if (activeTab === 'reply_needed') {
       return matchedThreads.filter((thread) => thread.unread);
     }
-    return matchedThreads.filter((thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt));
+    return matchedThreads.filter(
+      (thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt),
+    );
   }, [activeTab, matchedThreads]);
 
   useEffect(() => {
@@ -283,9 +326,11 @@ export function DashboardMatchesPage() {
 
   const triageCounts = useMemo(
     () => ({
-      new: matchedThreads.filter((thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt)).length,
+      new: matchedThreads.filter(
+        (thread) => !thread.lastMessage || matchIsStale(thread.lastMessage.createdAt),
+      ).length,
       reply_needed: matchedThreads.filter((thread) => thread.unread).length,
-      planning: matchedThreads.filter((thread) => threadCanMoveToPlanning(thread)).length,
+      planning: matchedThreads.filter((thread) => threadNeedsPlanAttention(thread)).length,
       all: matchedThreads.length,
     }),
     [matchedThreads],
@@ -297,7 +342,8 @@ export function DashboardMatchesPage() {
   );
 
   const whyThisMatchBullets = useMemo(
-    () => buildWhyThisMatchBullets(summary?.profile.snapshotSummary, selectedProfile?.snapshotSummary),
+    () =>
+      buildWhyThisMatchBullets(summary?.profile.snapshotSummary, selectedProfile?.snapshotSummary),
     [selectedProfile?.snapshotSummary, summary?.profile.snapshotSummary],
   );
 
@@ -323,9 +369,10 @@ export function DashboardMatchesPage() {
   };
 
   const selectedThreadEligibleForStake = Boolean(
-    selectedThread &&
-      threadCanMoveToPlanning(selectedThread),
+    selectedThread && threadCanMoveToPlanning(selectedThread),
   );
+  const selectedPlan = selectedProfile?.plan ?? selectedThread?.plan ?? null;
+  const selectedDateStake = selectedProfile?.dateStake ?? selectedThread?.dateStake ?? null;
   const selectedJourneyModel = useMemo(
     () =>
       selectedThread
@@ -342,22 +389,90 @@ export function DashboardMatchesPage() {
               planningEligible: selectedThreadEligibleForStake,
               lastActivityAt: selectedThread.lastMessage?.createdAt ?? selectedThread.createdAt,
             },
-            dateStake: selectedProfile?.dateStake ?? null,
+            dateStake: selectedDateStake,
           })
         : null,
-    [selectedProfile?.dateStake, selectedThread, selectedThreadEligibleForStake, summary?.membership, summary?.verification],
+    [
+      selectedDateStake,
+      selectedThread,
+      selectedThreadEligibleForStake,
+      summary?.membership,
+      summary?.verification,
+    ],
+  );
+  const selectedPlanModel = useMemo(
+    () =>
+      selectedThread
+        ? buildMatchPlanModel({
+            partnerName: selectedThread.partnerName,
+            matchId: selectedThread.matchId,
+            thread: {
+              status: selectedThread.status,
+              introWindowClosed: selectedThread.introWindowClosed,
+              planningEligible: selectedThreadEligibleForStake,
+            },
+            dateStake: selectedDateStake,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedDateStake, selectedPlan, selectedThread, selectedThreadEligibleForStake],
+  );
+  const selectedThreadHasPlanLoop = Boolean(
+    selectedPlanModel &&
+    selectedPlanModel.state !== 'no_plan_yet' &&
+    selectedPlanModel.state !== 'conversation_closed',
   );
   const memberJourney = useMemo(
     () =>
       summary
-        ? buildDashboardMemberJourney(summary, selectedThreadEligibleForStake ? "plans" : "matches")
+        ? buildDashboardMemberJourney(summary, selectedThreadHasPlanLoop ? 'plans' : 'matches')
         : null,
-    [selectedThreadEligibleForStake, summary],
+    [selectedThreadHasPlanLoop, summary],
   );
 
   useEffect(() => {
     setReportNotice(null);
   }, [selectedMatchId]);
+
+  useEffect(() => {
+    setPlanError(null);
+    setFeedbackError(null);
+  }, [selectedMatchId]);
+
+  const mergePlanIntoState = (matchId: string, plan: DashboardMatchPlan) => {
+    setSummary((current) => {
+      if (!current) {
+        return current;
+      }
+      return {
+        ...current,
+        messages: {
+          ...current.messages,
+          matches: current.messages.matches.map((thread) =>
+            thread.matchId === matchId
+              ? {
+                  ...thread,
+                  plan,
+                }
+              : thread,
+          ),
+        },
+      };
+    });
+    setProfileCache((current) => {
+      const cached = current[matchId];
+      if (!cached) {
+        return current;
+      }
+      return {
+        ...current,
+        [matchId]: {
+          ...cached,
+          plan,
+        },
+      };
+    });
+  };
 
   const handleReportSelectedProfile = async () => {
     if (reportBusy || !selectedThread) {
@@ -367,18 +482,84 @@ export function DashboardMatchesPage() {
     setReportNotice(null);
     try {
       const response = await submitReport({
-        targetType: "profile",
+        targetType: 'profile',
         targetId: selectedProfile?.partnerId ?? selectedThread.partnerId ?? selectedThread.matchId,
         reason: reportReason,
       });
       setReportNotice(
-        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+        response.reference
+          ? `Report received. Reference: ${response.reference}.`
+          : 'Report received.',
       );
     } catch (error) {
-      console.error("dashboard matches report failed", error);
-      setReportNotice("Could not submit report.");
+      console.error('dashboard matches report failed', error);
+      setReportNotice('Could not submit report.');
     } finally {
       setReportBusy(false);
+    }
+  };
+
+  const handlePlanQuickStart = (
+    prompt: string,
+    mode: 'coach' | 'comms' | 'planner' | 'profile',
+  ) => {
+    if (!selectedThread) {
+      return;
+    }
+    navigate(
+      `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(selectedThread.matchId)}&conciergeMode=${encodeURIComponent(mode)}&conciergePrefill=${encodeURIComponent(prompt)}`,
+    );
+  };
+
+  const handleConfirmPlan = async (payload: {
+    activity: string;
+    venue: string;
+    startsAt: string;
+  }) => {
+    if (!selectedThread || planBusy) {
+      return;
+    }
+    setPlanBusy(true);
+    setPlanError(null);
+    try {
+      const response = await confirmDashboardMatchPlan(selectedThread.matchId, payload);
+      mergePlanIntoState(selectedThread.matchId, response.plan);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setPlanError(envelope?.message ?? 'We couldn’t save that plan right now.');
+      } else {
+        setPlanError('We couldn’t save that plan right now.');
+      }
+    } finally {
+      setPlanBusy(false);
+    }
+  };
+
+  const handleSubmitPlanFeedback = async (payload: {
+    followUpInterest: 'yes' | 'maybe' | 'no';
+    connection: number;
+    logistics: number;
+    feltSafe: number;
+    notes?: string | null;
+  }) => {
+    if (!selectedThread || feedbackBusy) {
+      return;
+    }
+    setFeedbackBusy(true);
+    setFeedbackError(null);
+    try {
+      const response = await submitDashboardMatchPlanFeedback(selectedThread.matchId, payload);
+      mergePlanIntoState(selectedThread.matchId, response.plan);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setFeedbackError(envelope?.message ?? 'We couldn’t save that check-in right now.');
+      } else {
+        setFeedbackError('We couldn’t save that check-in right now.');
+      }
+    } finally {
+      setFeedbackBusy(false);
     }
   };
 
@@ -389,7 +570,8 @@ export function DashboardMatchesPage() {
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">Matches</h1>
             <p className="text-sm text-slate-600">
-              Curated drops, explainable fit notes, and clear safety exits so you can focus on real conversations.
+              Curated drops, explainable fit notes, and clear safety exits so you can focus on real
+              conversations.
             </p>
           </div>
           {canSeed ? (
@@ -399,15 +581,19 @@ export function DashboardMatchesPage() {
               disabled={seedBusy}
               className="rounded-xl bg-[var(--verami-color-primary)] px-3 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {seedBusy ? "Seeding…" : "Seed demo matches"}
+              {seedBusy ? 'Seeding…' : 'Seed demo matches'}
             </button>
           ) : null}
         </div>
         {seedNotice ? (
-          <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{seedNotice}</p>
+          <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+            {seedNotice}
+          </p>
         ) : null}
         {seedError ? (
-          <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{seedError}</p>
+          <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {seedError}
+          </p>
         ) : null}
       </section>
 
@@ -424,33 +610,38 @@ export function DashboardMatchesPage() {
           </Link>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {([
-            ["new", "New"],
-            ["reply_needed", "Reply needed"],
-            ["planning", "Planning"],
-            ["all", "All"],
-          ] as Array<[TriageTab, string]>).map(([tab, label]) => (
+          {(
+            [
+              ['new', 'New'],
+              ['reply_needed', 'Reply needed'],
+              ['planning', 'Planning'],
+              ['all', 'All'],
+            ] as Array<[TriageTab, string]>
+          ).map(([tab, label]) => (
             <button
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               className={[
-                "rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                'rounded-full px-3 py-1.5 text-xs font-semibold transition',
                 activeTab === tab
-                  ? "bg-[var(--verami-color-primary)] text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200",
-              ].join(" ")}
+                  ? 'bg-[var(--verami-color-primary)] text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
+              ].join(' ')}
             >
               {label} ({triageCounts[tab]})
             </button>
           ))}
         </div>
 
-        {summaryLoading ? <p className="mt-3 text-sm text-slate-600">Loading matched conversations…</p> : null}
+        {summaryLoading ? (
+          <p className="mt-3 text-sm text-slate-600">Loading matched conversations…</p>
+        ) : null}
         {summaryError ? <p className="mt-3 text-sm text-rose-600">{summaryError}</p> : null}
         {!summaryLoading && !summaryError && filteredThreads.length === 0 ? (
           <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-700">
-            We’re searching for people who match your intent + dealbreakers. Add photos and prompts to improve match quality.
+            We’re searching for people who match your intent + dealbreakers. Add photos and prompts
+            to improve match quality.
           </p>
         ) : null}
 
@@ -472,7 +663,18 @@ export function DashboardMatchesPage() {
                     planningEligible: threadCanMoveToPlanning(thread),
                     lastActivityAt: thread.lastMessage?.createdAt ?? thread.createdAt,
                   },
-                  dateStake: profile?.dateStake ?? null,
+                  dateStake: thread.dateStake ?? profile?.dateStake ?? null,
+                });
+                const threadPlanModel = buildMatchPlanModel({
+                  partnerName: thread.partnerName,
+                  matchId: thread.matchId,
+                  thread: {
+                    status: thread.status,
+                    introWindowClosed: thread.introWindowClosed,
+                    planningEligible: threadCanMoveToPlanning(thread),
+                  },
+                  dateStake: thread.dateStake ?? profile?.dateStake ?? null,
+                  plan: thread.plan ?? profile?.plan ?? null,
                 });
                 const suggested = buildSuggestedNextMessage({
                   matchName: thread.partnerName,
@@ -488,15 +690,15 @@ export function DashboardMatchesPage() {
                       setSelectedMatchId(thread.matchId);
                       setProfileError(null);
                       const next = new URLSearchParams(searchParams);
-                      next.set("matchId", thread.matchId);
+                      next.set('matchId', thread.matchId);
                       setSearchParams(next, { replace: true });
                     }}
                     className={[
-                      "w-full rounded-xl border p-3 text-left transition",
+                      'w-full rounded-xl border p-3 text-left transition',
                       selectedMatchId === thread.matchId
-                        ? "border-[var(--verami-color-primary)] bg-indigo-50/50 shadow-sm"
-                        : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                    ].join(" ")}
+                        ? 'border-[var(--verami-color-primary)] bg-indigo-50/50 shadow-sm'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300',
+                    ].join(' ')}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-slate-900">{thread.partnerName}</p>
@@ -509,20 +711,26 @@ export function DashboardMatchesPage() {
                         Intro window closed before first message.
                       </p>
                     ) : null}
-                    <p className="mt-1 text-sm text-slate-700">{thread.lastMessage?.text ?? "No messages yet."}</p>
+                    <p className="mt-1 text-sm text-slate-700">
+                      {thread.lastMessage?.text ?? 'No messages yet.'}
+                    </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                         {threadJourney.primaryLabel}
                       </span>
-                      {threadJourney.flags.includes("stake_available") ? (
+                      {threadPlanModel.state !== 'no_plan_yet' &&
+                      threadPlanModel.state !== 'conversation_closed' ? (
+                        <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">
+                          {threadPlanModel.label}
+                        </span>
+                      ) : null}
+                      {threadJourney.flags.includes('stake_available') ? (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                           Date Stakes available
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-2 text-xs text-slate-600">
-                      {threadJourney.planningSummary}
-                    </p>
+                    <p className="mt-2 text-xs text-slate-600">{threadJourney.planningSummary}</p>
                     <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Suggested next message
                     </p>
@@ -535,7 +743,7 @@ export function DashboardMatchesPage() {
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-semibold text-slate-900">
-                  {selectedProfile ? `${selectedProfile.displayName}` : "Match detail"}
+                  {selectedProfile ? `${selectedProfile.displayName}` : 'Match detail'}
                 </h3>
               </div>
 
@@ -546,9 +754,9 @@ export function DashboardMatchesPage() {
               ) : selectedProfile ? (
                 <>
                   <p className="mt-2 text-sm text-slate-700">
-                    {selectedProfile.age ? `${selectedProfile.age}` : "Age hidden"}
-                    {selectedProfile.city ? ` • ${selectedProfile.city}` : ""}
-                    {selectedProfile.state ? `, ${selectedProfile.state}` : ""}
+                    {selectedProfile.age ? `${selectedProfile.age}` : 'Age hidden'}
+                    {selectedProfile.city ? ` • ${selectedProfile.city}` : ''}
+                    {selectedProfile.state ? `, ${selectedProfile.state}` : ''}
                   </p>
                   {selectedProfile.photos.length ? (
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -566,14 +774,42 @@ export function DashboardMatchesPage() {
                   ) : (
                     <p className="mt-2 text-xs text-slate-500">No profile photos shared yet.</p>
                   )}
-                  {selectedProfile.bio ? <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p> : null}
-                  <WhyThisMatch bullets={whyThisMatchBullets} title="Why Verami paired you" className="mt-3" />
+                  {selectedProfile.bio ? (
+                    <p className="mt-2 text-sm text-slate-700">{selectedProfile.bio}</p>
+                  ) : null}
+                  <WhyThisMatch
+                    bullets={whyThisMatchBullets}
+                    title="Why Verami paired you"
+                    className="mt-3"
+                  />
                   <p className="mt-2 text-xs text-slate-500">
                     Treat this as a conversation starter, not a deterministic score.
                   </p>
-                  {selectedJourneyModel ? <MatchJourneyCard model={selectedJourneyModel} className="mt-3" /> : null}
                   {selectedJourneyModel ? (
-                    <MatchNextStepCard model={selectedJourneyModel} className="mt-3" showPrimaryAction={false} />
+                    <MatchJourneyCard model={selectedJourneyModel} className="mt-3" />
+                  ) : null}
+                  {selectedJourneyModel ? (
+                    <MatchNextStepCard
+                      model={selectedJourneyModel}
+                      className="mt-3"
+                      showPrimaryAction={false}
+                    />
+                  ) : null}
+                  {selectedPlanModel ? (
+                    <MatchPlanCard
+                      model={selectedPlanModel}
+                      className="mt-3"
+                      onQuickStart={(quickStart) =>
+                        handlePlanQuickStart(quickStart.prompt, quickStart.mode)
+                      }
+                      quickStartDisabled={planBusy || feedbackBusy}
+                      onConfirmPlan={handleConfirmPlan}
+                      confirmBusy={planBusy}
+                      confirmError={planError}
+                      onSubmitFeedback={handleSubmitPlanFeedback}
+                      feedbackBusy={feedbackBusy}
+                      feedbackError={feedbackError}
+                    />
                   ) : null}
                   <SafetyToolsCard
                     className="mt-3"
