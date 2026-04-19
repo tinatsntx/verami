@@ -171,7 +171,7 @@ export function ConciergeTurnPage() {
       buildStaticMemberJourney({
         title: 'Member journey',
         summary:
-          'Concierge is the guided bridge between profile setup, curated matches, and real plans. It tightens signal, drafts better intros, and later helps you confirm simple plans or close the loop after a scheduled date.',
+          'Concierge is the guided bridge between profile setup, curated matches, and real plans. It tightens signal, drafts better intros, and later helps you confirm simple plans, save private outcome memory, and close the loop after a scheduled date.',
         currentStepId: 'matches',
         completedStepIds: ['join', 'verify', 'profile'],
         attentionStepIds: ['matches'],
@@ -378,7 +378,8 @@ export function ConciergeTurnPage() {
                   Concierge asks follow-ups to fill the specific gaps that still affect curation,
                   not to interrogate you or promise perfect outcomes. Later, the same logic helps
                   you decide whether a live match needs a better reply, a clearer plan confirmation,
-                  a personal calendar reminder, or a calm post-plan follow-up.
+                  a personal calendar reminder, a private post-plan check-in, or a calm next-step
+                  message after the scheduled time passes.
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
@@ -388,7 +389,8 @@ export function ConciergeTurnPage() {
                 <p className="mt-2">
                   Answers update your snapshot, improve curated match selection, and later surface
                   planning-assist prompts you can actually use in matches and chat when it is time
-                  to confirm a plan, save a personal reminder, or close the loop afterward.
+                  to confirm a plan, save a personal reminder, record private outcome memory, or
+                  close the loop afterward without turning that memory into a public score.
                 </p>
               </div>
             </div>

@@ -262,6 +262,10 @@ describe('DashboardMessagesPage', () => {
           id: 'feedback-1',
           submittedAt: new Date().toISOString(),
           followUpInterest: 'yes',
+          connection: 4,
+          logistics: 4,
+          feltSafe: 5,
+          notes: 'Clear follow-through and easy conversation.',
         },
       },
     });
@@ -330,6 +334,25 @@ describe('DashboardMessagesPage', () => {
       'verami-plan-ari.ics',
     );
     expect(screen.getAllByText('Need to change plans?').length).toBeGreaterThan(0);
+    expect(screen.getByText('What we learned')).toBeInTheDocument();
+    expect(screen.getByText('Pending private check-in')).toBeInTheDocument();
+    expect(screen.getByText('Private signal summary')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Draft a day-of follow-up' }));
+
+    await waitFor(() => {
+      expect(sendConciergeMessageMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          context: expect.objectContaining({
+            source: 'dashboard_messages_plan_loop',
+            outcomeMemory: expect.objectContaining({
+              state: 'plan_confirmed_waiting_for_check_in',
+              reliabilityStatus: 'pending_check_in',
+            }),
+          }),
+        }),
+      );
+    });
   });
 
   it('lets the member submit a post-plan follow-through check-in', async () => {
@@ -368,5 +391,6 @@ describe('DashboardMessagesPage', () => {
       );
     });
     expect(await screen.findByText('Your check-in: open to another date.')).toBeInTheDocument();
+    expect(screen.getByText('Private signal summary')).toBeInTheDocument();
   });
 });

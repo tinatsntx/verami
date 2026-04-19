@@ -27,6 +27,7 @@ import { DraftWithVerami } from '../../components/DraftWithVerami';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
+import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
 import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
@@ -34,7 +35,7 @@ import { MessageList, type ConversationMessage } from '../../components/messages
 import { WhyThisMatch } from '../../components/WhyThisMatch';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
-import { buildMatchPlanModel } from '../../lib/planJourney';
+import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import {
   buildConvoStarters,
   buildWhyThisMatchBullets,
@@ -600,6 +601,10 @@ export function DashboardMessagesPage() {
               status: selectedMatchThread.status,
               introWindowClosed: selectedMatchThread.introWindowClosed,
               planningEligible: selectedMatchPlanningEligible,
+              lastActivityAt:
+                selectedMatchMessages[selectedMatchMessages.length - 1]?.createdAt ??
+                selectedMatchThread.lastMessage?.createdAt ??
+                selectedMatchThread.createdAt,
             },
             dateStake: selectedMatchDateStake,
             plan: selectedMatchPlan,
@@ -608,7 +613,43 @@ export function DashboardMessagesPage() {
             },
           })
         : null,
-    [selectedMatchDateStake, selectedMatchPlan, selectedMatchPlanningEligible, selectedMatchThread],
+    [
+      selectedMatchDateStake,
+      selectedMatchMessages,
+      selectedMatchPlan,
+      selectedMatchPlanningEligible,
+      selectedMatchThread,
+    ],
+  );
+  const selectedMatchOutcomeModel = useMemo(
+    () =>
+      selectedMatchThread
+        ? buildMatchOutcomeModel({
+            partnerName: selectedMatchThread.partnerName,
+            matchId: selectedMatchThread.matchId,
+            thread: {
+              status: selectedMatchThread.status,
+              introWindowClosed: selectedMatchThread.introWindowClosed,
+              planningEligible: selectedMatchPlanningEligible,
+              lastActivityAt:
+                selectedMatchMessages[selectedMatchMessages.length - 1]?.createdAt ??
+                selectedMatchThread.lastMessage?.createdAt ??
+                selectedMatchThread.createdAt,
+            },
+            dateStake: selectedMatchDateStake,
+            plan: selectedMatchPlan,
+            paths: {
+              messages: null,
+            },
+          })
+        : null,
+    [
+      selectedMatchDateStake,
+      selectedMatchMessages,
+      selectedMatchPlan,
+      selectedMatchPlanningEligible,
+      selectedMatchThread,
+    ],
   );
   const memberJourney = useMemo(
     () =>
@@ -790,6 +831,17 @@ export function DashboardMessagesPage() {
             null,
         },
         stakeStatus: selectedMatchDateStake?.status ?? null,
+        outcomeMemory: selectedMatchOutcomeModel
+          ? {
+              state: selectedMatchOutcomeModel.state,
+              reliabilityStatus: selectedMatchOutcomeModel.reliabilityStatus,
+              summary: selectedMatchOutcomeModel.summary,
+              reliabilitySummary: selectedMatchOutcomeModel.reliabilitySummary,
+              reliabilityNotes: selectedMatchOutcomeModel.reliabilityNotes,
+              privateNotes: selectedMatchOutcomeModel.privateNotes,
+              conciergeBrief: selectedMatchOutcomeModel.conciergeBrief,
+            }
+          : null,
       },
     });
   };
@@ -1091,6 +1143,17 @@ export function DashboardMessagesPage() {
             null,
         },
         stakeStatus: selectedMatchProfile?.dateStake?.status ?? null,
+        outcomeMemory: selectedMatchOutcomeModel
+          ? {
+              state: selectedMatchOutcomeModel.state,
+              reliabilityStatus: selectedMatchOutcomeModel.reliabilityStatus,
+              summary: selectedMatchOutcomeModel.summary,
+              reliabilitySummary: selectedMatchOutcomeModel.reliabilitySummary,
+              reliabilityNotes: selectedMatchOutcomeModel.reliabilityNotes,
+              privateNotes: selectedMatchOutcomeModel.privateNotes,
+              conciergeBrief: selectedMatchOutcomeModel.conciergeBrief,
+            }
+          : null,
       },
     });
   };
@@ -1198,6 +1261,14 @@ export function DashboardMessagesPage() {
             onSubmitFeedback={handleSubmitPlanFeedback}
             feedbackBusy={feedbackBusy}
             feedbackError={feedbackError}
+          />
+        ) : null}
+        {selectedMatchThread && selectedMatchOutcomeModel ? (
+          <MatchOutcomeCard
+            model={selectedMatchOutcomeModel}
+            onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
+            quickStartDisabled={sending || conciergeLocked || feedbackBusy}
+            showPrimaryAction={false}
           />
         ) : null}
         <ConvoStarters

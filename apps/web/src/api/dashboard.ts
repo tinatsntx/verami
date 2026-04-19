@@ -211,6 +211,10 @@ export type DashboardMatchPlanFeedback = {
   id: string;
   submittedAt: string;
   followUpInterest: 'yes' | 'maybe' | 'no' | null;
+  connection: number | null;
+  logistics: number | null;
+  feltSafe: number | null;
+  notes: string | null;
 };
 
 export type DashboardMatchPlan = {

@@ -196,42 +196,39 @@ describe('DashboardMatchesPage', () => {
     });
   });
 
-  it(
-    'shows match state, stake availability, and the next action in context',
-    async () => {
-      render(
-        <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
-          <DashboardMatchesPage />
-        </MemoryRouter>,
-      );
+  it('shows match state, stake availability, and the next action in context', async () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+        <DashboardMatchesPage />
+      </MemoryRouter>,
+    );
 
-      expect(await screen.findByText('Matches')).toBeInTheDocument();
-      await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
-      expect(screen.getAllByText('Date Stakes available').length).toBeGreaterThan(0);
-      expect(await screen.findByText('Plan loop', {}, { timeout: 5_000 })).toBeInTheDocument();
-      const conciergeLink = await screen.findByRole(
-        'link',
-        { name: 'Plan with concierge' },
-        { timeout: 5000 },
-      );
-      expect(conciergeLink).toHaveAttribute(
-        'href',
-        '/dashboard/messages?tab=matches&matchId=match-1',
-      );
-      const stakeLinks = await screen.findAllByRole(
-        'link',
-        { name: 'Open Date Stakes' },
-        { timeout: 5000 },
-      );
-      expect(
-        stakeLinks.some(
-          (link) => link.getAttribute('href') === '/dashboard/stakes?matchId=match-1',
-        ),
-      ).toBe(true);
-      expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
-    },
-    15_000,
-  );
+    expect(await screen.findByText('Matches')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
+    expect(screen.getAllByText('Date Stakes available').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Plan loop', {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(screen.getByText('Turn the warm conversation into one real next step')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open form' })).toBeInTheDocument();
+    expect(screen.queryByText('What we learned')).not.toBeInTheDocument();
+    const conciergeLink = await screen.findByRole(
+      'link',
+      { name: 'Plan with concierge' },
+      { timeout: 5000 },
+    );
+    expect(conciergeLink).toHaveAttribute(
+      'href',
+      '/dashboard/messages?tab=matches&matchId=match-1',
+    );
+    const stakeLinks = await screen.findAllByRole(
+      'link',
+      { name: 'Open Date Stakes' },
+      { timeout: 5000 },
+    );
+    expect(
+      stakeLinks.some((link) => link.getAttribute('href') === '/dashboard/stakes?matchId=match-1'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
+  }, 15_000);
 
   it('lets a member confirm one concrete plan from the match detail view', async () => {
     render(
@@ -241,7 +238,7 @@ describe('DashboardMatchesPage', () => {
     );
 
     await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
-    expect(await screen.findByText('Plan loop')).toBeInTheDocument();
+    expect(await screen.findByText('Open form')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Open form' }));
     await userEvent.clear(screen.getByLabelText('Venue or area'));
     await userEvent.type(screen.getByLabelText('Venue or area'), 'Bishop Arts');
@@ -259,11 +256,14 @@ describe('DashboardMatchesPage', () => {
         }),
       );
     });
-    expect(screen.getByText('Current plan')).toBeInTheDocument();
+    expect(await screen.findByText('Current plan')).toBeInTheDocument();
     expect(screen.getAllByText(/Bishop Arts/).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Add calendar reminder' })).toHaveAttribute(
       'href',
       expect.stringContaining('calendar.google.com'),
     );
+    expect(await screen.findByText('What we learned')).toBeInTheDocument();
+    expect(screen.getByText('Private signal summary')).toBeInTheDocument();
+    expect(screen.getByText('Pending private check-in')).toBeInTheDocument();
   });
 });

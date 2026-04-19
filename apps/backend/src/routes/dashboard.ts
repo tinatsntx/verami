@@ -917,6 +917,13 @@ function normalizeFeedbackInterest(value: unknown): 'yes' | 'maybe' | 'no' | nul
   return null;
 }
 
+function normalizeFeedbackScore(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 5) {
+    return null;
+  }
+  return value;
+}
+
 function serializeDashboardPlanSummary(
   plan: {
     id: string;
@@ -930,10 +937,12 @@ function serializeDashboardPlanSummary(
         id: string;
         createdAt: Date;
         scores: unknown;
+        notes: string | null;
       }
     | null
     | undefined,
 ) {
+  const feedbackScores = asRecord(feedback?.scores);
   const startsAtIso = plan.startsAt?.toISOString() ?? null;
   const startsAtValue = startsAtIso ? new Date(startsAtIso).getTime() : null;
   return {
@@ -947,7 +956,11 @@ function serializeDashboardPlanSummary(
       ? {
           id: feedback.id,
           submittedAt: feedback.createdAt.toISOString(),
-          followUpInterest: normalizeFeedbackInterest(asRecord(feedback.scores).followUpInterest),
+          followUpInterest: normalizeFeedbackInterest(feedbackScores.followUpInterest),
+          connection: normalizeFeedbackScore(feedbackScores.connection),
+          logistics: normalizeFeedbackScore(feedbackScores.logistics),
+          feltSafe: normalizeFeedbackScore(feedbackScores.feltSafe),
+          notes: asString(feedback.notes),
         }
       : null,
   };
@@ -1034,6 +1047,7 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
       dateId: string | null;
       createdAt: Date;
       scores: unknown;
+      notes: string | null;
     }
   >();
 
@@ -1050,6 +1064,7 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
         dateId: true,
         createdAt: true,
         scores: true,
+        notes: true,
       },
     });
 
@@ -1815,6 +1830,7 @@ dashboardRouter.post(
       id: string;
       createdAt: Date;
       scores: unknown;
+      notes: string | null;
     };
     try {
       const existingFeedback = await prisma.feedback.findFirst({
@@ -1839,6 +1855,7 @@ dashboardRouter.post(
             id: true,
             createdAt: true,
             scores: true,
+            notes: true,
           },
         });
       } else {
@@ -1853,6 +1870,7 @@ dashboardRouter.post(
             id: true,
             createdAt: true,
             scores: true,
+            notes: true,
           },
         });
       }

@@ -54,6 +54,48 @@ export type MatchPlanModel = {
   safetyNote: string;
 };
 
+export type MatchOutcomeState =
+  | 'plan_confirmed_waiting_for_check_in'
+  | 'reflection_available'
+  | 'reflection_saved'
+  | 'follow_up_recommended'
+  | 'conversation_resumed_after_plan'
+  | 'conversation_went_cold_after_plan'
+  | 'stake_completed_no_reflection'
+  | 'safety_follow_up_recommended'
+  | 'closed_without_follow_up';
+
+export type MatchOutcomeReliabilityStatus =
+  | 'pending_check_in'
+  | 'completed_check_in'
+  | 'follow_up_recommended'
+  | 'cooled_after_plan'
+  | 'safety_follow_up';
+
+export type MatchOutcomeBrief = {
+  title: string;
+  summary: string;
+  bullets: string[];
+};
+
+export type MatchOutcomeModel = {
+  state: MatchOutcomeState;
+  label: string;
+  title: string;
+  summary: string;
+  notes: string[];
+  nextAction: MatchJourneyAction | null;
+  quickStarts: MatchJourneyQuickStart[];
+  reliabilityStatus: MatchOutcomeReliabilityStatus;
+  reliabilityLabel: string;
+  reliabilitySummary: string;
+  reliabilityNotes: string[];
+  privateNotes: string | null;
+  visibilityNote: string;
+  safetyNote: string;
+  conciergeBrief: MatchOutcomeBrief;
+};
+
 type MatchPlanInput = {
   partnerName: string;
   matchId?: string | null;
@@ -61,6 +103,7 @@ type MatchPlanInput = {
     status?: string | null;
     introWindowClosed?: boolean;
     planningEligible?: boolean;
+    lastActivityAt?: string | null;
   } | null;
   dateStake?: DashboardMatchProfile['dateStake'] | null;
   plan?: DashboardMatchPlan | null;
@@ -154,6 +197,80 @@ function humanizeTimeUntil(target: Date, now: Date): string {
   return `${days} day${days === 1 ? '' : 's'}`;
 }
 
+function hoursSince(target: Date): number {
+  return (Date.now() - target.getTime()) / (1000 * 60 * 60);
+}
+
+function isTimestampAfter(value: string | null | undefined, reference: Date | null): boolean {
+  if (!value || !reference) {
+    return false;
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return false;
+  }
+  return parsed.getTime() > reference.getTime();
+}
+
+function normalizeFeedbackScore(value: number | null | undefined): number | null {
+  if (!Number.isInteger(value) || value == null || value < 1 || value > 5) {
+    return null;
+  }
+  return value;
+}
+
+function describeConnectionScore(value: number | null): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (value >= 4) {
+    return 'You marked the connection as strong.';
+  }
+  if (value <= 2) {
+    return 'You marked the connection as weak or uncertain.';
+  }
+  return 'You marked the connection as mixed.';
+}
+
+function describeLogisticsScore(value: number | null): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (value >= 4) {
+    return 'Logistics felt easy to manage.';
+  }
+  if (value <= 2) {
+    return 'Logistics felt shaky enough to matter.';
+  }
+  return 'Logistics were manageable but not seamless.';
+}
+
+function describeSafetyScore(value: number | null): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (value >= 4) {
+    return 'You recorded the experience as feeling safe.';
+  }
+  if (value <= 2) {
+    return 'You recorded a safety concern in your private check-in.';
+  }
+  return 'Safety felt mixed enough to keep an eye on.';
+}
+
+function describeFollowUpInterest(value: 'yes' | 'maybe' | 'no' | null): string | null {
+  if (value === 'yes') {
+    return 'You said you are open to another date.';
+  }
+  if (value === 'maybe') {
+    return 'You said you might want another date if the next step feels clear.';
+  }
+  if (value === 'no') {
+    return 'You said you do not want another date right now.';
+  }
+  return null;
+}
+
 function slugify(value: string): string {
   const cleaned = value
     .toLowerCase()
@@ -163,7 +280,11 @@ function slugify(value: string): string {
 }
 
 function escapeIcsText(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
 }
 
 function formatCalendarStamp(value: Date): string {
@@ -192,7 +313,10 @@ function buildPlanCopyDetails(
   ].join('\n');
 }
 
-function buildPlanUtility(plan: DashboardMatchPlan | null, partnerName: string): MatchPlanUtility | null {
+function buildPlanUtility(
+  plan: DashboardMatchPlan | null,
+  partnerName: string,
+): MatchPlanUtility | null {
   if (!plan) {
     return null;
   }
@@ -472,6 +596,159 @@ function finalizeModel(
   };
 }
 
+function reliabilityLabel(status: MatchOutcomeReliabilityStatus): string {
+  switch (status) {
+    case 'completed_check_in':
+      return 'Private check-in saved';
+    case 'follow_up_recommended':
+      return 'Follow-up likely';
+    case 'cooled_after_plan':
+      return 'Momentum cooled';
+    case 'safety_follow_up':
+      return 'Safety follow-up';
+    default:
+      return 'Pending private check-in';
+  }
+}
+
+function buildOutcomeQuickStarts(
+  partnerName: string,
+  state: MatchOutcomeState,
+): MatchJourneyQuickStart[] {
+  switch (state) {
+    case 'plan_confirmed_waiting_for_check_in':
+      return [
+        {
+          key: 'day_of_plan_follow_through',
+          label: 'Draft a day-of follow-up',
+          prompt: `Help me send ${partnerName} a calm day-of confirmation that keeps the plan clear without sounding heavy.`,
+          mode: 'planner',
+        },
+      ];
+    case 'reflection_available':
+    case 'stake_completed_no_reflection':
+      return [
+        {
+          key: 'post_plan_follow_up',
+          label: 'Draft a post-plan follow-up',
+          prompt: `Help me draft a thoughtful follow-up for ${partnerName} after the scheduled plan time passed.`,
+          mode: 'comms',
+        },
+        {
+          key: 'decide_whether_to_continue',
+          label: 'Decide whether to keep this open',
+          prompt: `Help me decide whether I want to keep talking to ${partnerName} after the scheduled plan time passed.`,
+          mode: 'coach',
+        },
+      ];
+    case 'conversation_resumed_after_plan':
+    case 'follow_up_recommended':
+      return [
+        {
+          key: 'shape_the_next_step',
+          label: 'Shape the next step',
+          prompt: `Help me decide the best next message to ${partnerName} now that there is already post-plan context.`,
+          mode: 'coach',
+        },
+        {
+          key: 'draft_second_date_message',
+          label: 'Draft the next invite',
+          prompt: `Help me draft a clear next-step message to ${partnerName} if I want to see them again.`,
+          mode: 'comms',
+        },
+      ];
+    case 'conversation_went_cold_after_plan':
+      return [
+        {
+          key: 'revive_after_plan',
+          label: 'Revive it carefully',
+          prompt: `Help me decide whether to revive the conversation with ${partnerName} now that the scheduled plan time passed and things went quiet.`,
+          mode: 'coach',
+        },
+        {
+          key: 'close_the_loop_kindly',
+          label: 'Close the loop kindly',
+          prompt: `Help me write a kind close-the-loop message to ${partnerName} if I do not want to keep this open.`,
+          mode: 'comms',
+        },
+      ];
+    case 'safety_follow_up_recommended':
+      return [
+        {
+          key: 'boundary_message',
+          label: 'Draft a boundary-setting note',
+          prompt: `Help me write a boundary-setting closeout to ${partnerName} that stays calm and direct.`,
+          mode: 'comms',
+        },
+        {
+          key: 'safety_decision',
+          label: 'Think through the next step',
+          prompt: `Help me think through whether I should disengage, block, or report ${partnerName} after my private check-in.`,
+          mode: 'coach',
+        },
+      ];
+    case 'closed_without_follow_up':
+      return [
+        {
+          key: 'debrief_closed_thread',
+          label: 'Debrief the closed thread',
+          prompt: `Help me make sense of what happened with ${partnerName} now that the thread is effectively closed.`,
+          mode: 'coach',
+        },
+      ];
+    case 'reflection_saved':
+    default:
+      return [
+        {
+          key: 'turn_reflection_into_next_message',
+          label: 'Turn the reflection into a next message',
+          prompt: `Help me use my private check-in to decide what to say next to ${partnerName}.`,
+          mode: 'coach',
+        },
+      ];
+  }
+}
+
+function buildOutcomeConciergeBrief(params: {
+  partnerName: string;
+  state: MatchOutcomeState;
+  summary: string;
+  reliabilitySummary: string;
+  reliabilityNotes: string[];
+  followUpInterest: 'yes' | 'maybe' | 'no' | null;
+  privateNotes: string | null;
+  plan: DashboardMatchPlan;
+  dateStake: DashboardMatchProfile['dateStake'] | null | undefined;
+  resumedConversation: boolean;
+}): MatchOutcomeBrief {
+  const bullets = [
+    `Outcome state: ${params.state}.`,
+    params.plan.startsAt
+      ? `Scheduled time: ${params.plan.startsAt}.`
+      : 'Scheduled time is not explicit yet.',
+    params.dateStake?.status
+      ? `Date Stake status: ${params.dateStake.status}.`
+      : 'No Date Stake on file.',
+    params.followUpInterest
+      ? `Follow-up interest: ${params.followUpInterest}.`
+      : 'No private follow-up preference saved yet.',
+    params.resumedConversation
+      ? 'Messages resumed after the scheduled time.'
+      : 'No post-plan message activity is visible yet.',
+    ...params.reliabilityNotes.slice(0, 3),
+  ];
+
+  if (params.privateNotes) {
+    bullets.push(`Private note saved: ${params.privateNotes}`);
+  }
+
+  return {
+    title: `Post-plan memory for ${params.partnerName}`,
+    summary: `${params.summary} ${params.reliabilitySummary}`,
+    bullets,
+  };
+}
+
 export function buildMatchPlanModel(input: MatchPlanInput): MatchPlanModel {
   const paths = buildPaths(input);
   const rawPlan = input.plan ?? null;
@@ -518,7 +795,9 @@ export function buildMatchPlanModel(input: MatchPlanInput): MatchPlanModel {
         label: 'Check-in submitted',
         title: 'You already closed the loop on this plan',
         summary: `Your own follow-through check-in for ${input.partnerName} is already on file, so the next step is deciding whether you want to keep the conversation moving.`,
-        notes: ['This records only your check-in. It does not auto-score or label the other person.'],
+        notes: [
+          'This records only your check-in. It does not auto-score or label the other person.',
+        ],
         nextAction: {
           label: 'Open messages',
           detail: 'Decide whether this should turn into another conversation or stay closed.',
@@ -664,7 +943,8 @@ export function buildMatchPlanModel(input: MatchPlanInput): MatchPlanModel {
       ],
       nextAction: {
         label: 'Open messages',
-        detail: 'Use the thread to see whether this should stay in chat or move toward a real plan.',
+        detail:
+          'Use the thread to see whether this should stay in chat or move toward a real plan.',
         href: paths.messages,
       },
       plan,
@@ -674,4 +954,269 @@ export function buildMatchPlanModel(input: MatchPlanInput): MatchPlanModel {
     input.partnerName,
     paths,
   );
+}
+
+export function buildMatchOutcomeModel(input: MatchPlanInput): MatchOutcomeModel | null {
+  const paths = buildPaths(input);
+  const rawPlan = input.plan ?? null;
+  const rawPlanStatus = normalizeStatus(rawPlan?.status);
+  const plan = rawPlan && rawPlanStatus !== 'CANCELED' ? rawPlan : null;
+
+  if (!plan) {
+    return null;
+  }
+
+  const startsAt = parsePlanDate(plan.startsAt);
+  const feedback = plan.currentUserFeedback;
+  const connection = normalizeFeedbackScore(feedback?.connection);
+  const logistics = normalizeFeedbackScore(feedback?.logistics);
+  const feltSafe = normalizeFeedbackScore(feedback?.feltSafe);
+  const privateNotes = feedback?.notes?.trim() || null;
+  const followUpInterest = feedback?.followUpInterest ?? null;
+  const introWindowClosed = Boolean(input.thread?.introWindowClosed);
+  const threadStatus = normalizeStatus(input.thread?.status);
+  const conversationClosed =
+    introWindowClosed || (threadStatus.length > 0 && threadStatus !== 'CHAT_OPEN');
+  const resumedConversation = isTimestampAfter(input.thread?.lastActivityAt, startsAt);
+  const stakeStatus = normalizeStatus(input.dateStake?.status);
+  const stakeCompleted = Boolean(
+    input.dateStake?.completedAt ||
+      input.dateStake?.releasedAt ||
+      input.dateStake?.ruleOutcome ||
+      stakeStatus === 'COMPLETED' ||
+      stakeStatus === 'RELEASED',
+  );
+  const cooledAfterPlan =
+    Boolean(plan.isPast) &&
+    !resumedConversation &&
+    Boolean(startsAt ? hoursSince(startsAt) >= 24 : true);
+  const safetyConcern = feltSafe != null && feltSafe <= 2;
+
+  const notes: string[] = [];
+  if (startsAt) {
+    notes.push(`Scheduled time: ${formatAbsolutePlanTime(startsAt)}.`);
+  } else if (plan.startsAt) {
+    notes.push(`Scheduled time is recorded as ${plan.startsAt}, but it may need to be re-checked.`);
+  } else {
+    notes.push('The scheduled time is still too fuzzy for a reliable post-plan read.');
+  }
+  if (stakeCompleted) {
+    notes.push('A Date Stake record completed, released, or otherwise settled after the plan.');
+  } else if (input.dateStake?.status) {
+    notes.push(`Date Stakes status: ${input.dateStake.status}.`);
+  }
+
+  const reliabilityNotes = [
+    describeFollowUpInterest(followUpInterest),
+    describeConnectionScore(connection),
+    describeLogisticsScore(logistics),
+    describeSafetyScore(feltSafe),
+    resumedConversation
+      ? 'Messages resumed after the scheduled time.'
+      : plan.isPast
+        ? 'No post-plan message activity is visible yet.'
+        : 'Post-plan follow-through will become clearer after the scheduled time.',
+    privateNotes ? 'You saved a private note for yourself.' : null,
+  ].filter((value): value is string => Boolean(value));
+
+  let state: MatchOutcomeState;
+  let label: string;
+  let title: string;
+  let summary: string;
+  let nextAction: MatchJourneyAction | null;
+  let reliabilityStatus: MatchOutcomeReliabilityStatus;
+  let reliabilitySummary: string;
+  let safetyNote: string;
+
+  if (!plan.isPast) {
+    state = 'plan_confirmed_waiting_for_check_in';
+    label = 'Plan confirmed';
+    title = 'This plan is live, so the real memory comes next';
+    summary = `A concrete plan with ${input.partnerName} is on the books. After the scheduled time, add a private check-in so Verami can help you decide what happens next.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Keep the details clear in chat and use Concierge if the plan shifts.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'pending_check_in';
+    reliabilitySummary =
+      'Reliability stays provisional until the scheduled time passes and you decide whether to save a private check-in.';
+    safetyNote =
+      'A confirmed plan does not automatically mean a safe outcome. Keep first plans public and use report or block tools if anything starts to feel off.';
+  } else if (safetyConcern) {
+    state = 'safety_follow_up_recommended';
+    label = 'Safety follow-up';
+    title = 'Your private check-in suggests caution before any reply';
+    summary = `You already saved a private check-in for ${input.partnerName}, and your safety read suggests slowing down before you reopen the thread.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Only return to chat if you want to set a boundary or close this out clearly.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'safety_follow_up';
+    reliabilitySummary =
+      'The most important signal right now is safety, not momentum. Treat this as a pause point until you decide whether to disengage, block, or report.';
+    safetyNote =
+      'Use report or manual block tools before you reply if the plan felt coercive, misleading, or unsafe.';
+  } else if (resumedConversation) {
+    state = 'conversation_resumed_after_plan';
+    label = 'Conversation resumed';
+    title = 'The thread picked back up after the scheduled time';
+    summary = `Messages resumed after the plan window with ${input.partnerName}, which is the clearest truthful signal that the connection did not simply disappear.`;
+    nextAction = {
+      label: 'Open messages',
+      detail:
+        'Use your private memory and the live thread together before you suggest another plan.',
+      href: paths.messages,
+    };
+    reliabilityStatus =
+      feedback && (followUpInterest === 'yes' || followUpInterest === 'maybe')
+        ? 'follow_up_recommended'
+        : feedback
+          ? 'completed_check_in'
+          : 'pending_check_in';
+    reliabilitySummary =
+      'A resumed thread is a positive follow-through signal, but it still needs your judgment about whether the next step should be another date, a reset, or a clean close.';
+    safetyNote =
+      'Even when a conversation resumes, safety tools stay live. Use them before deepening the thread if the plan itself raised any concern.';
+  } else if (feedback && (followUpInterest === 'yes' || followUpInterest === 'maybe')) {
+    state = 'follow_up_recommended';
+    label = 'Follow-up likely';
+    title = 'Your private check-in points toward a next step';
+    summary = `You already checked in privately on ${input.partnerName}, and your own answer suggests there may be a follow-up worth clarifying.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Draft the next message while the reflection is still fresh.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'follow_up_recommended';
+    reliabilitySummary =
+      'Your saved reflection suggests there is still enough signal here to decide the next step deliberately instead of letting the thread drift.';
+    safetyNote =
+      'If the follow-up feels uncertain because of pressure, discomfort, or mixed logistics, use safety tools before you send anything.';
+  } else if (feedback && followUpInterest === 'no' && conversationClosed) {
+    state = 'closed_without_follow_up';
+    label = 'Closed out';
+    title = 'This thread looks finished from your side';
+    summary = `Your private check-in is saved, you are not looking for another date right now, and the conversation with ${input.partnerName} is no longer active.`;
+    nextAction = {
+      label: 'Review matches',
+      detail: 'Leave this thread alone and put your attention on live matches instead.',
+      href: paths.matches,
+    };
+    reliabilityStatus = 'completed_check_in';
+    reliabilitySummary =
+      'You already closed the loop privately, so there is no need to force more motion here unless you want a clean closing message.';
+    safetyNote =
+      'If anything about the plan still deserves a report, you can do that even after deciding not to continue.';
+  } else if (feedback) {
+    state = 'reflection_saved';
+    label = 'Reflection saved';
+    title = 'Your private read is already on file';
+    summary = `You already saved a private check-in for ${input.partnerName}, so the useful move now is turning that reflection into a deliberate next step.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Use chat only if you want to follow up, reschedule, or close things clearly.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'completed_check_in';
+    reliabilitySummary =
+      'A saved private check-in is a strong follow-through signal because you closed the loop for yourself instead of leaving the experience undefined.';
+    safetyNote =
+      'Reflection stays private, and safety tools stay available even after you have already checked in.';
+  } else if (stakeCompleted) {
+    state = 'stake_completed_no_reflection';
+    label = 'Reflection still missing';
+    title = 'The trust layer finished, but your own read is still missing';
+    summary = `There is already a completed Date Stakes trail for ${input.partnerName}, but you have not saved a private check-in yet.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Add the private check-in or ask Concierge to help you close the loop.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'pending_check_in';
+    reliabilitySummary =
+      'The plan generated real follow-through signals, but your own private read is still the missing piece.';
+    safetyNote =
+      'A completed hold is not the same as a good or safe outcome. Use report or block tools if the experience deserves it.';
+  } else if (conversationClosed) {
+    state = 'closed_without_follow_up';
+    label = 'Conversation closed';
+    title = 'The thread is effectively closed';
+    summary = `The conversation with ${input.partnerName} is no longer active, and there is no private follow-up saved yet.`;
+    nextAction = {
+      label: 'Review matches',
+      detail:
+        'Shift attention to other live conversations unless you still need a private note or safety report here.',
+      href: paths.matches,
+    };
+    reliabilityStatus = 'cooled_after_plan';
+    reliabilitySummary =
+      'This looks like a closed loop without a saved reflection, which is a useful signal for Concierge but not a public judgment.';
+    safetyNote =
+      'You can still report, block, or save a private note even if the thread itself has already gone quiet.';
+  } else if (cooledAfterPlan) {
+    state = 'conversation_went_cold_after_plan';
+    label = 'Momentum cooled';
+    title = 'The scheduled time passed and the thread has gone quiet';
+    summary = `The plan window with ${input.partnerName} has passed, and there is still no visible follow-up in chat or a saved private check-in.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Use Concierge if you want help deciding whether to revive this or leave it alone.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'cooled_after_plan';
+    reliabilitySummary =
+      'No post-plan motion is visible yet, so the truthful read is that momentum cooled rather than assuming the date went well or badly.';
+    safetyNote =
+      'Quiet after a plan can still hide uncomfortable experiences. Use report or block tools if silence is not the whole story.';
+  } else {
+    state = 'reflection_available';
+    label = 'Private check-in available';
+    title = 'The scheduled time passed, so your own read matters now';
+    summary = `The plan window with ${input.partnerName} has passed. Save a private check-in whenever you are ready, even if the date changed or never happened.`;
+    nextAction = {
+      label: 'Open messages',
+      detail: 'Check in privately first, then decide whether chat still deserves your energy.',
+      href: paths.messages,
+    };
+    reliabilityStatus = 'pending_check_in';
+    reliabilitySummary =
+      'The most useful missing signal right now is your own private check-in, not a guess about how the other person feels.';
+    safetyNote =
+      'Keep reflection private, and keep report or block tools visible if the plan itself raised any concern.';
+  }
+
+  const quickStarts = buildOutcomeQuickStarts(input.partnerName, state);
+  const conciergeBrief = buildOutcomeConciergeBrief({
+    partnerName: input.partnerName,
+    state,
+    summary,
+    reliabilitySummary,
+    reliabilityNotes,
+    followUpInterest,
+    privateNotes,
+    plan,
+    dateStake: input.dateStake,
+    resumedConversation,
+  });
+
+  return {
+    state,
+    label,
+    title,
+    summary,
+    notes,
+    nextAction,
+    quickStarts,
+    reliabilityStatus,
+    reliabilityLabel: reliabilityLabel(reliabilityStatus),
+    reliabilitySummary,
+    reliabilityNotes,
+    privateNotes,
+    visibilityNote:
+      'This memory stays private to you and Verami guidance. It is not a public badge, score, or ranking.',
+    safetyNote,
+    conciergeBrief,
+  };
 }

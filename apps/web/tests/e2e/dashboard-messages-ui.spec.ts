@@ -14,6 +14,10 @@ type PlanFixture = {
     id: string;
     submittedAt: string;
     followUpInterest: 'yes' | 'maybe' | 'no';
+    connection: number | null;
+    logistics: number | null;
+    feltSafe: number | null;
+    notes: string | null;
   } | null;
 } | null;
 
@@ -316,6 +320,8 @@ test.describe('dashboard messages UI', () => {
     await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
     await expect(page.getByText('Plan utilities')).toBeVisible();
+    await expect(page.getByText('What we learned')).toBeVisible();
+    await expect(page.getByText('Pending private check-in')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Add calendar reminder' })).toHaveAttribute(
       'href',
       /calendar\.google\.com/,
@@ -343,9 +349,9 @@ test.describe('dashboard messages UI', () => {
     await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
     await expect(page.getByText('Private check-in', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText('This prompt does not assume the date happened.'),
-    ).toBeVisible();
+    await expect(page.getByText('What we learned')).toBeVisible();
+    await expect(page.getByText('Conversation resumed')).toBeVisible();
+    await expect(page.getByText('This prompt does not assume the date happened.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remind me later' })).toBeVisible();
   });
 });

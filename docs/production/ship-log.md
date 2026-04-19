@@ -70,6 +70,12 @@
 
 ## 2026-04-18
 
+- Phase 3E turned the existing plan and feedback truth into a private outcome-memory layer: dashboard payloads now carry the viewer's saved post-plan connection, logistics, safety, and note fields, and the shared plan journey derives truthful post-plan states such as pending check-in, reflection saved, follow-up likely, cooled after plan, and safety follow-up without inventing a booking system or pretending a date happened.
+- Matches, messages, and the overview hub now render a shared “What we learned” card only when a real plan exists, summarizing the current post-plan state in plain language, keeping the memory private, and surfacing the next best action plus concierge quick starts instead of a public reputation score.
+- Concierge context now includes the same post-plan outcome memory and reliability brief, so later-stage drafting can react to whether the thread resumed, cooled off, or raised safety concerns after the scheduled plan window.
+- Safety continuity now stays visible after planning: the private outcome card reminds members that reflection is private, report/block tools still matter after a plan, and low-safety check-ins shift the guidance toward caution rather than more momentum.
+- Intentionally left out of scope for Phase 3E: fake scheduler state, shared calendar invites, any public reliability badge or ranking, launch-governance work, and any inference that a past plan automatically means a successful date.
+
 - Phase 3D made the confirmed-plan path feel like a real member tool without inventing a scheduler: the shared plan-loop model now derives personal reminder utilities, change-of-plan guidance, and private post-plan reflection states from the existing `DatePlan`, `DateStake`, and viewer `Feedback` truth already on the dashboard payload.
 - Matches and messages now render plan utilities from one shared card: upcoming confirmed plans can generate a personal Google Calendar reminder or `.ics` reminder file and copy plan details, while past plans shift into a private check-in flow with an optional local-only “remind me later” hide state.
 - The same shared model now carries recovery guidance so members can update saved plan details, reopen messages, or use Concierge for a cleaner re-proposal without implying that Verami books venues, sends invites, or knows whether the date happened.

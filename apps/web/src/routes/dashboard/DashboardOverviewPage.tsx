@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 
 import { fetchDashboardSummary, type DashboardSummary } from '../../api/dashboard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
+import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
-import { buildMatchPlanModel } from '../../lib/planJourney';
+import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
@@ -140,6 +141,21 @@ export function DashboardOverviewPage() {
   const warmMatch = summary.messages.matches.find((thread) => threadFeelsWarm(thread)) ?? null;
   const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
   const planLoopMatch = findPlanLoopMatch(summary);
+  const planLoopOutcome = planLoopMatch
+    ? buildMatchOutcomeModel({
+        partnerName: planLoopMatch.thread.partnerName,
+        matchId: planLoopMatch.thread.matchId,
+        thread: {
+          status: planLoopMatch.thread.status,
+          introWindowClosed: planLoopMatch.thread.introWindowClosed,
+          planningEligible: threadFeelsWarm(planLoopMatch.thread),
+          lastActivityAt:
+            planLoopMatch.thread.lastMessage?.createdAt ?? planLoopMatch.thread.createdAt,
+        },
+        dateStake: planLoopMatch.thread.dateStake ?? null,
+        plan: planLoopMatch.thread.plan ?? null,
+      })
+    : null;
   const hasStakeStatus = summary.dateStakes.activeCount > 0 || summary.dateStakes.pendingCount > 0;
 
   return (
@@ -206,33 +222,42 @@ export function DashboardOverviewPage() {
 
           <div className="space-y-3">
             {planLoopMatch ? (
-              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Plan loop
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {planLoopMatch.thread.partnerName}: {planLoopMatch.model.title}
-                </p>
-                <p className="mt-1 text-xs text-slate-600">{planLoopMatch.model.summary}</p>
-                {planLoopMatch.model.utility ? (
-                  <p className="mt-2 text-xs text-slate-600">
-                    {planLoopMatch.model.utility.timingLabel}: {planLoopMatch.model.utility.detailSummary}
+              planLoopOutcome ? (
+                <MatchOutcomeCard
+                  model={planLoopOutcome}
+                  title="Plan loop"
+                  showPrimaryAction={Boolean(planLoopOutcome.nextAction?.href)}
+                />
+              ) : (
+                <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    Plan loop
                   </p>
-                ) : null}
-                {planLoopMatch.model.reflection ? (
-                  <p className="mt-2 text-xs text-slate-600">
-                    {planLoopMatch.model.reflection.summary}
+                  <p className="mt-1 text-sm font-semibold text-slate-900">
+                    {planLoopMatch.thread.partnerName}: {planLoopMatch.model.title}
                   </p>
-                ) : null}
-                {planLoopMatch.model.nextAction?.href ? (
-                  <Link
-                    to={planLoopMatch.model.nextAction.href}
-                    className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
-                  >
-                    {planLoopMatch.model.nextAction.label}
-                  </Link>
-                ) : null}
-              </article>
+                  <p className="mt-1 text-xs text-slate-600">{planLoopMatch.model.summary}</p>
+                  {planLoopMatch.model.utility ? (
+                    <p className="mt-2 text-xs text-slate-600">
+                      {planLoopMatch.model.utility.timingLabel}:{' '}
+                      {planLoopMatch.model.utility.detailSummary}
+                    </p>
+                  ) : null}
+                  {planLoopMatch.model.reflection ? (
+                    <p className="mt-2 text-xs text-slate-600">
+                      {planLoopMatch.model.reflection.summary}
+                    </p>
+                  ) : null}
+                  {planLoopMatch.model.nextAction?.href ? (
+                    <Link
+                      to={planLoopMatch.model.nextAction.href}
+                      className="mt-3 inline-flex rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+                    >
+                      {planLoopMatch.model.nextAction.label}
+                    </Link>
+                  ) : null}
+                </article>
+              )
             ) : null}
             {warmMatch ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">

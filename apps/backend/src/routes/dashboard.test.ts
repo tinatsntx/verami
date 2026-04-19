@@ -298,6 +298,12 @@ describeDb('dashboard hub routes', () => {
 
     expect(response.body?.ok).toBe(true);
     expect(response.body?.plan?.currentUserFeedback?.followUpInterest).toBe('yes');
+    expect(response.body?.plan?.currentUserFeedback?.connection).toBe(4);
+    expect(response.body?.plan?.currentUserFeedback?.logistics).toBe(4);
+    expect(response.body?.plan?.currentUserFeedback?.feltSafe).toBe(5);
+    expect(response.body?.plan?.currentUserFeedback?.notes).toBe(
+      'Clear follow-through and easy conversation.',
+    );
     expect(response.body?.plan?.isPast).toBe(true);
   });
 

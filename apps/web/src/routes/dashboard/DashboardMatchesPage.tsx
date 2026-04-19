@@ -21,12 +21,13 @@ import { SafetyToolsCard } from '../../components/SafetyToolsCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
+import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
 import { ResultsPage } from '../results/ResultsPage';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
-import { buildMatchPlanModel } from '../../lib/planJourney';
+import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from '../../lib/suggestions';
 
 type TriageTab = 'new' | 'reply_needed' | 'planning' | 'all';
@@ -410,6 +411,25 @@ export function DashboardMatchesPage() {
               status: selectedThread.status,
               introWindowClosed: selectedThread.introWindowClosed,
               planningEligible: selectedThreadEligibleForStake,
+              lastActivityAt: selectedThread.lastMessage?.createdAt ?? selectedThread.createdAt,
+            },
+            dateStake: selectedDateStake,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedDateStake, selectedPlan, selectedThread, selectedThreadEligibleForStake],
+  );
+  const selectedOutcomeModel = useMemo(
+    () =>
+      selectedThread
+        ? buildMatchOutcomeModel({
+            partnerName: selectedThread.partnerName,
+            matchId: selectedThread.matchId,
+            thread: {
+              status: selectedThread.status,
+              introWindowClosed: selectedThread.introWindowClosed,
+              planningEligible: selectedThreadEligibleForStake,
+              lastActivityAt: selectedThread.lastMessage?.createdAt ?? selectedThread.createdAt,
             },
             dateStake: selectedDateStake,
             plan: selectedPlan,
@@ -419,8 +439,8 @@ export function DashboardMatchesPage() {
   );
   const selectedThreadHasPlanLoop = Boolean(
     selectedPlanModel &&
-    selectedPlanModel.state !== 'no_plan_yet' &&
-    selectedPlanModel.state !== 'conversation_closed',
+      selectedPlanModel.state !== 'no_plan_yet' &&
+      selectedPlanModel.state !== 'conversation_closed',
   );
   const memberJourney = useMemo(
     () =>
@@ -809,6 +829,17 @@ export function DashboardMatchesPage() {
                       onSubmitFeedback={handleSubmitPlanFeedback}
                       feedbackBusy={feedbackBusy}
                       feedbackError={feedbackError}
+                    />
+                  ) : null}
+                  {selectedOutcomeModel ? (
+                    <MatchOutcomeCard
+                      model={selectedOutcomeModel}
+                      className="mt-3"
+                      onQuickStart={(quickStart) =>
+                        handlePlanQuickStart(quickStart.prompt, quickStart.mode)
+                      }
+                      quickStartDisabled={feedbackBusy}
+                      showPrimaryAction={false}
                     />
                   ) : null}
                   <SafetyToolsCard

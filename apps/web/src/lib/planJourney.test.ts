@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMatchPlanModel } from './planJourney';
+import { buildMatchOutcomeModel, buildMatchPlanModel } from './planJourney';
 
 describe('buildMatchPlanModel', () => {
   it('surfaces a ready-to-confirm-plan state for a warm live conversation', () => {
@@ -113,6 +113,10 @@ describe('buildMatchPlanModel', () => {
           id: 'feedback-1',
           submittedAt: new Date().toISOString(),
           followUpInterest: 'yes',
+          connection: 4,
+          logistics: 4,
+          feltSafe: 5,
+          notes: null,
         },
       },
       thread: {
@@ -163,5 +167,129 @@ describe('buildMatchPlanModel', () => {
     expect(model.state).toBe('stake_confirmed');
     expect(model.nextAction?.href).toContain('/dashboard/stakes');
     expect(model.recovery?.stakesHref).toContain('/dashboard/stakes');
+  });
+
+  it('derives a pending private check-in for an upcoming confirmed plan', () => {
+    const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchOutcomeModel({
+      partnerName: 'Ari',
+      matchId: 'match-1',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt,
+        isPast: false,
+        currentUserFeedback: null,
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+        lastActivityAt: new Date().toISOString(),
+      },
+    });
+
+    expect(model?.state).toBe('plan_confirmed_waiting_for_check_in');
+    expect(model?.reliabilityStatus).toBe('pending_check_in');
+    expect(model?.visibilityNote).toContain('not a public badge');
+  });
+
+  it('derives a safety follow-up when the private check-in flags low safety', () => {
+    const startsAt = new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchOutcomeModel({
+      partnerName: 'Ari',
+      matchId: 'match-1',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt,
+        isPast: true,
+        currentUserFeedback: {
+          id: 'feedback-1',
+          submittedAt: new Date().toISOString(),
+          followUpInterest: 'no',
+          connection: 2,
+          logistics: 2,
+          feltSafe: 1,
+          notes: 'I do not want to reopen this.',
+        },
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+        lastActivityAt: startsAt,
+      },
+    });
+
+    expect(model?.state).toBe('safety_follow_up_recommended');
+    expect(model?.reliabilityStatus).toBe('safety_follow_up');
+    expect(model?.privateNotes).toBe('I do not want to reopen this.');
+  });
+
+  it('recognizes when the conversation resumed after the scheduled time', () => {
+    const startsAt = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchOutcomeModel({
+      partnerName: 'Ari',
+      matchId: 'match-1',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt,
+        isPast: true,
+        currentUserFeedback: {
+          id: 'feedback-1',
+          submittedAt: new Date().toISOString(),
+          followUpInterest: 'yes',
+          connection: 4,
+          logistics: 4,
+          feltSafe: 5,
+          notes: null,
+        },
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+        lastActivityAt: new Date().toISOString(),
+      },
+    });
+
+    expect(model?.state).toBe('conversation_resumed_after_plan');
+    expect(model?.reliabilityStatus).toBe('follow_up_recommended');
+    expect(model?.conciergeBrief.bullets).toContain('Messages resumed after the scheduled time.');
+  });
+
+  it('calls out when the plan cooled off without a saved reflection', () => {
+    const startsAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const model = buildMatchOutcomeModel({
+      partnerName: 'Ari',
+      matchId: 'match-1',
+      plan: {
+        id: 'plan-1',
+        status: 'confirmed',
+        activity: 'Coffee',
+        venue: 'Bishop Arts',
+        startsAt,
+        isPast: true,
+        currentUserFeedback: null,
+      },
+      thread: {
+        status: 'chat_open',
+        introWindowClosed: false,
+        planningEligible: true,
+        lastActivityAt: new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString(),
+      },
+    });
+
+    expect(model?.state).toBe('conversation_went_cold_after_plan');
+    expect(model?.reliabilityStatus).toBe('cooled_after_plan');
+    expect(model?.summary).toContain('still no visible follow-up');
   });
 });
