@@ -178,6 +178,7 @@ export type AdminJourneyExperimentKey =
   | 'warm_intro_guidance_v1'
   | 'conversation_reengagement_v1'
   | 'proposal_assist_v1'
+  | 'chemistry_rerank_v1'
   | 'concierge_queue_strategy_v1';
 
 export type AdminJourneyExperimentSummary = {
@@ -703,6 +704,24 @@ export type MatchDossier = {
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  chemistryInfluence: Array<{
+    memberId: string;
+    memberName: string;
+    counterpartId: string;
+    counterpartName: string;
+    eligible: boolean;
+    applied: boolean;
+    state: 'inactive' | 'eligible' | 'applied';
+    reason:
+      | 'feature_disabled'
+      | 'control'
+      | 'not_available'
+      | 'low_signal'
+      | 'outside_window'
+      | 'applied';
+    confidenceBucket: 'medium' | 'high' | null;
+    boostBand: 'none' | 'small' | 'medium';
+  }>;
   safety: {
     pairReportCount: number;
     openModerationCases: number;

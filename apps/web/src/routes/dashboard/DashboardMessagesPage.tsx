@@ -64,6 +64,7 @@ import {
   conversationMomentumTone,
 } from '../../lib/conversationMomentum';
 import { buildDateDayModel } from '../../lib/dateDayJourney';
+import { buildChemistryRerankWhyThisMatchBullet } from '../../lib/chemistryRerank';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import {
   buildJourneyExperimentExposureId,
@@ -610,12 +611,22 @@ export function DashboardMessagesPage() {
   ]);
 
   const whyThisMatchBullets = useMemo(
-    () =>
-      buildWhyThisMatchBullets(
+    () => {
+      const baseBullets = buildWhyThisMatchBullets(
         summary?.profile.snapshotSummary,
         selectedMatchProfile?.snapshotSummary,
-      ),
-    [selectedMatchProfile?.snapshotSummary, summary?.profile.snapshotSummary],
+      );
+      const chemistryBullet = buildChemistryRerankWhyThisMatchBullet(
+        selectedMatchProfile?.chemistryRerank ?? selectedMatchThread?.chemistryRerank ?? null,
+      );
+      return chemistryBullet ? [...baseBullets, chemistryBullet] : baseBullets;
+    },
+    [
+      selectedMatchProfile?.chemistryRerank,
+      selectedMatchProfile?.snapshotSummary,
+      selectedMatchThread?.chemistryRerank,
+      summary?.profile.snapshotSummary,
+    ],
   );
 
   const generateDraftsWithVerami = async (request: DraftRequest): Promise<string[]> => {

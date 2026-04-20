@@ -174,6 +174,7 @@ function buildSummary(
   plan: dashboardApi.DashboardMatchPlan | null = null,
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
   experiments: dashboardApi.DashboardMatchExperiments | null = null,
+  chemistryRerank: dashboardApi.DashboardChemistryRerankSummary | null = null,
 ): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
@@ -277,6 +278,7 @@ function buildSummary(
           closesAt: null,
           introWindowClosed: false,
           unread: false,
+          chemistryRerank,
           warmIntro,
           lastMessage: {
             id: 'message-1',
@@ -318,6 +320,7 @@ function buildMatchProfile(
   plan: dashboardApi.DashboardMatchPlan | null = null,
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
   experiments: dashboardApi.DashboardMatchExperiments | null = null,
+  chemistryRerank: dashboardApi.DashboardChemistryRerankSummary | null = null,
 ): dashboardApi.DashboardMatchProfile {
   return {
     matchId: 'match-1',
@@ -332,6 +335,7 @@ function buildMatchProfile(
     dateStake: null,
     plan,
     warmIntro,
+    chemistryRerank,
     experiments: experiments ?? undefined,
     snapshotSummary: {
       relationshipIntent: 'long_term',
@@ -569,6 +573,32 @@ describe('DashboardMessagesPage', () => {
         }),
       );
     });
+  });
+
+  it('shows bounded chemistry guidance inside why Verami paired the match', async () => {
+    const chemistryRerank: dashboardApi.DashboardChemistryRerankSummary = {
+      eligible: true,
+      applied: true,
+      state: 'applied',
+      reason: 'applied',
+      confidenceBucket: 'high',
+      boostBand: 'small',
+    };
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(null, null, null, chemistryRerank));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(
+      buildMatchProfile(null, null, null, chemistryRerank),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Why Verami paired you')).toBeInTheDocument();
+    expect(
+      screen.getByText('Optional chemistry settings lightly fine-tuned this curated match.'),
+    ).toBeInTheDocument();
   });
 
   it('shows personal reminder utilities for an upcoming confirmed plan', async () => {

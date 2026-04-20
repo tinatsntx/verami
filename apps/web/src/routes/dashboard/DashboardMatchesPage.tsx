@@ -56,6 +56,7 @@ import {
   conversationMomentumTone,
 } from '../../lib/conversationMomentum';
 import { buildDateDayModel } from '../../lib/dateDayJourney';
+import { buildChemistryRerankWhyThisMatchBullet } from '../../lib/chemistryRerank';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import {
   buildJourneyExperimentExposureId,
@@ -456,9 +457,22 @@ export function DashboardMatchesPage() {
   );
 
   const whyThisMatchBullets = useMemo(
-    () =>
-      buildWhyThisMatchBullets(summary?.profile.snapshotSummary, selectedProfile?.snapshotSummary),
-    [selectedProfile?.snapshotSummary, summary?.profile.snapshotSummary],
+    () => {
+      const baseBullets = buildWhyThisMatchBullets(
+        summary?.profile.snapshotSummary,
+        selectedProfile?.snapshotSummary,
+      );
+      const chemistryBullet = buildChemistryRerankWhyThisMatchBullet(
+        selectedProfile?.chemistryRerank ?? selectedThread?.chemistryRerank ?? null,
+      );
+      return chemistryBullet ? [...baseBullets, chemistryBullet] : baseBullets;
+    },
+    [
+      selectedProfile?.chemistryRerank,
+      selectedProfile?.snapshotSummary,
+      selectedThread?.chemistryRerank,
+      summary?.profile.snapshotSummary,
+    ],
   );
 
   const openChat = (matchId: string) => {

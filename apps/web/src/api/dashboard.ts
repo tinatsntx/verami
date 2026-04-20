@@ -150,6 +150,7 @@ export type DashboardSummary = {
       dateStake?: DashboardMatchProfile['dateStake'];
       plan?: DashboardMatchPlan | null;
       warmIntro?: DashboardWarmIntroPacket | null;
+      chemistryRerank?: DashboardChemistryRerankSummary | null;
       experiments?: DashboardMatchExperiments;
       lastMessage: {
         id: string;
@@ -203,6 +204,21 @@ export type DashboardMatchExperiments = {
   warmIntroGuidance: DashboardJourneyExperimentContext | null;
   conversationReengagement: DashboardJourneyExperimentContext | null;
   proposalAssist: DashboardJourneyExperimentContext | null;
+};
+
+export type DashboardChemistryRerankSummary = {
+  eligible: boolean;
+  applied: boolean;
+  state: 'inactive' | 'eligible' | 'applied';
+  reason:
+    | 'feature_disabled'
+    | 'control'
+    | 'not_available'
+    | 'low_signal'
+    | 'outside_window'
+    | 'applied';
+  confidenceBucket: 'medium' | 'high' | null;
+  boostBand: 'none' | 'small' | 'medium';
 };
 
 export type DashboardNextBestAction = {
@@ -491,6 +507,7 @@ export type DashboardMatchProfile = {
   } | null;
   plan?: DashboardMatchPlan | null;
   warmIntro?: DashboardWarmIntroPacket | null;
+  chemistryRerank?: DashboardChemistryRerankSummary | null;
   experiments?: DashboardMatchExperiments;
   snapshotSummary: DashboardSummary['profile']['snapshotSummary'];
 };

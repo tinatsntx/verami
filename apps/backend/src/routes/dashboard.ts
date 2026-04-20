@@ -9,6 +9,11 @@ import { type JourneyExperimentKey } from '../domain/experiments/journeyExperime
 import { AppError, asyncHandler } from '../middleware/errors';
 import { isGodModeRequest } from '../services/godMode';
 import {
+  CHEMISTRY_RERANK_EXPERIMENT_KEY,
+  parseChemistryRerankSummariesFromMatchSlate,
+  type ChemistryRerankMemberSummary,
+} from '../services/chemistryRerank';
+import {
   recordJourneyExperimentExposure,
   recordJourneyExperimentOutcome,
   resolveMemberJourneyExperimentContexts,
@@ -179,6 +184,113 @@ function hasProposalConfirmed(plan: {
   viewerResponse: { status: string } | null;
 } | null): boolean {
   return plan?.viewerResponse?.status === 'plan_confirmed';
+}
+
+function hasPositiveChemistryFollowThrough(plan: {
+  outcomeAlignment?: { status: string } | null;
+  nextStepAlignment?: { status: string } | null;
+} | null): boolean {
+  return (
+    plan?.outcomeAlignment?.status === 'mutual_second_date_ready' ||
+    plan?.nextStepAlignment?.status === 'ready_for_second_date_proposal'
+  );
+}
+
+function buildChemistryDashboardOutcomeWrites(params: {
+  userId: string;
+  matchId: string;
+  requestId: string | null;
+  chemistryRerank: ChemistryRerankMemberSummary | null;
+  chatOpenedAt?: string | null;
+  messageCount?: number | null;
+  plan?: {
+    id: string;
+    status: string;
+    outcomeAlignment?: { status: string } | null;
+    nextStepAlignment?: { status: string } | null;
+    viewerResponse: { status: string } | null;
+  } | null;
+  includeMatchOpened?: boolean;
+}): Array<Promise<unknown>> {
+  if (!params.chemistryRerank?.applied) {
+    return [];
+  }
+
+  const outcomeWrites: Array<Promise<unknown>> = [];
+  if (params.includeMatchOpened) {
+    outcomeWrites.push(
+      recordJourneyExperimentOutcome({
+        key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+        userId: params.userId,
+        type: 'chemistry_rerank.match_opened',
+        dedupeKey: `match:${params.matchId}:opened`,
+        meta: { matchId: params.matchId },
+        requestId: params.requestId,
+      }),
+    );
+  }
+  if (params.chatOpenedAt || (params.messageCount ?? 0) > 0) {
+    outcomeWrites.push(
+      recordJourneyExperimentOutcome({
+        key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+        userId: params.userId,
+        type: 'chemistry_rerank.chat_started',
+        dedupeKey: `match:${params.matchId}:chat_started`,
+        meta: { matchId: params.matchId },
+        requestId: params.requestId,
+      }),
+    );
+  }
+  if (params.plan) {
+    outcomeWrites.push(
+      recordJourneyExperimentOutcome({
+        key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+        userId: params.userId,
+        type: 'chemistry_rerank.plan_ready',
+        dedupeKey: `match:${params.matchId}:plan_ready:${params.plan.id}`,
+        meta: {
+          matchId: params.matchId,
+          planId: params.plan.id,
+          planStatus: params.plan.status,
+        },
+        requestId: params.requestId,
+      }),
+    );
+  }
+  if (hasProposalConfirmed(params.plan ?? null)) {
+    outcomeWrites.push(
+      recordJourneyExperimentOutcome({
+        key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+        userId: params.userId,
+        type: 'chemistry_rerank.plan_confirmed',
+        dedupeKey: `match:${params.matchId}:plan_confirmed:${params.plan?.id ?? 'unknown'}`,
+        meta: {
+          matchId: params.matchId,
+          planId: params.plan?.id ?? null,
+        },
+        requestId: params.requestId,
+      }),
+    );
+  }
+  if (hasPositiveChemistryFollowThrough(params.plan ?? null)) {
+    outcomeWrites.push(
+      recordJourneyExperimentOutcome({
+        key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+        userId: params.userId,
+        type: 'chemistry_rerank.follow_through_positive',
+        dedupeKey: `match:${params.matchId}:follow_through_positive:${params.plan?.id ?? 'unknown'}`,
+        meta: {
+          matchId: params.matchId,
+          planId: params.plan?.id ?? null,
+          outcomeAlignmentStatus: params.plan?.outcomeAlignment?.status ?? null,
+          nextStepStatus: params.plan?.nextStepAlignment?.status ?? null,
+        },
+        requestId: params.requestId,
+      }),
+    );
+  }
+
+  return outcomeWrites;
 }
 
 const matchDateDaySignalSchema = z
@@ -2062,6 +2174,16 @@ function isMissingMatchSlateTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['matchslate', 'match_slates']);
 }
 
+async function loadDashboardChemistryReranks(
+  userId: string,
+): Promise<Map<string, ChemistryRerankMemberSummary>> {
+  const slate = await prisma.matchSlate.findUnique({
+    where: { userId },
+    select: { data: true },
+  });
+  return parseChemistryRerankSummariesFromMatchSlate(slate?.data ?? null);
+}
+
 function isMissingRcfaTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['rcfa_assessment_results', 'rcfaassessmentresult']);
 }
@@ -2311,6 +2433,14 @@ dashboardRouter.get(
       userId,
       (req as any).requestId,
     );
+    let chemistryRerankByPartnerId = new Map<string, ChemistryRerankMemberSummary>();
+    try {
+      chemistryRerankByPartnerId = await loadDashboardChemistryReranks(userId);
+    } catch (error) {
+      if (!isMissingMatchSlateTableError(error)) {
+        throw error;
+      }
+    }
 
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
@@ -2345,6 +2475,7 @@ dashboardRouter.get(
         dateStake: latestDateStakeByMatch.get(match.id) ?? null,
         plan: latestPlanByMatch.get(match.id) ?? null,
         warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
+        chemistryRerank: chemistryRerankByPartnerId.get(partnerId ?? '') ?? null,
         experiments: journeyExperiments,
         lastMessage: lastMessage
           ? {
@@ -2430,6 +2561,17 @@ dashboardRouter.get(
             }),
           );
         }
+        outcomeWrites.push(
+          ...buildChemistryDashboardOutcomeWrites({
+            userId,
+            matchId: item.matchId,
+            requestId: (req as any).requestId ?? null,
+            chemistryRerank: item.chemistryRerank,
+            chatOpenedAt: item.chatOpenedAt,
+            messageCount: item.messageCount,
+            plan: item.plan,
+          }),
+        );
         return outcomeWrites;
       }),
     );
@@ -2782,6 +2924,14 @@ dashboardRouter.get(
       (req as any).requestId,
     );
     const latestWarmIntro = latestWarmIntroByMatch.get(match.id) ?? null;
+    let chemistryRerank: ChemistryRerankMemberSummary | null = null;
+    try {
+      chemistryRerank = (await loadDashboardChemistryReranks(userId)).get(partner.id) ?? null;
+    } catch (error) {
+      if (!isMissingMatchSlateTableError(error)) {
+        throw error;
+      }
+    }
 
     if (journeyExperiments.warmIntroGuidance && latestWarmIntro?.resolution.openerSentOrChatStarted) {
       await recordJourneyExperimentOutcome({
@@ -2843,6 +2993,18 @@ dashboardRouter.get(
         requestId: (req as any).requestId,
       });
     }
+    await Promise.all(
+      buildChemistryDashboardOutcomeWrites({
+        userId,
+        matchId: match.id,
+        requestId: (req as any).requestId ?? null,
+        chemistryRerank,
+        chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
+        messageCount: match.messages.length,
+        plan: latestPlan,
+        includeMatchOpened: true,
+      }),
+    );
 
     res.json({
       ok: true,
@@ -2859,6 +3021,7 @@ dashboardRouter.get(
         dateStake: latestDateStake,
         plan: latestPlan,
         warmIntro: latestWarmIntro,
+        chemistryRerank,
         experiments: journeyExperiments,
         snapshotSummary: buildSnapshotSummary(mapValue),
       },

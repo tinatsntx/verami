@@ -979,6 +979,32 @@ describe('OpsPage', () => {
             updatedAt: '2026-03-16T10:30:00.000Z',
           },
           warmIntroLoop,
+          chemistryInfluence: [
+            {
+              memberId: 'member-1',
+              memberName: 'Avery',
+              counterpartId: 'member-2',
+              counterpartName: 'Jordan',
+              eligible: true,
+              applied: true,
+              state: 'applied',
+              reason: 'applied',
+              confidenceBucket: 'high',
+              boostBand: 'small',
+            },
+            {
+              memberId: 'member-2',
+              memberName: 'Jordan',
+              counterpartId: 'member-1',
+              counterpartName: 'Avery',
+              eligible: true,
+              applied: false,
+              state: 'eligible',
+              reason: 'control',
+              confidenceBucket: null,
+              boostBand: 'none',
+            },
+          ],
           followThrough: matchFollowThrough,
           experiments: [
             {
@@ -1006,6 +1032,19 @@ describe('OpsPage', () => {
               latestExposureAt: '2026-03-16T12:09:00.000Z',
               latestOutcomeType: 'proposal_assist.plan_confirmed',
               latestOutcomeAt: '2026-03-16T12:19:00.000Z',
+            },
+            {
+              userId: 'member-1',
+              userLabel: 'Avery',
+              key: 'chemistry_rerank_v1',
+              variant: 'assist',
+              memberVisible: false,
+              copyFamily: 'bounded_assist',
+              latestExposureSurface:
+                'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
+              latestExposureAt: '2026-03-16T12:10:00.000Z',
+              latestOutcomeType: 'chemistry_rerank.applied',
+              latestOutcomeAt: '2026-03-16T12:20:00.000Z',
             },
           ],
           safety: {
@@ -2208,8 +2247,11 @@ describe('OpsPage', () => {
     expect(screen.getByText('Active experiment context')).toBeInTheDocument();
     expect(screen.getByText('Warm intro guidance · Avery')).toBeInTheDocument();
     expect(screen.getByText('Proposal assist · Jordan')).toBeInTheDocument();
+    expect(screen.getByText('Chemistry rerank · Avery')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avery' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avery + Jordan' })).toBeInTheDocument();
+    expect(screen.getByText('Chemistry influence')).toBeInTheDocument();
+    expect(screen.getByText('Bounded assist applied')).toBeInTheDocument();
     expect(screen.getByText('Plan readiness / proposal assist')).toBeInTheDocument();
     expect(screen.getByText('Date-day check-in / recovery loop')).toBeInTheDocument();
     expect(screen.getByText('Outcome resolution / second-date loop')).toBeInTheDocument();

@@ -168,6 +168,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     plan: null,
     dateStake: null,
     warmIntroLoop: null,
+    chemistryInfluence: [],
     experiments: [],
     safety: {
       pairReportCount: 0,

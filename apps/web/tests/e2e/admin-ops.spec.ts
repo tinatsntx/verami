@@ -1341,8 +1341,49 @@ test.describe('Admin ops health', () => {
             updatedAt: new Date().toISOString(),
           },
           warmIntroLoop,
+          chemistryInfluence: [
+            {
+              memberId: 'member-1',
+              memberName: 'Avery',
+              counterpartId: 'member-2',
+              counterpartName: 'Jordan',
+              eligible: true,
+              applied: true,
+              state: 'applied',
+              reason: 'applied',
+              confidenceBucket: 'high',
+              boostBand: 'small',
+            },
+            {
+              memberId: 'member-2',
+              memberName: 'Jordan',
+              counterpartId: 'member-1',
+              counterpartName: 'Avery',
+              eligible: true,
+              applied: false,
+              state: 'eligible',
+              reason: 'control',
+              confidenceBucket: null,
+              boostBand: 'none',
+            },
+          ],
           followThrough: matchFollowThrough,
-          experiments: [...matchExperiments],
+          experiments: [
+            ...matchExperiments,
+            {
+              userId: 'member-1',
+              userLabel: 'Avery',
+              key: 'chemistry_rerank_v1',
+              variant: 'assist',
+              memberVisible: false,
+              copyFamily: 'bounded_assist',
+              latestExposureSurface:
+                'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
+              latestExposureAt: new Date().toISOString(),
+              latestOutcomeType: 'chemistry_rerank.applied',
+              latestOutcomeAt: new Date().toISOString(),
+            },
+          ],
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
@@ -1891,8 +1932,11 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Concierge load')).toBeVisible();
     await expect(page.getByText('Operator message support')).toBeVisible();
     await expect(page.getByText('Plan readiness / proposal assist')).toBeVisible();
+    await expect(page.getByText('Chemistry rerank · Avery')).toBeVisible();
     await expect(page.getByText('Queue buckets')).toBeVisible();
     await expect(page.getByText('Action editor')).toBeVisible();
+    await expect(page.getByText('Chemistry influence')).toBeVisible();
+    await expect(page.getByText('Bounded assist applied')).toBeVisible();
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();

@@ -140,6 +140,7 @@ function buildExperiments(): dashboardApi.DashboardMatchExperiments {
 function buildSummary(
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
   experiments: dashboardApi.DashboardMatchExperiments | null = null,
+  chemistryRerank: dashboardApi.DashboardChemistryRerankSummary | null = null,
 ): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
@@ -240,6 +241,7 @@ function buildSummary(
           viewerMessageCount: 2,
           otherMemberMessageCount: 2,
           warmIntro,
+          chemistryRerank,
           lastMessage: {
             id: 'message-1',
             text: 'I’m free Thursday after work if that fits.',
@@ -279,6 +281,7 @@ function buildMatchProfile(
   plan: dashboardApi.DashboardMatchPlan | null = null,
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
   experiments: dashboardApi.DashboardMatchExperiments | null = null,
+  chemistryRerank: dashboardApi.DashboardChemistryRerankSummary | null = null,
 ): dashboardApi.DashboardMatchProfile {
   return {
     matchId: 'match-1',
@@ -293,6 +296,7 @@ function buildMatchProfile(
     dateStake: null,
     plan,
     warmIntro,
+    chemistryRerank,
     experiments: experiments ?? undefined,
     snapshotSummary: {
       relationshipIntent: 'long_term',
@@ -428,6 +432,32 @@ describe('DashboardMatchesPage', () => {
     ).toBe(true);
     expect(screen.queryByRole('button', { name: /Mark planning/i })).not.toBeInTheDocument();
   }, 15_000);
+
+  it('adds a bounded chemistry note to why Verami paired the match', async () => {
+    const chemistryRerank: dashboardApi.DashboardChemistryRerankSummary = {
+      eligible: true,
+      applied: true,
+      state: 'applied',
+      reason: 'applied',
+      confidenceBucket: 'high',
+      boostBand: 'small',
+    };
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(null, null, chemistryRerank));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(
+      buildMatchProfile(null, null, null, chemistryRerank),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+        <DashboardMatchesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Why Verami paired you')).toBeInTheDocument();
+    expect(
+      screen.getByText('Optional chemistry settings lightly fine-tuned this curated match.'),
+    ).toBeInTheDocument();
+  });
 
   it('lets a member confirm one concrete plan from the match detail view', async () => {
     render(

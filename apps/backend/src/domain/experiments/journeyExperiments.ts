@@ -2,6 +2,7 @@ export const JOURNEY_EXPERIMENT_KEYS = [
   'warm_intro_guidance_v1',
   'conversation_reengagement_v1',
   'proposal_assist_v1',
+  'chemistry_rerank_v1',
   'concierge_queue_strategy_v1',
 ] as const;
 
@@ -79,6 +80,26 @@ export const JOURNEY_EXPERIMENTS: Record<JourneyExperimentKey, JourneyExperiment
       'dashboard_messages_plan_readiness',
     ] as const,
     outcomeTypes: ['proposal_assist.responded', 'proposal_assist.plan_confirmed'] as const,
+  },
+  chemistry_rerank_v1: {
+    key: 'chemistry_rerank_v1',
+    assignmentUnit: 'user',
+    memberVisible: false,
+    exposureEvent: 'chemistry_rerank.exposed',
+    variants: ['control', 'assist'] as const,
+    copyFamilyByVariant: {
+      control: 'baseline',
+      assist: 'bounded_assist',
+    },
+    exposureSurfaces: ['matches_curated_slate'] as const,
+    outcomeTypes: [
+      'chemistry_rerank.applied',
+      'chemistry_rerank.match_opened',
+      'chemistry_rerank.chat_started',
+      'chemistry_rerank.plan_ready',
+      'chemistry_rerank.plan_confirmed',
+      'chemistry_rerank.follow_through_positive',
+    ] as const,
   },
   concierge_queue_strategy_v1: {
     key: 'concierge_queue_strategy_v1',

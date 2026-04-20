@@ -42,7 +42,11 @@ import { buildCompatibilityVector } from "../services/rcfa/compatibility";
 import { isMembershipActive } from "../services/membershipService";
 import { resolveMembershipTier, type MembershipTier } from "../services/membershipTier";
 import { chemistryDropCount } from "../services/chemistry";
-import { buildChemistryMatchSignals } from "../services/chemistryMatch";
+import {
+  buildChemistryRerankDecision,
+  buildChemistryRerankMemberSummary,
+  CHEMISTRY_RERANK_EXPERIMENT_KEY,
+} from "../services/chemistryRerank";
 import { isUuidLike } from "../lib/isUuidLike";
 import { experimentVariantEnablesRcfaRanking } from "../services/matchRankingRollout";
 import {
@@ -52,6 +56,11 @@ import {
   type SnapshotSummaryLike,
 } from "../services/relationshipProfile";
 import { WARM_INTRO_ACTION_TYPE } from "../services/conciergeActionLog";
+import {
+  recordJourneyExperimentExposure,
+  recordJourneyExperimentOutcome,
+  resolveJourneyExperiment,
+} from "../services/journeyExperimentService";
 
 export const router = Router();
 
@@ -103,7 +112,6 @@ const MATCH_DROP_MEMBER_COOLDOWN_HOURS = parsePositiveInt(process.env.MATCH_DROP
 const MATCH_DROP_FREE_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FREE_SLATE_SIZE, FREE_CORE_MATCH_LIMIT);
 const MATCH_DROP_FOUNDING_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_FOUNDING_SLATE_SIZE, 12);
 const MATCH_DROP_MEMBER_SLATE_SIZE = parsePositiveInt(process.env.MATCH_DROP_MEMBER_SLATE_SIZE, 16);
-const CHEMISTRY_MATCH_BOOST = parseFiniteNumber(process.env.CHEMISTRY_MATCH_BOOST, 10);
 const RCFA_MATCH_MAX_BOOST = parseFiniteNumber(process.env.RCFA_MATCH_MAX_BOOST, 12);
 const MATCH_RELATIONSHIP_PROFILE_MAX_BOOST = parseFiniteNumber(process.env.MATCH_RELATIONSHIP_PROFILE_MAX_BOOST, 8);
 const MATCH_CHAT_OPEN_WINDOW_HOURS = parsePositiveInt(process.env.MATCH_CHAT_OPEN_WINDOW_HOURS, 72);
@@ -292,11 +300,11 @@ function buildRcfaExplanationBullets(compatibility: RcfaCompatibility | null): s
 
 function buildWhyYoureSeeingThis(args: {
   reasons: string[];
-  sharedChemistryTags: string[];
+  chemistryRerankApplied: boolean;
   compatibility: RcfaCompatibility | null;
 }): string[] {
-  const chemistryBullet = args.sharedChemistryTags.length
-    ? `Shared Chemistry themes: ${args.sharedChemistryTags.slice(0, 3).join(", ")}.`
+  const chemistryBullet = args.chemistryRerankApplied
+    ? "Optional chemistry settings lightly fine-tuned this curated match."
     : null;
   const rcfaBullets = buildRcfaExplanationBullets(args.compatibility);
   const merged = dedupeText([
@@ -310,11 +318,11 @@ function buildWhyYoureSeeingThis(args: {
 
 function buildAugmentedReasons(args: {
   reasons: string[];
-  sharedChemistryTags: string[];
+  chemistryRerankApplied: boolean;
   compatibility: RcfaCompatibility | null;
 }): string[] {
-  const chemistryReason = args.sharedChemistryTags.length
-    ? `Chemistry overlap: ${args.sharedChemistryTags.slice(0, 3).join(", ")}.`
+  const chemistryReason = args.chemistryRerankApplied
+    ? "Optional chemistry settings lightly shaped this curated order."
     : null;
   return dedupeText([chemistryReason, ...buildRcfaExplanationBullets(args.compatibility), ...args.reasons]).slice(0, 4);
 }
@@ -667,10 +675,6 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     }
 
     const requestedLimit = limit ?? 20;
-    const seekerChemistryTags = getChemistryTagList(
-      (seeker as any).chemistryTags,
-      seeker.valuesMap?.map,
-    );
     const seekerChemistryInsights = (seeker as any).chemistryInsightsJson ?? null;
     const seekerTier = resolveMembershipTier({
       planStatus: seeker.planStatus,
@@ -732,6 +736,11 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     const requestId = (req as any).requestId ?? null;
     const experimentKey = getMatchRankingExperimentKey();
     const experiment = await resolveExperimentContext({ userId: seeker.id, key: experimentKey, requestId });
+    const chemistryExperiment = await resolveJourneyExperiment({
+      key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+      userId: seeker.id,
+      requestId,
+    });
     const rcfaRankingActive =
       rcfaEnabled() && (rcfaMatchRankingEnabled() || experimentVariantEnablesRcfaRanking(experiment.variant));
     const ranker = getRankerForVariant(experiment.variant);
@@ -753,6 +762,8 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             membershipActiveUntil: true,
             membershipSource: true,
             chemistryStatus: true,
+            chemistryUpdatedAt: true,
+            chemistryConsentJson: true,
             chemistryTags: true,
             chemistryInsightsJson: true,
             rcfaStatus: true,
@@ -780,26 +791,16 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             ? VERIFIED_LANE_SCORE_BOOST
             : Math.max(1, VERIFIED_LANE_SCORE_BOOST / 2)
           : 0;
-        const candidateChemistryTags = getChemistryTagList(
-          candidateStatus?.chemistryTags,
-          { interests: entry.candidate.interests },
-        );
-        const chemistrySignals = buildChemistryMatchSignals({
-          seekerTags: seekerChemistryTags,
-          candidateTags: candidateChemistryTags,
-          seekerInsights: seekerChemistryInsights,
-          candidateInsights: candidateStatus?.chemistryInsightsJson ?? null,
-          maxBoost: CHEMISTRY_MATCH_BOOST,
-          chemistryV2Enabled: chemistryV2MatchRankingEnabled(),
-        });
         return {
           ...entry,
-          baseAdjustedScore: entry.score + laneBoost + chemistrySignals.boost,
+          baseAdjustedScore: entry.score + laneBoost,
           candidateIsPaidLane,
-          chemistrySimilarity: chemistrySignals.similarity,
-          chemistryBoost: chemistrySignals.boost,
-          chemistrySource: chemistrySignals.source,
-          sharedChemistryTags: chemistrySignals.sharedTags,
+          candidateChemistryTruth: {
+            chemistryStatus: candidateStatus?.chemistryStatus ?? "off",
+            chemistryUpdatedAt: candidateStatus?.chemistryUpdatedAt ?? null,
+            chemistryConsentJson: candidateStatus?.chemistryConsentJson ?? null,
+            chemistryInsightsJson: candidateStatus?.chemistryInsightsJson ?? null,
+          },
         };
       });
 
@@ -919,7 +920,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       }
     }
 
-    const boostedRankedItems = preRankedItems
+    const baselineRankedItems = preRankedItems
       .map((entry) => {
         const candidateStatus = candidateStatusMap.get(entry.candidate.id);
         const candidateTier = candidateStatus
@@ -971,7 +972,32 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           ...entry,
           rcfaBoost,
           relationshipProfileBoost,
-          adjustedScore: entry.baseAdjustedScore + rcfaBoost + relationshipProfileBoost,
+          baselineAdjustedScore: entry.baseAdjustedScore + rcfaBoost + relationshipProfileBoost,
+        };
+      })
+      .sort((left, right) => right.baselineAdjustedScore - left.baselineAdjustedScore);
+
+    const topBaselineScore = baselineRankedItems[0]?.baselineAdjustedScore ?? 0;
+    const boostedRankedItems = baselineRankedItems
+      .map((entry, index) => {
+        const chemistryDecision = buildChemistryRerankDecision({
+          featureEnabled: chemistryV2MatchRankingEnabled(),
+          experimentVariant: chemistryExperiment.variant,
+          viewer: {
+            chemistryStatus: seeker.chemistryStatus ?? "off",
+            chemistryUpdatedAt: seeker.chemistryUpdatedAt ?? null,
+            chemistryConsentJson: seeker.chemistryConsentJson ?? null,
+            chemistryInsightsJson: seekerChemistryInsights,
+          },
+          candidate: entry.candidateChemistryTruth,
+          baselineRank: index,
+          baselineScore: entry.baselineAdjustedScore,
+          topScore: topBaselineScore,
+        });
+        return {
+          ...entry,
+          chemistryRerank: chemistryDecision,
+          adjustedScore: entry.baselineAdjustedScore + chemistryDecision.boost,
         };
       })
       .sort((left, right) => right.adjustedScore - left.adjustedScore);
@@ -979,6 +1005,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     const selectedRankedItems = boostedRankedItems.slice(0, cadence.slateSize);
     const candidateIds = selectedRankedItems.map((entry) => entry.candidate.id);
     const queryableSelectedCandidateIds = candidateIds.filter((candidateId) => isUuidLike(candidateId));
+    const generatedAt = new Date();
     await recordExperimentExposure({
       experimentId: experiment.experimentId,
       userId: seeker.id,
@@ -986,6 +1013,31 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       surface: "match_slate",
       requestId,
     });
+    await recordJourneyExperimentExposure({
+      key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+      userId: seeker.id,
+      surface: "matches_curated_slate",
+      dedupeKey: `slate:${generatedAt.toISOString()}`,
+      requestId,
+    });
+    await Promise.all(
+      selectedRankedItems
+        .filter((entry) => entry.chemistryRerank.applied)
+        .map((entry) =>
+          recordJourneyExperimentOutcome({
+            key: CHEMISTRY_RERANK_EXPERIMENT_KEY,
+            userId: seeker.id,
+            type: "chemistry_rerank.applied",
+            dedupeKey: `match:${entry.candidate.id}:slate:${generatedAt.toISOString()}`,
+            meta: {
+              candidateId: entry.candidate.id,
+              boostBand: entry.chemistryRerank.boostBand,
+              confidenceBucket: entry.chemistryRerank.confidenceBucket,
+            },
+            requestId,
+          }),
+        ),
+    );
 
     const matches = queryableSelectedCandidateIds.length
       ? await prisma.match.findMany({
@@ -1041,10 +1093,10 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       }
 
       const rcfaCompatibility = rcfaCompatibilityMap?.get(snapshot.id) ?? null;
-      const sharedChemistryTags = entry.sharedChemistryTags ?? [];
+      const chemistryRerank = buildChemistryRerankMemberSummary(entry.chemistryRerank);
       const reasons = buildAugmentedReasons({
         reasons: entry.reasons,
-        sharedChemistryTags,
+        chemistryRerankApplied: chemistryRerank.applied,
         compatibility: rcfaCompatibility,
       });
       const conflicts = buildAugmentedConflicts({
@@ -1053,7 +1105,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       });
       const whyYoureSeeingThis = buildWhyYoureSeeingThis({
         reasons,
-        sharedChemistryTags,
+        chemistryRerankApplied: chemistryRerank.applied,
         compatibility: rcfaCompatibility,
       });
       return {
@@ -1067,24 +1119,14 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           photoVerified: candidatePhotoVerified.get(snapshot.id) ?? false,
           verifiedLane: candidatePaidLane.get(snapshot.id) ?? false,
         },
-        chemistry: {
-          similarity: Number((entry.chemistrySimilarity ?? 0).toFixed(3)),
-          sharedTags: sharedChemistryTags,
-          source: entry.chemistrySource ?? "none",
-        },
+        chemistryRerank,
         whyYoureSeeingThis,
         explanations: {},
         compatibility: rcfaCompatibility,
         scoreBreakdown: {
           baseScore: Math.max(0, Math.min(100, Math.round(entry.score))),
-          laneBoost: Number(
-            (
-              entry.baseAdjustedScore -
-              entry.score -
-              (entry.chemistryBoost ?? 0)
-            ).toFixed(3),
-          ),
-          chemistryBoost: Number((entry.chemistryBoost ?? 0).toFixed(3)),
+          laneBoost: Number((entry.baseAdjustedScore - entry.score).toFixed(3)),
+          chemistryBoost: Number((entry.chemistryRerank.boost ?? 0).toFixed(3)),
           rcfaBoost: Number((entry.rcfaBoost ?? 0).toFixed(3)),
           relationshipProfileBoost: Number((entry.relationshipProfileBoost ?? 0).toFixed(3)),
         },
@@ -1093,7 +1135,6 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
     });
 
     const responsePayload: MatchSlatePayload = { ok: true, items };
-    const generatedAt = new Date();
     const nextDropAt = new Date(generatedAt.getTime() + cadence.cooldownHours * 60 * 60 * 1000);
 
     try {
@@ -1166,16 +1207,14 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
 
     const dropCount = chemistryDropCount();
     const items = payload.items.slice(0, dropCount).map((entry: any) => {
-      const sharedTags = Array.isArray(entry?.chemistry?.sharedTags)
-        ? entry.chemistry.sharedTags.filter((tag: unknown) => typeof tag === "string")
-        : [];
+      const chemistryRerankApplied = Boolean(entry?.chemistryRerank?.applied);
       const existingWhy = Array.isArray(entry?.whyYoureSeeingThis)
         ? entry.whyYoureSeeingThis.filter((item: unknown) => typeof item === "string")
         : [];
       const whyYoureSeeingThis = existingWhy.length
         ? existingWhy
-        : sharedTags.length
-        ? [`Shared Chemistry themes: ${sharedTags.join(", ")}.`]
+        : chemistryRerankApplied
+        ? ["Optional chemistry settings lightly fine-tuned this curated match."]
         : ["This match aligns with your intent and profile preferences."];
       return {
         ...entry,

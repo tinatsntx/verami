@@ -60,6 +60,23 @@ This document tracks the production-safe experiment keys wired into the member j
   - `proposal_assist.responded`
   - `proposal_assist.plan_confirmed`
 
+### `chemistry_rerank_v1`
+
+- Audience: operator-only
+- Assignment unit: `user`
+- Variants:
+  - `control`
+  - `assist`
+- Exposure surfaces:
+  - `matches_curated_slate`
+- Durable outcomes:
+  - `chemistry_rerank.applied`
+  - `chemistry_rerank.match_opened`
+  - `chemistry_rerank.chat_started`
+  - `chemistry_rerank.plan_ready`
+  - `chemistry_rerank.plan_confirmed`
+  - `chemistry_rerank.follow_through_positive`
+
 ### `concierge_queue_strategy_v1`
 
 - Audience: operator-only
@@ -78,5 +95,6 @@ This document tracks the production-safe experiment keys wired into the member j
 ## Notes
 
 - Member routes only render copy-family hints such as balanced, affirming, direct, gentle, plan-forward, light, or specific framing.
+- Chemistry rerank is private, optional, and bounded: it can lightly assist curated ordering when both sides already opted in and high-confidence chemistry truth is present, but it never becomes a public score or a hard gate.
 - Operator routes can inspect experiment key, variant/copy family, latest exposure, and latest durable outcome in the concierge workspace.
 - This layer is deliberately not a general analytics dashboard, scheduler, or outbound messaging system.

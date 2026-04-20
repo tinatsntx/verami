@@ -66,6 +66,9 @@ function formatExperimentKeyLabel(value: MatchDossier['experiments'][number]['ke
   if (value === 'proposal_assist_v1') {
     return 'Proposal assist';
   }
+  if (value === 'chemistry_rerank_v1') {
+    return 'Chemistry rerank';
+  }
   return 'Concierge queue strategy';
 }
 
@@ -95,6 +98,37 @@ function formatExperimentOutcomeLabel(value: string | null): string {
     return 'No outcome logged yet';
   }
   return value.replaceAll('.', ' · ').replaceAll('_', ' ');
+}
+
+function formatChemistryStateLabel(value: MatchDossier['chemistryInfluence'][number]['state']): string {
+  if (value === 'applied') {
+    return 'Applied';
+  }
+  if (value === 'eligible') {
+    return 'Eligible';
+  }
+  return 'Inactive';
+}
+
+function formatChemistryReasonLabel(
+  value: MatchDossier['chemistryInfluence'][number]['reason'],
+): string {
+  if (value === 'applied') {
+    return 'Bounded assist applied';
+  }
+  if (value === 'control') {
+    return 'Control variant held baseline order';
+  }
+  if (value === 'outside_window') {
+    return 'Signal stayed outside the bounded rerank window';
+  }
+  if (value === 'low_signal') {
+    return 'Signal was too weak to influence order';
+  }
+  if (value === 'feature_disabled') {
+    return 'Feature flag disabled reranking';
+  }
+  return 'No member-safe rerank signal was available';
 }
 
 function priorityClasses(priority: ConciergeActionability['priority'] | undefined): string {
@@ -243,6 +277,38 @@ export function MatchDossierCard({
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Outcome: {formatExperimentOutcomeLabel(experiment.latestOutcomeType)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {dossier.chemistryInfluence.length ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Chemistry influence
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.chemistryInfluence.map((entry) => (
+              <div
+                key={`${entry.memberId}-${entry.counterpartId}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {entry.memberName} for {entry.counterpartName}
+                  </p>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {formatChemistryStateLabel(entry.state)}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm text-slate-600">
+                  {formatChemistryReasonLabel(entry.reason)}
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                  Boost band: {formatStatusLabel(entry.boostBand)} · Confidence:{' '}
+                  {entry.confidenceBucket ? formatStatusLabel(entry.confidenceBucket) : 'Not surfaced'}
                 </p>
               </div>
             ))}

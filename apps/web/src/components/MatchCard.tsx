@@ -13,6 +13,7 @@ import { submitReport } from "../api/reports";
 import { submitSafetySignalFeedback } from "../api/safety";
 import { MatchJourneyCard } from "./member/MatchJourneyCard";
 import { MatchNextStepCard } from "./member/MatchNextStepCard";
+import { buildChemistryRerankCardSummary } from "../lib/chemistryRerank";
 import { buildMatchJourneyModel } from "../lib/matchJourney";
 
 export type MatchCardProps = {
@@ -31,9 +32,19 @@ export type MatchCardProps = {
       photoVerified?: boolean;
       verifiedLane?: boolean;
     };
-    chemistry?: {
-      similarity?: number;
-      sharedTags?: string[];
+    chemistryRerank?: {
+      eligible: boolean;
+      applied: boolean;
+      state: "inactive" | "eligible" | "applied";
+      reason:
+        | "feature_disabled"
+        | "control"
+        | "not_available"
+        | "low_signal"
+        | "outside_window"
+        | "applied";
+      confidenceBucket: "medium" | "high" | null;
+      boostBand: "none" | "small" | "medium";
     };
     compatibility?: {
       vector?: Array<{
@@ -368,7 +379,7 @@ export function MatchCard({
   const whyYoureSeeingThis = (item.whyYoureSeeingThis ?? []).filter((value) => value.trim().length > 0);
   const compatibilityVector = item.compatibility?.vector ?? [];
   const foundationalMismatches = item.compatibility?.foundationalFit?.mismatches ?? [];
-  const sharedChemistryTags = item.chemistry?.sharedTags ?? [];
+  const chemistrySummary = buildChemistryRerankCardSummary(item.chemistryRerank ?? null);
   const compatibilityPreview = compatibilityVector.slice(0, 4);
   const compatibilityStrengths = compatibilityPreview
     .filter((dimension) => {
@@ -520,16 +531,10 @@ export function MatchCard({
               {whyYoureSeeingThis.length ? whyYoureSeeingThis.map((reason) => <li key={reason}>{reason}</li>) : <li>Aligned preferences and profile signals.</li>}
             </ul>
           </section>
-          {sharedChemistryTags.length ? (
+          {chemistrySummary ? (
             <section>
-              <h4 className="text-sm font-semibold text-slate-800">Chemistry overlap</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {sharedChemistryTags.slice(0, 4).map((tag) => (
-                  <span key={tag} className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                    {tag}
-                  </span>
-                ))}
-              </div>
+              <h4 className="text-sm font-semibold text-slate-800">{chemistrySummary.title}</h4>
+              <p className="mt-1 text-sm text-slate-700">{chemistrySummary.detail}</p>
             </section>
           ) : null}
           {compatibilityVector.length ? (

@@ -403,6 +403,14 @@ async function mockDashboardMessagesPage(
               status: 'chat_open',
               createdAt: now,
               unread: false,
+              chemistryRerank: {
+                eligible: true,
+                applied: true,
+                state: 'applied',
+                reason: 'applied',
+                confidenceBucket: 'high',
+                boostBand: 'small',
+              },
               plan: currentPlan,
               warmIntro,
               lastMessage: { id: 'm1', text: 'Great to meet you!', createdAt: now },
@@ -503,6 +511,14 @@ async function mockDashboardMessagesPage(
           verification: { phoneVerified: true, selfieVerified: true },
           plan: currentPlan,
           warmIntro,
+          chemistryRerank: {
+            eligible: true,
+            applied: true,
+            state: 'applied',
+            reason: 'applied',
+            confidenceBucket: 'high',
+            boostBand: 'small',
+          },
           snapshotSummary: {
             relationshipIntent: 'long term',
             ageRange: { min: 30, max: 42 },
@@ -956,6 +972,10 @@ test.describe('dashboard messages UI', () => {
         .first(),
     ).toBeVisible();
     await expect(page.getByText('Curated guidance')).toBeVisible();
+    await expect(page.getByText('Why Verami paired you')).toBeVisible();
+    await expect(
+      page.getByText('Optional chemistry settings lightly fine-tuned this curated match.'),
+    ).toBeVisible();
     await expect(page.getByText('A good first topic')).toBeVisible();
     await expect(page.getByText('What to do next')).toBeVisible();
     await expect(page.getByText('Safety note')).toBeVisible();

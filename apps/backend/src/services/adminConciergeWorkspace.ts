@@ -28,6 +28,11 @@ import {
   WARM_INTRO_ACTION_TYPE,
 } from './conciergeActionLog';
 import { resolveMembershipTier } from './membershipTier';
+import {
+  parseChemistryRerankSummariesFromMatchSlate,
+  type ChemistryRerankBoostBand,
+  type ChemistryRerankMemberReasonCode,
+} from './chemistryRerank';
 import { buildPlanResponseLoopSummary, type PlanResponseLoopSummary } from './planResponseLoop';
 import { buildDateDayLoopSummary, type DateDayLoopSummary } from './dateDayLoop';
 import {
@@ -77,6 +82,7 @@ const MATCH_JOURNEY_EXPERIMENT_KEYS: JourneyExperimentKey[] = [
   'warm_intro_guidance_v1',
   'conversation_reengagement_v1',
   'proposal_assist_v1',
+  'chemistry_rerank_v1',
 ];
 
 type WarmIntroLoopStatus = WarmIntroResolutionStatus;
@@ -341,6 +347,19 @@ type MatchParticipant = {
   snapshotSummary: ConciergeSnapshotSummary;
 };
 
+type MatchChemistryInfluenceSummary = {
+  memberId: string;
+  memberName: string;
+  counterpartId: string;
+  counterpartName: string;
+  eligible: boolean;
+  applied: boolean;
+  state: 'inactive' | 'eligible' | 'applied';
+  reason: ChemistryRerankMemberReasonCode;
+  confidenceBucket: 'medium' | 'high' | null;
+  boostBand: ChemistryRerankBoostBand;
+};
+
 type BaseMatchDossier = {
   match: {
     matchId: string;
@@ -365,6 +384,7 @@ type BaseMatchDossier = {
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  chemistryInfluence: MatchChemistryInfluenceSummary[];
   followThrough: MatchFollowThroughSummary | null;
   experiments: AdminJourneyExperimentSummary[];
   safety: {
@@ -881,6 +901,91 @@ function asRecord(value: unknown): Record<string, unknown> {
     return {};
   }
   return value as Record<string, unknown>;
+}
+
+function isMissingKnownTable(error: unknown, tableTokens: string[]): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+
+  const candidate = error as { code?: unknown; message?: unknown; meta?: Prisma.JsonObject };
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const table = typeof candidate.meta?.table === 'string' ? candidate.meta.table.toLowerCase() : '';
+  const message = typeof candidate.message === 'string' ? candidate.message.toLowerCase() : '';
+  const hasToken = tableTokens.some((token) => table.includes(token) || message.includes(token));
+
+  if (!hasToken) {
+    return false;
+  }
+
+  if (code === 'P2021') {
+    return true;
+  }
+
+  return message.includes('does not exist') || message.includes('not found');
+}
+
+function isMissingMatchSlateTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ['matchslate', 'match_slates']);
+}
+
+async function loadMatchChemistryInfluenceSummaries(
+  participants: MatchParticipant[],
+): Promise<MatchChemistryInfluenceSummary[]> {
+  if (participants.length < 2) {
+    return [];
+  }
+
+  const participantIds = participants.map((participant) => participant.id);
+  let slates: Array<{ userId: string; data: Prisma.JsonValue | null }> = [];
+  try {
+    slates = await prisma.matchSlate.findMany({
+      where: {
+        userId: { in: participantIds },
+      },
+      select: {
+        userId: true,
+        data: true,
+      },
+    });
+  } catch (error) {
+    if (!isMissingMatchSlateTableError(error)) {
+      throw error;
+    }
+    return [];
+  }
+
+  const slateSummariesByUserId = new Map(
+    slates.map((slate) => [slate.userId, parseChemistryRerankSummariesFromMatchSlate(slate.data)]),
+  );
+
+  return participants.flatMap((participant) => {
+    const counterpart = participants.find((candidate) => candidate.id !== participant.id);
+    if (!counterpart) {
+      return [];
+    }
+
+    const summary =
+      slateSummariesByUserId.get(participant.id)?.get(counterpart.id) ?? null;
+    if (!summary) {
+      return [];
+    }
+
+    return [
+      {
+        memberId: participant.id,
+        memberName: participant.displayName,
+        counterpartId: counterpart.id,
+        counterpartName: counterpart.displayName,
+        eligible: summary.eligible,
+        applied: summary.applied,
+        state: summary.state,
+        reason: summary.reason,
+        confidenceBucket: summary.confidenceBucket,
+        boostBand: summary.boostBand,
+      },
+    ];
+  });
 }
 
 const MATCH_RESPONSE_TIMELINE_EVENTS = new Set([
@@ -1884,6 +1989,7 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
         },
       })
     : 0;
+  const chemistryInfluence = await loadMatchChemistryInfluenceSummaries(participants);
 
   const lastMessage = match.messages[0];
   const nameById = new Map(
@@ -1915,6 +2021,7 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
     plan: serializePlan(match),
     dateStake: serializeStake(match),
     warmIntroLoop: null,
+    chemistryInfluence,
     followThrough: null,
     experiments: [],
     safety: {

@@ -115,6 +115,39 @@ describe("MatchCard trust ladder", () => {
     );
   });
 
+  it("shows bounded chemistry assist copy instead of shared-tag overlap", async () => {
+    await userEvent.click(
+      render(
+        <MemoryRouter>
+          <MatchCard
+            viewerEmail="viewer@example.com"
+            viewerVerificationLevel={2}
+            item={{
+              ...baseItem,
+              whyYoureSeeingThis: ["Aligned preferences and profile signals."],
+              chemistryRerank: {
+                eligible: true,
+                applied: true,
+                state: "applied",
+                reason: "applied",
+                confidenceBucket: "high",
+                boostBand: "small",
+              },
+            }}
+          />
+        </MemoryRouter>,
+      ).getByRole("button", { name: /Why this match/i }),
+    );
+
+    expect(screen.getByText("Chemistry assist active")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Optional chemistry settings slightly adjusted this curated order without replacing your main match signals.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Chemistry overlap")).not.toBeInTheDocument();
+  });
+
   it("shows the moderation reference after a report is submitted", async () => {
     const submitReportMock = vi
       .spyOn(reportsApi, "submitReport")
