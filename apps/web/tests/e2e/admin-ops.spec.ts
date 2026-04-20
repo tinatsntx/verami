@@ -719,6 +719,52 @@ test.describe('Admin ops health', () => {
         needsConciergeFollowUp: false,
         needsSafetyFollowUp: false,
       };
+      const nextStepLoop = {
+        status: 'keep_it_light_for_now',
+        alignmentStatus: 'awaiting_other_outcome',
+        memberStates: [
+          {
+            memberId: 'member-1',
+            memberName: 'Avery',
+            viewedAt: '2026-03-16T20:10:00.000Z',
+            intent: 'i_want_more_chat_first',
+            respondedAt: '2026-03-16T20:12:00.000Z',
+            needsReview: false,
+            canRespond: true,
+            wantsSecondDateHelp: false,
+            wantsMoreChatFirst: true,
+            wantsToPause: false,
+            wantsClosureHelp: false,
+            wantsConciergeHelp: false,
+          },
+          {
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsReview: true,
+            canRespond: false,
+            wantsSecondDateHelp: false,
+            wantsMoreChatFirst: false,
+            wantsToPause: false,
+            wantsClosureHelp: false,
+            wantsConciergeHelp: false,
+          },
+        ],
+        viewedMemberIds: ['member-1'],
+        waitingOnReviewMemberIds: ['member-2'],
+        secondDateHelpMemberIds: [],
+        keepLightMemberIds: ['member-1'],
+        notReadyMemberIds: [],
+        closureHelpMemberIds: [],
+        conciergeHelpMemberIds: [],
+        latestIntentAt: '2026-03-16T20:12:00.000Z',
+        recommendsSecondDateAssist: false,
+        recommendsClosureAssist: false,
+        recommendsConciergeIntervention: false,
+        recommendsPause: true,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === 'none'
@@ -849,6 +895,19 @@ test.describe('Admin ops health', () => {
           summary: 'Jordan asked concierge for same-day help on the live plan.',
           notes: null,
           createdAt: '2026-03-16T15:36:00.000Z',
+        },
+        {
+          id: 'audit-next-step',
+          actionId: 'plan-1',
+          actor: 'member-1',
+          eventType: 'next_step.keep_light_selected',
+          targetType: 'match',
+          targetId: 'match-1',
+          status: 'waiting_on_member',
+          workflowStatus: null,
+          summary: 'Avery saved a keep-it-light next-step choice.',
+          notes: null,
+          createdAt: '2026-03-16T20:12:00.000Z',
         },
         ...(savedWarmIntroAction
           ? [
@@ -1059,6 +1118,7 @@ test.describe('Admin ops health', () => {
                 dayOfLoop,
                 outcomeLoop,
                 alignmentLoop,
+                nextStepLoop,
               },
               dateStake: {
                 id: 'stake-1',
@@ -1179,6 +1239,7 @@ test.describe('Admin ops health', () => {
             dayOfLoop,
             outcomeLoop,
             alignmentLoop,
+            nextStepLoop,
           },
           dateStake: {
             id: 'stake-1',
@@ -1752,12 +1813,18 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();
     await expect(page.getByText('Mutual outcome alignment')).toBeVisible();
+    await expect(page.getByText('Next-step alignment / second-date or closure')).toBeVisible();
     await expect(page.getByText('Needs New Time').first()).toBeVisible();
     await expect(page.getByText('Needs Day Of Help').first()).toBeVisible();
     await expect(page.getByText(/Interested in second date/i).first()).toBeVisible();
     await expect(
       page.getByText(
         'At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'The shared next-step loop says the match should stay lighter for now instead of forcing a more committed push.',
       ),
     ).toBeVisible();
     await expect(
@@ -1785,6 +1852,7 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText(/^Action updated$/)).toBeVisible();
     await expect(page.getByText('Different time requested')).toBeVisible();
     await expect(page.getByText('Date-day help requested')).toBeVisible();
+    await expect(page.getByText('Keep-it-light path selected')).toBeVisible();
 
     const introPacketCard = page
       .locator('article')

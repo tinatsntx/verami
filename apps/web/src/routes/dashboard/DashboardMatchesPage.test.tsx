@@ -51,6 +51,8 @@ function buildPlan(
     },
     viewerOutcomeResolution: null,
     outcomeAlignment: null,
+    viewerNextStep: null,
+    nextStepAlignment: null,
     ...overrides,
   };
 }
@@ -372,7 +374,9 @@ describe('DashboardMatchesPage', () => {
     expect(await screen.findByText('Plan loop', {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByText('Plan readiness')).toBeInTheDocument();
     expect(screen.getByText('This looks ready for a low-pressure next step')).toBeInTheDocument();
-    expect(screen.getByText('Turn the warm conversation into one real next step')).toBeInTheDocument();
+    expect(
+      screen.getByText('Turn the warm conversation into one real next step'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open form' })).toBeInTheDocument();
     expect(screen.queryByText('What we learned')).not.toBeInTheDocument();
     const conciergeLink = await screen.findByRole(

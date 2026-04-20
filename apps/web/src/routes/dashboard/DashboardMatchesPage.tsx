@@ -7,6 +7,7 @@ import {
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
   logDashboardDateDayViewed,
+  logDashboardNextStepViewed,
   logDashboardOutcomeResolutionViewed,
   logDashboardPlanResponseViewed,
   logDashboardWarmIntroViewed,
@@ -14,10 +15,12 @@ import {
   respondToDashboardWarmIntro,
   seedGodModeDemoMatches,
   signalDashboardMatchDateDay,
+  submitDashboardNextStep,
   submitDashboardOutcomeResolution,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardNextStepIntent,
   type DashboardOutcomeResolutionIntent,
   type DashboardPlanDayOfSignalKind,
   type DashboardPlanResponseIntent,
@@ -38,6 +41,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { NextStepCard } from '../../components/member/NextStepCard';
 import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
 import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
@@ -54,6 +58,7 @@ import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
+import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildOutcomeAlignmentModel } from '../../lib/outcomeAlignment';
 import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
@@ -153,7 +158,9 @@ function threadNeedsPlanAttention(
   );
 }
 
-function momentumChipClasses(state: ReturnType<typeof buildConversationMomentumModel>['state']): string {
+function momentumChipClasses(
+  state: ReturnType<typeof buildConversationMomentumModel>['state'],
+): string {
   const tone = conversationMomentumTone(state);
   if (tone === 'emerald') {
     return 'bg-emerald-100 text-emerald-700';
@@ -207,9 +214,9 @@ export function DashboardMatchesPage() {
   const [reportReason, setReportReason] = useState('UNSAFE_BEHAVIOR');
   const [planBusy, setPlanBusy] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
-  const [planResponseBusy, setPlanResponseBusy] = useState<DashboardPlanResponseIntent | 'view' | null>(
-    null,
-  );
+  const [planResponseBusy, setPlanResponseBusy] = useState<
+    DashboardPlanResponseIntent | 'view' | null
+  >(null);
   const [planResponseError, setPlanResponseError] = useState<string | null>(null);
   const [dateDayBusy, setDateDayBusy] = useState<DashboardPlanDayOfSignalKind | 'view' | null>(
     null,
@@ -219,6 +226,8 @@ export function DashboardMatchesPage() {
     DashboardOutcomeResolutionIntent | 'view' | null
   >(null);
   const [outcomeResolutionError, setOutcomeResolutionError] = useState<string | null>(null);
+  const [nextStepBusy, setNextStepBusy] = useState<DashboardNextStepIntent | 'view' | null>(null);
+  const [nextStepError, setNextStepError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
@@ -558,6 +567,17 @@ export function DashboardMatchesPage() {
       selectedThread
         ? buildOutcomeAlignmentModel({
             partnerName: selectedThread.partnerName,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedPlan, selectedThread],
+  );
+  const selectedNextStepModel = useMemo(
+    () =>
+      selectedThread
+        ? buildNextStepAlignmentModel({
+            partnerName: selectedThread.partnerName,
+            matchId: selectedThread.matchId,
             plan: selectedPlan,
           })
         : null,
@@ -920,9 +940,7 @@ export function DashboardMatchesPage() {
     } catch (error) {
       if (error instanceof HttpError) {
         const envelope = await readErrorEnvelope(error);
-        setDateDayError(
-          envelope?.message ?? 'We couldn’t save that same-day check-in right now.',
-        );
+        setDateDayError(envelope?.message ?? 'We couldn’t save that same-day check-in right now.');
       } else {
         setDateDayError('We couldn’t save that same-day check-in right now.');
       }
@@ -952,9 +970,7 @@ export function DashboardMatchesPage() {
     } catch (error) {
       if (error instanceof HttpError) {
         const envelope = await readErrorEnvelope(error);
-        setDateDayError(
-          envelope?.message ?? 'We couldn’t save that same-day signal right now.',
-        );
+        setDateDayError(envelope?.message ?? 'We couldn’t save that same-day signal right now.');
       } else {
         setDateDayError('We couldn’t save that same-day signal right now.');
       }
@@ -1014,10 +1030,7 @@ export function DashboardMatchesPage() {
             `Help me write a short, respectful close note to ${selectedThread.partnerName}. Keep it calm, honest, and not accidentally reopen the thread.`,
           )}`,
         );
-      } else if (
-        intent === 'did_not_happen_need_recovery' ||
-        intent === 'need_concierge_help'
-      ) {
+      } else if (intent === 'did_not_happen_need_recovery' || intent === 'need_concierge_help') {
         navigate(
           `/dashboard/messages?tab=concierge&conciergeMode=coach&conciergePrefill=${encodeURIComponent(
             `Help me sort out what happened with ${selectedThread.partnerName}. The plan did not land cleanly, and I want the calmest next step for recovery or closure.`,
@@ -1041,6 +1054,77 @@ export function DashboardMatchesPage() {
       }
     } finally {
       setOutcomeResolutionBusy(null);
+    }
+  };
+
+  const handleNextStepViewed = async () => {
+    if (!selectedThread || nextStepBusy) {
+      return;
+    }
+    setNextStepBusy('view');
+    setNextStepError(null);
+    try {
+      const response = await logDashboardNextStepViewed(selectedThread.matchId);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setNextStepError(envelope?.message ?? 'We couldn’t save that next-step review right now.');
+      } else {
+        setNextStepError('We couldn’t save that next-step review right now.');
+      }
+    } finally {
+      setNextStepBusy(null);
+    }
+  };
+
+  const handleNextStep = async (intent: DashboardNextStepIntent) => {
+    if (!selectedThread || nextStepBusy) {
+      return;
+    }
+    setNextStepBusy(intent);
+    setNextStepError(null);
+    try {
+      const response = await submitDashboardNextStep(selectedThread.matchId, intent);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+      if (intent === 'help_me_plan_second_date') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me draft one low-pressure second-date follow-up to ${selectedThread.partnerName}. Keep it grounded in our first date and make the invite easy to answer without assuming certainty.`,
+          )}`,
+        );
+      } else if (intent === 'i_want_more_chat_first' || intent === 'not_ready_yet') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me write one low-pressure follow-up to ${selectedThread.partnerName} that keeps things light after our first date instead of forcing clarity too quickly.`,
+          )}`,
+        );
+      } else if (intent === 'help_me_close_kindly') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me write a short, respectful close note to ${selectedThread.partnerName} after our first date. Keep it clear, calm, and do not accidentally reopen the thread.`,
+          )}`,
+        );
+      } else if (intent === 'i_need_concierge_help') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=coach&conciergePrefill=${encodeURIComponent(
+            `Help me choose the calmest next step with ${selectedThread.partnerName} after our first date. Keep it private, low-pressure, and grounded in what already happened.`,
+          )}`,
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setNextStepError(envelope?.message ?? 'We couldn’t save that next-step choice right now.');
+      } else {
+        setNextStepError('We couldn’t save that next-step choice right now.');
+      }
+    } finally {
+      setNextStepBusy(null);
     }
   };
 
@@ -1432,6 +1516,20 @@ export function DashboardMatchesPage() {
                       model={selectedOutcomeAlignmentModel}
                       className="mt-3"
                       title={`${selectedThread.partnerName} mutual next step`}
+                    />
+                  ) : null}
+                  {selectedNextStepModel ? (
+                    <NextStepCard
+                      model={selectedNextStepModel}
+                      className="mt-3"
+                      title={`${selectedThread.partnerName} next-step guidance`}
+                      busyState={nextStepBusy}
+                      error={nextStepError}
+                      onViewed={() => handleNextStepViewed()}
+                      onRespond={(intent) => handleNextStep(intent)}
+                      reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                        selectedThread.matchId,
+                      )}`}
                     />
                   ) : null}
                   {selectedOutcomeModel ? (

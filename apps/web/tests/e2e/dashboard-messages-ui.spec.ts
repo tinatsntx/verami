@@ -85,6 +85,40 @@ type PlanFixture = {
     needsRecovery: boolean;
     needsSafetyFollowUp: boolean;
   } | null;
+  viewerNextStep: {
+    viewedAt: string | null;
+    intent:
+      | 'help_me_plan_second_date'
+      | 'i_want_more_chat_first'
+      | 'not_ready_yet'
+      | 'help_me_close_kindly'
+      | 'i_need_concierge_help'
+      | null;
+    respondedAt: string | null;
+    needsReview: boolean;
+    canRespond: boolean;
+    wantsSecondDateHelp: boolean;
+    wantsMoreChatFirst: boolean;
+    wantsToPause: boolean;
+    wantsClosureHelp: boolean;
+    wantsConciergeHelp: boolean;
+  } | null;
+  nextStepAlignment: {
+    status:
+      | 'no_next_step_needed'
+      | 'second_date_possible'
+      | 'ready_for_second_date_proposal'
+      | 'keep_it_light_for_now'
+      | 'waiting_on_more_time'
+      | 'graceful_close_recommended'
+      | 'concierge_follow_up_available'
+      | 'safety_follow_up_active'
+      | 'conversation_closed';
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    showSafetyReminder: boolean;
+  } | null;
   outcomeAlignment: {
     status:
       | 'no_alignment_needed'
@@ -127,6 +161,8 @@ function buildPlanFixture(
       signaledAt: null,
     },
     viewerOutcomeResolution: null,
+    viewerNextStep: null,
+    nextStepAlignment: null,
     outcomeAlignment: null,
     ...overrides,
   };
@@ -228,6 +264,8 @@ async function mockDashboardMessagesPage(
   let dateDaySignalCount = 0;
   let outcomeResolutionViewedCount = 0;
   let outcomeResolutionCount = 0;
+  let nextStepViewedCount = 0;
+  let nextStepCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -664,6 +702,134 @@ async function mockDashboardMessagesPage(
     });
   });
 
+  await context.route(apiPath('/v1/me/matches/match-1/next-step-viewed(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    nextStepViewedCount += 1;
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerNextStep: {
+            viewedAt: now,
+            intent: currentPlan.viewerNextStep?.intent ?? null,
+            respondedAt: currentPlan.viewerNextStep?.respondedAt ?? null,
+            needsReview: false,
+            canRespond: true,
+            wantsSecondDateHelp: currentPlan.viewerNextStep?.wantsSecondDateHelp ?? false,
+            wantsMoreChatFirst: currentPlan.viewerNextStep?.wantsMoreChatFirst ?? false,
+            wantsToPause: currentPlan.viewerNextStep?.wantsToPause ?? false,
+            wantsClosureHelp: currentPlan.viewerNextStep?.wantsClosureHelp ?? false,
+            wantsConciergeHelp: currentPlan.viewerNextStep?.wantsConciergeHelp ?? false,
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
+      }),
+    });
+  });
+
+  await context.route(apiPath('/v1/me/matches/match-1/next-step(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    nextStepCount += 1;
+    const postData = route.request().postDataJSON() as {
+      intent?:
+        | 'help_me_plan_second_date'
+        | 'i_want_more_chat_first'
+        | 'not_ready_yet'
+        | 'help_me_close_kindly'
+        | 'i_need_concierge_help';
+    };
+    const intent = postData?.intent ?? 'help_me_plan_second_date';
+    const nextStepStatus =
+      intent === 'help_me_plan_second_date'
+        ? 'ready_for_second_date_proposal'
+        : intent === 'i_want_more_chat_first'
+          ? 'keep_it_light_for_now'
+          : intent === 'not_ready_yet'
+            ? 'waiting_on_more_time'
+            : intent === 'help_me_close_kindly'
+              ? 'graceful_close_recommended'
+              : 'concierge_follow_up_available';
+    const nextStepSummary =
+      nextStepStatus === 'ready_for_second_date_proposal'
+        ? {
+            title: 'You are ready to shape a second-date ask',
+            summary:
+              'Your private next-step choice is on file, and the shared post-date signals support one low-pressure second-date proposal.',
+            recommendedAction:
+              'Keep the ask specific, public, and easy to answer. Concierge can help you word it without overcommitting.',
+            showSafetyReminder: false,
+          }
+        : nextStepStatus === 'keep_it_light_for_now'
+          ? {
+              title: 'Keep this light for now',
+              summary:
+                'The shared post-date picture is not strong enough for a more committed push. A slower, lighter follow-up is more truthful than forcing clarity.',
+              recommendedAction:
+                'Save that you want more chat first, or ask concierge for a gentle bridge message that keeps pressure low.',
+              showSafetyReminder: false,
+            }
+          : nextStepStatus === 'waiting_on_more_time'
+            ? {
+                title: 'Give it more time',
+                summary:
+                  'This next step is still settling. That can mean the mutual post-date picture is incomplete, or that you want to pause before deciding.',
+                recommendedAction:
+                  'Leave room, avoid over-pushing, and use concierge if you want help naming the cleanest pause.',
+                showSafetyReminder: false,
+              }
+            : nextStepStatus === 'graceful_close_recommended'
+              ? {
+                  title: 'A respectful close is available',
+                  summary:
+                    'The shared post-date picture points toward a calm close rather than more momentum.',
+                  recommendedAction:
+                    'If you want to close this kindly, save that choice and use concierge to shape one short, respectful note.',
+                  showSafetyReminder: false,
+                }
+              : {
+                  title: 'Concierge follow-up is the safest next move',
+                  summary:
+                    'This is not a clean second-date or clean-close situation. Support, recovery, or phrasing help is more truthful than forcing a decision alone.',
+                  recommendedAction:
+                    'Ask concierge for help before you send another message, especially if the thread feels fragile or unclear.',
+                  showSafetyReminder: false,
+                };
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerNextStep: {
+            viewedAt: currentPlan.viewerNextStep?.viewedAt ?? now,
+            intent,
+            respondedAt: now,
+            needsReview: false,
+            canRespond: true,
+            wantsSecondDateHelp: intent === 'help_me_plan_second_date',
+            wantsMoreChatFirst: intent === 'i_want_more_chat_first',
+            wantsToPause: intent === 'not_ready_yet',
+            wantsClosureHelp: intent === 'help_me_close_kindly',
+            wantsConciergeHelp: intent === 'i_need_concierge_help',
+          },
+          nextStepAlignment: {
+            status: nextStepStatus,
+            ...nextStepSummary,
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
+      }),
+    });
+  });
+
   await context.route(
     apiPath('/v1/me/matches/match-1/outcome-resolution-viewed(?:\\?.*)?'),
     (route) => {
@@ -759,6 +925,8 @@ async function mockDashboardMessagesPage(
     getDateDaySignalCount: () => dateDaySignalCount,
     getOutcomeResolutionViewedCount: () => outcomeResolutionViewedCount,
     getOutcomeResolutionCount: () => outcomeResolutionCount,
+    getNextStepViewedCount: () => nextStepViewedCount,
+    getNextStepCount: () => nextStepCount,
   };
 }
 
@@ -971,6 +1139,87 @@ test.describe('dashboard messages UI', () => {
       }),
     ).toHaveValue(
       'Help me send a low-pressure second-date follow-up to Ari. Keep it grounded in the fact that the first plan already happened and do not assume they feel exactly the same.',
+    );
+  });
+
+  test('captures a next-step review and routes second-date help into concierge', async ({
+    page,
+  }) => {
+    const dashboardMessages = await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerDayOf: {
+          status: 'post_plan_reflection_ready',
+          viewedAt: new Date().toISOString(),
+          kind: 'still_on',
+          signaledAt: new Date().toISOString(),
+        },
+        viewerOutcomeResolution: {
+          status: 'interested_in_second_date',
+          viewedAt: new Date().toISOString(),
+          intent: 'happened_and_interested',
+          respondedAt: new Date().toISOString(),
+          needsResponse: false,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
+        },
+        viewerNextStep: {
+          viewedAt: null,
+          intent: null,
+          respondedAt: null,
+          needsReview: true,
+          canRespond: false,
+          wantsSecondDateHelp: false,
+          wantsMoreChatFirst: false,
+          wantsToPause: false,
+          wantsClosureHelp: false,
+          wantsConciergeHelp: false,
+        },
+        nextStepAlignment: {
+          status: 'second_date_possible',
+          title: 'Another date looks possible',
+          summary:
+            'The shared post-date picture is strong enough to support a low-pressure second-date move, but nothing is auto-agreed yet.',
+          recommendedAction:
+            'If you want to keep going, save that you want second-date help and then draft one simple public proposal.',
+          showSafetyReminder: false,
+        },
+        outcomeAlignment: {
+          status: 'mutual_second_date_ready',
+          title: 'There is enough shared signal to keep going',
+          summary:
+            'The private post-date signals are aligned enough that a second date is a truthful option.',
+          recommendedAction:
+            'If you want to keep going, shape one specific, low-pressure next step instead of forcing certainty.',
+          canAskConciergeHelp: true,
+          canDraftSecondDateMessage: true,
+          canPause: true,
+          canClose: false,
+          showSafetyReminder: false,
+        },
+      }),
+      null,
+    );
+
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
+
+    await expect(page.getByText('Ari next-step guidance')).toBeVisible();
+    await expect(page.getByText('Another date looks possible')).toBeVisible();
+
+    await page.getByRole('button', { name: 'I reviewed the next-step loop' }).click();
+    await expect.poll(() => dashboardMessages.getNextStepViewedCount()).toBe(1);
+
+    await page.getByRole('button', { name: 'Help me plan a second date' }).click();
+    await expect.poll(() => dashboardMessages.getNextStepCount()).toBe(1);
+    await expect(page.getByLabel('Mode')).toHaveValue('comms');
+    await expect(
+      page.getByRole('textbox', {
+        name: 'Ask Verami Concierge for coaching, comms, or planning help…',
+      }),
+    ).toHaveValue(
+      'Help me draft one low-pressure second-date follow-up to Ari. Keep it grounded in our first date and make the invite easy to answer without assuming certainty.',
     );
   });
 

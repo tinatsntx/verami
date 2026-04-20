@@ -146,6 +146,8 @@ describe('DashboardOverviewPage', () => {
                 needsRecovery: false,
               },
               viewerOutcomeResolution: null,
+              viewerNextStep: null,
+              nextStepAlignment: null,
             },
           },
         ],
@@ -342,6 +344,27 @@ describe('DashboardOverviewPage', () => {
                 canClose: true,
                 showSafetyReminder: false,
               },
+              viewerNextStep: {
+                viewedAt: now,
+                intent: 'i_want_more_chat_first',
+                respondedAt: now,
+                needsReview: false,
+                canRespond: true,
+                wantsSecondDateHelp: false,
+                wantsMoreChatFirst: true,
+                wantsToPause: false,
+                wantsClosureHelp: false,
+                wantsConciergeHelp: false,
+              },
+              nextStepAlignment: {
+                status: 'keep_it_light_for_now',
+                title: 'Keep this light for now',
+                summary:
+                  'The shared post-date picture is not strong enough for a more committed push. A slower, lighter follow-up is more truthful than forcing clarity.',
+                recommendedAction:
+                  'Save that you want more chat first, or ask concierge for a gentle bridge message that keeps pressure low.',
+                showSafetyReminder: false,
+              },
             },
           },
         ],
@@ -381,9 +404,13 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('You saved that you are open to another date')).toBeInTheDocument();
     expect(screen.getByText('Alex mutual next step')).toBeInTheDocument();
     expect(screen.getByText('There is not clear mutual momentum yet')).toBeInTheDocument();
+    expect(screen.getByText('Alex next-step guidance')).toBeInTheDocument();
+    expect(screen.getByText('Keep this light for now')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Ask concierge for help' }),
-    ).toHaveAttribute('href', expect.stringContaining('/dashboard/messages?tab=concierge'));
+      screen
+        .getAllByRole('link', { name: 'Ask concierge for help' })
+        .some((link) => link.getAttribute('href')?.includes('/dashboard/messages?tab=concierge')),
+    ).toBe(true);
     expect(screen.queryByText(/they passed/i)).not.toBeInTheDocument();
     expect(
       screen.getByText(

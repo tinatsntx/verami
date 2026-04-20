@@ -179,6 +179,14 @@ enum DatePlanOutcomeResolutionIntent {
   felt_unsafe
 }
 
+enum DatePlanNextStepIntent {
+  help_me_plan_second_date
+  i_want_more_chat_first
+  not_ready_yet
+  help_me_close_kindly
+  i_need_concierge_help
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -270,6 +278,7 @@ model User {
   datePlanResponses       DatePlanResponse[]
   datePlanDayOfSignals    DatePlanDayOfSignal[]
   datePlanOutcomeResolutions DatePlanOutcomeResolution[]
+  datePlanNextStepDecisions DatePlanNextStepDecision[]
   invite                  Invite?     @relation("InviteConsumed", fields: [inviteId], references: [id], onDelete: SetNull)
   referralInvites         Invite[]    @relation("InviteReferrer")
   referralsMade           Referral[]  @relation("ReferralReferrer")
@@ -444,6 +453,7 @@ model DatePlan {
   responses DatePlanResponse[]
   dayOfSignals DatePlanDayOfSignal[]
   outcomeResolutions DatePlanOutcomeResolution[]
+  nextStepDecisions DatePlanNextStepDecision[]
 
   @@map("dates")
 }
@@ -503,6 +513,25 @@ model DatePlanOutcomeResolution {
   @@index([planId], map: "date_plan_outcome_resolutions_plan_idx")
   @@index([userId], map: "date_plan_outcome_resolutions_user_idx")
   @@map("date_plan_outcome_resolutions")
+}
+
+model DatePlanNextStepDecision {
+  id          String                 @id @default(uuid()) @db.Uuid
+  planId      String                 @db.Uuid @map("plan_id")
+  userId      String                 @db.Uuid @map("user_id")
+  viewedAt    DateTime?              @map("viewed_at")
+  intent      DatePlanNextStepIntent?
+  respondedAt DateTime?              @map("responded_at")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_next_steps_plan_user_key")
+  @@index([planId], map: "date_plan_next_steps_plan_idx")
+  @@index([userId], map: "date_plan_next_steps_user_idx")
+  @@map("date_plan_next_steps")
 }
 
 model Stake {

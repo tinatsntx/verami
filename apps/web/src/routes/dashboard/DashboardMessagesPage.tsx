@@ -16,6 +16,7 @@ import {
   fetchDashboardMatchProfile,
   fetchDashboardSummary,
   logDashboardDateDayViewed,
+  logDashboardNextStepViewed,
   logDashboardOutcomeResolutionViewed,
   logDashboardPlanResponseViewed,
   logDashboardWarmIntroViewed,
@@ -23,10 +24,12 @@ import {
   respondToDashboardWarmIntro,
   sendConciergeMessage,
   signalDashboardMatchDateDay,
+  submitDashboardNextStep,
   submitDashboardOutcomeResolution,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardNextStepIntent,
   type DashboardOutcomeResolutionIntent,
   type DashboardPlanDayOfSignalKind,
   type DashboardPlanResponseIntent,
@@ -44,6 +47,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { NextStepCard } from '../../components/member/NextStepCard';
 import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
 import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
@@ -62,6 +66,7 @@ import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
+import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildOutcomeAlignmentModel } from '../../lib/outcomeAlignment';
 import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
@@ -156,7 +161,9 @@ function replaceWarmIntroInSummary(
   };
 }
 
-function momentumChipClasses(state: ReturnType<typeof buildConversationMomentumModel>['state']): string {
+function momentumChipClasses(
+  state: ReturnType<typeof buildConversationMomentumModel>['state'],
+): string {
   const tone = conversationMomentumTone(state);
   if (tone === 'emerald') {
     return 'bg-emerald-100 text-emerald-700';
@@ -215,6 +222,8 @@ export function DashboardMessagesPage() {
     DashboardOutcomeResolutionIntent | 'view' | null
   >(null);
   const [outcomeResolutionError, setOutcomeResolutionError] = useState<string | null>(null);
+  const [nextStepBusy, setNextStepBusy] = useState<DashboardNextStepIntent | 'view' | null>(null);
+  const [nextStepError, setNextStepError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
@@ -762,6 +771,17 @@ export function DashboardMessagesPage() {
         : null,
     [selectedMatchPlan, selectedMatchThread],
   );
+  const selectedMatchNextStepModel = useMemo(
+    () =>
+      selectedMatchThread
+        ? buildNextStepAlignmentModel({
+            partnerName: selectedMatchThread.partnerName,
+            matchId: selectedMatchThread.matchId,
+            plan: selectedMatchPlan,
+          })
+        : null,
+    [selectedMatchPlan, selectedMatchThread],
+  );
   const selectedMatchOutcomeModel = useMemo(
     () =>
       selectedMatchThread
@@ -871,8 +891,8 @@ export function DashboardMessagesPage() {
                 null,
               lastMessageIsYou:
                 selectedMatchMessages.length > 0
-                  ? selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null
-                  : selectedMatchThread.lastMessage?.isYou ?? null,
+                  ? (selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null)
+                  : (selectedMatchThread.lastMessage?.isYou ?? null),
               messageCount:
                 selectedMatchMessages.length || selectedMatchThread.messageCount || null,
               viewerMessageCount:
@@ -920,8 +940,8 @@ export function DashboardMessagesPage() {
                 null,
               lastMessageIsYou:
                 selectedMatchMessages.length > 0
-                  ? selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null
-                  : selectedMatchThread.lastMessage?.isYou ?? null,
+                  ? (selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null)
+                  : (selectedMatchThread.lastMessage?.isYou ?? null),
               messageCount:
                 selectedMatchMessages.length || selectedMatchThread.messageCount || null,
               viewerMessageCount:
@@ -1297,9 +1317,7 @@ export function DashboardMessagesPage() {
     } catch (error) {
       if (error instanceof HttpError) {
         const envelope = await readErrorEnvelope(error);
-        setDateDayError(
-          envelope?.message ?? 'We couldn’t save that same-day check-in right now.',
-        );
+        setDateDayError(envelope?.message ?? 'We couldn’t save that same-day check-in right now.');
       } else {
         setDateDayError('We couldn’t save that same-day check-in right now.');
       }
@@ -1338,9 +1356,7 @@ export function DashboardMessagesPage() {
     } catch (error) {
       if (error instanceof HttpError) {
         const envelope = await readErrorEnvelope(error);
-        setDateDayError(
-          envelope?.message ?? 'We couldn’t save that same-day signal right now.',
-        );
+        setDateDayError(envelope?.message ?? 'We couldn’t save that same-day signal right now.');
       } else {
         setDateDayError('We couldn’t save that same-day signal right now.');
       }
@@ -1397,10 +1413,7 @@ export function DashboardMessagesPage() {
         ) {
           nextMode = 'comms';
           nextPrompt = `Help me write a short, respectful close note to ${selectedMatchThread.partnerName}. Keep it calm, honest, and not accidentally reopen the thread.`;
-        } else if (
-          intent === 'did_not_happen_need_recovery' ||
-          intent === 'need_concierge_help'
-        ) {
+        } else if (intent === 'did_not_happen_need_recovery' || intent === 'need_concierge_help') {
           nextMode = 'coach';
           nextPrompt = `Help me sort out what happened with ${selectedMatchThread.partnerName}. The plan did not land cleanly, and I want the calmest next step for recovery or closure.`;
         } else if (intent === 'felt_unsafe') {
@@ -1432,6 +1445,82 @@ export function DashboardMessagesPage() {
       }
     } finally {
       setOutcomeResolutionBusy(null);
+    }
+  };
+
+  const handleNextStepViewed = async () => {
+    if (!selectedMatchId || nextStepBusy) {
+      return;
+    }
+    setNextStepBusy('view');
+    setNextStepError(null);
+    try {
+      const response = await logDashboardNextStepViewed(selectedMatchId);
+      if (response.plan) {
+        mergePlanIntoState(selectedMatchId, response.plan);
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setNextStepError(envelope?.message ?? 'We couldn’t save that next-step review right now.');
+      } else {
+        setNextStepError('We couldn’t save that next-step review right now.');
+      }
+    } finally {
+      setNextStepBusy(null);
+    }
+  };
+
+  const handleNextStep = async (intent: DashboardNextStepIntent) => {
+    if (!selectedMatchId || nextStepBusy) {
+      return;
+    }
+    setNextStepBusy(intent);
+    setNextStepError(null);
+    try {
+      const response = await submitDashboardNextStep(selectedMatchId, intent);
+      if (response.plan) {
+        mergePlanIntoState(selectedMatchId, response.plan);
+      }
+      if (selectedMatchThread) {
+        let nextMode: 'coach' | 'comms' | null = null;
+        let nextPrompt: string | null = null;
+        if (intent === 'help_me_plan_second_date') {
+          nextMode = 'comms';
+          nextPrompt = `Help me draft one low-pressure second-date follow-up to ${selectedMatchThread.partnerName}. Keep it grounded in our first date and make the invite easy to answer without assuming certainty.`;
+        } else if (intent === 'i_want_more_chat_first' || intent === 'not_ready_yet') {
+          nextMode = 'comms';
+          nextPrompt = `Help me write one low-pressure follow-up to ${selectedMatchThread.partnerName} that keeps things light after our first date instead of forcing clarity too quickly.`;
+        } else if (intent === 'help_me_close_kindly') {
+          nextMode = 'comms';
+          nextPrompt = `Help me write a short, respectful close note to ${selectedMatchThread.partnerName} after our first date. Keep it clear, calm, and do not accidentally reopen the thread.`;
+        } else if (intent === 'i_need_concierge_help') {
+          nextMode = 'coach';
+          nextPrompt = `Help me choose the calmest next step with ${selectedMatchThread.partnerName} after our first date. Keep it private, low-pressure, and grounded in what already happened.`;
+        }
+        if (nextMode && nextPrompt) {
+          setSelectedConversation('concierge');
+          setConciergeMode(nextMode);
+          setConciergeInput(nextPrompt);
+          setSearchParams((current) => {
+            const next = new URLSearchParams(current);
+            next.set('tab', 'concierge');
+            next.delete('matchId');
+            next.set('conciergeMode', nextMode);
+            next.set('conciergePrefill', nextPrompt);
+            return next;
+          });
+        }
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setNextStepError(envelope?.message ?? 'We couldn’t save that next-step choice right now.');
+      } else {
+        setNextStepError('We couldn’t save that next-step choice right now.');
+      }
+    } finally {
+      setNextStepBusy(null);
     }
   };
 
@@ -1941,6 +2030,19 @@ export function DashboardMessagesPage() {
           <OutcomeAlignmentCard
             model={selectedMatchOutcomeAlignmentModel}
             title={`${selectedMatchThread.partnerName} mutual next step`}
+          />
+        ) : null}
+        {selectedMatchThread && selectedMatchNextStepModel ? (
+          <NextStepCard
+            model={selectedMatchNextStepModel}
+            title={`${selectedMatchThread.partnerName} next-step guidance`}
+            busyState={nextStepBusy}
+            error={nextStepError}
+            onViewed={() => handleNextStepViewed()}
+            onRespond={(intent) => handleNextStep(intent)}
+            reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+              selectedMatchThread.matchId,
+            )}`}
           />
         ) : null}
         {selectedMatchThread && selectedMatchOutcomeModel ? (

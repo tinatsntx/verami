@@ -331,6 +331,45 @@ export type DashboardOutcomeAlignmentSummary = {
   showSafetyReminder: boolean;
 };
 
+export type DashboardNextStepIntent =
+  | 'help_me_plan_second_date'
+  | 'i_want_more_chat_first'
+  | 'not_ready_yet'
+  | 'help_me_close_kindly'
+  | 'i_need_concierge_help';
+
+export type DashboardNextStepState =
+  | 'no_next_step_needed'
+  | 'second_date_possible'
+  | 'ready_for_second_date_proposal'
+  | 'keep_it_light_for_now'
+  | 'waiting_on_more_time'
+  | 'graceful_close_recommended'
+  | 'concierge_follow_up_available'
+  | 'safety_follow_up_active'
+  | 'conversation_closed';
+
+export type DashboardNextStepViewerState = {
+  viewedAt: string | null;
+  intent: DashboardNextStepIntent | null;
+  respondedAt: string | null;
+  needsReview: boolean;
+  canRespond: boolean;
+  wantsSecondDateHelp: boolean;
+  wantsMoreChatFirst: boolean;
+  wantsToPause: boolean;
+  wantsClosureHelp: boolean;
+  wantsConciergeHelp: boolean;
+} | null;
+
+export type DashboardNextStepSummary = {
+  status: DashboardNextStepState;
+  title: string;
+  summary: string;
+  recommendedAction: string;
+  showSafetyReminder: boolean;
+} | null;
+
 export type DashboardMatchPlan = {
   id: string;
   status: string;
@@ -344,6 +383,8 @@ export type DashboardMatchPlan = {
   viewerDayOf: DashboardPlanDayOfViewerState;
   viewerOutcomeResolution: DashboardOutcomeResolutionViewerState;
   outcomeAlignment?: DashboardOutcomeAlignmentSummary | null;
+  viewerNextStep: DashboardNextStepViewerState;
+  nextStepAlignment: DashboardNextStepSummary;
 };
 
 export type DashboardWarmIntroLifecycleStatus =
@@ -801,10 +842,14 @@ export async function logDashboardOutcomeResolutionViewed(matchId: string) {
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/outcome-resolution-viewed`, {});
 }
 
-export async function respondToDashboardPlan(
-  matchId: string,
-  intent: DashboardPlanResponseIntent,
-) {
+export async function logDashboardNextStepViewed(matchId: string) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/next-step-viewed`, {});
+}
+
+export async function respondToDashboardPlan(matchId: string, intent: DashboardPlanResponseIntent) {
   return postMemberJSON<{
     ok: true;
     plan: DashboardMatchPlan | null;
@@ -833,6 +878,15 @@ export async function submitDashboardOutcomeResolution(
     ok: true;
     plan: DashboardMatchPlan | null;
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/outcome-resolution`, {
+    intent,
+  });
+}
+
+export async function submitDashboardNextStep(matchId: string, intent: DashboardNextStepIntent) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/next-step`, {
     intent,
   });
 }

@@ -1,9 +1,9 @@
-import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import '@testing-library/jest-dom/vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OpsPage } from "./OpsPage";
+import { OpsPage } from './OpsPage';
 
 function renderOpsPage() {
   return render(
@@ -13,10 +13,10 @@ function renderOpsPage() {
   );
 }
 
-describe("OpsPage", () => {
+describe('OpsPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    let conciergeActionMode: "none" | "created" | "updated" = "none";
+    let conciergeActionMode: 'none' | 'created' | 'updated' = 'none';
     let savedWarmIntroAction: Record<string, unknown> | null = null;
     let savedGuidedNudgeAction: Record<string, unknown> | null = null;
 
@@ -24,72 +24,76 @@ describe("OpsPage", () => {
       payload: Record<string, any>,
       existing?: Record<string, unknown> | null,
     ) => {
-      const now = payload.workflowStatus === "ready" ? "2026-03-16T12:10:00.000Z" : "2026-03-16T12:00:00.000Z";
+      const now =
+        payload.workflowStatus === 'ready'
+          ? '2026-03-16T12:10:00.000Z'
+          : '2026-03-16T12:00:00.000Z';
       const memberStates = savedGuidedNudgeAction
         ? [
             {
-              memberId: "member-2",
-              memberName: "Jordan",
-              memberSide: "member_b",
-              lifecycleStatus: "intro_need_help",
-              responseIntent: "need_help",
-              viewedAt: "2026-03-16T12:12:00.000Z",
-              respondedAt: "2026-03-16T12:18:00.000Z",
+              memberId: 'member-2',
+              memberName: 'Jordan',
+              memberSide: 'member_b',
+              lifecycleStatus: 'intro_need_help',
+              responseIntent: 'need_help',
+              viewedAt: '2026-03-16T12:12:00.000Z',
+              respondedAt: '2026-03-16T12:18:00.000Z',
             },
           ]
         : [];
       return {
-        id: existing?.id ?? "warm-intro-1",
-        targetType: "match",
-        targetId: "match-1",
-        actionType: "warm_intro_packet",
-        status: payload.status ?? "needs_action",
-        workflowStatus: payload.workflowStatus ?? "draft",
-        audience: payload.audience ?? "both",
-        summary: payload.summary ?? "Warm intro packet ready for both members.",
-        body: payload.body ?? "Operator-only note about shared fit.",
-        reasonTags: payload.reasonTags ?? ["intro_ready", "shared_fit"],
+        id: existing?.id ?? 'warm-intro-1',
+        targetType: 'match',
+        targetId: 'match-1',
+        actionType: 'warm_intro_packet',
+        status: payload.status ?? 'needs_action',
+        workflowStatus: payload.workflowStatus ?? 'draft',
+        audience: payload.audience ?? 'both',
+        summary: payload.summary ?? 'Warm intro packet ready for both members.',
+        body: payload.body ?? 'Operator-only note about shared fit.',
+        reasonTags: payload.reasonTags ?? ['intro_ready', 'shared_fit'],
         memberStates,
         memberContent: payload.memberContent ?? {
-          headline: "This match already has enough signal to feel easy to start.",
-          whyThisCouldWork: [
-            "Both members want long-term dating and low-pressure first plans.",
-          ],
-          conversationStarter: "Ask what a simple first date looks like for them this week.",
-          goodNextStep: "Keep the first move to one easy question and one public plan idea.",
-          safetyNote: "Keep the first plan public until details feel settled.",
+          headline: 'This match already has enough signal to feel easy to start.',
+          whyThisCouldWork: ['Both members want long-term dating and low-pressure first plans.'],
+          conversationStarter: 'Ask what a simple first date looks like for them this week.',
+          goodNextStep: 'Keep the first move to one easy question and one public plan idea.',
+          safetyNote: 'Keep the first plan public until details feel settled.',
         },
         draftText: null,
-        createdBy: "admin-user-1",
-        updatedBy: "admin-user-1",
-        assignedTo: payload.assignedTo ?? "admin-user-1",
-        createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+        createdBy: 'admin-user-1',
+        updatedBy: 'admin-user-1',
+        assignedTo: payload.assignedTo ?? 'admin-user-1',
+        createdAt: existing?.createdAt ?? '2026-03-16T12:00:00.000Z',
         updatedAt: now,
         resolvedAt:
-          payload.workflowStatus === "archived" || payload.workflowStatus === "superseded"
+          payload.workflowStatus === 'archived' || payload.workflowStatus === 'superseded'
             ? now
             : null,
         closedAt: null,
         warmIntro: {
-          matchId: "match-1",
-          status: payload.workflowStatus ?? "draft",
-          audience: payload.audience ?? "both",
-          headline: payload.memberContent?.headline ?? "This match already has enough signal to feel easy to start.",
-          whyThisCouldWork:
-            payload.memberContent?.whyThisCouldWork ?? [
-              "Both members want long-term dating and low-pressure first plans.",
-            ],
+          matchId: 'match-1',
+          status: payload.workflowStatus ?? 'draft',
+          audience: payload.audience ?? 'both',
+          headline:
+            payload.memberContent?.headline ??
+            'This match already has enough signal to feel easy to start.',
+          whyThisCouldWork: payload.memberContent?.whyThisCouldWork ?? [
+            'Both members want long-term dating and low-pressure first plans.',
+          ],
           conversationStarter:
             payload.memberContent?.conversationStarter ??
-            "Ask what a simple first date looks like for them this week.",
+            'Ask what a simple first date looks like for them this week.',
           goodNextStep:
             payload.memberContent?.goodNextStep ??
-            "Keep the first move to one easy question and one public plan idea.",
-          safetyNote: payload.memberContent?.safetyNote ?? "Keep the first plan public until details feel settled.",
-          internalNote: payload.body ?? "Operator-only note about shared fit.",
-          createdBy: "admin-user-1",
-          updatedBy: "admin-user-1",
-          createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+            'Keep the first move to one easy question and one public plan idea.',
+          safetyNote:
+            payload.memberContent?.safetyNote ??
+            'Keep the first plan public until details feel settled.',
+          internalNote: payload.body ?? 'Operator-only note about shared fit.',
+          createdBy: 'admin-user-1',
+          updatedBy: 'admin-user-1',
+          createdAt: existing?.createdAt ?? '2026-03-16T12:00:00.000Z',
           updatedAt: now,
           memberStates,
         },
@@ -102,43 +106,43 @@ describe("OpsPage", () => {
       existing?: Record<string, unknown> | null,
     ) => {
       const now =
-        payload.workflowStatus === "sent_via_existing_channel"
-          ? "2026-03-16T12:20:00.000Z"
-          : "2026-03-16T12:15:00.000Z";
+        payload.workflowStatus === 'sent_via_existing_channel'
+          ? '2026-03-16T12:20:00.000Z'
+          : '2026-03-16T12:15:00.000Z';
       return {
-        id: existing?.id ?? "guided-nudge-1",
-        targetType: "match",
-        targetId: "match-1",
-        actionType: "guided_nudge",
-        status: payload.status ?? "needs_action",
-        workflowStatus: payload.workflowStatus ?? "drafted",
+        id: existing?.id ?? 'guided-nudge-1',
+        targetType: 'match',
+        targetId: 'match-1',
+        actionType: 'guided_nudge',
+        status: payload.status ?? 'needs_action',
+        workflowStatus: payload.workflowStatus ?? 'drafted',
         audience: null,
-        summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
-        body: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
-        reasonTags: payload.reasonTags ?? ["momentum_at_risk"],
+        summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
+        body: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
+        reasonTags: payload.reasonTags ?? ['momentum_at_risk'],
         memberContent: null,
         draftText:
           payload.draftText ??
-          "Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.",
-        createdBy: "admin-user-1",
-        updatedBy: "admin-user-1",
-        assignedTo: payload.assignedTo ?? "admin-user-1",
-        createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+          'Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.',
+        createdBy: 'admin-user-1',
+        updatedBy: 'admin-user-1',
+        assignedTo: payload.assignedTo ?? 'admin-user-1',
+        createdAt: existing?.createdAt ?? '2026-03-16T12:15:00.000Z',
         updatedAt: now,
-        resolvedAt: payload.workflowStatus === "dismissed" ? now : null,
+        resolvedAt: payload.workflowStatus === 'dismissed' ? now : null,
         closedAt: null,
         warmIntro: null,
         guidedNudge: {
-          matchId: "match-1",
-          status: payload.workflowStatus ?? "drafted",
-          summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
+          matchId: 'match-1',
+          status: payload.workflowStatus ?? 'drafted',
+          summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
           draftText:
             payload.draftText ??
-            "Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.",
-          internalNote: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
-          createdBy: "admin-user-1",
-          updatedBy: "admin-user-1",
-          createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+            'Hi Jordan — if you are still open to this match, one simple reply is enough to keep it moving.',
+          internalNote: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
+          createdBy: 'admin-user-1',
+          updatedBy: 'admin-user-1',
+          createdAt: existing?.createdAt ?? '2026-03-16T12:15:00.000Z',
           updatedAt: now,
         },
       };
@@ -153,44 +157,44 @@ describe("OpsPage", () => {
       const helpRequested = Boolean(savedGuidedNudgeAction);
       return {
         packetId: String(warmIntroAction.id),
-        status: helpRequested ? "intro_help_requested" : "intro_pending_response",
-        label: helpRequested ? "Concierge help requested" : "Pending response",
+        status: helpRequested ? 'intro_help_requested' : 'intro_pending_response',
+        label: helpRequested ? 'Concierge help requested' : 'Pending response',
         summary: helpRequested
-          ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
-          : "The intro was viewed, but no explicit next-step response is on file yet.",
+          ? 'A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up.'
+          : 'The intro was viewed, but no explicit next-step response is on file yet.',
         createdAt: String(warmIntroAction.createdAt),
         surfacedAt: String(warmIntroAction.updatedAt),
-        latestResponseAt: helpRequested ? "2026-03-16T12:18:00.000Z" : null,
+        latestResponseAt: helpRequested ? '2026-03-16T12:18:00.000Z' : null,
         memberStates: helpRequested
           ? [
               {
-                memberId: "member-2",
-                memberName: "Jordan",
-                memberSide: "member_b",
-                lifecycleStatus: "intro_need_help",
-                responseIntent: "need_help",
-                viewedAt: "2026-03-16T12:12:00.000Z",
-                respondedAt: "2026-03-16T12:18:00.000Z",
+                memberId: 'member-2',
+                memberName: 'Jordan',
+                memberSide: 'member_b',
+                lifecycleStatus: 'intro_need_help',
+                responseIntent: 'need_help',
+                viewedAt: '2026-03-16T12:12:00.000Z',
+                respondedAt: '2026-03-16T12:18:00.000Z',
               },
             ]
           : [
               {
-                memberId: "member-2",
-                memberName: "Jordan",
-                memberSide: "member_b",
-                lifecycleStatus: "intro_response_needed",
+                memberId: 'member-2',
+                memberName: 'Jordan',
+                memberSide: 'member_b',
+                lifecycleStatus: 'intro_response_needed',
                 responseIntent: null,
-                viewedAt: "2026-03-16T12:12:00.000Z",
+                viewedAt: '2026-03-16T12:12:00.000Z',
                 respondedAt: null,
               },
             ],
         conversionSignals: helpRequested
           ? [
-              "Jordan viewed the intro packet.",
-              "Jordan asked concierge for help opening this match.",
+              'Jordan viewed the intro packet.',
+              'Jordan asked concierge for help opening this match.',
             ]
-          : ["Jordan viewed the intro packet.", "Jordan still needs to choose the next step."],
-        waitingOnMemberIds: helpRequested ? [] : ["member-2"],
+          : ['Jordan viewed the intro packet.', 'Jordan still needs to choose the next step.'],
+        waitingOnMemberIds: helpRequested ? [] : ['member-2'],
         mutualInterest: false,
         openerReady: false,
         openerSentOrChatStarted: false,
@@ -200,25 +204,25 @@ describe("OpsPage", () => {
 
     const buildConciergeWorkspace = () => {
       const planResponseLoop = {
-        status: "needs_new_time",
+        status: 'needs_new_time',
         memberStates: [
           {
-            memberId: "member-1",
-            memberName: "Avery",
-            status: "plan_confirmed",
-            viewedAt: "2026-03-16T11:32:00.000Z",
-            intent: "confirm_interest",
-            respondedAt: "2026-03-16T11:34:00.000Z",
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'plan_confirmed',
+            viewedAt: '2026-03-16T11:32:00.000Z',
+            intent: 'confirm_interest',
+            respondedAt: '2026-03-16T11:34:00.000Z',
             needsResponse: false,
             needsRecovery: false,
           },
           {
-            memberId: "member-2",
-            memberName: "Jordan",
-            status: "needs_new_time",
-            viewedAt: "2026-03-16T11:36:00.000Z",
-            intent: "need_different_time",
-            respondedAt: "2026-03-16T11:40:00.000Z",
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'needs_new_time',
+            viewedAt: '2026-03-16T11:36:00.000Z',
+            intent: 'need_different_time',
+            respondedAt: '2026-03-16T11:40:00.000Z',
             needsResponse: false,
             needsRecovery: true,
           },
@@ -226,66 +230,66 @@ describe("OpsPage", () => {
         waitingOnMemberIds: [],
         pendingViewMemberIds: [],
         readyToRespondMemberIds: [],
-        needsNewTimeMemberIds: ["member-2"],
+        needsNewTimeMemberIds: ['member-2'],
         notReadyMemberIds: [],
         helpRequestedMemberIds: [],
-        confirmedMemberIds: ["member-1"],
-        latestResponseAt: "2026-03-16T11:40:00.000Z",
+        confirmedMemberIds: ['member-1'],
+        latestResponseAt: '2026-03-16T11:40:00.000Z',
         allConfirmed: false,
         needsRecovery: true,
       };
       const dayOfLoop = {
-        status: "needs_day_of_help",
+        status: 'needs_day_of_help',
         memberStates: [
           {
-            memberId: "member-1",
-            memberName: "Avery",
-            status: "all_set_for_plan",
-            viewedAt: "2026-03-16T15:32:00.000Z",
-            kind: "still_on",
-            signaledAt: "2026-03-16T15:33:00.000Z",
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'all_set_for_plan',
+            viewedAt: '2026-03-16T15:32:00.000Z',
+            kind: 'still_on',
+            signaledAt: '2026-03-16T15:33:00.000Z',
             feedbackSubmitted: false,
           },
           {
-            memberId: "member-2",
-            memberName: "Jordan",
-            status: "needs_day_of_help",
-            viewedAt: "2026-03-16T15:34:00.000Z",
-            kind: "help_me",
-            signaledAt: "2026-03-16T15:36:00.000Z",
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'needs_day_of_help',
+            viewedAt: '2026-03-16T15:34:00.000Z',
+            kind: 'help_me',
+            signaledAt: '2026-03-16T15:36:00.000Z',
             feedbackSubmitted: false,
           },
         ],
         waitingOnMemberIds: [],
-        viewedMemberIds: ["member-1", "member-2"],
+        viewedMemberIds: ['member-1', 'member-2'],
         pendingSignalMemberIds: [],
-        stillOnMemberIds: ["member-1"],
+        stillOnMemberIds: ['member-1'],
         runningLateMemberIds: [],
         needsNewTimeMemberIds: [],
-        helpRequestedMemberIds: ["member-2"],
+        helpRequestedMemberIds: ['member-2'],
         noShowReportedMemberIds: [],
-        latestSignalAt: "2026-03-16T15:36:00.000Z",
+        latestSignalAt: '2026-03-16T15:36:00.000Z',
         allSet: false,
         needsRecovery: true,
       };
       const outcomeLoop = {
-        status: "interested_in_second_date",
+        status: 'interested_in_second_date',
         memberStates: [
           {
-            memberId: "member-1",
-            memberName: "Avery",
-            status: "interested_in_second_date",
-            viewedAt: "2026-03-16T20:05:00.000Z",
-            intent: "happened_and_interested",
-            respondedAt: "2026-03-16T20:08:00.000Z",
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'interested_in_second_date',
+            viewedAt: '2026-03-16T20:05:00.000Z',
+            intent: 'happened_and_interested',
+            respondedAt: '2026-03-16T20:08:00.000Z',
             needsResponse: false,
             needsRecovery: false,
             needsSafetyFollowUp: false,
           },
           {
-            memberId: "member-2",
-            memberName: "Jordan",
-            status: "awaiting_my_outcome_resolution",
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'awaiting_my_outcome_resolution',
             viewedAt: null,
             intent: null,
             respondedAt: null,
@@ -294,39 +298,39 @@ describe("OpsPage", () => {
             needsSafetyFollowUp: false,
           },
         ],
-        waitingOnMemberIds: ["member-2"],
-        pendingViewMemberIds: ["member-2"],
+        waitingOnMemberIds: ['member-2'],
+        pendingViewMemberIds: ['member-2'],
         readyToRespondMemberIds: [],
-        happenedMemberIds: ["member-1"],
+        happenedMemberIds: ['member-1'],
         didNotHappenMemberIds: [],
-        interestedMemberIds: ["member-1"],
+        interestedMemberIds: ['member-1'],
         notSureMemberIds: [],
         gracefulCloseMemberIds: [],
         helpRequestedMemberIds: [],
         unsafeMemberIds: [],
-        latestOutcomeAt: "2026-03-16T20:08:00.000Z",
+        latestOutcomeAt: '2026-03-16T20:08:00.000Z',
         allResponded: false,
         needsRecovery: false,
         needsSafetyFollowUp: false,
       };
       const alignmentLoop = {
-        status: "awaiting_other_outcome",
+        status: 'awaiting_other_outcome',
         memberStates: [
           {
-            memberId: "member-1",
-            memberName: "Avery",
-            status: "interested_in_second_date",
-            viewedAt: "2026-03-16T20:05:00.000Z",
-            intent: "happened_and_interested",
-            respondedAt: "2026-03-16T20:08:00.000Z",
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'interested_in_second_date',
+            viewedAt: '2026-03-16T20:05:00.000Z',
+            intent: 'happened_and_interested',
+            respondedAt: '2026-03-16T20:08:00.000Z',
             needsResponse: false,
             needsRecovery: false,
             needsSafetyFollowUp: false,
           },
           {
-            memberId: "member-2",
-            memberName: "Jordan",
-            status: "awaiting_my_outcome_resolution",
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'awaiting_my_outcome_resolution',
             viewedAt: null,
             intent: null,
             respondedAt: null,
@@ -335,86 +339,134 @@ describe("OpsPage", () => {
             needsSafetyFollowUp: false,
           },
         ],
-        waitingOnMemberIds: ["member-2"],
-        interestedMemberIds: ["member-1"],
+        waitingOnMemberIds: ['member-2'],
+        interestedMemberIds: ['member-1'],
         notSureMemberIds: [],
         gracefulCloseMemberIds: [],
         helpRequestedMemberIds: [],
         unsafeMemberIds: [],
-        latestAlignmentAt: "2026-03-16T20:08:00.000Z",
+        latestAlignmentAt: '2026-03-16T20:08:00.000Z',
         mutualSecondDateReady: false,
         oneSidedInterest: false,
         needsConciergeFollowUp: false,
         needsSafetyFollowUp: false,
       };
+      const nextStepLoop = {
+        status: 'keep_it_light_for_now',
+        alignmentStatus: 'awaiting_other_outcome',
+        memberStates: [
+          {
+            memberId: 'member-1',
+            memberName: 'Avery',
+            viewedAt: '2026-03-16T20:10:00.000Z',
+            intent: 'i_want_more_chat_first',
+            respondedAt: '2026-03-16T20:12:00.000Z',
+            needsReview: false,
+            canRespond: true,
+            wantsSecondDateHelp: false,
+            wantsMoreChatFirst: true,
+            wantsToPause: false,
+            wantsClosureHelp: false,
+            wantsConciergeHelp: false,
+          },
+          {
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsReview: true,
+            canRespond: false,
+            wantsSecondDateHelp: false,
+            wantsMoreChatFirst: false,
+            wantsToPause: false,
+            wantsClosureHelp: false,
+            wantsConciergeHelp: false,
+          },
+        ],
+        viewedMemberIds: ['member-1'],
+        waitingOnReviewMemberIds: ['member-2'],
+        secondDateHelpMemberIds: [],
+        keepLightMemberIds: ['member-1'],
+        notReadyMemberIds: [],
+        closureHelpMemberIds: [],
+        conciergeHelpMemberIds: [],
+        latestIntentAt: '2026-03-16T20:12:00.000Z',
+        recommendsSecondDateAssist: false,
+        recommendsClosureAssist: false,
+        recommendsConciergeIntervention: false,
+        recommendsPause: true,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
-        conciergeActionMode === "none"
+        conciergeActionMode === 'none'
           ? null
           : {
-              id: "action-1",
-              targetType: "match",
-              targetId: "match-1",
-              actionType: "match_plan_support",
-              status: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+              id: 'action-1',
+              targetType: 'match',
+              targetId: 'match-1',
+              actionType: 'match_plan_support',
+              status: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
               workflowStatus: null,
               audience: null,
               summary:
-                conciergeActionMode === "updated"
-                  ? "Waiting on Jordan to confirm the time window."
-                  : "Confirm the coffee plan before day-of reminders.",
-              body: "Check that both members still agree on Oak Cliff and Thursday evening.",
-              reasonTags: ["plan_pending", "day_of_follow_through"],
+                conciergeActionMode === 'updated'
+                  ? 'Waiting on Jordan to confirm the time window.'
+                  : 'Confirm the coffee plan before day-of reminders.',
+              body: 'Check that both members still agree on Oak Cliff and Thursday evening.',
+              reasonTags: ['plan_pending', 'day_of_follow_through'],
               memberContent: null,
               draftText:
-                conciergeActionMode === "updated"
-                  ? "Quick check-in: does Thursday at 6 still work for both of you?"
+                conciergeActionMode === 'updated'
+                  ? 'Quick check-in: does Thursday at 6 still work for both of you?'
                   : null,
-              createdBy: "admin-user-1",
-              updatedBy: "admin-user-1",
-              assignedTo: "admin-user-1",
-              createdAt: "2026-03-16T11:30:00.000Z",
+              createdBy: 'admin-user-1',
+              updatedBy: 'admin-user-1',
+              assignedTo: 'admin-user-1',
+              createdAt: '2026-03-16T11:30:00.000Z',
               updatedAt:
-                conciergeActionMode === "updated"
-                  ? "2026-03-16T11:45:00.000Z"
-                  : "2026-03-16T11:30:00.000Z",
+                conciergeActionMode === 'updated'
+                  ? '2026-03-16T11:45:00.000Z'
+                  : '2026-03-16T11:30:00.000Z',
               resolvedAt: null,
               closedAt: null,
               warmIntro: null,
               guidedNudge: null,
             };
 
-      const matchHistory = [savedGuidedNudgeAction, savedWarmIntroAction, latestAction].filter(Boolean);
+      const matchHistory = [savedGuidedNudgeAction, savedWarmIntroAction, latestAction].filter(
+        Boolean,
+      );
       const matchTimeline = [
         ...(latestAction
           ? [
               {
-                id: "audit-1",
-                actionId: "action-1",
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
-                status: "needs_action",
+                id: 'audit-1',
+                actionId: 'action-1',
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
+                status: 'needs_action',
                 workflowStatus: null,
-                summary: "Confirm the coffee plan before day-of reminders.",
+                summary: 'Confirm the coffee plan before day-of reminders.',
                 notes: null,
-                createdAt: "2026-03-16T11:30:00.000Z",
+                createdAt: '2026-03-16T11:30:00.000Z',
               },
-              ...(conciergeActionMode === "updated"
+              ...(conciergeActionMode === 'updated'
                 ? [
                     {
-                      id: "audit-2",
-                      actionId: "action-1",
-                      actor: "admin-user-1",
-                      eventType: "concierge_action.update",
-                      targetType: "match",
-                      targetId: "match-1",
-                      status: "waiting_on_member",
+                      id: 'audit-2',
+                      actionId: 'action-1',
+                      actor: 'admin-user-1',
+                      eventType: 'concierge_action.update',
+                      targetType: 'match',
+                      targetId: 'match-1',
+                      status: 'waiting_on_member',
                       workflowStatus: null,
-                      summary: "Waiting on Jordan to confirm the time window.",
+                      summary: 'Waiting on Jordan to confirm the time window.',
                       notes: null,
-                      createdAt: "2026-03-16T11:45:00.000Z",
+                      createdAt: '2026-03-16T11:45:00.000Z',
                     },
                   ]
                 : []),
@@ -423,59 +475,72 @@ describe("OpsPage", () => {
         ...(warmIntroLoop
           ? [
               {
-                id: "audit-warm-intro-viewed",
+                id: 'audit-warm-intro-viewed',
                 actionId: warmIntroLoop.packetId,
-                actor: "member-2",
-                eventType: "concierge_intro.viewed",
-                targetType: "match",
-                targetId: "match-1",
-                status: "needs_action",
-                workflowStatus: "ready",
-                summary: "Jordan viewed the member-facing intro packet.",
+                actor: 'member-2',
+                eventType: 'concierge_intro.viewed',
+                targetType: 'match',
+                targetId: 'match-1',
+                status: 'needs_action',
+                workflowStatus: 'ready',
+                summary: 'Jordan viewed the member-facing intro packet.',
                 notes: null,
-                createdAt: "2026-03-16T12:12:00.000Z",
+                createdAt: '2026-03-16T12:12:00.000Z',
               },
-              ...(warmIntroLoop.status === "intro_help_requested"
+              ...(warmIntroLoop.status === 'intro_help_requested'
                 ? [
                     {
-                      id: "audit-warm-intro-responded",
+                      id: 'audit-warm-intro-responded',
                       actionId: warmIntroLoop.packetId,
-                      actor: "member-2",
-                      eventType: "concierge_intro.help_requested",
-                      targetType: "match",
-                      targetId: "match-1",
-                      status: "needs_action",
-                      workflowStatus: "ready",
-                      summary: "Jordan asked concierge for help opening this match.",
+                      actor: 'member-2',
+                      eventType: 'concierge_intro.help_requested',
+                      targetType: 'match',
+                      targetId: 'match-1',
+                      status: 'needs_action',
+                      workflowStatus: 'ready',
+                      summary: 'Jordan asked concierge for help opening this match.',
                       notes: null,
-                      createdAt: "2026-03-16T12:18:00.000Z",
+                      createdAt: '2026-03-16T12:18:00.000Z',
                     },
                   ]
                 : []),
             ]
           : []),
         {
-          id: "audit-plan-response-needs-new-time",
-          actionId: "plan-1",
-          actor: "member-2",
-          eventType: "plan.response_needs_new_time",
-          targetType: "match",
-          targetId: "match-1",
-          status: "waiting_on_member",
+          id: 'audit-plan-response-needs-new-time',
+          actionId: 'plan-1',
+          actor: 'member-2',
+          eventType: 'plan.response_needs_new_time',
+          targetType: 'match',
+          targetId: 'match-1',
+          status: 'waiting_on_member',
           workflowStatus: null,
-          summary: "Jordan asked for a different time for the current plan.",
+          summary: 'Jordan asked for a different time for the current plan.',
           notes: null,
-          createdAt: "2026-03-16T11:40:00.000Z",
+          createdAt: '2026-03-16T11:40:00.000Z',
+        },
+        {
+          id: 'audit-next-step',
+          actionId: 'plan-1',
+          actor: 'member-1',
+          eventType: 'next_step.keep_light_selected',
+          targetType: 'match',
+          targetId: 'match-1',
+          status: 'waiting_on_member',
+          workflowStatus: null,
+          summary: 'Avery saved a keep-it-light next-step choice.',
+          notes: null,
+          createdAt: '2026-03-16T20:12:00.000Z',
         },
         ...(savedWarmIntroAction
           ? [
               {
-                id: "audit-warm-intro",
+                id: 'audit-warm-intro',
                 actionId: savedWarmIntroAction.id,
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
                 status: savedWarmIntroAction.status,
                 workflowStatus: savedWarmIntroAction.workflowStatus,
                 summary: savedWarmIntroAction.summary,
@@ -487,12 +552,12 @@ describe("OpsPage", () => {
         ...(savedGuidedNudgeAction
           ? [
               {
-                id: "audit-guided-nudge",
+                id: 'audit-guided-nudge',
                 actionId: savedGuidedNudgeAction.id,
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
                 status: savedGuidedNudgeAction.status,
                 workflowStatus: savedGuidedNudgeAction.workflowStatus,
                 summary: savedGuidedNudgeAction.summary,
@@ -504,42 +569,43 @@ describe("OpsPage", () => {
       ];
 
       return {
-        generatedAt: "2026-03-16T12:06:00.000Z",
-        viewerAdminId: "admin-user-1",
-        selectedMemberId: "member-1",
-        selectedMatchId: "match-1",
+        generatedAt: '2026-03-16T12:06:00.000Z',
+        viewerAdminId: 'admin-user-1',
+        selectedMemberId: 'member-1',
+        selectedMatchId: 'match-1',
         queue: {
           bucketCounts: {
-            needs_action: conciergeActionMode === "none" ? 2 : conciergeActionMode === "created" ? 2 : 0,
-            waiting_on_member: conciergeActionMode === "updated" ? 2 : 0,
+            needs_action:
+              conciergeActionMode === 'none' ? 2 : conciergeActionMode === 'created' ? 2 : 0,
+            waiting_on_member: conciergeActionMode === 'updated' ? 2 : 0,
             resolved: 0,
             safety_review: 0,
           },
           members: [
             {
-              id: "member-1",
-              displayName: "Avery",
-              email: "avery@example.com",
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone + selfie verified",
+              id: 'member-1',
+              displayName: 'Avery',
+              email: 'avery@example.com',
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone + selfie verified',
               activeConversationCount: 1,
               pendingPlanCount: 1,
               cooledConversationCount: 0,
-              relatedMatchId: "match-1",
+              relatedMatchId: 'match-1',
               warmIntroLoop,
               queueState: {
-                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-                priority: "normal",
+                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+                priority: 'normal',
                 reasonSummary:
-                  conciergeActionMode === "updated"
-                    ? "Waiting on Jordan to confirm the time window."
-                    : "1 planning thread still needs operator follow-through.",
+                  conciergeActionMode === 'updated'
+                    ? 'Waiting on Jordan to confirm the time window.'
+                    : '1 planning thread still needs operator follow-through.',
                 lastTouchedAt:
-                  conciergeActionMode === "none"
-                    ? "2026-03-16T11:00:00.000Z"
-                    : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+                  conciergeActionMode === 'none'
+                    ? '2026-03-16T11:00:00.000Z'
+                    : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
                 latestAction: latestAction
                   ? {
                       id: latestAction.id,
@@ -560,25 +626,25 @@ describe("OpsPage", () => {
           ],
           matches: [
             {
-              matchId: "match-1",
-              label: "Avery + Jordan",
-              status: "chat_open",
-              lastActivityAt: "2026-03-16T11:00:00.000Z",
+              matchId: 'match-1',
+              label: 'Avery + Jordan',
+              status: 'chat_open',
+              lastActivityAt: '2026-03-16T11:00:00.000Z',
               messageCount: 3,
-              planStatus: "confirmed",
-              stakeStatus: "authorized",
+              planStatus: 'confirmed',
+              stakeStatus: 'authorized',
               warmIntroLoop,
               queueState: {
-                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-                priority: "normal",
+                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+                priority: 'normal',
                 reasonSummary:
-                  conciergeActionMode === "updated"
-                    ? "Waiting on Jordan to confirm the time window."
-                    : "An upcoming confirmed plan still needs operator follow-through.",
+                  conciergeActionMode === 'updated'
+                    ? 'Waiting on Jordan to confirm the time window.'
+                    : 'An upcoming confirmed plan still needs operator follow-through.',
                 lastTouchedAt:
-                  conciergeActionMode === "none"
-                    ? "2026-03-16T11:00:00.000Z"
-                    : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+                  conciergeActionMode === 'none'
+                    ? '2026-03-16T11:00:00.000Z'
+                    : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
                 latestAction: latestAction
                   ? {
                       id: latestAction.id,
@@ -600,41 +666,41 @@ describe("OpsPage", () => {
         },
         member: {
           member: {
-            id: "member-1",
-            displayName: "Avery",
-            email: "avery@example.com",
-            city: "Dallas",
-            state: "TX",
-            bio: "Warm communicator who likes direct plans.",
-            launchMode: "IN_PILOT",
-            intakeStatus: "submitted",
-            membershipTier: "MEMBER",
-            planStatus: "active_paid",
+            id: 'member-1',
+            displayName: 'Avery',
+            email: 'avery@example.com',
+            city: 'Dallas',
+            state: 'TX',
+            bio: 'Warm communicator who likes direct plans.',
+            launchMode: 'IN_PILOT',
+            intakeStatus: 'submitted',
+            membershipTier: 'MEMBER',
+            planStatus: 'active_paid',
             membershipActiveUntil: null,
-            membershipSource: "PAYPAL",
-            verificationLabel: "Phone + selfie verified",
+            membershipSource: 'PAYPAL',
+            verificationLabel: 'Phone + selfie verified',
             phoneVerified: true,
-            selfieStatus: "approved",
-            faceCheckStatus: "passed",
-            moderationState: "CLEAR",
+            selfieStatus: 'approved',
+            faceCheckStatus: 'passed',
+            moderationState: 'CLEAR',
             profileReadinessPercent: 92,
           },
           snapshotSummary: {
-            relationshipIntent: "long_term",
+            relationshipIntent: 'long_term',
             ageRange: { min: 28, max: 38 },
             distanceKm: 25,
-            values: ["kindness", "consistency"],
-            interests: ["coffee", "walks"],
+            values: ['kindness', 'consistency'],
+            interests: ['coffee', 'walks'],
             dealbreakers: [],
             politicsConsent: false,
             politics: null,
           },
           relationshipProfile: {
-            band: "HIGH_SIGNAL",
+            band: 'HIGH_SIGNAL',
             overallScore: 84,
             trustScore: 88,
             outcomeScore: 74,
-            summaryBullets: ["Usually follows through once plans are explicit."],
+            summaryBullets: ['Usually follows through once plans are explicit.'],
             behavior: {
               activeDays30: 8,
               chatsOpened30: 4,
@@ -658,62 +724,63 @@ describe("OpsPage", () => {
           flags: [],
           nextBestActions: [
             {
-              key: "move_to_plan",
-              title: "Turn the warm conversation into a plan",
-              detail: "The thread is ready for a concrete next step.",
-              conciergeMode: "planner",
-              ctaPath: "/dashboard/messages?tab=matches",
+              key: 'move_to_plan',
+              title: 'Turn the warm conversation into a plan',
+              detail: 'The thread is ready for a concrete next step.',
+              conciergeMode: 'planner',
+              ctaPath: '/dashboard/messages?tab=matches',
             },
           ],
           recentOutcomeHighlights: [
             {
-              matchId: "match-1",
-              partnerName: "Jordan",
-              planStartsAt: "2026-03-15T18:00:00.000Z",
-              submittedAt: "2026-03-15T22:00:00.000Z",
-              followUpInterest: "yes",
+              matchId: 'match-1',
+              partnerName: 'Jordan',
+              planStartsAt: '2026-03-15T18:00:00.000Z',
+              submittedAt: '2026-03-15T22:00:00.000Z',
+              followUpInterest: 'yes',
               connection: 4,
               logistics: 4,
               feltSafe: 5,
-              notes: "Easy follow-through.",
+              notes: 'Easy follow-through.',
             },
           ],
           relatedMatches: [
             {
-              matchId: "match-1",
-              partnerId: "member-2",
-              partnerName: "Jordan",
-              status: "chat_open",
-              lastActivityAt: "2026-03-16T11:00:00.000Z",
+              matchId: 'match-1',
+              partnerId: 'member-2',
+              partnerName: 'Jordan',
+              status: 'chat_open',
+              lastActivityAt: '2026-03-16T11:00:00.000Z',
               introWindowClosed: false,
               unread: false,
               messageCount: 3,
               plan: {
-                id: "plan-1",
-                status: "confirmed",
-                activity: "Coffee",
-                venue: "Oak Cliff",
-                startsAt: "2026-03-17T18:00:00.000Z",
-                updatedAt: "2026-03-16T11:30:00.000Z",
+                id: 'plan-1',
+                status: 'confirmed',
+                activity: 'Coffee',
+                venue: 'Oak Cliff',
+                startsAt: '2026-03-17T18:00:00.000Z',
+                updatedAt: '2026-03-16T11:30:00.000Z',
                 isPast: false,
                 feedbacks: [],
                 responseLoop: planResponseLoop,
                 dayOfLoop,
                 outcomeLoop,
                 alignmentLoop,
+                nextStepLoop,
               },
               dateStake: {
-                id: "stake-1",
-                status: "authorized",
+                id: 'stake-1',
+                status: 'authorized',
                 amountCents: 500,
-                currency: "USD",
+                currency: 'USD',
                 graceWindowHours: 4,
                 ruleOutcome: null,
-                authorizedAt: "2026-03-16T10:30:00.000Z",
+                authorizedAt: '2026-03-16T10:30:00.000Z',
                 releasedAt: null,
                 completedAt: null,
-                createdAt: "2026-03-16T10:00:00.000Z",
-                updatedAt: "2026-03-16T10:30:00.000Z",
+                createdAt: '2026-03-16T10:00:00.000Z',
+                updatedAt: '2026-03-16T10:30:00.000Z',
               },
               warmIntroLoop,
             },
@@ -721,24 +788,24 @@ describe("OpsPage", () => {
           warmIntroLoops: warmIntroLoop
             ? [
                 {
-                  matchId: "match-1",
-                  partnerName: "Jordan",
+                  matchId: 'match-1',
+                  partnerName: 'Jordan',
                   label: warmIntroLoop.label,
                   summary: warmIntroLoop.summary,
                 },
               ]
             : [],
           queueState: {
-            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-            priority: "normal",
+            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+            priority: 'normal',
             reasonSummary:
-              conciergeActionMode === "updated"
-                ? "Waiting on Jordan to confirm the time window."
-                : "1 plan thread still needs operator follow-through.",
+              conciergeActionMode === 'updated'
+                ? 'Waiting on Jordan to confirm the time window.'
+                : '1 plan thread still needs operator follow-through.',
             lastTouchedAt:
-              conciergeActionMode === "none"
-                ? "2026-03-16T11:00:00.000Z"
-                : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+              conciergeActionMode === 'none'
+                ? '2026-03-16T11:00:00.000Z'
+                : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
             latestAction: latestAction
               ? {
                   id: latestAction.id,
@@ -758,56 +825,56 @@ describe("OpsPage", () => {
         },
         match: {
           match: {
-            matchId: "match-1",
-            status: "chat_open",
-            createdAt: "2026-03-14T10:00:00.000Z",
-            chatOpenedAt: "2026-03-14T10:05:00.000Z",
+            matchId: 'match-1',
+            status: 'chat_open',
+            createdAt: '2026-03-14T10:00:00.000Z',
+            chatOpenedAt: '2026-03-14T10:05:00.000Z',
             closesAt: null,
             introWindowClosed: false,
-            lastActivityAt: "2026-03-16T11:00:00.000Z",
+            lastActivityAt: '2026-03-16T11:00:00.000Z',
           },
           members: [
             {
-              id: "member-1",
-              displayName: "Avery",
-              email: "avery@example.com",
+              id: 'member-1',
+              displayName: 'Avery',
+              email: 'avery@example.com',
               age: 32,
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone + selfie verified",
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone + selfie verified',
               phoneVerified: true,
-              selfieStatus: "approved",
-              moderationState: "CLEAR",
+              selfieStatus: 'approved',
+              moderationState: 'CLEAR',
               snapshotSummary: {
-                relationshipIntent: "long_term",
+                relationshipIntent: 'long_term',
                 ageRange: { min: 28, max: 38 },
                 distanceKm: 25,
-                values: ["kindness", "consistency"],
-                interests: ["coffee", "walks"],
+                values: ['kindness', 'consistency'],
+                interests: ['coffee', 'walks'],
                 dealbreakers: [],
                 politicsConsent: false,
                 politics: null,
               },
             },
             {
-              id: "member-2",
-              displayName: "Jordan",
-              email: "jordan@example.com",
+              id: 'member-2',
+              displayName: 'Jordan',
+              email: 'jordan@example.com',
               age: 33,
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone verified",
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone verified',
               phoneVerified: true,
-              selfieStatus: "pending",
-              moderationState: "CLEAR",
+              selfieStatus: 'pending',
+              moderationState: 'CLEAR',
               snapshotSummary: {
-                relationshipIntent: "long_term",
+                relationshipIntent: 'long_term',
                 ageRange: { min: 29, max: 39 },
                 distanceKm: 20,
-                values: ["kindness", "consistency"],
-                interests: ["coffee", "music"],
+                values: ['kindness', 'consistency'],
+                interests: ['coffee', 'music'],
                 dealbreakers: [],
                 politicsConsent: false,
                 politics: null,
@@ -818,38 +885,39 @@ describe("OpsPage", () => {
             messageCount: 3,
             reciprocalExchange: true,
             lastMessage: {
-              senderId: "member-2",
-              senderName: "Jordan",
-              text: "Thursday works for me.",
-              createdAt: "2026-03-16T11:00:00.000Z",
+              senderId: 'member-2',
+              senderName: 'Jordan',
+              text: 'Thursday works for me.',
+              createdAt: '2026-03-16T11:00:00.000Z',
             },
           },
           plan: {
-            id: "plan-1",
-            status: "confirmed",
-            activity: "Coffee",
-            venue: "Oak Cliff",
-            startsAt: "2026-03-17T18:00:00.000Z",
-            updatedAt: "2026-03-16T11:30:00.000Z",
+            id: 'plan-1',
+            status: 'confirmed',
+            activity: 'Coffee',
+            venue: 'Oak Cliff',
+            startsAt: '2026-03-17T18:00:00.000Z',
+            updatedAt: '2026-03-16T11:30:00.000Z',
             isPast: false,
             feedbacks: [],
             responseLoop: planResponseLoop,
             dayOfLoop,
             outcomeLoop,
             alignmentLoop,
+            nextStepLoop,
           },
           dateStake: {
-            id: "stake-1",
-            status: "authorized",
+            id: 'stake-1',
+            status: 'authorized',
             amountCents: 500,
-            currency: "USD",
+            currency: 'USD',
             graceWindowHours: 4,
             ruleOutcome: null,
-            authorizedAt: "2026-03-16T10:30:00.000Z",
+            authorizedAt: '2026-03-16T10:30:00.000Z',
             releasedAt: null,
             completedAt: null,
-            createdAt: "2026-03-16T10:00:00.000Z",
-            updatedAt: "2026-03-16T10:30:00.000Z",
+            createdAt: '2026-03-16T10:00:00.000Z',
+            updatedAt: '2026-03-16T10:30:00.000Z',
           },
           warmIntroLoop,
           safety: {
@@ -857,16 +925,16 @@ describe("OpsPage", () => {
             openModerationCases: 0,
           },
           queueState: {
-            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-            priority: "normal",
+            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+            priority: 'normal',
             reasonSummary:
-              conciergeActionMode === "updated"
-                ? "Waiting on Jordan to confirm the time window."
-                : "An upcoming confirmed plan still needs operator follow-through.",
+              conciergeActionMode === 'updated'
+                ? 'Waiting on Jordan to confirm the time window.'
+                : 'An upcoming confirmed plan still needs operator follow-through.',
             lastTouchedAt:
-              conciergeActionMode === "none"
-                ? "2026-03-16T11:00:00.000Z"
-                : latestAction?.updatedAt ?? "2026-03-16T11:00:00.000Z",
+              conciergeActionMode === 'none'
+                ? '2026-03-16T11:00:00.000Z'
+                : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
             latestAction: latestAction
               ? {
                   id: latestAction.id,
@@ -885,16 +953,16 @@ describe("OpsPage", () => {
         },
         actions: {
           member: {
-            targetType: "member",
-            targetId: "member-1",
+            targetType: 'member',
+            targetId: 'member-1',
             latestAction: null,
             activeAction: null,
             history: [],
             timeline: [],
           },
           match: {
-            targetType: "match",
-            targetId: "match-1",
+            targetType: 'match',
+            targetId: 'match-1',
             latestAction: latestAction,
             activeAction: latestAction,
             history: matchHistory as any,
@@ -904,18 +972,18 @@ describe("OpsPage", () => {
       };
     };
     vi.stubGlobal(
-      "fetch",
+      'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url.includes("/api/admin/match-ops/metrics")) {
+        if (url.includes('/api/admin/match-ops/metrics')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
                 metrics: {
                   latest: {
-                    date: "2026-03-16T00:00:00.000Z",
-                    computedAt: "2026-03-16T12:00:00.000Z",
+                    date: '2026-03-16T00:00:00.000Z',
+                    computedAt: '2026-03-16T12:00:00.000Z',
                     windowDays: 28,
                     verifiedActiveUsers: 42,
                     chatsOpened: 30,
@@ -929,8 +997,8 @@ describe("OpsPage", () => {
                   },
                   trend: [
                     {
-                      date: "2026-03-16T00:00:00.000Z",
-                      computedAt: "2026-03-16T12:00:00.000Z",
+                      date: '2026-03-16T00:00:00.000Z',
+                      computedAt: '2026-03-16T12:00:00.000Z',
                       windowDays: 28,
                       verifiedActiveUsers: 42,
                       chatsOpened: 30,
@@ -951,41 +1019,41 @@ describe("OpsPage", () => {
                   },
                   alerts: [
                     {
-                      key: "chat_open_rate",
-                      title: "Chat open rate / 100 verified actives",
-                      status: "healthy",
+                      key: 'chat_open_rate',
+                      title: 'Chat open rate / 100 verified actives',
+                      status: 'healthy',
                       value: 71.43,
-                      unit: "percent",
-                      direction: "below",
+                      unit: 'percent',
+                      direction: 'below',
                       watchThreshold: 25,
                       alertThreshold: 10,
-                      summary: "Chat open rate / 100 verified actives is inside the healthy band.",
+                      summary: 'Chat open rate / 100 verified actives is inside the healthy band.',
                     },
                     {
-                      key: "no_show_rate",
-                      title: "No-show rate",
-                      status: "watch",
+                      key: 'no_show_rate',
+                      title: 'No-show rate',
+                      status: 'watch',
                       value: 20,
-                      unit: "percent",
-                      direction: "above",
+                      unit: 'percent',
+                      direction: 'above',
                       watchThreshold: 20,
                       alertThreshold: 35,
-                      summary: "No-show rate is above the watch threshold and needs attention.",
+                      summary: 'No-show rate is above the watch threshold and needs attention.',
                     },
                   ],
                 },
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/experiments/match-ranking/rollout")) {
+        if (url.includes('/api/admin/experiments/match-ranking/rollout')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
-                key: "match_ranker_v1",
+                key: 'match_ranker_v1',
                 featureFlags: {
                   experimentsEnabled: true,
                   rcfaEnabled: true,
@@ -993,116 +1061,138 @@ describe("OpsPage", () => {
                   rcfaExplanationsEnabled: true,
                 },
                 canonicalBackend: {
-                  service: "apps/backend",
-                  legacyService: "packages/api",
+                  service: 'apps/backend',
+                  legacyService: 'packages/api',
                 },
                 experiment: {
-                  id: "exp-1",
-                  key: "match_ranker_v1",
+                  id: 'exp-1',
+                  key: 'match_ranker_v1',
                   active: true,
-                  startAt: "2026-03-16T00:00:00.000Z",
+                  startAt: '2026-03-16T00:00:00.000Z',
                   endAt: null,
                   allocation: [
                     {
-                      variant: "control",
+                      variant: 'control',
                       weight: 50,
-                      baseVariant: "control",
+                      baseVariant: 'control',
                       rcfaRankingEnabled: false,
                     },
                     {
-                      variant: "stability_rcfa",
+                      variant: 'stability_rcfa',
                       weight: 50,
-                      baseVariant: "stability",
+                      baseVariant: 'stability',
                       rcfaRankingEnabled: true,
                     },
                   ],
                 },
-                assignments: [{ variant: "stability_rcfa", count: 1 }],
-                exposures: [{ variant: "stability_rcfa", count: 1 }],
-                outcomes: [{ variant: "stability_rcfa", type: "successful_date", count: 1 }],
+                assignments: [{ variant: 'stability_rcfa', count: 1 }],
+                exposures: [{ variant: 'stability_rcfa', count: 1 }],
+                outcomes: [{ variant: 'stability_rcfa', type: 'successful_date', count: 1 }],
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/release/evidence")) {
+        if (url.includes('/api/admin/release/evidence')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 item: {
-                  generatedAt: "2026-03-16T12:05:00.000Z",
+                  generatedAt: '2026-03-16T12:05:00.000Z',
                   latestSignoff: {
-                    schemaVersion: "phase_2_10",
-                    reviewer: "codex",
-                    environmentLabel: "staging",
-                    environmentTag: "staging-live",
-                    commitSha: "4191981",
-                    apiUrl: "https://api.verami.app",
-                    webUrl: "https://intake.verami.app",
-                    migrationVersion: "202604161200_phase2_9",
+                    schemaVersion: 'phase_2_10',
+                    reviewer: 'codex',
+                    environmentLabel: 'staging',
+                    environmentTag: 'staging-live',
+                    commitSha: '4191981',
+                    apiUrl: 'https://api.verami.app',
+                    webUrl: 'https://intake.verami.app',
+                    migrationVersion: '202604161200_phase2_9',
                     attestation: {
-                      operatorName: "ops-admin",
-                      operatorRole: "Launch operator",
-                      approverName: "launch-reviewer",
-                      approverRole: "Approver",
-                      commitSha: "4191981",
-                      apiUrlUsed: "https://api.verami.app",
-                      webUrlUsed: "https://intake.verami.app",
-                      startedAt: "2026-03-16T11:00:00.000Z",
-                      endedAt: "2026-03-16T12:00:00.000Z",
+                      operatorName: 'ops-admin',
+                      operatorRole: 'Launch operator',
+                      approverName: 'launch-reviewer',
+                      approverRole: 'Approver',
+                      commitSha: '4191981',
+                      apiUrlUsed: 'https://api.verami.app',
+                      webUrlUsed: 'https://intake.verami.app',
+                      startedAt: '2026-03-16T11:00:00.000Z',
+                      endedAt: '2026-03-16T12:00:00.000Z',
                       correctUrlsConfirmed: true,
                       correctLaunchModeConfirmed: true,
                       goNoGoCriteriaAcknowledged: true,
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      observedLaunchMode: "invite_only_small_cohort",
-                      notes: "Manual checks completed against staging.",
-                      evidenceLinks: ["https://example.com/signoff"],
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      observedLaunchMode: 'invite_only_small_cohort',
+                      notes: 'Manual checks completed against staging.',
+                      evidenceLinks: ['https://example.com/signoff'],
                     },
                     workerHealth: {
-                      status: "green",
+                      status: 'green',
                       notes: null,
-                      lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                      lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                      lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                      lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
                       backlogCount: 0,
                       failedCount: 0,
                     },
-                    cronHealth: { status: "green", notes: null, staleTaskCount: 0, taskCount: 2 },
+                    cronHealth: { status: 'green', notes: null, staleTaskCount: 0, taskCount: 2 },
                     protectedHealth: {
-                      readinessStatus: "green",
-                      readinessRecommendation: "pilot_go",
+                      readinessStatus: 'green',
+                      readinessRecommendation: 'pilot_go',
                       readinessReasons: [],
                       worker: {
-                        status: "green",
+                        status: 'green',
                         notes: null,
-                        summary: "Worker health is inside the healthy band.",
-                        lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                        lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                        summary: 'Worker health is inside the healthy band.',
+                        lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                        lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
                         backlogCount: 0,
                         failedCount: 0,
                         oldestBacklogAgeMinutes: null,
                       },
                       cron: {
-                        status: "green",
+                        status: 'green',
                         notes: null,
-                        summary: "Cron health is healthy.",
+                        summary: 'Cron health is healthy.',
                         tasks: [],
                       },
                     },
                     commands: [
-                      { name: "npm run release:live:required", status: "passed", output: "pass", required: true },
-                      { name: "npm run release:smoke:live", status: "passed", output: "pass", required: true },
+                      {
+                        name: 'npm run release:live:required',
+                        status: 'passed',
+                        output: 'pass',
+                        required: true,
+                      },
+                      {
+                        name: 'npm run release:smoke:live',
+                        status: 'passed',
+                        output: 'pass',
+                        required: true,
+                      },
                     ],
                     manualChecks: {
-                      memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
-                      inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
-                      verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
-                      privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
-                      privacyDeletion: { status: "passed", notes: "queued successfully", evidenceLinks: [] },
-                      reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
-                      adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                      workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                      launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                      memberLoginLaunchGate: { status: 'passed', notes: null, evidenceLinks: [] },
+                      inviteWaitlistPath: { status: 'passed', notes: null, evidenceLinks: [] },
+                      verificationStatusSurface: {
+                        status: 'passed',
+                        notes: null,
+                        evidenceLinks: [],
+                      },
+                      privacyExport: { status: 'passed', notes: null, evidenceLinks: [] },
+                      privacyDeletion: {
+                        status: 'passed',
+                        notes: 'queued successfully',
+                        evidenceLinks: [],
+                      },
+                      reportToModerationCase: { status: 'passed', notes: null, evidenceLinks: [] },
+                      adminOpsVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                      workerCronHealthVisibility: {
+                        status: 'passed',
+                        notes: null,
+                        evidenceLinks: [],
+                      },
+                      launchModeAuditTrail: { status: 'passed', notes: null, evidenceLinks: [] },
                     },
                     requiredDrills: {
                       totalRequired: 6,
@@ -1113,166 +1203,174 @@ describe("OpsPage", () => {
                       items: [],
                     },
                     preflight: {
-                      executedAt: "2026-03-16T10:55:00.000Z",
-                      environmentTag: "staging-live",
-                      expectedLaunchMode: "invite_only_small_cohort",
+                      executedAt: '2026-03-16T10:55:00.000Z',
+                      environmentTag: 'staging-live',
+                      expectedLaunchMode: 'invite_only_small_cohort',
                       safeLiveTestingConfirmed: true,
                       safeDatabaseConfirmed: true,
-                      requiredEnvironment: ["VERAMI_API_URL", "RELEASE_SIGNOFF_ADMIN_TOKEN"],
+                      requiredEnvironment: ['VERAMI_API_URL', 'RELEASE_SIGNOFF_ADMIN_TOKEN'],
                       warnings: [],
                       toolchain: {
-                        requiredNode: "20.19.0",
-                        requiredNpm: "10.x",
-                        actualNode: "20.19.0",
-                        actualNpm: "10.8.0",
+                        requiredNode: '20.19.0',
+                        requiredNpm: '10.x',
+                        actualNode: '20.19.0',
+                        actualNpm: '10.8.0',
                       },
                     },
-                    recommendation: "pilot_go",
-                    summary: "Ready for first cohort activation.",
+                    recommendation: 'pilot_go',
+                    summary: 'Ready for first cohort activation.',
                     liveEvidence: {
-                      attestationSource: "backend_capture",
-                      attestationRecordedAt: "2026-03-16T11:31:00.000Z",
-                      healthCaptureRecordedAt: "2026-03-16T11:32:00.000Z",
-                      healthCaptureFreshUntil: "2026-03-16T11:52:00.000Z",
-                      healthCaptureActor: "admin-test",
-                      healthCaptureEnvironmentTag: "staging-live",
-                      drillSource: "backend_capture",
+                      attestationSource: 'backend_capture',
+                      attestationRecordedAt: '2026-03-16T11:31:00.000Z',
+                      healthCaptureRecordedAt: '2026-03-16T11:32:00.000Z',
+                      healthCaptureFreshUntil: '2026-03-16T11:52:00.000Z',
+                      healthCaptureActor: 'admin-test',
+                      healthCaptureEnvironmentTag: 'staging-live',
+                      drillSource: 'backend_capture',
                       requiredDrillMaxAgeHours: 168,
-                      bundleJsonPath: "docs/release-signoff/2026-03-16-phase-2-9.json",
+                      bundleJsonPath: 'docs/release-signoff/2026-03-16-phase-2-9.json',
                     },
                     managedRunner: {
-                      runnerType: "managed",
-                      environmentName: "pilot-live-signoff",
-                      workflowName: "Release Go/No-Go",
-                      workflowRunId: "501",
-                      workflowRunAttempt: "1",
-                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                      runnerType: 'managed',
+                      environmentName: 'pilot-live-signoff',
+                      workflowName: 'Release Go/No-Go',
+                      workflowRunId: '501',
+                      workflowRunAttempt: '1',
+                      workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
                     },
                     releaseMetadata: {
-                      releaseSha: "4191981",
-                      environmentLabel: "staging",
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      workflowRunId: "501",
-                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
-                      operatorName: "ops-admin",
-                      approverName: "launch-reviewer",
-                      recordedAt: "2026-03-16T12:00:00.000Z",
+                      releaseSha: '4191981',
+                      environmentLabel: 'staging',
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      workflowRunId: '501',
+                      workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
+                      operatorName: 'ops-admin',
+                      approverName: 'launch-reviewer',
+                      recordedAt: '2026-03-16T12:00:00.000Z',
                       dryRun: true,
-                      source: "managed_runner",
+                      source: 'managed_runner',
                     },
-                    authoritativeOutcome: "awaiting_operator_dispatch",
-                    recordedAt: "2026-03-16T12:00:00.000Z",
+                    authoritativeOutcome: 'awaiting_operator_dispatch',
+                    recordedAt: '2026-03-16T12:00:00.000Z',
                   },
                   latestAttestation: {
-                    schemaVersion: "phase_2_10_attestation",
-                    environmentLabel: "staging",
-                    environmentTag: "staging-live",
-                    recordedAt: "2026-03-16T11:31:00.000Z",
+                    schemaVersion: 'phase_2_10_attestation',
+                    environmentLabel: 'staging',
+                    environmentTag: 'staging-live',
+                    recordedAt: '2026-03-16T11:31:00.000Z',
                     attestation: {
-                      operatorName: "ops-admin",
-                      operatorRole: "Launch operator",
-                      approverName: "launch-reviewer",
-                      approverRole: "Approver",
-                      commitSha: "4191981",
-                      apiUrlUsed: "https://api.verami.app",
-                      webUrlUsed: "https://intake.verami.app",
-                      startedAt: "2026-03-16T11:00:00.000Z",
-                      endedAt: "2026-03-16T12:00:00.000Z",
+                      operatorName: 'ops-admin',
+                      operatorRole: 'Launch operator',
+                      approverName: 'launch-reviewer',
+                      approverRole: 'Approver',
+                      commitSha: '4191981',
+                      apiUrlUsed: 'https://api.verami.app',
+                      webUrlUsed: 'https://intake.verami.app',
+                      startedAt: '2026-03-16T11:00:00.000Z',
+                      endedAt: '2026-03-16T12:00:00.000Z',
                       correctUrlsConfirmed: true,
                       correctLaunchModeConfirmed: true,
                       goNoGoCriteriaAcknowledged: true,
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      observedLaunchMode: "invite_only_small_cohort",
-                      notes: "Manual checks completed against staging.",
-                      evidenceLinks: ["https://example.com/signoff"],
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      observedLaunchMode: 'invite_only_small_cohort',
+                      notes: 'Manual checks completed against staging.',
+                      evidenceLinks: ['https://example.com/signoff'],
                     },
                     manualChecks: {
-                      memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
-                      inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
-                      verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
-                      privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
-                      privacyDeletion: { status: "passed", notes: null, evidenceLinks: [] },
-                      reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
-                      adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                      workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                      launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                      memberLoginLaunchGate: { status: 'passed', notes: null, evidenceLinks: [] },
+                      inviteWaitlistPath: { status: 'passed', notes: null, evidenceLinks: [] },
+                      verificationStatusSurface: {
+                        status: 'passed',
+                        notes: null,
+                        evidenceLinks: [],
+                      },
+                      privacyExport: { status: 'passed', notes: null, evidenceLinks: [] },
+                      privacyDeletion: { status: 'passed', notes: null, evidenceLinks: [] },
+                      reportToModerationCase: { status: 'passed', notes: null, evidenceLinks: [] },
+                      adminOpsVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                      workerCronHealthVisibility: {
+                        status: 'passed',
+                        notes: null,
+                        evidenceLinks: [],
+                      },
+                      launchModeAuditTrail: { status: 'passed', notes: null, evidenceLinks: [] },
                     },
                     releaseMetadata: {
-                      releaseSha: "4191981",
-                      environmentLabel: "staging",
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      workflowRunId: "501",
-                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
-                      operatorName: "ops-admin",
-                      approverName: "launch-reviewer",
-                      recordedAt: "2026-03-16T11:31:00.000Z",
+                      releaseSha: '4191981',
+                      environmentLabel: 'staging',
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      workflowRunId: '501',
+                      workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
+                      operatorName: 'ops-admin',
+                      approverName: 'launch-reviewer',
+                      recordedAt: '2026-03-16T11:31:00.000Z',
                       dryRun: true,
-                      source: "managed_runner",
+                      source: 'managed_runner',
                     },
                   },
                   latestHealthCapture: {
-                    schemaVersion: "phase_2_10_health_capture",
-                    environmentLabel: "staging",
-                    environmentTag: "staging-live",
-                    regionKey: "dfw",
-                    capturedAt: "2026-03-16T11:32:00.000Z",
+                    schemaVersion: 'phase_2_10_health_capture',
+                    environmentLabel: 'staging',
+                    environmentTag: 'staging-live',
+                    regionKey: 'dfw',
+                    capturedAt: '2026-03-16T11:32:00.000Z',
                     freshnessWindowMinutes: 20,
                     backendHealth: {
                       ok: true,
-                      service: "duet-backend",
+                      service: 'duet-backend',
                       readiness: true,
-                      commitSha: "4191981",
-                      checkedAt: "2026-03-16T11:32:00.000Z",
+                      commitSha: '4191981',
+                      checkedAt: '2026-03-16T11:32:00.000Z',
                     },
                     protectedHealth: {
-                      readinessStatus: "green",
-                      readinessRecommendation: "pilot_go",
+                      readinessStatus: 'green',
+                      readinessRecommendation: 'pilot_go',
                       readinessReasons: [],
                       worker: {
-                        status: "green",
+                        status: 'green',
                         notes: null,
-                        summary: "Worker health is inside the healthy band.",
-                        lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                        lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                        summary: 'Worker health is inside the healthy band.',
+                        lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                        lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
                         backlogCount: 0,
                         failedCount: 0,
                         oldestBacklogAgeMinutes: null,
                       },
                       cron: {
-                        status: "green",
+                        status: 'green',
                         notes: null,
-                        summary: "Cron health is healthy.",
+                        summary: 'Cron health is healthy.',
                         tasks: [],
                       },
                     },
                     pilotReadiness: {
-                      status: "green",
-                      recommendation: "pilot_go",
+                      status: 'green',
+                      recommendation: 'pilot_go',
                       reasons: [],
-                      effectiveMode: "invite_only_small_cohort",
-                      effectiveLabel: "Invite only · small cohort",
-                      workerStatus: "healthy",
-                      cronStatus: "healthy",
+                      effectiveMode: 'invite_only_small_cohort',
+                      effectiveLabel: 'Invite only · small cohort',
+                      workerStatus: 'healthy',
+                      cronStatus: 'healthy',
                       workerBacklogCount: 0,
                       cronTaskCount: 2,
                       moderationOpenCases: 7,
                       reportsEscalated24h: 1,
                       privacyBacklogCount: 4,
-                      watchWindow: "day_0",
+                      watchWindow: 'day_0',
                       freezeRecommended: false,
                     },
                     notes: null,
                     releaseMetadata: {
-                      releaseSha: "4191981",
-                      environmentLabel: "staging",
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      workflowRunId: "501",
-                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
-                      operatorName: "ops-admin",
-                      approverName: "launch-reviewer",
-                      recordedAt: "2026-03-16T11:32:00.000Z",
+                      releaseSha: '4191981',
+                      environmentLabel: 'staging',
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      workflowRunId: '501',
+                      workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
+                      operatorName: 'ops-admin',
+                      approverName: 'launch-reviewer',
+                      recordedAt: '2026-03-16T11:32:00.000Z',
                       dryRun: true,
-                      source: "managed_runner",
+                      source: 'managed_runner',
                     },
                   },
                   drillSummary: {
@@ -1283,70 +1381,70 @@ describe("OpsPage", () => {
                     stale: [],
                     items: [
                       {
-                        drillKey: "report_spike",
-                        status: "completed",
-                        environmentLabel: "staging",
-                        environmentTag: "staging-live",
-                        commitSha: "4191981",
-                        operatorName: "ops-admin",
-                        reviewerName: "launch-reviewer",
-                        startedAt: "2026-03-16T11:35:00.000Z",
-                        completedAt: "2026-03-16T11:40:00.000Z",
-                        triggerMethod: "seeded spike",
-                        observedState: "Queue depth increased",
-                        actionTaken: "opened moderation queue and raised staffing",
-                        recoveryConfirmed: "queue returned to healthy",
-                        evidenceLinks: ["https://example.com/drill/report-spike"],
+                        drillKey: 'report_spike',
+                        status: 'completed',
+                        environmentLabel: 'staging',
+                        environmentTag: 'staging-live',
+                        commitSha: '4191981',
+                        operatorName: 'ops-admin',
+                        reviewerName: 'launch-reviewer',
+                        startedAt: '2026-03-16T11:35:00.000Z',
+                        completedAt: '2026-03-16T11:40:00.000Z',
+                        triggerMethod: 'seeded spike',
+                        observedState: 'Queue depth increased',
+                        actionTaken: 'opened moderation queue and raised staffing',
+                        recoveryConfirmed: 'queue returned to healthy',
+                        evidenceLinks: ['https://example.com/drill/report-spike'],
                         followUpNotes: null,
-                        recordedAt: "2026-03-16T11:40:00.000Z",
+                        recordedAt: '2026-03-16T11:40:00.000Z',
                       },
                     ],
                   },
                   latestActivation: {
-                    schemaVersion: "phase_2_10_cohort_event",
-                    eventType: "activation",
-                    environmentLabel: "staging",
-                    regionKey: "dfw",
-                    effectiveModeBefore: "waitlist_only",
-                    effectiveModeAfter: "invite_only_small_cohort",
+                    schemaVersion: 'phase_2_10_cohort_event',
+                    eventType: 'activation',
+                    environmentLabel: 'staging',
+                    regionKey: 'dfw',
+                    effectiveModeBefore: 'waitlist_only',
+                    effectiveModeAfter: 'invite_only_small_cohort',
                     cohortSizeCap: 25,
-                    confirmationToken: "ACTIVATE FIRST COHORT DFW",
-                    reason: "Launch coverage staffed.",
-                    linkedSignoffCommitSha: "4191981",
-                    linkedSignoffRecordedAt: "2026-03-16T12:00:00.000Z",
-                    linkedHealthCaptureAt: "2026-03-16T11:32:00.000Z",
-                    recordedAt: "2026-03-16T11:45:00.000Z",
+                    confirmationToken: 'ACTIVATE FIRST COHORT DFW',
+                    reason: 'Launch coverage staffed.',
+                    linkedSignoffCommitSha: '4191981',
+                    linkedSignoffRecordedAt: '2026-03-16T12:00:00.000Z',
+                    linkedHealthCaptureAt: '2026-03-16T11:32:00.000Z',
+                    recordedAt: '2026-03-16T11:45:00.000Z',
                     releaseMetadata: {
-                      releaseSha: "4191981",
-                      environmentLabel: "staging",
-                      expectedLaunchMode: "invite_only_small_cohort",
-                      workflowRunId: "501",
-                      workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
-                      operatorName: "ops-admin",
-                      approverName: "launch-reviewer",
-                      recordedAt: "2026-03-16T11:45:00.000Z",
+                      releaseSha: '4191981',
+                      environmentLabel: 'staging',
+                      expectedLaunchMode: 'invite_only_small_cohort',
+                      workflowRunId: '501',
+                      workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
+                      operatorName: 'ops-admin',
+                      approverName: 'launch-reviewer',
+                      recordedAt: '2026-03-16T11:45:00.000Z',
                       dryRun: true,
-                      source: "managed_runner",
+                      source: 'managed_runner',
                     },
                   },
                   latestFreeze: null,
                   launchPosture: {
-                    status: "awaiting_operator_dispatch",
-                    reason: "Managed dry-run is complete and waiting for protected live dispatch.",
-                    commitSha: "4191981",
-                    environmentLabel: "staging",
-                    environmentTag: "staging-live",
-                    expectedLaunchMode: "invite_only_small_cohort",
-                    latestRecordedAt: "2026-03-16T12:00:00.000Z",
+                    status: 'awaiting_operator_dispatch',
+                    reason: 'Managed dry-run is complete and waiting for protected live dispatch.',
+                    commitSha: '4191981',
+                    environmentLabel: 'staging',
+                    environmentTag: 'staging-live',
+                    expectedLaunchMode: 'invite_only_small_cohort',
+                    latestRecordedAt: '2026-03-16T12:00:00.000Z',
                     eligibleForActivation: false,
-                    authoritativeOutcome: "awaiting_operator_dispatch",
+                    authoritativeOutcome: 'awaiting_operator_dispatch',
                     dryRun: true,
-                    source: "managed_runner",
-                    workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
+                    source: 'managed_runner',
+                    workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
                   },
                   activationGate: {
                     allowed: false,
-                    blockers: ["Latest signoff is awaiting operator dispatch."],
+                    blockers: ['Latest signoff is awaiting operator dispatch.'],
                     staleAfterHours: 24,
                     healthFreshnessMinutes: 20,
                     requiredDrillMaxAgeHours: 168,
@@ -1361,18 +1459,19 @@ describe("OpsPage", () => {
                       items: [],
                     },
                   },
-                  decisionSummaryMarkdown: "# Release Decision Summary\n\n- Authoritative outcome: awaiting_operator_dispatch\n",
-                  blockerLedger: ["Latest signoff is awaiting operator dispatch."],
+                  decisionSummaryMarkdown:
+                    '# Release Decision Summary\n\n- Authoritative outcome: awaiting_operator_dispatch\n',
+                  blockerLedger: ['Latest signoff is awaiting operator dispatch.'],
                 },
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/concierge/actions") && init?.method === "POST") {
+        if (url.includes('/api/admin/concierge/actions') && init?.method === 'POST') {
           const payload = init.body ? JSON.parse(String(init.body)) : {};
-          if (payload.actionType === "warm_intro_packet") {
+          if (payload.actionType === 'warm_intro_packet') {
             savedWarmIntroAction = buildWarmIntroAction(payload);
             return Promise.resolve(
               new Response(
@@ -1380,11 +1479,11 @@ describe("OpsPage", () => {
                   ok: true,
                   item: savedWarmIntroAction,
                 }),
-                { status: 201, headers: { "Content-Type": "application/json" } },
+                { status: 201, headers: { 'Content-Type': 'application/json' } },
               ),
             );
           }
-          if (payload.actionType === "guided_nudge") {
+          if (payload.actionType === 'guided_nudge') {
             savedGuidedNudgeAction = buildGuidedNudgeAction(payload);
             return Promise.resolve(
               new Response(
@@ -1392,23 +1491,23 @@ describe("OpsPage", () => {
                   ok: true,
                   item: savedGuidedNudgeAction,
                 }),
-                { status: 201, headers: { "Content-Type": "application/json" } },
+                { status: 201, headers: { 'Content-Type': 'application/json' } },
               ),
             );
           }
-          conciergeActionMode = "created";
+          conciergeActionMode = 'created';
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
                 item: buildConciergeWorkspace().actions.match.latestAction,
               }),
-              { status: 201, headers: { "Content-Type": "application/json" } },
+              { status: 201, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/concierge/actions/") && init?.method === "PATCH") {
+        if (url.includes('/api/admin/concierge/actions/') && init?.method === 'PATCH') {
           const payload = init.body ? JSON.parse(String(init.body)) : {};
           if (savedWarmIntroAction && url.includes(String(savedWarmIntroAction.id))) {
             savedWarmIntroAction = buildWarmIntroAction(payload, savedWarmIntroAction);
@@ -1418,7 +1517,7 @@ describe("OpsPage", () => {
                   ok: true,
                   item: savedWarmIntroAction,
                 }),
-                { status: 200, headers: { "Content-Type": "application/json" } },
+                { status: 200, headers: { 'Content-Type': 'application/json' } },
               ),
             );
           }
@@ -1430,74 +1529,74 @@ describe("OpsPage", () => {
                   ok: true,
                   item: savedGuidedNudgeAction,
                 }),
-                { status: 200, headers: { "Content-Type": "application/json" } },
+                { status: 200, headers: { 'Content-Type': 'application/json' } },
               ),
             );
           }
-          conciergeActionMode = "updated";
+          conciergeActionMode = 'updated';
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
                 item: buildConciergeWorkspace().actions.match.latestAction,
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/concierge/workspace")) {
+        if (url.includes('/api/admin/concierge/workspace')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 ok: true,
                 workspace: buildConciergeWorkspace(),
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
 
-        if (url.includes("/api/admin/pilot/health")) {
+        if (url.includes('/api/admin/pilot/health')) {
           return Promise.resolve(
             new Response(
               JSON.stringify({
                 item: {
-                  generatedAt: "2026-03-16T12:00:00.000Z",
+                  generatedAt: '2026-03-16T12:00:00.000Z',
                   readiness: {
-                    status: "yellow",
-                    recommendation: "pilot_go_with_restrictions",
-                    reasons: ["Latest signoff requires rollout restrictions."],
+                    status: 'yellow',
+                    recommendation: 'pilot_go_with_restrictions',
+                    reasons: ['Latest signoff requires rollout restrictions.'],
                   },
                   region: {
-                    regionKey: "dfw",
-                    name: "Dallas-Fort Worth",
-                    mode: "INVITE_ONLY",
+                    regionKey: 'dfw',
+                    name: 'Dallas-Fort Worth',
+                    mode: 'INVITE_ONLY',
                     regionEnabled: true,
                     admitsPaused: false,
                     invitesPaused: false,
                     newMemberDailyCap: 25,
                     activeMemberCap: 250,
-                    fallbackMessage: "Pilot access is limited while we pace admissions.",
-                    effectiveMode: "invite_only_small_cohort",
-                    effectiveLabel: "Invite only · small cohort",
+                    fallbackMessage: 'Pilot access is limited while we pace admissions.',
+                    effectiveMode: 'invite_only_small_cohort',
+                    effectiveLabel: 'Invite only · small cohort',
                   },
                   launch: {
-                    effectiveMode: "invite_only_small_cohort",
-                    effectiveLabel: "Invite only · small cohort",
+                    effectiveMode: 'invite_only_small_cohort',
+                    effectiveLabel: 'Invite only · small cohort',
                     admissionsOpen: true,
                     invitesOpen: true,
-                    reasons: ["Invite issuance is controlled through a cohort cap."],
+                    reasons: ['Invite issuance is controlled through a cohort cap.'],
                     recentChanges: [
                       {
-                        id: "audit-1",
-                        actor: "ops-admin",
-                        action: "launch.controls.update",
-                        createdAt: "2026-03-16T11:30:00.000Z",
-                        rawMode: "INVITE_ONLY",
-                        effectiveMode: "invite_only_small_cohort",
-                        effectiveLabel: "Invite only · small cohort",
-                        notes: "preset=invite_only_small_cohort",
+                        id: 'audit-1',
+                        actor: 'ops-admin',
+                        action: 'launch.controls.update',
+                        createdAt: '2026-03-16T11:30:00.000Z',
+                        rawMode: 'INVITE_ONLY',
+                        effectiveMode: 'invite_only_small_cohort',
+                        effectiveLabel: 'Invite only · small cohort',
+                        notes: 'preset=invite_only_small_cohort',
                       },
                     ],
                     suggestedPresets: [],
@@ -1570,26 +1669,27 @@ describe("OpsPage", () => {
                   },
                   trust: [
                     {
-                      key: "phone_verification",
-                      label: "Phone verification",
-                      mode: "vendor_backed",
+                      key: 'phone_verification',
+                      label: 'Phone verification',
+                      mode: 'vendor_backed',
                       providerConfigured: true,
-                      providerName: "twilio_verify",
-                      memberClaim: "Phone is confirmed with a one-time verification code.",
-                      health: "healthy",
+                      providerName: 'twilio_verify',
+                      memberClaim: 'Phone is confirmed with a one-time verification code.',
+                      health: 'healthy',
                       disabledReason: null,
-                      lastHealthCheckAt: "2026-03-16T11:55:00.000Z",
+                      lastHealthCheckAt: '2026-03-16T11:55:00.000Z',
                     },
                     {
-                      key: "chemistry",
-                      label: "Chemistry signals",
-                      mode: "internal_eval_only",
+                      key: 'chemistry',
+                      label: 'Chemistry signals',
+                      mode: 'internal_eval_only',
                       providerConfigured: true,
-                      providerName: "internal_chemistry_model_v2",
-                      memberClaim: "Chemistry cues are experimental profile signals and not a verification result.",
-                      health: "healthy",
+                      providerName: 'internal_chemistry_model_v2',
+                      memberClaim:
+                        'Chemistry cues are experimental profile signals and not a verification result.',
+                      health: 'healthy',
                       disabledReason: null,
-                      lastHealthCheckAt: "2026-03-16T11:55:00.000Z",
+                      lastHealthCheckAt: '2026-03-16T11:55:00.000Z',
                     },
                   ],
                   trustSummary: {
@@ -1642,132 +1742,179 @@ describe("OpsPage", () => {
                       oldestReadyExportAgeHours: 6,
                     },
                     latestJobs: {
-                      purge: { status: "SUCCEEDED", completedAt: "2026-03-16T11:45:00.000Z" },
-                      accountDeletion: { status: "SUCCEEDED", completedAt: "2026-03-16T11:40:00.000Z" },
+                      purge: { status: 'SUCCEEDED', completedAt: '2026-03-16T11:45:00.000Z' },
+                      accountDeletion: {
+                        status: 'SUCCEEDED',
+                        completedAt: '2026-03-16T11:40:00.000Z',
+                      },
                     },
                   },
                   operations: {
                     worker: {
                       enabled: true,
-                      status: "healthy",
-                      summary: "Worker health is inside the healthy band.",
+                      status: 'healthy',
+                      summary: 'Worker health is inside the healthy band.',
                       reasons: [],
                       unpublishedCount: 0,
                       failedCount: 0,
                       oldestUnpublishedAgeMinutes: null,
-                      lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                      lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
-                      latestPublishedAt: "2026-03-16T11:59:00.000Z",
-                      latestAttemptAt: "2026-03-16T11:59:00.000Z",
+                      lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                      lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
+                      latestPublishedAt: '2026-03-16T11:59:00.000Z',
+                      latestAttemptAt: '2026-03-16T11:59:00.000Z',
                     },
                     cron: {
-                      status: "watch",
-                      summary: "Cron health needs attention.",
-                      reasons: ["Sensitive artifact purge is aging or building backlog."],
+                      status: 'watch',
+                      summary: 'Cron health needs attention.',
+                      reasons: ['Sensitive artifact purge is aging or building backlog.'],
                       tasks: [
                         {
-                          key: "pilot_kpi_refresh",
-                          label: "Pilot KPI refresh",
-                          status: "healthy",
-                          lastSuccessAt: "2026-03-16T10:00:00.000Z",
-                          lastAttemptAt: "2026-03-16T10:00:00.000Z",
+                          key: 'pilot_kpi_refresh',
+                          label: 'Pilot KPI refresh',
+                          status: 'healthy',
+                          lastSuccessAt: '2026-03-16T10:00:00.000Z',
+                          lastAttemptAt: '2026-03-16T10:00:00.000Z',
                           backlogCount: 0,
                           errorCount: 0,
                           staleMinutes: 120,
-                          summary: "Pilot KPI refresh is fresh.",
+                          summary: 'Pilot KPI refresh is fresh.',
                         },
                         {
-                          key: "sensitive_artifact_purge",
-                          label: "Sensitive artifact purge",
-                          status: "watch",
-                          lastSuccessAt: "2026-03-16T09:00:00.000Z",
-                          lastAttemptAt: "2026-03-16T11:45:00.000Z",
+                          key: 'sensitive_artifact_purge',
+                          label: 'Sensitive artifact purge',
+                          status: 'watch',
+                          lastSuccessAt: '2026-03-16T09:00:00.000Z',
+                          lastAttemptAt: '2026-03-16T11:45:00.000Z',
                           backlogCount: 6,
                           errorCount: 0,
                           staleMinutes: 180,
-                          summary: "Sensitive artifact purge is aging or building backlog.",
+                          summary: 'Sensitive artifact purge is aging or building backlog.',
                         },
                       ],
                     },
                     smoke: {
-                      status: "yellow",
+                      status: 'yellow',
                       latest: {
-                        schemaVersion: "phase_2_6",
-                        reviewer: "codex",
-                        environmentLabel: "staging",
-                        commitSha: "4191981",
-                        apiUrl: "https://api.verami.app",
-                        webUrl: "https://intake.verami.app",
-                        migrationVersion: "202604151200_phase2",
+                        schemaVersion: 'phase_2_6',
+                        reviewer: 'codex',
+                        environmentLabel: 'staging',
+                        commitSha: '4191981',
+                        apiUrl: 'https://api.verami.app',
+                        webUrl: 'https://intake.verami.app',
+                        migrationVersion: '202604151200_phase2',
                         attestation: {
-                          operatorName: "ops-admin",
-                          approverName: "launch-reviewer",
-                          startedAt: "2026-03-16T11:00:00.000Z",
-                          endedAt: "2026-03-16T12:00:00.000Z",
+                          operatorName: 'ops-admin',
+                          approverName: 'launch-reviewer',
+                          startedAt: '2026-03-16T11:00:00.000Z',
+                          endedAt: '2026-03-16T12:00:00.000Z',
                           correctUrlsConfirmed: true,
                           correctLaunchModeConfirmed: true,
-                          expectedLaunchMode: "invite_only_small_cohort",
-                          observedLaunchMode: "invite_only_small_cohort",
-                          notes: "Manual checks completed against staging.",
-                          evidenceLinks: ["https://example.com/signoff"],
+                          expectedLaunchMode: 'invite_only_small_cohort',
+                          observedLaunchMode: 'invite_only_small_cohort',
+                          notes: 'Manual checks completed against staging.',
+                          evidenceLinks: ['https://example.com/signoff'],
                         },
                         workerHealth: {
-                          status: "green",
+                          status: 'green',
                           notes: null,
-                          lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                          lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                          lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                          lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
                           backlogCount: 0,
                           failedCount: 0,
                         },
-                        cronHealth: { status: "yellow", notes: "purge backlog clearing", staleTaskCount: 1, taskCount: 2 },
+                        cronHealth: {
+                          status: 'yellow',
+                          notes: 'purge backlog clearing',
+                          staleTaskCount: 1,
+                          taskCount: 2,
+                        },
                         protectedHealth: {
-                          readinessStatus: "yellow",
-                          readinessRecommendation: "pilot_go_with_restrictions",
-                          readinessReasons: ["Purge backlog is still clearing."],
+                          readinessStatus: 'yellow',
+                          readinessRecommendation: 'pilot_go_with_restrictions',
+                          readinessReasons: ['Purge backlog is still clearing.'],
                           worker: {
-                            status: "green",
+                            status: 'green',
                             notes: null,
-                            summary: "Worker health is inside the healthy band.",
-                            lastHeartbeatAt: "2026-03-16T11:59:00.000Z",
-                            lastProcessedJobAt: "2026-03-16T11:59:00.000Z",
+                            summary: 'Worker health is inside the healthy band.',
+                            lastHeartbeatAt: '2026-03-16T11:59:00.000Z',
+                            lastProcessedJobAt: '2026-03-16T11:59:00.000Z',
                             backlogCount: 0,
                             failedCount: 0,
                             oldestBacklogAgeMinutes: null,
                           },
                           cron: {
-                            status: "yellow",
-                            notes: "purge backlog clearing",
-                            summary: "Cron health needs attention.",
+                            status: 'yellow',
+                            notes: 'purge backlog clearing',
+                            summary: 'Cron health needs attention.',
                             tasks: [
                               {
-                                key: "pilot_kpi_refresh",
-                                label: "Pilot KPI refresh",
-                                status: "green",
-                                lastSuccessAt: "2026-03-16T10:00:00.000Z",
-                                lastAttemptAt: "2026-03-16T10:00:00.000Z",
+                                key: 'pilot_kpi_refresh',
+                                label: 'Pilot KPI refresh',
+                                status: 'green',
+                                lastSuccessAt: '2026-03-16T10:00:00.000Z',
+                                lastAttemptAt: '2026-03-16T10:00:00.000Z',
                                 backlogCount: 0,
                                 errorCount: 0,
                                 staleMinutes: 120,
-                                summary: "Pilot KPI refresh is fresh.",
+                                summary: 'Pilot KPI refresh is fresh.',
                               },
                             ],
                           },
                         },
                         commands: [
-                          { name: "npm run release:live:required", status: "passed", output: "pass", required: true },
-                          { name: "npm run release:smoke:live", status: "passed", output: "pass", required: true },
-                          { name: "npm run release:smoke:live-ui", status: "passed", output: "pass", required: true },
+                          {
+                            name: 'npm run release:live:required',
+                            status: 'passed',
+                            output: 'pass',
+                            required: true,
+                          },
+                          {
+                            name: 'npm run release:smoke:live',
+                            status: 'passed',
+                            output: 'pass',
+                            required: true,
+                          },
+                          {
+                            name: 'npm run release:smoke:live-ui',
+                            status: 'passed',
+                            output: 'pass',
+                            required: true,
+                          },
                         ],
                         manualChecks: {
-                          memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
-                          inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
-                          verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
-                          privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
-                          privacyDeletion: { status: "passed", notes: "queued successfully", evidenceLinks: [] },
-                          reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
-                          adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                          workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                          launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                          memberLoginLaunchGate: {
+                            status: 'passed',
+                            notes: null,
+                            evidenceLinks: [],
+                          },
+                          inviteWaitlistPath: { status: 'passed', notes: null, evidenceLinks: [] },
+                          verificationStatusSurface: {
+                            status: 'passed',
+                            notes: null,
+                            evidenceLinks: [],
+                          },
+                          privacyExport: { status: 'passed', notes: null, evidenceLinks: [] },
+                          privacyDeletion: {
+                            status: 'passed',
+                            notes: 'queued successfully',
+                            evidenceLinks: [],
+                          },
+                          reportToModerationCase: {
+                            status: 'passed',
+                            notes: null,
+                            evidenceLinks: [],
+                          },
+                          adminOpsVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                          workerCronHealthVisibility: {
+                            status: 'passed',
+                            notes: null,
+                            evidenceLinks: [],
+                          },
+                          launchModeAuditTrail: {
+                            status: 'passed',
+                            notes: null,
+                            evidenceLinks: [],
+                          },
                         },
                         requiredDrills: {
                           totalRequired: 6,
@@ -1776,46 +1923,46 @@ describe("OpsPage", () => {
                           missing: [],
                           items: [
                             {
-                              drillKey: "report_spike",
-                              status: "completed",
-                              environmentLabel: "staging",
-                              operatorName: "ops-admin",
-                              reviewerName: "launch-reviewer",
-                              triggerMethod: "seeded spike",
-                              observedState: "Queue depth increased",
-                              actionTaken: "opened moderation queue and raised staffing",
-                              recoveryConfirmed: "queue returned to healthy",
-                              evidenceLinks: ["https://example.com/drill/report-spike"],
+                              drillKey: 'report_spike',
+                              status: 'completed',
+                              environmentLabel: 'staging',
+                              operatorName: 'ops-admin',
+                              reviewerName: 'launch-reviewer',
+                              triggerMethod: 'seeded spike',
+                              observedState: 'Queue depth increased',
+                              actionTaken: 'opened moderation queue and raised staffing',
+                              recoveryConfirmed: 'queue returned to healthy',
+                              evidenceLinks: ['https://example.com/drill/report-spike'],
                               followUpNotes: null,
-                              recordedAt: "2026-03-16T11:40:00.000Z",
+                              recordedAt: '2026-03-16T11:40:00.000Z',
                             },
                           ],
                         },
                         preflight: {
-                          executedAt: "2026-03-16T10:55:00.000Z",
-                          environmentTag: "staging-live",
-                          expectedLaunchMode: "invite_only_small_cohort",
+                          executedAt: '2026-03-16T10:55:00.000Z',
+                          environmentTag: 'staging-live',
+                          expectedLaunchMode: 'invite_only_small_cohort',
                           safeLiveTestingConfirmed: true,
                           safeDatabaseConfirmed: true,
-                          requiredEnvironment: ["VERAMI_API_URL", "RELEASE_SIGNOFF_ADMIN_TOKEN"],
+                          requiredEnvironment: ['VERAMI_API_URL', 'RELEASE_SIGNOFF_ADMIN_TOKEN'],
                           warnings: [],
                         },
-                        recommendation: "pilot_go_with_restrictions",
-                        summary: "Maintain invite-only cohort while purge backlog clears.",
+                        recommendation: 'pilot_go_with_restrictions',
+                        summary: 'Maintain invite-only cohort while purge backlog clears.',
                         releaseMetadata: {
-                          releaseSha: "4191981",
-                          environmentLabel: "staging",
-                          expectedLaunchMode: "invite_only_small_cohort",
-                          workflowRunId: "501",
-                          workflowRunUrl: "https://github.com/example/verami/actions/runs/501",
-                          operatorName: "ops-admin",
-                          approverName: "launch-reviewer",
-                          recordedAt: "2026-03-16T12:00:00.000Z",
+                          releaseSha: '4191981',
+                          environmentLabel: 'staging',
+                          expectedLaunchMode: 'invite_only_small_cohort',
+                          workflowRunId: '501',
+                          workflowRunUrl: 'https://github.com/example/verami/actions/runs/501',
+                          operatorName: 'ops-admin',
+                          approverName: 'launch-reviewer',
+                          recordedAt: '2026-03-16T12:00:00.000Z',
                           dryRun: true,
-                          source: "managed_runner",
+                          source: 'managed_runner',
                         },
-                        authoritativeOutcome: "awaiting_operator_dispatch",
-                        recordedAt: "2026-03-16T12:00:00.000Z",
+                        authoritativeOutcome: 'awaiting_operator_dispatch',
+                        recordedAt: '2026-03-16T12:00:00.000Z',
                       },
                     },
                   },
@@ -1834,69 +1981,69 @@ describe("OpsPage", () => {
                         missing: [],
                         items: [
                           {
-                            drillKey: "report_spike",
-                            status: "completed",
-                            environmentLabel: "staging",
-                            operatorName: "ops-admin",
-                            reviewerName: "launch-reviewer",
-                            triggerMethod: "seeded spike",
-                            observedState: "Queue depth increased",
-                            actionTaken: "opened moderation queue and raised staffing",
-                            recoveryConfirmed: "queue returned to healthy",
-                            evidenceLinks: ["https://example.com/drill/report-spike"],
+                            drillKey: 'report_spike',
+                            status: 'completed',
+                            environmentLabel: 'staging',
+                            operatorName: 'ops-admin',
+                            reviewerName: 'launch-reviewer',
+                            triggerMethod: 'seeded spike',
+                            observedState: 'Queue depth increased',
+                            actionTaken: 'opened moderation queue and raised staffing',
+                            recoveryConfirmed: 'queue returned to healthy',
+                            evidenceLinks: ['https://example.com/drill/report-spike'],
                             followUpNotes: null,
-                            recordedAt: "2026-03-16T11:40:00.000Z",
+                            recordedAt: '2026-03-16T11:40:00.000Z',
                           },
                         ],
                       },
                     },
                     recentBatches: [
                       {
-                        id: "campaign-1",
-                        name: "DFW Cohort Batch 1",
-                        source: "manual",
-                        createdAt: "2026-03-16T11:35:00.000Z",
+                        id: 'campaign-1',
+                        name: 'DFW Cohort Batch 1',
+                        source: 'manual',
+                        createdAt: '2026-03-16T11:35:00.000Z',
                         expiresAt: null,
                         maxUses: 25,
                         redeemedCount: 9,
                         activeCount: 1,
-                        createdByAdminId: "ops-admin",
+                        createdByAdminId: 'ops-admin',
                       },
                     ],
                   },
                   watchMode: {
-                    activationStartedAt: "2026-03-16T11:30:00.000Z",
-                    currentWindow: "day_0",
+                    activationStartedAt: '2026-03-16T11:30:00.000Z',
+                    currentWindow: 'day_0',
                     freezeRecommended: false,
                     ownerFields: {
-                      launchOwner: "ops-admin",
-                      moderationOwner: "trust-lead",
-                      privacyOwner: "privacy-lead",
+                      launchOwner: 'ops-admin',
+                      moderationOwner: 'trust-lead',
+                      privacyOwner: 'privacy-lead',
                     },
                     abortThresholds: [
                       {
-                        key: "worker_backlog",
-                        title: "Worker backlog",
-                        status: "healthy",
+                        key: 'worker_backlog',
+                        title: 'Worker backlog',
+                        status: 'healthy',
                         value: 0,
                         threshold: 10,
-                        summary: "Worker backlog is inside the healthy band.",
+                        summary: 'Worker backlog is inside the healthy band.',
                       },
                     ],
                   },
                   alerts: [
                     {
-                      key: "report_spike",
-                      title: "Reports in last 7 days",
-                      status: "watch",
+                      key: 'report_spike',
+                      title: 'Reports in last 7 days',
+                      status: 'watch',
                       value: 9,
                       threshold: 10,
-                      summary: "Reports in last 7 days is above the watch threshold.",
+                      summary: 'Reports in last 7 days is above the watch threshold.',
                     },
                   ],
                 },
               }),
-              { status: 200, headers: { "Content-Type": "application/json" } },
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
           );
         }
@@ -1904,7 +2051,7 @@ describe("OpsPage", () => {
         return Promise.resolve(
           new Response(JSON.stringify({ items: [] }), {
             status: 200,
-            headers: { "Content-Type": "application/json" },
+            headers: { 'Content-Type': 'application/json' },
           }),
         );
       }),
@@ -1915,167 +2062,180 @@ describe("OpsPage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders match operating metrics alongside existing ops cards", async () => {
+  it('renders match operating metrics alongside existing ops cards', async () => {
     renderOpsPage();
 
-    expect(await screen.findByText("Match operating system")).toBeInTheDocument();
-    expect(screen.getByText("Release evidence controls")).toBeInTheDocument();
-    expect(screen.getByText("Launch readiness")).toBeInTheDocument();
-    expect(screen.getByText("Release signoff and background jobs")).toBeInTheDocument();
-    expect(screen.getByText("Cohort activation and drills")).toBeInTheDocument();
-    expect(screen.getByText("72-hour watch mode")).toBeInTheDocument();
-    expect(screen.getByText("Launch control audit")).toBeInTheDocument();
-    expect(screen.getByText("Pilot KPIs")).toBeInTheDocument();
-    expect(screen.getByText("Trust registry")).toBeInTheDocument();
-    expect(screen.getByText("Verification, moderation, and concierge")).toBeInTheDocument();
-    expect(screen.getByText("Dallas-Fort Worth")).toBeInTheDocument();
-    expect(screen.getByText("pilot go with restrictions · Invite only · small cohort")).toBeInTheDocument();
-    expect(screen.getByText("Phone verification")).toBeInTheDocument();
-    expect(screen.getAllByText("Worker backlog").length).toBeGreaterThan(0);
-    expect(screen.getByText("Ranking rollout")).toBeInTheDocument();
-    expect(screen.getByText("Canonical backend")).toBeInTheDocument();
-    expect(screen.getByText("stability_rcfa")).toBeInTheDocument();
-    expect(screen.getByText("Launch posture")).toBeInTheDocument();
+    expect(await screen.findByText('Match operating system')).toBeInTheDocument();
+    expect(screen.getByText('Release evidence controls')).toBeInTheDocument();
+    expect(screen.getByText('Launch readiness')).toBeInTheDocument();
+    expect(screen.getByText('Release signoff and background jobs')).toBeInTheDocument();
+    expect(screen.getByText('Cohort activation and drills')).toBeInTheDocument();
+    expect(screen.getByText('72-hour watch mode')).toBeInTheDocument();
+    expect(screen.getByText('Launch control audit')).toBeInTheDocument();
+    expect(screen.getByText('Pilot KPIs')).toBeInTheDocument();
+    expect(screen.getByText('Trust registry')).toBeInTheDocument();
+    expect(screen.getByText('Verification, moderation, and concierge')).toBeInTheDocument();
+    expect(screen.getByText('Dallas-Fort Worth')).toBeInTheDocument();
+    expect(
+      screen.getByText('pilot go with restrictions · Invite only · small cohort'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Phone verification')).toBeInTheDocument();
+    expect(screen.getAllByText('Worker backlog').length).toBeGreaterThan(0);
+    expect(screen.getByText('Ranking rollout')).toBeInTheDocument();
+    expect(screen.getByText('Canonical backend')).toBeInTheDocument();
+    expect(screen.getByText('stability_rcfa')).toBeInTheDocument();
+    expect(screen.getByText('Launch posture')).toBeInTheDocument();
     expect(screen.getByText(/Managed runner managed/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Authoritative outcome awaiting operator dispatch/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Authoritative outcome awaiting operator dispatch/i).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText(/Attestation commit 4191981/i)).toBeInTheDocument();
     expect(screen.getByText(/Protected health snapshot/i)).toBeInTheDocument();
-    expect(screen.getByText("Successful dates / 100 verified actives")).toBeInTheDocument();
-    expect(screen.getByText("Date stake authorizations")).toBeInTheDocument();
-    expect(screen.getByText("No-show rate")).toBeInTheDocument();
-    expect(screen.getByText("Invites sent")).toBeInTheDocument();
-    expect(screen.getAllByText("ops-admin").length).toBeGreaterThan(0);
-    expect(screen.getByText("DFW Cohort Batch 1")).toBeInTheDocument();
-    expect(screen.getAllByText("Report spike").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("28.57").length).toBeGreaterThan(0);
-    expect(screen.getByText("Capture attestation")).toBeInTheDocument();
-    expect(screen.getByText("Capture live health now")).toBeInTheDocument();
-    expect(screen.getByText("Export release packet JSON")).toBeInTheDocument();
-    expect(screen.getByText("Export decision summary")).toBeInTheDocument();
-    expect(screen.getByText("Export blocker ledger")).toBeInTheDocument();
-    expect(screen.getByText("Active stakes")).toBeInTheDocument();
-    expect(screen.getByText("Past-due memberships")).toBeInTheDocument();
-    expect(screen.getByText("Identity")).toBeInTheDocument();
+    expect(screen.getByText('Successful dates / 100 verified actives')).toBeInTheDocument();
+    expect(screen.getByText('Date stake authorizations')).toBeInTheDocument();
+    expect(screen.getByText('No-show rate')).toBeInTheDocument();
+    expect(screen.getByText('Invites sent')).toBeInTheDocument();
+    expect(screen.getAllByText('ops-admin').length).toBeGreaterThan(0);
+    expect(screen.getByText('DFW Cohort Batch 1')).toBeInTheDocument();
+    expect(screen.getAllByText('Report spike').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('28.57').length).toBeGreaterThan(0);
+    expect(screen.getByText('Capture attestation')).toBeInTheDocument();
+    expect(screen.getByText('Capture live health now')).toBeInTheDocument();
+    expect(screen.getByText('Export release packet JSON')).toBeInTheDocument();
+    expect(screen.getByText('Export decision summary')).toBeInTheDocument();
+    expect(screen.getByText('Export blocker ledger')).toBeInTheDocument();
+    expect(screen.getByText('Active stakes')).toBeInTheDocument();
+    expect(screen.getByText('Past-due memberships')).toBeInTheDocument();
+    expect(screen.getByText('Identity')).toBeInTheDocument();
   });
 
-  it("renders the concierge workspace dossiers and assistive draft helper", async () => {
+  it('renders the concierge workspace dossiers and assistive draft helper', async () => {
     renderOpsPage();
 
-    expect(await screen.findByText("Concierge workspace")).toBeInTheDocument();
-    expect(await screen.findByText("Member dossier")).toBeInTheDocument();
-    expect(screen.getByText("Match dossier")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Avery" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
-    expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
-    expect(screen.getByText("Date-day check-in / recovery loop")).toBeInTheDocument();
-    expect(screen.getByText("Outcome resolution / second-date loop")).toBeInTheDocument();
-    expect(screen.getByText("Mutual outcome alignment")).toBeInTheDocument();
+    expect(await screen.findByText('Concierge workspace')).toBeInTheDocument();
+    expect(await screen.findByText('Member dossier')).toBeInTheDocument();
+    expect(screen.getByText('Match dossier')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Avery' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Avery + Jordan' })).toBeInTheDocument();
+    expect(screen.getByText('Plan readiness / proposal assist')).toBeInTheDocument();
+    expect(screen.getByText('Date-day check-in / recovery loop')).toBeInTheDocument();
+    expect(screen.getByText('Outcome resolution / second-date loop')).toBeInTheDocument();
+    expect(screen.getByText('Mutual outcome alignment')).toBeInTheDocument();
+    expect(screen.getByText('Next-step alignment / second-date or closure')).toBeInTheDocument();
     expect(
-      screen.getByText("At least one member still owes a private outcome answer for this plan."),
+      screen.getByText('At least one member still owes a private outcome answer for this plan.'),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.",
+        'At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "A member explicitly asked concierge for same-day help before the current plan can settle cleanly.",
+        'The shared next-step loop says the match should stay lighter for now instead of forcing a more committed push.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Assistive draft helper')).toBeInTheDocument();
     expect(screen.getAllByText(/date-day help/i).length).toBeGreaterThan(0);
-    const assistiveDraftCard = screen
-      .getByText("Assistive draft helper")
-      .closest("article");
+    const assistiveDraftCard = screen.getByText('Assistive draft helper').closest('article');
     expect(assistiveDraftCard).not.toBeNull();
-    fireEvent.click(within(assistiveDraftCard!).getByRole("button", { name: "Generate draft" }));
+    fireEvent.click(within(assistiveDraftCard!).getByRole('button', { name: 'Generate draft' }));
     expect(
-      within(assistiveDraftCard!).getByDisplayValue(/you do not need to force today’s plan as written/i),
+      within(assistiveDraftCard!).getByDisplayValue(
+        /you do not need to force today’s plan as written/i,
+      ),
     ).toBeInTheDocument();
   });
 
-  it("creates and updates concierge actions with queue and timeline visibility", async () => {
+  it('creates and updates concierge actions with queue and timeline visibility', async () => {
     renderOpsPage();
 
-    expect(await screen.findByText("Queue buckets")).toBeInTheDocument();
-    expect(screen.getByText("Assignment and status")).toBeInTheDocument();
-    expect(screen.getByText("Action editor")).toBeInTheDocument();
-    expect(screen.getByText("Plan response / reschedule loop")).toBeInTheDocument();
-    expect(screen.getAllByText("Needs New Time").length).toBeGreaterThan(0);
+    expect(await screen.findByText('Queue buckets')).toBeInTheDocument();
+    expect(screen.getByText('Assignment and status')).toBeInTheDocument();
+    expect(screen.getByText('Action editor')).toBeInTheDocument();
+    expect(screen.getByText('Plan response / reschedule loop')).toBeInTheDocument();
+    expect(screen.getAllByText('Needs New Time').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole("button", { name: "Claim to me" }));
-    fireEvent.change(screen.getByLabelText("Action summary"), {
-      target: { value: "Confirm the coffee plan before day-of reminders." },
+    fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
+    fireEvent.change(screen.getByLabelText('Action summary'), {
+      target: { value: 'Confirm the coffee plan before day-of reminders.' },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create action" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
 
-    expect(await screen.findByText("Concierge action created.")).toBeInTheDocument();
-    expect(screen.getAllByText("Assigned to admin-user-1").length).toBeGreaterThan(0);
+    expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
+    expect(screen.getAllByText('Assigned to admin-user-1').length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByLabelText("Action status"), {
-      target: { value: "waiting_on_member" },
+    fireEvent.change(screen.getByLabelText('Action status'), {
+      target: { value: 'waiting_on_member' },
     });
-    fireEvent.change(screen.getByLabelText("Action summary"), {
-      target: { value: "Waiting on Jordan to confirm the time window." },
+    fireEvent.change(screen.getByLabelText('Action summary'), {
+      target: { value: 'Waiting on Jordan to confirm the time window.' },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save action" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save action' }));
 
-    expect(await screen.findByText("Concierge action updated.")).toBeInTheDocument();
-    expect(screen.getAllByText("Waiting on member").length).toBeGreaterThan(0);
-    expect(screen.getByText("Timeline and saved threads")).toBeInTheDocument();
-    expect(screen.getByText("Action updated")).toBeInTheDocument();
-    expect(screen.getByText("Different time requested")).toBeInTheDocument();
+    expect(await screen.findByText('Concierge action updated.')).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting on member').length).toBeGreaterThan(0);
+    expect(screen.getByText('Timeline and saved threads')).toBeInTheDocument();
+    expect(screen.getByText('Action updated')).toBeInTheDocument();
+    expect(screen.getByText('Different time requested')).toBeInTheDocument();
+    expect(screen.getByText('Keep-it-light path selected')).toBeInTheDocument();
     expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
   });
 
-  it("saves warm intro packets and guided nudge workflow state inside the workspace", async () => {
+  it('saves warm intro packets and guided nudge workflow state inside the workspace', async () => {
     renderOpsPage();
 
-    const introPacketCard = (await screen.findByRole("heading", {
-      name: "Draft member-facing intro",
-    })).closest("article");
+    const introPacketCard = (
+      await screen.findByRole('heading', {
+        name: 'Draft member-facing intro',
+      })
+    ).closest('article');
     expect(introPacketCard).not.toBeNull();
 
-    fireEvent.change(within(introPacketCard!).getByLabelText("Headline"), {
-      target: { value: "This match already has enough signal to feel easy to start." },
+    fireEvent.change(within(introPacketCard!).getByLabelText('Headline'), {
+      target: { value: 'This match already has enough signal to feel easy to start.' },
     });
     fireEvent.change(within(introPacketCard!).getByLabelText(/Why this could work/i), {
       target: {
         value:
-          "Both members want low-pressure first plans.\nTheir stated values overlap on consistency and kindness.",
+          'Both members want low-pressure first plans.\nTheir stated values overlap on consistency and kindness.',
       },
     });
-    fireEvent.change(within(introPacketCard!).getByLabelText("A good first topic"), {
-      target: { value: "Ask what a simple first date looks like for them this week." },
+    fireEvent.change(within(introPacketCard!).getByLabelText('A good first topic'), {
+      target: { value: 'Ask what a simple first date looks like for them this week.' },
     });
-    fireEvent.change(within(introPacketCard!).getByLabelText("What to do next"), {
-      target: { value: "Keep the first move to one easy question and one public plan idea." },
+    fireEvent.change(within(introPacketCard!).getByLabelText('What to do next'), {
+      target: { value: 'Keep the first move to one easy question and one public plan idea.' },
     });
-    fireEvent.click(within(introPacketCard!).getByRole("button", { name: "Create packet" }));
+    fireEvent.click(within(introPacketCard!).getByRole('button', { name: 'Create packet' }));
 
-    expect(await screen.findByText("Warm intro packet created.")).toBeInTheDocument();
-    expect(screen.getByText("Preview meta")).toBeInTheDocument();
+    expect(await screen.findByText('Warm intro packet created.')).toBeInTheDocument();
+    expect(screen.getByText('Preview meta')).toBeInTheDocument();
     expect(
-      screen.getByText("This match already has enough signal to feel easy to start."),
+      screen.getByText('This match already has enough signal to feel easy to start.'),
     ).toBeInTheDocument();
 
     const nudgeCard = screen
-      .getByRole("heading", { name: "Draft guided nudge" })
-      .closest("article");
+      .getByRole('heading', { name: 'Draft guided nudge' })
+      .closest('article');
     expect(nudgeCard).not.toBeNull();
 
-    fireEvent.change(within(nudgeCard!).getByLabelText("Workflow state"), {
-      target: { value: "sent_via_existing_channel" },
+    fireEvent.change(within(nudgeCard!).getByLabelText('Workflow state'), {
+      target: { value: 'sent_via_existing_channel' },
     });
-    fireEvent.click(within(nudgeCard!).getByRole("button", { name: "Generate draft" }));
-    fireEvent.click(within(nudgeCard!).getByRole("button", { name: "Create nudge log" }));
+    fireEvent.click(within(nudgeCard!).getByRole('button', { name: 'Generate draft' }));
+    fireEvent.click(within(nudgeCard!).getByRole('button', { name: 'Create nudge log' }));
 
-    expect(await screen.findByText("Guided nudge created.")).toBeInTheDocument();
-    expect(screen.getAllByText("Sent via existing channel").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Concierge help requested").length).toBeGreaterThan(0);
-    expect(screen.getByText("Warm intro conversion")).toBeInTheDocument();
-    expect(screen.getByText("Warm intro loops")).toBeInTheDocument();
-    expect(screen.getByText("Warm intro help requested")).toBeInTheDocument();
+    expect(await screen.findByText('Guided nudge created.')).toBeInTheDocument();
+    expect(screen.getAllByText('Sent via existing channel').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Concierge help requested').length).toBeGreaterThan(0);
+    expect(screen.getByText('Warm intro conversion')).toBeInTheDocument();
+    expect(screen.getByText('Warm intro loops')).toBeInTheDocument();
+    expect(screen.getByText('Warm intro help requested')).toBeInTheDocument();
   });
 });

@@ -55,6 +55,8 @@ function buildPlan(
     },
     viewerOutcomeResolution: null,
     outcomeAlignment: null,
+    viewerNextStep: null,
+    nextStepAlignment: null,
     ...overrides,
   };
 }
@@ -93,9 +95,7 @@ function buildViewerResponse(
 }
 
 function buildOutcomeResolution(
-  overrides: Partial<
-    NonNullable<dashboardApi.DashboardMatchPlan['viewerOutcomeResolution']>
-  > = {},
+  overrides: Partial<NonNullable<dashboardApi.DashboardMatchPlan['viewerOutcomeResolution']>> = {},
 ): NonNullable<dashboardApi.DashboardMatchPlan['viewerOutcomeResolution']> {
   return {
     status: 'awaiting_my_outcome_resolution',
@@ -681,10 +681,7 @@ describe('DashboardMessagesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /Ask concierge for help/i }));
 
     await waitFor(() => {
-      expect(respondToDashboardPlanMock).toHaveBeenCalledWith(
-        'match-1',
-        'ask_concierge_for_help',
-      );
+      expect(respondToDashboardPlanMock).toHaveBeenCalledWith('match-1', 'ask_concierge_for_help');
     });
     expect(await screen.findByRole('heading', { name: 'Verami Concierge' })).toBeInTheDocument();
     expect(screen.getByLabelText('Mode')).toHaveValue('comms');
@@ -711,7 +708,9 @@ describe('DashboardMessagesPage', () => {
     );
 
     expect(await screen.findByText('Review the private outcome loop with Ari')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'I reviewed the private outcome loop' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'I reviewed the private outcome loop' }),
+    );
 
     await waitFor(() => {
       expect(logDashboardOutcomeResolutionViewedMock).toHaveBeenCalledWith('match-1');
@@ -749,7 +748,9 @@ describe('DashboardMessagesPage', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Ari is already warm enough for a simple first move.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Ari is already warm enough for a simple first move.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Introduction status')).toBeInTheDocument();
     expect(screen.getByText('Decide what you want with Ari')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Review intro' })).toHaveAttribute(

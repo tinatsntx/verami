@@ -5,9 +5,9 @@ import {
   type MatchDossier,
   type MatchFollowThroughSummary,
   type MemberDossier,
-} from "../../lib/conciergeActionability";
-import { planReadinessTone, type PlanReadinessModel } from "../../lib/planReadiness";
-import { buildWhyThisMatchBullets } from "../../lib/suggestions";
+} from '../../lib/conciergeActionability';
+import { planReadinessTone, type PlanReadinessModel } from '../../lib/planReadiness';
+import { buildWhyThisMatchBullets } from '../../lib/suggestions';
 
 type MatchDossierCardProps = {
   dossier: MatchDossier;
@@ -21,10 +21,10 @@ type MatchDossierCardProps = {
 
 function formatStatusLabel(value: string | null | undefined): string {
   if (!value) {
-    return "Unknown";
+    return 'Unknown';
   }
   return value
-    .replaceAll("_", " ")
+    .replaceAll('_', ' ')
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -52,31 +52,35 @@ function formatOutcomeAlignmentLabel(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
-  if (priority === "high") {
-    return "bg-rose-100 text-rose-800";
+function formatNextStepLabel(value: string): string {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function priorityClasses(priority: ConciergeActionability['priority'] | undefined): string {
+  if (priority === 'high') {
+    return 'bg-rose-100 text-rose-800';
   }
-  if (priority === "normal") {
-    return "bg-amber-100 text-amber-900";
+  if (priority === 'normal') {
+    return 'bg-amber-100 text-amber-900';
   }
-  return "bg-slate-100 text-slate-700";
+  return 'bg-slate-100 text-slate-700';
 }
 
 function planReadinessClasses(planReadiness: PlanReadinessModel): string {
   const tone = planReadinessTone(planReadiness.state);
-  if (tone === "emerald") {
-    return "bg-emerald-100 text-emerald-800";
+  if (tone === 'emerald') {
+    return 'bg-emerald-100 text-emerald-800';
   }
-  if (tone === "amber") {
-    return "bg-amber-100 text-amber-900";
+  if (tone === 'amber') {
+    return 'bg-amber-100 text-amber-900';
   }
-  if (tone === "rose") {
-    return "bg-rose-100 text-rose-700";
+  if (tone === 'rose') {
+    return 'bg-rose-100 text-rose-700';
   }
-  if (tone === "slate") {
-    return "bg-slate-200 text-slate-700";
+  if (tone === 'slate') {
+    return 'bg-slate-200 text-slate-700';
   }
-  return "bg-indigo-100 text-indigo-700";
+  return 'bg-indigo-100 text-indigo-700';
 }
 
 export function MatchDossierCard({
@@ -88,9 +92,13 @@ export function MatchDossierCard({
   selectedMemberId = null,
   onSelectMember,
 }: MatchDossierCardProps) {
-  const whyMatched = dossier.members.length >= 2
-    ? buildWhyThisMatchBullets(dossier.members[0].snapshotSummary, dossier.members[1].snapshotSummary)
-    : [];
+  const whyMatched =
+    dossier.members.length >= 2
+      ? buildWhyThisMatchBullets(
+          dossier.members[0].snapshotSummary,
+          dossier.members[1].snapshotSummary,
+        )
+      : [];
   const followThroughSummary = followThrough ?? buildMatchFollowThroughSummary(dossier);
 
   return (
@@ -101,21 +109,32 @@ export function MatchDossierCard({
             Match dossier
           </p>
           <h3 className="text-lg font-semibold text-slate-900">
-            {dossier.members.map((item) => item.displayName).join(" + ")}
+            {dossier.members.map((item) => item.displayName).join(' + ')}
           </h3>
           <p className="text-sm text-slate-600">
-            {formatStatusLabel(dossier.match.status)} · {dossier.conversation.messageCount} messages ·{" "}
-            {dossier.match.lastActivityAt ? new Date(dossier.match.lastActivityAt).toLocaleString() : "No activity yet"}
+            {formatStatusLabel(dossier.match.status)} · {dossier.conversation.messageCount} messages
+            ·{' '}
+            {dossier.match.lastActivityAt
+              ? new Date(dossier.match.lastActivityAt).toLocaleString()
+              : 'No activity yet'}
           </p>
         </div>
         {actionability ? (
           <div className="space-y-2 text-right">
-            <span className={["inline-flex rounded-full px-2 py-1 text-xs font-semibold", priorityClasses(actionability.priority)].join(" ")}>
+            <span
+              className={[
+                'inline-flex rounded-full px-2 py-1 text-xs font-semibold',
+                priorityClasses(actionability.priority),
+              ].join(' ')}
+            >
               {formatStatusLabel(actionability.state)}
             </span>
-            <p className="text-xs text-slate-500">{promptFamilyLabels[actionability.suggestedPromptFamily]}</p>
             <p className="text-xs text-slate-500">
-              Queue {formatStatusLabel(dossier.queueState.bucket)} · {dossier.queueState.latestAction?.assignedTo ?? "unassigned"}
+              {promptFamilyLabels[actionability.suggestedPromptFamily]}
+            </p>
+            <p className="text-xs text-slate-500">
+              Queue {formatStatusLabel(dossier.queueState.bucket)} ·{' '}
+              {dossier.queueState.latestAction?.assignedTo ?? 'unassigned'}
             </p>
           </div>
         ) : null}
@@ -126,12 +145,14 @@ export function MatchDossierCard({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Best next concierge action
           </p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">{actionability.recommendedAction}</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {actionability.recommendedAction}
+          </p>
           <p className="mt-1 text-sm text-slate-600">{actionability.reasonSummary}</p>
         </div>
       ) : null}
 
-      {planReadiness && planReadiness.state !== "conversation_closed" ? (
+      {planReadiness && planReadiness.state !== 'conversation_closed' ? (
         <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
@@ -139,9 +160,9 @@ export function MatchDossierCard({
             </p>
             <span
               className={[
-                "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                'rounded-full px-2 py-0.5 text-[11px] font-semibold',
                 planReadinessClasses(planReadiness),
-              ].join(" ")}
+              ].join(' ')}
             >
               {planReadiness.label}
             </span>
@@ -208,18 +229,18 @@ export function MatchDossierCard({
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {dossier.plan.responseLoop.needsNewTimeMemberIds.length
-              ? "At least one member asked for a different time before this plan can hold."
+              ? 'At least one member asked for a different time before this plan can hold.'
               : dossier.plan.responseLoop.helpRequestedMemberIds.length
-                ? "A member explicitly asked concierge for help before they can answer this plan cleanly."
+                ? 'A member explicitly asked concierge for help before they can answer this plan cleanly.'
                 : dossier.plan.responseLoop.notReadyMemberIds.length
-                  ? "A member wants more conversation before confirming this plan."
-                  : dossier.plan.responseLoop.status === "reconfirming_plan"
-                    ? "The plan changed after earlier replies, so at least one member still needs to reconfirm."
+                  ? 'A member wants more conversation before confirming this plan.'
+                  : dossier.plan.responseLoop.status === 'reconfirming_plan'
+                    ? 'The plan changed after earlier replies, so at least one member still needs to reconfirm.'
                     : dossier.plan.responseLoop.waitingOnMemberIds.length
-                      ? "The current plan is still waiting on a live member response."
-                      : dossier.plan.responseLoop.status === "plan_confirmed"
-                        ? "Both sides have current confirmation on file for this plan."
-                        : "No open plan-response blocker is active."}
+                      ? 'The current plan is still waiting on a live member response.'
+                      : dossier.plan.responseLoop.status === 'plan_confirmed'
+                        ? 'Both sides have current confirmation on file for this plan.'
+                        : 'No open plan-response blocker is active.'}
           </p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {dossier.plan.responseLoop.memberStates.map((state) => (
@@ -228,14 +249,16 @@ export function MatchDossierCard({
                 className="rounded-lg border border-slate-200 bg-slate-50 p-2"
               >
                 <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
-                <p className="mt-1 text-xs text-slate-600">{formatPlanResponseLabel(state.status)}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatPlanResponseLabel(state.status)}
+                </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
                 </p>
                 {state.respondedAt ? (
                   <p className="text-xs text-slate-500">
                     Responded {new Date(state.respondedAt).toLocaleString()}
-                    {state.intent ? ` · ${formatPlanResponseLabel(state.intent)}` : ""}
+                    {state.intent ? ` · ${formatPlanResponseLabel(state.intent)}` : ''}
                   </p>
                 ) : null}
               </div>
@@ -254,18 +277,18 @@ export function MatchDossierCard({
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {dossier.plan.dayOfLoop.noShowReportedMemberIds.length
-              ? "A member logged a possible no-show, so the next operator action should stay supportive and factual."
+              ? 'A member logged a possible no-show, so the next operator action should stay supportive and factual.'
               : dossier.plan.dayOfLoop.helpRequestedMemberIds.length
-                ? "A member explicitly asked concierge for same-day help before the current plan can settle cleanly."
+                ? 'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.'
                 : dossier.plan.dayOfLoop.needsNewTimeMemberIds.length
-                  ? "A member said today no longer works, so the plan needs a clean recovery window instead of vague reassurance."
+                  ? 'A member said today no longer works, so the plan needs a clean recovery window instead of vague reassurance.'
                   : dossier.plan.dayOfLoop.runningLateMemberIds.length
-                    ? "A same-day delay is on file, so the thread needs honest logistics recovery instead of generic encouragement."
+                    ? 'A same-day delay is on file, so the thread needs honest logistics recovery instead of generic encouragement.'
                     : dossier.plan.dayOfLoop.waitingOnMemberIds.length
-                      ? "At least one member still owes a same-day check-in on the live plan."
+                      ? 'At least one member still owes a same-day check-in on the live plan.'
                       : dossier.plan.dayOfLoop.allSet
-                        ? "Both members have current same-day confirmation on file for this plan."
-                        : "The date-day loop is active for this match."}
+                        ? 'Both members have current same-day confirmation on file for this plan.'
+                        : 'The date-day loop is active for this match.'}
           </p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {dossier.plan.dayOfLoop.memberStates.map((state) => (
@@ -276,12 +299,12 @@ export function MatchDossierCard({
                 <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
                 <p className="mt-1 text-xs text-slate-600">{formatDateDayLabel(state.status)}</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
                 </p>
                 {state.signaledAt ? (
                   <p className="text-xs text-slate-500">
                     Signal {new Date(state.signaledAt).toLocaleString()}
-                    {state.kind ? ` · ${formatDateDayLabel(state.kind)}` : ""}
+                    {state.kind ? ` · ${formatDateDayLabel(state.kind)}` : ''}
                   </p>
                 ) : null}
                 {state.feedbackSubmitted ? (
@@ -303,22 +326,22 @@ export function MatchDossierCard({
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {dossier.plan.outcomeLoop.unsafeMemberIds.length
-              ? "A member logged a private safety concern after the plan window, so operator follow-up should stay support-first."
+              ? 'A member logged a private safety concern after the plan window, so operator follow-up should stay support-first.'
               : dossier.plan.outcomeLoop.helpRequestedMemberIds.length
-                ? "A member explicitly asked concierge for help deciding what to do after the plan window."
+                ? 'A member explicitly asked concierge for help deciding what to do after the plan window.'
                 : dossier.plan.outcomeLoop.interestedMemberIds.length === dossier.members.length &&
                     dossier.members.length > 0
-                  ? "Both members privately recorded interest in another date."
-                  : dossier.plan.outcomeLoop.gracefulCloseMemberIds.length === dossier.members.length &&
-                      dossier.members.length > 0
-                    ? "Both sides privately resolved toward a calm close."
+                  ? 'Both members privately recorded interest in another date.'
+                  : dossier.plan.outcomeLoop.gracefulCloseMemberIds.length ===
+                        dossier.members.length && dossier.members.length > 0
+                    ? 'Both sides privately resolved toward a calm close.'
                     : dossier.plan.outcomeLoop.waitingOnMemberIds.length
-                      ? "At least one member still owes a private outcome answer for this plan."
+                      ? 'At least one member still owes a private outcome answer for this plan.'
                       : dossier.plan.outcomeLoop.didNotHappenMemberIds.length
-                        ? "The private outcome loop says the plan did not happen cleanly and needs recovery or closure guidance."
+                        ? 'The private outcome loop says the plan did not happen cleanly and needs recovery or closure guidance.'
                         : dossier.plan.outcomeLoop.happenedMemberIds.length
-                          ? "The private outcome loop says the plan happened, but the next step is not fully aligned yet."
-                          : "The outcome-resolution loop is available for this match."}
+                          ? 'The private outcome loop says the plan happened, but the next step is not fully aligned yet.'
+                          : 'The outcome-resolution loop is available for this match.'}
           </p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {dossier.plan.outcomeLoop.memberStates.map((state) => (
@@ -331,12 +354,12 @@ export function MatchDossierCard({
                   {formatOutcomeResolutionLabel(state.status)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
                 </p>
                 {state.respondedAt ? (
                   <p className="text-xs text-slate-500">
                     Responded {new Date(state.respondedAt).toLocaleString()}
-                    {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ""}
+                    {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ''}
                   </p>
                 ) : null}
               </div>
@@ -355,20 +378,20 @@ export function MatchDossierCard({
           </p>
           <p className="mt-1 text-sm text-slate-600">
             {dossier.plan.alignmentLoop.unsafeMemberIds.length
-              ? "A private safety concern is on file, so operator follow-up should stay support-first and not revive the match."
+              ? 'A private safety concern is on file, so operator follow-up should stay support-first and not revive the match.'
               : dossier.plan.alignmentLoop.helpRequestedMemberIds.length
-                ? "The shared post-date picture points toward concierge help or recovery instead of another-date momentum."
+                ? 'The shared post-date picture points toward concierge help or recovery instead of another-date momentum.'
                 : dossier.plan.alignmentLoop.mutualSecondDateReady
-                  ? "Both members privately landed on another-date interest, so a low-pressure second-date bridge is now truthful."
+                  ? 'Both members privately landed on another-date interest, so a low-pressure second-date bridge is now truthful.'
                   : dossier.plan.alignmentLoop.oneSidedInterest
-                    ? "The private follow-through is asymmetric, so operator language should stay neutral instead of presenting a clean mutual green light."
+                    ? 'The private follow-through is asymmetric, so operator language should stay neutral instead of presenting a clean mutual green light.'
                     : dossier.plan.alignmentLoop.waitingOnMemberIds.length
-                      ? "At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet."
-                      : dossier.plan.alignmentLoop.status === "graceful_close_ready"
-                        ? "The mutual follow-through points toward a calm close rather than another date."
-                        : dossier.plan.alignmentLoop.status === "mutual_not_sure"
-                          ? "Both members are still in a soft-hold zone, so the next move should keep pressure low."
-                          : "The mutual post-date alignment summary is available for this match."}
+                      ? 'At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.'
+                      : dossier.plan.alignmentLoop.status === 'graceful_close_ready'
+                        ? 'The mutual follow-through points toward a calm close rather than another date.'
+                        : dossier.plan.alignmentLoop.status === 'mutual_not_sure'
+                          ? 'Both members are still in a soft-hold zone, so the next move should keep pressure low.'
+                          : 'The mutual post-date alignment summary is available for this match.'}
           </p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {dossier.plan.alignmentLoop.memberStates.map((state) => (
@@ -379,10 +402,63 @@ export function MatchDossierCard({
                 <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
                 <p className="mt-1 text-xs text-slate-600">
                   {formatOutcomeResolutionLabel(state.status)}
-                  {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ""}
+                  {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ''}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
+                </p>
+                {state.respondedAt ? (
+                  <p className="text-xs text-slate-500">
+                    Responded {new Date(state.respondedAt).toLocaleString()}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {dossier.plan?.nextStepLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Next-step alignment / second-date or closure
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {formatNextStepLabel(dossier.plan.nextStepLoop.status)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {dossier.plan.nextStepLoop.status === 'ready_for_second_date_proposal'
+              ? 'The shared next-step loop supports a low-pressure second-date proposal and at least one member explicitly wants help shaping it.'
+              : dossier.plan.nextStepLoop.status === 'second_date_possible'
+                ? 'The shared next-step loop supports another date, but it still needs a gentle, non-assumptive approach.'
+                : dossier.plan.nextStepLoop.status === 'keep_it_light_for_now'
+                  ? 'The shared next-step loop says the match should stay lighter for now instead of forcing a more committed push.'
+                  : dossier.plan.nextStepLoop.status === 'waiting_on_more_time'
+                    ? 'The shared next-step loop still needs time, so concierge should leave room instead of chasing immediate clarity.'
+                    : dossier.plan.nextStepLoop.status === 'graceful_close_recommended'
+                      ? 'The shared next-step loop points toward a respectful close rather than more momentum.'
+                      : dossier.plan.nextStepLoop.status === 'concierge_follow_up_available'
+                        ? 'The shared next-step loop points toward concierge help, support, or recovery instead of a clean do-it-yourself decision.'
+                        : dossier.plan.nextStepLoop.status === 'safety_follow_up_active'
+                          ? 'The shared next-step loop is support-first, so any follow-up should stay private and member-led.'
+                          : dossier.plan.nextStepLoop.status === 'conversation_closed'
+                            ? 'The next-step workflow is no longer active because the match is no longer live.'
+                            : 'The next-step workflow is not active yet for this match.'}
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.plan.nextStepLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.respondedAt ?? state.viewedAt ?? state.intent ?? state.memberName}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {state.intent
+                    ? formatNextStepLabel(state.intent)
+                    : 'No private next-step choice saved'}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : 'not yet'}
                 </p>
                 {state.respondedAt ? (
                   <p className="text-xs text-slate-500">
@@ -402,18 +478,19 @@ export function MatchDossierCard({
             type="button"
             onClick={() => onSelectMember?.(participant.id)}
             className={[
-              "rounded-xl border p-3 text-left",
+              'rounded-xl border p-3 text-left',
               selectedMemberId === participant.id
-                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
-                : "border-slate-200 bg-slate-50",
-            ].join(" ")}
+                ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]'
+                : 'border-slate-200 bg-slate-50',
+            ].join(' ')}
           >
             <p className="text-sm font-semibold text-slate-900">{participant.displayName}</p>
             <p className="mt-1 text-xs text-slate-600">
-              {participant.verificationLabel} · {participant.membershipTier.replaceAll("_", " ")}
+              {participant.verificationLabel} · {participant.membershipTier.replaceAll('_', ' ')}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {[participant.city, participant.state].filter(Boolean).join(", ") || "Location not saved"}
+              {[participant.city, participant.state].filter(Boolean).join(', ') ||
+                'Location not saved'}
             </p>
           </button>
         ))}
@@ -425,7 +502,10 @@ export function MatchDossierCard({
             Why they were matched
           </p>
           <ul className="mt-2 space-y-1 text-sm text-slate-700">
-            {(whyMatched.length ? whyMatched : member?.relationshipProfile.summaryBullets ?? []).map((item) => (
+            {(whyMatched.length
+              ? whyMatched
+              : (member?.relationshipProfile.summaryBullets ?? [])
+            ).map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
@@ -435,11 +515,15 @@ export function MatchDossierCard({
             Conversation state
           </p>
           <div className="mt-2 space-y-1 text-sm text-slate-700">
-            <p>{dossier.conversation.reciprocalExchange ? "Reciprocal exchange is visible." : "Still one-sided or not started."}</p>
+            <p>
+              {dossier.conversation.reciprocalExchange
+                ? 'Reciprocal exchange is visible.'
+                : 'Still one-sided or not started.'}
+            </p>
             <p>
               {dossier.conversation.lastMessage
                 ? `Last message came from ${dossier.conversation.lastMessage.senderName}.`
-                : "No visible message history yet."}
+                : 'No visible message history yet.'}
             </p>
             {dossier.conversation.lastMessage ? (
               <p className="text-xs text-slate-500">{dossier.conversation.lastMessage.text}</p>
@@ -456,9 +540,13 @@ export function MatchDossierCard({
           <div className="mt-2 space-y-1 text-sm text-slate-700">
             {dossier.plan ? (
               <>
-                <p>{dossier.plan.activity ?? "Plan activity still fuzzy"}</p>
-                <p>{dossier.plan.venue ?? "Venue still fuzzy"}</p>
-                <p>{dossier.plan.startsAt ? new Date(dossier.plan.startsAt).toLocaleString() : "Time still fuzzy"}</p>
+                <p>{dossier.plan.activity ?? 'Plan activity still fuzzy'}</p>
+                <p>{dossier.plan.venue ?? 'Venue still fuzzy'}</p>
+                <p>
+                  {dossier.plan.startsAt
+                    ? new Date(dossier.plan.startsAt).toLocaleString()
+                    : 'Time still fuzzy'}
+                </p>
                 <p>Updated {new Date(dossier.plan.updatedAt).toLocaleString()}</p>
                 <p>{dossier.plan.feedbacks.length} private reflection(s)</p>
               </>
@@ -475,7 +563,9 @@ export function MatchDossierCard({
             {dossier.dateStake ? (
               <>
                 <p>{formatStatusLabel(dossier.dateStake.status)}</p>
-                <p>${(dossier.dateStake.amountCents / 100).toFixed(2)} {dossier.dateStake.currency}</p>
+                <p>
+                  ${(dossier.dateStake.amountCents / 100).toFixed(2)} {dossier.dateStake.currency}
+                </p>
                 <p>Grace window {dossier.dateStake.graceWindowHours}h</p>
               </>
             ) : (
@@ -499,7 +589,9 @@ export function MatchDossierCard({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Follow-through summary
           </p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">{followThroughSummary.summary}</p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {followThroughSummary.summary}
+          </p>
           <ul className="mt-2 space-y-1 text-xs text-slate-600">
             {followThroughSummary.bullets.map((item) => (
               <li key={item}>{item}</li>
@@ -515,14 +607,21 @@ export function MatchDossierCard({
           </p>
           <div className="mt-2 grid gap-2 md:grid-cols-2">
             {dossier.plan.feedbacks.map((feedback) => (
-              <div key={`${feedback.memberId ?? feedback.memberName}-${feedback.submittedAt}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+              <div
+                key={`${feedback.memberId ?? feedback.memberName}-${feedback.submittedAt}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
                 <p className="text-sm font-semibold text-slate-900">{feedback.memberName}</p>
                 <p className="mt-1 text-xs text-slate-600">
-                  {feedback.followUpInterest ? `Follow-up ${feedback.followUpInterest}. ` : ""}
-                  {typeof feedback.connection === "number" ? `Connection ${feedback.connection}/5. ` : ""}
-                  {typeof feedback.feltSafe === "number" ? `Safety ${feedback.feltSafe}/5.` : ""}
+                  {feedback.followUpInterest ? `Follow-up ${feedback.followUpInterest}. ` : ''}
+                  {typeof feedback.connection === 'number'
+                    ? `Connection ${feedback.connection}/5. `
+                    : ''}
+                  {typeof feedback.feltSafe === 'number' ? `Safety ${feedback.feltSafe}/5.` : ''}
                 </p>
-                {feedback.notes ? <p className="mt-1 text-xs text-slate-500">{feedback.notes}</p> : null}
+                {feedback.notes ? (
+                  <p className="mt-1 text-xs text-slate-500">{feedback.notes}</p>
+                ) : null}
               </div>
             ))}
           </div>

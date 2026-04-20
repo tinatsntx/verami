@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import {
-  fetchDashboardSummary,
-  type DashboardSummary,
-} from '../../api/dashboard';
+import { fetchDashboardSummary, type DashboardSummary } from '../../api/dashboard';
 import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
 import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import { NextStepCard } from '../../components/member/NextStepCard';
 import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
 import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
@@ -23,6 +21,7 @@ import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
 import { buildOutcomeAlignmentModel } from '../../lib/outcomeAlignment';
 import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
 import { buildPlanReadinessModel, planReadinessPriority } from '../../lib/planReadiness';
@@ -284,6 +283,44 @@ function findFeaturedOutcomeAlignment(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedNextStep(summary: DashboardSummary) {
+  const rankedStates = [
+    'safety_follow_up_active',
+    'concierge_follow_up_available',
+    'graceful_close_recommended',
+    'ready_for_second_date_proposal',
+    'second_date_possible',
+    'keep_it_light_for_now',
+    'waiting_on_more_time',
+  ] as const;
+
+  const models = summary.messages.matches
+    .map((thread) => ({
+      thread,
+      model: buildNextStepAlignmentModel({
+        partnerName: thread.partnerName,
+        matchId: thread.matchId,
+        plan: thread.plan ?? null,
+      }),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        thread: DashboardSummary['messages']['matches'][number];
+        model: NonNullable<ReturnType<typeof buildNextStepAlignmentModel>>;
+      } => Boolean(entry.model),
+    );
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 function findFeaturedPlanReadiness(summary: DashboardSummary) {
   return (
     summary.messages.matches
@@ -385,6 +422,7 @@ export function DashboardOverviewPage() {
   const featuredDateDay = findFeaturedDateDay(summary);
   const featuredOutcomeResolution = findFeaturedOutcomeResolution(summary);
   const featuredOutcomeAlignment = findFeaturedOutcomeAlignment(summary);
+  const featuredNextStep = findFeaturedNextStep(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -498,6 +536,15 @@ export function DashboardOverviewPage() {
               <OutcomeAlignmentCard
                 model={featuredOutcomeAlignment.model}
                 title={`${featuredOutcomeAlignment.thread.partnerName} mutual next step`}
+              />
+            ) : null}
+            {featuredNextStep ? (
+              <NextStepCard
+                model={featuredNextStep.model}
+                title={`${featuredNextStep.thread.partnerName} next-step guidance`}
+                reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                  featuredNextStep.thread.matchId,
+                )}`}
               />
             ) : null}
             {planLoopMatch ? (

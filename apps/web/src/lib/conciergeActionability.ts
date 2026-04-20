@@ -1,51 +1,55 @@
-import { buildPlanReadinessModel, type PlanReadinessModel } from "./planReadiness";
-import { buildWhyThisMatchBullets } from "./suggestions";
+import { buildPlanReadinessModel, type PlanReadinessModel } from './planReadiness';
+import { buildWhyThisMatchBullets } from './suggestions';
 
-export type ConciergeQueueBucket = "needs_action" | "waiting_on_member" | "resolved" | "safety_review";
-export type ConciergeQueuePriority = "light" | "normal" | "high";
-export type ConciergeActionTargetType = "member" | "match";
+export type ConciergeQueueBucket =
+  | 'needs_action'
+  | 'waiting_on_member'
+  | 'resolved'
+  | 'safety_review';
+export type ConciergeQueuePriority = 'light' | 'normal' | 'high';
+export type ConciergeActionTargetType = 'member' | 'match';
 export type ConciergeActionStatus =
-  | "needs_action"
-  | "waiting_on_member"
-  | "resolved"
-  | "closed"
-  | "safety_review";
+  | 'needs_action'
+  | 'waiting_on_member'
+  | 'resolved'
+  | 'closed'
+  | 'safety_review';
 export type ConciergeActionType =
-  | "member_follow_up"
-  | "match_plan_support"
-  | "post_date_follow_up"
-  | "stake_support"
-  | "safety_review"
-  | "internal_note"
-  | "warm_intro_packet"
-  | "guided_nudge";
+  | 'member_follow_up'
+  | 'match_plan_support'
+  | 'post_date_follow_up'
+  | 'stake_support'
+  | 'safety_review'
+  | 'internal_note'
+  | 'warm_intro_packet'
+  | 'guided_nudge';
 
-export type WarmIntroWorkflowStatus = "draft" | "ready" | "superseded" | "archived";
+export type WarmIntroWorkflowStatus = 'draft' | 'ready' | 'superseded' | 'archived';
 export type GuidedNudgeWorkflowStatus =
-  | "drafted"
-  | "copied"
-  | "sent_via_existing_channel"
-  | "dismissed";
-export type WarmIntroAudience = "member_a" | "member_b" | "both";
+  | 'drafted'
+  | 'copied'
+  | 'sent_via_existing_channel'
+  | 'dismissed';
+export type WarmIntroAudience = 'member_a' | 'member_b' | 'both';
 export type WarmIntroMemberLifecycleStatus =
-  | "intro_pending_view"
-  | "intro_response_needed"
-  | "intro_interested"
-  | "intro_need_help"
-  | "intro_not_now"
-  | "intro_pass"
-  | "intro_archived";
-export type WarmIntroResponseIntent = "interested" | "need_help" | "not_now" | "pass";
-export type WarmIntroMemberSide = "member_a" | "member_b";
+  | 'intro_pending_view'
+  | 'intro_response_needed'
+  | 'intro_interested'
+  | 'intro_need_help'
+  | 'intro_not_now'
+  | 'intro_pass'
+  | 'intro_archived';
+export type WarmIntroResponseIntent = 'interested' | 'need_help' | 'not_now' | 'pass';
+export type WarmIntroMemberSide = 'member_a' | 'member_b';
 export type WarmIntroLoopStatus =
-  | "intro_pending_response"
-  | "intro_waiting_on_other_member"
-  | "intro_mutual_interest"
-  | "intro_help_requested"
-  | "opener_ready"
-  | "opener_sent_or_chat_started"
-  | "intro_passed"
-  | "intro_closed";
+  | 'intro_pending_response'
+  | 'intro_waiting_on_other_member'
+  | 'intro_mutual_interest'
+  | 'intro_help_requested'
+  | 'opener_ready'
+  | 'opener_sent_or_chat_started'
+  | 'intro_passed'
+  | 'intro_closed';
 
 export type WarmIntroMemberContent = {
   headline: string;
@@ -179,7 +183,7 @@ export type QueueMember = {
   email: string | null;
   city: string | null;
   state: string | null;
-  membershipTier: "FREE_CORE" | "FOUNDING" | "MEMBER";
+  membershipTier: 'FREE_CORE' | 'FOUNDING' | 'MEMBER';
   verificationLabel: string;
   activeConversationCount: number;
   pendingPlanCount: number;
@@ -220,7 +224,7 @@ export type MatchFeedbackSummary = {
   memberId: string | null;
   memberName: string;
   submittedAt: string;
-  followUpInterest: "yes" | "maybe" | "no" | null;
+  followUpInterest: 'yes' | 'maybe' | 'no' | null;
   connection: number | null;
   logistics: number | null;
   feltSafe: number | null;
@@ -228,22 +232,22 @@ export type MatchFeedbackSummary = {
 };
 
 export type PlanResponseIntent =
-  | "confirm_interest"
-  | "need_different_time"
-  | "need_more_chat_first"
-  | "not_interested_in_this_plan"
-  | "ask_concierge_for_help";
+  | 'confirm_interest'
+  | 'need_different_time'
+  | 'need_more_chat_first'
+  | 'not_interested_in_this_plan'
+  | 'ask_concierge_for_help';
 
 export type PlanResponseState =
-  | "no_plan_response_needed"
-  | "awaiting_my_plan_response"
-  | "plan_response_ready"
-  | "needs_new_time"
-  | "not_ready_to_confirm"
-  | "reconfirming_plan"
-  | "plan_confirmed"
-  | "follow_up_after_plan"
-  | "conversation_closed";
+  | 'no_plan_response_needed'
+  | 'awaiting_my_plan_response'
+  | 'plan_response_ready'
+  | 'needs_new_time'
+  | 'not_ready_to_confirm'
+  | 'reconfirming_plan'
+  | 'plan_confirmed'
+  | 'follow_up_after_plan'
+  | 'conversation_closed';
 
 export type PlanResponseLoopMemberState = {
   memberId: string;
@@ -272,21 +276,21 @@ export type PlanResponseLoopSummary = {
 };
 
 export type DateDaySignalKind =
-  | "still_on"
-  | "running_late"
-  | "need_new_time"
-  | "help_me"
-  | "report_no_show";
+  | 'still_on'
+  | 'running_late'
+  | 'need_new_time'
+  | 'help_me'
+  | 'report_no_show';
 
 export type DateDayState =
-  | "plan_upcoming"
-  | "day_of_check_in_needed"
-  | "all_set_for_plan"
-  | "running_late_or_change_requested"
-  | "needs_day_of_help"
-  | "possible_no_show_help_available"
-  | "post_plan_reflection_ready"
-  | "conversation_closed";
+  | 'plan_upcoming'
+  | 'day_of_check_in_needed'
+  | 'all_set_for_plan'
+  | 'running_late_or_change_requested'
+  | 'needs_day_of_help'
+  | 'possible_no_show_help_available'
+  | 'post_plan_reflection_ready'
+  | 'conversation_closed';
 
 export type DateDayLoopMemberState = {
   memberId: string;
@@ -315,26 +319,26 @@ export type DateDayLoopSummary = {
 };
 
 export type OutcomeResolutionIntent =
-  | "happened_and_interested"
-  | "happened_not_sure"
-  | "happened_not_continuing"
-  | "did_not_happen_need_recovery"
-  | "did_not_happen_not_continuing"
-  | "need_concierge_help"
-  | "felt_unsafe";
+  | 'happened_and_interested'
+  | 'happened_not_sure'
+  | 'happened_not_continuing'
+  | 'did_not_happen_need_recovery'
+  | 'did_not_happen_not_continuing'
+  | 'need_concierge_help'
+  | 'felt_unsafe';
 
 export type OutcomeResolutionState =
-  | "no_outcome_resolution_needed"
-  | "awaiting_my_outcome_resolution"
-  | "outcome_resolution_ready"
-  | "plan_happened"
-  | "plan_did_not_happen"
-  | "needs_recovery"
-  | "interested_in_second_date"
-  | "not_sure_yet"
-  | "graceful_close"
-  | "safety_follow_up"
-  | "conversation_closed";
+  | 'no_outcome_resolution_needed'
+  | 'awaiting_my_outcome_resolution'
+  | 'outcome_resolution_ready'
+  | 'plan_happened'
+  | 'plan_did_not_happen'
+  | 'needs_recovery'
+  | 'interested_in_second_date'
+  | 'not_sure_yet'
+  | 'graceful_close'
+  | 'safety_follow_up'
+  | 'conversation_closed';
 
 export type OutcomeResolutionLoopMemberState = {
   memberId: string;
@@ -368,15 +372,15 @@ export type OutcomeResolutionLoopSummary = {
 };
 
 export type OutcomeAlignmentState =
-  | "no_alignment_needed"
-  | "awaiting_other_outcome"
-  | "mutual_second_date_ready"
-  | "mutual_not_sure"
-  | "one_sided_interest"
-  | "needs_concierge_follow_up"
-  | "graceful_close_ready"
-  | "safety_follow_up"
-  | "conversation_closed";
+  | 'no_alignment_needed'
+  | 'awaiting_other_outcome'
+  | 'mutual_second_date_ready'
+  | 'mutual_not_sure'
+  | 'one_sided_interest'
+  | 'needs_concierge_follow_up'
+  | 'graceful_close_ready'
+  | 'safety_follow_up'
+  | 'conversation_closed';
 
 export type OutcomeAlignmentLoopMemberState = {
   memberId: string;
@@ -406,6 +410,57 @@ export type OutcomeAlignmentLoopSummary = {
   needsSafetyFollowUp: boolean;
 };
 
+export type NextStepIntent =
+  | 'help_me_plan_second_date'
+  | 'i_want_more_chat_first'
+  | 'not_ready_yet'
+  | 'help_me_close_kindly'
+  | 'i_need_concierge_help';
+
+export type NextStepAlignmentState =
+  | 'no_next_step_needed'
+  | 'second_date_possible'
+  | 'ready_for_second_date_proposal'
+  | 'keep_it_light_for_now'
+  | 'waiting_on_more_time'
+  | 'graceful_close_recommended'
+  | 'concierge_follow_up_available'
+  | 'safety_follow_up_active'
+  | 'conversation_closed';
+
+export type NextStepLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  viewedAt: string | null;
+  intent: NextStepIntent | null;
+  respondedAt: string | null;
+  needsReview: boolean;
+  canRespond: boolean;
+  wantsSecondDateHelp: boolean;
+  wantsMoreChatFirst: boolean;
+  wantsToPause: boolean;
+  wantsClosureHelp: boolean;
+  wantsConciergeHelp: boolean;
+};
+
+export type NextStepLoopSummary = {
+  status: NextStepAlignmentState;
+  alignmentStatus: OutcomeAlignmentState;
+  memberStates: NextStepLoopMemberState[];
+  viewedMemberIds: string[];
+  waitingOnReviewMemberIds: string[];
+  secondDateHelpMemberIds: string[];
+  keepLightMemberIds: string[];
+  notReadyMemberIds: string[];
+  closureHelpMemberIds: string[];
+  conciergeHelpMemberIds: string[];
+  latestIntentAt: string | null;
+  recommendsSecondDateAssist: boolean;
+  recommendsClosureAssist: boolean;
+  recommendsConciergeIntervention: boolean;
+  recommendsPause: boolean;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
@@ -419,6 +474,7 @@ export type MatchPlanSummary = {
   dayOfLoop: DateDayLoopSummary | null;
   outcomeLoop: OutcomeResolutionLoopSummary | null;
   alignmentLoop?: OutcomeAlignmentLoopSummary | null;
+  nextStepLoop?: NextStepLoopSummary | null;
 };
 
 export type MatchStakeSummary = {
@@ -440,7 +496,7 @@ export type MemberOutcomeHighlight = {
   partnerName: string;
   planStartsAt: string | null;
   submittedAt: string;
-  followUpInterest: "yes" | "maybe" | "no" | null;
+  followUpInterest: 'yes' | 'maybe' | 'no' | null;
   connection: number | null;
   logistics: number | null;
   feltSafe: number | null;
@@ -470,8 +526,8 @@ export type MemberDossier = {
     state: string | null;
     bio: string | null;
     launchMode: string | null;
-    intakeStatus: "not_started" | "in_progress" | "submitted";
-    membershipTier: "FREE_CORE" | "FOUNDING" | "MEMBER";
+    intakeStatus: 'not_started' | 'in_progress' | 'submitted';
+    membershipTier: 'FREE_CORE' | 'FOUNDING' | 'MEMBER';
     planStatus: string;
     membershipActiveUntil: string | null;
     membershipSource: string | null;
@@ -484,7 +540,7 @@ export type MemberDossier = {
   };
   snapshotSummary: ConciergeSnapshotSummary;
   relationshipProfile: {
-    band: "FOUNDATION" | "GROWING" | "HIGH_SIGNAL";
+    band: 'FOUNDATION' | 'GROWING' | 'HIGH_SIGNAL';
     overallScore: number;
     trustScore: number;
     outcomeScore: number;
@@ -535,7 +591,7 @@ export type MatchParticipant = {
   age: number | null;
   city: string | null;
   state: string | null;
-  membershipTier: "FREE_CORE" | "FOUNDING" | "MEMBER";
+  membershipTier: 'FREE_CORE' | 'FOUNDING' | 'MEMBER';
   verificationLabel: string;
   phoneVerified: boolean;
   selfieStatus: string;
@@ -588,7 +644,7 @@ export type AdminConciergeWorkspace = {
   match: MatchDossier | null;
   actions: {
     member: {
-      targetType: "member";
+      targetType: 'member';
       targetId: string | null;
       latestAction: ConciergeActionRecord | null;
       activeAction: ConciergeActionRecord | null;
@@ -596,7 +652,7 @@ export type AdminConciergeWorkspace = {
       timeline: ConciergeActionTimelineEvent[];
     };
     match: {
-      targetType: "match";
+      targetType: 'match';
       targetId: string | null;
       latestAction: ConciergeActionRecord | null;
       activeAction: ConciergeActionRecord | null;
@@ -607,29 +663,29 @@ export type AdminConciergeWorkspace = {
 };
 
 export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = {
-  needs_action: "Needs action",
-  waiting_on_member: "Waiting on member",
-  resolved: "Resolved",
-  safety_review: "Safety / review",
+  needs_action: 'Needs action',
+  waiting_on_member: 'Waiting on member',
+  resolved: 'Resolved',
+  safety_review: 'Safety / review',
 };
 
 export const conciergeActionStatusLabels: Record<ConciergeActionStatus, string> = {
-  needs_action: "Needs action",
-  waiting_on_member: "Waiting on member",
-  resolved: "Resolved",
-  closed: "Closed",
-  safety_review: "Safety / review",
+  needs_action: 'Needs action',
+  waiting_on_member: 'Waiting on member',
+  resolved: 'Resolved',
+  closed: 'Closed',
+  safety_review: 'Safety / review',
 };
 
 export const conciergeActionTypeLabels: Record<ConciergeActionType, string> = {
-  member_follow_up: "Member follow-up",
-  match_plan_support: "Match plan support",
-  post_date_follow_up: "Post-date follow-up",
-  stake_support: "Date Stake support",
-  safety_review: "Safety review",
-  internal_note: "Internal note",
-  warm_intro_packet: "Warm intro packet",
-  guided_nudge: "Guided nudge",
+  member_follow_up: 'Member follow-up',
+  match_plan_support: 'Match plan support',
+  post_date_follow_up: 'Post-date follow-up',
+  stake_support: 'Date Stake support',
+  safety_review: 'Safety review',
+  internal_note: 'Internal note',
+  warm_intro_packet: 'Warm intro packet',
+  guided_nudge: 'Guided nudge',
 };
 
 export const conciergeActionTypeOptions = Object.keys(
@@ -637,82 +693,87 @@ export const conciergeActionTypeOptions = Object.keys(
 ) as ConciergeActionType[];
 
 export const warmIntroWorkflowStatusLabels: Record<WarmIntroWorkflowStatus, string> = {
-  draft: "Draft",
-  ready: "Ready for members",
-  superseded: "Superseded",
-  archived: "Archived",
+  draft: 'Draft',
+  ready: 'Ready for members',
+  superseded: 'Superseded',
+  archived: 'Archived',
 };
 
 export const guidedNudgeWorkflowStatusLabels: Record<GuidedNudgeWorkflowStatus, string> = {
-  drafted: "Drafted",
-  copied: "Copied",
-  sent_via_existing_channel: "Sent via existing channel",
-  dismissed: "Dismissed",
+  drafted: 'Drafted',
+  copied: 'Copied',
+  sent_via_existing_channel: 'Sent via existing channel',
+  dismissed: 'Dismissed',
 };
 
 export type ConciergeActionabilityState =
-  | "intro_ready"
-  | "intro_pending_response"
-  | "intro_waiting_on_other_member"
-  | "opener_ready"
-  | "opener_sent_waiting"
-  | "reply_received"
-  | "early_exchange_building"
-  | "meaningful_exchange_active"
-  | "momentum_at_risk"
-  | "reengagement_ready"
-  | "planning_ready"
-  | "date_day_check_in"
-  | "date_day_recovery"
-  | "date_day_help_requested"
-  | "date_day_no_show_support"
-  | "outcome_resolution_needed"
-  | "outcome_recovery"
-  | "second_date_assist"
-  | "soft_hold_follow_up"
-  | "graceful_close_assist"
-  | "post_date_safety_follow_up"
-  | "plan_needs_confirmation"
-  | "post_plan_reflection_needed"
-  | "conversation_quiet"
-  | "conversation_closed"
-  | "hold_for_safety_review";
+  | 'intro_ready'
+  | 'intro_pending_response'
+  | 'intro_waiting_on_other_member'
+  | 'opener_ready'
+  | 'opener_sent_waiting'
+  | 'reply_received'
+  | 'early_exchange_building'
+  | 'meaningful_exchange_active'
+  | 'momentum_at_risk'
+  | 'reengagement_ready'
+  | 'planning_ready'
+  | 'date_day_check_in'
+  | 'date_day_recovery'
+  | 'date_day_help_requested'
+  | 'date_day_no_show_support'
+  | 'outcome_resolution_needed'
+  | 'outcome_recovery'
+  | 'second_date_assist'
+  | 'soft_hold_follow_up'
+  | 'graceful_close_assist'
+  | 'post_date_safety_follow_up'
+  | 'plan_needs_confirmation'
+  | 'post_plan_reflection_needed'
+  | 'conversation_quiet'
+  | 'conversation_closed'
+  | 'hold_for_safety_review';
 
 export type ConciergePromptFamily =
-  | "warm_intro"
-  | "opening_move_assist"
-  | "proposal_bridge"
-  | "light_plan_ask"
-  | "specific_plan_proposal"
-  | "day_of_reassurance"
-  | "running_late_recovery"
-  | "day_of_help"
-  | "no_show_support"
-  | "bridge_to_reconfirm"
-  | "different_time_suggestion"
-  | "more_chat_before_plan"
-  | "concierge_help_offer"
-  | "reply_assist"
-  | "momentum_nudge"
-  | "reengagement_assist"
-  | "plan_confirmation_nudge"
-  | "reflection_follow_up"
-  | "outcome_resolution_check_in"
-  | "outcome_recovery_support"
-  | "second_date_follow_up"
-  | "second_date_bridge"
-  | "soft_hold_follow_up"
-  | "graceful_close_note"
-  | "graceful_close_support"
-  | "safety_support_check_in"
-  | "safety_follow_up_support";
+  | 'warm_intro'
+  | 'opening_move_assist'
+  | 'proposal_bridge'
+  | 'light_plan_ask'
+  | 'specific_plan_proposal'
+  | 'day_of_reassurance'
+  | 'running_late_recovery'
+  | 'day_of_help'
+  | 'no_show_support'
+  | 'bridge_to_reconfirm'
+  | 'different_time_suggestion'
+  | 'more_chat_before_plan'
+  | 'concierge_help_offer'
+  | 'reply_assist'
+  | 'momentum_nudge'
+  | 'reengagement_assist'
+  | 'plan_confirmation_nudge'
+  | 'reflection_follow_up'
+  | 'outcome_resolution_check_in'
+  | 'outcome_recovery_support'
+  | 'second_date_follow_up'
+  | 'second_date_bridge'
+  | 'second_date_gentle_opener'
+  | 'second_date_specific_proposal'
+  | 'keep_light_bridge'
+  | 'soft_hold_follow_up'
+  | 'graceful_close_note'
+  | 'graceful_close_message'
+  | 'graceful_close_support'
+  | 'next_step_concierge_follow_up'
+  | 'safety_support_check_in'
+  | 'safety_follow_up_support';
 
 export type ConciergeActionability = {
   state: ConciergeActionabilityState;
   reasonSummary: string;
   recommendedAction: string;
   suggestedPromptFamily: ConciergePromptFamily;
-  priority: "light" | "normal" | "high";
+  priority: 'light' | 'normal' | 'high';
   planReadiness: PlanReadinessModel | null;
 };
 
@@ -755,38 +816,45 @@ export function findLatestTimelineEvent(
 }
 
 export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
-  warm_intro: "Warm intro",
-  opening_move_assist: "Opening-move assist",
-  proposal_bridge: "Proposal bridge",
-  light_plan_ask: "Light plan ask",
-  specific_plan_proposal: "Specific plan proposal",
-  day_of_reassurance: "Date-day reassurance",
-  running_late_recovery: "Running-late recovery",
-  day_of_help: "Date-day help",
-  no_show_support: "No-show support",
-  bridge_to_reconfirm: "Bridge to reconfirm",
-  different_time_suggestion: "Different-time suggestion",
-  more_chat_before_plan: "More chat before plan",
-  concierge_help_offer: "Concierge help offer",
-  reply_assist: "Reply assist",
-  momentum_nudge: "Momentum nudge",
-  reengagement_assist: "Re-engagement assist",
-  plan_confirmation_nudge: "Plan-confirmation nudge",
-  reflection_follow_up: "Reflection follow-up",
-  outcome_resolution_check_in: "Outcome-resolution check-in",
-  outcome_recovery_support: "Outcome recovery support",
-  second_date_follow_up: "Second-date follow-up",
-  second_date_bridge: "Second-date bridge",
-  soft_hold_follow_up: "Soft-hold follow-up",
-  graceful_close_note: "Graceful close note",
-  graceful_close_support: "Graceful close support",
-  safety_support_check_in: "Safety / support check-in",
-  safety_follow_up_support: "Safety follow-up support",
+  warm_intro: 'Warm intro',
+  opening_move_assist: 'Opening-move assist',
+  proposal_bridge: 'Proposal bridge',
+  light_plan_ask: 'Light plan ask',
+  specific_plan_proposal: 'Specific plan proposal',
+  day_of_reassurance: 'Date-day reassurance',
+  running_late_recovery: 'Running-late recovery',
+  day_of_help: 'Date-day help',
+  no_show_support: 'No-show support',
+  bridge_to_reconfirm: 'Bridge to reconfirm',
+  different_time_suggestion: 'Different-time suggestion',
+  more_chat_before_plan: 'More chat before plan',
+  concierge_help_offer: 'Concierge help offer',
+  reply_assist: 'Reply assist',
+  momentum_nudge: 'Momentum nudge',
+  reengagement_assist: 'Re-engagement assist',
+  plan_confirmation_nudge: 'Plan-confirmation nudge',
+  reflection_follow_up: 'Reflection follow-up',
+  outcome_resolution_check_in: 'Outcome-resolution check-in',
+  outcome_recovery_support: 'Outcome recovery support',
+  second_date_follow_up: 'Second-date follow-up',
+  second_date_bridge: 'Second-date bridge',
+  second_date_gentle_opener: 'Second-date gentle opener',
+  second_date_specific_proposal: 'Second-date specific proposal',
+  keep_light_bridge: 'Keep-it-light bridge',
+  soft_hold_follow_up: 'Soft-hold follow-up',
+  graceful_close_note: 'Graceful close note',
+  graceful_close_message: 'Graceful close message',
+  graceful_close_support: 'Graceful close support',
+  next_step_concierge_follow_up: 'Next-step concierge follow-up',
+  safety_support_check_in: 'Safety / support check-in',
+  safety_follow_up_support: 'Safety follow-up support',
 };
 
 function isRecentLowSafety(match: MatchDossier | null): boolean {
   return Boolean(
-    match?.plan?.feedbacks.some((feedback) => typeof feedback.feltSafe === "number" && feedback.feltSafe <= 2),
+    match?.plan?.feedbacks.some(
+      (feedback) => typeof feedback.feltSafe === 'number' && feedback.feltSafe <= 2,
+    ),
   );
 }
 
@@ -794,21 +862,28 @@ function summarizeSharedFit(match: MatchDossier | null, member: MemberDossier | 
   if (!match || match.members.length < 2) {
     return member?.relationshipProfile.summaryBullets.slice(0, 2) ?? [];
   }
-  return buildWhyThisMatchBullets(match.members[0].snapshotSummary, match.members[1].snapshotSummary);
+  return buildWhyThisMatchBullets(
+    match.members[0].snapshotSummary,
+    match.members[1].snapshotSummary,
+  );
 }
 
 function quietMember(match: MatchDossier): MatchParticipant | null {
   if (!match.conversation.lastMessage) {
     return match.members[0] ?? null;
   }
-  return match.members.find((member) => member.id !== match.conversation.lastMessage?.senderId) ?? null;
+  return (
+    match.members.find((member) => member.id !== match.conversation.lastMessage?.senderId) ?? null
+  );
 }
 
 function leadMember(match: MatchDossier): MatchParticipant | null {
   if (!match.conversation.lastMessage) {
     return match.members[0] ?? null;
   }
-  return match.members.find((member) => member.id === match.conversation.lastMessage?.senderId) ?? null;
+  return (
+    match.members.find((member) => member.id === match.conversation.lastMessage?.senderId) ?? null
+  );
 }
 
 function isOlderThan(lastActivityAt: string | null, days: number): boolean {
@@ -826,8 +901,8 @@ function isOlderThan(lastActivityAt: string | null, days: number): boolean {
 function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
   const participantLabel =
     match.members.length >= 2
-      ? `${match.members[0]?.displayName ?? "Member"} and ${match.members[1]?.displayName ?? "Member"}`
-      : match.members[0]?.displayName ?? "this match";
+      ? `${match.members[0]?.displayName ?? 'Member'} and ${match.members[1]?.displayName ?? 'Member'}`
+      : (match.members[0]?.displayName ?? 'this match');
   const messageCount = Math.max(0, match.conversation.messageCount);
   const reciprocalCount = Math.floor(messageCount / 2);
   const syntheticViewerCount = match.conversation.reciprocalExchange
@@ -857,7 +932,7 @@ function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
       ? {
           openerReady: match.warmIntroLoop.openerReady,
           openerSentOrChatStarted: match.warmIntroLoop.openerSentOrChatStarted,
-          viewerAskedForHelp: match.warmIntroLoop.status === "intro_help_requested",
+          viewerAskedForHelp: match.warmIntroLoop.status === 'intro_help_requested',
         }
       : null,
     plan: match.plan
@@ -871,9 +946,9 @@ function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
       : null,
     dateStake: match.dateStake,
     paths: {
-      matches: "/admin/ops",
-      messages: "/admin/ops",
-      stakes: "/admin/ops",
+      matches: '/admin/ops',
+      messages: '/admin/ops',
+      stakes: '/admin/ops',
     },
   });
 }
@@ -888,7 +963,7 @@ export function buildConciergeActionability(
 
   const planReadiness = buildOperatorPlanReadiness(match);
   const finish = (
-    actionability: Omit<ConciergeActionability, "planReadiness">,
+    actionability: Omit<ConciergeActionability, 'planReadiness'>,
   ): ConciergeActionability => ({
     ...actionability,
     planReadiness,
@@ -899,11 +974,12 @@ export function buildConciergeActionability(
   const dateDayLoop = match.plan?.dayOfLoop ?? null;
   const outcomeLoop = match.plan?.outcomeLoop ?? null;
   const alignmentLoop = match.plan?.alignmentLoop ?? null;
+  const nextStepLoop = match.plan?.nextStepLoop ?? null;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
   const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
   const conversationCooled = isOlderThan(lastActivityAt, 4);
   const conversationClosed =
-    ["CLOSED", "EXPIRED", "ARCHIVED", "DECLINED"].includes(match.match.status.toUpperCase()) ||
+    ['CLOSED', 'EXPIRED', 'ARCHIVED', 'DECLINED'].includes(match.match.status.toUpperCase()) ||
     (match.match.introWindowClosed && match.conversation.messageCount === 0);
 
   if (
@@ -913,224 +989,301 @@ export function buildConciergeActionability(
     Boolean(
       member?.flags.some(
         (flag) =>
-          flag.toLowerCase().includes("moderation") || flag.toLowerCase().includes("low-safety"),
+          flag.toLowerCase().includes('moderation') || flag.toLowerCase().includes('low-safety'),
       ),
     )
   ) {
     return finish({
-      state: "hold_for_safety_review",
+      state: 'hold_for_safety_review',
       reasonSummary:
-        "Report, moderation, or low-safety follow-up signals are present, so this match should pause for human review before any nudge goes out.",
+        'Report, moderation, or low-safety follow-up signals are present, so this match should pause for human review before any nudge goes out.',
       recommendedAction:
-        "Review the safety context first. If concierge reaches out at all, keep it to a private support check-in instead of momentum-building.",
-      suggestedPromptFamily: "safety_support_check_in",
-      priority: "high",
+        'Review the safety context first. If concierge reaches out at all, keep it to a private support check-in instead of momentum-building.',
+      suggestedPromptFamily: 'safety_support_check_in',
+      priority: 'high',
     });
   }
 
   if (conversationClosed) {
     return finish({
-      state: "conversation_closed",
+      state: 'conversation_closed',
       reasonSummary:
-        "This match is no longer a live conversation, so operator effort should move to active threads instead of a fresh nudge.",
+        'This match is no longer a live conversation, so operator effort should move to active threads instead of a fresh nudge.',
       recommendedAction:
-        "Do not draft a momentum nudge for this thread. Leave the record descriptive and focus operator time on live conversations.",
-      suggestedPromptFamily: "reengagement_assist",
-      priority: "light",
+        'Do not draft a momentum nudge for this thread. Leave the record descriptive and focus operator time on live conversations.',
+      suggestedPromptFamily: 'reengagement_assist',
+      priority: 'light',
     });
   }
 
-  if (dateDayLoop?.status === "possible_no_show_help_available") {
+  if (dateDayLoop?.status === 'possible_no_show_help_available') {
     return finish({
-      state: "date_day_no_show_support",
+      state: 'date_day_no_show_support',
       reasonSummary:
-        "A member saved a possible no-show signal on the live plan, so concierge should switch into support and recovery instead of nudging momentum.",
+        'A member saved a possible no-show signal on the live plan, so concierge should switch into support and recovery instead of nudging momentum.',
       recommendedAction:
-        "Offer a private support draft that acknowledges the live no-show concern, avoids blame inflation, and helps the member decide whether to pause, document, or ask for follow-through.",
-      suggestedPromptFamily: "no_show_support",
-      priority: "high",
+        'Offer a private support draft that acknowledges the live no-show concern, avoids blame inflation, and helps the member decide whether to pause, document, or ask for follow-through.',
+      suggestedPromptFamily: 'no_show_support',
+      priority: 'high',
     });
   }
 
-  if (dateDayLoop?.status === "needs_day_of_help") {
+  if (dateDayLoop?.status === 'needs_day_of_help') {
     return finish({
-      state: "date_day_help_requested",
+      state: 'date_day_help_requested',
       reasonSummary:
-        "A member explicitly asked concierge for same-day help, so the useful next move is a grounded recovery draft rather than a generic confirmation nudge.",
+        'A member explicitly asked concierge for same-day help, so the useful next move is a grounded recovery draft rather than a generic confirmation nudge.',
       recommendedAction:
-        "Offer one calm same-day support draft that clarifies the current blocker, keeps the tone practical, and leaves room for a clean change of plan.",
-      suggestedPromptFamily: "day_of_help",
-      priority: "high",
+        'Offer one calm same-day support draft that clarifies the current blocker, keeps the tone practical, and leaves room for a clean change of plan.',
+      suggestedPromptFamily: 'day_of_help',
+      priority: 'high',
     });
   }
 
-  if (dateDayLoop?.status === "running_late_or_change_requested") {
+  if (dateDayLoop?.status === 'running_late_or_change_requested') {
     return finish({
-      state: "date_day_recovery",
+      state: 'date_day_recovery',
       reasonSummary:
         dateDayLoop.needsNewTimeMemberIds.length > 0
-          ? "A member said today no longer works, so the next useful move is a clean new-time recovery instead of vague reassurance."
-          : "A same-day logistics issue is on file, so concierge should help the members recover the plan honestly without pretending timing is settled.",
+          ? 'A member said today no longer works, so the next useful move is a clean new-time recovery instead of vague reassurance.'
+          : 'A same-day logistics issue is on file, so concierge should help the members recover the plan honestly without pretending timing is settled.',
       recommendedAction:
         dateDayLoop.needsNewTimeMemberIds.length > 0
-          ? "Draft one concrete recovery that suggests the simplest next time window instead of reopening the entire thread."
-          : "Help the member acknowledge the delay, restate the best next timing signal, and keep the message easy to answer in real time.",
-      suggestedPromptFamily: "running_late_recovery",
-      priority: "high",
+          ? 'Draft one concrete recovery that suggests the simplest next time window instead of reopening the entire thread.'
+          : 'Help the member acknowledge the delay, restate the best next timing signal, and keep the message easy to answer in real time.',
+      suggestedPromptFamily: 'running_late_recovery',
+      priority: 'high',
     });
   }
 
-  if (dateDayLoop?.status === "day_of_check_in_needed") {
+  if (dateDayLoop?.status === 'day_of_check_in_needed') {
     return finish({
-      state: "date_day_check_in",
+      state: 'date_day_check_in',
       reasonSummary:
-        "The plan is in the same-day window and at least one member still owes a live check-in, so concierge should help them ground the plan in current reality.",
+        'The plan is in the same-day window and at least one member still owes a live check-in, so concierge should help them ground the plan in current reality.',
       recommendedAction:
-        "Use one date-day reassurance draft that makes it easy to confirm the plan is still on or name the real blocker without overexplaining.",
-      suggestedPromptFamily: "day_of_reassurance",
-      priority: "normal",
+        'Use one date-day reassurance draft that makes it easy to confirm the plan is still on or name the real blocker without overexplaining.',
+      suggestedPromptFamily: 'day_of_reassurance',
+      priority: 'normal',
     });
   }
 
-  if (alignmentLoop?.status === "safety_follow_up" || outcomeLoop?.status === "safety_follow_up") {
+  if (alignmentLoop?.status === 'safety_follow_up' || outcomeLoop?.status === 'safety_follow_up') {
     return finish({
-      state: "post_date_safety_follow_up",
+      state: 'post_date_safety_follow_up',
       reasonSummary:
-        "The post-date follow-through needs a support-first posture, so concierge should avoid momentum-building and keep the next step entirely private and member-led.",
+        'The post-date follow-through needs a support-first posture, so concierge should avoid momentum-building and keep the next step entirely private and member-led.',
       recommendedAction:
-        "Offer a private support check-in that validates the member’s concern, avoids pushing further contact, and keeps the next step entirely in their control.",
-      suggestedPromptFamily: "safety_follow_up_support",
-      priority: "high",
+        'Offer a private support check-in that validates the member’s concern, avoids pushing further contact, and keeps the next step entirely in their control.',
+      suggestedPromptFamily: 'safety_follow_up_support',
+      priority: 'high',
     });
   }
 
-  if (outcomeLoop?.status === "needs_recovery" || outcomeLoop?.status === "plan_did_not_happen") {
+  if (nextStepLoop?.status === 'safety_follow_up_active') {
     return finish({
-      state: "outcome_recovery",
+      state: 'post_date_safety_follow_up',
       reasonSummary:
-        outcomeLoop.helpRequestedMemberIds.length > 0
-          ? "A member explicitly asked concierge for help after the plan window, so recovery support matters more than generic reflection copy."
-          : "The private outcome loop says the plan did not land cleanly, so concierge should help with recovery or a clean exit instead of a second-date nudge.",
+        'The shared next-step loop is support-first, so concierge should avoid momentum-building and keep the follow-up private and member-led.',
       recommendedAction:
-        outcomeLoop.helpRequestedMemberIds.length > 0
-          ? "Offer one grounded support draft that helps the member explain what happened and decide whether they want recovery, pause, or closure."
-          : "Draft one calm recovery note that names the missed plan honestly and makes the next step specific instead of vague.",
-      suggestedPromptFamily: "outcome_recovery_support",
-      priority: "high",
+        'Offer a private support check-in that validates the concern, keeps the member in control, and does not push further contact.',
+      suggestedPromptFamily: 'safety_follow_up_support',
+      priority: 'high',
+    });
+  }
+
+  if (nextStepLoop?.status === 'concierge_follow_up_available') {
+    return finish({
+      state: 'soft_hold_follow_up',
+      reasonSummary:
+        'The shared next-step loop points toward concierge help, recovery, or careful phrasing instead of a clean second-date push.',
+      recommendedAction:
+        'Offer one support-first follow-up that helps the member decide between recovery, pause, closure, or a slower next move without forcing certainty.',
+      suggestedPromptFamily: 'next_step_concierge_follow_up',
+      priority: 'high',
+    });
+  }
+
+  if (nextStepLoop?.status === 'ready_for_second_date_proposal') {
+    return finish({
+      state: 'second_date_assist',
+      reasonSummary:
+        'The shared next-step loop supports a second-date ask and at least one member has already saved a private request for proposal help.',
+      recommendedAction:
+        'Offer one simple, specific second-date proposal that stays public, low-pressure, and easy to answer.',
+      suggestedPromptFamily: 'second_date_specific_proposal',
+      priority: 'normal',
+    });
+  }
+
+  if (nextStepLoop?.status === 'second_date_possible') {
+    return finish({
+      state: 'second_date_assist',
+      reasonSummary:
+        'The shared next-step loop supports another date, but the ask should still stay gentle and non-assumptive.',
+      recommendedAction:
+        'Offer one warm second-date opener that keeps the tone easy and does not frame the next plan as already agreed.',
+      suggestedPromptFamily: 'second_date_gentle_opener',
+      priority: 'normal',
     });
   }
 
   if (
-    outcomeLoop?.status === "awaiting_my_outcome_resolution" ||
-    outcomeLoop?.status === "outcome_resolution_ready"
+    nextStepLoop?.status === 'keep_it_light_for_now' ||
+    nextStepLoop?.status === 'waiting_on_more_time'
   ) {
     return finish({
-      state: "outcome_resolution_needed",
+      state: 'soft_hold_follow_up',
       reasonSummary:
-        outcomeLoop.status === "outcome_resolution_ready"
-          ? "A member already reviewed the private outcome loop and still owes a saved answer about what actually happened."
-          : "The plan window passed, but at least one member still has not reviewed the private outcome loop.",
+        nextStepLoop.status === 'waiting_on_more_time'
+          ? 'The shared next-step loop says this still needs time, so the next move should leave room instead of chasing clarity.'
+          : 'The shared next-step loop says a lighter bridge is more truthful than a more committed second-date push right now.',
       recommendedAction:
-        "Prompt for one private, truthful check-in that separates whether the plan happened from whether the member wants another date.",
-      suggestedPromptFamily: "outcome_resolution_check_in",
-      priority: "high",
+        'Offer one low-pressure bridge that keeps the connection easy to revisit later without forcing a yes-or-no conclusion.',
+      suggestedPromptFamily: 'keep_light_bridge',
+      priority: 'normal',
     });
   }
 
-  if (alignmentLoop?.status === "mutual_second_date_ready") {
+  if (nextStepLoop?.status === 'graceful_close_recommended') {
     return finish({
-      state: "second_date_assist",
+      state: 'graceful_close_assist',
       reasonSummary:
-        "Both members privately landed on another-date interest, so concierge can now help bridge that into one simple, low-pressure next move.",
+        'The shared next-step loop points toward a respectful close, so concierge should help the member exit clearly instead of reviving the thread.',
       recommendedAction:
-        "Offer one simple second-date bridge that references the real plan outcome and makes the next invitation easy to answer without overselling certainty.",
-      suggestedPromptFamily: "second_date_bridge",
-      priority: "normal",
+        'Offer one short, respectful close message that reduces ambiguity without sounding punitive or reopening the thread.',
+      suggestedPromptFamily: 'graceful_close_message',
+      priority: 'normal',
+    });
+  }
+
+  if (outcomeLoop?.status === 'needs_recovery' || outcomeLoop?.status === 'plan_did_not_happen') {
+    return finish({
+      state: 'outcome_recovery',
+      reasonSummary:
+        outcomeLoop.helpRequestedMemberIds.length > 0
+          ? 'A member explicitly asked concierge for help after the plan window, so recovery support matters more than generic reflection copy.'
+          : 'The private outcome loop says the plan did not land cleanly, so concierge should help with recovery or a clean exit instead of a second-date nudge.',
+      recommendedAction:
+        outcomeLoop.helpRequestedMemberIds.length > 0
+          ? 'Offer one grounded support draft that helps the member explain what happened and decide whether they want recovery, pause, or closure.'
+          : 'Draft one calm recovery note that names the missed plan honestly and makes the next step specific instead of vague.',
+      suggestedPromptFamily: 'outcome_recovery_support',
+      priority: 'high',
     });
   }
 
   if (
-    alignmentLoop?.status === "awaiting_other_outcome" ||
-    alignmentLoop?.status === "mutual_not_sure" ||
-    alignmentLoop?.status === "one_sided_interest" ||
-    alignmentLoop?.status === "needs_concierge_follow_up"
+    outcomeLoop?.status === 'awaiting_my_outcome_resolution' ||
+    outcomeLoop?.status === 'outcome_resolution_ready'
   ) {
     return finish({
-      state: "soft_hold_follow_up",
+      state: 'outcome_resolution_needed',
       reasonSummary:
-        alignmentLoop.status === "awaiting_other_outcome"
-          ? "One side still has not saved a private post-date outcome, so concierge should not present this as settled."
-          : alignmentLoop.status === "needs_concierge_follow_up"
-            ? "The private post-date loop points toward concierge help or recovery, not a clean second-date push."
-            : alignmentLoop.status === "one_sided_interest"
-              ? "The mutual follow-through is asymmetric, so the next move should stay low-pressure instead of reading this as a shared green light."
-              : "Both sides are still in a soft-hold zone, so concierge should keep the next move gentle and optional.",
+        outcomeLoop.status === 'outcome_resolution_ready'
+          ? 'A member already reviewed the private outcome loop and still owes a saved answer about what actually happened.'
+          : 'The plan window passed, but at least one member still has not reviewed the private outcome loop.',
       recommendedAction:
-        "Offer one low-pressure follow-up that keeps room for time, clarification, or a graceful pause without forcing a yes-or-no conclusion.",
-      suggestedPromptFamily: "soft_hold_follow_up",
-      priority: "normal",
+        'Prompt for one private, truthful check-in that separates whether the plan happened from whether the member wants another date.',
+      suggestedPromptFamily: 'outcome_resolution_check_in',
+      priority: 'high',
     });
   }
 
-  if (alignmentLoop?.status === "graceful_close_ready") {
+  if (alignmentLoop?.status === 'mutual_second_date_ready') {
     return finish({
-      state: "graceful_close_assist",
+      state: 'second_date_assist',
       reasonSummary:
-        "The mutual follow-through now points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.",
+        'Both members privately landed on another-date interest, so concierge can now help bridge that into one simple, low-pressure next move.',
       recommendedAction:
-        "Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.",
-      suggestedPromptFamily: "graceful_close_support",
-      priority: "normal",
+        'Offer one simple second-date bridge that references the real plan outcome and makes the next invitation easy to answer without overselling certainty.',
+      suggestedPromptFamily: 'second_date_bridge',
+      priority: 'normal',
     });
   }
 
-  if (outcomeLoop?.status === "interested_in_second_date") {
+  if (
+    alignmentLoop?.status === 'awaiting_other_outcome' ||
+    alignmentLoop?.status === 'mutual_not_sure' ||
+    alignmentLoop?.status === 'one_sided_interest' ||
+    alignmentLoop?.status === 'needs_concierge_follow_up'
+  ) {
     return finish({
-      state: "second_date_assist",
+      state: 'soft_hold_follow_up',
       reasonSummary:
-        "A member privately recorded interest in another date, but mutual alignment is not fully settled yet.",
+        alignmentLoop.status === 'awaiting_other_outcome'
+          ? 'One side still has not saved a private post-date outcome, so concierge should not present this as settled.'
+          : alignmentLoop.status === 'needs_concierge_follow_up'
+            ? 'The private post-date loop points toward concierge help or recovery, not a clean second-date push.'
+            : alignmentLoop.status === 'one_sided_interest'
+              ? 'The mutual follow-through is asymmetric, so the next move should stay low-pressure instead of reading this as a shared green light.'
+              : 'Both sides are still in a soft-hold zone, so concierge should keep the next move gentle and optional.',
       recommendedAction:
-        "Keep any draft low-pressure and avoid presenting this as a confirmed mutual green light until the shared follow-through is clearer.",
-      suggestedPromptFamily: "second_date_follow_up",
-      priority: "light",
+        'Offer one low-pressure follow-up that keeps room for time, clarification, or a graceful pause without forcing a yes-or-no conclusion.',
+      suggestedPromptFamily: 'soft_hold_follow_up',
+      priority: 'normal',
     });
   }
 
-  if (outcomeLoop?.status === "not_sure_yet" || outcomeLoop?.status === "plan_happened") {
+  if (alignmentLoop?.status === 'graceful_close_ready') {
     return finish({
-      state: "outcome_resolution_needed",
+      state: 'graceful_close_assist',
       reasonSummary:
-        outcomeLoop.status === "not_sure_yet"
-          ? "The private outcome loop says the member is not sure yet, so concierge should help them keep the next step low-pressure instead of forcing a fast decision."
-          : "The plan appears to have happened, but the next-step intent is not aligned yet across the private follow-through loop.",
+        'The mutual follow-through now points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.',
       recommendedAction:
-        "Offer one low-pressure check-in or draft that keeps room for either a second-date ask or a respectful pause, depending on what the member actually wants next.",
-      suggestedPromptFamily: "outcome_resolution_check_in",
-      priority: "normal",
+        'Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.',
+      suggestedPromptFamily: 'graceful_close_support',
+      priority: 'normal',
     });
   }
 
-  if (outcomeLoop?.status === "graceful_close") {
+  if (outcomeLoop?.status === 'interested_in_second_date') {
     return finish({
-      state: "graceful_close_assist",
+      state: 'second_date_assist',
       reasonSummary:
-        "The private outcome loop points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.",
+        'A member privately recorded interest in another date, but mutual alignment is not fully settled yet.',
       recommendedAction:
-        "Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.",
-      suggestedPromptFamily: "graceful_close_note",
-      priority: "normal",
+        'Keep any draft low-pressure and avoid presenting this as a confirmed mutual green light until the shared follow-through is clearer.',
+      suggestedPromptFamily: 'second_date_follow_up',
+      priority: 'light',
+    });
+  }
+
+  if (outcomeLoop?.status === 'not_sure_yet' || outcomeLoop?.status === 'plan_happened') {
+    return finish({
+      state: 'outcome_resolution_needed',
+      reasonSummary:
+        outcomeLoop.status === 'not_sure_yet'
+          ? 'The private outcome loop says the member is not sure yet, so concierge should help them keep the next step low-pressure instead of forcing a fast decision.'
+          : 'The plan appears to have happened, but the next-step intent is not aligned yet across the private follow-through loop.',
+      recommendedAction:
+        'Offer one low-pressure check-in or draft that keeps room for either a second-date ask or a respectful pause, depending on what the member actually wants next.',
+      suggestedPromptFamily: 'outcome_resolution_check_in',
+      priority: 'normal',
+    });
+  }
+
+  if (outcomeLoop?.status === 'graceful_close') {
+    return finish({
+      state: 'graceful_close_assist',
+      reasonSummary:
+        'The private outcome loop points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.',
+      recommendedAction:
+        'Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.',
+      suggestedPromptFamily: 'graceful_close_note',
+      priority: 'normal',
     });
   }
 
   if (match.plan?.isPast && match.plan.feedbacks.length === 0) {
     return finish({
-      state: "post_plan_reflection_needed",
+      state: 'post_plan_reflection_needed',
       reasonSummary:
-        "The scheduled plan window has passed, but neither side has a saved private reflection on file yet.",
+        'The scheduled plan window has passed, but neither side has a saved private reflection on file yet.',
       recommendedAction:
-        "Use a low-pressure private follow-up that asks how it went without assuming the date happened or went well.",
-      suggestedPromptFamily: "reflection_follow_up",
-      priority: "high",
+        'Use a low-pressure private follow-up that asks how it went without assuming the date happened or went well.',
+      suggestedPromptFamily: 'reflection_follow_up',
+      priority: 'high',
     });
   }
 
@@ -1139,143 +1292,143 @@ export function buildConciergeActionability(
       .filter((participant) => planResponseLoop.helpRequestedMemberIds.includes(participant.id))
       .map((participant) => participant.displayName);
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
         names.length > 0
-          ? `${names.join(" and ")} asked concierge for help before they can cleanly confirm this plan.`
-          : "A member explicitly asked concierge for plan-response help before this plan can settle.",
+          ? `${names.join(' and ')} asked concierge for help before they can cleanly confirm this plan.`
+          : 'A member explicitly asked concierge for plan-response help before this plan can settle.',
       recommendedAction:
-        "Offer a low-pressure clarification draft that explains the current plan, leaves room for a different time, and keeps the final send decision with the member.",
-      suggestedPromptFamily: "concierge_help_offer",
-      priority: "high",
+        'Offer a low-pressure clarification draft that explains the current plan, leaves room for a different time, and keeps the final send decision with the member.',
+      suggestedPromptFamily: 'concierge_help_offer',
+      priority: 'high',
     });
   }
 
-  if (planResponseLoop?.status === "needs_new_time") {
+  if (planResponseLoop?.status === 'needs_new_time') {
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
-        "A member said the current timing does not work, so the next useful move is a different-time suggestion rather than a generic confirmation nudge.",
+        'A member said the current timing does not work, so the next useful move is a different-time suggestion rather than a generic confirmation nudge.',
       recommendedAction:
-        "Help them suggest one or two easier time windows and keep the recovery message specific, public, and easy to answer.",
-      suggestedPromptFamily: "different_time_suggestion",
-      priority: "high",
+        'Help them suggest one or two easier time windows and keep the recovery message specific, public, and easy to answer.',
+      suggestedPromptFamily: 'different_time_suggestion',
+      priority: 'high',
     });
   }
 
-  if (planResponseLoop?.status === "not_ready_to_confirm") {
+  if (planResponseLoop?.status === 'not_ready_to_confirm') {
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
-        "A member wants more conversation before committing to this plan, so concierge should slow the thread down instead of forcing logistics.",
+        'A member wants more conversation before committing to this plan, so concierge should slow the thread down instead of forcing logistics.',
       recommendedAction:
-        "Draft one bridge message that acknowledges the current plan idea, keeps the tone calm, and earns one more clear exchange before asking for reconfirmation.",
-      suggestedPromptFamily: "more_chat_before_plan",
-      priority: "normal",
+        'Draft one bridge message that acknowledges the current plan idea, keeps the tone calm, and earns one more clear exchange before asking for reconfirmation.',
+      suggestedPromptFamily: 'more_chat_before_plan',
+      priority: 'normal',
     });
   }
 
   if (
     planResponseLoop &&
-    (planResponseLoop.status === "awaiting_my_plan_response" ||
-      planResponseLoop.status === "plan_response_ready" ||
-      planResponseLoop.status === "reconfirming_plan")
+    (planResponseLoop.status === 'awaiting_my_plan_response' ||
+      planResponseLoop.status === 'plan_response_ready' ||
+      planResponseLoop.status === 'reconfirming_plan')
   ) {
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
-        planResponseLoop.status === "reconfirming_plan"
-          ? "The plan changed after earlier replies, so at least one member still needs a clean reconfirmation."
-          : "A live plan exists, but at least one member still owes a direct response before concierge can treat it as settled.",
+        planResponseLoop.status === 'reconfirming_plan'
+          ? 'The plan changed after earlier replies, so at least one member still needs a clean reconfirmation.'
+          : 'A live plan exists, but at least one member still owes a direct response before concierge can treat it as settled.',
       recommendedAction:
-        "Bridge back to the current plan details, restate the concrete time and place, and make it easy to confirm, ask for a different time, or say they need more chat first.",
-      suggestedPromptFamily: "bridge_to_reconfirm",
-      priority: "high",
+        'Bridge back to the current plan details, restate the concrete time and place, and make it easy to confirm, ask for a different time, or say they need more chat first.',
+      suggestedPromptFamily: 'bridge_to_reconfirm',
+      priority: 'high',
     });
   }
 
-  if (match.dateStake?.status === "authorized") {
+  if (match.dateStake?.status === 'authorized') {
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
-        "The plan is already concrete and the Date Stakes trust layer is active, so concierge should focus on clean follow-through instead of reopening the fit question.",
+        'The plan is already concrete and the Date Stakes trust layer is active, so concierge should focus on clean follow-through instead of reopening the fit question.',
       recommendedAction:
-        "Confirm the live plan details, keep the logistics simple, and avoid adding extra friction unless the members surface a blocker.",
-      suggestedPromptFamily: "plan_confirmation_nudge",
-      priority: "normal",
+        'Confirm the live plan details, keep the logistics simple, and avoid adding extra friction unless the members surface a blocker.',
+      suggestedPromptFamily: 'plan_confirmation_nudge',
+      priority: 'normal',
     });
   }
 
-  if (match.plan && !match.plan.isPast && match.dateStake?.status !== "authorized") {
+  if (match.plan && !match.plan.isPast && match.dateStake?.status !== 'authorized') {
     return finish({
-      state: "plan_needs_confirmation",
+      state: 'plan_needs_confirmation',
       reasonSummary:
-        "A concrete plan exists, but it still needs cleaner confirmation or trust-layer follow-through before concierge can treat it as settled.",
+        'A concrete plan exists, but it still needs cleaner confirmation or trust-layer follow-through before concierge can treat it as settled.',
       recommendedAction:
-        "Help them narrow to one clear time and place, or confirm the existing plan details if they are already close.",
-      suggestedPromptFamily: "plan_confirmation_nudge",
-      priority: "normal",
+        'Help them narrow to one clear time and place, or confirm the existing plan details if they are already close.',
+      suggestedPromptFamily: 'plan_confirmation_nudge',
+      priority: 'normal',
     });
   }
 
   if (warmIntroLoop) {
-    if (warmIntroLoop.status === "intro_help_requested") {
+    if (warmIntroLoop.status === 'intro_help_requested') {
       return finish({
-        state: "opener_ready",
+        state: 'opener_ready',
         reasonSummary:
           warmIntroLoop.summary ||
-          "A member explicitly asked concierge for help opening this match, so the next useful move is an assistive opener draft instead of more waiting.",
+          'A member explicitly asked concierge for help opening this match, so the next useful move is an assistive opener draft instead of more waiting.',
         recommendedAction:
-          "Draft one low-pressure opener or reply angle, grounded in the warm intro packet, and leave the final send decision to the member.",
-        suggestedPromptFamily: "opening_move_assist",
-        priority: "high",
+          'Draft one low-pressure opener or reply angle, grounded in the warm intro packet, and leave the final send decision to the member.',
+        suggestedPromptFamily: 'opening_move_assist',
+        priority: 'high',
       });
     }
 
     if (
-      warmIntroLoop.status === "intro_mutual_interest" ||
-      warmIntroLoop.status === "opener_ready"
+      warmIntroLoop.status === 'intro_mutual_interest' ||
+      warmIntroLoop.status === 'opener_ready'
     ) {
       return finish({
-        state: "opener_ready",
+        state: 'opener_ready',
         reasonSummary:
           warmIntroLoop.summary ||
-          "Both members are warm enough to move forward, so the real blocker is the first opener rather than more matching analysis.",
+          'Both members are warm enough to move forward, so the real blocker is the first opener rather than more matching analysis.',
         recommendedAction:
-          "Shape one easy opening move that sounds human, reflects the shared fit, and gives the other member a simple way to answer.",
-        suggestedPromptFamily: "opening_move_assist",
-        priority: "normal",
+          'Shape one easy opening move that sounds human, reflects the shared fit, and gives the other member a simple way to answer.',
+        suggestedPromptFamily: 'opening_move_assist',
+        priority: 'normal',
       });
     }
 
-    if (warmIntroLoop.status === "intro_waiting_on_other_member") {
+    if (warmIntroLoop.status === 'intro_waiting_on_other_member') {
       return finish({
-        state: "intro_waiting_on_other_member",
+        state: 'intro_waiting_on_other_member',
         reasonSummary:
           warmIntroLoop.summary ||
-          "One member is already warm and the other member still has the blocker, so concierge should hold steady instead of forcing a bigger push too early.",
+          'One member is already warm and the other member still has the blocker, so concierge should hold steady instead of forcing a bigger push too early.',
         recommendedAction:
-          "Leave the intro live, note who is still holding the blocker, and only prepare a light follow-up if the wait turns into a real stall.",
-        suggestedPromptFamily: "warm_intro",
-        priority: "normal",
+          'Leave the intro live, note who is still holding the blocker, and only prepare a light follow-up if the wait turns into a real stall.',
+        suggestedPromptFamily: 'warm_intro',
+        priority: 'normal',
       });
     }
 
-    if (warmIntroLoop.status === "intro_pending_response") {
+    if (warmIntroLoop.status === 'intro_pending_response') {
       return finish({
-        state: "intro_pending_response",
+        state: 'intro_pending_response',
         reasonSummary:
           warmIntroLoop.summary ||
-          "The warm intro is still waiting on an initial member response, so the right move is to keep the packet clear instead of adding a separate nudge too fast.",
+          'The warm intro is still waiting on an initial member response, so the right move is to keep the packet clear instead of adding a separate nudge too fast.',
         recommendedAction:
-          "Keep the intro packet simple and visible. Avoid drafting heavier follow-up until at least one member gives a real next-step signal.",
-        suggestedPromptFamily: "warm_intro",
-        priority: "light",
+          'Keep the intro packet simple and visible. Avoid drafting heavier follow-up until at least one member gives a real next-step signal.',
+        suggestedPromptFamily: 'warm_intro',
+        priority: 'light',
       });
     }
 
     if (
-      (warmIntroLoop.status === "intro_passed" || warmIntroLoop.status === "intro_closed") &&
+      (warmIntroLoop.status === 'intro_passed' || warmIntroLoop.status === 'intro_closed') &&
       match.conversation.messageCount === 0
     ) {
       return null;
@@ -1284,175 +1437,189 @@ export function buildConciergeActionability(
 
   if (conversationCooled && match.conversation.messageCount > 0) {
     return finish({
-      state: "reengagement_ready",
+      state: 'reengagement_ready',
       reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Revive the thread with one low-pressure re-open before you suggest a plan, or decide that the conversation no longer deserves operator energy.",
-      suggestedPromptFamily: "reengagement_assist",
-      priority: "normal",
+        'Revive the thread with one low-pressure re-open before you suggest a plan, or decide that the conversation no longer deserves operator energy.',
+      suggestedPromptFamily: 'reengagement_assist',
+      priority: 'normal',
     });
   }
 
   if (match.conversation.messageCount === 0) {
     return finish({
-      state: "intro_ready",
+      state: 'intro_ready',
       reasonSummary:
-        "The match exists, but no one has used the intro window yet, so concierge can make the opening move easier.",
+        'The match exists, but no one has used the intro window yet, so concierge can make the opening move easier.',
       recommendedAction:
-        "Send a concise warm intro that names the shared fit and gives them one easy way to respond.",
-      suggestedPromptFamily: "warm_intro",
-      priority: "light",
+        'Send a concise warm intro that names the shared fit and gives them one easy way to respond.',
+      suggestedPromptFamily: 'warm_intro',
+      priority: 'light',
     });
   }
 
   if (!match.conversation.reciprocalExchange) {
     if (momentumAtRisk) {
       return finish({
-        state: "momentum_at_risk",
+        state: 'momentum_at_risk',
         reasonSummary:
-          "One side already opened the thread, but the exchange is cooling before it became reciprocal.",
+          'One side already opened the thread, but the exchange is cooling before it became reciprocal.',
         recommendedAction:
-          "Draft one low-pressure follow-up for the quieter side rather than escalating into a heavier planning push.",
-        suggestedPromptFamily: "momentum_nudge",
-        priority: "normal",
+          'Draft one low-pressure follow-up for the quieter side rather than escalating into a heavier planning push.',
+        suggestedPromptFamily: 'momentum_nudge',
+        priority: 'normal',
       });
     }
     if (
-      warmIntroLoop?.status === "opener_sent_or_chat_started" ||
+      warmIntroLoop?.status === 'opener_sent_or_chat_started' ||
       match.conversation.messageCount === 1
     ) {
       return finish({
-        state: "opener_sent_waiting",
+        state: 'opener_sent_waiting',
         reasonSummary:
-          "A real opener is already on the board, so the live blocker is the first reply rather than another fresh intro.",
+          'A real opener is already on the board, so the live blocker is the first reply rather than another fresh intro.',
         recommendedAction:
-          "Let the thread breathe or prepare one light backup follow-up, but do not treat this like a plan-ready conversation yet.",
-        suggestedPromptFamily: "opening_move_assist",
-        priority: "light",
+          'Let the thread breathe or prepare one light backup follow-up, but do not treat this like a plan-ready conversation yet.',
+        suggestedPromptFamily: 'opening_move_assist',
+        priority: 'light',
       });
     }
     return finish({
-      state: "reply_received",
+      state: 'reply_received',
       reasonSummary:
-        "One side has replied, but the thread is still one-sided, so the useful move is a clearer answer rather than a bigger plan push.",
+        'One side has replied, but the thread is still one-sided, so the useful move is a clearer answer rather than a bigger plan push.',
       recommendedAction:
-        "Shape one reply-assist draft for the quieter side so the exchange becomes reciprocal before concierge pushes for planning.",
-      suggestedPromptFamily: "reply_assist",
-      priority: "light",
+        'Shape one reply-assist draft for the quieter side so the exchange becomes reciprocal before concierge pushes for planning.',
+      suggestedPromptFamily: 'reply_assist',
+      priority: 'light',
     });
   }
 
-  if (planReadiness.state === "ready_for_specific_plan_proposal") {
+  if (planReadiness.state === 'ready_for_specific_plan_proposal') {
     return finish({
-      state: "planning_ready",
+      state: 'planning_ready',
       reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Draft one concrete public proposal with a time window and a simple place, then keep the ask easy to accept, decline, or adjust.",
-      suggestedPromptFamily: "specific_plan_proposal",
-      priority: "high",
+        'Draft one concrete public proposal with a time window and a simple place, then keep the ask easy to accept, decline, or adjust.',
+      suggestedPromptFamily: 'specific_plan_proposal',
+      priority: 'high',
     });
   }
 
-  if (planReadiness.state === "ready_for_light_plan_ask") {
+  if (planReadiness.state === 'ready_for_light_plan_ask') {
     return finish({
-      state: "planning_ready",
+      state: 'planning_ready',
       reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Draft one low-pressure plan ask that tests readiness without sounding like a locked itinerary.",
-      suggestedPromptFamily: "light_plan_ask",
-      priority: "normal",
+        'Draft one low-pressure plan ask that tests readiness without sounding like a locked itinerary.',
+      suggestedPromptFamily: 'light_plan_ask',
+      priority: 'normal',
     });
   }
 
-  if (planReadiness.state === "warming_up") {
+  if (planReadiness.state === 'warming_up') {
     return finish({
-      state: "meaningful_exchange_active",
+      state: 'meaningful_exchange_active',
       reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Use one better bridge message so the next move toward a plan feels earned instead of abrupt.",
-      suggestedPromptFamily: "proposal_bridge",
-      priority: "light",
+        'Use one better bridge message so the next move toward a plan feels earned instead of abrupt.',
+      suggestedPromptFamily: 'proposal_bridge',
+      priority: 'light',
     });
   }
 
   return finish({
-    state: "early_exchange_building",
+    state: 'early_exchange_building',
     reasonSummary: planReadiness.summary,
     recommendedAction:
-      "Keep it warm with one better question or one clearer response before you ask for a plan.",
-    suggestedPromptFamily: "proposal_bridge",
-    priority: "light",
+      'Keep it warm with one better question or one clearer response before you ask for a plan.',
+    suggestedPromptFamily: 'proposal_bridge',
+    priority: 'light',
   });
 }
 
-export function buildMemberReliabilitySummary(member: MemberDossier | null): MemberReliabilitySummary | null {
+export function buildMemberReliabilitySummary(
+  member: MemberDossier | null,
+): MemberReliabilitySummary | null {
   if (!member) {
     return null;
   }
 
   const bullets: string[] = [];
-  if (member.relationshipProfile.behavior.successfulDates90 > member.relationshipProfile.behavior.noShowOrFailedDates90) {
-    bullets.push("Usually follows through once plans are explicit.");
+  if (
+    member.relationshipProfile.behavior.successfulDates90 >
+    member.relationshipProfile.behavior.noShowOrFailedDates90
+  ) {
+    bullets.push('Usually follows through once plans are explicit.');
   }
   if (member.counts.cooledConversationCount >= 2) {
-    bullets.push("Tends to stall before a concrete next step.");
+    bullets.push('Tends to stall before a concrete next step.');
   }
   if (
     member.recentOutcomeHighlights.some(
       (item) =>
-        item.followUpInterest === "yes" ||
-        item.followUpInterest === "maybe" ||
-        (typeof item.connection === "number" && item.connection >= 4),
+        item.followUpInterest === 'yes' ||
+        item.followUpInterest === 'maybe' ||
+        (typeof item.connection === 'number' && item.connection >= 4),
     )
   ) {
-    bullets.push("Has provided positive post-plan reflections.");
+    bullets.push('Has provided positive post-plan reflections.');
   }
-  if (member.counts.reportsAgainst90 > 0 || member.flags.some((flag) => flag.toLowerCase().includes("low-safety"))) {
-    bullets.push("Needs more safety reassurance before deeper engagement.");
+  if (
+    member.counts.reportsAgainst90 > 0 ||
+    member.flags.some((flag) => flag.toLowerCase().includes('low-safety'))
+  ) {
+    bullets.push('Needs more safety reassurance before deeper engagement.');
   }
   if (!bullets.length) {
-    bullets.push("Signals are still early, so concierge should stay descriptive instead of forceful.");
+    bullets.push(
+      'Signals are still early, so concierge should stay descriptive instead of forceful.',
+    );
   }
 
   return {
-    title: "Private reliability / follow-through",
+    title: 'Private reliability / follow-through',
     summary: bullets[0],
     bullets,
   };
 }
 
-export function buildMatchFollowThroughSummary(match: MatchDossier | null): MatchFollowThroughSummary | null {
+export function buildMatchFollowThroughSummary(
+  match: MatchDossier | null,
+): MatchFollowThroughSummary | null {
   if (!match) {
     return null;
   }
 
   const bullets: string[] = [];
   if (!match.plan) {
-    bullets.push("No confirmed plan is on the books yet.");
+    bullets.push('No confirmed plan is on the books yet.');
   } else if (match.plan.isPast && match.plan.feedbacks.length === 0) {
-    bullets.push("The scheduled time passed without a saved private reflection yet.");
+    bullets.push('The scheduled time passed without a saved private reflection yet.');
   } else if (match.plan.isPast && match.plan.feedbacks.length > 0) {
     bullets.push(`${match.plan.feedbacks.length} private reflection(s) are already on file.`);
   } else {
-    bullets.push("A live plan exists and still needs clean follow-through.");
+    bullets.push('A live plan exists and still needs clean follow-through.');
   }
 
-  if (match.dateStake?.status === "authorized") {
-    bullets.push("The Date Stakes trust layer is already active.");
-  } else if (match.dateStake?.status === "pending") {
-    bullets.push("The Date Stakes hold exists but still needs attention.");
+  if (match.dateStake?.status === 'authorized') {
+    bullets.push('The Date Stakes trust layer is already active.');
+  } else if (match.dateStake?.status === 'pending') {
+    bullets.push('The Date Stakes hold exists but still needs attention.');
   }
 
   if (match.conversation.lastMessage) {
-    bullets.push(`Last visible thread activity came from ${match.conversation.lastMessage.senderName}.`);
+    bullets.push(
+      `Last visible thread activity came from ${match.conversation.lastMessage.senderName}.`,
+    );
   }
 
   if (match.safety.pairReportCount > 0 || match.safety.openModerationCases > 0) {
-    bullets.push("Safety context exists and should be reviewed before any momentum nudge.");
+    bullets.push('Safety context exists and should be reviewed before any momentum nudge.');
   }
 
   return {
-    title: "Follow-through loop",
+    title: 'Follow-through loop',
     summary: bullets[0],
     bullets,
   };
@@ -1469,10 +1636,10 @@ export function buildConciergeDraft(
   }
 
   const members = match.members;
-  const first = members[0]?.displayName ?? "Member";
-  const second = members[1]?.displayName ?? "Member";
+  const first = members[0]?.displayName ?? 'Member';
+  const second = members[1]?.displayName ?? 'Member';
   const sharedFit = summarizeSharedFit(match, member);
-  const sharedLead = sharedFit[0] ?? "their explicit profile signals look workable.";
+  const sharedLead = sharedFit[0] ?? 'their explicit profile signals look workable.';
   const quiet = quietMember(match)?.displayName ?? second;
   const lead = leadMember(match)?.displayName ?? first;
   const planLabel =
@@ -1482,247 +1649,294 @@ export function buildConciergeDraft(
         ? match.plan.activity
         : match.plan?.venue
           ? match.plan.venue
-          : "the next step";
-  const planTime = match.plan?.startsAt ? new Date(match.plan.startsAt).toLocaleString() : "a simple public plan";
+          : 'the next step';
+  const planTime = match.plan?.startsAt
+    ? new Date(match.plan.startsAt).toLocaleString()
+    : 'a simple public plan';
 
   switch (family) {
-    case "warm_intro":
+    case 'warm_intro':
       return {
         family,
-        title: "Warm intro draft",
+        title: 'Warm intro draft',
         rationale: `Use the explicit fit first: ${sharedLead}`,
-        draft: `Hi ${first} and ${second} — making a warm intro because ${sharedLead.replace(/\.$/, "").toLowerCase()}. If this feels promising, start simple: one easy question, one clear reply, and no pressure to force a plan too quickly.`,
+        draft: `Hi ${first} and ${second} — making a warm intro because ${sharedLead.replace(/\.$/, '').toLowerCase()}. If this feels promising, start simple: one easy question, one clear reply, and no pressure to force a plan too quickly.`,
       };
-    case "opening_move_assist": {
+    case 'opening_move_assist': {
       const readyLabel =
-        match.warmIntroLoop?.status === "intro_help_requested"
-          ? "One member explicitly asked for help opening this match."
-          : "Mutual interest is already on file, so the opener is the main blocker now.";
+        match.warmIntroLoop?.status === 'intro_help_requested'
+          ? 'One member explicitly asked for help opening this match.'
+          : 'Mutual interest is already on file, so the opener is the main blocker now.';
       return {
         family,
-        title: "Opening-move assist",
+        title: 'Opening-move assist',
         rationale: actionability?.reasonSummary ?? readyLabel,
         draft: `Hi ${quiet} — you do not need a perfect opener here. A simple start is enough: “Hey ${lead}, Verami’s intro made this feel easy to answer. I’d be up for keeping this simple — what kind of first plan usually feels low-pressure for you?”`,
       };
     }
-    case "proposal_bridge":
+    case 'proposal_bridge':
       return {
         family,
-        title: "Proposal bridge",
+        title: 'Proposal bridge',
         rationale:
           actionability?.planReadiness?.whyThisSuggestion ??
           actionability?.reasonSummary ??
-          "The thread is warm enough to bridge toward a next step, but it still needs one more grounded turn before a proposal feels natural.",
+          'The thread is warm enough to bridge toward a next step, but it still needs one more grounded turn before a proposal feels natural.',
         draft: `Hi ${quiet} — the best move here is one bridge message instead of jumping straight into logistics: “I’m enjoying this. Before we overplan it, what kind of first meet-up usually feels low-pressure and easy for you?”`,
       };
-    case "light_plan_ask":
+    case 'light_plan_ask':
       return {
         family,
-        title: "Light plan ask",
+        title: 'Light plan ask',
         rationale:
           actionability?.planReadiness?.whyThisSuggestion ??
           actionability?.reasonSummary ??
-          "There is enough live exchange for one soft invite, but the ask should stay easy to answer and easy to decline.",
+          'There is enough live exchange for one soft invite, but the ask should stay easy to answer and easy to decline.',
         draft: `Hi ${quiet} — this looks ready for one light ask: “I’d be up for keeping this simple if you are. Would a quick coffee or walk sometime this week feel easy for you?”`,
       };
-    case "specific_plan_proposal":
+    case 'specific_plan_proposal':
       return {
         family,
-        title: "Specific plan proposal",
+        title: 'Specific plan proposal',
         rationale:
           actionability?.planReadiness?.whyThisSuggestion ??
           actionability?.reasonSummary ??
-          "The thread already has enough reciprocal signal to try one concrete public plan.",
-        draft: `Hi ${quiet} — this looks ready for one concrete option: “I’d be up for keeping this simple if you are. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : "Thursday evening"} work, or is there another public option that feels easier?”`,
+          'The thread already has enough reciprocal signal to try one concrete public plan.',
+        draft: `Hi ${quiet} — this looks ready for one concrete option: “I’d be up for keeping this simple if you are. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : 'Thursday evening'} work, or is there another public option that feels easier?”`,
       };
-    case "day_of_reassurance":
+    case 'day_of_reassurance':
       return {
         family,
-        title: "Date-day reassurance",
+        title: 'Date-day reassurance',
         rationale:
           actionability?.reasonSummary ??
-          "The plan is in the same-day window, so the right nudge is one calm reality check instead of extra pressure.",
+          'The plan is in the same-day window, so the right nudge is one calm reality check instead of extra pressure.',
         draft: `Hi ${quiet} — a simple same-day check-in is enough here: “Still good for ${planLabel} around ${planTime}? If yes, great. If the timing shifted, feel free to say that plainly and suggest the easiest adjustment.”`,
       };
-    case "running_late_recovery":
+    case 'running_late_recovery':
       return {
         family,
-        title: "Running-late recovery",
+        title: 'Running-late recovery',
         rationale:
           actionability?.reasonSummary ??
-          "A same-day logistics issue is already on file, so the next move should reduce friction and make the recovery path explicit.",
-        draft: `Hi ${quiet} — if the current timing for ${planLabel} slipped, try one direct recovery: “I’m still interested, but the current timing is off for me. Would ${match.plan?.startsAt ? "later today" : "another easy window"} feel easier, or should we pick a cleaner time?”`,
+          'A same-day logistics issue is already on file, so the next move should reduce friction and make the recovery path explicit.',
+        draft: `Hi ${quiet} — if the current timing for ${planLabel} slipped, try one direct recovery: “I’m still interested, but the current timing is off for me. Would ${match.plan?.startsAt ? 'later today' : 'another easy window'} feel easier, or should we pick a cleaner time?”`,
       };
-    case "day_of_help":
+    case 'day_of_help':
       return {
         family,
-        title: "Date-day help",
+        title: 'Date-day help',
         rationale:
           actionability?.reasonSummary ??
-          "A member asked concierge for same-day help, so the draft should lower pressure and clarify the cleanest next move.",
+          'A member asked concierge for same-day help, so the draft should lower pressure and clarify the cleanest next move.',
         draft: `Hi ${quiet} — you do not need to force today’s plan as written. A useful same-day reply can be simple: “I still want to handle this honestly, but I need to slow the logistics down for a moment. I can confirm the current plan, suggest another time, or explain the blocker more clearly — whichever is most accurate.”`,
       };
-    case "no_show_support":
+    case 'no_show_support':
       return {
         family,
-        title: "No-show support",
+        title: 'No-show support',
         rationale:
           actionability?.reasonSummary ??
-          "A possible no-show signal is on file, so concierge should stay supportive and factual rather than momentum-oriented.",
+          'A possible no-show signal is on file, so concierge should stay supportive and factual rather than momentum-oriented.',
         draft: `Hi ${quiet} — I’m sorry this got messy. You do not need to smooth it over right now. A grounded next step could be: “I’m marking this as a missed plan for now. If there’s a real explanation, you can share it plainly. If not, I’m going to step back.”`,
       };
-    case "bridge_to_reconfirm":
+    case 'bridge_to_reconfirm':
       return {
         family,
-        title: "Bridge to reconfirm",
+        title: 'Bridge to reconfirm',
         rationale:
           actionability?.reasonSummary ??
-          "A live plan exists, but the next message needs to restate the current details and make the response path easy.",
+          'A live plan exists, but the next message needs to restate the current details and make the response path easy.',
         draft: `Hi ${quiet} — just grounding the current plan so it is easy to answer. Right now the working plan is ${planLabel} around ${planTime}. If that still works, a simple yes is enough. If the timing is off, suggest one easier option instead of starting from scratch.`,
       };
-    case "different_time_suggestion":
+    case 'different_time_suggestion':
       return {
         family,
-        title: "Different-time suggestion",
+        title: 'Different-time suggestion',
         rationale:
           actionability?.reasonSummary ??
-          "A member said the current time does not work, so the recovery move should be one concrete alternative rather than vague rescheduling.",
+          'A member said the current time does not work, so the recovery move should be one concrete alternative rather than vague rescheduling.',
         draft: `Hi ${quiet} — if the current time for ${planLabel} is off, try one specific recovery instead of a generic “let’s reschedule”: “That timing is tight for me, but I’d still be open to this. Would later this week or early next week feel easier for you?”`,
       };
-    case "more_chat_before_plan":
+    case 'more_chat_before_plan':
       return {
         family,
-        title: "More chat before plan",
+        title: 'More chat before plan',
         rationale:
           actionability?.reasonSummary ??
-          "A member is not ready to confirm yet, so the next message should earn one more warm exchange before pushing logistics.",
+          'A member is not ready to confirm yet, so the next message should earn one more warm exchange before pushing logistics.',
         draft: `Hi ${quiet} — the useful next move is not more logistics yet. Try one bridge message: “I’m still interested, I just want one more real exchange before we lock anything in. What usually makes a first plan feel easier for you?”`,
       };
-    case "concierge_help_offer":
+    case 'concierge_help_offer':
       return {
         family,
-        title: "Concierge help offer",
+        title: 'Concierge help offer',
         rationale:
           actionability?.reasonSummary ??
-          "A member explicitly asked concierge for help, so the reply should lower pressure and clarify the easiest next step.",
+          'A member explicitly asked concierge for help, so the reply should lower pressure and clarify the easiest next step.',
         draft: `Hi ${quiet} — no pressure to force this plan as written. If it helps, we can keep the current idea simple, suggest one easier time, or slow it down for a bit more chat first. The useful next reply is just the clearest honest one, not the most enthusiastic one.`,
       };
-    case "reply_assist":
+    case 'reply_assist':
       return {
         family,
-        title: "Reply assist",
+        title: 'Reply assist',
         rationale:
           actionability?.reasonSummary ??
-          "The thread already has live signal, so the next draft should help the quieter side answer clearly without jumping into logistics too early.",
+          'The thread already has live signal, so the next draft should help the quieter side answer clearly without jumping into logistics too early.',
         draft: `Hi ${quiet} — the useful next move is one simple reply that keeps the thread moving: “That sounds easy for me too. I’d be up for keeping this simple — what kind of first plan usually feels low-pressure for you?”`,
       };
-    case "momentum_nudge":
+    case 'momentum_nudge':
       return {
         family,
-        title: "Momentum nudge",
+        title: 'Momentum nudge',
         rationale:
           actionability?.reasonSummary ??
-          "The thread is starting to cool, so the draft should be light, human, and easy to answer.",
+          'The thread is starting to cool, so the draft should be light, human, and easy to answer.',
         draft: `Hi ${quiet} — if you still want to keep this thread alive with ${lead}, one low-pressure follow-up is enough: “Hey, this got away from me a little. If you’re still open, I’d be up for keeping it simple and seeing what feels easiest from here.”`,
       };
-    case "plan_confirmation_nudge":
+    case 'plan_confirmation_nudge':
       return {
         family,
-        title: "Plan-confirmation nudge",
+        title: 'Plan-confirmation nudge',
         rationale:
-          actionability?.reasonSummary ??
-          "This match looks ready for a more concrete next step.",
-        draft: `Hi ${first} and ${second} — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. ${match.plan ? `Right now the working plan is ${planLabel} around ${planTime}.` : ""}`.trim(),
+          actionability?.reasonSummary ?? 'This match looks ready for a more concrete next step.',
+        draft:
+          `Hi ${first} and ${second} — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. ${match.plan ? `Right now the working plan is ${planLabel} around ${planTime}.` : ''}`.trim(),
       };
-    case "reflection_follow_up":
+    case 'reflection_follow_up':
       return {
         family,
-        title: "Reflection follow-up",
+        title: 'Reflection follow-up',
         rationale:
           actionability?.reasonSummary ??
-          "The scheduled time passed, and the useful missing signal is the private check-in.",
+          'The scheduled time passed, and the useful missing signal is the private check-in.',
         draft: `Hi ${first} and ${second} — quick private follow-up after ${planLabel}. No pressure to continue anything. I’d mainly love to know whether it happened, how it felt logistically, and whether you want help with any next step.`,
       };
-    case "outcome_resolution_check_in":
+    case 'outcome_resolution_check_in':
       return {
         family,
-        title: "Outcome-resolution check-in",
+        title: 'Outcome-resolution check-in',
         rationale:
           actionability?.reasonSummary ??
-          "The missing signal is the private answer about what actually happened and what the member wants next.",
+          'The missing signal is the private answer about what actually happened and what the member wants next.',
         draft: `Hi ${quiet} — no pressure to land on a perfect next move right away. The useful check-in is just the truthful one: did ${planLabel} actually happen, and if it did, are you leaning toward another date, still unsure, or ready to close it out?`,
       };
-    case "outcome_recovery_support":
+    case 'outcome_recovery_support':
       return {
         family,
-        title: "Outcome recovery support",
+        title: 'Outcome recovery support',
         rationale:
           actionability?.reasonSummary ??
-          "The plan did not land cleanly, so the next message should focus on recovery or closure instead of pretending momentum is intact.",
+          'The plan did not land cleanly, so the next message should focus on recovery or closure instead of pretending momentum is intact.',
         draft: `Hi ${quiet} — if ${planLabel} did not actually happen, the useful next note is simple and honest: “I want to name this clearly so it does not stay vague. That plan did not land for me. If you want to try one cleaner next step, I’m open to that. If not, I’d rather close this out directly.”`,
       };
-    case "second_date_follow_up":
+    case 'second_date_follow_up':
       return {
         family,
-        title: "Second-date follow-up",
+        title: 'Second-date follow-up',
         rationale:
           actionability?.reasonSummary ??
-          "Private follow-through signals point toward another date, so the draft should stay clear and low-pressure.",
+          'Private follow-through signals point toward another date, so the draft should stay clear and low-pressure.',
         draft: `Hi ${quiet} — if you want a second-date follow-up with ${lead}, keep it easy to answer: “I enjoyed meeting you and I’d be open to doing that again. If you feel the same, would another simple public plan sometime soon feel easy for you?”`,
       };
-    case "second_date_bridge":
+    case 'second_date_bridge':
       return {
         family,
-        title: "Second-date bridge",
+        title: 'Second-date bridge',
         rationale:
           actionability?.reasonSummary ??
-          "The mutual post-date loop supports another date, so the next draft can be slightly more confident without sounding automatic.",
+          'The mutual post-date loop supports another date, so the next draft can be slightly more confident without sounding automatic.',
         draft: `Hi ${quiet} — the useful second-date note here is warm but still easy to answer: “I liked meeting you and I’d be up for seeing you again. If another simple plan sounds good on your side too, would next week feel easier for a quick coffee, walk, or drink?”`,
       };
-    case "soft_hold_follow_up":
+    case 'second_date_gentle_opener':
       return {
         family,
-        title: "Soft-hold follow-up",
+        title: 'Second-date gentle opener',
         rationale:
           actionability?.reasonSummary ??
-          "The post-date loop is not fully aligned yet, so the next draft should lower pressure rather than chase certainty.",
+          'The shared next-step loop says another date looks possible, but the ask should still stay easy and non-assumptive.',
+        draft: `Hi ${quiet} — if you want a gentle second-date opener with ${lead}, keep it light: “I had a good time and I’d be open to seeing you again if it feels easy on your side too. If another simple public plan sounds good, I’d be up for that.”`,
+      };
+    case 'second_date_specific_proposal':
+      return {
+        family,
+        title: 'Second-date specific proposal',
+        rationale:
+          actionability?.reasonSummary ??
+          'The shared next-step loop supports a second-date ask and the member explicitly wants proposal help.',
+        draft: `Hi ${quiet} — this is ready for one concrete option: “I had a good time meeting you and I’d be up for doing that again. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : 'next Thursday evening'} feel easy, or is there another simple public option you’d prefer?”`,
+      };
+    case 'keep_light_bridge':
+      return {
+        family,
+        title: 'Keep-it-light bridge',
+        rationale:
+          actionability?.reasonSummary ??
+          'The shared next-step loop says a lighter bridge is more truthful than pushing for certainty right now.',
+        draft: `Hi ${quiet} — if you want to keep this light with ${lead}, try: “No rush on my side. I mostly wanted to leave room for another conversation whenever it feels natural, without forcing a plan too quickly.”`,
+      };
+    case 'soft_hold_follow_up':
+      return {
+        family,
+        title: 'Soft-hold follow-up',
+        rationale:
+          actionability?.reasonSummary ??
+          'The post-date loop is not fully aligned yet, so the next draft should lower pressure rather than chase certainty.',
         draft: `Hi ${quiet} — if you want to keep this grounded without forcing it forward, try: “No rush on my side. I mostly wanted to leave room for a clear next step whenever it feels right, whether that means another conversation, a simple plan later, or just leaving it here honestly.”`,
       };
-    case "graceful_close_note":
+    case 'graceful_close_note':
       return {
         family,
-        title: "Graceful close note",
+        title: 'Graceful close note',
         rationale:
           actionability?.reasonSummary ??
-          "The private outcome loop points toward a calm close, so the message should be short, respectful, and final enough to reduce ambiguity.",
+          'The private outcome loop points toward a calm close, so the message should be short, respectful, and final enough to reduce ambiguity.',
         draft: `Hi ${quiet} — if you want to close this with ${lead}, a concise note is enough: “Thanks again for meeting / trying to coordinate. I’m going to leave this here rather than keep it open-ended, but I appreciate the time.”`,
       };
-    case "graceful_close_support":
+    case 'graceful_close_message':
       return {
         family,
-        title: "Graceful close support",
+        title: 'Graceful close message',
         rationale:
           actionability?.reasonSummary ??
-          "The mutual follow-through points toward a calm close, so the draft should reduce ambiguity without sounding punitive.",
+          'The shared next-step loop points toward a calm close, so the note should be clear, respectful, and final enough to reduce ambiguity.',
+        draft: `Hi ${quiet} — if you want to close this kindly with ${lead}, keep it simple: “Thanks again for the time and the conversation. I’m going to leave this here rather than stretch it out, but I appreciate the chance to connect.”`,
+      };
+    case 'graceful_close_support':
+      return {
+        family,
+        title: 'Graceful close support',
+        rationale:
+          actionability?.reasonSummary ??
+          'The mutual follow-through points toward a calm close, so the draft should reduce ambiguity without sounding punitive.',
         draft: `Hi ${quiet} — if you want a clean close with ${lead}, keep it simple: “Thanks again for the time. I’m going to leave this here rather than stretch it out, but I appreciate the conversation and wanted to be clear.”`,
       };
-    case "reengagement_assist":
+    case 'next_step_concierge_follow_up':
       return {
         family,
-        title: "Re-engagement assist",
+        title: 'Next-step concierge follow-up',
         rationale:
           actionability?.reasonSummary ??
-          "The thread cooled, so the next move should be optional, low-pressure, and easy to ignore.",
+          'The shared next-step loop says support, recovery, or careful phrasing is more truthful than forcing a clean decision alone.',
+        draft: `Hi ${quiet} — if the next move with ${lead} feels unclear, fragile, or heavier than a normal follow-up, you do not need to force it alone. We can help you sort out whether the cleanest move is a lighter bridge, a pause, a respectful close, or a support-first check-in.`,
+      };
+    case 'reengagement_assist':
+      return {
+        family,
+        title: 'Re-engagement assist',
+        rationale:
+          actionability?.reasonSummary ??
+          'The thread cooled, so the next move should be optional, low-pressure, and easy to ignore.',
         draft: `Hi ${quiet} — if you’re still open to this match, a gentle re-open is enough: “Hey, this slipped for me. If you’re still interested, I’d be open to keeping it simple and seeing if a quick coffee or walk sometime soon feels easy.”`,
       };
-    case "safety_support_check_in":
-    case "safety_follow_up_support":
+    case 'safety_support_check_in':
+    case 'safety_follow_up_support':
       return {
         family,
-        title: "Safety / support check-in",
+        title: 'Safety / support check-in',
         rationale:
           actionability?.reasonSummary ??
-          "Safety context is present, so the outreach should stay supportive rather than momentum-building.",
+          'Safety context is present, so the outreach should stay supportive rather than momentum-building.',
         draft: `Hi ${quiet} — checking in privately after your interaction with ${lead}. No pressure to reply in detail, and no pressure to continue the thread. If anything felt off, uncomfortable, or unsafe, we can help you think through next steps and you do not need to keep engaging.`,
       };
     default:

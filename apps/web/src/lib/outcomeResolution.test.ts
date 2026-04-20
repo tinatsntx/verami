@@ -31,6 +31,8 @@ function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchP
       needsRecovery: false,
       needsSafetyFollowUp: false,
     },
+    viewerNextStep: null,
+    nextStepAlignment: null,
     ...overrides,
   };
 }
