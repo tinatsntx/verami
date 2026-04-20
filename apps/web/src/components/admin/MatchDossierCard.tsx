@@ -589,14 +589,69 @@ export function MatchDossierCard({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Follow-through summary
           </p>
-          <p className="mt-2 text-sm font-semibold text-slate-900">
-            {followThroughSummary.summary}
-          </p>
-          <ul className="mt-2 space-y-1 text-xs text-slate-600">
-            {followThroughSummary.bullets.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Trajectory so far
+              </p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">
+                {followThroughSummary.trajectory}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                {formatStatusLabel(followThroughSummary.primaryStatus)} ·{' '}
+                {formatStatusLabel(followThroughSummary.queueBucket)} ·{' '}
+                {formatStatusLabel(followThroughSummary.stalenessBucket)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Current friction point
+              </p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">
+                {followThroughSummary.currentFrictionPoint}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">{followThroughSummary.reasonSummary}</p>
+            </div>
+          </div>
+          <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Recommended next action
+            </p>
+            <p className="mt-2 text-sm font-semibold text-slate-900">
+              {followThroughSummary.recommendedActionText}
+            </p>
+            <p className="mt-2 text-xs text-slate-500">
+              {formatStatusLabel(followThroughSummary.recommendedAction)}
+            </p>
+          </div>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Safety / trust flags
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                {(followThroughSummary.safetyFlags.length || followThroughSummary.trustFlags.length
+                  ? [...followThroughSummary.safetyFlags, ...followThroughSummary.trustFlags]
+                  : ['No extra safety or trust flag is active in the shared summary.']
+                ).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                Last meaningful progress
+              </p>
+              <p className="mt-2 text-sm font-semibold text-slate-900">
+                {followThroughSummary.lastMeaningfulEvent}
+              </p>
+              <p className="mt-2 text-xs text-slate-500">
+                {followThroughSummary.lastMeaningfulAt
+                  ? new Date(followThroughSummary.lastMeaningfulAt).toLocaleString()
+                  : 'No saved follow-through timestamp yet'}
+              </p>
+            </div>
+          </div>
         </div>
       ) : null}
 

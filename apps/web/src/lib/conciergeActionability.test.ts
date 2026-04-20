@@ -85,13 +85,14 @@ function createMemberDossier(): MemberDossier {
     relatedMatches: [],
     warmIntroLoops: [],
     queueState: {
-      bucket: 'needs_action',
+      bucket: 'plan_assist_ready',
       priority: 'normal',
       reasonSummary: '1 planning thread still needs operator follow-through.',
       lastTouchedAt: new Date().toISOString(),
       latestAction: null,
       actionCount: 0,
     },
+    followThrough: null,
   };
 }
 
@@ -172,13 +173,14 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
       openModerationCases: 0,
     },
     queueState: {
-      bucket: 'needs_action',
+      bucket: 'plan_assist_ready',
       priority: 'normal',
       reasonSummary: 'An upcoming confirmed plan still needs operator follow-through.',
       lastTouchedAt: new Date().toISOString(),
       latestAction: null,
       actionCount: 0,
     },
+    followThrough: null,
   };
 
   return {
@@ -191,6 +193,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     plan: overrides.plan ?? base.plan,
     dateStake: overrides.dateStake ?? base.dateStake,
     warmIntroLoop: overrides.warmIntroLoop ?? base.warmIntroLoop,
+    followThrough: overrides.followThrough ?? base.followThrough,
   };
 }
 
@@ -213,6 +216,66 @@ describe('conciergeActionability', () => {
     expect(actionability?.state).toBe('planning_ready');
     expect(actionability?.suggestedPromptFamily).toBe('light_plan_ask');
     expect(actionability?.planReadiness?.state).toBe('ready_for_light_plan_ask');
+  });
+
+  it('maps the shared follow-through summary into queue-driven operator actionability', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        followThrough: {
+          primaryStatus: 'date_day_attention',
+          queueBucket: 'date_day_attention',
+          attentionLevel: 'high',
+          recommendedAction: 'date_day_support',
+          trajectory: 'A live plan reached the date-day window.',
+          currentFrictionPoint: 'A member asked concierge for same-day help.',
+          recommendedActionText: 'Offer one calm same-day support path.',
+          reasonSummary:
+            'A member explicitly asked concierge for same-day help before the plan can settle cleanly.',
+          lastMeaningfulAt: new Date().toISOString(),
+          lastMeaningfulEvent: 'Date-day signal saved.',
+          stalenessBucket: 'fresh',
+          operatorHelpAvailable: true,
+          safetyActive: false,
+          safetyFlags: [],
+          trustFlags: [],
+          bullets: [],
+        },
+        plan: {
+          id: 'plan-1',
+          status: 'confirmed',
+          activity: 'Coffee',
+          venue: 'Oak Cliff',
+          startsAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+          updatedAt: new Date().toISOString(),
+          isPast: false,
+          feedbacks: [],
+          responseLoop: null,
+          dayOfLoop: {
+            status: 'needs_day_of_help',
+            memberStates: [],
+            waitingOnMemberIds: [],
+            viewedMemberIds: [],
+            pendingSignalMemberIds: [],
+            stillOnMemberIds: [],
+            runningLateMemberIds: [],
+            needsNewTimeMemberIds: [],
+            helpRequestedMemberIds: ['member-b'],
+            noShowReportedMemberIds: [],
+            latestSignalAt: new Date().toISOString(),
+            allSet: false,
+            needsRecovery: true,
+          },
+          outcomeLoop: null,
+          alignmentLoop: null,
+          nextStepLoop: null,
+        },
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.state).toBe('date_day_help_requested');
+    expect(actionability?.suggestedPromptFamily).toBe('day_of_help');
+    expect(actionability?.priority).toBe('high');
   });
 
   it('prioritizes opening-move assist when mutual interest or concierge help is already on file', () => {
@@ -808,6 +871,6 @@ describe('conciergeActionability', () => {
     const matchSummary = buildMatchFollowThroughSummary(createMatchDossier());
 
     expect(memberSummary?.summary).toContain('follows through');
-    expect(matchSummary?.summary).toContain('No confirmed plan');
+    expect(matchSummary?.reasonSummary).toContain('No confirmed plan');
   });
 });

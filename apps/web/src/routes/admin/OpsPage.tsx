@@ -1,22 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
-import { ConciergeActionEditorCard, type ConciergeActionFormState } from "../../components/admin/ConciergeActionEditorCard";
-import { ConciergeActionTimelineCard } from "../../components/admin/ConciergeActionTimelineCard";
-import { ConciergeAssignmentCard } from "../../components/admin/ConciergeAssignmentCard";
-import { ConciergeDraftCard } from "../../components/admin/ConciergeDraftCard";
-import { IntroPacketEditorCard, type IntroPacketFormState } from "../../components/admin/IntroPacketEditorCard";
-import { IntroPacketPreviewCard } from "../../components/admin/IntroPacketPreviewCard";
-import { NudgeActionCard, type NudgeActionFormState } from "../../components/admin/NudgeActionCard";
-import { ConciergeQueueList } from "../../components/admin/ConciergeQueueList";
-import { MatchDossierCard } from "../../components/admin/MatchDossierCard";
-import { MemberDossierCard } from "../../components/admin/MemberDossierCard";
+import {
+  ConciergeActionEditorCard,
+  type ConciergeActionFormState,
+} from '../../components/admin/ConciergeActionEditorCard';
+import { ConciergeActionTimelineCard } from '../../components/admin/ConciergeActionTimelineCard';
+import { ConciergeAssignmentCard } from '../../components/admin/ConciergeAssignmentCard';
+import { ConciergeDraftCard } from '../../components/admin/ConciergeDraftCard';
+import {
+  IntroPacketEditorCard,
+  type IntroPacketFormState,
+} from '../../components/admin/IntroPacketEditorCard';
+import { IntroPacketPreviewCard } from '../../components/admin/IntroPacketPreviewCard';
+import { NudgeActionCard, type NudgeActionFormState } from '../../components/admin/NudgeActionCard';
+import { ConciergeQueueList } from '../../components/admin/ConciergeQueueList';
+import { MatchDossierCard } from '../../components/admin/MatchDossierCard';
+import { MemberDossierCard } from '../../components/admin/MemberDossierCard';
 import {
   buildConciergeDraft,
   buildConciergeActionability,
   buildMatchFollowThroughSummary,
   buildMemberReliabilitySummary,
-  conciergeActionStatusLabels,
+  conciergeQueueBucketLabels,
   conciergeActionTypeLabels,
   type AdminConciergeWorkspace,
   type ConciergeActionRecord,
@@ -26,7 +32,7 @@ import {
   type ConciergeQueueBucket,
   findLatestConciergeActionByType,
   findLatestTimelineEvent,
-} from "../../lib/conciergeActionability";
+} from '../../lib/conciergeActionability';
 
 type StakeItem = {
   id: string;
@@ -76,10 +82,10 @@ type MatchOpsKpi = {
 type MatchOpsAlert = {
   key: string;
   title: string;
-  status: "healthy" | "watch" | "alert" | "insufficient_data";
+  status: 'healthy' | 'watch' | 'alert' | 'insufficient_data';
   value: number | null;
-  unit: "percent";
-  direction: "below" | "above";
+  unit: 'percent';
+  direction: 'below' | 'above';
   watchThreshold: number;
   alertThreshold: number;
   summary: string;
@@ -146,7 +152,7 @@ type TrustFeatureStatus = {
   providerConfigured: boolean;
   providerName: string | null;
   memberClaim: string;
-  health: "healthy" | "degraded" | "disabled";
+  health: 'healthy' | 'degraded' | 'disabled';
   disabledReason: string | null;
   lastHealthCheckAt: string;
 };
@@ -154,13 +160,13 @@ type TrustFeatureStatus = {
 type PilotHealthAlert = {
   key: string;
   title: string;
-  status: "healthy" | "watch" | "alert";
+  status: 'healthy' | 'watch' | 'alert';
   value: number;
   threshold: number;
   summary: string;
 };
 
-type ReadinessStatus = "green" | "yellow" | "red";
+type ReadinessStatus = 'green' | 'yellow' | 'red';
 
 type PilotWindowKpis = {
   invitesSent: number;
@@ -192,7 +198,7 @@ type LaunchChange = {
 
 type LaunchPreset = {
   effectiveMode: string;
-  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  mode: 'WAITLIST_ONLY' | 'INVITE_ONLY' | 'PUBLIC';
   regionEnabled: boolean;
   admitsPaused: boolean;
   invitesPaused: boolean;
@@ -204,7 +210,7 @@ type LaunchPreset = {
 type CronTaskHealth = {
   key: string;
   label: string;
-  status: "healthy" | "watch" | "alert";
+  status: 'healthy' | 'watch' | 'alert';
   lastSuccessAt: string | null;
   lastAttemptAt: string | null;
   backlogCount: number;
@@ -214,14 +220,14 @@ type CronTaskHealth = {
 };
 
 type ReleaseManualCheck = {
-  status: "passed" | "failed" | "skipped" | "not_run";
+  status: 'passed' | 'failed' | 'skipped' | 'not_run';
   notes: string | null;
   evidenceLinks: string[];
 };
 
-type ReleaseRecordSource = "managed_runner" | "admin_ui" | "unknown";
+type ReleaseRecordSource = 'managed_runner' | 'admin_ui' | 'unknown';
 
-type ReleaseAuthoritativeOutcome = "pilot_go" | "no_go/freeze" | "awaiting_operator_dispatch";
+type ReleaseAuthoritativeOutcome = 'pilot_go' | 'no_go/freeze' | 'awaiting_operator_dispatch';
 
 type ReleaseEvidenceMetadata = {
   releaseSha: string;
@@ -238,7 +244,7 @@ type ReleaseEvidenceMetadata = {
 
 type PilotDrillRecord = {
   drillKey: string;
-  status: "completed" | "failed" | "pending";
+  status: 'completed' | 'failed' | 'pending';
   environmentLabel: string;
   environmentTag: string;
   commitSha: string;
@@ -276,7 +282,7 @@ type ReleaseAttestationRecord = {
 };
 
 type ReleaseAttestationCaptureRecord = {
-  schemaVersion: "phase_2_7_attestation" | "phase_2_9_attestation" | "phase_2_10_attestation";
+  schemaVersion: 'phase_2_7_attestation' | 'phase_2_9_attestation' | 'phase_2_10_attestation';
   environmentLabel: string;
   environmentTag: string;
   recordedAt: string;
@@ -286,7 +292,10 @@ type ReleaseAttestationCaptureRecord = {
 };
 
 type ReleaseHealthCaptureRecord = {
-  schemaVersion: "phase_2_7_health_capture" | "phase_2_9_health_capture" | "phase_2_10_health_capture";
+  schemaVersion:
+    | 'phase_2_7_health_capture'
+    | 'phase_2_9_health_capture'
+    | 'phase_2_10_health_capture';
   environmentLabel: string;
   environmentTag: string;
   regionKey: string;
@@ -301,7 +310,7 @@ type ReleaseHealthCaptureRecord = {
   };
   protectedHealth: {
     readinessStatus: ReadinessStatus;
-    readinessRecommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    readinessRecommendation: 'pilot_go' | 'pilot_go_with_restrictions' | 'no_go';
     readinessReasons: string[];
     worker: {
       status: ReadinessStatus;
@@ -332,7 +341,7 @@ type ReleaseHealthCaptureRecord = {
   };
   pilotReadiness: {
     status: ReadinessStatus;
-    recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    recommendation: 'pilot_go' | 'pilot_go_with_restrictions' | 'no_go';
     reasons: string[];
     effectiveMode: string;
     effectiveLabel: string;
@@ -351,8 +360,8 @@ type ReleaseHealthCaptureRecord = {
 };
 
 type ReleaseCohortEventRecord = {
-  schemaVersion: "phase_2_7_cohort_event" | "phase_2_9_cohort_event" | "phase_2_10_cohort_event";
-  eventType: "activation" | "freeze";
+  schemaVersion: 'phase_2_7_cohort_event' | 'phase_2_9_cohort_event' | 'phase_2_10_cohort_event';
+  eventType: 'activation' | 'freeze';
   environmentLabel: string;
   regionKey: string;
   effectiveModeBefore: string;
@@ -368,7 +377,7 @@ type ReleaseCohortEventRecord = {
 };
 
 type ReleaseSignoffRecord = {
-  schemaVersion: "phase_2_6" | "phase_2_7" | "phase_2_8" | "phase_2_9" | "phase_2_10";
+  schemaVersion: 'phase_2_6' | 'phase_2_7' | 'phase_2_8' | 'phase_2_9' | 'phase_2_10';
   reviewer: string;
   environmentLabel: string;
   environmentTag?: string | null;
@@ -393,7 +402,7 @@ type ReleaseSignoffRecord = {
   };
   protectedHealth: {
     readinessStatus: ReadinessStatus;
-    readinessRecommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    readinessRecommendation: 'pilot_go' | 'pilot_go_with_restrictions' | 'no_go';
     readinessReasons: string[];
     worker: {
       status: ReadinessStatus;
@@ -424,7 +433,7 @@ type ReleaseSignoffRecord = {
   };
   commands: Array<{
     name: string;
-    status: "passed" | "failed" | "skipped" | "not_run";
+    status: 'passed' | 'failed' | 'skipped' | 'not_run';
     output: string | null;
     required: boolean;
   }>;
@@ -465,27 +474,27 @@ type ReleaseSignoffRecord = {
       passed: boolean;
       commands: Array<{
         name: string;
-        status: "passed" | "failed" | "skipped" | "not_run";
+        status: 'passed' | 'failed' | 'skipped' | 'not_run';
         output: string | null;
         required: boolean;
       }>;
     };
   };
-  recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+  recommendation: 'pilot_go' | 'pilot_go_with_restrictions' | 'no_go';
   summary: string | null;
   liveEvidence?: {
-    attestationSource: "backend_capture" | "file";
+    attestationSource: 'backend_capture' | 'file';
     attestationRecordedAt: string | null;
     healthCaptureRecordedAt: string | null;
     healthCaptureFreshUntil: string | null;
     healthCaptureActor: string | null;
     healthCaptureEnvironmentTag: string | null;
-    drillSource: "backend_capture" | "file";
+    drillSource: 'backend_capture' | 'file';
     requiredDrillMaxAgeHours: number;
     bundleJsonPath: string | null;
   } | null;
   managedRunner?: {
-    runnerType: "managed" | "local";
+    runnerType: 'managed' | 'local';
     environmentName: string | null;
     workflowName: string | null;
     workflowRunId: string | null;
@@ -498,7 +507,7 @@ type ReleaseSignoffRecord = {
 };
 
 type ReleaseLaunchPosture = {
-  status: "pilot_go" | "no_go" | "freeze" | "stale" | "unknown" | "awaiting_operator_dispatch";
+  status: 'pilot_go' | 'no_go' | 'freeze' | 'stale' | 'unknown' | 'awaiting_operator_dispatch';
   reason: string | null;
   commitSha: string | null;
   environmentLabel: string | null;
@@ -553,13 +562,13 @@ type PilotHealthSnapshot = {
   generatedAt: string;
   readiness: {
     status: ReadinessStatus;
-    recommendation: "pilot_go" | "pilot_go_with_restrictions" | "no_go";
+    recommendation: 'pilot_go' | 'pilot_go_with_restrictions' | 'no_go';
     reasons: string[];
   };
   region: {
     regionKey: string;
     name: string;
-    mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+    mode: 'WAITLIST_ONLY' | 'INVITE_ONLY' | 'PUBLIC';
     regionEnabled: boolean;
     admitsPaused: boolean;
     invitesPaused: boolean;
@@ -698,14 +707,14 @@ type PilotHealthSnapshot = {
       oldestReadyExportAgeHours: number;
     };
     latestJobs: {
-        purge: { status: string; completedAt: string | null } | null;
-        accountDeletion: { status: string; completedAt: string | null } | null;
-      };
+      purge: { status: string; completedAt: string | null } | null;
+      accountDeletion: { status: string; completedAt: string | null } | null;
+    };
   };
   operations: {
     worker: {
       enabled: boolean;
-      status: "healthy" | "watch" | "alert";
+      status: 'healthy' | 'watch' | 'alert';
       summary: string;
       reasons: string[];
       unpublishedCount: number;
@@ -717,7 +726,7 @@ type PilotHealthSnapshot = {
       latestAttemptAt: string | null;
     };
     cron: {
-      status: "healthy" | "watch" | "alert";
+      status: 'healthy' | 'watch' | 'alert';
       summary: string;
       reasons: string[];
       tasks: CronTaskHealth[];
@@ -729,7 +738,7 @@ type PilotHealthSnapshot = {
   };
   watchMode: {
     activationStartedAt: string | null;
-    currentWindow: "pre_activation" | "day_0" | "hour_24_to_72" | "post_72h";
+    currentWindow: 'pre_activation' | 'day_0' | 'hour_24_to_72' | 'post_72h';
     freezeRecommended: boolean;
     ownerFields: {
       launchOwner: string | null;
@@ -739,7 +748,7 @@ type PilotHealthSnapshot = {
     abortThresholds: Array<{
       key: string;
       title: string;
-      status: "healthy" | "watch" | "alert";
+      status: 'healthy' | 'watch' | 'alert';
       value: number;
       threshold: number;
       summary: string;
@@ -748,10 +757,10 @@ type PilotHealthSnapshot = {
   alerts: PilotHealthAlert[];
 };
 
-type LoadState = "idle" | "loading" | "error";
+type LoadState = 'idle' | 'loading' | 'error';
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { credentials: "include" });
+  const res = await fetch(path, { credentials: 'include' });
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || `Request failed (${res.status})`);
@@ -761,10 +770,10 @@ async function fetchJson<T>(path: string): Promise<T> {
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
-    method: "POST",
-    credentials: "include",
+    method: 'POST',
+    credentials: 'include',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
   });
@@ -777,10 +786,10 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
 
 async function patchJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
-    method: "PATCH",
-    credentials: "include",
+    method: 'PATCH',
+    credentials: 'include',
     headers: {
-      "Content-Type": "application/json",
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
   });
@@ -793,17 +802,17 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
 
 function isoToLocalInput(value: string | null): string {
   if (!value) {
-    return "";
+    return '';
   }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
-    return "";
+    return '';
   }
   const year = parsed.getFullYear();
-  const month = String(parsed.getMonth() + 1).padStart(2, "0");
-  const day = String(parsed.getDate()).padStart(2, "0");
-  const hours = String(parsed.getHours()).padStart(2, "0");
-  const minutes = String(parsed.getMinutes()).padStart(2, "0");
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  const hours = String(parsed.getHours()).padStart(2, '0');
+  const minutes = String(parsed.getMinutes()).padStart(2, '0');
   return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
@@ -811,36 +820,36 @@ function localInputToIso(value: string): string {
   return value ? new Date(value).toISOString() : new Date().toISOString();
 }
 
-function readinessTone(status: ReadinessStatus): "healthy" | "watch" | "alert" {
-  if (status === "green") return "healthy";
-  if (status === "yellow") return "watch";
-  return "alert";
+function readinessTone(status: ReadinessStatus): 'healthy' | 'watch' | 'alert' {
+  if (status === 'green') return 'healthy';
+  if (status === 'yellow') return 'watch';
+  return 'alert';
 }
 
 function formatPercent(value: number | null): string {
-  return value == null ? "n/a" : `${value.toFixed(2)}%`;
+  return value == null ? 'n/a' : `${value.toFixed(2)}%`;
 }
 
 function formatStatusLabel(value: string | null | undefined): string {
-  return value ? value.replaceAll("_", " ") : "unknown";
+  return value ? value.replaceAll('_', ' ') : 'unknown';
 }
 
 function releasePostureTone(
-  status: ReleaseLaunchPosture["status"] | null | undefined,
-): "healthy" | "watch" | "alert" {
-  if (status === "pilot_go") {
-    return "healthy";
+  status: ReleaseLaunchPosture['status'] | null | undefined,
+): 'healthy' | 'watch' | 'alert' {
+  if (status === 'pilot_go') {
+    return 'healthy';
   }
-  if (status === "awaiting_operator_dispatch" || status === "stale") {
-    return "watch";
+  if (status === 'awaiting_operator_dispatch' || status === 'stale') {
+    return 'watch';
   }
-  return "alert";
+  return 'alert';
 }
 
 function downloadBlob(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
+  const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
   document.body.appendChild(anchor);
@@ -850,51 +859,56 @@ function downloadBlob(filename: string, content: string, type: string) {
 }
 
 const releaseManualCheckLabels: Record<string, string> = {
-  memberLoginLaunchGate: "Member login + launch gate",
-  inviteWaitlistPath: "Invite and waitlist path",
-  verificationStatusSurface: "Verification status surface",
-  privacyExport: "Privacy export surface",
-  privacyDeletion: "Privacy deletion surface",
-  reportToModerationCase: "Report -> moderation case",
-  adminOpsVisibility: "Admin ops visibility",
-  workerCronHealthVisibility: "Worker / cron visibility",
-  launchModeAuditTrail: "Launch mode audit trail",
+  memberLoginLaunchGate: 'Member login + launch gate',
+  inviteWaitlistPath: 'Invite and waitlist path',
+  verificationStatusSurface: 'Verification status surface',
+  privacyExport: 'Privacy export surface',
+  privacyDeletion: 'Privacy deletion surface',
+  reportToModerationCase: 'Report -> moderation case',
+  adminOpsVisibility: 'Admin ops visibility',
+  workerCronHealthVisibility: 'Worker / cron visibility',
+  launchModeAuditTrail: 'Launch mode audit trail',
 };
 
 const drillLabels: Record<string, string> = {
-  verification_vendor_outage: "Verification vendor outage",
-  report_spike: "Report spike",
-  waitlist_only_mode: "Waitlist-only mode",
-  worker_cron_stopped: "Worker / cron stopped",
-  mistaken_invite_flood: "Mistaken invite flood",
-  purge_backlog: "Purge backlog",
+  verification_vendor_outage: 'Verification vendor outage',
+  report_spike: 'Report spike',
+  waitlist_only_mode: 'Waitlist-only mode',
+  worker_cron_stopped: 'Worker / cron stopped',
+  mistaken_invite_flood: 'Mistaken invite flood',
+  purge_backlog: 'Purge backlog',
 };
 
 const manualCheckKeys = Object.keys(releaseManualCheckLabels);
 const drillKeys = Object.keys(drillLabels);
 
-function buildEmptyConciergeActionForm(targetType: ConciergeActionTargetType): ConciergeActionFormState {
+function buildEmptyConciergeActionForm(
+  targetType: ConciergeActionTargetType,
+): ConciergeActionFormState {
   return {
-    actionType: targetType === "member" ? "member_follow_up" : "match_plan_support",
-    status: "needs_action",
-    summary: "",
-    body: "",
-    reasonTagsCsv: "",
-    draftText: "",
-    assignedTo: "",
+    actionType: targetType === 'member' ? 'member_follow_up' : 'match_plan_support',
+    status: 'needs_action',
+    summary: '',
+    body: '',
+    reasonTagsCsv: '',
+    draftText: '',
+    assignedTo: '',
   };
 }
 
 function hydrateConciergeActionForm(
   targetType: ConciergeActionTargetType,
-  action: AdminConciergeWorkspace["actions"]["member"]["activeAction"] | AdminConciergeWorkspace["actions"]["member"]["latestAction"] | null,
+  action:
+    | AdminConciergeWorkspace['actions']['member']['activeAction']
+    | AdminConciergeWorkspace['actions']['member']['latestAction']
+    | null,
   fallbackSummary: string | null,
 ): ConciergeActionFormState {
   if (!action) {
     const empty = buildEmptyConciergeActionForm(targetType);
     return {
       ...empty,
-      summary: fallbackSummary ?? "",
+      summary: fallbackSummary ?? '',
     };
   }
 
@@ -902,10 +916,10 @@ function hydrateConciergeActionForm(
     actionType: action.actionType as ConciergeActionType,
     status: action.status,
     summary: action.summary,
-    body: action.body ?? "",
-    reasonTagsCsv: action.reasonTags.join(", "),
-    draftText: action.draftText ?? "",
-    assignedTo: action.assignedTo ?? "",
+    body: action.body ?? '',
+    reasonTagsCsv: action.reasonTags.join(', '),
+    draftText: action.draftText ?? '',
+    assignedTo: action.assignedTo ?? '',
   };
 }
 
@@ -913,7 +927,7 @@ function parseReasonTagsCsv(value: string): string[] {
   return Array.from(
     new Set(
       value
-        .split(",")
+        .split(',')
         .map((item) => item.trim())
         .filter(Boolean),
     ),
@@ -929,22 +943,22 @@ function parseWarmIntroBullets(value: string): string[] {
 }
 
 function joinWarmIntroBullets(items: string[] | null | undefined): string {
-  return (items ?? []).join("\n");
+  return (items ?? []).join('\n');
 }
 
 function buildEmptyIntroPacketForm(): IntroPacketFormState {
   return {
-    workflowStatus: "draft",
-    audience: "both",
-    summary: "",
-    headline: "",
-    whyThisCouldWorkText: "",
-    conversationStarter: "",
-    goodNextStep: "",
-    safetyNote: "",
-    internalNote: "",
-    assignedTo: "",
-    reasonTagsCsv: "",
+    workflowStatus: 'draft',
+    audience: 'both',
+    summary: '',
+    headline: '',
+    whyThisCouldWorkText: '',
+    conversationStarter: '',
+    goodNextStep: '',
+    safetyNote: '',
+    internalNote: '',
+    assignedTo: '',
+    reasonTagsCsv: '',
   };
 }
 
@@ -956,8 +970,8 @@ function hydrateIntroPacketForm(
   if (!action?.warmIntro) {
     return {
       ...buildEmptyIntroPacketForm(),
-      summary: fallbackSummary ?? "",
-      assignedTo: assignedTo ?? "",
+      summary: fallbackSummary ?? '',
+      assignedTo: assignedTo ?? '',
     };
   }
 
@@ -969,22 +983,22 @@ function hydrateIntroPacketForm(
     whyThisCouldWorkText: joinWarmIntroBullets(action.warmIntro.whyThisCouldWork),
     conversationStarter: action.warmIntro.conversationStarter,
     goodNextStep: action.warmIntro.goodNextStep,
-    safetyNote: action.warmIntro.safetyNote ?? "",
-    internalNote: action.body ?? "",
-    assignedTo: action.assignedTo ?? assignedTo ?? "",
-    reasonTagsCsv: action.reasonTags.join(", "),
+    safetyNote: action.warmIntro.safetyNote ?? '',
+    internalNote: action.body ?? '',
+    assignedTo: action.assignedTo ?? assignedTo ?? '',
+    reasonTagsCsv: action.reasonTags.join(', '),
   };
 }
 
 function buildEmptyNudgeActionForm(promptFamily: ConciergePromptFamily): NudgeActionFormState {
   return {
-    workflowStatus: "drafted",
+    workflowStatus: 'drafted',
     promptFamily,
-    summary: "",
-    draftText: "",
-    internalNote: "",
-    assignedTo: "",
-    reasonTagsCsv: "",
+    summary: '',
+    draftText: '',
+    internalNote: '',
+    assignedTo: '',
+    reasonTagsCsv: '',
   };
 }
 
@@ -997,8 +1011,8 @@ function hydrateNudgeActionForm(
   if (!action?.guidedNudge) {
     return {
       ...buildEmptyNudgeActionForm(promptFamily),
-      summary: fallbackSummary ?? "",
-      assignedTo: assignedTo ?? "",
+      summary: fallbackSummary ?? '',
+      assignedTo: assignedTo ?? '',
     };
   }
 
@@ -1006,35 +1020,35 @@ function hydrateNudgeActionForm(
     workflowStatus: action.guidedNudge.status,
     promptFamily,
     summary: action.summary,
-    draftText: action.guidedNudge.draftText ?? action.draftText ?? "",
-    internalNote: action.body ?? "",
-    assignedTo: action.assignedTo ?? assignedTo ?? "",
-    reasonTagsCsv: action.reasonTags.join(", "),
+    draftText: action.guidedNudge.draftText ?? action.draftText ?? '',
+    internalNote: action.body ?? '',
+    assignedTo: action.assignedTo ?? assignedTo ?? '',
+    reasonTagsCsv: action.reasonTags.join(', '),
   };
 }
 
 function deriveWarmIntroActionStatus(
-  workflowStatus: IntroPacketFormState["workflowStatus"],
-): ConciergeActionFormState["status"] {
-  if (workflowStatus === "ready") {
-    return "waiting_on_member";
+  workflowStatus: IntroPacketFormState['workflowStatus'],
+): ConciergeActionFormState['status'] {
+  if (workflowStatus === 'ready') {
+    return 'waiting_on_member';
   }
-  if (workflowStatus === "archived" || workflowStatus === "superseded") {
-    return "resolved";
+  if (workflowStatus === 'archived' || workflowStatus === 'superseded') {
+    return 'resolved';
   }
-  return "needs_action";
+  return 'needs_action';
 }
 
 function deriveGuidedNudgeActionStatus(
-  workflowStatus: NudgeActionFormState["workflowStatus"],
-): ConciergeActionFormState["status"] {
-  if (workflowStatus === "sent_via_existing_channel") {
-    return "waiting_on_member";
+  workflowStatus: NudgeActionFormState['workflowStatus'],
+): ConciergeActionFormState['status'] {
+  if (workflowStatus === 'sent_via_existing_channel') {
+    return 'waiting_on_member';
   }
-  if (workflowStatus === "dismissed") {
-    return "resolved";
+  if (workflowStatus === 'dismissed') {
+    return 'resolved';
   }
-  return "needs_action";
+  return 'needs_action';
 }
 
 function defaultManualCheckSelections() {
@@ -1053,94 +1067,104 @@ export function OpsPage() {
   const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
   const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
   const [releaseEvidence, setReleaseEvidence] = useState<ReleaseEvidenceBundle | null>(null);
-  const [conciergeWorkspace, setConciergeWorkspace] = useState<AdminConciergeWorkspace | null>(null);
-  const [identityFilter, setIdentityFilter] = useState<"unverified" | "pending" | "rejected">("pending");
-  const [state, setState] = useState<LoadState>("idle");
+  const [conciergeWorkspace, setConciergeWorkspace] = useState<AdminConciergeWorkspace | null>(
+    null,
+  );
+  const [identityFilter, setIdentityFilter] = useState<'unverified' | 'pending' | 'rejected'>(
+    'pending',
+  );
+  const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [actionState, setActionState] = useState<"idle" | "working" | "error" | "success">("idle");
+  const [actionState, setActionState] = useState<'idle' | 'working' | 'error' | 'success'>('idle');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
-  const [conciergeQueueBucket, setConciergeQueueBucket] = useState<ConciergeQueueBucket>("needs_action");
-  const [conciergeTargetType, setConciergeTargetType] = useState<ConciergeActionTargetType>("match");
-  const [conciergeDraftMode, setConciergeDraftMode] = useState<"current" | "new">("current");
-  const [conciergeActionState, setConciergeActionState] = useState<"idle" | "working" | "error" | "success">("idle");
+  const [conciergeQueueBucket, setConciergeQueueBucket] =
+    useState<ConciergeQueueBucket>('plan_assist_ready');
+  const [conciergeTargetType, setConciergeTargetType] =
+    useState<ConciergeActionTargetType>('match');
+  const [conciergeDraftMode, setConciergeDraftMode] = useState<'current' | 'new'>('current');
+  const [conciergeActionState, setConciergeActionState] = useState<
+    'idle' | 'working' | 'error' | 'success'
+  >('idle');
   const [conciergeActionMessage, setConciergeActionMessage] = useState<string | null>(null);
   const [conciergeActionForm, setConciergeActionForm] = useState<ConciergeActionFormState>(
-    buildEmptyConciergeActionForm("match"),
+    buildEmptyConciergeActionForm('match'),
   );
   const [introPacketForm, setIntroPacketForm] = useState<IntroPacketFormState>(
     buildEmptyIntroPacketForm(),
   );
   const [nudgeActionForm, setNudgeActionForm] = useState<NudgeActionFormState>(
-    buildEmptyNudgeActionForm("warm_intro"),
+    buildEmptyNudgeActionForm('warm_intro'),
   );
   const [attestationForm, setAttestationForm] = useState({
-    environmentLabel: "staging",
-    environmentTag: "staging-live",
-    operatorName: "",
-    operatorRole: "",
-    approverName: "",
-    approverRole: "",
-    commitSha: "",
-    apiUrlUsed: "",
-    webUrlUsed: "",
-    startedAt: "",
-    endedAt: "",
-    expectedLaunchMode: "invite_only_small_cohort",
-    observedLaunchMode: "",
-    notes: "",
-    evidenceLinksCsv: "",
+    environmentLabel: 'staging',
+    environmentTag: 'staging-live',
+    operatorName: '',
+    operatorRole: '',
+    approverName: '',
+    approverRole: '',
+    commitSha: '',
+    apiUrlUsed: '',
+    webUrlUsed: '',
+    startedAt: '',
+    endedAt: '',
+    expectedLaunchMode: 'invite_only_small_cohort',
+    observedLaunchMode: '',
+    notes: '',
+    evidenceLinksCsv: '',
     correctUrlsConfirmed: false,
     correctLaunchModeConfirmed: false,
     goNoGoCriteriaAcknowledged: false,
     manualChecks: defaultManualCheckSelections(),
   });
-  const [healthCaptureNotes, setHealthCaptureNotes] = useState("");
+  const [healthCaptureNotes, setHealthCaptureNotes] = useState('');
   const [drillForm, setDrillForm] = useState({
-    drillKey: drillKeys[0] ?? "verification_vendor_outage",
-    status: "completed" as "completed" | "failed" | "pending",
-    environmentLabel: "staging",
-    environmentTag: "staging-live",
-    commitSha: "",
-    operatorName: "",
-    reviewerName: "",
-    startedAt: "",
-    completedAt: "",
-    triggerMethod: "",
-    observedState: "",
-    actionTaken: "",
-    recoveryConfirmed: "",
-    evidenceLinksCsv: "",
-    followUpNotes: "",
+    drillKey: drillKeys[0] ?? 'verification_vendor_outage',
+    status: 'completed' as 'completed' | 'failed' | 'pending',
+    environmentLabel: 'staging',
+    environmentTag: 'staging-live',
+    commitSha: '',
+    operatorName: '',
+    reviewerName: '',
+    startedAt: '',
+    completedAt: '',
+    triggerMethod: '',
+    observedState: '',
+    actionTaken: '',
+    recoveryConfirmed: '',
+    evidenceLinksCsv: '',
+    followUpNotes: '',
   });
-  const [activationReason, setActivationReason] = useState("");
-  const [activationConfirmation, setActivationConfirmation] = useState("");
-  const [freezeReason, setFreezeReason] = useState("");
-  const [freezeConfirmation, setFreezeConfirmation] = useState("");
-  const [freezeTargetMode, setFreezeTargetMode] = useState<"waitlist_only" | "pilot_paused">("waitlist_only");
-  const selectedMemberId = searchParams.get("memberId");
-  const selectedMatchId = searchParams.get("matchId");
+  const [activationReason, setActivationReason] = useState('');
+  const [activationConfirmation, setActivationConfirmation] = useState('');
+  const [freezeReason, setFreezeReason] = useState('');
+  const [freezeConfirmation, setFreezeConfirmation] = useState('');
+  const [freezeTargetMode, setFreezeTargetMode] = useState<'waitlist_only' | 'pilot_paused'>(
+    'waitlist_only',
+  );
+  const selectedMemberId = searchParams.get('memberId');
+  const selectedMatchId = searchParams.get('matchId');
 
   const setConciergeSelection = (next: { memberId?: string | null; matchId?: string | null }) => {
     const params = new URLSearchParams(searchParams);
-    if ("memberId" in next) {
+    if ('memberId' in next) {
       if (next.memberId) {
-        params.set("memberId", next.memberId);
+        params.set('memberId', next.memberId);
       } else {
-        params.delete("memberId");
+        params.delete('memberId');
       }
     }
-    if ("matchId" in next) {
+    if ('matchId' in next) {
       if (next.matchId) {
-        params.set("matchId", next.matchId);
+        params.set('matchId', next.matchId);
       } else {
-        params.delete("matchId");
+        params.delete('matchId');
       }
     }
     setSearchParams(params, { replace: true });
   };
 
   const load = async () => {
-    setState("loading");
+    setState('loading');
     setError(null);
     try {
       const [
@@ -1153,22 +1177,28 @@ export function OpsPage() {
         releaseEvidenceResp,
         conciergeWorkspaceResp,
       ] = await Promise.all([
-        fetchJson<{ items: StakeItem[] }>("/api/admin/stakes/active"),
-        fetchJson<{ items: MembershipItem[] }>("/api/admin/memberships/past-due"),
+        fetchJson<{ items: StakeItem[] }>('/api/admin/stakes/active'),
+        fetchJson<{ items: MembershipItem[] }>('/api/admin/memberships/past-due'),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
-        fetchJson<{ ok: true; metrics: MatchOpsMetrics }>("/api/admin/match-ops/metrics?limit=7"),
-        fetchJson<{ ok: true } & MatchRankingRollout>("/api/admin/experiments/match-ranking/rollout"),
-        fetchJson<{ item: PilotHealthSnapshot }>("/api/admin/pilot/health"),
-        fetchJson<{ item: ReleaseEvidenceBundle }>("/api/admin/release/evidence"),
+        fetchJson<{ ok: true; metrics: MatchOpsMetrics }>('/api/admin/match-ops/metrics?limit=7'),
+        fetchJson<{ ok: true } & MatchRankingRollout>(
+          '/api/admin/experiments/match-ranking/rollout',
+        ),
+        fetchJson<{ item: PilotHealthSnapshot }>('/api/admin/pilot/health'),
+        fetchJson<{ item: ReleaseEvidenceBundle }>('/api/admin/release/evidence'),
         fetchJson<{ ok: true; workspace: AdminConciergeWorkspace }>(
-          `/api/admin/concierge/workspace${selectedMemberId || selectedMatchId ? `?${new URLSearchParams(
-            Object.fromEntries(
-              Object.entries({
-                ...(selectedMemberId ? { memberId: selectedMemberId } : {}),
-                ...(selectedMatchId ? { matchId: selectedMatchId } : {}),
-              }).filter(([, value]) => Boolean(value)),
-            ),
-          ).toString()}` : ""}`,
+          `/api/admin/concierge/workspace${
+            selectedMemberId || selectedMatchId
+              ? `?${new URLSearchParams(
+                  Object.fromEntries(
+                    Object.entries({
+                      ...(selectedMemberId ? { memberId: selectedMemberId } : {}),
+                      ...(selectedMatchId ? { matchId: selectedMatchId } : {}),
+                    }).filter(([, value]) => Boolean(value)),
+                  ),
+                ).toString()}`
+              : ''
+          }`,
         ),
       ]);
       setStakes(stakesResp.items);
@@ -1179,11 +1209,11 @@ export function OpsPage() {
       setPilotHealth(pilotHealthResp.item);
       setReleaseEvidence(releaseEvidenceResp.item);
       setConciergeWorkspace(conciergeWorkspaceResp.workspace);
-      setState("idle");
+      setState('idle');
     } catch (err) {
       console.error(err);
       setError((err as Error).message);
-      setState("error");
+      setState('error');
     }
   };
 
@@ -1211,7 +1241,10 @@ export function OpsPage() {
 
     setAttestationForm((current) => ({
       ...current,
-      environmentLabel: latestAttestation?.environmentLabel ?? latestSignoff?.environmentLabel ?? current.environmentLabel,
+      environmentLabel:
+        latestAttestation?.environmentLabel ??
+        latestSignoff?.environmentLabel ??
+        current.environmentLabel,
       environmentTag:
         latestAttestation?.environmentTag ??
         latestSignoff?.environmentTag ??
@@ -1220,33 +1253,49 @@ export function OpsPage() {
       operatorRole: latestAttestation?.attestation.operatorRole ?? current.operatorRole,
       approverName: latestAttestation?.attestation.approverName ?? current.approverName,
       approverRole: latestAttestation?.attestation.approverRole ?? current.approverRole,
-      commitSha: latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
-      apiUrlUsed: latestAttestation?.attestation.apiUrlUsed ?? latestSignoff?.apiUrl ?? current.apiUrlUsed,
-      webUrlUsed: latestAttestation?.attestation.webUrlUsed ?? latestSignoff?.webUrl ?? current.webUrlUsed,
-      startedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.startedAt) : current.startedAt,
-      endedAt: latestAttestation ? isoToLocalInput(latestAttestation.attestation.endedAt) : current.endedAt,
+      commitSha:
+        latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
+      apiUrlUsed:
+        latestAttestation?.attestation.apiUrlUsed ?? latestSignoff?.apiUrl ?? current.apiUrlUsed,
+      webUrlUsed:
+        latestAttestation?.attestation.webUrlUsed ?? latestSignoff?.webUrl ?? current.webUrlUsed,
+      startedAt: latestAttestation
+        ? isoToLocalInput(latestAttestation.attestation.startedAt)
+        : current.startedAt,
+      endedAt: latestAttestation
+        ? isoToLocalInput(latestAttestation.attestation.endedAt)
+        : current.endedAt,
       expectedLaunchMode,
-      observedLaunchMode: observedLaunchMode ?? "",
+      observedLaunchMode: observedLaunchMode ?? '',
       notes: latestAttestation?.attestation.notes ?? current.notes,
       evidenceLinksCsv:
-        latestAttestation?.attestation.evidenceLinks.join(", ") ?? current.evidenceLinksCsv,
+        latestAttestation?.attestation.evidenceLinks.join(', ') ?? current.evidenceLinksCsv,
       correctUrlsConfirmed:
         latestAttestation?.attestation.correctUrlsConfirmed ?? current.correctUrlsConfirmed,
       correctLaunchModeConfirmed:
-        latestAttestation?.attestation.correctLaunchModeConfirmed ?? current.correctLaunchModeConfirmed,
+        latestAttestation?.attestation.correctLaunchModeConfirmed ??
+        current.correctLaunchModeConfirmed,
       goNoGoCriteriaAcknowledged:
-        latestAttestation?.attestation.goNoGoCriteriaAcknowledged ?? current.goNoGoCriteriaAcknowledged,
+        latestAttestation?.attestation.goNoGoCriteriaAcknowledged ??
+        current.goNoGoCriteriaAcknowledged,
       manualChecks: manualCheckKeys.reduce<Record<string, boolean>>((acc, key) => {
-        acc[key] = manualChecksSource[key]?.status === "passed";
+        acc[key] = manualChecksSource[key]?.status === 'passed';
         return acc;
       }, defaultManualCheckSelections()),
     }));
 
     setDrillForm((current) => ({
       ...current,
-      environmentLabel: latestAttestation?.environmentLabel ?? latestSignoff?.environmentLabel ?? current.environmentLabel,
-      environmentTag: latestAttestation?.environmentTag ?? latestSignoff?.environmentTag ?? current.environmentTag,
-      commitSha: latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
+      environmentLabel:
+        latestAttestation?.environmentLabel ??
+        latestSignoff?.environmentLabel ??
+        current.environmentLabel,
+      environmentTag:
+        latestAttestation?.environmentTag ??
+        latestSignoff?.environmentTag ??
+        current.environmentTag,
+      commitSha:
+        latestAttestation?.attestation.commitSha ?? latestSignoff?.commitSha ?? current.commitSha,
       operatorName: latestAttestation?.attestation.operatorName ?? current.operatorName,
       reviewerName: latestAttestation?.attestation.approverName ?? current.reviewerName,
     }));
@@ -1257,11 +1306,11 @@ export function OpsPage() {
       stakes.map((s) => (
         <tr key={s.id}>
           <td>{s.email ?? s.userId}</td>
-          <td>{s.dateId ?? "—"}</td>
+          <td>{s.dateId ?? '—'}</td>
           <td>${(s.amountCents / 100).toFixed(2)}</td>
           <td>{s.status}</td>
-          <td>{s.paypalAuthorizationId ?? "—"}</td>
-          <td>{s.authExpiresAt ? new Date(s.authExpiresAt).toLocaleString() : "—"}</td>
+          <td>{s.paypalAuthorizationId ?? '—'}</td>
+          <td>{s.authExpiresAt ? new Date(s.authExpiresAt).toLocaleString() : '—'}</td>
         </tr>
       )),
     [stakes],
@@ -1271,9 +1320,9 @@ export function OpsPage() {
     () =>
       memberships.map((m) => (
         <tr key={m.id}>
-          <td>{m.email ?? "(no email)"}</td>
+          <td>{m.email ?? '(no email)'}</td>
           <td>{m.planStatus}</td>
-          <td>{m.paypalSubscriptionId ?? "—"}</td>
+          <td>{m.paypalSubscriptionId ?? '—'}</td>
           <td>{new Date(m.updatedAt).toLocaleString()}</td>
         </tr>
       )),
@@ -1284,11 +1333,11 @@ export function OpsPage() {
     () =>
       identity.map((u) => (
         <tr key={u.id}>
-          <td>{u.email ?? "(no email)"}</td>
-          <td>{u.phoneVerified ? "Verified" : "Unverified"}</td>
+          <td>{u.email ?? '(no email)'}</td>
+          <td>{u.phoneVerified ? 'Verified' : 'Unverified'}</td>
           <td>{u.selfieStatus}</td>
-          <td>{u.selfieReviewReason ?? "—"}</td>
-          <td>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "—"}</td>
+          <td>{u.selfieReviewReason ?? '—'}</td>
+          <td>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : '—'}</td>
         </tr>
       )),
     [identity],
@@ -1305,7 +1354,7 @@ export function OpsPage() {
           <td>{item.dateStakeAuthorizations}</td>
           <td>{item.successfulDates}</td>
           <td>{item.noShowOrFailedDates}</td>
-          <td>{item.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? "n/a"}</td>
+          <td>{item.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? 'n/a'}</td>
         </tr>
       )),
     [matchOps],
@@ -1316,16 +1365,17 @@ export function OpsPage() {
   const rolloutAllocationRows = useMemo(
     () =>
       (rankingRollout?.experiment?.allocation ?? []).map((entry) => {
-        const exposures = rankingRollout?.exposures.find((item) => item.variant === entry.variant)?.count ?? 0;
+        const exposures =
+          rankingRollout?.exposures.find((item) => item.variant === entry.variant)?.count ?? 0;
         const successfulDates =
           rankingRollout?.outcomes.find(
-            (item) => item.variant === entry.variant && item.type === "successful_date",
+            (item) => item.variant === entry.variant && item.type === 'successful_date',
           )?.count ?? 0;
         return (
           <tr key={entry.variant}>
             <td>{entry.variant}</td>
             <td>{entry.baseVariant}</td>
-            <td>{entry.rcfaRankingEnabled ? "RCFA on" : "RCFA off"}</td>
+            <td>{entry.rcfaRankingEnabled ? 'RCFA on' : 'RCFA off'}</td>
             <td>{entry.weight}</td>
             <td>{exposures}</td>
             <td>{successfulDates}</td>
@@ -1340,7 +1390,7 @@ export function OpsPage() {
       matchOpsAlerts.map((alert) => (
         <div key={alert.key} className={`ops-kpi ops-kpi--${alert.status}`}>
           <span>{alert.title}</span>
-          <strong>{alert.value == null ? "n/a" : `${alert.value.toFixed(2)}%`}</strong>
+          <strong>{alert.value == null ? 'n/a' : `${alert.value.toFixed(2)}%`}</strong>
           <small>
             {alert.summary} Watch {alert.watchThreshold}% · Alert {alert.alertThreshold}%
           </small>
@@ -1369,9 +1419,9 @@ export function OpsPage() {
         <tr key={change.id}>
           <td>{new Date(change.createdAt).toLocaleString()}</td>
           <td>{change.actor}</td>
-          <td>{change.effectiveLabel ?? change.effectiveMode ?? "n/a"}</td>
-          <td>{change.rawMode ?? "n/a"}</td>
-          <td>{change.notes ?? "—"}</td>
+          <td>{change.effectiveLabel ?? change.effectiveMode ?? 'n/a'}</td>
+          <td>{change.rawMode ?? 'n/a'}</td>
+          <td>{change.notes ?? '—'}</td>
         </tr>
       )),
     [pilotHealth],
@@ -1383,7 +1433,7 @@ export function OpsPage() {
         <tr key={task.key}>
           <td>{task.label}</td>
           <td>{task.status}</td>
-          <td>{task.lastSuccessAt ? new Date(task.lastSuccessAt).toLocaleString() : "—"}</td>
+          <td>{task.lastSuccessAt ? new Date(task.lastSuccessAt).toLocaleString() : '—'}</td>
           <td>{task.backlogCount}</td>
           <td>{task.errorCount}</td>
           <td>{task.summary}</td>
@@ -1393,32 +1443,39 @@ export function OpsPage() {
   );
 
   const manualCheckRows = useMemo(() => {
-    const latest = releaseEvidence?.latestAttestation ?? releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest;
+    const latest =
+      releaseEvidence?.latestAttestation ??
+      releaseEvidence?.latestSignoff ??
+      pilotHealth?.operations.smoke.latest;
     if (!latest) {
       return [];
     }
 
-    const manualChecks = "manualChecks" in latest ? latest.manualChecks : {};
+    const manualChecks = 'manualChecks' in latest ? latest.manualChecks : {};
 
     return Object.entries(manualChecks).map(([key, value]) => (
       <tr key={key}>
         <td>{releaseManualCheckLabels[key] ?? key}</td>
         <td>{value.status}</td>
-        <td>{value.notes ?? "—"}</td>
-        <td>{value.evidenceLinks.length ? value.evidenceLinks.join(", ") : "—"}</td>
+        <td>{value.notes ?? '—'}</td>
+        <td>{value.evidenceLinks.length ? value.evidenceLinks.join(', ') : '—'}</td>
       </tr>
     ));
   }, [pilotHealth, releaseEvidence]);
 
   const drillRows = useMemo(
     () =>
-      ((releaseEvidence?.drillSummary.items ?? pilotHealth?.cohort.activationGate.drillSummary.items) || []).map((item) => (
+      (
+        (releaseEvidence?.drillSummary.items ??
+          pilotHealth?.cohort.activationGate.drillSummary.items) ||
+        []
+      ).map((item) => (
         <tr key={item.drillKey}>
           <td>{drillLabels[item.drillKey] ?? item.drillKey}</td>
           <td>{item.status}</td>
           <td>{item.operatorName}</td>
           <td>{new Date(item.completedAt ?? item.recordedAt).toLocaleString()}</td>
-          <td>{item.evidenceLinks.length ? item.evidenceLinks.join(", ") : "—"}</td>
+          <td>{item.evidenceLinks.length ? item.evidenceLinks.join(', ') : '—'}</td>
         </tr>
       )),
     [pilotHealth, releaseEvidence],
@@ -1430,7 +1487,7 @@ export function OpsPage() {
         <tr key={batch.id}>
           <td>{batch.name}</td>
           <td>{batch.source}</td>
-          <td>{batch.maxUses ?? "n/a"}</td>
+          <td>{batch.maxUses ?? 'n/a'}</td>
           <td>{batch.redeemedCount}</td>
           <td>{new Date(batch.createdAt).toLocaleString()}</td>
         </tr>
@@ -1459,42 +1516,42 @@ export function OpsPage() {
 
     return [
       {
-        label: "Invites sent",
+        label: 'Invites sent',
         last24h: pilotHealth.kpis.last24h.invitesSent.toString(),
         last7d: pilotHealth.kpis.last7d.invitesSent.toString(),
       },
       {
-        label: "Invites redeemed",
+        label: 'Invites redeemed',
         last24h: pilotHealth.kpis.last24h.invitesRedeemed.toString(),
         last7d: pilotHealth.kpis.last7d.invitesRedeemed.toString(),
       },
       {
-        label: "Waitlist entries",
+        label: 'Waitlist entries',
         last24h: pilotHealth.kpis.last24h.waitlistEntries.toString(),
         last7d: pilotHealth.kpis.last7d.waitlistEntries.toString(),
       },
       {
-        label: "Onboarding completion rate",
+        label: 'Onboarding completion rate',
         last24h: formatPercent(pilotHealth.kpis.last24h.onboardingCompletionRate),
         last7d: formatPercent(pilotHealth.kpis.last7d.onboardingCompletionRate),
       },
       {
-        label: "Verification start rate",
+        label: 'Verification start rate',
         last24h: formatPercent(pilotHealth.kpis.last24h.verificationStartRate),
         last7d: formatPercent(pilotHealth.kpis.last7d.verificationStartRate),
       },
       {
-        label: "Verification completion rate",
+        label: 'Verification completion rate',
         last24h: formatPercent(pilotHealth.kpis.last24h.verificationCompletionRate),
         last7d: formatPercent(pilotHealth.kpis.last7d.verificationCompletionRate),
       },
       {
-        label: "Reports escalated",
+        label: 'Reports escalated',
         last24h: pilotHealth.kpis.last24h.reportsEscalated.toString(),
         last7d: pilotHealth.kpis.last7d.reportsEscalated.toString(),
       },
       {
-        label: "Privacy requests",
+        label: 'Privacy requests',
         last24h: `${pilotHealth.kpis.last24h.privacyExportRequests} export / ${pilotHealth.kpis.last24h.deletionRequests} deletion`,
         last7d: `${pilotHealth.kpis.last7d.privacyExportRequests} export / ${pilotHealth.kpis.last7d.deletionRequests} deletion`,
       },
@@ -1508,7 +1565,9 @@ export function OpsPage() {
           <td>{item.label}</td>
           <td>{item.mode}</td>
           <td>{item.health}</td>
-          <td>{item.providerConfigured ? item.providerName ?? "Configured" : "Not configured"}</td>
+          <td>
+            {item.providerConfigured ? (item.providerName ?? 'Configured') : 'Not configured'}
+          </td>
           <td>{new Date(item.lastHealthCheckAt).toLocaleString()}</td>
           <td>{item.disabledReason ?? item.memberClaim}</td>
         </tr>
@@ -1516,21 +1575,27 @@ export function OpsPage() {
     [pilotHealth],
   );
 
-  const latestSignoff = releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest ?? null;
+  const latestSignoff =
+    releaseEvidence?.latestSignoff ?? pilotHealth?.operations.smoke.latest ?? null;
   const latestAttestation = releaseEvidence?.latestAttestation ?? null;
   const latestHealthCapture = releaseEvidence?.latestHealthCapture ?? null;
   const launchPosture = releaseEvidence?.launchPosture ?? null;
-  const activationGate = releaseEvidence?.activationGate ?? pilotHealth?.cohort.activationGate ?? null;
+  const activationGate =
+    releaseEvidence?.activationGate ?? pilotHealth?.cohort.activationGate ?? null;
   const drillSummary = releaseEvidence?.drillSummary ?? activationGate?.drillSummary ?? null;
   const activationConfirmationToken = pilotHealth
     ? `ACTIVATE FIRST COHORT ${pilotHealth.region.regionKey.toUpperCase()}`
-    : "ACTIVATE FIRST COHORT";
+    : 'ACTIVATE FIRST COHORT';
   const freezeConfirmationToken = pilotHealth
     ? `FREEZE PILOT ${pilotHealth.region.regionKey.toUpperCase()}`
-    : "FREEZE PILOT";
+    : 'FREEZE PILOT';
   const evidenceExportDate = new Date().toISOString().slice(0, 10);
   const conciergeActionability = useMemo(
-    () => buildConciergeActionability(conciergeWorkspace?.match ?? null, conciergeWorkspace?.member ?? null),
+    () =>
+      buildConciergeActionability(
+        conciergeWorkspace?.match ?? null,
+        conciergeWorkspace?.member ?? null,
+      ),
     [conciergeWorkspace],
   );
   const conciergeMemberReliability = useMemo(
@@ -1542,30 +1607,31 @@ export function OpsPage() {
     [conciergeWorkspace],
   );
   const selectedConciergeTargetLabel =
-    conciergeTargetType === "member"
-      ? conciergeWorkspace?.member?.member.displayName ?? "No member selected"
-      : conciergeWorkspace?.match?.members.map((item) => item.displayName).join(" + ") || "No match selected";
+    conciergeTargetType === 'member'
+      ? (conciergeWorkspace?.member?.member.displayName ?? 'No member selected')
+      : conciergeWorkspace?.match?.members.map((item) => item.displayName).join(' + ') ||
+        'No match selected';
   const selectedConciergeQueueState =
-    conciergeTargetType === "member"
-      ? conciergeWorkspace?.member?.queueState ?? null
-      : conciergeWorkspace?.match?.queueState ?? null;
+    conciergeTargetType === 'member'
+      ? (conciergeWorkspace?.member?.queueState ?? null)
+      : (conciergeWorkspace?.match?.queueState ?? null);
   const selectedConciergePanel =
-    conciergeTargetType === "member"
-      ? conciergeWorkspace?.actions.member ?? null
-      : conciergeWorkspace?.actions.match ?? null;
+    conciergeTargetType === 'member'
+      ? (conciergeWorkspace?.actions.member ?? null)
+      : (conciergeWorkspace?.actions.match ?? null);
   const selectedWarmIntroAction = useMemo(
-    () => findLatestConciergeActionByType(selectedConciergePanel?.history, "warm_intro_packet"),
+    () => findLatestConciergeActionByType(selectedConciergePanel?.history, 'warm_intro_packet'),
     [selectedConciergePanel?.history],
   );
   const selectedGuidedNudgeAction = useMemo(
-    () => findLatestConciergeActionByType(selectedConciergePanel?.history, "guided_nudge"),
+    () => findLatestConciergeActionByType(selectedConciergePanel?.history, 'guided_nudge'),
     [selectedConciergePanel?.history],
   );
   const selectedWarmIntroViewedEvent = useMemo(
     () =>
       findLatestTimelineEvent(
         selectedConciergePanel?.timeline,
-        "concierge_intro.viewed",
+        'concierge_intro.viewed',
         selectedWarmIntroAction?.id ?? null,
       ),
     [selectedConciergePanel?.timeline, selectedWarmIntroAction?.id],
@@ -1576,22 +1642,56 @@ export function OpsPage() {
       return;
     }
 
-    if (conciergeTargetType === "match" && !conciergeWorkspace.match && conciergeWorkspace.member) {
-      setConciergeTargetType("member");
+    if (conciergeTargetType === 'match' && !conciergeWorkspace.match && conciergeWorkspace.member) {
+      setConciergeTargetType('member');
       return;
     }
-    if (conciergeTargetType === "member" && !conciergeWorkspace.member && conciergeWorkspace.match) {
-      setConciergeTargetType("match");
+    if (
+      conciergeTargetType === 'member' &&
+      !conciergeWorkspace.member &&
+      conciergeWorkspace.match
+    ) {
+      setConciergeTargetType('match');
     }
   }, [conciergeTargetType, conciergeWorkspace]);
+
+  useEffect(() => {
+    if (!conciergeWorkspace) {
+      return;
+    }
+
+    const visibleCount =
+      conciergeWorkspace.queue.members.filter(
+        (item) => item.queueState.bucket === conciergeQueueBucket,
+      ).length +
+      conciergeWorkspace.queue.matches.filter(
+        (item) => item.queueState.bucket === conciergeQueueBucket,
+      ).length;
+
+    if (visibleCount > 0) {
+      return;
+    }
+
+    const selectedBucket =
+      (conciergeTargetType === 'member'
+        ? (conciergeWorkspace.member?.queueState.bucket ??
+          conciergeWorkspace.match?.queueState.bucket)
+        : (conciergeWorkspace.match?.queueState.bucket ??
+          conciergeWorkspace.member?.queueState.bucket)) ?? null;
+
+    if (selectedBucket && selectedBucket !== conciergeQueueBucket) {
+      setConciergeQueueBucket(selectedBucket);
+    }
+  }, [conciergeQueueBucket, conciergeTargetType, conciergeWorkspace]);
 
   useEffect(() => {
     if (!conciergeWorkspace || !selectedConciergePanel) {
       return;
     }
 
-    const sourceAction = selectedConciergePanel.activeAction ?? selectedConciergePanel.latestAction ?? null;
-    setConciergeDraftMode(sourceAction ? "current" : "new");
+    const sourceAction =
+      selectedConciergePanel.activeAction ?? selectedConciergePanel.latestAction ?? null;
+    setConciergeDraftMode(sourceAction ? 'current' : 'new');
     setConciergeActionForm(
       hydrateConciergeActionForm(
         conciergeTargetType,
@@ -1599,10 +1699,15 @@ export function OpsPage() {
         selectedConciergeQueueState?.reasonSummary ?? null,
       ),
     );
-  }, [conciergeTargetType, conciergeWorkspace, selectedConciergePanel, selectedConciergeQueueState]);
+  }, [
+    conciergeTargetType,
+    conciergeWorkspace,
+    selectedConciergePanel,
+    selectedConciergeQueueState,
+  ]);
 
   useEffect(() => {
-    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? "";
+    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? '';
     setIntroPacketForm(
       hydrateIntroPacketForm(
         selectedWarmIntroAction,
@@ -1610,11 +1715,15 @@ export function OpsPage() {
         viewerAdminId,
       ),
     );
-  }, [conciergeWorkspace?.viewerAdminId, selectedConciergeQueueState?.reasonSummary, selectedWarmIntroAction]);
+  }, [
+    conciergeWorkspace?.viewerAdminId,
+    selectedConciergeQueueState?.reasonSummary,
+    selectedWarmIntroAction,
+  ]);
 
   useEffect(() => {
-    const suggestedPromptFamily = conciergeActionability?.suggestedPromptFamily ?? "warm_intro";
-    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? "";
+    const suggestedPromptFamily = conciergeActionability?.suggestedPromptFamily ?? 'warm_intro';
+    const viewerAdminId = conciergeWorkspace?.viewerAdminId ?? '';
     setNudgeActionForm(
       hydrateNudgeActionForm(
         selectedGuidedNudgeAction,
@@ -1632,38 +1741,39 @@ export function OpsPage() {
   ]);
 
   const runAction = async (work: () => Promise<void>, successMessage: string) => {
-    setActionState("working");
+    setActionState('working');
     setActionMessage(null);
     try {
       await work();
       await load();
-      setActionState("success");
+      setActionState('success');
       setActionMessage(successMessage);
     } catch (err) {
       console.error(err);
-      setActionState("error");
+      setActionState('error');
       setActionMessage((err as Error).message);
     }
   };
 
   const runConciergeAction = async (work: () => Promise<void>, successMessage: string) => {
-    setConciergeActionState("working");
+    setConciergeActionState('working');
     setConciergeActionMessage(null);
     try {
       await work();
       await load();
-      setConciergeActionState("success");
+      setConciergeActionState('success');
       setConciergeActionMessage(successMessage);
     } catch (err) {
       console.error(err);
-      setConciergeActionState("error");
+      setConciergeActionState('error');
       setConciergeActionMessage((err as Error).message);
     }
   };
 
   const resetConciergeActionForm = () => {
-    const sourceAction = selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null;
-    setConciergeDraftMode(sourceAction ? "current" : "new");
+    const sourceAction =
+      selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null;
+    setConciergeDraftMode(sourceAction ? 'current' : 'new');
     setConciergeActionForm(
       hydrateConciergeActionForm(
         conciergeTargetType,
@@ -1674,15 +1784,15 @@ export function OpsPage() {
   };
 
   const startNewConciergeAction = () => {
-    setConciergeDraftMode("new");
+    setConciergeDraftMode('new');
     setConciergeActionForm({
       ...buildEmptyConciergeActionForm(conciergeTargetType),
       status:
-        selectedConciergeQueueState?.bucket === "safety_review"
-          ? "safety_review"
-          : "needs_action",
-      summary: selectedConciergeQueueState?.reasonSummary ?? "",
-      assignedTo: conciergeWorkspace?.viewerAdminId ?? "",
+        selectedConciergeQueueState?.bucket === 'safety_follow_up'
+          ? 'safety_review'
+          : 'needs_action',
+      summary: selectedConciergeQueueState?.reasonSummary ?? '',
+      assignedTo: conciergeWorkspace?.viewerAdminId ?? '',
     });
   };
 
@@ -1692,12 +1802,15 @@ export function OpsPage() {
       return;
     }
 
-    if (selectedConciergePanel?.latestAction && conciergeDraftMode !== "new") {
+    if (selectedConciergePanel?.latestAction && conciergeDraftMode !== 'new') {
       void runConciergeAction(async () => {
-        await patchJson<{ ok: true }>("/api/admin/concierge/actions/" + selectedConciergePanel.latestAction!.id, {
-          assignedTo: viewerAdminId,
-        });
-      }, "Concierge action claimed.");
+        await patchJson<{ ok: true }>(
+          '/api/admin/concierge/actions/' + selectedConciergePanel.latestAction!.id,
+          {
+            assignedTo: viewerAdminId,
+          },
+        );
+      }, 'Concierge action claimed.');
       return;
     }
 
@@ -1709,9 +1822,9 @@ export function OpsPage() {
 
   const saveConciergeAction = () => {
     const targetId =
-      conciergeTargetType === "member"
-        ? conciergeWorkspace?.member?.member.id ?? null
-        : conciergeWorkspace?.match?.match.matchId ?? null;
+      conciergeTargetType === 'member'
+        ? (conciergeWorkspace?.member?.member.id ?? null)
+        : (conciergeWorkspace?.match?.match.matchId ?? null);
     if (!targetId) {
       return;
     }
@@ -1727,24 +1840,29 @@ export function OpsPage() {
     };
 
     if (!payload.summary) {
-      setConciergeActionState("error");
-      setConciergeActionMessage("Action summary is required.");
+      setConciergeActionState('error');
+      setConciergeActionMessage('Action summary is required.');
       return;
     }
 
     const currentAction = selectedConciergePanel?.latestAction ?? null;
-    void runConciergeAction(async () => {
-      if (conciergeDraftMode === "new" || !currentAction) {
-        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
-          targetType: conciergeTargetType,
-          targetId,
-          ...payload,
-        });
-        return;
-      }
+    void runConciergeAction(
+      async () => {
+        if (conciergeDraftMode === 'new' || !currentAction) {
+          await postJson<{ ok: true }>('/api/admin/concierge/actions', {
+            targetType: conciergeTargetType,
+            targetId,
+            ...payload,
+          });
+          return;
+        }
 
-      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${currentAction.id}`, payload);
-    }, conciergeDraftMode === "new" || !currentAction ? "Concierge action created." : "Concierge action updated.");
+        await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${currentAction.id}`, payload);
+      },
+      conciergeDraftMode === 'new' || !currentAction
+        ? 'Concierge action created.'
+        : 'Concierge action updated.',
+    );
   };
 
   const resetIntroPacketForm = () => {
@@ -1752,7 +1870,7 @@ export function OpsPage() {
       hydrateIntroPacketForm(
         selectedWarmIntroAction,
         selectedConciergeQueueState?.reasonSummary ?? null,
-        conciergeWorkspace?.viewerAdminId ?? "",
+        conciergeWorkspace?.viewerAdminId ?? '',
       ),
     );
   };
@@ -1765,7 +1883,7 @@ export function OpsPage() {
 
     const whyThisCouldWork = parseWarmIntroBullets(introPacketForm.whyThisCouldWorkText);
     const payload = {
-      actionType: "warm_intro_packet",
+      actionType: 'warm_intro_packet',
       status: deriveWarmIntroActionStatus(introPacketForm.workflowStatus),
       workflowStatus: introPacketForm.workflowStatus,
       audience: introPacketForm.audience,
@@ -1789,34 +1907,40 @@ export function OpsPage() {
       !payload.memberContent.goodNextStep ||
       !payload.memberContent.whyThisCouldWork.length
     ) {
-      setConciergeActionState("error");
+      setConciergeActionState('error');
       setConciergeActionMessage(
-        "Warm intro packets need a summary, headline, at least one why-this-could-work bullet, a conversation starter, and a next step.",
+        'Warm intro packets need a summary, headline, at least one why-this-could-work bullet, a conversation starter, and a next step.',
       );
       return;
     }
 
-    void runConciergeAction(async () => {
-      if (!selectedWarmIntroAction) {
-        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
-          targetType: "match",
-          targetId,
-          ...payload,
-        });
-        return;
-      }
+    void runConciergeAction(
+      async () => {
+        if (!selectedWarmIntroAction) {
+          await postJson<{ ok: true }>('/api/admin/concierge/actions', {
+            targetType: 'match',
+            targetId,
+            ...payload,
+          });
+          return;
+        }
 
-      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${selectedWarmIntroAction.id}`, payload);
-    }, selectedWarmIntroAction ? "Warm intro packet updated." : "Warm intro packet created.");
+        await patchJson<{ ok: true }>(
+          `/api/admin/concierge/actions/${selectedWarmIntroAction.id}`,
+          payload,
+        );
+      },
+      selectedWarmIntroAction ? 'Warm intro packet updated.' : 'Warm intro packet created.',
+    );
   };
 
   const resetGuidedNudgeForm = () => {
     setNudgeActionForm(
       hydrateNudgeActionForm(
         selectedGuidedNudgeAction,
-        conciergeActionability?.suggestedPromptFamily ?? "warm_intro",
+        conciergeActionability?.suggestedPromptFamily ?? 'warm_intro',
         conciergeActionability?.reasonSummary ?? selectedConciergeQueueState?.reasonSummary ?? null,
-        conciergeWorkspace?.viewerAdminId ?? "",
+        conciergeWorkspace?.viewerAdminId ?? '',
       ),
     );
   };
@@ -1830,13 +1954,14 @@ export function OpsPage() {
     );
     setNudgeActionForm((current) => ({
       ...current,
-      summary: current.summary.trim() || draft?.title || conciergeActionability?.recommendedAction || "",
+      summary:
+        current.summary.trim() || draft?.title || conciergeActionability?.recommendedAction || '',
       draftText: draft?.draft ?? current.draftText,
       reasonTagsCsv:
         current.reasonTagsCsv.trim() ||
         [conciergeActionability?.state ?? null, nudgeActionForm.promptFamily]
           .filter(Boolean)
-          .join(", "),
+          .join(', '),
     }));
   };
 
@@ -1848,7 +1973,12 @@ export function OpsPage() {
         conciergeWorkspace?.member ?? null,
         conciergeActionability,
       ),
-    [conciergeActionability, conciergeWorkspace?.match, conciergeWorkspace?.member, nudgeActionForm.promptFamily],
+    [
+      conciergeActionability,
+      conciergeWorkspace?.match,
+      conciergeWorkspace?.member,
+      nudgeActionForm.promptFamily,
+    ],
   );
 
   const saveGuidedNudge = () => {
@@ -1858,7 +1988,7 @@ export function OpsPage() {
     }
 
     const payload = {
-      actionType: "guided_nudge",
+      actionType: 'guided_nudge',
       status: deriveGuidedNudgeActionStatus(nudgeActionForm.workflowStatus),
       workflowStatus: nudgeActionForm.workflowStatus,
       summary: nudgeActionForm.summary.trim(),
@@ -1869,78 +1999,92 @@ export function OpsPage() {
     };
 
     if (!payload.summary || !payload.draftText) {
-      setConciergeActionState("error");
-      setConciergeActionMessage("Guided nudges need a summary and draft text before they can be logged.");
+      setConciergeActionState('error');
+      setConciergeActionMessage(
+        'Guided nudges need a summary and draft text before they can be logged.',
+      );
       return;
     }
 
-    void runConciergeAction(async () => {
-      if (!selectedGuidedNudgeAction) {
-        await postJson<{ ok: true }>("/api/admin/concierge/actions", {
-          targetType: "match",
-          targetId,
-          ...payload,
-        });
-        return;
-      }
+    void runConciergeAction(
+      async () => {
+        if (!selectedGuidedNudgeAction) {
+          await postJson<{ ok: true }>('/api/admin/concierge/actions', {
+            targetType: 'match',
+            targetId,
+            ...payload,
+          });
+          return;
+        }
 
-      await patchJson<{ ok: true }>(`/api/admin/concierge/actions/${selectedGuidedNudgeAction.id}`, payload);
-    }, selectedGuidedNudgeAction ? "Guided nudge updated." : "Guided nudge created.");
+        await patchJson<{ ok: true }>(
+          `/api/admin/concierge/actions/${selectedGuidedNudgeAction.id}`,
+          payload,
+        );
+      },
+      selectedGuidedNudgeAction ? 'Guided nudge updated.' : 'Guided nudge created.',
+    );
   };
 
   const saveAttestation = () =>
     runAction(async () => {
-      await postJson<{ ok: true; item: ReleaseAttestationCaptureRecord }>("/api/admin/release/attestation", {
-        environmentLabel: attestationForm.environmentLabel,
-        environmentTag: attestationForm.environmentTag,
-        attestation: {
-          operatorName: attestationForm.operatorName,
-          operatorRole: attestationForm.operatorRole || null,
-          approverName: attestationForm.approverName,
-          approverRole: attestationForm.approverRole || null,
-          commitSha: attestationForm.commitSha,
-          apiUrlUsed: attestationForm.apiUrlUsed,
-          webUrlUsed: attestationForm.webUrlUsed,
-          startedAt: localInputToIso(attestationForm.startedAt),
-          endedAt: localInputToIso(attestationForm.endedAt),
-          correctUrlsConfirmed: attestationForm.correctUrlsConfirmed,
-          correctLaunchModeConfirmed: attestationForm.correctLaunchModeConfirmed,
-          goNoGoCriteriaAcknowledged: attestationForm.goNoGoCriteriaAcknowledged,
-          expectedLaunchMode: attestationForm.expectedLaunchMode,
-          observedLaunchMode: attestationForm.observedLaunchMode || null,
-          notes: attestationForm.notes || null,
-          evidenceLinks: attestationForm.evidenceLinksCsv
-            .split(",")
-            .map((item) => item.trim())
-            .filter(Boolean),
+      await postJson<{ ok: true; item: ReleaseAttestationCaptureRecord }>(
+        '/api/admin/release/attestation',
+        {
+          environmentLabel: attestationForm.environmentLabel,
+          environmentTag: attestationForm.environmentTag,
+          attestation: {
+            operatorName: attestationForm.operatorName,
+            operatorRole: attestationForm.operatorRole || null,
+            approverName: attestationForm.approverName,
+            approverRole: attestationForm.approverRole || null,
+            commitSha: attestationForm.commitSha,
+            apiUrlUsed: attestationForm.apiUrlUsed,
+            webUrlUsed: attestationForm.webUrlUsed,
+            startedAt: localInputToIso(attestationForm.startedAt),
+            endedAt: localInputToIso(attestationForm.endedAt),
+            correctUrlsConfirmed: attestationForm.correctUrlsConfirmed,
+            correctLaunchModeConfirmed: attestationForm.correctLaunchModeConfirmed,
+            goNoGoCriteriaAcknowledged: attestationForm.goNoGoCriteriaAcknowledged,
+            expectedLaunchMode: attestationForm.expectedLaunchMode,
+            observedLaunchMode: attestationForm.observedLaunchMode || null,
+            notes: attestationForm.notes || null,
+            evidenceLinks: attestationForm.evidenceLinksCsv
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean),
+          },
+          manualChecks: manualCheckKeys.reduce<Record<string, ReleaseManualCheck>>((acc, key) => {
+            acc[key] = {
+              status: attestationForm.manualChecks[key] ? 'passed' : 'not_run',
+              notes: null,
+              evidenceLinks: [],
+            };
+            return acc;
+          }, {}),
         },
-        manualChecks: manualCheckKeys.reduce<Record<string, ReleaseManualCheck>>((acc, key) => {
-          acc[key] = {
-            status: attestationForm.manualChecks[key] ? "passed" : "not_run",
-            notes: null,
-            evidenceLinks: [],
-          };
-          return acc;
-        }, {}),
-      });
-    }, "Attestation captured.");
+      );
+    }, 'Attestation captured.');
 
   const captureHealth = () =>
     runAction(async () => {
       if (!pilotHealth) {
-        throw new Error("Pilot health is not loaded.");
+        throw new Error('Pilot health is not loaded.');
       }
-      await postJson<{ ok: true; item: ReleaseHealthCaptureRecord }>("/api/admin/release/health/capture", {
-        environmentLabel: attestationForm.environmentLabel,
-        environmentTag: attestationForm.environmentTag,
-        regionKey: pilotHealth.region.regionKey,
-        notes: healthCaptureNotes || null,
-      });
-    }, "Protected live health captured.");
+      await postJson<{ ok: true; item: ReleaseHealthCaptureRecord }>(
+        '/api/admin/release/health/capture',
+        {
+          environmentLabel: attestationForm.environmentLabel,
+          environmentTag: attestationForm.environmentTag,
+          regionKey: pilotHealth.region.regionKey,
+          notes: healthCaptureNotes || null,
+        },
+      );
+    }, 'Protected live health captured.');
 
   const recordDrill = () =>
     runAction(async () => {
-      await postJson<{ ok: true; item: PilotDrillRecord }>("/api/admin/release/drills", {
+      await postJson<{ ok: true; item: PilotDrillRecord }>('/api/admin/release/drills', {
         drillKey: drillForm.drillKey,
         status: drillForm.status,
         environmentLabel: drillForm.environmentLabel,
@@ -1955,18 +2099,18 @@ export function OpsPage() {
         actionTaken: drillForm.actionTaken,
         recoveryConfirmed: drillForm.recoveryConfirmed,
         evidenceLinks: drillForm.evidenceLinksCsv
-          .split(",")
+          .split(',')
           .map((item) => item.trim())
           .filter(Boolean),
         followUpNotes: drillForm.followUpNotes || null,
         recordedAt: new Date().toISOString(),
       });
-    }, "Drill evidence recorded.");
+    }, 'Drill evidence recorded.');
 
   const activateFirstCohort = () =>
     runAction(async () => {
       if (!pilotHealth) {
-        throw new Error("Pilot health is not loaded.");
+        throw new Error('Pilot health is not loaded.');
       }
       await postJson<{ ok: true }>(
         `/api/admin/pilot/${pilotHealth.region.regionKey}/activate-first-cohort`,
@@ -1975,19 +2119,19 @@ export function OpsPage() {
           reason: activationReason || null,
         },
       );
-    }, "First cohort activated.");
+    }, 'First cohort activated.');
 
   const freezePilot = () =>
     runAction(async () => {
       if (!pilotHealth) {
-        throw new Error("Pilot health is not loaded.");
+        throw new Error('Pilot health is not loaded.');
       }
       await postJson<{ ok: true }>(`/api/admin/pilot/${pilotHealth.region.regionKey}/freeze`, {
         confirmationText: freezeConfirmation,
         reason: freezeReason,
         targetMode: freezeTargetMode,
       });
-    }, "Pilot freeze recorded.");
+    }, 'Pilot freeze recorded.');
 
   const exportEvidence = () => {
     if (!releaseEvidence) {
@@ -1996,7 +2140,7 @@ export function OpsPage() {
     downloadBlob(
       `release-packet-${evidenceExportDate}.json`,
       `${JSON.stringify(releaseEvidence, null, 2)}\n`,
-      "application/json",
+      'application/json',
     );
   };
 
@@ -2007,7 +2151,7 @@ export function OpsPage() {
     downloadBlob(
       `release-decision-summary-${evidenceExportDate}.md`,
       releaseEvidence.decisionSummaryMarkdown,
-      "text/markdown",
+      'text/markdown',
     );
   };
 
@@ -2017,8 +2161,8 @@ export function OpsPage() {
     }
     downloadBlob(
       `release-blocker-ledger-${evidenceExportDate}.txt`,
-      `${releaseEvidence.blockerLedger.map((item) => `- ${item}`).join("\n")}\n`,
-      "text/plain",
+      `${releaseEvidence.blockerLedger.map((item) => `- ${item}`).join('\n')}\n`,
+      'text/plain',
     );
   };
 
@@ -2034,13 +2178,16 @@ export function OpsPage() {
         <div className="ops-actions">
           <label className="filter">
             Identity filter
-            <select value={identityFilter} onChange={(e) => setIdentityFilter(e.target.value as any)}>
+            <select
+              value={identityFilter}
+              onChange={(e) => setIdentityFilter(e.target.value as any)}
+            >
               <option value="pending">Pending</option>
               <option value="unverified">Unverified</option>
               <option value="rejected">Rejected</option>
             </select>
           </label>
-          <button onClick={() => void load()} disabled={state === "loading"}>
+          <button onClick={() => void load()} disabled={state === 'loading'}>
             Refresh
           </button>
         </div>
@@ -2052,23 +2199,28 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Concierge workspace</h2>
-            <p className="muted">Open one operator view for member state, match state, next-best action, and an assistive draft.</p>
+            <p className="muted">
+              Open one operator view for member state, match state, next-best action, and an
+              assistive draft.
+            </p>
           </div>
           {conciergeWorkspace ? (
             <div className="space-y-4">
               <div className="ops-note">
-                Workspace generated {new Date(conciergeWorkspace.generatedAt).toLocaleString()} · selected member{" "}
-                {conciergeWorkspace.member?.member.displayName ?? "none"} · selected match{" "}
-                {conciergeWorkspace.match?.members.map((item) => item.displayName).join(" + ") ?? "none"}
+                Workspace generated {new Date(conciergeWorkspace.generatedAt).toLocaleString()} ·
+                selected member {conciergeWorkspace.member?.member.displayName ?? 'none'} · selected
+                match{' '}
+                {conciergeWorkspace.match?.members.map((item) => item.displayName).join(' + ') ??
+                  'none'}
               </div>
               {conciergeActionMessage ? (
                 <div
                   className={`ops-note ops-note--${
-                    conciergeActionState === "error"
-                      ? "alert"
-                      : conciergeActionState === "success"
-                        ? "healthy"
-                        : "watch"
+                    conciergeActionState === 'error'
+                      ? 'alert'
+                      : conciergeActionState === 'success'
+                        ? 'healthy'
+                        : 'watch'
                   }`}
                 >
                   {conciergeActionMessage}
@@ -2085,14 +2237,14 @@ export function OpsPage() {
                     selectedMatchId={conciergeWorkspace.selectedMatchId}
                     onSelectBucket={setConciergeQueueBucket}
                     onSelectMember={(memberId, matchId) => {
-                      setConciergeTargetType("member");
+                      setConciergeTargetType('member');
                       setConciergeSelection({
                         memberId,
                         matchId: matchId ?? conciergeWorkspace.selectedMatchId,
                       });
                     }}
                     onSelectMatch={(matchId) => {
-                      setConciergeTargetType("match");
+                      setConciergeTargetType('match');
                       setConciergeSelection({ memberId: null, matchId });
                     }}
                   />
@@ -2102,31 +2254,31 @@ export function OpsPage() {
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setConciergeTargetType("member")}
+                      onClick={() => setConciergeTargetType('member')}
                       className={[
-                        "rounded-md border px-3 py-1.5 text-xs font-semibold",
-                        conciergeTargetType === "member"
-                          ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
-                          : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
-                      ].join(" ")}
+                        'rounded-md border px-3 py-1.5 text-xs font-semibold',
+                        conciergeTargetType === 'member'
+                          ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]'
+                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+                      ].join(' ')}
                     >
                       Member target
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConciergeTargetType("match")}
+                      onClick={() => setConciergeTargetType('match')}
                       className={[
-                        "rounded-md border px-3 py-1.5 text-xs font-semibold",
-                        conciergeTargetType === "match"
-                          ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
-                          : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
-                      ].join(" ")}
+                        'rounded-md border px-3 py-1.5 text-xs font-semibold',
+                        conciergeTargetType === 'match'
+                          ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]'
+                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+                      ].join(' ')}
                     >
                       Match target
                     </button>
                     {selectedConciergeQueueState ? (
                       <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                        {conciergeActionStatusLabels[selectedConciergeQueueState.bucket]}
+                        {conciergeQueueBucketLabels[selectedConciergeQueueState.bucket]}
                       </span>
                     ) : null}
                     {selectedConciergeQueueState?.latestAction ? (
@@ -2144,7 +2296,7 @@ export function OpsPage() {
                       reliability={conciergeMemberReliability}
                       selectedMatchId={conciergeWorkspace.selectedMatchId}
                       onSelectMatch={(matchId) => {
-                        setConciergeTargetType("match");
+                        setConciergeTargetType('match');
                         setConciergeSelection({ matchId });
                       }}
                     />
@@ -2163,7 +2315,7 @@ export function OpsPage() {
                       planReadiness={conciergeActionability?.planReadiness ?? null}
                       selectedMemberId={conciergeWorkspace.selectedMemberId}
                       onSelectMember={(memberId) => {
-                        setConciergeTargetType("member");
+                        setConciergeTargetType('member');
                         setConciergeSelection({ memberId });
                       }}
                     />
@@ -2177,7 +2329,11 @@ export function OpsPage() {
                     targetType={conciergeTargetType}
                     targetLabel={selectedConciergeTargetLabel}
                     viewerAdminId={conciergeWorkspace.viewerAdminId}
-                    action={selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null}
+                    action={
+                      selectedConciergePanel?.activeAction ??
+                      selectedConciergePanel?.latestAction ??
+                      null
+                    }
                     actionCount={selectedConciergePanel?.history.length ?? 0}
                     onClaim={claimConciergeActionToViewer}
                     onStartNew={startNewConciergeAction}
@@ -2186,9 +2342,13 @@ export function OpsPage() {
                   <ConciergeActionEditorCard
                     targetType={conciergeTargetType}
                     targetLabel={selectedConciergeTargetLabel}
-                    currentAction={selectedConciergePanel?.activeAction ?? selectedConciergePanel?.latestAction ?? null}
-                    createMode={conciergeDraftMode === "new"}
-                    busy={conciergeActionState === "working"}
+                    currentAction={
+                      selectedConciergePanel?.activeAction ??
+                      selectedConciergePanel?.latestAction ??
+                      null
+                    }
+                    createMode={conciergeDraftMode === 'new'}
+                    busy={conciergeActionState === 'working'}
                     form={conciergeActionForm}
                     onChange={(next) =>
                       setConciergeActionForm((current) => ({
@@ -2205,7 +2365,7 @@ export function OpsPage() {
                       <IntroPacketEditorCard
                         targetLabel={selectedConciergeTargetLabel}
                         currentPacket={selectedWarmIntroAction}
-                        busy={conciergeActionState === "working"}
+                        busy={conciergeActionState === 'working'}
                         form={introPacketForm}
                         onChange={(next) =>
                           setIntroPacketForm((current) => ({
@@ -2225,7 +2385,7 @@ export function OpsPage() {
                       <NudgeActionCard
                         currentAction={selectedGuidedNudgeAction}
                         actionability={conciergeActionability}
-                        busy={conciergeActionState === "working"}
+                        busy={conciergeActionState === 'working'}
                         form={nudgeActionForm}
                         draftPreview={currentNudgeDraftPreview}
                         onChange={(next) =>
@@ -2262,18 +2422,33 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Release evidence controls</h2>
-            <p className="muted">Capture attestation, protected health, drill evidence, and explicit activation or freeze events without hand-authored JSON.</p>
+            <p className="muted">
+              Capture attestation, protected health, drill evidence, and explicit activation or
+              freeze events without hand-authored JSON.
+            </p>
           </div>
           {actionMessage ? (
-            <div className={`ops-note ops-note--${actionState === "error" ? "alert" : actionState === "success" ? "healthy" : "watch"}`}>
+            <div
+              className={`ops-note ops-note--${actionState === 'error' ? 'alert' : actionState === 'success' ? 'healthy' : 'watch'}`}
+            >
               {actionMessage}
             </div>
           ) : null}
           <div className="ops-note">
-            Latest attestation {latestAttestation ? new Date(latestAttestation.recordedAt).toLocaleString() : "none"} · latest health capture {latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "none"}
+            Latest attestation{' '}
+            {latestAttestation ? new Date(latestAttestation.recordedAt).toLocaleString() : 'none'} ·
+            latest health capture{' '}
+            {latestHealthCapture
+              ? new Date(latestHealthCapture.capturedAt).toLocaleString()
+              : 'none'}
           </div>
           <div className={`ops-note ops-note--${releasePostureTone(launchPosture?.status)}`}>
-            Authoritative outcome {formatStatusLabel(latestSignoff?.authoritativeOutcome ?? launchPosture?.authoritativeOutcome)} · run mode {launchPosture?.dryRun ? "dry-run" : "live"} · source {launchPosture?.source ?? latestSignoff?.releaseMetadata?.source ?? "unknown"}
+            Authoritative outcome{' '}
+            {formatStatusLabel(
+              latestSignoff?.authoritativeOutcome ?? launchPosture?.authoritativeOutcome,
+            )}{' '}
+            · run mode {launchPosture?.dryRun ? 'dry-run' : 'live'} · source{' '}
+            {launchPosture?.source ?? latestSignoff?.releaseMetadata?.source ?? 'unknown'}
           </div>
           <div className="ops-form-grid">
             <div className="ops-form-panel">
@@ -2284,7 +2459,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.environmentLabel}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, environmentLabel: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        environmentLabel: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2293,7 +2471,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.environmentTag}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, environmentTag: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        environmentTag: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2302,7 +2483,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.operatorName}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, operatorName: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        operatorName: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2311,7 +2495,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.operatorRole}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, operatorRole: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        operatorRole: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2320,7 +2507,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.approverName}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, approverName: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        approverName: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2329,7 +2519,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.approverRole}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, approverRole: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        approverRole: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2338,7 +2531,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.commitSha}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, commitSha: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        commitSha: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2347,7 +2543,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.apiUrlUsed}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, apiUrlUsed: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        apiUrlUsed: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2356,7 +2555,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.webUrlUsed}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, webUrlUsed: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        webUrlUsed: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2366,7 +2568,10 @@ export function OpsPage() {
                     type="datetime-local"
                     value={attestationForm.startedAt}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, startedAt: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        startedAt: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2385,7 +2590,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.expectedLaunchMode}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, expectedLaunchMode: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        expectedLaunchMode: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2394,7 +2602,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.observedLaunchMode}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, observedLaunchMode: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        observedLaunchMode: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2403,7 +2614,10 @@ export function OpsPage() {
                   <input
                     value={attestationForm.evidenceLinksCsv}
                     onChange={(event) =>
-                      setAttestationForm((current) => ({ ...current, evidenceLinksCsv: event.target.value }))
+                      setAttestationForm((current) => ({
+                        ...current,
+                        evidenceLinksCsv: event.target.value,
+                      }))
                     }
                     placeholder="Comma-separated URLs"
                   />
@@ -2444,7 +2658,10 @@ export function OpsPage() {
                       type="checkbox"
                       checked={attestationForm.correctUrlsConfirmed}
                       onChange={(event) =>
-                        setAttestationForm((current) => ({ ...current, correctUrlsConfirmed: event.target.checked }))
+                        setAttestationForm((current) => ({
+                          ...current,
+                          correctUrlsConfirmed: event.target.checked,
+                        }))
                       }
                     />
                     <span>Correct URLs confirmed</span>
@@ -2476,7 +2693,7 @@ export function OpsPage() {
                     <span>Go / no-go criteria acknowledged</span>
                   </label>
                 </div>
-                <button onClick={() => void saveAttestation()} disabled={actionState === "working"}>
+                <button onClick={() => void saveAttestation()} disabled={actionState === 'working'}>
                   Capture attestation
                 </button>
               </div>
@@ -2493,14 +2710,16 @@ export function OpsPage() {
                     rows={2}
                   />
                 </label>
-                <button onClick={() => void captureHealth()} disabled={actionState === "working"}>
+                <button onClick={() => void captureHealth()} disabled={actionState === 'working'}>
                   Capture live health now
                 </button>
                 <label>
                   Drill
                   <select
                     value={drillForm.drillKey}
-                    onChange={(event) => setDrillForm((current) => ({ ...current, drillKey: event.target.value }))}
+                    onChange={(event) =>
+                      setDrillForm((current) => ({ ...current, drillKey: event.target.value }))
+                    }
                   >
                     {drillKeys.map((key) => (
                       <option key={key} value={key}>
@@ -2516,7 +2735,7 @@ export function OpsPage() {
                     onChange={(event) =>
                       setDrillForm((current) => ({
                         ...current,
-                        status: event.target.value as "completed" | "failed" | "pending",
+                        status: event.target.value as 'completed' | 'failed' | 'pending',
                       }))
                     }
                   >
@@ -2530,7 +2749,10 @@ export function OpsPage() {
                   <input
                     value={drillForm.environmentTag}
                     onChange={(event) =>
-                      setDrillForm((current) => ({ ...current, environmentTag: event.target.value }))
+                      setDrillForm((current) => ({
+                        ...current,
+                        environmentTag: event.target.value,
+                      }))
                     }
                   />
                 </label>
@@ -2616,7 +2838,10 @@ export function OpsPage() {
                   <textarea
                     value={drillForm.recoveryConfirmed}
                     onChange={(event) =>
-                      setDrillForm((current) => ({ ...current, recoveryConfirmed: event.target.value }))
+                      setDrillForm((current) => ({
+                        ...current,
+                        recoveryConfirmed: event.target.value,
+                      }))
                     }
                     rows={2}
                   />
@@ -2626,7 +2851,10 @@ export function OpsPage() {
                   <input
                     value={drillForm.evidenceLinksCsv}
                     onChange={(event) =>
-                      setDrillForm((current) => ({ ...current, evidenceLinksCsv: event.target.value }))
+                      setDrillForm((current) => ({
+                        ...current,
+                        evidenceLinksCsv: event.target.value,
+                      }))
                     }
                     placeholder="Comma-separated URLs"
                   />
@@ -2641,7 +2869,7 @@ export function OpsPage() {
                     rows={2}
                   />
                 </label>
-                <button onClick={() => void recordDrill()} disabled={actionState === "working"}>
+                <button onClick={() => void recordDrill()} disabled={actionState === 'working'}>
                   Record drill evidence
                 </button>
 
@@ -2663,7 +2891,10 @@ export function OpsPage() {
                     placeholder={activationConfirmationToken}
                   />
                 </label>
-                <button onClick={() => void activateFirstCohort()} disabled={actionState === "working"}>
+                <button
+                  onClick={() => void activateFirstCohort()}
+                  disabled={actionState === 'working'}
+                >
                   Activate first cohort
                 </button>
 
@@ -2672,7 +2903,7 @@ export function OpsPage() {
                   <select
                     value={freezeTargetMode}
                     onChange={(event) =>
-                      setFreezeTargetMode(event.target.value as "waitlist_only" | "pilot_paused")
+                      setFreezeTargetMode(event.target.value as 'waitlist_only' | 'pilot_paused')
                     }
                   >
                     <option value="waitlist_only">Waitlist only</option>
@@ -2695,16 +2926,22 @@ export function OpsPage() {
                     placeholder={freezeConfirmationToken}
                   />
                 </label>
-                <button onClick={() => void freezePilot()} disabled={actionState === "working"}>
+                <button onClick={() => void freezePilot()} disabled={actionState === 'working'}>
                   Freeze / rollback pilot
                 </button>
                 <button onClick={exportEvidence} disabled={!releaseEvidence}>
                   Export release packet JSON
                 </button>
-                <button onClick={exportDecisionSummary} disabled={!releaseEvidence?.decisionSummaryMarkdown}>
+                <button
+                  onClick={exportDecisionSummary}
+                  disabled={!releaseEvidence?.decisionSummaryMarkdown}
+                >
                   Export decision summary
                 </button>
-                <button onClick={exportBlockerLedger} disabled={!releaseEvidence?.blockerLedger.length}>
+                <button
+                  onClick={exportBlockerLedger}
+                  disabled={!releaseEvidence?.blockerLedger.length}
+                >
                   Export blocker ledger
                 </button>
               </div>
@@ -2715,56 +2952,85 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Launch readiness</h2>
-            <p className="muted">Go or no-go state for the active pilot, with the effective launch mode and the reasons behind it.</p>
+            <p className="muted">
+              Go or no-go state for the active pilot, with the effective launch mode and the reasons
+              behind it.
+            </p>
           </div>
           {pilotHealth ? (
             <>
               <div className={`ops-note ops-note--${readinessTone(pilotHealth.readiness.status)}`}>
                 <strong>
-                  {pilotHealth.readiness.recommendation.replaceAll("_", " ")} · {pilotHealth.launch.effectiveLabel}
+                  {pilotHealth.readiness.recommendation.replaceAll('_', ' ')} ·{' '}
+                  {pilotHealth.launch.effectiveLabel}
                 </strong>
-                <div>{pilotHealth.readiness.reasons.join(" ") || "Pilot readiness is green."}</div>
+                <div>{pilotHealth.readiness.reasons.join(' ') || 'Pilot readiness is green.'}</div>
               </div>
               <div className="ops-kpi-grid">
                 <div className="ops-kpi">
                   <span>Region</span>
                   <strong>{pilotHealth.region.name}</strong>
-                  <small>{pilotHealth.region.regionKey.toUpperCase()} · raw {pilotHealth.region.mode}</small>
+                  <small>
+                    {pilotHealth.region.regionKey.toUpperCase()} · raw {pilotHealth.region.mode}
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Effective launch mode</span>
                   <strong>{pilotHealth.launch.effectiveLabel}</strong>
-                  <small>Admissions {pilotHealth.launch.admissionsOpen ? "open" : "closed"} · Invites {pilotHealth.launch.invitesOpen ? "open" : "closed"}</small>
+                  <small>
+                    Admissions {pilotHealth.launch.admissionsOpen ? 'open' : 'closed'} · Invites{' '}
+                    {pilotHealth.launch.invitesOpen ? 'open' : 'closed'}
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Active cohort</span>
                   <strong>{pilotHealth.members.active}</strong>
-                  <small>{pilotHealth.members.newToday} new today · {pilotHealth.region.activeMemberCap ?? "n/a"} cap</small>
+                  <small>
+                    {pilotHealth.members.newToday} new today ·{' '}
+                    {pilotHealth.region.activeMemberCap ?? 'n/a'} cap
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Launch changes</span>
                   <strong>{pilotHealth.launch.recentChanges.length}</strong>
-                  <small>Most recent {pilotHealth.launch.recentChanges[0] ? new Date(pilotHealth.launch.recentChanges[0].createdAt).toLocaleString() : "n/a"}</small>
+                  <small>
+                    Most recent{' '}
+                    {pilotHealth.launch.recentChanges[0]
+                      ? new Date(pilotHealth.launch.recentChanges[0].createdAt).toLocaleString()
+                      : 'n/a'}
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Live smoke</span>
-                  <strong>{pilotHealth.operations.smoke.latest?.recommendation.replaceAll("_", " ") ?? "unrecorded"}</strong>
-                  <small>{pilotHealth.operations.smoke.latest ? `Recorded ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}` : "No signoff record yet"}</small>
+                  <strong>
+                    {pilotHealth.operations.smoke.latest?.recommendation.replaceAll('_', ' ') ??
+                      'unrecorded'}
+                  </strong>
+                  <small>
+                    {pilotHealth.operations.smoke.latest
+                      ? `Recorded ${new Date(pilotHealth.operations.smoke.latest.recordedAt).toLocaleString()}`
+                      : 'No signoff record yet'}
+                  </small>
                 </div>
                 <div className={`ops-kpi ops-kpi--${releasePostureTone(launchPosture?.status)}`}>
                   <span>Launch posture</span>
                   <strong>{formatStatusLabel(launchPosture?.status)}</strong>
-                  <small>{launchPosture?.reason ?? "No persisted launch posture yet"}</small>
+                  <small>{launchPosture?.reason ?? 'No persisted launch posture yet'}</small>
                 </div>
                 <div className="ops-kpi">
                   <span>Worker / cron</span>
-                  <strong>{pilotHealth.operations.worker.status} / {pilotHealth.operations.cron.status}</strong>
-                  <small>Backlog {pilotHealth.operations.worker.unpublishedCount} · {pilotHealth.operations.cron.tasks.length} cron tasks</small>
+                  <strong>
+                    {pilotHealth.operations.worker.status} / {pilotHealth.operations.cron.status}
+                  </strong>
+                  <small>
+                    Backlog {pilotHealth.operations.worker.unpublishedCount} ·{' '}
+                    {pilotHealth.operations.cron.tasks.length} cron tasks
+                  </small>
                 </div>
               </div>
               {pilotHealth.launch.reasons.length ? (
                 <div className="ops-note">
-                  Launch controls: {pilotHealth.launch.reasons.join(" ")}
+                  Launch controls: {pilotHealth.launch.reasons.join(' ')}
                 </div>
               ) : null}
               {pilotHealth.region.fallbackMessage ? (
@@ -2774,7 +3040,7 @@ export function OpsPage() {
               ) : null}
               {activationGate && !activationGate.allowed ? (
                 <div className="ops-note ops-note--alert">
-                  Cohort activation is blocked: {activationGate.blockers.join(" ")}
+                  Cohort activation is blocked: {activationGate.blockers.join(' ')}
                 </div>
               ) : null}
               {releaseEvidence?.decisionSummaryMarkdown ? (
@@ -2784,11 +3050,16 @@ export function OpsPage() {
               ) : null}
               {pilotHealth.launch.activationStartedAt ? (
                 <div className="ops-note">
-                  Cohort watch window started {new Date(pilotHealth.launch.activationStartedAt).toLocaleString()}
+                  Cohort watch window started{' '}
+                  {new Date(pilotHealth.launch.activationStartedAt).toLocaleString()}
                 </div>
               ) : null}
-              <div className="ops-note">Snapshot generated {new Date(pilotHealth.generatedAt).toLocaleString()}</div>
-              {pilotHealthAlertCards.length ? <div className="ops-kpi-grid">{pilotHealthAlertCards}</div> : null}
+              <div className="ops-note">
+                Snapshot generated {new Date(pilotHealth.generatedAt).toLocaleString()}
+              </div>
+              {pilotHealthAlertCards.length ? (
+                <div className="ops-kpi-grid">{pilotHealthAlertCards}</div>
+              ) : null}
             </>
           ) : (
             <p className="muted">Pilot health is not available yet.</p>
@@ -2798,7 +3069,9 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Release signoff and background jobs</h2>
-            <p className="muted">Last live signoff result, worker backlog, and cron freshness from the same surface.</p>
+            <p className="muted">
+              Last live signoff result, worker backlog, and cron freshness from the same surface.
+            </p>
           </div>
           {pilotHealth ? (
             <>
@@ -2813,23 +3086,42 @@ export function OpsPage() {
                   <strong>{pilotHealth.operations.cron.status}</strong>
                   <small>{pilotHealth.operations.cron.summary}</small>
                 </div>
-                <div className={`ops-kpi ops-kpi--${readinessTone(pilotHealth.operations.smoke.status)}`}>
+                <div
+                  className={`ops-kpi ops-kpi--${readinessTone(pilotHealth.operations.smoke.status)}`}
+                >
                   <span>Latest signoff</span>
-                  <strong>{formatStatusLabel(latestSignoff?.authoritativeOutcome ?? latestSignoff?.recommendation ?? "missing")}</strong>
-                  <small>{latestSignoff?.reviewer ? `${latestSignoff.reviewer} · ${new Date(latestSignoff.recordedAt).toLocaleString()}` : "No live signoff on record"}</small>
+                  <strong>
+                    {formatStatusLabel(
+                      latestSignoff?.authoritativeOutcome ??
+                        latestSignoff?.recommendation ??
+                        'missing',
+                    )}
+                  </strong>
+                  <small>
+                    {latestSignoff?.reviewer
+                      ? `${latestSignoff.reviewer} · ${new Date(latestSignoff.recordedAt).toLocaleString()}`
+                      : 'No live signoff on record'}
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Worker backlog</span>
                   <strong>{pilotHealth.operations.worker.unpublishedCount}</strong>
-                  <small>{pilotHealth.operations.worker.failedCount} failed · oldest {pilotHealth.operations.worker.oldestUnpublishedAgeMinutes ?? "n/a"} min</small>
+                  <small>
+                    {pilotHealth.operations.worker.failedCount} failed · oldest{' '}
+                    {pilotHealth.operations.worker.oldestUnpublishedAgeMinutes ?? 'n/a'} min
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Latest health capture</span>
-                  <strong>{latestHealthCapture ? new Date(latestHealthCapture.capturedAt).toLocaleString() : "missing"}</strong>
+                  <strong>
+                    {latestHealthCapture
+                      ? new Date(latestHealthCapture.capturedAt).toLocaleString()
+                      : 'missing'}
+                  </strong>
                   <small>
                     {latestHealthCapture
-                      ? `${latestHealthCapture.freshnessWindowMinutes} min freshness · ${latestHealthCapture.pilotReadiness.recommendation.replaceAll("_", " ")} · ${latestHealthCapture.backendHealth.commitSha ?? "no commit"}`
-                      : "No protected live health capture on record"}
+                      ? `${latestHealthCapture.freshnessWindowMinutes} min freshness · ${latestHealthCapture.pilotReadiness.recommendation.replaceAll('_', ' ')} · ${latestHealthCapture.backendHealth.commitSha ?? 'no commit'}`
+                      : 'No protected live health capture on record'}
                   </small>
                 </div>
               </div>
@@ -2845,44 +3137,80 @@ export function OpsPage() {
                       <th>Summary</th>
                     </tr>
                   </thead>
-                  <tbody>{cronRows.length ? cronRows : <tr><td colSpan={6}>No cron health yet.</td></tr>}</tbody>
+                  <tbody>
+                    {cronRows.length ? (
+                      cronRows
+                    ) : (
+                      <tr>
+                        <td colSpan={6}>No cron health yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
                 </table>
               </div>
               {latestSignoff ? (
                 <>
                   <div className="ops-note">
-                    Signoff commit {latestSignoff.commitSha} · migration {latestSignoff.migrationVersion} · {latestSignoff.environmentLabel}
+                    Signoff commit {latestSignoff.commitSha} · migration{' '}
+                    {latestSignoff.migrationVersion} · {latestSignoff.environmentLabel}
                   </div>
                   <div className="ops-note">
-                    Managed runner {latestSignoff.managedRunner?.runnerType ?? "local"} · workflow {latestSignoff.managedRunner?.workflowName ?? "n/a"} · run mode {latestSignoff.releaseMetadata?.dryRun ? "dry-run" : "live"} · run {latestSignoff.managedRunner?.workflowRunUrl ?? latestSignoff.releaseMetadata?.workflowRunUrl ?? "n/a"}
+                    Managed runner {latestSignoff.managedRunner?.runnerType ?? 'local'} · workflow{' '}
+                    {latestSignoff.managedRunner?.workflowName ?? 'n/a'} · run mode{' '}
+                    {latestSignoff.releaseMetadata?.dryRun ? 'dry-run' : 'live'} · run{' '}
+                    {latestSignoff.managedRunner?.workflowRunUrl ??
+                      latestSignoff.releaseMetadata?.workflowRunUrl ??
+                      'n/a'}
                   </div>
-                  <div className={`ops-note ops-note--${releasePostureTone(launchPosture?.status)}`}>
-                    Authoritative outcome {formatStatusLabel(latestSignoff.authoritativeOutcome)} · launch posture {formatStatusLabel(launchPosture?.status)} · activation {activationGate?.allowed ? "eligible" : "blocked"}
+                  <div
+                    className={`ops-note ops-note--${releasePostureTone(launchPosture?.status)}`}
+                  >
+                    Authoritative outcome {formatStatusLabel(latestSignoff.authoritativeOutcome)} ·
+                    launch posture {formatStatusLabel(launchPosture?.status)} · activation{' '}
+                    {activationGate?.allowed ? 'eligible' : 'blocked'}
                   </div>
                   <div className="ops-note">
-                    Attested by {latestSignoff.attestation.operatorName} · approved by {latestSignoff.attestation.approverName} · expected {latestSignoff.attestation.expectedLaunchMode} · observed {latestSignoff.attestation.observedLaunchMode ?? "n/a"}
+                    Attested by {latestSignoff.attestation.operatorName} · approved by{' '}
+                    {latestSignoff.attestation.approverName} · expected{' '}
+                    {latestSignoff.attestation.expectedLaunchMode} · observed{' '}
+                    {latestSignoff.attestation.observedLaunchMode ?? 'n/a'}
                   </div>
                   <div className="ops-note">
-                    Attestation commit {latestSignoff.attestation.commitSha} · API {latestSignoff.attestation.apiUrlUsed ?? "n/a"} · Web {latestSignoff.attestation.webUrlUsed ?? "n/a"}
+                    Attestation commit {latestSignoff.attestation.commitSha} · API{' '}
+                    {latestSignoff.attestation.apiUrlUsed ?? 'n/a'} · Web{' '}
+                    {latestSignoff.attestation.webUrlUsed ?? 'n/a'}
                   </div>
                   {latestSignoff.releaseMetadata ? (
                     <div className="ops-note">
-                      Release metadata SHA {latestSignoff.releaseMetadata.releaseSha} · env {latestSignoff.releaseMetadata.environmentLabel} · workflow {latestSignoff.releaseMetadata.workflowRunId ?? "n/a"} · source {latestSignoff.releaseMetadata.source}
+                      Release metadata SHA {latestSignoff.releaseMetadata.releaseSha} · env{' '}
+                      {latestSignoff.releaseMetadata.environmentLabel} · workflow{' '}
+                      {latestSignoff.releaseMetadata.workflowRunId ?? 'n/a'} · source{' '}
+                      {latestSignoff.releaseMetadata.source}
                     </div>
                   ) : null}
                   {latestSignoff.liveEvidence ? (
                     <div className="ops-note">
-                      Evidence source {latestSignoff.liveEvidence.attestationSource} / {latestSignoff.liveEvidence.drillSource} · health capture {latestSignoff.liveEvidence.healthCaptureRecordedAt ? new Date(latestSignoff.liveEvidence.healthCaptureRecordedAt).toLocaleString() : "missing"}
+                      Evidence source {latestSignoff.liveEvidence.attestationSource} /{' '}
+                      {latestSignoff.liveEvidence.drillSource} · health capture{' '}
+                      {latestSignoff.liveEvidence.healthCaptureRecordedAt
+                        ? new Date(
+                            latestSignoff.liveEvidence.healthCaptureRecordedAt,
+                          ).toLocaleString()
+                        : 'missing'}
                     </div>
                   ) : null}
                   {releaseEvidence?.blockerLedger.length ? (
                     <div className="ops-note ops-note--alert">
-                      Blocker ledger: {releaseEvidence.blockerLedger.join(" ")}
+                      Blocker ledger: {releaseEvidence.blockerLedger.join(' ')}
                     </div>
                   ) : null}
                   {latestHealthCapture ? (
                     <div className="ops-note">
-                      Protected health snapshot {new Date(latestHealthCapture.capturedAt).toLocaleString()} · backend {latestHealthCapture.backendHealth.commitSha ?? "unknown"} · readiness {latestHealthCapture.protectedHealth.readinessStatus} · source {latestHealthCapture.releaseMetadata?.source ?? "unknown"}
+                      Protected health snapshot{' '}
+                      {new Date(latestHealthCapture.capturedAt).toLocaleString()} · backend{' '}
+                      {latestHealthCapture.backendHealth.commitSha ?? 'unknown'} · readiness{' '}
+                      {latestHealthCapture.protectedHealth.readinessStatus} · source{' '}
+                      {latestHealthCapture.releaseMetadata?.source ?? 'unknown'}
                     </div>
                   ) : null}
                   <div className="ops-table-wrapper">
@@ -2895,7 +3223,15 @@ export function OpsPage() {
                           <th>Evidence</th>
                         </tr>
                       </thead>
-                      <tbody>{manualCheckRows.length ? manualCheckRows : <tr><td colSpan={4}>No manual checks recorded.</td></tr>}</tbody>
+                      <tbody>
+                        {manualCheckRows.length ? (
+                          manualCheckRows
+                        ) : (
+                          <tr>
+                            <td colSpan={4}>No manual checks recorded.</td>
+                          </tr>
+                        )}
+                      </tbody>
                     </table>
                   </div>
                 </>
@@ -2909,23 +3245,36 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Cohort activation and drills</h2>
-            <p className="muted">First-cohort gate state, required drill coverage, and recent invite batches.</p>
+            <p className="muted">
+              First-cohort gate state, required drill coverage, and recent invite batches.
+            </p>
           </div>
           {pilotHealth ? (
             <>
-                <div className={`ops-note ops-note--${pilotHealth.cohort.activationGate.allowed ? "healthy" : "alert"}`}>
-                <strong>{activationGate?.allowed ? "Cohort activation allowed" : "Cohort activation blocked"}</strong>
+              <div
+                className={`ops-note ops-note--${pilotHealth.cohort.activationGate.allowed ? 'healthy' : 'alert'}`}
+              >
+                <strong>
+                  {activationGate?.allowed
+                    ? 'Cohort activation allowed'
+                    : 'Cohort activation blocked'}
+                </strong>
                 <div>
                   {activationGate?.allowed
                     ? `Batch limit ${pilotHealth.cohort.maxBatchInvites} · target cohort ${pilotHealth.cohort.currentTargetSize}`
-                    : activationGate?.blockers.join(" ")}
+                    : activationGate?.blockers.join(' ')}
                 </div>
               </div>
               <div className="ops-kpi-grid">
                 <div className="ops-kpi">
                   <span>Required drills</span>
-                  <strong>{drillSummary?.completed ?? 0}/{drillSummary?.totalRequired ?? 0}</strong>
-                  <small>{drillSummary?.failed ?? 0} failed · {drillSummary?.missing.length ?? 0} missing · {drillSummary?.stale?.length ?? 0} stale</small>
+                  <strong>
+                    {drillSummary?.completed ?? 0}/{drillSummary?.totalRequired ?? 0}
+                  </strong>
+                  <small>
+                    {drillSummary?.failed ?? 0} failed · {drillSummary?.missing.length ?? 0} missing
+                    · {drillSummary?.stale?.length ?? 0} stale
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Invite batch limit</span>
@@ -2934,13 +3283,20 @@ export function OpsPage() {
                 </div>
                 <div className="ops-kpi">
                   <span>Gate freshness</span>
-                  <strong>{activationGate?.healthFreshnessMinutes ?? "n/a"} min</strong>
-                  <small>Signoff stale after {activationGate?.staleAfterHours ?? "n/a"}h · drills {activationGate?.requiredDrillMaxAgeHours ?? "n/a"}h</small>
+                  <strong>{activationGate?.healthFreshnessMinutes ?? 'n/a'} min</strong>
+                  <small>
+                    Signoff stale after {activationGate?.staleAfterHours ?? 'n/a'}h · drills{' '}
+                    {activationGate?.requiredDrillMaxAgeHours ?? 'n/a'}h
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Recent invite batches</span>
                   <strong>{pilotHealth.cohort.recentBatches.length}</strong>
-                  <small>{pilotHealth.cohort.recentBatches[0] ? `Latest ${new Date(pilotHealth.cohort.recentBatches[0].createdAt).toLocaleString()}` : "No invite batches yet"}</small>
+                  <small>
+                    {pilotHealth.cohort.recentBatches[0]
+                      ? `Latest ${new Date(pilotHealth.cohort.recentBatches[0].createdAt).toLocaleString()}`
+                      : 'No invite batches yet'}
+                  </small>
                 </div>
               </div>
               <div className="ops-table-wrapper">
@@ -2954,7 +3310,15 @@ export function OpsPage() {
                       <th>Evidence</th>
                     </tr>
                   </thead>
-                  <tbody>{drillRows.length ? drillRows : <tr><td colSpan={5}>No drill evidence recorded yet.</td></tr>}</tbody>
+                  <tbody>
+                    {drillRows.length ? (
+                      drillRows
+                    ) : (
+                      <tr>
+                        <td colSpan={5}>No drill evidence recorded yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
                 </table>
               </div>
               <div className="ops-table-wrapper">
@@ -2968,7 +3332,15 @@ export function OpsPage() {
                       <th>Created</th>
                     </tr>
                   </thead>
-                  <tbody>{cohortBatchRows.length ? cohortBatchRows : <tr><td colSpan={5}>No invite batches recorded yet.</td></tr>}</tbody>
+                  <tbody>
+                    {cohortBatchRows.length ? (
+                      cohortBatchRows
+                    ) : (
+                      <tr>
+                        <td colSpan={5}>No invite batches recorded yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
                 </table>
               </div>
             </>
@@ -2980,25 +3352,40 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>72-hour watch mode</h2>
-            <p className="muted">Post-activation watch window and explicit freeze thresholds for the first cohort.</p>
+            <p className="muted">
+              Post-activation watch window and explicit freeze thresholds for the first cohort.
+            </p>
           </div>
           {pilotHealth ? (
             <>
-              <div className={`ops-note ops-note--${pilotHealth.watchMode.freezeRecommended ? "alert" : "healthy"}`}>
-                <strong>{pilotHealth.watchMode.currentWindow.replaceAll("_", " ")}</strong>
+              <div
+                className={`ops-note ops-note--${pilotHealth.watchMode.freezeRecommended ? 'alert' : 'healthy'}`}
+              >
+                <strong>{pilotHealth.watchMode.currentWindow.replaceAll('_', ' ')}</strong>
                 <div>
                   {pilotHealth.watchMode.freezeRecommended
-                    ? "Freeze is recommended because at least one abort threshold is red."
-                    : "No abort threshold is red right now."}
+                    ? 'Freeze is recommended because at least one abort threshold is red.'
+                    : 'No abort threshold is red right now.'}
                 </div>
               </div>
               <div className="ops-note">
-                Owners: launch {pilotHealth.watchMode.ownerFields.launchOwner ?? "unassigned"} · moderation {pilotHealth.watchMode.ownerFields.moderationOwner ?? "unassigned"} · privacy {pilotHealth.watchMode.ownerFields.privacyOwner ?? "unassigned"}
+                Owners: launch {pilotHealth.watchMode.ownerFields.launchOwner ?? 'unassigned'} ·
+                moderation {pilotHealth.watchMode.ownerFields.moderationOwner ?? 'unassigned'} ·
+                privacy {pilotHealth.watchMode.ownerFields.privacyOwner ?? 'unassigned'}
               </div>
               <div className="ops-note">
-                Latest activation {releaseEvidence?.latestActivation ? new Date(releaseEvidence.latestActivation.recordedAt).toLocaleString() : "none"} · latest freeze {releaseEvidence?.latestFreeze ? new Date(releaseEvidence.latestFreeze.recordedAt).toLocaleString() : "none"}
+                Latest activation{' '}
+                {releaseEvidence?.latestActivation
+                  ? new Date(releaseEvidence.latestActivation.recordedAt).toLocaleString()
+                  : 'none'}{' '}
+                · latest freeze{' '}
+                {releaseEvidence?.latestFreeze
+                  ? new Date(releaseEvidence.latestFreeze.recordedAt).toLocaleString()
+                  : 'none'}
               </div>
-              {watchAbortCards.length ? <div className="ops-kpi-grid">{watchAbortCards}</div> : null}
+              {watchAbortCards.length ? (
+                <div className="ops-kpi-grid">{watchAbortCards}</div>
+              ) : null}
             </>
           ) : (
             <p className="muted">Watch mode is not available yet.</p>
@@ -3008,7 +3395,9 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Pilot KPIs</h2>
-            <p className="muted">24h and 7d rollups for admissions, verification, reporting, and privacy demand.</p>
+            <p className="muted">
+              24h and 7d rollups for admissions, verification, reporting, and privacy demand.
+            </p>
           </div>
           <div className="ops-table-wrapper">
             <table className="ops-table">
@@ -3020,15 +3409,19 @@ export function OpsPage() {
                 </tr>
               </thead>
               <tbody>
-                {kpiRows.length
-                  ? kpiRows.map((row) => (
-                      <tr key={row.label}>
-                        <td>{row.label}</td>
-                        <td>{row.last24h}</td>
-                        <td>{row.last7d}</td>
-                      </tr>
-                    ))
-                  : <tr><td colSpan={3}>No KPI data yet.</td></tr>}
+                {kpiRows.length ? (
+                  kpiRows.map((row) => (
+                    <tr key={row.label}>
+                      <td>{row.label}</td>
+                      <td>{row.last24h}</td>
+                      <td>{row.last7d}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={3}>No KPI data yet.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -3044,32 +3437,53 @@ export function OpsPage() {
               <div className="ops-kpi">
                 <span>Intake complete</span>
                 <strong>{pilotHealth.verificationFunnel.intakeComplete}</strong>
-                <small>{pilotHealth.verificationFunnel.phoneVerified} phone verified · {pilotHealth.verificationFunnel.rcfaCompleted} RCFA complete</small>
+                <small>
+                  {pilotHealth.verificationFunnel.phoneVerified} phone verified ·{' '}
+                  {pilotHealth.verificationFunnel.rcfaCompleted} RCFA complete
+                </small>
               </div>
               <div className="ops-kpi">
                 <span>Moderation queue</span>
                 <strong>{pilotHealth.moderation.openCases}</strong>
-                <small>{pilotHealth.moderation.urgentCases} urgent · median age {pilotHealth.moderation.medianOpenCaseAgeHours ?? "n/a"} h</small>
+                <small>
+                  {pilotHealth.moderation.urgentCases} urgent · median age{' '}
+                  {pilotHealth.moderation.medianOpenCaseAgeHours ?? 'n/a'} h
+                </small>
               </div>
               <div className="ops-kpi">
                 <span>Reports escalated</span>
                 <strong>{pilotHealth.moderation.reportsEscalated24h}</strong>
-                <small>{pilotHealth.moderation.reportsEscalated7d} in last 7 days · {pilotHealth.moderation.slaBreaches} SLA breaches</small>
+                <small>
+                  {pilotHealth.moderation.reportsEscalated7d} in last 7 days ·{' '}
+                  {pilotHealth.moderation.slaBreaches} SLA breaches
+                </small>
               </div>
               <div className="ops-kpi">
                 <span>Concierge load</span>
                 <strong>{pilotHealth.concierge.userMessages24h}</strong>
-                <small>{pilotHealth.concierge.backlogThreads} backlog threads · avg {pilotHealth.concierge.averageLatencyMs24h ?? "n/a"} ms</small>
+                <small>
+                  {pilotHealth.concierge.backlogThreads} backlog threads · avg{' '}
+                  {pilotHealth.concierge.averageLatencyMs24h ?? 'n/a'} ms
+                </small>
               </div>
               <div className="ops-kpi">
                 <span>Trust modes needing humans</span>
                 <strong>{pilotHealth.trustSummary.manualReviewOnly}</strong>
-                <small>{pilotHealth.trustSummary.degraded} degraded · {pilotHealth.trustSummary.disabled} disabled</small>
+                <small>
+                  {pilotHealth.trustSummary.degraded} degraded · {pilotHealth.trustSummary.disabled}{' '}
+                  disabled
+                </small>
               </div>
               <div className="ops-kpi">
                 <span>Retention backlog</span>
-                <strong>{pilotHealth.privacy.dueCounts.exportsDue + pilotHealth.privacy.dueCounts.pendingDeletionRequests}</strong>
-                <small>{pilotHealth.privacy.dueCounts.readyExports} ready exports · {pilotHealth.privacy.dueCounts.blockedDeletionRequests} blocked deletions</small>
+                <strong>
+                  {pilotHealth.privacy.dueCounts.exportsDue +
+                    pilotHealth.privacy.dueCounts.pendingDeletionRequests}
+                </strong>
+                <small>
+                  {pilotHealth.privacy.dueCounts.readyExports} ready exports ·{' '}
+                  {pilotHealth.privacy.dueCounts.blockedDeletionRequests} blocked deletions
+                </small>
               </div>
             </div>
           ) : (
@@ -3094,7 +3508,15 @@ export function OpsPage() {
                   <th>Member claim / reason</th>
                 </tr>
               </thead>
-              <tbody>{trustRows.length ? trustRows : <tr><td colSpan={6}>No trust registry data yet.</td></tr>}</tbody>
+              <tbody>
+                {trustRows.length ? (
+                  trustRows
+                ) : (
+                  <tr>
+                    <td colSpan={6}>No trust registry data yet.</td>
+                  </tr>
+                )}
+              </tbody>
             </table>
           </div>
         </div>
@@ -3102,7 +3524,10 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Launch control audit</h2>
-            <p className="muted">Recent launch-control changes with the effective state that operators actually created.</p>
+            <p className="muted">
+              Recent launch-control changes with the effective state that operators actually
+              created.
+            </p>
           </div>
           <div className="ops-table-wrapper">
             <table className="ops-table">
@@ -3115,7 +3540,15 @@ export function OpsPage() {
                   <th>Notes</th>
                 </tr>
               </thead>
-              <tbody>{launchChangeRows.length ? launchChangeRows : <tr><td colSpan={5}>No launch-control changes recorded yet.</td></tr>}</tbody>
+              <tbody>
+                {launchChangeRows.length ? (
+                  launchChangeRows
+                ) : (
+                  <tr>
+                    <td colSpan={5}>No launch-control changes recorded yet.</td>
+                  </tr>
+                )}
+              </tbody>
             </table>
           </div>
         </div>
@@ -3129,7 +3562,9 @@ export function OpsPage() {
             <div className="ops-kpi-grid">
               <div className="ops-kpi">
                 <span>Successful dates / 100 verified actives</span>
-                <strong>{latestMatchOps.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? "n/a"}</strong>
+                <strong>
+                  {latestMatchOps.successfulDatesPer100VerifiedActiveUsers?.toFixed(2) ?? 'n/a'}
+                </strong>
               </div>
               <div className="ops-kpi">
                 <span>Verified active users</span>
@@ -3163,7 +3598,9 @@ export function OpsPage() {
           ) : (
             <p className="muted">No match KPI snapshot available yet.</p>
           )}
-          {matchOpsAlertCards.length ? <div className="ops-kpi-grid">{matchOpsAlertCards}</div> : null}
+          {matchOpsAlertCards.length ? (
+            <div className="ops-kpi-grid">{matchOpsAlertCards}</div>
+          ) : null}
           <div className="ops-table-wrapper">
             <table className="ops-table">
               <thead>
@@ -3178,7 +3615,15 @@ export function OpsPage() {
                   <th>Dates / 100</th>
                 </tr>
               </thead>
-              <tbody>{matchTrendRows.length ? matchTrendRows : <tr><td colSpan={8}>No trend data yet.</td></tr>}</tbody>
+              <tbody>
+                {matchTrendRows.length ? (
+                  matchTrendRows
+                ) : (
+                  <tr>
+                    <td colSpan={8}>No trend data yet.</td>
+                  </tr>
+                )}
+              </tbody>
             </table>
           </div>
         </div>
@@ -3186,32 +3631,36 @@ export function OpsPage() {
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
             <h2>Ranking rollout</h2>
-            <p className="muted">Experiment status, RCFA gating, and the canonical backend spine.</p>
+            <p className="muted">
+              Experiment status, RCFA gating, and the canonical backend spine.
+            </p>
           </div>
           <div className="ops-kpi-grid">
             <div className="ops-kpi">
               <span>Experiment key</span>
-              <strong>{rankingRollout?.key ?? "n/a"}</strong>
+              <strong>{rankingRollout?.key ?? 'n/a'}</strong>
             </div>
             <div className="ops-kpi">
               <span>Experiment active</span>
-              <strong>{rankingRollout?.experiment?.active ? "Yes" : "No"}</strong>
+              <strong>{rankingRollout?.experiment?.active ? 'Yes' : 'No'}</strong>
             </div>
             <div className="ops-kpi">
               <span>RCFA ranking env flag</span>
-              <strong>{rankingRollout?.featureFlags.rcfaMatchRankingEnabled ? "On" : "Experiment only"}</strong>
+              <strong>
+                {rankingRollout?.featureFlags.rcfaMatchRankingEnabled ? 'On' : 'Experiment only'}
+              </strong>
             </div>
             <div className="ops-kpi">
               <span>RCFA explanations</span>
-              <strong>{rankingRollout?.featureFlags.rcfaExplanationsEnabled ? "On" : "Off"}</strong>
+              <strong>{rankingRollout?.featureFlags.rcfaExplanationsEnabled ? 'On' : 'Off'}</strong>
             </div>
             <div className="ops-kpi">
               <span>Canonical backend</span>
-              <strong>{rankingRollout?.canonicalBackend.service ?? "apps/backend"}</strong>
+              <strong>{rankingRollout?.canonicalBackend.service ?? 'apps/backend'}</strong>
             </div>
             <div className="ops-kpi">
               <span>Legacy surface</span>
-              <strong>{rankingRollout?.canonicalBackend.legacyService ?? "packages/api"}</strong>
+              <strong>{rankingRollout?.canonicalBackend.legacyService ?? 'packages/api'}</strong>
             </div>
           </div>
           <div className="ops-table-wrapper">
@@ -3226,7 +3675,15 @@ export function OpsPage() {
                   <th>Successful dates</th>
                 </tr>
               </thead>
-              <tbody>{rolloutAllocationRows.length ? rolloutAllocationRows : <tr><td colSpan={6}>No rollout configured.</td></tr>}</tbody>
+              <tbody>
+                {rolloutAllocationRows.length ? (
+                  rolloutAllocationRows
+                ) : (
+                  <tr>
+                    <td colSpan={6}>No rollout configured.</td>
+                  </tr>
+                )}
+              </tbody>
             </table>
           </div>
         </div>
@@ -3248,7 +3705,15 @@ export function OpsPage() {
                   <th>Auth expires</th>
                 </tr>
               </thead>
-              <tbody>{stakesRows.length ? stakesRows : <tr><td colSpan={6}>No active stakes.</td></tr>}</tbody>
+              <tbody>
+                {stakesRows.length ? (
+                  stakesRows
+                ) : (
+                  <tr>
+                    <td colSpan={6}>No active stakes.</td>
+                  </tr>
+                )}
+              </tbody>
             </table>
           </div>
         </div>
@@ -3269,7 +3734,13 @@ export function OpsPage() {
                 </tr>
               </thead>
               <tbody>
-                {membershipRows.length ? membershipRows : <tr><td colSpan={4}>No past-due users.</td></tr>}
+                {membershipRows.length ? (
+                  membershipRows
+                ) : (
+                  <tr>
+                    <td colSpan={4}>No past-due users.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -3292,7 +3763,13 @@ export function OpsPage() {
                 </tr>
               </thead>
               <tbody>
-                {identityRows.length ? identityRows : <tr><td colSpan={5}>No users found.</td></tr>}
+                {identityRows.length ? (
+                  identityRows
+                ) : (
+                  <tr>
+                    <td colSpan={5}>No users found.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

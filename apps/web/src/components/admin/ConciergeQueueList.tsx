@@ -3,7 +3,7 @@ import {
   type ConciergeQueueBucket,
   type QueueMatch,
   type QueueMember,
-} from "../../lib/conciergeActionability";
+} from '../../lib/conciergeActionability';
 
 type ConciergeQueueListProps = {
   bucketCounts: Record<ConciergeQueueBucket, number>;
@@ -17,18 +17,18 @@ type ConciergeQueueListProps = {
   onSelectMatch: (matchId: string) => void;
 };
 
-function formatPriority(priority: QueueMember["queueState"]["priority"]): string {
-  if (priority === "high") {
-    return "High priority";
+function formatPriority(priority: QueueMember['queueState']['priority']): string {
+  if (priority === 'high') {
+    return 'High priority';
   }
-  if (priority === "normal") {
-    return "Normal priority";
+  if (priority === 'normal') {
+    return 'Normal priority';
   }
-  return "Light priority";
+  return 'Light priority';
 }
 
 function formatBucketCountLabel(count: number): string {
-  return count === 1 ? "1 item" : `${count} items`;
+  return count === 1 ? '1 item' : `${count} items`;
 }
 
 export function ConciergeQueueList({
@@ -58,11 +58,11 @@ export function ConciergeQueueList({
               type="button"
               onClick={() => onSelectBucket(bucket)}
               className={[
-                "rounded-md border px-3 py-1.5 text-xs font-semibold",
+                'rounded-md border px-3 py-1.5 text-xs font-semibold',
                 selectedBucket === bucket
-                  ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
-                  : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
-              ].join(" ")}
+                  ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+              ].join(' ')}
             >
               {conciergeQueueBucketLabels[bucket]} · {bucketCounts[bucket] ?? 0}
             </button>
@@ -75,7 +75,9 @@ export function ConciergeQueueList({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Member queue
           </p>
-          <span className="text-xs text-slate-500">{formatBucketCountLabel(visibleMembers.length)}</span>
+          <span className="text-xs text-slate-500">
+            {formatBucketCountLabel(visibleMembers.length)}
+          </span>
         </div>
         <div className="mt-3 space-y-2">
           {visibleMembers.length ? (
@@ -85,21 +87,28 @@ export function ConciergeQueueList({
                 type="button"
                 onClick={() => onSelectMember(item.id, item.relatedMatchId)}
                 className={[
-                  "w-full rounded-xl border px-3 py-2 text-left",
+                  'w-full rounded-xl border px-3 py-2 text-left',
                   selectedMemberId === item.id
-                    ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
-                    : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                ].join(" ")}
+                    ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]'
+                    : 'border-slate-200 bg-slate-50 hover:border-slate-300',
+                ].join(' ')}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-900">{item.displayName}</p>
-                  <span className="text-xs text-slate-500">{formatPriority(item.queueState.priority)}</span>
+                  <span className="text-xs text-slate-500">
+                    {formatPriority(item.queueState.priority)}
+                  </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
-                  {item.activeConversationCount} active · {item.pendingPlanCount} planning ·{" "}
+                  {item.activeConversationCount} active · {item.pendingPlanCount} planning ·{' '}
                   {item.cooledConversationCount} cooled
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{item.queueState.reasonSummary}</p>
+                {item.followThrough ? (
+                  <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
+                    {item.followThrough.primaryStatus.replaceAll('_', ' ')}
+                  </p>
+                ) : null}
                 {item.warmIntroLoop ? (
                   <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
                     {item.warmIntroLoop.label}
@@ -108,7 +117,7 @@ export function ConciergeQueueList({
                 <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
                   {item.queueState.latestAction?.assignedTo
                     ? `Assigned to ${item.queueState.latestAction.assignedTo}`
-                    : "Unassigned"}
+                    : 'Unassigned'}
                 </p>
               </button>
             ))
@@ -123,7 +132,9 @@ export function ConciergeQueueList({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Match queue
           </p>
-          <span className="text-xs text-slate-500">{formatBucketCountLabel(visibleMatches.length)}</span>
+          <span className="text-xs text-slate-500">
+            {formatBucketCountLabel(visibleMatches.length)}
+          </span>
         </div>
         <div className="mt-3 space-y-2">
           {visibleMatches.length ? (
@@ -133,20 +144,28 @@ export function ConciergeQueueList({
                 type="button"
                 onClick={() => onSelectMatch(item.matchId)}
                 className={[
-                  "w-full rounded-xl border px-3 py-2 text-left",
+                  'w-full rounded-xl border px-3 py-2 text-left',
                   selectedMatchId === item.matchId
-                    ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]"
-                    : "border-slate-200 bg-slate-50 hover:border-slate-300",
-                ].join(" ")}
+                    ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)]'
+                    : 'border-slate-200 bg-slate-50 hover:border-slate-300',
+                ].join(' ')}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-slate-900">{item.label}</p>
-                  <span className="text-xs text-slate-500">{formatPriority(item.queueState.priority)}</span>
+                  <span className="text-xs text-slate-500">
+                    {formatPriority(item.queueState.priority)}
+                  </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
-                  {item.messageCount} messages · {item.planStatus ?? "no plan"} · {item.stakeStatus ?? "no stake"}
+                  {item.messageCount} messages · {item.planStatus ?? 'no plan'} ·{' '}
+                  {item.stakeStatus ?? 'no stake'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">{item.queueState.reasonSummary}</p>
+                {item.followThrough ? (
+                  <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
+                    {item.followThrough.primaryStatus.replaceAll('_', ' ')}
+                  </p>
+                ) : null}
                 {item.warmIntroLoop ? (
                   <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--verami-color-primary)]">
                     {item.warmIntroLoop.label}
@@ -155,7 +174,7 @@ export function ConciergeQueueList({
                 <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
                   {item.queueState.latestAction?.assignedTo
                     ? `Assigned to ${item.queueState.latestAction.assignedTo}`
-                    : "Unassigned"}
+                    : 'Unassigned'}
                 </p>
               </button>
             ))

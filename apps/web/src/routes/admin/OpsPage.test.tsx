@@ -202,7 +202,52 @@ describe('OpsPage', () => {
       };
     };
 
+    const buildMatchFollowThrough = () => ({
+      primaryStatus: 'date_day_attention',
+      queueBucket: 'date_day_attention',
+      attentionLevel: 'high',
+      recommendedAction: 'date_day_support',
+      trajectory:
+        'A live plan reached the date-day window, so same-day clarity now matters more than more momentum.',
+      currentFrictionPoint:
+        'A member asked concierge for same-day help before the current plan can settle cleanly.',
+      recommendedActionText:
+        'Offer one calm same-day support path: confirm, adjust the time, or move into factual recovery without inflating pressure.',
+      reasonSummary:
+        'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',
+      lastMeaningfulAt: '2026-03-16T15:36:00.000Z',
+      lastMeaningfulEvent: 'Date-day signal saved.',
+      stalenessBucket: 'fresh',
+      operatorHelpAvailable: true,
+      safetyActive: false,
+      safetyFlags: [],
+      trustFlags: ['Date Stakes is already authorized for this match.'],
+      bullets: [
+        'A live plan reached the date-day window, so same-day clarity now matters more than more momentum.',
+        'A member asked concierge for same-day help before the current plan can settle cleanly.',
+        'Offer one calm same-day support path: confirm, adjust the time, or move into factual recovery without inflating pressure.',
+        'Date Stakes is already authorized for this match.',
+      ],
+    });
+
+    const buildMemberFollowThrough = () => {
+      const matchFollowThrough = buildMatchFollowThrough();
+      return {
+        ...matchFollowThrough,
+        trajectory:
+          "Avery's clearest live follow-through sits with Jordan. A live plan reached the date-day window, so same-day clarity now matters more than more momentum.",
+        focusMatchId: 'match-1',
+        focusMatchLabel: 'Jordan',
+        bullets: [
+          'Jordan is the highest-attention live thread right now.',
+          ...matchFollowThrough.bullets,
+        ],
+      };
+    };
+
     const buildConciergeWorkspace = () => {
+      const matchFollowThrough = buildMatchFollowThrough();
+      const memberFollowThrough = buildMemberFollowThrough();
       const planResponseLoop = {
         status: 'needs_new_time',
         memberStates: [
@@ -575,11 +620,16 @@ describe('OpsPage', () => {
         selectedMatchId: 'match-1',
         queue: {
           bucketCounts: {
-            needs_action:
-              conciergeActionMode === 'none' ? 2 : conciergeActionMode === 'created' ? 2 : 0,
-            waiting_on_member: conciergeActionMode === 'updated' ? 2 : 0,
+            needs_opener_help: 0,
+            conversation_stalled: 0,
+            plan_assist_ready: 0,
+            plan_recovery: 0,
+            date_day_attention: 2,
+            outcome_follow_up: 0,
+            second_date_follow_up: 0,
+            graceful_close_follow_up: 0,
+            safety_follow_up: 0,
             resolved: 0,
-            safety_review: 0,
           },
           members: [
             {
@@ -595,17 +645,15 @@ describe('OpsPage', () => {
               cooledConversationCount: 0,
               relatedMatchId: 'match-1',
               warmIntroLoop,
+              followThrough: memberFollowThrough,
               queueState: {
-                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
-                priority: 'normal',
-                reasonSummary:
-                  conciergeActionMode === 'updated'
-                    ? 'Waiting on Jordan to confirm the time window.'
-                    : '1 planning thread still needs operator follow-through.',
+                bucket: 'date_day_attention',
+                priority: 'high',
+                reasonSummary: memberFollowThrough.reasonSummary,
                 lastTouchedAt:
                   conciergeActionMode === 'none'
-                    ? '2026-03-16T11:00:00.000Z'
-                    : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
+                    ? memberFollowThrough.lastMeaningfulAt
+                    : (latestAction?.updatedAt ?? memberFollowThrough.lastMeaningfulAt),
                 latestAction: latestAction
                   ? {
                       id: latestAction.id,
@@ -634,17 +682,15 @@ describe('OpsPage', () => {
               planStatus: 'confirmed',
               stakeStatus: 'authorized',
               warmIntroLoop,
+              followThrough: matchFollowThrough,
               queueState: {
-                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
-                priority: 'normal',
-                reasonSummary:
-                  conciergeActionMode === 'updated'
-                    ? 'Waiting on Jordan to confirm the time window.'
-                    : 'An upcoming confirmed plan still needs operator follow-through.',
+                bucket: 'date_day_attention',
+                priority: 'high',
+                reasonSummary: matchFollowThrough.reasonSummary,
                 lastTouchedAt:
                   conciergeActionMode === 'none'
-                    ? '2026-03-16T11:00:00.000Z'
-                    : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
+                    ? matchFollowThrough.lastMeaningfulAt
+                    : (latestAction?.updatedAt ?? matchFollowThrough.lastMeaningfulAt),
                 latestAction: latestAction
                   ? {
                       id: latestAction.id,
@@ -722,6 +768,7 @@ describe('OpsPage', () => {
             openModerationCases: 0,
           },
           flags: [],
+          followThrough: memberFollowThrough,
           nextBestActions: [
             {
               key: 'move_to_plan',
@@ -783,6 +830,7 @@ describe('OpsPage', () => {
                 updatedAt: '2026-03-16T10:30:00.000Z',
               },
               warmIntroLoop,
+              followThrough: matchFollowThrough,
             },
           ],
           warmIntroLoops: warmIntroLoop
@@ -796,16 +844,13 @@ describe('OpsPage', () => {
               ]
             : [],
           queueState: {
-            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
-            priority: 'normal',
-            reasonSummary:
-              conciergeActionMode === 'updated'
-                ? 'Waiting on Jordan to confirm the time window.'
-                : '1 plan thread still needs operator follow-through.',
+            bucket: 'date_day_attention',
+            priority: 'high',
+            reasonSummary: memberFollowThrough.reasonSummary,
             lastTouchedAt:
               conciergeActionMode === 'none'
-                ? '2026-03-16T11:00:00.000Z'
-                : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
+                ? memberFollowThrough.lastMeaningfulAt
+                : (latestAction?.updatedAt ?? memberFollowThrough.lastMeaningfulAt),
             latestAction: latestAction
               ? {
                   id: latestAction.id,
@@ -920,21 +965,19 @@ describe('OpsPage', () => {
             updatedAt: '2026-03-16T10:30:00.000Z',
           },
           warmIntroLoop,
+          followThrough: matchFollowThrough,
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
           },
           queueState: {
-            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
-            priority: 'normal',
-            reasonSummary:
-              conciergeActionMode === 'updated'
-                ? 'Waiting on Jordan to confirm the time window.'
-                : 'An upcoming confirmed plan still needs operator follow-through.',
+            bucket: 'date_day_attention',
+            priority: 'high',
+            reasonSummary: matchFollowThrough.reasonSummary,
             lastTouchedAt:
               conciergeActionMode === 'none'
-                ? '2026-03-16T11:00:00.000Z'
-                : (latestAction?.updatedAt ?? '2026-03-16T11:00:00.000Z'),
+                ? matchFollowThrough.lastMeaningfulAt
+                : (latestAction?.updatedAt ?? matchFollowThrough.lastMeaningfulAt),
             latestAction: latestAction
               ? {
                   id: latestAction.id,
@@ -2136,10 +2179,10 @@ describe('OpsPage', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
+      screen.getAllByText(
         'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',
-      ),
-    ).toBeInTheDocument();
+      ).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText('Assistive draft helper')).toBeInTheDocument();
     expect(screen.getAllByText(/date-day help/i).length).toBeGreaterThan(0);
     const assistiveDraftCard = screen.getByText('Assistive draft helper').closest('article');

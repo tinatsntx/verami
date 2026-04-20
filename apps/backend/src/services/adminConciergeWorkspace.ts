@@ -38,6 +38,14 @@ import {
   type OutcomeAlignmentLoopSummary,
 } from './outcomeAlignmentLoop';
 import { buildNextStepLoopSummary, type NextStepLoopSummary } from './nextStepAlignmentLoop';
+import {
+  buildMatchFollowThroughSummary,
+  buildMemberFollowThroughSummary,
+  type FollowThroughMatchContext,
+  type FollowThroughQueueBucket,
+  type MatchFollowThroughSummary,
+  type MemberFollowThroughSummary,
+} from './followThroughSummary';
 import { isPhoneVerified } from './phoneVerificationState';
 
 type WorkspaceParams = {
@@ -46,7 +54,7 @@ type WorkspaceParams = {
   viewerAdminId?: string | null;
 };
 
-type ConciergeQueueBucket = 'needs_action' | 'waiting_on_member' | 'resolved' | 'safety_review';
+type ConciergeQueueBucket = FollowThroughQueueBucket;
 type ConciergeQueuePriority = 'light' | 'normal' | 'high';
 
 type ConciergeQueueState = {
@@ -115,6 +123,7 @@ type BaseQueueMember = {
 type QueueMember = BaseQueueMember & {
   queueState: ConciergeQueueState;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MemberFollowThroughSummary | null;
 };
 
 type BaseQueueMatch = {
@@ -130,6 +139,7 @@ type BaseQueueMatch = {
 type QueueMatch = BaseQueueMatch & {
   queueState: ConciergeQueueState;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MatchFollowThroughSummary | null;
 };
 
 type MatchFeedbackSummary = {
@@ -197,6 +207,7 @@ type MemberRelatedMatch = {
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MatchFollowThroughSummary | null;
 };
 
 type BaseMemberDossier = {
@@ -263,6 +274,7 @@ type BaseMemberDossier = {
     label: string;
     summary: string;
   }>;
+  followThrough: MemberFollowThroughSummary | null;
 };
 
 type MemberDossier = BaseMemberDossier & {
@@ -308,6 +320,7 @@ type BaseMatchDossier = {
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MatchFollowThroughSummary | null;
   safety: {
     pairReportCount: number;
     openModerationCases: number;
@@ -542,43 +555,6 @@ function warmIntroLoopLabel(status: WarmIntroLoopStatus): string {
   return 'Pending response';
 }
 
-function warmIntroQueueOverride(loop: WarmIntroLoopSummary | null): {
-  bucket: ConciergeQueueBucket;
-  priority: ConciergeQueuePriority;
-  reasonSummary: string;
-} | null {
-  if (!loop) {
-    return null;
-  }
-
-  if (loop.status === 'intro_help_requested') {
-    return {
-      bucket: 'needs_action',
-      priority: 'high',
-      reasonSummary: loop.summary,
-    };
-  }
-  if (loop.status === 'intro_mutual_interest' || loop.status === 'opener_ready') {
-    return {
-      bucket: 'needs_action',
-      priority: 'normal',
-      reasonSummary: loop.summary,
-    };
-  }
-  if (loop.status === 'intro_pending_response' || loop.status === 'intro_waiting_on_other_member') {
-    return {
-      bucket: 'waiting_on_member',
-      priority: 'normal',
-      reasonSummary: loop.summary,
-    };
-  }
-  return {
-    bucket: 'resolved',
-    priority: 'light',
-    reasonSummary: loop.summary,
-  };
-}
-
 function selectWarmIntroParticipants(
   match: RichMatchRecord,
   audience: WarmIntroPacketRecord['audience'],
@@ -758,10 +734,16 @@ const COOLED_ACTIVITY_DAYS = 4;
 
 function emptyBucketCounts(): ConciergeBucketCounts {
   return {
-    needs_action: 0,
-    waiting_on_member: 0,
+    needs_opener_help: 0,
+    conversation_stalled: 0,
+    plan_assist_ready: 0,
+    plan_recovery: 0,
+    date_day_attention: 0,
+    outcome_follow_up: 0,
+    second_date_follow_up: 0,
+    graceful_close_follow_up: 0,
+    safety_follow_up: 0,
     resolved: 0,
-    safety_review: 0,
   };
 }
 
@@ -782,6 +764,35 @@ function buildBucketCounts(members: QueueMember[], matches: QueueMatch[]): Conci
   return counts;
 }
 
+function mapAttentionToPriority(
+  level: MatchFollowThroughSummary['attentionLevel'],
+): ConciergeQueuePriority {
+  if (level === 'high') {
+    return 'high';
+  }
+  if (level === 'normal') {
+    return 'normal';
+  }
+  return 'light';
+}
+
+function buildQueueStateFromFollowThrough(params: {
+  summary: MatchFollowThroughSummary | MemberFollowThroughSummary | null;
+  latestAction: ConciergeAction | null;
+  actionCount: number;
+}): ConciergeQueueState {
+  const { summary, latestAction, actionCount } = params;
+  return {
+    bucket: summary?.queueBucket ?? 'resolved',
+    priority: mapAttentionToPriority(summary?.attentionLevel ?? 'light'),
+    reasonSummary:
+      latestAction?.summary ?? summary?.reasonSummary ?? 'No active concierge issue is open.',
+    lastTouchedAt: latestAction?.updatedAt.toISOString() ?? summary?.lastMeaningfulAt ?? null,
+    latestAction: serializeConciergeActionSummary(latestAction),
+    actionCount,
+  };
+}
+
 function groupActionsByTarget(actions: ConciergeAction[]): {
   members: Map<string, ConciergeAction[]>;
   matches: Map<string, ConciergeAction[]>;
@@ -797,84 +808,6 @@ function groupActionsByTarget(actions: ConciergeAction[]): {
   }
 
   return { members, matches };
-}
-
-function deriveQueueState(params: {
-  latestAction: ConciergeAction | null;
-  actionCount: number;
-  lastTouchedAt: Date | null;
-  hasSafetySignal: boolean;
-  hasOpenWork: boolean;
-  defaultReason: string;
-  waitingReason?: string;
-  resolvedReason?: string;
-  safetyReason?: string;
-  override?: {
-    bucket: ConciergeQueueBucket;
-    priority: ConciergeQueuePriority;
-    reasonSummary: string;
-  } | null;
-}): ConciergeQueueState {
-  const {
-    latestAction,
-    actionCount,
-    lastTouchedAt,
-    hasSafetySignal,
-    hasOpenWork,
-    defaultReason,
-    waitingReason = 'Waiting on member follow-through before the next operator step.',
-    resolvedReason = 'The current thread is stable and no active concierge follow-up is open.',
-    safetyReason = 'Safety or moderation review needs an operator decision.',
-    override = null,
-  } = params;
-
-  let bucket: ConciergeQueueBucket;
-  if (latestAction?.status === 'safety_review' || hasSafetySignal) {
-    bucket = 'safety_review';
-  } else if (override) {
-    bucket = override.bucket;
-  } else if (latestAction?.status === 'waiting_on_member') {
-    bucket = 'waiting_on_member';
-  } else if (latestAction?.status === 'resolved' || latestAction?.status === 'closed') {
-    bucket = 'resolved';
-  } else if (hasOpenWork || latestAction) {
-    bucket = 'needs_action';
-  } else {
-    bucket = 'resolved';
-  }
-
-  let priority: ConciergeQueuePriority;
-  if (bucket === 'safety_review') {
-    priority = 'high';
-  } else if (override) {
-    priority = override.priority;
-  } else if (bucket === 'needs_action') {
-    priority = hasOpenWork ? 'normal' : 'light';
-  } else if (bucket === 'waiting_on_member') {
-    priority = 'normal';
-  } else {
-    priority = 'light';
-  }
-
-  const reasonSummary =
-    bucket === 'safety_review'
-      ? (latestAction?.summary ?? safetyReason)
-      : override
-        ? override.reasonSummary
-        : bucket === 'waiting_on_member'
-          ? (latestAction?.summary ?? waitingReason)
-          : bucket === 'resolved'
-            ? (latestAction?.summary ?? resolvedReason)
-            : (latestAction?.summary ?? defaultReason);
-
-  return {
-    bucket,
-    priority,
-    reasonSummary,
-    lastTouchedAt: (latestAction?.updatedAt ?? lastTouchedAt)?.toISOString() ?? null,
-    latestAction: serializeConciergeActionSummary(latestAction),
-    actionCount,
-  };
 }
 
 function buildActionPanel(
@@ -980,215 +913,6 @@ function isPastPlan(startsAt: Date | null | undefined): boolean {
   return Boolean(startsAt && startsAt.getTime() < Date.now());
 }
 
-function isActivePlanResponseLoop(loop: PlanResponseLoopSummary | null): boolean {
-  if (!loop) {
-    return false;
-  }
-  return !['no_plan_response_needed', 'plan_confirmed', 'conversation_closed'].includes(
-    loop.status,
-  );
-}
-
-function isActiveDateDayLoop(loop: DateDayLoopSummary | null): boolean {
-  if (!loop) {
-    return false;
-  }
-  return ![
-    'plan_upcoming',
-    'all_set_for_plan',
-    'post_plan_reflection_ready',
-    'conversation_closed',
-  ].includes(loop.status);
-}
-
-function isActiveOutcomeResolutionLoop(loop: OutcomeResolutionLoopSummary | null): boolean {
-  if (!loop) {
-    return false;
-  }
-  return ![
-    'no_outcome_resolution_needed',
-    'interested_in_second_date',
-    'graceful_close',
-    'conversation_closed',
-  ].includes(loop.status);
-}
-
-function isActiveOutcomeAlignmentLoop(loop: OutcomeAlignmentLoopSummary | null): boolean {
-  if (!loop) {
-    return false;
-  }
-  return ![
-    'no_alignment_needed',
-    'mutual_second_date_ready',
-    'graceful_close_ready',
-    'conversation_closed',
-  ].includes(loop.status);
-}
-
-function isActiveNextStepLoop(loop: NextStepLoopSummary | null): boolean {
-  if (!loop) {
-    return false;
-  }
-  return !['no_next_step_needed', 'conversation_closed'].includes(loop.status);
-}
-
-function describePlanResponseLoop(loop: PlanResponseLoopSummary | null): string | null {
-  if (!loop) {
-    return null;
-  }
-  if (loop.status === 'needs_new_time') {
-    return 'A member asked for a different time before this plan can settle.';
-  }
-  if (loop.status === 'not_ready_to_confirm') {
-    return 'A member wants more chat or is not ready to confirm this plan yet.';
-  }
-  if (loop.status === 'reconfirming_plan') {
-    return 'The plan changed after earlier replies, so at least one member still needs to reconfirm.';
-  }
-  if (loop.status === 'plan_response_ready') {
-    return 'A member has viewed the current plan and still owes a direct response.';
-  }
-  if (loop.status === 'awaiting_my_plan_response') {
-    return 'A member still has not viewed the current plan details.';
-  }
-  if (loop.status === 'follow_up_after_plan') {
-    return 'The scheduled time passed, so the next real signal is private follow-through.';
-  }
-  if (loop.status === 'plan_confirmed') {
-    return 'Both sides have current confirmation on file for this plan.';
-  }
-  if (loop.status === 'conversation_closed') {
-    return 'This conversation is closed, so the plan-response loop is no longer active.';
-  }
-  return null;
-}
-
-function describeDateDayLoop(loop: DateDayLoopSummary | null): string | null {
-  if (!loop) {
-    return null;
-  }
-  if (loop.status === 'possible_no_show_help_available') {
-    return 'A member reported a possible no-show and concierge support should step in carefully.';
-  }
-  if (loop.status === 'needs_day_of_help') {
-    return 'A member asked for same-day concierge help before the plan settles.';
-  }
-  if (loop.status === 'running_late_or_change_requested') {
-    return 'A member is running late or needs a same-day timing change.';
-  }
-  if (loop.status === 'day_of_check_in_needed') {
-    return 'At least one member still owes a same-day check-in for this plan.';
-  }
-  if (loop.status === 'all_set_for_plan') {
-    return 'Both sides have current same-day confirmation on file for this plan.';
-  }
-  if (loop.status === 'post_plan_reflection_ready') {
-    return 'The scheduled time passed, so the next honest signal is private follow-through.';
-  }
-  if (loop.status === 'conversation_closed') {
-    return 'This conversation is closed, so the date-day loop is no longer active.';
-  }
-  return 'This upcoming plan is still approaching its date-day check-in window.';
-}
-
-function describeOutcomeResolutionLoop(loop: OutcomeResolutionLoopSummary | null): string | null {
-  if (!loop) {
-    return null;
-  }
-  if (loop.status === 'safety_follow_up') {
-    return 'A member recorded a private safety concern after the plan window and needs support-first follow-up.';
-  }
-  if (loop.status === 'needs_recovery') {
-    return loop.helpRequestedMemberIds.length > 0
-      ? 'A member explicitly asked concierge for help after the plan window.'
-      : 'The plan did not land cleanly and at least one member needs recovery follow-up.';
-  }
-  if (loop.status === 'outcome_resolution_ready') {
-    return 'A member reviewed the private outcome check-in and still owes a saved answer.';
-  }
-  if (loop.status === 'awaiting_my_outcome_resolution') {
-    return 'A member still has not reviewed the private outcome check-in for the past plan.';
-  }
-  if (loop.status === 'interested_in_second_date') {
-    return 'Both sides privately recorded interest in another date.';
-  }
-  if (loop.status === 'not_sure_yet') {
-    return 'Both sides recorded that they are not sure about the next step yet.';
-  }
-  if (loop.status === 'graceful_close') {
-    return 'The private follow-through points toward a calm close rather than another date.';
-  }
-  if (loop.status === 'plan_happened') {
-    return 'At least one member said the plan happened, but the next-step outcome is not aligned yet.';
-  }
-  if (loop.status === 'plan_did_not_happen') {
-    return 'At least one member said the plan did not happen, so recovery or closure guidance matters more than momentum.';
-  }
-  if (loop.status === 'conversation_closed') {
-    return 'This conversation is closed, so the outcome-resolution loop is no longer active.';
-  }
-  return null;
-}
-
-function describeOutcomeAlignmentLoop(loop: OutcomeAlignmentLoopSummary | null): string | null {
-  if (!loop) {
-    return null;
-  }
-  if (loop.status === 'safety_follow_up') {
-    return 'The mutual follow-through needs a support-first posture because a private safety concern is on file.';
-  }
-  if (loop.status === 'needs_concierge_follow_up') {
-    return 'The private outcome loop points toward concierge follow-up instead of a fresh second-date push.';
-  }
-  if (loop.status === 'awaiting_other_outcome') {
-    return 'At least one member still has not saved a private post-plan outcome, so mutual next-step guidance is not settled yet.';
-  }
-  if (loop.status === 'mutual_second_date_ready') {
-    return 'Both members privately recorded interest in another date, so a low-pressure second-date bridge is now truthful.';
-  }
-  if (loop.status === 'mutual_not_sure') {
-    return 'Both members landed in a soft-hold zone, so the next operator move should keep pressure low.';
-  }
-  if (loop.status === 'one_sided_interest') {
-    return 'The private outcome loop is asymmetrical, so concierge should avoid presenting this as a clean mutual green light.';
-  }
-  if (loop.status === 'graceful_close_ready') {
-    return 'The mutual follow-through points toward a calm close rather than another date.';
-  }
-  if (loop.status === 'conversation_closed') {
-    return 'This conversation is closed, so the mutual outcome-alignment loop is no longer active.';
-  }
-  return null;
-}
-
-function describeNextStepLoop(loop: NextStepLoopSummary | null): string | null {
-  if (!loop) {
-    return null;
-  }
-  if (loop.status === 'safety_follow_up_active') {
-    return 'A private safety concern means the next-step loop needs support-first follow-up.';
-  }
-  if (loop.status === 'concierge_follow_up_available') {
-    return 'The post-date picture still needs concierge help before another push or close.';
-  }
-  if (loop.status === 'graceful_close_recommended') {
-    return 'The post-date picture points toward a kind close rather than another date.';
-  }
-  if (loop.status === 'waiting_on_more_time') {
-    return 'At least one member needs more time before the next step should harden.';
-  }
-  if (loop.status === 'keep_it_light_for_now') {
-    return 'The post-date picture supports a lighter follow-up instead of a stronger proposal.';
-  }
-  if (loop.status === 'ready_for_second_date_proposal') {
-    return 'A member already asked for help shaping a low-pressure second-date proposal.';
-  }
-  if (loop.status === 'second_date_possible') {
-    return 'The post-date picture is strong enough for a low-pressure second-date move.';
-  }
-  return null;
-}
-
 function hasReciprocalMessages(messages: RichMatchRecord['messages']): boolean {
   const senderIds = new Set(messages.map((message) => message.senderId));
   return senderIds.size >= 2;
@@ -1210,6 +934,20 @@ function computeLastActivityAt(match: RichMatchRecord): Date {
   ].filter((value): value is Date => Boolean(value));
 
   return candidates.sort((left, right) => right.getTime() - left.getTime())[0] ?? match.createdAt;
+}
+
+function buildMatchLabel(match: RichMatchRecord): string {
+  const names = [
+    match.userA?.profile?.displayName ?? null,
+    match.userB?.profile?.displayName ?? null,
+  ].filter((value): value is string => Boolean(value && value.trim()));
+  if (names.length === 2) {
+    return names.join(' + ');
+  }
+  if (names.length === 1) {
+    return names[0];
+  }
+  return 'Match';
 }
 
 function isCooled(lastActivityAt: Date | null): boolean {
@@ -1490,6 +1228,67 @@ function serializeStake(match: RichMatchRecord): MatchStakeSummary | null {
     completedAt: toIso(stake.completedAt),
     createdAt: stake.createdAt.toISOString(),
     updatedAt: stake.updatedAt.toISOString(),
+  };
+}
+
+function toFollowThroughPlan(plan: MatchPlanSummary | null): FollowThroughMatchContext['plan'] {
+  if (!plan) {
+    return null;
+  }
+  return {
+    id: plan.id,
+    status: plan.status,
+    startsAt: plan.startsAt,
+    updatedAt: plan.updatedAt,
+    isPast: plan.isPast,
+    feedbackCount: plan.feedbacks.length,
+    responseLoop: plan.responseLoop,
+    dayOfLoop: plan.dayOfLoop,
+    outcomeLoop: plan.outcomeLoop,
+    alignmentLoop: plan.alignmentLoop ?? null,
+    nextStepLoop: plan.nextStepLoop ?? null,
+  };
+}
+
+function buildFollowThroughMatchContext(params: {
+  matchId: string;
+  label: string;
+  matchStatus: string;
+  chatOpenedAt: string | null;
+  introWindowClosed: boolean;
+  lastActivityAt: string | null;
+  messageCount: number;
+  participantCount: number;
+  pairReportCount: number;
+  openModerationCases: number;
+  warmIntroLoop: WarmIntroLoopSummary | null;
+  plan: MatchPlanSummary | null;
+  dateStake: MatchStakeSummary | null;
+}): FollowThroughMatchContext {
+  return {
+    matchId: params.matchId,
+    label: params.label,
+    matchStatus: params.matchStatus,
+    chatOpenedAt: params.chatOpenedAt,
+    introWindowClosed: params.introWindowClosed,
+    lastActivityAt: params.lastActivityAt,
+    messageCount: params.messageCount,
+    participantCount: params.participantCount,
+    pairReportCount: params.pairReportCount,
+    openModerationCases: params.openModerationCases,
+    warmIntroLoop: params.warmIntroLoop
+      ? {
+          status: params.warmIntroLoop.status,
+          label: params.warmIntroLoop.label,
+          summary: params.warmIntroLoop.summary,
+          surfacedAt: params.warmIntroLoop.surfacedAt,
+          latestResponseAt: params.warmIntroLoop.latestResponseAt,
+          conversationStartedAt: params.warmIntroLoop.conversationStartedAt,
+          openerSentOrChatStarted: params.warmIntroLoop.openerSentOrChatStarted,
+        }
+      : null,
+    plan: toFollowThroughPlan(params.plan),
+    dateStakeStatus: params.dateStake?.status ?? null,
   };
 }
 
@@ -1879,6 +1678,7 @@ async function buildMemberDossier(memberId: string): Promise<BaseMemberDossier |
         plan: serializePlan(match),
         dateStake: serializeStake(match),
         warmIntroLoop: null,
+        followThrough: null,
       };
     });
 
@@ -1999,6 +1799,7 @@ async function buildMemberDossier(memberId: string): Promise<BaseMemberDossier |
       recentOutcomeHighlights,
       relatedMatches,
       warmIntroLoops: [],
+      followThrough: null,
     };
   } catch (error) {
     if (error instanceof Error && error.message === 'user_not_found') {
@@ -2065,6 +1866,7 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
     plan: serializePlan(match),
     dateStake: serializeStake(match),
     warmIntroLoop: null,
+    followThrough: null,
     safety: {
       pairReportCount,
       openModerationCases,
@@ -2155,13 +1957,73 @@ export async function buildAdminConciergeWorkspace(
     }
   }
 
+  const matchFollowThroughByMatch = new Map<string, MatchFollowThroughSummary>();
+  for (const [matchId, matchRecord] of matchRecordById) {
+    const participantIds = [matchRecord.a, matchRecord.b].filter((value): value is string =>
+      Boolean(value),
+    );
+    const openCaseCount = participantIds.reduce(
+      (sum, participantId) => sum + (openModerationCounts.get(participantId) ?? 0),
+      0,
+    );
+    const selectedPairReportCount =
+      matchBase?.match.matchId === matchId ? matchBase.safety.pairReportCount : 0;
+    const plan = serializePlan(matchRecord);
+    const dateStake = serializeStake(matchRecord);
+    const lastMessage = matchRecord.messages[0];
+    const introWindowClosed = Boolean(
+      matchRecord.closesAt && matchRecord.closesAt <= new Date() && !lastMessage,
+    );
+    const summary = buildMatchFollowThroughSummary(
+      buildFollowThroughMatchContext({
+        matchId,
+        label: buildMatchLabel(matchRecord),
+        matchStatus: matchRecord.status ?? 'unknown',
+        chatOpenedAt: toIso(matchRecord.chatOpenedAt),
+        introWindowClosed,
+        lastActivityAt: computeLastActivityAt(matchRecord).toISOString(),
+        messageCount: matchRecord.messages.length,
+        participantCount: participantIds.length,
+        pairReportCount: selectedPairReportCount,
+        openModerationCases: openCaseCount,
+        warmIntroLoop: warmIntroLoopByMatch.get(matchId) ?? null,
+        plan,
+        dateStake,
+      }),
+    );
+    matchFollowThroughByMatch.set(matchId, summary);
+  }
+
   const enhancedMemberBase = memberBase
     ? {
         ...memberBase,
-        relatedMatches: memberBase.relatedMatches.map((relatedMatch) => ({
-          ...relatedMatch,
-          warmIntroLoop: warmIntroLoopByMatch.get(relatedMatch.matchId) ?? null,
-        })),
+        relatedMatches: memberBase.relatedMatches.map((relatedMatch) => {
+          const warmIntroLoop = warmIntroLoopByMatch.get(relatedMatch.matchId) ?? null;
+          const followThrough =
+            matchFollowThroughByMatch.get(relatedMatch.matchId) ??
+            buildMatchFollowThroughSummary(
+              buildFollowThroughMatchContext({
+                matchId: relatedMatch.matchId,
+                label: `${memberBase.member.displayName} + ${relatedMatch.partnerName}`,
+                matchStatus: relatedMatch.status,
+                chatOpenedAt: null,
+                introWindowClosed: relatedMatch.introWindowClosed,
+                lastActivityAt: relatedMatch.lastActivityAt,
+                messageCount: relatedMatch.messageCount,
+                participantCount: 2,
+                pairReportCount: 0,
+                openModerationCases: memberBase.counts.openModerationCases,
+                warmIntroLoop,
+                plan: relatedMatch.plan,
+                dateStake: relatedMatch.dateStake,
+              }),
+            );
+          return {
+            ...relatedMatch,
+            warmIntroLoop,
+            followThrough,
+          };
+        }),
         warmIntroLoops: memberBase.relatedMatches
           .map((relatedMatch) => {
             const loop = warmIntroLoopByMatch.get(relatedMatch.matchId);
@@ -2185,6 +2047,7 @@ export async function buildAdminConciergeWorkspace(
               summary: string;
             } => Boolean(entry),
           ),
+        followThrough: null,
       }
     : null;
 
@@ -2192,6 +2055,46 @@ export async function buildAdminConciergeWorkspace(
     ? {
         ...matchBase,
         warmIntroLoop: warmIntroLoopByMatch.get(matchBase.match.matchId) ?? null,
+        followThrough:
+          matchFollowThroughByMatch.get(matchBase.match.matchId) ??
+          buildMatchFollowThroughSummary(
+            buildFollowThroughMatchContext({
+              matchId: matchBase.match.matchId,
+              label: matchBase.members.map((item) => item.displayName).join(' + '),
+              matchStatus: matchBase.match.status,
+              chatOpenedAt: matchBase.match.chatOpenedAt,
+              introWindowClosed: matchBase.match.introWindowClosed,
+              lastActivityAt: matchBase.match.lastActivityAt,
+              messageCount: matchBase.conversation.messageCount,
+              participantCount: matchBase.members.length,
+              pairReportCount: matchBase.safety.pairReportCount,
+              openModerationCases: matchBase.safety.openModerationCases,
+              warmIntroLoop: warmIntroLoopByMatch.get(matchBase.match.matchId) ?? null,
+              plan: matchBase.plan,
+              dateStake: matchBase.dateStake,
+            }),
+          ),
+      }
+    : null;
+
+  const enhancedMember = enhancedMemberBase
+    ? {
+        ...enhancedMemberBase,
+        followThrough: buildMemberFollowThroughSummary({
+          memberId: enhancedMemberBase.member.id,
+          displayName: enhancedMemberBase.member.displayName,
+          activeConversationCount: enhancedMemberBase.counts.activeConversationCount,
+          pendingPlanCount: enhancedMemberBase.counts.pendingPlanCount,
+          pendingReflectionCount: enhancedMemberBase.counts.pendingReflectionCount,
+          cooledConversationCount: enhancedMemberBase.counts.cooledConversationCount,
+          openModerationCases: enhancedMemberBase.counts.openModerationCases,
+          relatedMatches: enhancedMemberBase.relatedMatches.map((relatedMatch) => ({
+            matchId: relatedMatch.matchId,
+            partnerName: relatedMatch.partnerName,
+            lastActivityAt: relatedMatch.lastActivityAt,
+            followThrough: relatedMatch.followThrough,
+          })),
+        }),
       }
     : null;
 
@@ -2203,51 +2106,73 @@ export async function buildAdminConciergeWorkspace(
       const relatedLoop = item.relatedMatchId
         ? (warmIntroLoopByMatch.get(item.relatedMatchId) ?? null)
         : null;
-      const relatedPlan =
+      const relatedMatchRecord =
         item.relatedMatchId && matchRecordById.get(item.relatedMatchId)
-          ? serializePlan(matchRecordById.get(item.relatedMatchId)!)
+          ? matchRecordById.get(item.relatedMatchId)!
           : null;
-      const relatedPlanResponse = relatedPlan?.responseLoop ?? null;
-      const relatedNextStep = relatedPlan?.nextStepLoop ?? null;
-      const defaultReason =
-        openCaseCount > 0
-          ? `${openCaseCount} open moderation case(s) require concierge review.`
-          : relatedLoop
-            ? relatedLoop.summary
-            : describeNextStepLoop(relatedNextStep)
-              ? describeNextStepLoop(relatedNextStep)!
-              : describePlanResponseLoop(relatedPlanResponse)
-                ? describePlanResponseLoop(relatedPlanResponse)!
-                : item.pendingPlanCount > 0
-                  ? `${item.pendingPlanCount} planning thread(s) still need operator follow-through.`
-                  : item.cooledConversationCount > 0
-                    ? `${item.cooledConversationCount} cooled conversation(s) could use a recovery nudge.`
-                    : item.activeConversationCount > 0
-                      ? `${item.activeConversationCount} active conversation(s) are still waiting on the next operator step.`
-                      : 'Recent member activity is available for concierge review.';
+      const relatedPlan = relatedMatchRecord ? serializePlan(relatedMatchRecord) : null;
+      const relatedDateStake = relatedMatchRecord ? serializeStake(relatedMatchRecord) : null;
+      const relatedFollowThrough =
+        item.relatedMatchId && matchFollowThroughByMatch.get(item.relatedMatchId)
+          ? matchFollowThroughByMatch.get(item.relatedMatchId)!
+          : relatedMatchRecord
+            ? buildMatchFollowThroughSummary(
+                buildFollowThroughMatchContext({
+                  matchId: relatedMatchRecord.id,
+                  label: buildMatchLabel(relatedMatchRecord),
+                  matchStatus: relatedMatchRecord.status ?? 'unknown',
+                  chatOpenedAt: toIso(relatedMatchRecord.chatOpenedAt),
+                  introWindowClosed: Boolean(
+                    relatedMatchRecord.closesAt &&
+                    relatedMatchRecord.closesAt <= new Date() &&
+                    !relatedMatchRecord.messages[0],
+                  ),
+                  lastActivityAt: computeLastActivityAt(relatedMatchRecord).toISOString(),
+                  messageCount: relatedMatchRecord.messages.length,
+                  participantCount: [relatedMatchRecord.a, relatedMatchRecord.b].filter(
+                    (value): value is string => Boolean(value),
+                  ).length,
+                  pairReportCount: 0,
+                  openModerationCases: openCaseCount,
+                  warmIntroLoop: relatedLoop,
+                  plan: relatedPlan,
+                  dateStake: relatedDateStake,
+                }),
+              )
+            : null;
+      const followThrough = buildMemberFollowThroughSummary({
+        memberId: item.id,
+        displayName: item.displayName,
+        activeConversationCount: item.activeConversationCount,
+        pendingPlanCount: item.pendingPlanCount,
+        pendingReflectionCount:
+          relatedPlan?.isPast && (relatedPlan.feedbacks.length ?? 0) === 0 ? 1 : 0,
+        cooledConversationCount: item.cooledConversationCount,
+        openModerationCases: openCaseCount,
+        relatedMatches:
+          item.relatedMatchId && relatedFollowThrough
+            ? [
+                {
+                  matchId: item.relatedMatchId,
+                  partnerName: relatedMatchRecord ? buildMatchLabel(relatedMatchRecord) : 'Match',
+                  lastActivityAt: relatedMatchRecord
+                    ? computeLastActivityAt(relatedMatchRecord).toISOString()
+                    : null,
+                  followThrough: relatedFollowThrough,
+                },
+              ]
+            : [],
+      });
 
       return {
         ...item,
-        queueState: deriveQueueState({
+        queueState: buildQueueStateFromFollowThrough({
+          summary: followThrough,
           latestAction,
           actionCount: actions.length,
-          lastTouchedAt: item.relatedMatchId
-            ? (() => {
-                const relatedMatch = queueMatches.find((match) => match.id === item.relatedMatchId);
-                return relatedMatch ? computeLastActivityAt(relatedMatch) : null;
-              })()
-            : null,
-          hasSafetySignal: openCaseCount > 0,
-          hasOpenWork:
-            isActiveNextStepLoop(relatedNextStep) ||
-            item.activeConversationCount > 0 ||
-            item.pendingPlanCount > 0 ||
-            item.cooledConversationCount > 0,
-          defaultReason,
-          safetyReason: `${openCaseCount} open moderation case(s) place this member in review.`,
-          override: warmIntroQueueOverride(relatedLoop),
         }),
         warmIntroLoop: relatedLoop,
+        followThrough,
       };
     })
     .sort((left, right) => {
@@ -2285,61 +2210,44 @@ export async function buildAdminConciergeWorkspace(
         0,
       );
       const plan = matchRecord ? serializePlan(matchRecord) : null;
-      const dateDayReason = describeDateDayLoop(plan?.dayOfLoop ?? null);
-      const planResponseReason = describePlanResponseLoop(plan?.responseLoop ?? null);
-      const nextStepReason = describeNextStepLoop(plan?.nextStepLoop ?? null);
-      const alignmentReason = describeOutcomeAlignmentLoop(plan?.alignmentLoop ?? null);
-      const outcomeReason = describeOutcomeResolutionLoop(plan?.outcomeLoop ?? null);
-      const needsReflection =
-        Boolean(plan?.isPast) && (plan?.feedbacks.length ?? 0) < Math.max(participantIds.length, 1);
-      const defaultReason =
-        openCaseCount > 0
-          ? `${openCaseCount} open moderation case(s) touch this match and need review.`
-          : warmIntroLoop
-            ? warmIntroLoop.summary
-            : nextStepReason
-              ? nextStepReason
-              : alignmentReason
-                ? alignmentReason
-                : outcomeReason
-                  ? outcomeReason
-                  : dateDayReason
-                    ? dateDayReason
-                    : planResponseReason
-                      ? planResponseReason
-                      : plan && !plan.isPast && plan.dayOfLoop?.status !== 'all_set_for_plan'
-                        ? 'An upcoming confirmed plan still needs operator follow-through.'
-                        : needsReflection
-                          ? 'A past plan is still missing private follow-through from at least one member.'
-                          : item.status === 'chat_open' && item.messageCount > 0
-                            ? 'The conversation is active enough for concierge planning support.'
-                            : 'This match is stable and no active concierge issue is open.';
+      const dateStake = matchRecord ? serializeStake(matchRecord) : null;
+      const followThrough =
+        matchFollowThroughByMatch.get(item.matchId) ??
+        (matchRecord
+          ? buildMatchFollowThroughSummary(
+              buildFollowThroughMatchContext({
+                matchId: item.matchId,
+                label: item.label,
+                matchStatus: item.status,
+                chatOpenedAt: toIso(matchRecord.chatOpenedAt),
+                introWindowClosed: Boolean(
+                  matchRecord.closesAt &&
+                  matchRecord.closesAt <= new Date() &&
+                  !matchRecord.messages[0],
+                ),
+                lastActivityAt: matchRecord
+                  ? computeLastActivityAt(matchRecord).toISOString()
+                  : item.lastActivityAt,
+                messageCount: item.messageCount,
+                participantCount: participantIds.length,
+                pairReportCount: 0,
+                openModerationCases: openCaseCount,
+                warmIntroLoop,
+                plan,
+                dateStake,
+              }),
+            )
+          : null);
 
       return {
         ...item,
-        queueState: deriveQueueState({
+        queueState: buildQueueStateFromFollowThrough({
+          summary: followThrough,
           latestAction,
           actionCount: actions.length,
-          lastTouchedAt: matchRecord
-            ? computeLastActivityAt(matchRecord)
-            : item.lastActivityAt
-              ? new Date(item.lastActivityAt)
-              : null,
-          hasSafetySignal: openCaseCount > 0,
-          hasOpenWork:
-            isActiveNextStepLoop(plan?.nextStepLoop ?? null) ||
-            isActiveOutcomeAlignmentLoop(plan?.alignmentLoop ?? null) ||
-            isActiveOutcomeResolutionLoop(plan?.outcomeLoop ?? null) ||
-            isActiveDateDayLoop(plan?.dayOfLoop ?? null) ||
-            isActivePlanResponseLoop(plan?.responseLoop ?? null) ||
-            Boolean(plan && !plan.isPast && plan.dayOfLoop?.status !== 'all_set_for_plan') ||
-            needsReflection ||
-            (item.status === 'chat_open' && item.messageCount > 0),
-          defaultReason,
-          safetyReason: `${openCaseCount} open moderation case(s) place this match in safety review.`,
-          override: warmIntroQueueOverride(warmIntroLoop),
         }),
         warmIntroLoop,
+        followThrough,
       };
     })
     .sort((left, right) => {
@@ -2362,57 +2270,13 @@ export async function buildAdminConciergeWorkspace(
       return left.label.localeCompare(right.label);
     });
 
-  const member = enhancedMemberBase
+  const member = enhancedMember
     ? {
-        ...enhancedMemberBase,
-        queueState: deriveQueueState({
-          latestAction: (groupedActions.members.get(enhancedMemberBase.member.id) ?? [])[0] ?? null,
-          actionCount: groupedActions.members.get(enhancedMemberBase.member.id)?.length ?? 0,
-          lastTouchedAt: enhancedMemberBase.relatedMatches[0]?.lastActivityAt
-            ? new Date(enhancedMemberBase.relatedMatches[0].lastActivityAt)
-            : null,
-          hasSafetySignal: enhancedMemberBase.counts.openModerationCases > 0,
-          hasOpenWork:
-            enhancedMemberBase.relatedMatches.some((relatedMatch) =>
-              isActiveNextStepLoop(relatedMatch.plan?.nextStepLoop ?? null),
-            ) ||
-            enhancedMemberBase.counts.activeConversationCount > 0 ||
-            enhancedMemberBase.counts.pendingPlanCount > 0 ||
-            enhancedMemberBase.counts.pendingReflectionCount > 0 ||
-            enhancedMemberBase.counts.cooledConversationCount > 0,
-          defaultReason:
-            enhancedMemberBase.warmIntroLoops[0]?.summary ??
-            enhancedMemberBase.relatedMatches
-              .map((relatedMatch) => describeNextStepLoop(relatedMatch.plan?.nextStepLoop ?? null))
-              .find((value): value is string => Boolean(value)) ??
-            enhancedMemberBase.relatedMatches
-              .map((relatedMatch) =>
-                describeOutcomeAlignmentLoop(relatedMatch.plan?.alignmentLoop ?? null),
-              )
-              .find((value): value is string => Boolean(value)) ??
-            enhancedMemberBase.relatedMatches
-              .map((relatedMatch) =>
-                describeOutcomeResolutionLoop(relatedMatch.plan?.outcomeLoop ?? null),
-              )
-              .find((value): value is string => Boolean(value)) ??
-            enhancedMemberBase.relatedMatches
-              .map((relatedMatch) =>
-                describePlanResponseLoop(relatedMatch.plan?.responseLoop ?? null),
-              )
-              .find((value): value is string => Boolean(value)) ??
-            (enhancedMemberBase.counts.pendingPlanCount > 0
-              ? `${enhancedMemberBase.counts.pendingPlanCount} plan thread(s) still need operator follow-through.`
-              : enhancedMemberBase.counts.pendingReflectionCount > 0
-                ? `${enhancedMemberBase.counts.pendingReflectionCount} past plan(s) still need private follow-through.`
-                : enhancedMemberBase.counts.cooledConversationCount > 0
-                  ? `${enhancedMemberBase.counts.cooledConversationCount} cooled conversation(s) could use recovery outreach.`
-                  : enhancedMemberBase.counts.activeConversationCount > 0
-                    ? `${enhancedMemberBase.counts.activeConversationCount} active conversation(s) still need the next concierge step.`
-                    : 'No active concierge issue is open for this member.'),
-          safetyReason: `${enhancedMemberBase.counts.openModerationCases} open moderation case(s) place this member in review.`,
-          override: enhancedMemberBase.relatedMatches[0]?.warmIntroLoop
-            ? warmIntroQueueOverride(enhancedMemberBase.relatedMatches[0].warmIntroLoop)
-            : null,
+        ...enhancedMember,
+        queueState: buildQueueStateFromFollowThrough({
+          summary: enhancedMember.followThrough,
+          latestAction: (groupedActions.members.get(enhancedMember.member.id) ?? [])[0] ?? null,
+          actionCount: groupedActions.members.get(enhancedMember.member.id)?.length ?? 0,
         }),
       }
     : null;
@@ -2420,48 +2284,11 @@ export async function buildAdminConciergeWorkspace(
   const match = enhancedMatchBase
     ? {
         ...enhancedMatchBase,
-        queueState: deriveQueueState({
+        queueState: buildQueueStateFromFollowThrough({
+          summary: enhancedMatchBase.followThrough,
           latestAction:
             (groupedActions.matches.get(enhancedMatchBase.match.matchId) ?? [])[0] ?? null,
           actionCount: groupedActions.matches.get(enhancedMatchBase.match.matchId)?.length ?? 0,
-          lastTouchedAt: enhancedMatchBase.match.lastActivityAt
-            ? new Date(enhancedMatchBase.match.lastActivityAt)
-            : null,
-          hasSafetySignal:
-            enhancedMatchBase.safety.openModerationCases > 0 ||
-            enhancedMatchBase.safety.pairReportCount > 0,
-          hasOpenWork:
-            isActiveNextStepLoop(enhancedMatchBase.plan?.nextStepLoop ?? null) ||
-            isActiveOutcomeAlignmentLoop(enhancedMatchBase.plan?.alignmentLoop ?? null) ||
-            isActiveOutcomeResolutionLoop(enhancedMatchBase.plan?.outcomeLoop ?? null) ||
-            isActivePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ||
-            Boolean(enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast) ||
-            (Boolean(enhancedMatchBase.plan?.isPast) &&
-              (enhancedMatchBase.plan?.feedbacks.length ?? 0) <
-                Math.max(enhancedMatchBase.members.length, 1)) ||
-            (enhancedMatchBase.match.status === 'chat_open' &&
-              enhancedMatchBase.conversation.messageCount > 0),
-          defaultReason:
-            enhancedMatchBase.warmIntroLoop?.summary ??
-            describeNextStepLoop(enhancedMatchBase.plan?.nextStepLoop ?? null) ??
-            describeOutcomeAlignmentLoop(enhancedMatchBase.plan?.alignmentLoop ?? null) ??
-            describeOutcomeResolutionLoop(enhancedMatchBase.plan?.outcomeLoop ?? null) ??
-            describePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ??
-            (enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast
-              ? 'This upcoming plan still needs concierge follow-through.'
-              : enhancedMatchBase.plan?.isPast &&
-                  (enhancedMatchBase.plan.feedbacks.length ?? 0) <
-                    Math.max(enhancedMatchBase.members.length, 1)
-                ? 'This past plan is still missing private follow-through from at least one member.'
-                : enhancedMatchBase.match.status === 'chat_open' &&
-                    enhancedMatchBase.conversation.messageCount > 0
-                  ? 'The conversation is active enough for concierge planning support.'
-                  : 'No active concierge issue is open for this match.'),
-          safetyReason:
-            enhancedMatchBase.safety.openModerationCases > 0
-              ? `${enhancedMatchBase.safety.openModerationCases} open moderation case(s) place this match in review.`
-              : `${enhancedMatchBase.safety.pairReportCount} pair report(s) place this match in review.`,
-          override: warmIntroQueueOverride(enhancedMatchBase.warmIntroLoop),
         }),
       }
     : null;

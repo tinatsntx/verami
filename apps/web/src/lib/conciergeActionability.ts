@@ -2,10 +2,16 @@ import { buildPlanReadinessModel, type PlanReadinessModel } from './planReadines
 import { buildWhyThisMatchBullets } from './suggestions';
 
 export type ConciergeQueueBucket =
-  | 'needs_action'
-  | 'waiting_on_member'
-  | 'resolved'
-  | 'safety_review';
+  | 'needs_opener_help'
+  | 'conversation_stalled'
+  | 'plan_assist_ready'
+  | 'plan_recovery'
+  | 'date_day_attention'
+  | 'outcome_follow_up'
+  | 'second_date_follow_up'
+  | 'graceful_close_follow_up'
+  | 'safety_follow_up'
+  | 'resolved';
 export type ConciergeQueuePriority = 'light' | 'normal' | 'high';
 export type ConciergeActionTargetType = 'member' | 'match';
 export type ConciergeActionStatus =
@@ -191,6 +197,7 @@ export type QueueMember = {
   relatedMatchId: string | null;
   queueState: ConciergeQueueState;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MemberFollowThroughSummary | null;
 };
 
 export type QueueMatch = {
@@ -203,6 +210,7 @@ export type QueueMatch = {
   stakeStatus: string | null;
   queueState: ConciergeQueueState;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MatchFollowThroughSummary | null;
 };
 
 export type ConciergeSnapshotSummary = {
@@ -461,6 +469,57 @@ export type NextStepLoopSummary = {
   recommendsPause: boolean;
 };
 
+export type FollowThroughPrimaryStatus =
+  | 'needs_opener_help'
+  | 'conversation_stalled'
+  | 'conversation_progressing'
+  | 'plan_assist_ready'
+  | 'plan_recovery'
+  | 'date_day_attention'
+  | 'outcome_follow_up'
+  | 'second_date_follow_up'
+  | 'graceful_close_follow_up'
+  | 'safety_follow_up'
+  | 'resolved';
+
+export type FollowThroughRecommendedAction =
+  | 'opening_move_assist'
+  | 'conversation_reengagement'
+  | 'plan_assist'
+  | 'plan_recovery'
+  | 'date_day_support'
+  | 'outcome_follow_up'
+  | 'second_date_guidance'
+  | 'graceful_close_guidance'
+  | 'safety_review'
+  | 'monitor_only';
+
+export type FollowThroughStalenessBucket = 'fresh' | 'aging' | 'stale' | 'inactive';
+
+export type MatchFollowThroughSummary = {
+  primaryStatus: FollowThroughPrimaryStatus;
+  queueBucket: ConciergeQueueBucket;
+  attentionLevel: ConciergeQueuePriority;
+  recommendedAction: FollowThroughRecommendedAction;
+  trajectory: string;
+  currentFrictionPoint: string;
+  recommendedActionText: string;
+  reasonSummary: string;
+  lastMeaningfulAt: string | null;
+  lastMeaningfulEvent: string;
+  stalenessBucket: FollowThroughStalenessBucket;
+  operatorHelpAvailable: boolean;
+  safetyActive: boolean;
+  safetyFlags: string[];
+  trustFlags: string[];
+  bullets: string[];
+};
+
+export type MemberFollowThroughSummary = MatchFollowThroughSummary & {
+  focusMatchId: string | null;
+  focusMatchLabel: string | null;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
@@ -515,6 +574,7 @@ export type MemberRelatedMatch = {
   plan: MatchPlanSummary | null;
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
+  followThrough: MatchFollowThroughSummary | null;
 };
 
 export type MemberDossier = {
@@ -582,6 +642,7 @@ export type MemberDossier = {
     summary: string;
   }>;
   queueState: ConciergeQueueState;
+  followThrough: MemberFollowThroughSummary | null;
 };
 
 export type MatchParticipant = {
@@ -628,6 +689,7 @@ export type MatchDossier = {
     openModerationCases: number;
   };
   queueState: ConciergeQueueState;
+  followThrough: MatchFollowThroughSummary | null;
 };
 
 export type AdminConciergeWorkspace = {
@@ -663,10 +725,16 @@ export type AdminConciergeWorkspace = {
 };
 
 export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = {
-  needs_action: 'Needs action',
-  waiting_on_member: 'Waiting on member',
+  needs_opener_help: 'Needs opener help',
+  conversation_stalled: 'Conversation stalled',
+  plan_assist_ready: 'Plan assist ready',
+  plan_recovery: 'Plan recovery',
+  date_day_attention: 'Date-day attention',
+  outcome_follow_up: 'Outcome follow-up',
+  second_date_follow_up: 'Second-date follow-up',
+  graceful_close_follow_up: 'Graceful close follow-up',
+  safety_follow_up: 'Safety follow-up',
   resolved: 'Resolved',
-  safety_review: 'Safety / review',
 };
 
 export const conciergeActionStatusLabels: Record<ConciergeActionStatus, string> = {
@@ -785,12 +853,6 @@ export type ConciergeDraft = {
 };
 
 export type MemberReliabilitySummary = {
-  title: string;
-  summary: string;
-  bullets: string[];
-};
-
-export type MatchFollowThroughSummary = {
   title: string;
   summary: string;
   bullets: string[];
@@ -953,6 +1015,181 @@ function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
   });
 }
 
+function promptFamilyFromPlanReadiness(planReadiness: PlanReadinessModel): ConciergePromptFamily {
+  if (planReadiness.state === 'ready_for_specific_plan_proposal') {
+    return 'specific_plan_proposal';
+  }
+  if (planReadiness.state === 'ready_for_light_plan_ask') {
+    return 'light_plan_ask';
+  }
+  return 'light_plan_ask';
+}
+
+function buildFollowThroughDrivenActionability(
+  match: MatchDossier,
+  summary: MatchFollowThroughSummary,
+  planReadiness: PlanReadinessModel,
+): ConciergeActionability {
+  const finish = (
+    actionability: Omit<ConciergeActionability, 'planReadiness'>,
+  ): ConciergeActionability => ({
+    ...actionability,
+    planReadiness,
+  });
+
+  switch (summary.queueBucket) {
+    case 'safety_follow_up':
+      return finish({
+        state: 'hold_for_safety_review',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily: 'safety_support_check_in',
+        priority: 'high',
+      });
+    case 'needs_opener_help':
+      return finish({
+        state:
+          match.warmIntroLoop?.status === 'intro_pending_response'
+            ? 'intro_pending_response'
+            : match.warmIntroLoop?.status === 'intro_waiting_on_other_member'
+              ? 'intro_waiting_on_other_member'
+              : 'opener_ready',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily: 'opening_move_assist',
+        priority: summary.attentionLevel,
+      });
+    case 'conversation_stalled':
+      return finish({
+        state: 'reengagement_ready',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily: 'reengagement_assist',
+        priority: summary.attentionLevel,
+      });
+    case 'plan_assist_ready':
+      if (
+        match.plan?.responseLoop?.status === 'awaiting_my_plan_response' ||
+        match.plan?.responseLoop?.status === 'plan_response_ready'
+      ) {
+        return finish({
+          state: 'plan_needs_confirmation',
+          reasonSummary: summary.reasonSummary,
+          recommendedAction: summary.recommendedActionText,
+          suggestedPromptFamily: 'bridge_to_reconfirm',
+          priority: summary.attentionLevel,
+        });
+      }
+      return finish({
+        state: 'planning_ready',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily: promptFamilyFromPlanReadiness(planReadiness),
+        priority: summary.attentionLevel,
+      });
+    case 'plan_recovery':
+      return finish({
+        state: 'plan_needs_confirmation',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily:
+          match.plan?.responseLoop?.status === 'needs_new_time'
+            ? 'different_time_suggestion'
+            : match.plan?.responseLoop?.helpRequestedMemberIds.length
+              ? 'concierge_help_offer'
+              : match.plan?.responseLoop?.status === 'not_ready_to_confirm'
+                ? 'more_chat_before_plan'
+                : 'bridge_to_reconfirm',
+        priority: summary.attentionLevel,
+      });
+    case 'date_day_attention':
+      return finish({
+        state:
+          match.plan?.dayOfLoop?.status === 'possible_no_show_help_available'
+            ? 'date_day_no_show_support'
+            : match.plan?.dayOfLoop?.status === 'needs_day_of_help'
+              ? 'date_day_help_requested'
+              : match.plan?.dayOfLoop?.status === 'running_late_or_change_requested'
+                ? 'date_day_recovery'
+                : 'date_day_check_in',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily:
+          match.plan?.dayOfLoop?.status === 'possible_no_show_help_available'
+            ? 'no_show_support'
+            : match.plan?.dayOfLoop?.status === 'needs_day_of_help'
+              ? 'day_of_help'
+              : match.plan?.dayOfLoop?.status === 'running_late_or_change_requested'
+                ? 'running_late_recovery'
+                : 'day_of_reassurance',
+        priority: summary.attentionLevel,
+      });
+    case 'outcome_follow_up':
+      return finish({
+        state:
+          match.plan?.outcomeLoop?.status === 'needs_recovery' ||
+          match.plan?.outcomeLoop?.status === 'plan_did_not_happen'
+            ? 'outcome_recovery'
+            : match.plan?.nextStepLoop?.status === 'keep_it_light_for_now' ||
+                match.plan?.nextStepLoop?.status === 'waiting_on_more_time' ||
+                match.plan?.alignmentLoop?.status === 'mutual_not_sure'
+              ? 'soft_hold_follow_up'
+              : 'outcome_resolution_needed',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily:
+          match.plan?.outcomeLoop?.status === 'needs_recovery' ||
+          match.plan?.outcomeLoop?.status === 'plan_did_not_happen'
+            ? 'outcome_recovery_support'
+            : match.plan?.nextStepLoop?.status === 'keep_it_light_for_now' ||
+                match.plan?.nextStepLoop?.status === 'waiting_on_more_time' ||
+                match.plan?.alignmentLoop?.status === 'mutual_not_sure'
+              ? 'soft_hold_follow_up'
+              : 'outcome_resolution_check_in',
+        priority: summary.attentionLevel,
+      });
+    case 'second_date_follow_up':
+      return finish({
+        state: 'second_date_assist',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily:
+          match.plan?.nextStepLoop?.status === 'ready_for_second_date_proposal'
+            ? 'second_date_specific_proposal'
+            : match.plan?.nextStepLoop?.status === 'second_date_possible'
+              ? 'second_date_gentle_opener'
+              : 'second_date_bridge',
+        priority: summary.attentionLevel,
+      });
+    case 'graceful_close_follow_up':
+      return finish({
+        state: 'graceful_close_assist',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily:
+          match.plan?.nextStepLoop?.status === 'graceful_close_recommended'
+            ? 'graceful_close_message'
+            : 'graceful_close_support',
+        priority: summary.attentionLevel,
+      });
+    case 'resolved':
+    default:
+      return finish({
+        state:
+          ['CLOSED', 'EXPIRED', 'ARCHIVED', 'DECLINED'].includes(
+            match.match.status.toUpperCase(),
+          ) ||
+          (match.match.introWindowClosed && match.conversation.messageCount === 0)
+            ? 'conversation_closed'
+            : 'meaningful_exchange_active',
+        reasonSummary: summary.reasonSummary,
+        recommendedAction: summary.recommendedActionText,
+        suggestedPromptFamily: 'reply_assist',
+        priority: summary.attentionLevel,
+      });
+  }
+}
+
 export function buildConciergeActionability(
   match: MatchDossier | null,
   member: MemberDossier | null,
@@ -968,6 +1205,10 @@ export function buildConciergeActionability(
     ...actionability,
     planReadiness,
   });
+
+  if (match.followThrough) {
+    return buildFollowThroughDrivenActionability(match, match.followThrough, planReadiness);
+  }
 
   const warmIntroLoop = match.warmIntroLoop;
   const planResponseLoop = match.plan?.responseLoop ?? null;
@@ -1591,37 +1832,50 @@ export function buildMatchFollowThroughSummary(
     return null;
   }
 
-  const bullets: string[] = [];
-  if (!match.plan) {
-    bullets.push('No confirmed plan is on the books yet.');
-  } else if (match.plan.isPast && match.plan.feedbacks.length === 0) {
-    bullets.push('The scheduled time passed without a saved private reflection yet.');
-  } else if (match.plan.isPast && match.plan.feedbacks.length > 0) {
-    bullets.push(`${match.plan.feedbacks.length} private reflection(s) are already on file.`);
-  } else {
-    bullets.push('A live plan exists and still needs clean follow-through.');
+  if (match.followThrough) {
+    return match.followThrough;
   }
 
-  if (match.dateStake?.status === 'authorized') {
-    bullets.push('The Date Stakes trust layer is already active.');
-  } else if (match.dateStake?.status === 'pending') {
-    bullets.push('The Date Stakes hold exists but still needs attention.');
-  }
-
-  if (match.conversation.lastMessage) {
-    bullets.push(
-      `Last visible thread activity came from ${match.conversation.lastMessage.senderName}.`,
-    );
-  }
-
-  if (match.safety.pairReportCount > 0 || match.safety.openModerationCases > 0) {
-    bullets.push('Safety context exists and should be reviewed before any momentum nudge.');
-  }
+  const reasonSummary = !match.plan
+    ? 'No confirmed plan is on the books yet.'
+    : match.plan.isPast && match.plan.feedbacks.length === 0
+      ? 'The scheduled time passed without a saved private reflection yet.'
+      : match.plan.isPast && match.plan.feedbacks.length > 0
+        ? `${match.plan.feedbacks.length} private reflection(s) are already on file.`
+        : 'A live plan exists and still needs clean follow-through.';
 
   return {
-    title: 'Follow-through loop',
-    summary: bullets[0],
-    bullets,
+    primaryStatus: 'resolved',
+    queueBucket: 'resolved',
+    attentionLevel: 'light',
+    recommendedAction: 'monitor_only',
+    trajectory: 'This dossier does not yet include the richer follow-through summary payload.',
+    currentFrictionPoint: reasonSummary,
+    recommendedActionText: 'Keep the record descriptive until the richer summary is available.',
+    reasonSummary,
+    lastMeaningfulAt: match.match.lastActivityAt,
+    lastMeaningfulEvent: match.conversation.lastMessage
+      ? `Last visible thread activity came from ${match.conversation.lastMessage.senderName}.`
+      : 'No visible thread activity is on file yet.',
+    stalenessBucket: match.match.lastActivityAt ? 'fresh' : 'inactive',
+    operatorHelpAvailable: false,
+    safetyActive: match.safety.pairReportCount > 0 || match.safety.openModerationCases > 0,
+    safetyFlags:
+      match.safety.pairReportCount > 0 || match.safety.openModerationCases > 0
+        ? ['Safety context exists and should be reviewed before any momentum nudge.']
+        : [],
+    trustFlags:
+      match.dateStake?.status === 'authorized'
+        ? ['The Date Stakes trust layer is already active.']
+        : match.dateStake?.status === 'pending'
+          ? ['The Date Stakes hold exists but still needs attention.']
+          : [],
+    bullets: [
+      reasonSummary,
+      match.conversation.lastMessage
+        ? `Last visible thread activity came from ${match.conversation.lastMessage.senderName}.`
+        : 'No visible thread activity is on file yet.',
+    ],
   };
 }
 
