@@ -32,11 +32,11 @@ type NudgeActionCardProps = {
 const promptFamilies: ConciergePromptFamily[] = [
   'warm_intro',
   'opening_move_assist',
-  'warm_handoff_follow_up',
-  'first_message_nudge',
+  'reply_assist',
+  'momentum_nudge',
+  'reengagement_assist',
   'plan_confirmation_nudge',
   'reflection_follow_up',
-  'soft_reopen',
   'safety_support_check_in',
 ];
 
@@ -147,7 +147,7 @@ export function NudgeActionCard({
             value={form.reasonTagsCsv}
             onChange={(event) => onChange({ reasonTagsCsv: event.target.value })}
             className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
-            placeholder="conversation_ready, needs_warm_nudge"
+            placeholder="early_exchange_building, momentum_at_risk"
           />
         </label>
       </div>

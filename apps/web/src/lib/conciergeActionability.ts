@@ -469,24 +469,28 @@ export type ConciergeActionabilityState =
   | "intro_ready"
   | "intro_pending_response"
   | "intro_waiting_on_other_member"
-  | "opening_move_assist"
-  | "warm_handoff_follow_up"
-  | "needs_warm_nudge"
-  | "waiting_for_meaningful_exchange"
-  | "ready_for_plan_prompt"
+  | "opener_ready"
+  | "opener_sent_waiting"
+  | "reply_received"
+  | "early_exchange_building"
+  | "meaningful_exchange_active"
+  | "momentum_at_risk"
+  | "reengagement_ready"
+  | "planning_ready"
   | "plan_needs_confirmation"
   | "post_plan_reflection_needed"
-  | "conversation_cooled_recovery_possible"
+  | "conversation_quiet"
+  | "conversation_closed"
   | "hold_for_safety_review";
 
 export type ConciergePromptFamily =
   | "warm_intro"
   | "opening_move_assist"
-  | "warm_handoff_follow_up"
-  | "first_message_nudge"
+  | "reply_assist"
+  | "momentum_nudge"
+  | "reengagement_assist"
   | "plan_confirmation_nudge"
   | "reflection_follow_up"
-  | "soft_reopen"
   | "safety_support_check_in";
 
 export type ConciergeActionability = {
@@ -538,11 +542,11 @@ export function findLatestTimelineEvent(
 export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   warm_intro: "Warm intro",
   opening_move_assist: "Opening-move assist",
-  warm_handoff_follow_up: "Warm handoff follow-up",
-  first_message_nudge: "First-message nudge",
+  reply_assist: "Reply assist",
+  momentum_nudge: "Momentum nudge",
+  reengagement_assist: "Re-engagement assist",
   plan_confirmation_nudge: "Plan-confirmation nudge",
   reflection_follow_up: "Reflection follow-up",
-  soft_reopen: "Soft re-open",
   safety_support_check_in: "Safety / support check-in",
 };
 
@@ -573,7 +577,7 @@ function leadMember(match: MatchDossier): MatchParticipant | null {
   return match.members.find((member) => member.id === match.conversation.lastMessage?.senderId) ?? null;
 }
 
-function isCooled(lastActivityAt: string | null): boolean {
+function isOlderThan(lastActivityAt: string | null, days: number): boolean {
   if (!lastActivityAt) {
     return false;
   }
@@ -582,7 +586,7 @@ function isCooled(lastActivityAt: string | null): boolean {
     return false;
   }
   const diffDays = (Date.now() - parsed.getTime()) / (1000 * 60 * 60 * 24);
-  return diffDays >= 4;
+  return diffDays >= days;
 }
 
 export function buildConciergeActionability(match: MatchDossier | null, member: MemberDossier | null): ConciergeActionability | null {
@@ -591,6 +595,12 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
   }
 
   const warmIntroLoop = match.warmIntroLoop;
+  const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
+  const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
+  const conversationCooled = isOlderThan(lastActivityAt, 4);
+  const conversationClosed =
+    ["CLOSED", "EXPIRED", "ARCHIVED", "DECLINED"].includes(match.match.status.toUpperCase()) ||
+    (match.match.introWindowClosed && match.conversation.messageCount === 0);
 
   if (
     match.safety.pairReportCount > 0 ||
@@ -609,81 +619,16 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
     };
   }
 
-  if (warmIntroLoop) {
-    if (warmIntroLoop.status === "intro_help_requested") {
-      return {
-        state: "opening_move_assist",
-        reasonSummary:
-          warmIntroLoop.summary ||
-          "A member explicitly asked concierge for help opening this match, so the next useful move is an assistive opener draft instead of more waiting.",
-        recommendedAction:
-          "Draft one low-pressure opener or reply angle, grounded in the warm intro packet, and leave the final send decision to the member.",
-        suggestedPromptFamily: "opening_move_assist",
-        priority: "high",
-      };
-    }
-
-    if (warmIntroLoop.status === "intro_mutual_interest" || warmIntroLoop.status === "opener_ready") {
-      return {
-        state: "opening_move_assist",
-        reasonSummary:
-          warmIntroLoop.summary ||
-          "Both members are warm enough to move forward, so the real blocker is the first opener rather than more matching analysis.",
-        recommendedAction:
-          "Shape one easy opening move that sounds human, reflects the shared fit, and gives the other member a simple way to answer.",
-        suggestedPromptFamily: "opening_move_assist",
-        priority: "normal",
-      };
-    }
-
-    if (warmIntroLoop.status === "intro_waiting_on_other_member") {
-      return {
-        state: "intro_waiting_on_other_member",
-        reasonSummary:
-          warmIntroLoop.summary ||
-          "One member is already warm and the other member still has the blocker, so concierge should hold steady instead of forcing a bigger push too early.",
-        recommendedAction:
-          "Leave the intro live, note who is still holding the blocker, and only prepare a light follow-up if the wait turns into a real stall.",
-        suggestedPromptFamily: "warm_handoff_follow_up",
-        priority: "normal",
-      };
-    }
-
-    if (warmIntroLoop.status === "intro_pending_response") {
-      return {
-        state: "intro_pending_response",
-        reasonSummary:
-          warmIntroLoop.summary ||
-          "The warm intro is still waiting on an initial member response, so the right move is to keep the packet clear instead of adding a separate nudge too fast.",
-        recommendedAction:
-          "Keep the intro packet simple and visible. Avoid drafting heavier follow-up until at least one member gives a real next-step signal.",
-        suggestedPromptFamily: "warm_intro",
-        priority: "light",
-      };
-    }
-
-    if (
-      warmIntroLoop.status === "opener_sent_or_chat_started" &&
-      (!match.conversation.reciprocalExchange || match.conversation.messageCount <= 2)
-    ) {
-      return {
-        state: "warm_handoff_follow_up",
-        reasonSummary:
-          warmIntroLoop.summary ||
-          "The intro converted into a real opener, but the thread is still early enough that concierge should help the handoff stay easy and specific.",
-        recommendedAction:
-          "Support the first follow-up after the opener so the new thread becomes a real exchange instead of stalling immediately after the handoff.",
-        suggestedPromptFamily: "warm_handoff_follow_up",
-        priority: "normal",
-      };
-    }
-
-    if (
-      (warmIntroLoop.status === "intro_passed" || warmIntroLoop.status === "intro_closed") &&
-      match.conversation.messageCount === 0
-    ) {
-      return null;
-    }
+  if (conversationClosed) {
+    return {
+      state: "conversation_closed",
+      reasonSummary:
+        "This match is no longer a live conversation, so operator effort should move to active threads instead of a fresh nudge.",
+      recommendedAction:
+        "Do not draft a momentum nudge for this thread. Leave the record descriptive and focus operator time on live conversations.",
+      suggestedPromptFamily: "reengagement_assist",
+      priority: "light",
+    };
   }
 
   if (match.plan?.isPast && match.plan.feedbacks.length === 0) {
@@ -722,26 +667,75 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
     };
   }
 
-  if (!match.plan && match.conversation.reciprocalExchange) {
-    return {
-      state: "ready_for_plan_prompt",
-      reasonSummary:
-        "Both members have engaged in the thread, and there is enough reciprocal signal to try a simple public next step.",
-      recommendedAction:
-        "Push for one low-pressure plan with one time window and one place instead of more vague back-and-forth.",
-      suggestedPromptFamily: "plan_confirmation_nudge",
-      priority: "normal",
-    };
+  if (warmIntroLoop) {
+    if (warmIntroLoop.status === "intro_help_requested") {
+      return {
+        state: "opener_ready",
+        reasonSummary:
+          warmIntroLoop.summary ||
+          "A member explicitly asked concierge for help opening this match, so the next useful move is an assistive opener draft instead of more waiting.",
+        recommendedAction:
+          "Draft one low-pressure opener or reply angle, grounded in the warm intro packet, and leave the final send decision to the member.",
+        suggestedPromptFamily: "opening_move_assist",
+        priority: "high",
+      };
+    }
+
+    if (warmIntroLoop.status === "intro_mutual_interest" || warmIntroLoop.status === "opener_ready") {
+      return {
+        state: "opener_ready",
+        reasonSummary:
+          warmIntroLoop.summary ||
+          "Both members are warm enough to move forward, so the real blocker is the first opener rather than more matching analysis.",
+        recommendedAction:
+          "Shape one easy opening move that sounds human, reflects the shared fit, and gives the other member a simple way to answer.",
+        suggestedPromptFamily: "opening_move_assist",
+        priority: "normal",
+      };
+    }
+
+    if (warmIntroLoop.status === "intro_waiting_on_other_member") {
+      return {
+        state: "intro_waiting_on_other_member",
+        reasonSummary:
+          warmIntroLoop.summary ||
+          "One member is already warm and the other member still has the blocker, so concierge should hold steady instead of forcing a bigger push too early.",
+        recommendedAction:
+          "Leave the intro live, note who is still holding the blocker, and only prepare a light follow-up if the wait turns into a real stall.",
+        suggestedPromptFamily: "warm_intro",
+        priority: "normal",
+      };
+    }
+
+    if (warmIntroLoop.status === "intro_pending_response") {
+      return {
+        state: "intro_pending_response",
+        reasonSummary:
+          warmIntroLoop.summary ||
+          "The warm intro is still waiting on an initial member response, so the right move is to keep the packet clear instead of adding a separate nudge too fast.",
+        recommendedAction:
+          "Keep the intro packet simple and visible. Avoid drafting heavier follow-up until at least one member gives a real next-step signal.",
+        suggestedPromptFamily: "warm_intro",
+        priority: "light",
+      };
+    }
+
+    if (
+      (warmIntroLoop.status === "intro_passed" || warmIntroLoop.status === "intro_closed") &&
+      match.conversation.messageCount === 0
+    ) {
+      return null;
+    }
   }
 
-  if (isCooled(match.match.lastActivityAt) && match.conversation.messageCount > 0) {
+  if (conversationCooled && match.conversation.messageCount > 0) {
     return {
-      state: "conversation_cooled_recovery_possible",
+      state: "reengagement_ready",
       reasonSummary:
         "The thread has gone quiet long enough that the next move should be a deliberate revive-or-leave-it-alone decision.",
       recommendedAction:
-        "Use a soft re-open only if the fit still looks worthwhile. Otherwise, leave the thread untouched and move on.",
-      suggestedPromptFamily: "soft_reopen",
+        "Use one low-pressure re-engagement draft only if the fit still looks worthwhile. Otherwise, leave the thread untouched and move on.",
+      suggestedPromptFamily: "reengagement_assist",
       priority: "normal",
     };
   }
@@ -758,25 +752,74 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
     };
   }
 
-  if (match.conversation.messageCount > 0 && !match.conversation.reciprocalExchange) {
+  if (!match.conversation.reciprocalExchange) {
+    if (momentumAtRisk) {
+      return {
+        state: "momentum_at_risk",
+        reasonSummary:
+          "One side already opened the thread, but the exchange is cooling before it became reciprocal.",
+        recommendedAction:
+          "Draft one low-pressure follow-up for the quieter side rather than escalating into a heavier planning push.",
+        suggestedPromptFamily: "momentum_nudge",
+        priority: "normal",
+      };
+    }
+    if (
+      warmIntroLoop?.status === "opener_sent_or_chat_started" ||
+      match.conversation.messageCount === 1
+    ) {
+      return {
+        state: "opener_sent_waiting",
+        reasonSummary:
+          "A real opener is already on the board, so the live blocker is the first reply rather than another fresh intro.",
+        recommendedAction:
+          "Let the thread breathe or prepare one light backup follow-up, but do not treat this like a plan-ready conversation yet.",
+        suggestedPromptFamily: "opening_move_assist",
+        priority: "light",
+      };
+    }
     return {
-      state: "needs_warm_nudge",
+      state: "reply_received",
       reasonSummary:
-        "One side has spoken, but the exchange is still one-sided, so a low-pressure nudge is better than a big planning push.",
+        "One side has replied, but the thread is still one-sided, so the useful move is a clearer answer rather than a bigger plan push.",
       recommendedAction:
-        "Nudge the quieter side with one simple reply angle rather than a heavier concierge intervention.",
-      suggestedPromptFamily: "first_message_nudge",
+        "Shape one reply-assist draft for the quieter side so the exchange becomes reciprocal before concierge pushes for planning.",
+      suggestedPromptFamily: "reply_assist",
+      priority: "light",
+    };
+  }
+
+  if (!match.plan && match.conversation.reciprocalExchange && match.conversation.messageCount >= 3) {
+    return {
+      state: "planning_ready",
+      reasonSummary:
+        "Both members are engaged and the thread has enough live signal to try one concrete public next step.",
+      recommendedAction:
+        "Push for one low-pressure plan with one time window and one place instead of more vague back-and-forth.",
+      suggestedPromptFamily: "plan_confirmation_nudge",
+      priority: "normal",
+    };
+  }
+
+  if (!match.plan && match.conversation.reciprocalExchange && match.conversation.messageCount >= 3) {
+    return {
+      state: "meaningful_exchange_active",
+      reasonSummary:
+        "The thread is reciprocal and still warm, but it needs one more grounded turn before concierge treats it as planning-ready.",
+      recommendedAction:
+        "Keep the exchange specific and easy to answer so the next move toward a real plan feels natural.",
+      suggestedPromptFamily: "reply_assist",
       priority: "light",
     };
   }
 
   return {
-    state: "waiting_for_meaningful_exchange",
+    state: "early_exchange_building",
     reasonSummary:
-      "The conversation has started, but there is not enough substance yet to turn it into a real-world plan.",
+      "The conversation has started, but it still needs a little more back-and-forth before it becomes a real-world plan.",
     recommendedAction:
       "Keep it warm with one better question or one clearer response before you ask for a plan.",
-    suggestedPromptFamily: "first_message_nudge",
+    suggestedPromptFamily: "reply_assist",
     priority: "light",
   };
 }
@@ -901,23 +944,23 @@ export function buildConciergeDraft(
         draft: `Hi ${quiet} — you do not need a perfect opener here. A simple start is enough: “Hey ${lead}, Verami’s intro made this feel easy to answer. I’d be up for keeping this simple — what kind of first plan usually feels low-pressure for you?”`,
       };
     }
-    case "warm_handoff_follow_up":
+    case "reply_assist":
       return {
         family,
-        title: "Warm handoff follow-up",
+        title: "Reply assist",
         rationale:
           actionability?.reasonSummary ??
-          "The intro already turned into a real opener, so the next draft should help the early thread keep momentum without getting heavy.",
-        draft: `Hi ${quiet} — the opener already did its job. The useful next step is one easy follow-up that keeps things moving: “That sounds good to me. I’m open to keeping this simple if you are — would one quick coffee or walk sometime this week feel easiest?”`,
+          "The thread already has live signal, so the next draft should help the quieter side answer clearly without jumping into logistics too early.",
+        draft: `Hi ${quiet} — the useful next move is one simple reply that keeps the thread moving: “That sounds easy for me too. I’d be up for keeping this simple — what kind of first plan usually feels low-pressure for you?”`,
       };
-    case "first_message_nudge":
+    case "momentum_nudge":
       return {
         family,
-        title: "First-message nudge",
+        title: "Momentum nudge",
         rationale:
           actionability?.reasonSummary ??
-          "The thread has motion, but it still needs one lighter response rather than a planning jump.",
-        draft: `Hi ${quiet} — there looks like enough signal here to keep the thread moving with ${lead}. A good next step is one easy reply and one concrete question, rather than trying to solve the whole match in one message.`,
+          "The thread is starting to cool, so the draft should be light, human, and easy to answer.",
+        draft: `Hi ${quiet} — if you still want to keep this thread alive with ${lead}, one low-pressure follow-up is enough: “Hey, this got away from me a little. If you’re still open, I’d be up for keeping it simple and seeing what feels easiest from here.”`,
       };
     case "plan_confirmation_nudge":
       return {
@@ -937,14 +980,14 @@ export function buildConciergeDraft(
           "The scheduled time passed, and the useful missing signal is the private check-in.",
         draft: `Hi ${first} and ${second} — quick private follow-up after ${planLabel}. No pressure to continue anything. I’d mainly love to know whether it happened, how it felt logistically, and whether you want help with any next step.`,
       };
-    case "soft_reopen":
+    case "reengagement_assist":
       return {
         family,
-        title: "Soft re-open",
+        title: "Re-engagement assist",
         rationale:
           actionability?.reasonSummary ??
-          "The thread cooled, so the next move should be optional and low-pressure.",
-        draft: `Hi ${quiet} — if you’re still open to this match, a low-pressure reopen is enough. Something as simple as “Hey, this got away from me. If you’re still interested, I’d be open to keeping it simple and seeing if a quick coffee sometime soon feels easy.” is usually better than overexplaining.`,
+          "The thread cooled, so the next move should be optional, low-pressure, and easy to ignore.",
+        draft: `Hi ${quiet} — if you’re still open to this match, a gentle re-open is enough: “Hey, this slipped for me. If you’re still interested, I’d be open to keeping it simple and seeing if a quick coffee or walk sometime soon feels easy.”`,
       };
     case "safety_support_check_in":
       return {

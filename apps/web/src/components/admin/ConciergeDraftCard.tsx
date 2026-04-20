@@ -19,11 +19,11 @@ type ConciergeDraftCardProps = {
 const allFamilies: ConciergePromptFamily[] = [
   "warm_intro",
   "opening_move_assist",
-  "warm_handoff_follow_up",
-  "first_message_nudge",
+  "reply_assist",
+  "momentum_nudge",
+  "reengagement_assist",
   "plan_confirmation_nudge",
   "reflection_follow_up",
-  "soft_reopen",
   "safety_support_check_in",
 ];
 

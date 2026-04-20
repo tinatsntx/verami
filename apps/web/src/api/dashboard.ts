@@ -140,9 +140,13 @@ export type DashboardSummary = {
       partnerName: string;
       status: string;
       createdAt: string;
+      chatOpenedAt?: string | null;
       closesAt: string | null;
       introWindowClosed: boolean;
       unread: boolean;
+      messageCount?: number;
+      viewerMessageCount?: number;
+      otherMemberMessageCount?: number;
       dateStake?: DashboardMatchProfile['dateStake'];
       plan?: DashboardMatchPlan | null;
       warmIntro?: DashboardWarmIntroPacket | null;
@@ -150,6 +154,7 @@ export type DashboardSummary = {
         id: string;
         text: string;
         createdAt: string;
+        isYou?: boolean;
       } | null;
     }>;
   };

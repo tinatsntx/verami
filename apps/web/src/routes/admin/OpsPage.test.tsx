@@ -115,7 +115,7 @@ describe("OpsPage", () => {
         audience: null,
         summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
         body: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
-        reasonTags: payload.reasonTags ?? ["needs_warm_nudge"],
+        reasonTags: payload.reasonTags ?? ["momentum_at_risk"],
         memberContent: null,
         draftText:
           payload.draftText ??

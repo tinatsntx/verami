@@ -241,6 +241,11 @@ describeDb('dashboard hub routes', () => {
     expect(Array.isArray(response.body?.messages?.matches)).toBe(true);
     expect(response.body?.messages?.matches?.[0]?.dateStake?.status).toBe('authorized');
     expect(response.body?.messages?.matches?.[0]?.plan).toBeNull();
+    expect(response.body?.messages?.matches?.[0]?.chatOpenedAt).not.toBeNull();
+    expect(response.body?.messages?.matches?.[0]?.messageCount).toBe(1);
+    expect(response.body?.messages?.matches?.[0]?.viewerMessageCount).toBe(0);
+    expect(response.body?.messages?.matches?.[0]?.otherMemberMessageCount).toBe(1);
+    expect(response.body?.messages?.matches?.[0]?.lastMessage?.isYou).toBe(false);
   });
 
   it('returns a safe match profile for an active match', async () => {

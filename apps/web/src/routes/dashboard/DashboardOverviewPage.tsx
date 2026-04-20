@@ -5,9 +5,15 @@ import {
   fetchDashboardSummary,
   type DashboardSummary,
 } from '../../api/dashboard';
+import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import {
+  buildConversationMomentumModel,
+  buildConversationMomentumWarmIntro,
+  conversationMomentumPriority,
+} from '../../lib/conversationMomentum';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
@@ -49,6 +55,40 @@ function threadFeelsWarm(thread: DashboardSummary['messages']['matches'][number]
   }
   const diffDays = (Date.now() - lastMessageAt.getTime()) / (1000 * 60 * 60 * 24);
   return diffDays < 4;
+}
+
+function findFeaturedMomentum(summary: DashboardSummary) {
+  return (
+    summary.messages.matches
+      .map((thread) => ({
+        thread,
+        model: buildConversationMomentumModel({
+          partnerName: thread.partnerName,
+          matchId: thread.matchId,
+          conversation: {
+            status: thread.status,
+            createdAt: thread.createdAt,
+            chatOpenedAt: thread.chatOpenedAt ?? null,
+            introWindowClosed: thread.introWindowClosed,
+            unread: thread.unread,
+            lastMessageAt: thread.lastMessage?.createdAt ?? null,
+            lastMessageIsYou: thread.lastMessage?.isYou ?? null,
+            messageCount: thread.messageCount ?? null,
+            viewerMessageCount: thread.viewerMessageCount ?? null,
+            otherMemberMessageCount: thread.otherMemberMessageCount ?? null,
+          },
+          warmIntro: buildConversationMomentumWarmIntro(thread.warmIntro),
+          plan: thread.plan ?? null,
+          dateStake: thread.dateStake ?? null,
+        }),
+      }))
+      .filter((entry) => entry.model.state !== 'conversation_closed')
+      .sort(
+        (left, right) =>
+          conversationMomentumPriority(right.model.state) -
+          conversationMomentumPriority(left.model.state),
+      )[0] ?? null
+  );
 }
 
 function findPlanLoopMatch(summary: DashboardSummary) {
@@ -143,7 +183,7 @@ export function DashboardOverviewPage() {
     summary.messages.concierge?.lastMessage?.text ?? 'No concierge messages yet.';
   const firstMatchPreview = summary.messages.matches[0];
   const featuredAction = focusItems[0] ?? null;
-  const warmMatch = summary.messages.matches.find((thread) => threadFeelsWarm(thread)) ?? null;
+  const featuredMomentum = findFeaturedMomentum(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -154,7 +194,6 @@ export function DashboardOverviewPage() {
           partnerName: featuredWarmIntroMatch.partnerName,
         })
       : null;
-  const replyMatch = summary.messages.matches.find((thread) => thread.unread) ?? null;
   const planLoopMatch = findPlanLoopMatch(summary);
   const planLoopOutcome = planLoopMatch
     ? buildMatchOutcomeModel({
@@ -274,6 +313,12 @@ export function DashboardOverviewPage() {
                 </article>
               )
             ) : null}
+            {featuredMomentum ? (
+              <ConversationMomentumCard
+                model={featuredMomentum.model}
+                title={`${featuredMomentum.thread.partnerName} conversation`}
+              />
+            ) : null}
             {featuredWarmIntro && featuredWarmIntroMatch ? (
               <IntroResolutionCard
                 packet={featuredWarmIntro}
@@ -295,33 +340,6 @@ export function DashboardOverviewPage() {
                   featuredWarmIntroMatch.matchId,
                 )}`}
               />
-            ) : warmMatch ? (
-              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Warm match
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {warmMatch.partnerName} is ready for a next step
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  The chat is already live, so the best move is a reply or a simple public plan
-                  while it still feels easy.
-                </p>
-              </article>
-            ) : null}
-            {replyMatch ? (
-              <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                  Needs momentum
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">
-                  {replyMatch.partnerName} is waiting on you
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  A timely reply matters more than a perfect one when the conversation is already
-                  moving.
-                </p>
-              </article>
             ) : null}
             {hasStakeStatus ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">

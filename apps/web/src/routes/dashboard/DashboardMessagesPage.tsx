@@ -27,6 +27,7 @@ import {
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
 import { ConvoStarters } from '../../components/ConvoStarters';
 import { DraftWithVerami } from '../../components/DraftWithVerami';
+import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
@@ -38,6 +39,11 @@ import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
 import { MessageList, type ConversationMessage } from '../../components/messages/MessageList';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
+import {
+  buildConversationMomentumModel,
+  buildConversationMomentumWarmIntro,
+  conversationMomentumTone,
+} from '../../lib/conversationMomentum';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
@@ -129,6 +135,23 @@ function replaceWarmIntroInSummary(
       ),
     },
   };
+}
+
+function momentumChipClasses(state: ReturnType<typeof buildConversationMomentumModel>['state']): string {
+  const tone = conversationMomentumTone(state);
+  if (tone === 'emerald') {
+    return 'bg-emerald-100 text-emerald-700';
+  }
+  if (tone === 'amber') {
+    return 'bg-amber-100 text-amber-800';
+  }
+  if (tone === 'rose') {
+    return 'bg-rose-100 text-rose-700';
+  }
+  if (tone === 'slate') {
+    return 'bg-slate-200 text-slate-700';
+  }
+  return 'bg-indigo-100 text-indigo-700';
 }
 
 export function DashboardMessagesPage() {
@@ -464,15 +487,29 @@ export function DashboardMessagesPage() {
             ...current.messages,
             matches: current.messages.matches.map((thread) =>
               thread.matchId === selectedMatchId
-                ? {
-                    ...thread,
-                    unread: false,
-                    lastMessage: {
-                      id: result.message.id,
-                      text: result.message.body,
-                      createdAt: result.message.createdAt,
-                    },
-                  }
+                ? (() => {
+                    const viewerMessageCount =
+                      thread.viewerMessageCount ??
+                      selectedMatchMessages.filter((message) => message.isYou).length;
+                    const otherMemberMessageCount =
+                      thread.otherMemberMessageCount ??
+                      selectedMatchMessages.filter((message) => !message.isYou).length;
+                    const messageCount =
+                      thread.messageCount ?? viewerMessageCount + otherMemberMessageCount;
+                    return {
+                      ...thread,
+                      unread: false,
+                      messageCount: messageCount + 1,
+                      viewerMessageCount: viewerMessageCount + 1,
+                      otherMemberMessageCount,
+                      lastMessage: {
+                        id: result.message.id,
+                        text: result.message.body,
+                        createdAt: result.message.createdAt,
+                        isYou: true,
+                      },
+                    };
+                  })()
                 : thread,
             ),
           },
@@ -742,6 +779,55 @@ export function DashboardMessagesPage() {
       selectedMatchThread,
       summary?.membership,
       summary?.verification,
+    ],
+  );
+  const selectedMatchMomentumModel = useMemo(
+    () =>
+      selectedMatchThread
+        ? buildConversationMomentumModel({
+            partnerName: selectedMatchThread.partnerName,
+            matchId: selectedMatchThread.matchId,
+            conversation: {
+              status: selectedMatchThread.status,
+              createdAt: selectedMatchThread.createdAt,
+              chatOpenedAt:
+                selectedMatchChatState?.chatOpenedAt ?? selectedMatchThread.chatOpenedAt ?? null,
+              introWindowClosed: selectedMatchThread.introWindowClosed,
+              unread: selectedMatchThread.unread,
+              lastMessageAt:
+                selectedMatchMessages[selectedMatchMessages.length - 1]?.createdAt ??
+                selectedMatchThread.lastMessage?.createdAt ??
+                null,
+              lastMessageIsYou:
+                selectedMatchMessages.length > 0
+                  ? selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null
+                  : selectedMatchThread.lastMessage?.isYou ?? null,
+              messageCount:
+                selectedMatchMessages.length || selectedMatchThread.messageCount || null,
+              viewerMessageCount:
+                selectedMatchMessages.filter((message) => message.isYou).length ||
+                selectedMatchThread.viewerMessageCount ||
+                null,
+              otherMemberMessageCount:
+                selectedMatchMessages.filter((message) => !message.isYou).length ||
+                selectedMatchThread.otherMemberMessageCount ||
+                null,
+            },
+            warmIntro: buildConversationMomentumWarmIntro(selectedMatchWarmIntro),
+            plan: selectedMatchPlan,
+            dateStake: selectedMatchDateStake,
+            paths: {
+              messages: null,
+            },
+          })
+        : null,
+    [
+      selectedMatchChatState?.chatOpenedAt,
+      selectedMatchDateStake,
+      selectedMatchMessages,
+      selectedMatchPlan,
+      selectedMatchThread,
+      selectedMatchWarmIntro,
     ],
   );
   const selectedMatchLastIncomingMessage = useMemo(
@@ -1041,6 +1127,28 @@ export function DashboardMessagesPage() {
 
       {sortedMatchThreads.map((thread) => {
         const threadProfile = matchProfileCache[thread.matchId];
+        const threadMomentum = buildConversationMomentumModel({
+          partnerName: thread.partnerName,
+          matchId: thread.matchId,
+          conversation: {
+            status: thread.status,
+            createdAt: thread.createdAt,
+            chatOpenedAt: thread.chatOpenedAt ?? null,
+            introWindowClosed: thread.introWindowClosed,
+            unread: thread.unread,
+            lastMessageAt: thread.lastMessage?.createdAt ?? null,
+            lastMessageIsYou: thread.lastMessage?.isYou ?? null,
+            messageCount: thread.messageCount ?? null,
+            viewerMessageCount: thread.viewerMessageCount ?? null,
+            otherMemberMessageCount: thread.otherMemberMessageCount ?? null,
+          },
+          warmIntro: buildConversationMomentumWarmIntro(thread.warmIntro),
+          plan: thread.plan ?? threadProfile?.plan ?? null,
+          dateStake: thread.dateStake ?? threadProfile?.dateStake ?? null,
+          paths: {
+            messages: null,
+          },
+        });
         const threadJourney = buildMatchJourneyModel({
           partnerName: thread.partnerName,
           matchId: thread.matchId,
@@ -1103,6 +1211,14 @@ export function DashboardMessagesPage() {
               <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                 {threadJourney.primaryLabel}
               </span>
+              <span
+                className={[
+                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                  momentumChipClasses(threadMomentum.state),
+                ].join(' ')}
+              >
+                {threadMomentum.label}
+              </span>
               {threadPlanModel.state !== 'no_plan_yet' &&
               threadPlanModel.state !== 'conversation_closed' ? (
                 <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">
@@ -1116,7 +1232,7 @@ export function DashboardMessagesPage() {
               ) : null}
             </div>
             <p className="mt-1 line-clamp-2 text-xs text-slate-600">
-              {thread.lastMessage?.text ?? 'No messages yet.'}
+              {thread.lastMessage?.text ?? threadMomentum.summary}
             </p>
             <p className="mt-1 text-[11px] text-slate-500">
               {formatConversationTimestamp(thread.lastMessage?.createdAt ?? thread.createdAt)}
@@ -1398,6 +1514,15 @@ export function DashboardMessagesPage() {
               showPrimaryAction={false}
             />
           ) : null
+        ) : null}
+        {selectedMatchThread && selectedMatchMomentumModel ? (
+          <ConversationMomentumCard
+            model={selectedMatchMomentumModel}
+            title="Conversation momentum"
+            onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
+            quickStartDisabled={sending || conciergeLocked || planBusy || feedbackBusy}
+            showPrimaryAction={false}
+          />
         ) : null}
         {selectedMatchThread && selectedMatchPlanModel ? (
           <MatchPlanCard

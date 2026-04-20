@@ -210,7 +210,7 @@ describe("conciergeActionability", () => {
   it("recommends a plan prompt once the exchange is reciprocal", () => {
     const actionability = buildConciergeActionability(createMatchDossier(), createMemberDossier());
 
-    expect(actionability?.state).toBe("ready_for_plan_prompt");
+    expect(actionability?.state).toBe("planning_ready");
     expect(actionability?.suggestedPromptFamily).toBe("plan_confirmation_nudge");
   });
 
@@ -268,9 +268,9 @@ describe("conciergeActionability", () => {
       createMemberDossier(),
     );
 
-    expect(helpRequested?.state).toBe("opening_move_assist");
+    expect(helpRequested?.state).toBe("opener_ready");
     expect(helpRequested?.suggestedPromptFamily).toBe("opening_move_assist");
-    expect(openerReady?.state).toBe("opening_move_assist");
+    expect(openerReady?.state).toBe("opener_ready");
     expect(openerReady?.suggestedPromptFamily).toBe("opening_move_assist");
   });
 
@@ -306,15 +306,15 @@ describe("conciergeActionability", () => {
 
     const actionability = buildConciergeActionability(match, createMemberDossier());
     const draft = buildConciergeDraft(
-      "warm_handoff_follow_up",
+      "opening_move_assist",
       match,
       createMemberDossier(),
       actionability,
     );
 
-    expect(actionability?.state).toBe("warm_handoff_follow_up");
-    expect(actionability?.suggestedPromptFamily).toBe("warm_handoff_follow_up");
-    expect(draft?.title).toBe("Warm handoff follow-up");
+    expect(actionability?.state).toBe("opener_sent_waiting");
+    expect(actionability?.suggestedPromptFamily).toBe("opening_move_assist");
+    expect(draft?.title).toBe("Opening-move assist");
   });
 
   it("builds a reflection follow-up draft after a past plan without reflections", () => {

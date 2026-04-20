@@ -1488,6 +1488,39 @@ dashboardRouter.get(
     });
 
     const matchIds = matchRows.map((match) => match.id);
+    const messageCountsByMatch = new Map<
+      string,
+      {
+        total: number;
+        viewer: number;
+        other: number;
+      }
+    >();
+    if (matchIds.length) {
+      const messageCounts = await prisma.matchMessage.groupBy({
+        by: ['matchId', 'senderId'],
+        where: {
+          matchId: { in: matchIds },
+        },
+        _count: {
+          _all: true,
+        },
+      });
+      for (const row of messageCounts) {
+        const current = messageCountsByMatch.get(row.matchId) ?? {
+          total: 0,
+          viewer: 0,
+          other: 0,
+        };
+        current.total += row._count._all;
+        if (row.senderId === userId) {
+          current.viewer += row._count._all;
+        } else {
+          current.other += row._count._all;
+        }
+        messageCountsByMatch.set(row.matchId, current);
+      }
+    }
     let latestDateStakeByMatch = new Map<string, ReturnType<typeof serializeDashboardDateStake>>();
     try {
       latestDateStakeByMatch = await loadLatestDashboardDateStakes(matchIds);
@@ -1526,6 +1559,11 @@ dashboardRouter.get(
         partner?.email ?? null,
       );
       const lastMessage = match.messages[0];
+      const messageCounts = messageCountsByMatch.get(match.id) ?? {
+        total: lastMessage ? 1 : 0,
+        viewer: lastMessage?.senderId === userId ? 1 : 0,
+        other: lastMessage && lastMessage.senderId !== userId ? 1 : 0,
+      };
       const unread = Boolean(lastMessage && lastMessage.senderId !== userId);
       const introWindowClosed = Boolean(
         match.closesAt && match.closesAt <= new Date() && !lastMessage,
@@ -1536,9 +1574,13 @@ dashboardRouter.get(
         partnerName,
         status: match.status ?? 'unknown',
         createdAt: match.createdAt.toISOString(),
+        chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
         closesAt: match.closesAt?.toISOString() ?? null,
         introWindowClosed,
         unread,
+        messageCount: messageCounts.total,
+        viewerMessageCount: messageCounts.viewer,
+        otherMemberMessageCount: messageCounts.other,
         dateStake: latestDateStakeByMatch.get(match.id) ?? null,
         plan: latestPlanByMatch.get(match.id) ?? null,
         warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
@@ -1547,6 +1589,7 @@ dashboardRouter.get(
               id: lastMessage.id,
               text: lastMessage.body,
               createdAt: lastMessage.createdAt.toISOString(),
+              isYou: lastMessage.senderId === userId,
             }
           : null,
       };
