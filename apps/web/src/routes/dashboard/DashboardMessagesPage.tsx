@@ -15,12 +15,15 @@ import {
   fetchConciergeThread,
   fetchDashboardMatchProfile,
   fetchDashboardSummary,
+  logDashboardPlanResponseViewed,
   logDashboardWarmIntroViewed,
+  respondToDashboardPlan,
   respondToDashboardWarmIntro,
   sendConciergeMessage,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardPlanResponseIntent,
   type DashboardWarmIntroPacket,
   type DashboardSummary,
 } from '../../api/dashboard';
@@ -35,6 +38,7 @@ import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
+import { PlanResponseCard } from '../../components/member/PlanResponseCard';
 import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
@@ -50,6 +54,7 @@ import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildPlanReadinessModel } from '../../lib/planReadiness';
+import { buildPlanResponseModel } from '../../lib/planResponse';
 import {
   buildConvoStarters,
   buildWhyThisMatchBullets,
@@ -186,6 +191,10 @@ export function DashboardMessagesPage() {
   const [reportReason, setReportReason] = useState('UNSAFE_BEHAVIOR');
   const [planBusy, setPlanBusy] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
+  const [planResponseBusy, setPlanResponseBusy] = useState<
+    DashboardPlanResponseIntent | 'view' | null
+  >(null);
+  const [planResponseError, setPlanResponseError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
@@ -693,6 +702,16 @@ export function DashboardMessagesPage() {
       selectedMatchThread,
     ],
   );
+  const selectedMatchPlanResponseModel = useMemo(
+    () =>
+      selectedMatchThread
+        ? buildPlanResponseModel({
+            partnerName: selectedMatchThread.partnerName,
+            plan: selectedMatchPlan,
+          })
+        : null,
+    [selectedMatchPlan, selectedMatchThread],
+  );
   const selectedMatchOutcomeModel = useMemo(
     () =>
       selectedMatchThread
@@ -897,6 +916,7 @@ export function DashboardMessagesPage() {
 
   useEffect(() => {
     setPlanError(null);
+    setPlanResponseError(null);
     setFeedbackError(null);
   }, [selectedConversation]);
 
@@ -1150,6 +1170,68 @@ export function DashboardMessagesPage() {
     }
   };
 
+  const handlePlanResponseViewed = async () => {
+    if (!selectedMatchId || planResponseBusy) {
+      return;
+    }
+    setPlanResponseBusy('view');
+    setPlanResponseError(null);
+    try {
+      const response = await logDashboardPlanResponseViewed(selectedMatchId);
+      if (response.plan) {
+        mergePlanIntoState(selectedMatchId, response.plan);
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setPlanResponseError(envelope?.message ?? 'We couldn’t save that plan review right now.');
+      } else {
+        setPlanResponseError('We couldn’t save that plan review right now.');
+      }
+    } finally {
+      setPlanResponseBusy(null);
+    }
+  };
+
+  const handlePlanResponse = async (intent: DashboardPlanResponseIntent) => {
+    if (!selectedMatchId || planResponseBusy) {
+      return;
+    }
+    setPlanResponseBusy(intent);
+    setPlanResponseError(null);
+    try {
+      const response = await respondToDashboardPlan(selectedMatchId, intent);
+      if (response.plan) {
+        mergePlanIntoState(selectedMatchId, response.plan);
+      }
+      if (intent === 'ask_concierge_for_help' && selectedMatchThread) {
+        setSelectedConversation('concierge');
+        setConciergeMode('comms');
+        setConciergeInput(
+          `Help me respond to the current plan with ${selectedMatchThread.partnerName}. I want a calm, honest next step that leaves room for a different time or more chat first.`,
+        );
+        setSearchParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.set('tab', 'concierge');
+            next.delete('matchId');
+            return next;
+          },
+          { replace: true },
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setPlanResponseError(envelope?.message ?? 'We couldn’t save that plan response right now.');
+      } else {
+        setPlanResponseError('We couldn’t save that plan response right now.');
+      }
+    } finally {
+      setPlanResponseBusy(null);
+    }
+  };
+
   const conversationList = (
     <section className="space-y-2">
       <p className="px-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
@@ -1240,6 +1322,10 @@ export function DashboardMessagesPage() {
           dateStake: thread.dateStake ?? threadProfile?.dateStake ?? null,
           plan: thread.plan ?? threadProfile?.plan ?? null,
         });
+        const threadPlanResponseModel = buildPlanResponseModel({
+          partnerName: thread.partnerName,
+          plan: thread.plan ?? threadProfile?.plan ?? null,
+        });
         return (
           <button
             key={thread.matchId}
@@ -1288,6 +1374,12 @@ export function DashboardMessagesPage() {
               threadPlanModel.state !== 'conversation_closed' ? (
                 <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-800">
                   {threadPlanModel.label}
+                </span>
+              ) : null}
+              {threadPlanResponseModel &&
+              threadPlanResponseModel.state !== 'conversation_closed' ? (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                  {threadPlanResponseModel.label}
                 </span>
               ) : null}
               {threadJourney.flags.includes('stake_available') ? (
@@ -1611,6 +1703,15 @@ export function DashboardMessagesPage() {
             onSubmitFeedback={handleSubmitPlanFeedback}
             feedbackBusy={feedbackBusy}
             feedbackError={feedbackError}
+          />
+        ) : null}
+        {selectedMatchThread && selectedMatchPlanResponseModel ? (
+          <PlanResponseCard
+            model={selectedMatchPlanResponseModel}
+            busyState={planResponseBusy}
+            error={planResponseError}
+            onViewed={() => handlePlanResponseViewed()}
+            onRespond={(intent) => handlePlanResponse(intent)}
           />
         ) : null}
         {selectedMatchThread && selectedMatchOutcomeModel ? (

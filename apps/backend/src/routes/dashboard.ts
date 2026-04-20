@@ -40,6 +40,11 @@ import {
   type WarmIntroPacketRecord,
   type WarmIntroResponseIntent,
 } from '../services/conciergeActionLog';
+import {
+  normalizePlanResponseIntent,
+  serializePlanResponseState,
+  type PlanResponseIntent,
+} from '../services/planResponseLoop';
 
 export const dashboardRouter = Router();
 
@@ -88,6 +93,18 @@ const matchPlanFeedbackSchema = z
     logistics: z.number().int().min(1).max(5),
     feltSafe: z.number().int().min(1).max(5),
     notes: z.string().trim().max(500).optional().nullable(),
+  })
+  .strict();
+
+const matchPlanResponseSchema = z
+  .object({
+    intent: z.enum([
+      'confirm_interest',
+      'need_different_time',
+      'need_more_chat_first',
+      'not_interested_in_this_plan',
+      'ask_concierge_for_help',
+    ]),
   })
   .strict();
 
@@ -912,6 +929,10 @@ function isMissingDatePlanTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['dateplan', 'dates']);
 }
 
+function isMissingDatePlanResponseTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ['dateplanresponse', 'date_plan_responses']);
+}
+
 function isMissingFeedbackTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['feedback']);
 }
@@ -951,6 +972,7 @@ function serializeDashboardPlanSummary(
     venue: string | null;
     startsAt: Date | null;
     status: string | null;
+    updatedAt: Date;
   },
   feedback:
     | {
@@ -961,6 +983,16 @@ function serializeDashboardPlanSummary(
       }
     | null
     | undefined,
+  response:
+    | {
+        userId: string;
+        viewedAt: Date | null;
+        intent: string | null;
+        respondedAt: Date | null;
+      }
+    | null
+    | undefined,
+  matchStatus: string | null = 'chat_open',
 ) {
   const feedbackScores = asRecord(feedback?.scores);
   const startsAtIso = plan.startsAt?.toISOString() ?? null;
@@ -971,6 +1003,7 @@ function serializeDashboardPlanSummary(
     activity: plan.activity ?? null,
     venue: plan.venue ?? null,
     startsAt: startsAtIso,
+    updatedAt: plan.updatedAt.toISOString(),
     isPast: typeof startsAtValue === 'number' ? startsAtValue <= Date.now() : false,
     currentUserFeedback: feedback
       ? {
@@ -983,6 +1016,22 @@ function serializeDashboardPlanSummary(
           notes: asString(feedback.notes),
         }
       : null,
+    viewerResponse: serializePlanResponseState({
+      matchStatus,
+      hasPlan: true,
+      planStatus: plan.status ?? null,
+      planStartsAt: plan.startsAt,
+      planUpdatedAt: plan.updatedAt,
+      feedbackSubmitted: Boolean(feedback),
+      response: response
+        ? {
+            userId: response.userId,
+            viewedAt: response.viewedAt,
+            intent: normalizePlanResponseIntent(response.intent),
+            respondedAt: response.respondedAt,
+          }
+        : null,
+    }),
   };
 }
 
@@ -1022,11 +1071,19 @@ async function loadLatestDashboardDateStakes(matchIds: string[]) {
   return latestByMatch;
 }
 
-async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
+async function loadLatestDashboardPlans(
+  matches: Array<{
+    id: string;
+    status: string | null;
+  }>,
+  userId: string,
+) {
   const latestByMatch = new Map<string, ReturnType<typeof serializeDashboardPlanSummary>>();
-  if (!matchIds.length) {
+  if (!matches.length) {
     return latestByMatch;
   }
+  const matchIds = matches.map((match) => match.id);
+  const matchStatusById = new Map(matches.map((match) => [match.id, match.status] as const));
 
   const plans = await prisma.datePlan.findMany({
     where: {
@@ -1040,6 +1097,7 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
       venue: true,
       startsAt: true,
       status: true,
+      updatedAt: true,
     },
   });
 
@@ -1052,6 +1110,7 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
       venue: string | null;
       startsAt: Date | null;
       status: string | null;
+      updatedAt: Date;
     }
   >();
   for (const plan of plans) {
@@ -1068,6 +1127,17 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
       createdAt: Date;
       scores: unknown;
       notes: string | null;
+    }
+  >();
+  const responseByDateId = new Map<
+    string,
+    {
+      id: string;
+      planId: string;
+      userId: string;
+      viewedAt: Date | null;
+      intent: string | null;
+      respondedAt: Date | null;
     }
   >();
 
@@ -1093,13 +1163,181 @@ async function loadLatestDashboardPlans(matchIds: string[], userId: string) {
         feedbackByDateId.set(feedback.dateId, feedback);
       }
     }
+
+    const responseEntries = await prisma.datePlanResponse.findMany({
+      where: {
+        planId: { in: dateIds },
+        userId,
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        planId: true,
+        userId: true,
+        viewedAt: true,
+        intent: true,
+        respondedAt: true,
+      },
+    });
+
+    for (const response of responseEntries) {
+      if (!responseByDateId.has(response.planId)) {
+        responseByDateId.set(response.planId, {
+          ...response,
+          intent: response.intent ?? null,
+        });
+      }
+    }
   }
 
   for (const [matchId, plan] of latestPlanByMatch.entries()) {
-    latestByMatch.set(matchId, serializeDashboardPlanSummary(plan, feedbackByDateId.get(plan.id)));
+    latestByMatch.set(
+      matchId,
+      serializeDashboardPlanSummary(
+        plan,
+        feedbackByDateId.get(plan.id),
+        responseByDateId.get(plan.id),
+        matchStatusById.get(matchId) ?? 'chat_open',
+      ),
+    );
   }
 
   return latestByMatch;
+}
+
+async function loadLatestPlanRecordForMatch(matchId: string) {
+  return prisma.datePlan.findFirst({
+    where: { matchId },
+    orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+    select: {
+      id: true,
+      matchId: true,
+      activity: true,
+      venue: true,
+      startsAt: true,
+      status: true,
+      updatedAt: true,
+    },
+  });
+}
+
+async function loadLatestPlanFeedbackForUser(planId: string, userId: string) {
+  return prisma.feedback.findFirst({
+    where: {
+      dateId: planId,
+      fromUser: userId,
+    },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true,
+      createdAt: true,
+      scores: true,
+      notes: true,
+    },
+  });
+}
+
+async function loadLatestPlanResponseForUser(planId: string, userId: string) {
+  return prisma.datePlanResponse.findFirst({
+    where: {
+      planId,
+      userId,
+    },
+    orderBy: { updatedAt: 'desc' },
+    select: {
+      userId: true,
+      viewedAt: true,
+      intent: true,
+      respondedAt: true,
+    },
+  });
+}
+
+async function serializeLatestPlanForUser(params: {
+  matchId: string;
+  userId: string;
+  matchStatus: string | null;
+}) {
+  const latestPlan = await loadLatestPlanRecordForMatch(params.matchId);
+  if (!latestPlan) {
+    return null;
+  }
+
+  const [feedback, response] = await Promise.all([
+    loadLatestPlanFeedbackForUser(latestPlan.id, params.userId),
+    loadLatestPlanResponseForUser(latestPlan.id, params.userId),
+  ]);
+
+  return serializeDashboardPlanSummary(latestPlan, feedback, response, params.matchStatus);
+}
+
+const PLAN_RESPONSE_MATCH_EVENT_TYPES = {
+  submitted: 'plan.response_submitted',
+  viewed: 'plan.response_viewed',
+  helpRequested: 'plan.response_help_requested',
+  needsNewTime: 'plan.response_needs_new_time',
+  notReady: 'plan.response_not_ready',
+  reconfirmRequested: 'plan.reconfirm_requested',
+} as const;
+
+function buildPlanMatchAuditPayload(params: {
+  matchId: string;
+  matchStatus: string | null;
+  plan: {
+    id: string;
+    status: string | null;
+    activity: string | null;
+    venue: string | null;
+    startsAt: Date | null;
+    updatedAt: Date;
+  };
+  memberId?: string | null;
+  responseIntent?: PlanResponseIntent | null;
+}) {
+  return {
+    targetType: 'match',
+    targetId: params.matchId,
+    matchStatus: params.matchStatus,
+    planId: params.plan.id,
+    planStatus: params.plan.status,
+    planActivity: params.plan.activity,
+    planVenue: params.plan.venue,
+    planStartsAt: params.plan.startsAt?.toISOString() ?? null,
+    planUpdatedAt: params.plan.updatedAt.toISOString(),
+    memberId: params.memberId ?? null,
+    responseIntent: params.responseIntent ?? null,
+  };
+}
+
+async function ensurePlanMatchAuditEvent(params: {
+  actor: string;
+  matchId: string;
+  eventType: string;
+  notes: string;
+  after: Prisma.InputJsonValue;
+}) {
+  const existingAudit = await prisma.adminAudit.findFirst({
+    where: {
+      action: params.eventType,
+      entityType: 'match',
+      entityId: params.matchId,
+      notes: params.notes,
+    },
+    select: { id: true },
+  });
+  if (existingAudit) {
+    return;
+  }
+  await prisma.adminAudit.create({
+    data: {
+      actor: params.actor,
+      action: params.eventType,
+      entityType: 'match',
+      entityId: params.matchId,
+      after: params.after,
+      notes: params.notes,
+    },
+  });
 }
 
 function serializeDashboardWarmIntroViewerState(packet: WarmIntroPacketRecord, params: {
@@ -1532,9 +1770,19 @@ dashboardRouter.get(
 
     let latestPlanByMatch = new Map<string, ReturnType<typeof serializeDashboardPlanSummary>>();
     try {
-      latestPlanByMatch = await loadLatestDashboardPlans(matchIds, userId);
+      latestPlanByMatch = await loadLatestDashboardPlans(
+        matchRows.map((match) => ({
+          id: match.id,
+          status: match.status,
+        })),
+        userId,
+      );
     } catch (error) {
-      if (!isMissingDatePlanTableError(error) && !isMissingFeedbackTableError(error)) {
+      if (
+        !isMissingDatePlanTableError(error) &&
+        !isMissingDatePlanResponseTableError(error) &&
+        !isMissingFeedbackTableError(error)
+      ) {
         throw error;
       }
     }
@@ -1899,10 +2147,22 @@ dashboardRouter.get(
 
     let latestPlan = null;
     try {
-      const latestPlanByMatch = await loadLatestDashboardPlans([match.id], userId);
+      const latestPlanByMatch = await loadLatestDashboardPlans(
+        [
+          {
+            id: match.id,
+            status: match.status,
+          },
+        ],
+        userId,
+      );
       latestPlan = latestPlanByMatch.get(match.id) ?? null;
     } catch (error) {
-      if (!isMissingDatePlanTableError(error) && !isMissingFeedbackTableError(error)) {
+      if (
+        !isMissingDatePlanTableError(error) &&
+        !isMissingDatePlanResponseTableError(error) &&
+        !isMissingFeedbackTableError(error)
+      ) {
         throw error;
       }
     }
@@ -2337,6 +2597,7 @@ dashboardRouter.post(
       where: { id: params.matchId },
       select: {
         id: true,
+        status: true,
         a: true,
         b: true,
       },
@@ -2348,21 +2609,26 @@ dashboardRouter.post(
       throw new AppError(403, 'forbidden', 'You do not have access to that match.');
     }
 
-    let planRecord: {
-      id: string;
-      activity: string | null;
-      venue: string | null;
-      startsAt: Date | null;
-      status: string | null;
-    };
+    const actor = `member:${userId}`;
     try {
       const latestExistingPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
         orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
+          activity: true,
+          venue: true,
           startsAt: true,
           status: true,
+          updatedAt: true,
+          responses: {
+            orderBy: { updatedAt: 'desc' },
+            select: {
+              userId: true,
+              intent: true,
+              respondedAt: true,
+            },
+          },
         },
       });
 
@@ -2370,46 +2636,128 @@ dashboardRouter.post(
         latestExistingPlan &&
         normalizeEntityStatus(latestExistingPlan.status, 'confirmed').toLowerCase() !==
           'canceled' &&
+        normalizeEntityStatus(latestExistingPlan.status, 'confirmed').toLowerCase() !==
+          'cancelled' &&
         (!latestExistingPlan.startsAt ||
           latestExistingPlan.startsAt.getTime() >= Date.now() - 12 * 60 * 60 * 1000);
 
-      if (shouldUpdateExisting) {
-        planRecord = await prisma.datePlan.update({
-          where: { id: latestExistingPlan.id },
-          data: {
-            activity: payload.activity,
-            venue: payload.venue,
-            startsAt,
-            status: 'confirmed',
+      const nextPlan = shouldUpdateExisting
+        ? await prisma.datePlan.update({
+            where: { id: latestExistingPlan.id },
+            data: {
+              activity: payload.activity,
+              venue: payload.venue,
+              startsAt,
+              status: 'confirmed',
+            },
+            select: {
+              id: true,
+              activity: true,
+              venue: true,
+              startsAt: true,
+              status: true,
+              updatedAt: true,
+            },
+          })
+        : await prisma.datePlan.create({
+            data: {
+              matchId: match.id,
+              activity: payload.activity,
+              venue: payload.venue,
+              startsAt,
+              status: 'confirmed',
+            },
+            select: {
+              id: true,
+              activity: true,
+              venue: true,
+              startsAt: true,
+              status: true,
+              updatedAt: true,
+            },
+          });
+
+      const respondedAt = new Date();
+      await prisma.datePlanResponse.upsert({
+        where: {
+          planId_userId: {
+            planId: nextPlan.id,
+            userId,
           },
-          select: {
-            id: true,
-            activity: true,
-            venue: true,
-            startsAt: true,
-            status: true,
-          },
-        });
-      } else {
-        planRecord = await prisma.datePlan.create({
-          data: {
+        },
+        update: {
+          viewedAt: respondedAt,
+          intent: 'confirm_interest',
+          respondedAt,
+        },
+        create: {
+          planId: nextPlan.id,
+          userId,
+          viewedAt: respondedAt,
+          intent: 'confirm_interest',
+          respondedAt,
+        },
+      });
+
+      await prisma.adminAudit.create({
+        data: {
+          actor,
+          action: PLAN_RESPONSE_MATCH_EVENT_TYPES.submitted,
+          entityType: 'match',
+          entityId: match.id,
+          after: buildPlanMatchAuditPayload({
             matchId: match.id,
-            activity: payload.activity,
-            venue: payload.venue,
-            startsAt,
-            status: 'confirmed',
-          },
-          select: {
-            id: true,
-            activity: true,
-            venue: true,
-            startsAt: true,
-            status: true,
-          },
-        });
+            matchStatus: match.status,
+            plan: nextPlan,
+            memberId: userId,
+            responseIntent: 'confirm_interest',
+          }) as Prisma.InputJsonValue,
+          notes: `plan response submitted | matchId=${match.id} | planId=${nextPlan.id} | memberId=${userId} | intent=confirm_interest | respondedAt=${respondedAt.toISOString()}`,
+        },
+      });
+
+      if (shouldUpdateExisting) {
+        const otherCurrentResponses =
+          latestExistingPlan?.responses.filter(
+            (response) => response.userId !== userId && Boolean(response.respondedAt),
+          ) ?? [];
+        if (otherCurrentResponses.length > 0) {
+          await ensurePlanMatchAuditEvent({
+            actor,
+            matchId: match.id,
+            eventType: PLAN_RESPONSE_MATCH_EVENT_TYPES.reconfirmRequested,
+            after: buildPlanMatchAuditPayload({
+              matchId: match.id,
+              matchStatus: match.status,
+              plan: nextPlan,
+              memberId: userId,
+            }) as Prisma.InputJsonValue,
+            notes: `plan reconfirm requested | matchId=${match.id} | planId=${nextPlan.id} | planUpdatedAt=${nextPlan.updatedAt.toISOString()}`,
+          });
+        }
       }
     } catch (error) {
-      if (isMissingDatePlanTableError(error)) {
+      if (isMissingDatePlanTableError(error) || isMissingDatePlanResponseTableError(error)) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
         throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
           reason: 'plan_storage_unavailable',
         });
@@ -2419,7 +2767,340 @@ dashboardRouter.post(
 
     res.json({
       ok: true,
-      plan: serializeDashboardPlanSummary(planRecord, null),
+      plan,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/plan-response-viewed',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    const actor = `member:${userId}`;
+    let latestPlan:
+      | {
+          id: string;
+          matchId: string | null;
+          activity: string | null;
+          venue: string | null;
+          startsAt: Date | null;
+          status: string | null;
+          updatedAt: Date;
+        }
+      | null = null;
+    let latestResponse:
+      | {
+          userId: string;
+          viewedAt: Date | null;
+          intent: string | null;
+          respondedAt: Date | null;
+        }
+      | null = null;
+    try {
+      latestPlan = await loadLatestPlanRecordForMatch(match.id);
+      if (latestPlan) {
+        latestResponse = await loadLatestPlanResponseForUser(latestPlan.id, userId);
+      }
+    } catch (error) {
+      if (isMissingDatePlanTableError(error) || isMissingDatePlanResponseTableError(error)) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    if (!latestPlan) {
+      throw new AppError(
+        404,
+        'plan_not_found',
+        'A confirmed plan is required before you can log a response view.',
+      );
+    }
+
+    const alreadyViewedCurrentPlan =
+      latestResponse?.viewedAt != null &&
+      latestResponse.viewedAt.getTime() >= latestPlan.updatedAt.getTime();
+    if (!alreadyViewedCurrentPlan) {
+      const viewedAt = new Date();
+      try {
+        await prisma.datePlanResponse.upsert({
+          where: {
+            planId_userId: {
+              planId: latestPlan.id,
+              userId,
+            },
+          },
+          update: {
+            viewedAt,
+          },
+          create: {
+            planId: latestPlan.id,
+            userId,
+            viewedAt,
+          },
+        });
+      } catch (error) {
+        if (isMissingDatePlanResponseTableError(error)) {
+          throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+            reason: 'plan_storage_unavailable',
+          });
+        }
+        throw error;
+      }
+
+      await ensurePlanMatchAuditEvent({
+        actor,
+        matchId: match.id,
+        eventType: PLAN_RESPONSE_MATCH_EVENT_TYPES.viewed,
+        after: buildPlanMatchAuditPayload({
+          matchId: match.id,
+          matchStatus: match.status,
+          plan: latestPlan,
+          memberId: userId,
+        }) as Prisma.InputJsonValue,
+        notes: `plan response viewed | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | planUpdatedAt=${latestPlan.updatedAt.toISOString()}`,
+      });
+    }
+
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/plan-response',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const payload = matchPlanResponseSchema.parse(req.body);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    const actor = `member:${userId}`;
+    let latestPlan:
+      | {
+          id: string;
+          matchId: string | null;
+          activity: string | null;
+          venue: string | null;
+          startsAt: Date | null;
+          status: string | null;
+          updatedAt: Date;
+        }
+      | null = null;
+    let latestResponse:
+      | {
+          userId: string;
+          viewedAt: Date | null;
+          intent: string | null;
+          respondedAt: Date | null;
+        }
+      | null = null;
+    try {
+      latestPlan = await loadLatestPlanRecordForMatch(match.id);
+      if (latestPlan) {
+        latestResponse = await loadLatestPlanResponseForUser(latestPlan.id, userId);
+      }
+    } catch (error) {
+      if (isMissingDatePlanTableError(error) || isMissingDatePlanResponseTableError(error)) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    if (!latestPlan) {
+      throw new AppError(
+        404,
+        'plan_not_found',
+        'A confirmed plan is required before you can respond to it.',
+      );
+    }
+
+    const normalizedIntent = normalizePlanResponseIntent(payload.intent);
+    if (!normalizedIntent) {
+      throw new AppError(400, 'validation_error', 'Enter a valid plan response.', {
+        reason: 'invalid_plan_response',
+      });
+    }
+
+    const currentIntent = normalizePlanResponseIntent(latestResponse?.intent);
+    const currentResponseStillLive =
+      latestResponse?.respondedAt != null &&
+      latestResponse.respondedAt.getTime() >= latestPlan.updatedAt.getTime();
+    if (currentResponseStillLive && currentIntent === normalizedIntent) {
+      const plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+      res.json({
+        ok: true,
+        plan,
+      });
+      return;
+    }
+
+    const respondedAt = new Date();
+    const currentViewedStillLive =
+      latestResponse?.viewedAt != null &&
+      latestResponse.viewedAt.getTime() >= latestPlan.updatedAt.getTime();
+    try {
+      await prisma.datePlanResponse.upsert({
+        where: {
+          planId_userId: {
+            planId: latestPlan.id,
+            userId,
+          },
+        },
+        update: {
+          viewedAt: currentViewedStillLive ? latestResponse?.viewedAt ?? respondedAt : respondedAt,
+          intent: normalizedIntent,
+          respondedAt,
+        },
+        create: {
+          planId: latestPlan.id,
+          userId,
+          viewedAt: respondedAt,
+          intent: normalizedIntent,
+          respondedAt,
+        },
+      });
+    } catch (error) {
+      if (isMissingDatePlanResponseTableError(error)) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    const baseAfter = buildPlanMatchAuditPayload({
+      matchId: match.id,
+      matchStatus: match.status,
+      plan: latestPlan,
+      memberId: userId,
+      responseIntent: normalizedIntent,
+    }) as Prisma.InputJsonValue;
+
+    await prisma.adminAudit.create({
+      data: {
+        actor,
+        action: PLAN_RESPONSE_MATCH_EVENT_TYPES.submitted,
+        entityType: 'match',
+        entityId: match.id,
+        after: baseAfter,
+        notes: `plan response submitted | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | intent=${normalizedIntent} | respondedAt=${respondedAt.toISOString()}`,
+      },
+    });
+
+    const specificEventType =
+      normalizedIntent === 'need_different_time'
+        ? PLAN_RESPONSE_MATCH_EVENT_TYPES.needsNewTime
+        : normalizedIntent === 'ask_concierge_for_help'
+          ? PLAN_RESPONSE_MATCH_EVENT_TYPES.helpRequested
+          : normalizedIntent === 'need_more_chat_first' ||
+              normalizedIntent === 'not_interested_in_this_plan'
+            ? PLAN_RESPONSE_MATCH_EVENT_TYPES.notReady
+            : null;
+    if (specificEventType) {
+      await prisma.adminAudit.create({
+        data: {
+          actor,
+          action: specificEventType,
+          entityType: 'match',
+          entityId: match.id,
+          after: baseAfter,
+          notes: `plan response ${specificEventType} | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | intent=${normalizedIntent} | respondedAt=${respondedAt.toISOString()}`,
+        },
+      });
+    }
+
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
+        throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
+          reason: 'plan_storage_unavailable',
+        });
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan,
     });
   }),
 );
@@ -2438,6 +3119,7 @@ dashboardRouter.post(
       where: { id: params.matchId },
       select: {
         id: true,
+        status: true,
         a: true,
         b: true,
       },
@@ -2466,6 +3148,7 @@ dashboardRouter.post(
           venue: true,
           startsAt: true,
           status: true,
+          updatedAt: true,
         },
       });
     } catch (error) {
@@ -2507,12 +3190,6 @@ dashboardRouter.post(
       feltSafe: payload.feltSafe,
     };
 
-    let feedbackRecord: {
-      id: string;
-      createdAt: Date;
-      scores: unknown;
-      notes: string | null;
-    };
     try {
       const existingFeedback = await prisma.feedback.findFirst({
         where: {
@@ -2526,7 +3203,7 @@ dashboardRouter.post(
       });
 
       if (existingFeedback) {
-        feedbackRecord = await prisma.feedback.update({
+        await prisma.feedback.update({
           where: { id: existingFeedback.id },
           data: {
             scores: scores as any,
@@ -2540,7 +3217,7 @@ dashboardRouter.post(
           },
         });
       } else {
-        feedbackRecord = await prisma.feedback.create({
+        await prisma.feedback.create({
           data: {
             dateId: latestPlan.id,
             fromUser: userId,
@@ -2569,9 +3246,34 @@ dashboardRouter.post(
       throw error;
     }
 
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
+        throw new AppError(
+          503,
+          'plan_feedback_unavailable',
+          'Follow-through check-ins are unavailable right now.',
+          {
+            reason: 'feedback_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
     res.json({
       ok: true,
-      plan: serializeDashboardPlanSummary(latestPlan, feedbackRecord),
+      plan,
     });
   }),
 );

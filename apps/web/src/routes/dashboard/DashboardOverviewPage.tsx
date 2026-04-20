@@ -10,6 +10,7 @@ import { IntroResolutionCard } from '../../components/member/IntroResolutionCard
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
+import { PlanResponseCard } from '../../components/member/PlanResponseCard';
 import {
   buildConversationMomentumModel,
   buildConversationMomentumWarmIntro,
@@ -19,6 +20,7 @@ import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildPlanReadinessModel, planReadinessPriority } from '../../lib/planReadiness';
+import { buildPlanResponseModel } from '../../lib/planResponse';
 
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
@@ -127,6 +129,43 @@ function findPlanLoopMatch(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedPlanResponse(summary: DashboardSummary) {
+  const rankedStates = [
+    'reconfirming_plan',
+    'needs_new_time',
+    'not_ready_to_confirm',
+    'plan_response_ready',
+    'awaiting_my_plan_response',
+    'plan_confirmed',
+    'follow_up_after_plan',
+  ] as const;
+
+  const models = summary.messages.matches
+    .map((thread) => ({
+      thread,
+      model: buildPlanResponseModel({
+        partnerName: thread.partnerName,
+        plan: thread.plan ?? null,
+      }),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        thread: DashboardSummary['messages']['matches'][number];
+        model: NonNullable<ReturnType<typeof buildPlanResponseModel>>;
+      } => Boolean(entry.model),
+    );
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 function findFeaturedPlanReadiness(summary: DashboardSummary) {
   return (
     summary.messages.matches
@@ -224,6 +263,7 @@ export function DashboardOverviewPage() {
   const featuredAction = focusItems[0] ?? null;
   const featuredMomentum = findFeaturedMomentum(summary);
   const featuredPlanReadiness = findFeaturedPlanReadiness(summary);
+  const featuredPlanResponse = findFeaturedPlanResponse(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -315,6 +355,12 @@ export function DashboardOverviewPage() {
           </article>
 
           <div className="space-y-3">
+            {featuredPlanResponse ? (
+              <PlanResponseCard
+                model={featuredPlanResponse.model}
+                title={`${featuredPlanResponse.thread.partnerName} plan response`}
+              />
+            ) : null}
             {planLoopMatch ? (
               planLoopOutcome ? (
                 <MatchOutcomeCard

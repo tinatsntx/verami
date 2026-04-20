@@ -4,8 +4,24 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { DashboardMatchPlan } from '../../api/dashboard';
 import { MatchPlanCard } from './MatchPlanCard';
 import { buildMatchPlanModel } from '../../lib/planJourney';
+
+function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchPlan {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPast: false,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
 
 describe('MatchPlanCard', () => {
   beforeEach(() => {
@@ -20,15 +36,7 @@ describe('MatchPlanCard', () => {
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan(),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -61,15 +69,10 @@ describe('MatchPlanCard', () => {
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
         isPast: true,
-        currentUserFeedback: null,
-      },
+      }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,

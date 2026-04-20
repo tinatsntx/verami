@@ -36,6 +36,10 @@ function formatLifecycleLabel(value: string): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatPlanResponseLabel(value: string): string {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
   if (priority === "high") {
     return "bg-rose-100 text-rose-800";
@@ -182,6 +186,52 @@ export function MatchDossierCard({
         </div>
       ) : null}
 
+      {dossier.plan?.responseLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Plan response / reschedule loop
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {formatPlanResponseLabel(dossier.plan.responseLoop.status)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {dossier.plan.responseLoop.needsNewTimeMemberIds.length
+              ? "At least one member asked for a different time before this plan can hold."
+              : dossier.plan.responseLoop.helpRequestedMemberIds.length
+                ? "A member explicitly asked concierge for help before they can answer this plan cleanly."
+                : dossier.plan.responseLoop.notReadyMemberIds.length
+                  ? "A member wants more conversation before confirming this plan."
+                  : dossier.plan.responseLoop.status === "reconfirming_plan"
+                    ? "The plan changed after earlier replies, so at least one member still needs to reconfirm."
+                    : dossier.plan.responseLoop.waitingOnMemberIds.length
+                      ? "The current plan is still waiting on a live member response."
+                      : dossier.plan.responseLoop.status === "plan_confirmed"
+                        ? "Both sides have current confirmation on file for this plan."
+                        : "No open plan-response blocker is active."}
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.plan.responseLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.respondedAt ?? state.viewedAt ?? state.status}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">{formatPlanResponseLabel(state.status)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                </p>
+                {state.respondedAt ? (
+                  <p className="text-xs text-slate-500">
+                    Responded {new Date(state.respondedAt).toLocaleString()}
+                    {state.intent ? ` · ${formatPlanResponseLabel(state.intent)}` : ""}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {dossier.members.map((participant) => (
           <button
@@ -246,6 +296,7 @@ export function MatchDossierCard({
                 <p>{dossier.plan.activity ?? "Plan activity still fuzzy"}</p>
                 <p>{dossier.plan.venue ?? "Venue still fuzzy"}</p>
                 <p>{dossier.plan.startsAt ? new Date(dossier.plan.startsAt).toLocaleString() : "Time still fuzzy"}</p>
+                <p>Updated {new Date(dossier.plan.updatedAt).toLocaleString()}</p>
                 <p>{dossier.plan.feedbacks.length} private reflection(s)</p>
               </>
             ) : (

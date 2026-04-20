@@ -13,12 +13,45 @@ const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
 const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
+const logDashboardPlanResponseViewedMock = vi.spyOn(dashboardApi, 'logDashboardPlanResponseViewed');
+const respondToDashboardPlanMock = vi.spyOn(dashboardApi, 'respondToDashboardPlan');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
   dashboardApi,
   'submitDashboardMatchPlanFeedback',
 );
 const fetchMatchChatMessagesMock = vi.spyOn(matchesApi, 'fetchMatchChatMessages');
+
+function buildPlan(
+  overrides: Partial<dashboardApi.DashboardMatchPlan> = {},
+): dashboardApi.DashboardMatchPlan {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPast: false,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
+
+function buildViewerResponse(
+  overrides: Partial<NonNullable<dashboardApi.DashboardMatchPlan['viewerResponse']>> = {},
+): NonNullable<dashboardApi.DashboardMatchPlan['viewerResponse']> {
+  return {
+    status: 'awaiting_my_plan_response',
+    viewedAt: null,
+    intent: null,
+    respondedAt: null,
+    needsResponse: true,
+    needsRecovery: false,
+    ...overrides,
+  };
+}
 
 function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
   return {
@@ -240,6 +273,8 @@ describe('DashboardMessagesPage', () => {
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
+    logDashboardPlanResponseViewedMock.mockReset();
+    respondToDashboardPlanMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
     submitDashboardMatchPlanFeedbackMock.mockReset();
@@ -251,6 +286,28 @@ describe('DashboardMessagesPage', () => {
     });
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
+    logDashboardPlanResponseViewedMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerResponse: buildViewerResponse({
+          status: 'plan_response_ready',
+          viewedAt: new Date().toISOString(),
+        }),
+      }),
+    });
+    respondToDashboardPlanMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerResponse: buildViewerResponse({
+          status: 'not_ready_to_confirm',
+          viewedAt: new Date().toISOString(),
+          intent: 'ask_concierge_for_help',
+          respondedAt: new Date().toISOString(),
+          needsResponse: false,
+          needsRecovery: true,
+        }),
+      }),
+    });
     respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     fetchMatchChatMessagesMock.mockResolvedValue({
       ok: true,
@@ -298,11 +355,7 @@ describe('DashboardMessagesPage', () => {
     });
     submitDashboardMatchPlanFeedbackMock.mockResolvedValue({
       ok: true,
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
         isPast: true,
         currentUserFeedback: {
@@ -314,7 +367,7 @@ describe('DashboardMessagesPage', () => {
           feltSafe: 5,
           notes: 'Clear follow-through and easy conversation.',
         },
-      },
+      }),
     });
   });
 
@@ -378,15 +431,7 @@ describe('DashboardMessagesPage', () => {
   });
 
   it('shows personal reminder utilities for an upcoming confirmed plan', async () => {
-    const upcomingPlan: dashboardApi.DashboardMatchPlan = {
-      id: 'plan-1',
-      status: 'confirmed',
-      activity: 'Coffee',
-      venue: 'Bishop Arts',
-      startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-      isPast: false,
-      currentUserFeedback: null,
-    };
+    const upcomingPlan = buildPlan();
     fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(upcomingPlan));
     fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(upcomingPlan));
 
@@ -428,15 +473,10 @@ describe('DashboardMessagesPage', () => {
   });
 
   it('lets the member submit a post-plan follow-through check-in', async () => {
-    const pastPlan: dashboardApi.DashboardMatchPlan = {
-      id: 'plan-1',
-      status: 'confirmed',
-      activity: 'Coffee',
-      venue: 'Bishop Arts',
+    const pastPlan = buildPlan({
       startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
       isPast: true,
-      currentUserFeedback: null,
-    };
+    });
     fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(pastPlan));
     fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(pastPlan));
 
@@ -464,6 +504,44 @@ describe('DashboardMessagesPage', () => {
     });
     expect(await screen.findByText('Your check-in: open to another date.')).toBeInTheDocument();
     expect(screen.getByText('Private signal summary')).toBeInTheDocument();
+  });
+
+  it('captures a plan response and routes concierge help through the shared recovery loop', async () => {
+    const responsePlan = buildPlan({
+      viewerResponse: buildViewerResponse(),
+    });
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(responsePlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(responsePlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Review the latest plan with Ari')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'I reviewed the latest plan' }));
+
+    await waitFor(() => {
+      expect(logDashboardPlanResponseViewedMock).toHaveBeenCalledWith('match-1');
+    });
+    expect(await screen.findByText('Save your response')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Ask concierge for help/i }));
+
+    await waitFor(() => {
+      expect(respondToDashboardPlanMock).toHaveBeenCalledWith(
+        'match-1',
+        'ask_concierge_for_help',
+      );
+    });
+    expect(await screen.findByRole('heading', { name: 'Verami Concierge' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Mode')).toHaveValue('comms');
+    expect(
+      screen.getByPlaceholderText('Ask Verami Concierge for coaching, comms, or planning help…'),
+    ).toHaveValue(
+      'Help me respond to the current plan with Ari. I want a calm, honest next step that leaves room for a different time or more chat first.',
+    );
   });
 
   it('shows the warm intro card inside the match conversation rail and captures help requests', async () => {

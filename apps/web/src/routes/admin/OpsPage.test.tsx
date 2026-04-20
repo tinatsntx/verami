@@ -199,6 +199,41 @@ describe("OpsPage", () => {
     };
 
     const buildConciergeWorkspace = () => {
+      const planResponseLoop = {
+        status: "needs_new_time",
+        memberStates: [
+          {
+            memberId: "member-1",
+            memberName: "Avery",
+            status: "plan_confirmed",
+            viewedAt: "2026-03-16T11:32:00.000Z",
+            intent: "confirm_interest",
+            respondedAt: "2026-03-16T11:34:00.000Z",
+            needsResponse: false,
+            needsRecovery: false,
+          },
+          {
+            memberId: "member-2",
+            memberName: "Jordan",
+            status: "needs_new_time",
+            viewedAt: "2026-03-16T11:36:00.000Z",
+            intent: "need_different_time",
+            respondedAt: "2026-03-16T11:40:00.000Z",
+            needsResponse: false,
+            needsRecovery: true,
+          },
+        ],
+        waitingOnMemberIds: [],
+        pendingViewMemberIds: [],
+        readyToRespondMemberIds: [],
+        needsNewTimeMemberIds: ["member-2"],
+        notReadyMemberIds: [],
+        helpRequestedMemberIds: [],
+        confirmedMemberIds: ["member-1"],
+        latestResponseAt: "2026-03-16T11:40:00.000Z",
+        allConfirmed: false,
+        needsRecovery: true,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
@@ -306,6 +341,19 @@ describe("OpsPage", () => {
                 : []),
             ]
           : []),
+        {
+          id: "audit-plan-response-needs-new-time",
+          actionId: "plan-1",
+          actor: "member-2",
+          eventType: "plan.response_needs_new_time",
+          targetType: "match",
+          targetId: "match-1",
+          status: "waiting_on_member",
+          workflowStatus: null,
+          summary: "Jordan asked for a different time for the current plan.",
+          notes: null,
+          createdAt: "2026-03-16T11:40:00.000Z",
+        },
         ...(savedWarmIntroAction
           ? [
               {
@@ -533,8 +581,10 @@ describe("OpsPage", () => {
                 activity: "Coffee",
                 venue: "Oak Cliff",
                 startsAt: "2026-03-17T18:00:00.000Z",
+                updatedAt: "2026-03-16T11:30:00.000Z",
                 isPast: false,
                 feedbacks: [],
+                responseLoop: planResponseLoop,
               },
               dateStake: {
                 id: "stake-1",
@@ -664,8 +714,10 @@ describe("OpsPage", () => {
             activity: "Coffee",
             venue: "Oak Cliff",
             startsAt: "2026-03-17T18:00:00.000Z",
+            updatedAt: "2026-03-16T11:30:00.000Z",
             isPast: false,
             feedbacks: [],
+            responseLoop: planResponseLoop,
           },
           dateStake: {
             id: "stake-1",
@@ -1797,14 +1849,14 @@ describe("OpsPage", () => {
     expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
     expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
     expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
-    expect(screen.getByText(/Turn the warm conversation into a plan/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/different-time suggestion/i).length).toBeGreaterThan(0);
     const assistiveDraftCard = screen
       .getByText("Assistive draft helper")
       .closest("article");
     expect(assistiveDraftCard).not.toBeNull();
     fireEvent.click(within(assistiveDraftCard!).getByRole("button", { name: "Generate draft" }));
     expect(
-      within(assistiveDraftCard!).getByDisplayValue(/this looks close to a real plan/i),
+      within(assistiveDraftCard!).getByDisplayValue(/if the current time for Coffee at Oak Cliff is off/i),
     ).toBeInTheDocument();
   });
 
@@ -1814,6 +1866,8 @@ describe("OpsPage", () => {
     expect(await screen.findByText("Queue buckets")).toBeInTheDocument();
     expect(screen.getByText("Assignment and status")).toBeInTheDocument();
     expect(screen.getByText("Action editor")).toBeInTheDocument();
+    expect(screen.getByText("Plan response / reschedule loop")).toBeInTheDocument();
+    expect(screen.getAllByText("Needs New Time").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: "Claim to me" }));
     fireEvent.change(screen.getByLabelText("Action summary"), {
@@ -1836,6 +1890,7 @@ describe("OpsPage", () => {
     expect(screen.getAllByText("Waiting on member").length).toBeGreaterThan(0);
     expect(screen.getByText("Timeline and saved threads")).toBeInTheDocument();
     expect(screen.getByText("Action updated")).toBeInTheDocument();
+    expect(screen.getByText("Different time requested")).toBeInTheDocument();
   });
 
   it("saves warm intro packets and guided nudge workflow state inside the workspace", async () => {

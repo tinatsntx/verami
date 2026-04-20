@@ -4,23 +4,31 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { DashboardMatchPlan } from '../../api/dashboard';
 import { buildMatchOutcomeModel } from '../../lib/planJourney';
 import { MatchOutcomeCard } from './MatchOutcomeCard';
+
+function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchPlan {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPast: true,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
 
 describe('MatchOutcomeCard', () => {
   it('renders private outcome memory and concierge quick starts for a cooled post-plan thread', async () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
-        isPast: true,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan(),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -52,13 +60,8 @@ describe('MatchOutcomeCard', () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
-        isPast: true,
         currentUserFeedback: {
           id: 'feedback-1',
           submittedAt: new Date().toISOString(),
@@ -68,7 +71,7 @@ describe('MatchOutcomeCard', () => {
           feltSafe: 5,
           notes: 'I am open if the next step feels clearer.',
         },
-      },
+      }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,

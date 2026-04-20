@@ -557,6 +557,41 @@ test.describe("Admin ops health", () => {
     };
 
     const buildConciergeWorkspace = () => {
+      const planResponseLoop = {
+        status: "needs_new_time",
+        memberStates: [
+          {
+            memberId: "member-1",
+            memberName: "Avery",
+            status: "plan_confirmed",
+            viewedAt: "2026-03-16T11:32:00.000Z",
+            intent: "confirm_interest",
+            respondedAt: "2026-03-16T11:34:00.000Z",
+            needsResponse: false,
+            needsRecovery: false,
+          },
+          {
+            memberId: "member-2",
+            memberName: "Jordan",
+            status: "needs_new_time",
+            viewedAt: "2026-03-16T11:36:00.000Z",
+            intent: "need_different_time",
+            respondedAt: "2026-03-16T11:40:00.000Z",
+            needsResponse: false,
+            needsRecovery: true,
+          },
+        ],
+        waitingOnMemberIds: [],
+        pendingViewMemberIds: [],
+        readyToRespondMemberIds: [],
+        needsNewTimeMemberIds: ["member-2"],
+        notReadyMemberIds: [],
+        helpRequestedMemberIds: [],
+        confirmedMemberIds: ["member-1"],
+        latestResponseAt: "2026-03-16T11:40:00.000Z",
+        allConfirmed: false,
+        needsRecovery: true,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
@@ -662,6 +697,19 @@ test.describe("Admin ops health", () => {
                 : []),
             ]
           : []),
+        {
+          id: "audit-plan-response-needs-new-time",
+          actionId: "plan-1",
+          actor: "member-2",
+          eventType: "plan.response_needs_new_time",
+          targetType: "match",
+          targetId: "match-1",
+          status: "waiting_on_member",
+          workflowStatus: null,
+          summary: "Jordan asked for a different time for the current plan.",
+          notes: null,
+          createdAt: "2026-03-16T11:40:00.000Z",
+        },
         ...(savedWarmIntroAction
           ? [
               {
@@ -863,8 +911,10 @@ test.describe("Admin ops health", () => {
                 activity: "Coffee",
                 venue: "Oak Cliff",
                 startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+                updatedAt: "2026-03-16T11:30:00.000Z",
                 isPast: false,
                 feedbacks: [],
+                responseLoop: planResponseLoop,
               },
               dateStake: {
                 id: "stake-1",
@@ -978,8 +1028,10 @@ test.describe("Admin ops health", () => {
             activity: "Coffee",
             venue: "Oak Cliff",
             startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            updatedAt: "2026-03-16T11:30:00.000Z",
             isPast: false,
             feedbacks: [],
+            responseLoop: planResponseLoop,
           },
           dateStake: {
             id: "stake-1",
@@ -1523,6 +1575,8 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Plan readiness / proposal assist")).toBeVisible();
     await expect(page.getByText("Queue buckets")).toBeVisible();
     await expect(page.getByText("Action editor")).toBeVisible();
+    await expect(page.getByText("Plan response / reschedule loop")).toBeVisible();
+    await expect(page.getByText("Needs New Time").first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Capture attestation" })).toBeVisible();
 
     await page.getByRole("button", { name: "Claim to me" }).click();
@@ -1539,6 +1593,7 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Concierge action updated.")).toBeVisible();
     await expect(page.getByText("Timeline and saved threads")).toBeVisible();
     await expect(page.getByText(/^Action updated$/)).toBeVisible();
+    await expect(page.getByText("Different time requested")).toBeVisible();
 
     const introPacketCard = page
       .locator("article")

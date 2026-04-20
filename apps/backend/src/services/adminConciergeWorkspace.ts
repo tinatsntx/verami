@@ -27,6 +27,10 @@ import {
   WARM_INTRO_ACTION_TYPE,
 } from "./conciergeActionLog";
 import { resolveMembershipTier } from "./membershipTier";
+import {
+  buildPlanResponseLoopSummary,
+  type PlanResponseLoopSummary,
+} from "./planResponseLoop";
 import { isPhoneVerified } from "./phoneVerificationState";
 
 type WorkspaceParams = {
@@ -138,8 +142,10 @@ type MatchPlanSummary = {
   activity: string | null;
   venue: string | null;
   startsAt: string | null;
+  updatedAt: string;
   isPast: boolean;
   feedbacks: MatchFeedbackSummary[];
+  responseLoop: PlanResponseLoopSummary | null;
 };
 
 type MatchStakeSummary = {
@@ -430,6 +436,20 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
         activity: true;
         venue: true;
         startsAt: true;
+        updatedAt: true;
+        responses: {
+          orderBy: {
+            updatedAt: "desc";
+          };
+          take: 6;
+          select: {
+            userId: true;
+            viewedAt: true;
+            intent: true;
+            respondedAt: true;
+            updatedAt: true;
+          };
+        };
         feedbacks: {
           orderBy: {
             createdAt: "desc";
@@ -818,6 +838,15 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+const MATCH_RESPONSE_TIMELINE_EVENTS = new Set([
+  "plan.response_viewed",
+  "plan.response_submitted",
+  "plan.response_help_requested",
+  "plan.response_needs_new_time",
+  "plan.response_not_ready",
+  "plan.reconfirm_requested",
+]);
+
 function asString(value: unknown): string | null {
   if (typeof value !== "string") {
     return null;
@@ -867,6 +896,44 @@ function isPastPlan(startsAt: Date | null | undefined): boolean {
   return Boolean(startsAt && startsAt.getTime() < Date.now());
 }
 
+function isActivePlanResponseLoop(loop: PlanResponseLoopSummary | null): boolean {
+  if (!loop) {
+    return false;
+  }
+  return !["no_plan_response_needed", "plan_confirmed", "conversation_closed"].includes(loop.status);
+}
+
+function describePlanResponseLoop(loop: PlanResponseLoopSummary | null): string | null {
+  if (!loop) {
+    return null;
+  }
+  if (loop.status === "needs_new_time") {
+    return "A member asked for a different time before this plan can settle.";
+  }
+  if (loop.status === "not_ready_to_confirm") {
+    return "A member wants more chat or is not ready to confirm this plan yet.";
+  }
+  if (loop.status === "reconfirming_plan") {
+    return "The plan changed after earlier replies, so at least one member still needs to reconfirm.";
+  }
+  if (loop.status === "plan_response_ready") {
+    return "A member has viewed the current plan and still owes a direct response.";
+  }
+  if (loop.status === "awaiting_my_plan_response") {
+    return "A member still has not viewed the current plan details.";
+  }
+  if (loop.status === "follow_up_after_plan") {
+    return "The scheduled time passed, so the next real signal is private follow-through.";
+  }
+  if (loop.status === "plan_confirmed") {
+    return "Both sides have current confirmation on file for this plan.";
+  }
+  if (loop.status === "conversation_closed") {
+    return "This conversation is closed, so the plan-response loop is no longer active.";
+  }
+  return null;
+}
+
 function hasReciprocalMessages(messages: RichMatchRecord["messages"]): boolean {
   const senderIds = new Set(messages.map((message) => message.senderId));
   return senderIds.size >= 2;
@@ -877,6 +944,8 @@ function computeLastActivityAt(match: RichMatchRecord): Date {
     match.messages[0]?.createdAt ?? null,
     match.dateStakes[0]?.updatedAt ?? null,
     match.dates[0]?.feedbacks[0]?.createdAt ?? null,
+    match.dates[0]?.responses[0]?.updatedAt ?? null,
+    match.dates[0]?.updatedAt ?? null,
     match.dates[0]?.startsAt ?? null,
     match.chatOpenedAt ?? null,
     match.createdAt,
@@ -967,6 +1036,44 @@ function serializeFeedbacks(
   return items;
 }
 
+function serializeMatchAuditTimeline(
+  audits: Array<{
+    id: string;
+    actor: string;
+    action: string;
+    entityId: string;
+    after: Prisma.JsonValue | null;
+    notes: string | null;
+    createdAt: Date;
+  }>,
+): ConciergeActionTimelineEvent[] {
+  return audits
+    .filter((audit) => MATCH_RESPONSE_TIMELINE_EVENTS.has(audit.action))
+    .map((audit) => {
+      const after = asRecord(audit.after);
+      const responseIntent = asString(after.responseIntent);
+      const planActivity = asString(after.planActivity);
+      const planVenue = asString(after.planVenue);
+      const summary =
+        responseIntent
+          ? `Intent: ${responseIntent.replaceAll("_", " ")}`
+          : [planActivity, planVenue].filter(Boolean).join(" • ") || asString(after.summary);
+      return {
+        id: audit.id,
+        actionId: audit.entityId,
+        actor: audit.actor,
+        eventType: audit.action,
+        targetType: "match",
+        targetId: audit.entityId,
+        status: null,
+        workflowStatus: null,
+        summary,
+        notes: audit.notes ?? null,
+        createdAt: audit.createdAt.toISOString(),
+      } satisfies ConciergeActionTimelineEvent;
+    });
+}
+
 function serializePlan(match: RichMatchRecord): MatchPlanSummary | null {
   const plan = match.dates[0];
   if (!plan) {
@@ -979,14 +1086,37 @@ function serializePlan(match: RichMatchRecord): MatchPlanSummary | null {
   if (match.b) {
     nameByUserId.set(match.b, deriveConciergeDisplayName(match.userB?.profile?.displayName ?? null, match.userB?.email ?? null));
   }
+  const feedbacks = serializeFeedbacks(plan.feedbacks, nameByUserId);
+  const responseLoop = buildPlanResponseLoopSummary({
+    matchStatus: match.status,
+    hasPlan: true,
+    planStatus: plan.status ?? null,
+    planStartsAt: plan.startsAt,
+    planUpdatedAt: plan.updatedAt,
+    participantIds: [match.a, match.b].filter((value): value is string => Boolean(value)),
+    memberNames: Object.fromEntries(nameByUserId),
+    feedbackByUserId: new Set(
+      feedbacks
+        .map((feedback) => feedback.memberId)
+        .filter((value): value is string => Boolean(value)),
+    ),
+    responses: plan.responses.map((response) => ({
+      userId: response.userId,
+      viewedAt: response.viewedAt,
+      intent: response.intent,
+      respondedAt: response.respondedAt,
+    })),
+  });
   return {
     id: plan.id,
     status: plan.status ?? "unknown",
     activity: plan.activity ?? null,
     venue: plan.venue ?? null,
     startsAt: toIso(plan.startsAt),
+    updatedAt: plan.updatedAt.toISOString(),
     isPast: isPastPlan(plan.startsAt),
-    feedbacks: serializeFeedbacks(plan.feedbacks, nameByUserId),
+    feedbacks,
+    responseLoop,
   };
 }
 
@@ -1230,6 +1360,18 @@ async function loadMatchRecords(params: { userId?: string; matchId?: string; tak
           activity: true,
           venue: true,
           startsAt: true,
+          updatedAt: true,
+          responses: {
+            orderBy: { updatedAt: "desc" },
+            take: 6,
+            select: {
+              userId: true,
+              viewedAt: true,
+              intent: true,
+              respondedAt: true,
+              updatedAt: true,
+            },
+          },
           feedbacks: {
             orderBy: { createdAt: "desc" },
             take: 6,
@@ -1640,11 +1782,17 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       const latestAction = actions[0] ?? null;
       const openCaseCount = openModerationCounts.get(item.id) ?? 0;
       const relatedLoop = item.relatedMatchId ? warmIntroLoopByMatch.get(item.relatedMatchId) ?? null : null;
+      const relatedPlanResponse =
+        item.relatedMatchId && matchRecordById.get(item.relatedMatchId)
+          ? serializePlan(matchRecordById.get(item.relatedMatchId)!)?.responseLoop ?? null
+          : null;
       const defaultReason =
         openCaseCount > 0
           ? `${openCaseCount} open moderation case(s) require concierge review.`
           : relatedLoop
             ? relatedLoop.summary
+          : describePlanResponseLoop(relatedPlanResponse)
+            ? describePlanResponseLoop(relatedPlanResponse)!
           : item.pendingPlanCount > 0
             ? `${item.pendingPlanCount} planning thread(s) still need operator follow-through.`
             : item.cooledConversationCount > 0
@@ -1696,6 +1844,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       const participantIds = [matchRecord?.a, matchRecord?.b].filter((value): value is string => Boolean(value));
       const openCaseCount = participantIds.reduce((sum, participantId) => sum + (openModerationCounts.get(participantId) ?? 0), 0);
       const plan = matchRecord ? serializePlan(matchRecord) : null;
+      const planResponseReason = describePlanResponseLoop(plan?.responseLoop ?? null);
       const needsReflection =
         Boolean(plan?.isPast) && (plan?.feedbacks.length ?? 0) < Math.max(participantIds.length, 1);
       const defaultReason =
@@ -1703,6 +1852,8 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           ? `${openCaseCount} open moderation case(s) touch this match and need review.`
           : warmIntroLoop
             ? warmIntroLoop.summary
+          : planResponseReason
+            ? planResponseReason
           : plan && !plan.isPast
             ? "An upcoming confirmed plan still needs operator follow-through."
             : needsReflection
@@ -1719,6 +1870,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           lastTouchedAt: matchRecord ? computeLastActivityAt(matchRecord) : item.lastActivityAt ? new Date(item.lastActivityAt) : null,
           hasSafetySignal: openCaseCount > 0,
           hasOpenWork:
+            isActivePlanResponseLoop(plan?.responseLoop ?? null) ||
             Boolean(plan && !plan.isPast) ||
             needsReflection ||
             (item.status === "chat_open" && item.messageCount > 0),
@@ -1757,6 +1909,9 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
             enhancedMemberBase.counts.cooledConversationCount > 0,
           defaultReason:
             enhancedMemberBase.warmIntroLoops[0]?.summary ??
+            enhancedMemberBase.relatedMatches
+              .map((relatedMatch) => describePlanResponseLoop(relatedMatch.plan?.responseLoop ?? null))
+              .find((value): value is string => Boolean(value)) ??
             (enhancedMemberBase.counts.pendingPlanCount > 0
               ? `${enhancedMemberBase.counts.pendingPlanCount} plan thread(s) still need operator follow-through.`
               : enhancedMemberBase.counts.pendingReflectionCount > 0
@@ -1784,12 +1939,14 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           lastTouchedAt: enhancedMatchBase.match.lastActivityAt ? new Date(enhancedMatchBase.match.lastActivityAt) : null,
           hasSafetySignal: enhancedMatchBase.safety.openModerationCases > 0 || enhancedMatchBase.safety.pairReportCount > 0,
           hasOpenWork:
+            isActivePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ||
             Boolean(enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast) ||
             (Boolean(enhancedMatchBase.plan?.isPast) &&
               (enhancedMatchBase.plan?.feedbacks.length ?? 0) < Math.max(enhancedMatchBase.members.length, 1)) ||
             (enhancedMatchBase.match.status === "chat_open" && enhancedMatchBase.conversation.messageCount > 0),
           defaultReason:
             enhancedMatchBase.warmIntroLoop?.summary ??
+            describePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ??
             (enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast
               ? "This upcoming plan still needs concierge follow-through."
               : enhancedMatchBase.plan?.isPast &&
@@ -1810,7 +1967,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
   const memberActionIds = new Set((groupedActions.members.get(member?.member.id ?? "") ?? []).map((action) => action.id));
   const matchActionIds = new Set((groupedActions.matches.get(match?.match.matchId ?? "") ?? []).map((action) => action.id));
   const selectedActionIds = Array.from(new Set([...memberActionIds, ...matchActionIds]));
-  const selectedAudits = selectedActionIds.length
+  const selectedActionAudits = selectedActionIds.length
     ? await prisma.adminAudit.findMany({
         where: {
           entityType: "concierge_action",
@@ -1820,7 +1977,45 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
         take: 60,
       })
     : [];
-  const serializedAudits = serializeConciergeActionTimeline(selectedAudits);
+  const serializedActionAudits = serializeConciergeActionTimeline(selectedActionAudits);
+  const memberTimelineMatchIds = Array.from(
+    new Set(member?.relatedMatches.map((relatedMatch) => relatedMatch.matchId) ?? []),
+  );
+  const selectedTimelineMatchIds = Array.from(
+    new Set([
+      ...memberTimelineMatchIds,
+      ...(match?.match.matchId ? [match.match.matchId] : []),
+      ...(selectedMatchId ? [selectedMatchId] : []),
+    ]),
+  );
+  const selectedMatchAudits = selectedTimelineMatchIds.length
+    ? await prisma.adminAudit.findMany({
+        where: {
+          entityType: "match",
+          entityId: { in: selectedTimelineMatchIds },
+          action: { in: Array.from(MATCH_RESPONSE_TIMELINE_EVENTS) },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+      })
+    : [];
+  const serializedMatchAudits = serializeMatchAuditTimeline(selectedMatchAudits);
+  const memberTimeline = [...serializedActionAudits.filter((event) => memberActionIds.has(event.actionId))]
+    .concat(
+      serializedMatchAudits.filter(
+        (event) => event.targetId != null && memberTimelineMatchIds.includes(event.targetId),
+      ),
+    )
+    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
+    .slice(0, 60);
+  const matchTimeline = [...serializedActionAudits.filter((event) => matchActionIds.has(event.actionId))]
+    .concat(
+      serializedMatchAudits.filter(
+        (event) => event.targetId != null && event.targetId === (match?.match.matchId ?? selectedMatchId ?? null),
+      ),
+    )
+    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
+    .slice(0, 60);
 
   const queue = {
     bucketCounts: buildBucketCounts(queueMembers, queueMatchesWithState),
@@ -1841,13 +2036,13 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
         "member",
         member?.member.id ?? selectedMemberId ?? null,
         groupedActions.members.get(member?.member.id ?? selectedMemberId ?? "") ?? [],
-        serializedAudits.filter((event) => memberActionIds.has(event.actionId)),
+        memberTimeline,
       ),
       match: buildActionPanel(
         "match",
         match?.match.matchId ?? selectedMatchId ?? null,
         groupedActions.matches.get(match?.match.matchId ?? selectedMatchId ?? "") ?? [],
-        serializedAudits.filter((event) => matchActionIds.has(event.actionId)),
+        matchTimeline,
       ),
     },
   };

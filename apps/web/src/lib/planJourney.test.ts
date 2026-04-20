@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
+import type { DashboardMatchPlan } from '../api/dashboard';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from './planJourney';
+
+function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchPlan {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPast: false,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
 
 describe('buildMatchPlanModel', () => {
   it('surfaces a ready-to-confirm-plan state for a warm live conversation', () => {
@@ -24,15 +40,7 @@ describe('buildMatchPlanModel', () => {
     const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -50,15 +58,7 @@ describe('buildMatchPlanModel', () => {
   it('shows an incomplete reminder state when a plan still lacks a time', () => {
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt: null,
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt: null }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -75,15 +75,7 @@ describe('buildMatchPlanModel', () => {
     const startsAt = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: true,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt, isPast: true }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -102,11 +94,7 @@ describe('buildMatchPlanModel', () => {
     const startsAt = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt,
         isPast: true,
         currentUserFeedback: {
@@ -118,7 +106,7 @@ describe('buildMatchPlanModel', () => {
           feltSafe: 5,
           notes: null,
         },
-      },
+      }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -135,15 +123,7 @@ describe('buildMatchPlanModel', () => {
     const startsAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt }),
       dateStake: {
         id: 'stake-1',
         status: 'authorized',
@@ -174,15 +154,7 @@ describe('buildMatchPlanModel', () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -201,11 +173,7 @@ describe('buildMatchPlanModel', () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt,
         isPast: true,
         currentUserFeedback: {
@@ -217,7 +185,7 @@ describe('buildMatchPlanModel', () => {
           feltSafe: 1,
           notes: 'I do not want to reopen this.',
         },
-      },
+      }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -236,11 +204,7 @@ describe('buildMatchPlanModel', () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
+      plan: buildPlan({
         startsAt,
         isPast: true,
         currentUserFeedback: {
@@ -252,7 +216,7 @@ describe('buildMatchPlanModel', () => {
           feltSafe: 5,
           notes: null,
         },
-      },
+      }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -271,15 +235,7 @@ describe('buildMatchPlanModel', () => {
     const model = buildMatchOutcomeModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: true,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt, isPast: true }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,
@@ -298,15 +254,7 @@ describe('buildMatchPlanModel', () => {
     const model = buildMatchPlanModel({
       partnerName: 'Ari',
       matchId: 'match-1',
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt,
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan({ startsAt }),
       thread: {
         status: 'chat_open',
         introWindowClosed: false,

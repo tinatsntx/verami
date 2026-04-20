@@ -9,6 +9,7 @@ type PlanFixture = {
   activity: string | null;
   venue: string | null;
   startsAt: string | null;
+  updatedAt: string;
   isPast: boolean;
   currentUserFeedback: {
     id: string;
@@ -19,7 +20,45 @@ type PlanFixture = {
     feltSafe: number | null;
     notes: string | null;
   } | null;
+  viewerResponse: {
+    status:
+      | 'no_plan_response_needed'
+      | 'awaiting_my_plan_response'
+      | 'plan_response_ready'
+      | 'needs_new_time'
+      | 'not_ready_to_confirm'
+      | 'reconfirming_plan'
+      | 'plan_confirmed'
+      | 'follow_up_after_plan'
+      | 'conversation_closed';
+    viewedAt: string | null;
+    intent:
+      | 'confirm_interest'
+      | 'need_different_time'
+      | 'need_more_chat_first'
+      | 'not_interested_in_this_plan'
+      | 'ask_concierge_for_help'
+      | null;
+    respondedAt: string | null;
+    needsResponse: boolean;
+    needsRecovery: boolean;
+  } | null;
 } | null;
+
+function buildPlanFixture(overrides: Partial<NonNullable<PlanFixture>> = {}): NonNullable<PlanFixture> {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date().toISOString(),
+    isPast: false,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
 
 type WarmIntroFixture = {
   id: string;
@@ -108,8 +147,11 @@ async function mockDashboardMessagesPage(
 ) {
   const now = new Date().toISOString();
   const context = page.context();
+  let currentPlan = plan;
   let warmIntroViewedCount = 0;
   let warmIntroResponseCount = 0;
+  let planResponseViewedCount = 0;
+  let planResponseCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -247,7 +289,7 @@ async function mockDashboardMessagesPage(
               status: 'chat_open',
               createdAt: now,
               unread: false,
-              plan,
+              plan: currentPlan,
               warmIntro,
               lastMessage: { id: 'm1', text: 'Great to meet you!', createdAt: now },
             },
@@ -345,7 +387,7 @@ async function mockDashboardMessagesPage(
           bio: 'Music and travel.',
           photos: [],
           verification: { phoneVerified: true, selfieVerified: true },
-          plan,
+          plan: currentPlan,
           warmIntro,
           snapshotSummary: {
             relationshipIntent: 'long term',
@@ -413,9 +455,80 @@ async function mockDashboardMessagesPage(
     });
   });
 
+  await context.route(apiPath('/v1/me/matches/match-1/plan-response-viewed(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    planResponseViewedCount += 1;
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerResponse: {
+            status: 'plan_response_ready',
+            viewedAt: now,
+            intent: currentPlan.viewerResponse?.intent ?? null,
+            respondedAt: currentPlan.viewerResponse?.respondedAt ?? null,
+            needsResponse: true,
+            needsRecovery: false,
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
+      }),
+    });
+  });
+
+  await context.route(apiPath('/v1/me/matches/match-1/plan-response(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    planResponseCount += 1;
+    const postData = route.request().postDataJSON() as { intent?: string };
+    const intent = postData?.intent ?? 'need_different_time';
+    const status =
+      intent === 'confirm_interest'
+        ? 'plan_confirmed'
+        : intent === 'need_different_time'
+          ? 'needs_new_time'
+          : intent === 'ask_concierge_for_help'
+            ? 'not_ready_to_confirm'
+            : 'not_ready_to_confirm';
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerResponse: {
+            status,
+            viewedAt: currentPlan.viewerResponse?.viewedAt ?? now,
+            intent:
+              intent === 'confirm_interest' ||
+              intent === 'need_different_time' ||
+              intent === 'need_more_chat_first' ||
+              intent === 'not_interested_in_this_plan' ||
+              intent === 'ask_concierge_for_help'
+                ? intent
+                : null,
+            respondedAt: now,
+            needsResponse: false,
+            needsRecovery: status === 'needs_new_time' || status === 'not_ready_to_confirm',
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
+      }),
+    });
+  });
+
   return {
     getWarmIntroViewedCount: () => warmIntroViewedCount,
     getWarmIntroResponseCount: () => warmIntroResponseCount,
+    getPlanResponseViewedCount: () => planResponseViewedCount,
+    getPlanResponseCount: () => planResponseCount,
   };
 }
 
@@ -478,15 +591,7 @@ test.describe('dashboard messages UI', () => {
   });
 
   test('shows personal reminder helpers for an upcoming confirmed plan', async ({ page }) => {
-    await mockDashboardMessagesPage(page, {
-      id: 'plan-1',
-      status: 'confirmed',
-      activity: 'Coffee',
-      venue: 'Bishop Arts',
-      startsAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-      isPast: false,
-      currentUserFeedback: null,
-    });
+    await mockDashboardMessagesPage(page, buildPlanFixture());
 
     await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
@@ -507,15 +612,13 @@ test.describe('dashboard messages UI', () => {
   test('shows a private post-plan check-in without claiming the date happened', async ({
     page,
   }) => {
-    await mockDashboardMessagesPage(page, {
-      id: 'plan-1',
-      status: 'confirmed',
-      activity: 'Coffee',
-      venue: 'Bishop Arts',
-      startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
-      isPast: true,
-      currentUserFeedback: null,
-    });
+    await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+      }),
+    );
 
     await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
 
@@ -524,5 +627,43 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByText('Conversation resumed')).toBeVisible();
     await expect(page.getByText('This prompt does not assume the date happened.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remind me later' })).toBeVisible();
+  });
+
+  test('captures a plan response review and routes help requests into concierge', async ({
+    page,
+  }) => {
+    const dashboardMessages = await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        viewerResponse: {
+          status: 'awaiting_my_plan_response',
+          viewedAt: null,
+          intent: null,
+          respondedAt: null,
+          needsResponse: true,
+          needsRecovery: false,
+        },
+      }),
+    );
+
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
+
+    await expect(page.getByText('Review the latest plan with Ari')).toBeVisible();
+    await page.getByRole('button', { name: 'I reviewed the latest plan' }).click();
+    await expect.poll(() => dashboardMessages.getPlanResponseViewedCount()).toBe(1);
+    await expect(page.getByText('Save your response')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Ask concierge for help' }).click();
+
+    await expect.poll(() => dashboardMessages.getPlanResponseCount()).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Verami Concierge' })).toBeVisible();
+    await expect(page.getByLabel('Mode')).toHaveValue('comms');
+    await expect(
+      page.getByRole('textbox', {
+        name: 'Ask Verami Concierge for coaching, comms, or planning help…',
+      }),
+    ).toHaveValue(
+      'Help me respond to the current plan with Ari. I want a calm, honest next step that leaves room for a different time or more chat first.',
+    );
   });
 });

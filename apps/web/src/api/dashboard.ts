@@ -223,14 +223,43 @@ export type DashboardMatchPlanFeedback = {
   notes: string | null;
 };
 
+export type DashboardPlanResponseIntent =
+  | 'confirm_interest'
+  | 'need_different_time'
+  | 'need_more_chat_first'
+  | 'not_interested_in_this_plan'
+  | 'ask_concierge_for_help';
+
+export type DashboardPlanResponseState =
+  | 'no_plan_response_needed'
+  | 'awaiting_my_plan_response'
+  | 'plan_response_ready'
+  | 'needs_new_time'
+  | 'not_ready_to_confirm'
+  | 'reconfirming_plan'
+  | 'plan_confirmed'
+  | 'follow_up_after_plan'
+  | 'conversation_closed';
+
+export type DashboardPlanViewerResponse = {
+  status: DashboardPlanResponseState;
+  viewedAt: string | null;
+  intent: DashboardPlanResponseIntent | null;
+  respondedAt: string | null;
+  needsResponse: boolean;
+  needsRecovery: boolean;
+} | null;
+
 export type DashboardMatchPlan = {
   id: string;
   status: string;
   activity: string | null;
   venue: string | null;
   startsAt: string | null;
+  updatedAt: string;
   isPast: boolean;
   currentUserFeedback: DashboardMatchPlanFeedback | null;
+  viewerResponse: DashboardPlanViewerResponse;
 };
 
 export type DashboardWarmIntroLifecycleStatus =
@@ -665,4 +694,23 @@ export async function submitDashboardMatchPlanFeedback(
     ok: true;
     plan: DashboardMatchPlan;
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/plan-feedback`, payload);
+}
+
+export async function logDashboardPlanResponseViewed(matchId: string) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/plan-response-viewed`, {});
+}
+
+export async function respondToDashboardPlan(
+  matchId: string,
+  intent: DashboardPlanResponseIntent,
+) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/plan-response`, {
+    intent,
+  });
 }

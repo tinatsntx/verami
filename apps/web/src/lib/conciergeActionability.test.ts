@@ -327,8 +327,10 @@ describe("conciergeActionability", () => {
         activity: "Coffee",
         venue: "Oak Cliff",
         startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
         isPast: true,
         feedbacks: [],
+        responseLoop: null,
       },
     });
 

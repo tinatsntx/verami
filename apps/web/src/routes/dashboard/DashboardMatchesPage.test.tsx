@@ -18,6 +18,23 @@ const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMa
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 
+function buildPlan(
+  overrides: Partial<dashboardApi.DashboardMatchPlan> = {},
+): dashboardApi.DashboardMatchPlan {
+  return {
+    id: 'plan-1',
+    status: 'confirmed',
+    activity: 'Coffee',
+    venue: 'Bishop Arts',
+    startsAt: '2026-04-19T23:30:00.000Z',
+    updatedAt: new Date().toISOString(),
+    isPast: false,
+    currentUserFeedback: null,
+    viewerResponse: null,
+    ...overrides,
+  };
+}
+
 function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
   return {
     id: 'warm-intro-1',
@@ -234,15 +251,7 @@ describe('DashboardMatchesPage', () => {
     fetchGodModeStatusMock.mockResolvedValue({ ok: true, enabled: false, tier: null });
     confirmDashboardMatchPlanMock.mockResolvedValue({
       ok: true,
-      plan: {
-        id: 'plan-1',
-        status: 'confirmed',
-        activity: 'Coffee',
-        venue: 'Bishop Arts',
-        startsAt: '2026-04-19T23:30:00.000Z',
-        isPast: false,
-        currentUserFeedback: null,
-      },
+      plan: buildPlan(),
     });
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });

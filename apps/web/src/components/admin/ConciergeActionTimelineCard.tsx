@@ -40,6 +40,24 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "concierge_intro.superseded") {
     return "Warm intro superseded";
   }
+  if (event.eventType === "plan.response_viewed") {
+    return "Plan viewed";
+  }
+  if (event.eventType === "plan.response_submitted") {
+    return "Plan response captured";
+  }
+  if (event.eventType === "plan.response_help_requested") {
+    return "Plan help requested";
+  }
+  if (event.eventType === "plan.response_needs_new_time") {
+    return "Different time requested";
+  }
+  if (event.eventType === "plan.response_not_ready") {
+    return "More chat or pause requested";
+  }
+  if (event.eventType === "plan.reconfirm_requested") {
+    return "Plan reconfirmation requested";
+  }
   return event.eventType.replaceAll("_", " ");
 }
 

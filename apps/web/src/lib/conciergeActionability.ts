@@ -227,14 +227,60 @@ export type MatchFeedbackSummary = {
   notes: string | null;
 };
 
+export type PlanResponseIntent =
+  | "confirm_interest"
+  | "need_different_time"
+  | "need_more_chat_first"
+  | "not_interested_in_this_plan"
+  | "ask_concierge_for_help";
+
+export type PlanResponseState =
+  | "no_plan_response_needed"
+  | "awaiting_my_plan_response"
+  | "plan_response_ready"
+  | "needs_new_time"
+  | "not_ready_to_confirm"
+  | "reconfirming_plan"
+  | "plan_confirmed"
+  | "follow_up_after_plan"
+  | "conversation_closed";
+
+export type PlanResponseLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  status: PlanResponseState;
+  viewedAt: string | null;
+  intent: PlanResponseIntent | null;
+  respondedAt: string | null;
+  needsResponse: boolean;
+  needsRecovery: boolean;
+};
+
+export type PlanResponseLoopSummary = {
+  status: PlanResponseState;
+  memberStates: PlanResponseLoopMemberState[];
+  waitingOnMemberIds: string[];
+  pendingViewMemberIds: string[];
+  readyToRespondMemberIds: string[];
+  needsNewTimeMemberIds: string[];
+  notReadyMemberIds: string[];
+  helpRequestedMemberIds: string[];
+  confirmedMemberIds: string[];
+  latestResponseAt: string | null;
+  allConfirmed: boolean;
+  needsRecovery: boolean;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
   activity: string | null;
   venue: string | null;
   startsAt: string | null;
+  updatedAt: string;
   isPast: boolean;
   feedbacks: MatchFeedbackSummary[];
+  responseLoop: PlanResponseLoopSummary | null;
 };
 
 export type MatchStakeSummary = {
@@ -490,6 +536,10 @@ export type ConciergePromptFamily =
   | "proposal_bridge"
   | "light_plan_ask"
   | "specific_plan_proposal"
+  | "bridge_to_reconfirm"
+  | "different_time_suggestion"
+  | "more_chat_before_plan"
+  | "concierge_help_offer"
   | "reply_assist"
   | "momentum_nudge"
   | "reengagement_assist"
@@ -550,6 +600,10 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   proposal_bridge: "Proposal bridge",
   light_plan_ask: "Light plan ask",
   specific_plan_proposal: "Specific plan proposal",
+  bridge_to_reconfirm: "Bridge to reconfirm",
+  different_time_suggestion: "Different-time suggestion",
+  more_chat_before_plan: "More chat before plan",
+  concierge_help_offer: "Concierge help offer",
   reply_assist: "Reply assist",
   momentum_nudge: "Momentum nudge",
   reengagement_assist: "Re-engagement assist",
@@ -669,6 +723,7 @@ export function buildConciergeActionability(
   });
 
   const warmIntroLoop = match.warmIntroLoop;
+  const planResponseLoop = match.plan?.responseLoop ?? null;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
   const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
   const conversationCooled = isOlderThan(lastActivityAt, 4);
@@ -718,6 +773,66 @@ export function buildConciergeActionability(
       recommendedAction:
         "Use a low-pressure private follow-up that asks how it went without assuming the date happened or went well.",
       suggestedPromptFamily: "reflection_follow_up",
+      priority: "high",
+    });
+  }
+
+  if (planResponseLoop?.helpRequestedMemberIds.length) {
+    const names = match.members
+      .filter((participant) => planResponseLoop.helpRequestedMemberIds.includes(participant.id))
+      .map((participant) => participant.displayName);
+    return finish({
+      state: "plan_needs_confirmation",
+      reasonSummary:
+        names.length > 0
+          ? `${names.join(" and ")} asked concierge for help before they can cleanly confirm this plan.`
+          : "A member explicitly asked concierge for plan-response help before this plan can settle.",
+      recommendedAction:
+        "Offer a low-pressure clarification draft that explains the current plan, leaves room for a different time, and keeps the final send decision with the member.",
+      suggestedPromptFamily: "concierge_help_offer",
+      priority: "high",
+    });
+  }
+
+  if (planResponseLoop?.status === "needs_new_time") {
+    return finish({
+      state: "plan_needs_confirmation",
+      reasonSummary:
+        "A member said the current timing does not work, so the next useful move is a different-time suggestion rather than a generic confirmation nudge.",
+      recommendedAction:
+        "Help them suggest one or two easier time windows and keep the recovery message specific, public, and easy to answer.",
+      suggestedPromptFamily: "different_time_suggestion",
+      priority: "high",
+    });
+  }
+
+  if (planResponseLoop?.status === "not_ready_to_confirm") {
+    return finish({
+      state: "plan_needs_confirmation",
+      reasonSummary:
+        "A member wants more conversation before committing to this plan, so concierge should slow the thread down instead of forcing logistics.",
+      recommendedAction:
+        "Draft one bridge message that acknowledges the current plan idea, keeps the tone calm, and earns one more clear exchange before asking for reconfirmation.",
+      suggestedPromptFamily: "more_chat_before_plan",
+      priority: "normal",
+    });
+  }
+
+  if (
+    planResponseLoop &&
+    (planResponseLoop.status === "awaiting_my_plan_response" ||
+      planResponseLoop.status === "plan_response_ready" ||
+      planResponseLoop.status === "reconfirming_plan")
+  ) {
+    return finish({
+      state: "plan_needs_confirmation",
+      reasonSummary:
+        planResponseLoop.status === "reconfirming_plan"
+          ? "The plan changed after earlier replies, so at least one member still needs a clean reconfirmation."
+          : "A live plan exists, but at least one member still owes a direct response before concierge can treat it as settled.",
+      recommendedAction:
+        "Bridge back to the current plan details, restate the concrete time and place, and make it easy to confirm, ask for a different time, or say they need more chat first.",
+      suggestedPromptFamily: "bridge_to_reconfirm",
       priority: "high",
     });
   }
@@ -1062,6 +1177,42 @@ export function buildConciergeDraft(
           actionability?.reasonSummary ??
           "The thread already has enough reciprocal signal to try one concrete public plan.",
         draft: `Hi ${quiet} — this looks ready for one concrete option: “I’d be up for keeping this simple if you are. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : "Thursday evening"} work, or is there another public option that feels easier?”`,
+      };
+    case "bridge_to_reconfirm":
+      return {
+        family,
+        title: "Bridge to reconfirm",
+        rationale:
+          actionability?.reasonSummary ??
+          "A live plan exists, but the next message needs to restate the current details and make the response path easy.",
+        draft: `Hi ${quiet} — just grounding the current plan so it is easy to answer. Right now the working plan is ${planLabel} around ${planTime}. If that still works, a simple yes is enough. If the timing is off, suggest one easier option instead of starting from scratch.`,
+      };
+    case "different_time_suggestion":
+      return {
+        family,
+        title: "Different-time suggestion",
+        rationale:
+          actionability?.reasonSummary ??
+          "A member said the current time does not work, so the recovery move should be one concrete alternative rather than vague rescheduling.",
+        draft: `Hi ${quiet} — if the current time for ${planLabel} is off, try one specific recovery instead of a generic “let’s reschedule”: “That timing is tight for me, but I’d still be open to this. Would later this week or early next week feel easier for you?”`,
+      };
+    case "more_chat_before_plan":
+      return {
+        family,
+        title: "More chat before plan",
+        rationale:
+          actionability?.reasonSummary ??
+          "A member is not ready to confirm yet, so the next message should earn one more warm exchange before pushing logistics.",
+        draft: `Hi ${quiet} — the useful next move is not more logistics yet. Try one bridge message: “I’m still interested, I just want one more real exchange before we lock anything in. What usually makes a first plan feel easier for you?”`,
+      };
+    case "concierge_help_offer":
+      return {
+        family,
+        title: "Concierge help offer",
+        rationale:
+          actionability?.reasonSummary ??
+          "A member explicitly asked concierge for help, so the reply should lower pressure and clarify the easiest next step.",
+        draft: `Hi ${quiet} — no pressure to force this plan as written. If it helps, we can keep the current idea simple, suggest one easier time, or slow it down for a bit more chat first. The useful next reply is just the clearest honest one, not the most enthusiastic one.`,
       };
     case "reply_assist":
       return {
