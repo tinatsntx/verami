@@ -112,6 +112,100 @@ test.describe('Admin ops health', () => {
         }),
       });
     });
+    await page.route('**/api/admin/experiments/chemistry-rerank/evaluation', (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          item: {
+            key: 'chemistry_rerank_v1',
+            featureEnabled: true,
+            experiment: {
+              id: 'exp-chem-1',
+              key: 'chemistry_rerank_v1',
+              active: true,
+              startAt: '2026-03-16T00:00:00.000Z',
+              endAt: null,
+              variants: ['control', 'assist'],
+            },
+            tuning: {
+              topWindowSize: 6,
+              scoreDeltaWindow: 0.12,
+              staleAfterDays: 30,
+              minConfidenceForRerank: 0.55,
+              highConfidenceThreshold: 0.78,
+              smallBoostScoreThreshold: 0.62,
+              mediumBoostScoreThreshold: 0.82,
+              smallBoost: 0.04,
+              mediumBoost: 0.08,
+            },
+            slateSummary: {
+              totalSlates: 5,
+              totalCandidates: 18,
+              summarizedCandidates: 14,
+              missingCandidateSummaries: 4,
+              eligible: 6,
+              applied: 2,
+              suppressed: 4,
+              inactive: 8,
+              applicationRateWithinEligible: 33.33,
+              states: [
+                { key: 'inactive', count: 8, percentage: 57.14 },
+                { key: 'eligible', count: 4, percentage: 28.57 },
+                { key: 'applied', count: 2, percentage: 14.29 },
+              ],
+              reasons: [
+                { key: 'feature_disabled', count: 0, percentage: 0 },
+                { key: 'control', count: 2, percentage: 14.29 },
+                { key: 'not_available', count: 8, percentage: 57.14 },
+                { key: 'low_signal', count: 1, percentage: 7.14 },
+                { key: 'outside_window', count: 1, percentage: 7.14 },
+                { key: 'applied', count: 2, percentage: 14.29 },
+              ],
+              confidenceBuckets: [
+                { key: 'medium', count: 3, percentage: 21.43 },
+                { key: 'high', count: 2, percentage: 14.29 },
+                { key: 'not_surfaced', count: 9, percentage: 64.29 },
+              ],
+              boostBands: [
+                { key: 'none', count: 12, percentage: 85.71 },
+                { key: 'small', count: 1, percentage: 7.14 },
+                { key: 'medium', count: 1, percentage: 7.14 },
+              ],
+            },
+            variants: [
+              {
+                variant: 'control',
+                assignments: 11,
+                exposures: 7,
+                outcomes: [
+                  { type: 'chemistry_rerank.applied', count: 0 },
+                  { type: 'chemistry_rerank.match_opened', count: 2 },
+                  { type: 'chemistry_rerank.chat_started', count: 1 },
+                  { type: 'chemistry_rerank.plan_ready', count: 0 },
+                  { type: 'chemistry_rerank.plan_confirmed', count: 0 },
+                  { type: 'chemistry_rerank.follow_through_positive', count: 0 },
+                ],
+              },
+              {
+                variant: 'assist',
+                assignments: 10,
+                exposures: 8,
+                outcomes: [
+                  { type: 'chemistry_rerank.applied', count: 2 },
+                  { type: 'chemistry_rerank.match_opened', count: 4 },
+                  { type: 'chemistry_rerank.chat_started', count: 3 },
+                  { type: 'chemistry_rerank.plan_ready', count: 2 },
+                  { type: 'chemistry_rerank.plan_confirmed', count: 1 },
+                  { type: 'chemistry_rerank.follow_through_positive', count: 1 },
+                ],
+              },
+            ],
+          },
+        }),
+      });
+    });
     await page.route('**/api/admin/release/evidence', (route) => {
       route.fulfill({
         status: 200,
@@ -1933,10 +2027,14 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Operator message support')).toBeVisible();
     await expect(page.getByText('Plan readiness / proposal assist')).toBeVisible();
     await expect(page.getByText('Chemistry rerank · Avery')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Chemistry rerank evaluation' })).toBeVisible();
+    await expect(page.getByText('Safe reason breakdown')).toBeVisible();
+    await expect(page.getByText('Control held baseline order')).toBeVisible();
+    await expect(page.getByText('Inactive / no signal')).toBeVisible();
     await expect(page.getByText('Queue buckets')).toBeVisible();
     await expect(page.getByText('Action editor')).toBeVisible();
     await expect(page.getByText('Chemistry influence')).toBeVisible();
-    await expect(page.getByText('Bounded assist applied')).toBeVisible();
+    await expect(page.getByText('Bounded assist applied').first()).toBeVisible();
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();

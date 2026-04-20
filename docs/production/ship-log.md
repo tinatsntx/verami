@@ -2,6 +2,11 @@
 
 ## 2026-04-20
 
+- Phase 3U adds an operator-only chemistry evaluation layer on top of the bounded 3T rerank: admin ops now reads cached member-safe chemistry summaries plus `chemistry_rerank_v1` assignment/exposure/outcome counts to show eligible vs applied vs held-baseline volume, safe reason buckets, confidence buckets, boost bands, and per-variant downstream outcomes without exposing raw chemistry internals or public scores.
+- The chemistry rerank guardrails are now centralized and inspectable in one place, so the live top-window scope, score-delta window, staleness threshold, confidence floor, and max boost band can be tightened from one backend source of truth instead of drifting across the service and operator UI.
+- Concierge actionability and the match dossier now carry one explicit chemistry context line that keeps chemistry subordinate to trust, consent, verification, and live journey signals rather than letting operators over-index on it as a dominant ranking feature.
+- Intentionally left out of scope for Phase 3U: new chemistry inference work, member-facing chemistry expansion, public chemistry or reliability scores, launch-governance edits, realtime analytics infrastructure, or a broader ranking-system rewrite.
+
 - Phase 3T turned chemistry into a bounded private rerank instead of a public score: curated `/v1/matches` ordering now applies an optional `chemistry_rerank_v1` assist only after baseline ranking is already computed, only when both sides have chemistry-ready opt-in truth, only inside a small top-window / score-delta band, and only with member-safe states such as `applied`, `control`, `outside_window`, or `low_signal`.
 - Member-facing match detail now keeps chemistry explainability deliberately narrow and non-creepy: match cards and “Why Verami paired you” blocks can mention that optional chemistry settings lightly fine-tuned or held the baseline order, but they never expose a numeric chemistry score, raw vectors, or any certainty claim about attraction.
 - Concierge operators now see the same safe chemistry influence summary in the match dossier and experiment context, so they can tell whether chemistry assist was applied, held out as control, or stayed bounded without seeing raw internals or treating chemistry as a hard gate.

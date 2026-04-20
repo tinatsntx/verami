@@ -884,6 +884,7 @@ export type ConciergeActionability = {
   recommendedAction: string;
   suggestedPromptFamily: ConciergePromptFamily;
   priority: 'light' | 'normal' | 'high';
+  chemistryContext: string | null;
   planReadiness: PlanReadinessModel | null;
 };
 
@@ -960,6 +961,22 @@ function isRecentLowSafety(match: MatchDossier | null): boolean {
       (feedback) => typeof feedback.feltSafe === 'number' && feedback.feltSafe <= 2,
     ),
   );
+}
+
+function buildChemistryContext(match: MatchDossier): string | null {
+  if (!match.chemistryInfluence.length) {
+    return null;
+  }
+
+  if (match.chemistryInfluence.some((entry) => entry.applied)) {
+    return 'Chemistry lightly influenced at least one cached slate position here and still sits behind trust, consent, and live journey signals.';
+  }
+
+  if (match.chemistryInfluence.some((entry) => entry.state === 'eligible')) {
+    return 'Chemistry was available for this match, but the bounded rerank held the baseline curated order.';
+  }
+
+  return 'Chemistry did not produce a usable rerank signal for this match, so the baseline curated order stayed intact.';
 }
 
 function summarizeSharedFit(match: MatchDossier | null, member: MemberDossier | null): string[] {
@@ -1072,10 +1089,12 @@ function buildFollowThroughDrivenActionability(
   summary: MatchFollowThroughSummary,
   planReadiness: PlanReadinessModel,
 ): ConciergeActionability {
+  const chemistryContext = buildChemistryContext(match);
   const finish = (
-    actionability: Omit<ConciergeActionability, 'planReadiness'>,
+    actionability: Omit<ConciergeActionability, 'planReadiness' | 'chemistryContext'>,
   ): ConciergeActionability => ({
     ...actionability,
+    chemistryContext,
     planReadiness,
   });
 
@@ -1241,10 +1260,12 @@ export function buildConciergeActionability(
   }
 
   const planReadiness = buildOperatorPlanReadiness(match);
+  const chemistryContext = buildChemistryContext(match);
   const finish = (
-    actionability: Omit<ConciergeActionability, 'planReadiness'>,
+    actionability: Omit<ConciergeActionability, 'planReadiness' | 'chemistryContext'>,
   ): ConciergeActionability => ({
     ...actionability,
+    chemistryContext,
     planReadiness,
   });
 

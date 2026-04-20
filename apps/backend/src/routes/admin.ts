@@ -38,6 +38,7 @@ import {
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
+import { buildChemistryRerankEvaluation } from "../services/chemistryRerankEvaluation";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getFirstCohortActivationGate } from "../services/releaseSignoff";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
@@ -1222,6 +1223,14 @@ router.get(
         }))
         .sort((left, right) => right.count - left.count || left.variant.localeCompare(right.variant)),
     });
+  }),
+);
+
+router.get(
+  "/experiments/chemistry-rerank/evaluation",
+  asyncHandler(async (_req, res) => {
+    const item = await buildChemistryRerankEvaluation();
+    res.json({ ok: true, item });
   }),
 );
 

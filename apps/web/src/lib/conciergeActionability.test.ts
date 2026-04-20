@@ -221,6 +221,57 @@ describe('conciergeActionability', () => {
     expect(actionability?.planReadiness?.state).toBe('ready_for_light_plan_ask');
   });
 
+  it('keeps chemistry influence subordinate when a bounded rerank was applied', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        chemistryInfluence: [
+          {
+            memberId: 'member-a',
+            memberName: 'Avery',
+            counterpartId: 'member-b',
+            counterpartName: 'Jordan',
+            eligible: true,
+            applied: true,
+            state: 'applied',
+            reason: 'applied',
+            confidenceBucket: 'high',
+            boostBand: 'small',
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.chemistryContext).toContain('lightly influenced');
+    expect(actionability?.chemistryContext).toContain('trust, consent, and live journey signals');
+  });
+
+  it('explains when chemistry was available but the bounded rerank held baseline ordering', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        chemistryInfluence: [
+          {
+            memberId: 'member-a',
+            memberName: 'Avery',
+            counterpartId: 'member-b',
+            counterpartName: 'Jordan',
+            eligible: true,
+            applied: false,
+            state: 'eligible',
+            reason: 'control',
+            confidenceBucket: null,
+            boostBand: 'none',
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.chemistryContext).toBe(
+      'Chemistry was available for this match, but the bounded rerank held the baseline curated order.',
+    );
+  });
+
   it('maps the shared follow-through summary into queue-driven operator actionability', () => {
     const actionability = buildConciergeActionability(
       createMatchDossier({

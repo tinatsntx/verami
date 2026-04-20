@@ -145,6 +145,75 @@ type MatchRankingRollout = {
   }>;
 };
 
+type ChemistryRerankEvaluationBreakdownKey =
+  | 'inactive'
+  | 'eligible'
+  | 'applied'
+  | 'feature_disabled'
+  | 'control'
+  | 'not_available'
+  | 'low_signal'
+  | 'outside_window'
+  | 'medium'
+  | 'high'
+  | 'not_surfaced'
+  | 'none'
+  | 'small';
+
+type ChemistryRerankEvaluationBreakdown = {
+  key: ChemistryRerankEvaluationBreakdownKey;
+  count: number;
+  percentage: number | null;
+};
+
+type ChemistryRerankEvaluation = {
+  key: string;
+  featureEnabled: boolean;
+  experiment: {
+    id: string;
+    key: string;
+    active: boolean;
+    startAt: string | null;
+    endAt: string | null;
+    variants: string[];
+  } | null;
+  tuning: {
+    topWindowSize: number;
+    scoreDeltaWindow: number;
+    staleAfterDays: number;
+    minConfidenceForRerank: number;
+    highConfidenceThreshold: number;
+    smallBoostScoreThreshold: number;
+    mediumBoostScoreThreshold: number;
+    smallBoost: number;
+    mediumBoost: number;
+  };
+  slateSummary: {
+    totalSlates: number;
+    totalCandidates: number;
+    summarizedCandidates: number;
+    missingCandidateSummaries: number;
+    eligible: number;
+    applied: number;
+    suppressed: number;
+    inactive: number;
+    applicationRateWithinEligible: number | null;
+    states: ChemistryRerankEvaluationBreakdown[];
+    reasons: ChemistryRerankEvaluationBreakdown[];
+    confidenceBuckets: ChemistryRerankEvaluationBreakdown[];
+    boostBands: ChemistryRerankEvaluationBreakdown[];
+  };
+  variants: Array<{
+    variant: string;
+    assignments: number;
+    exposures: number;
+    outcomes: Array<{
+      type: string;
+      count: number;
+    }>;
+  }>;
+};
+
 type TrustFeatureStatus = {
   key: string;
   label: string;
@@ -868,6 +937,52 @@ function formatJourneyExperimentOutcomeLabel(value: string | null): string {
   return value ? value.replaceAll('.', ' · ').replaceAll('_', ' ') : 'No outcome yet';
 }
 
+function formatChemistryReasonLabel(
+  value: ChemistryRerankEvaluation['slateSummary']['reasons'][number]['key'],
+): string {
+  if (value === 'applied') {
+    return 'Bounded assist applied';
+  }
+  if (value === 'control') {
+    return 'Control held baseline order';
+  }
+  if (value === 'outside_window') {
+    return 'Outside bounded rerank window';
+  }
+  if (value === 'low_signal') {
+    return 'Low signal';
+  }
+  if (value === 'feature_disabled') {
+    return 'Feature flag disabled';
+  }
+  if (value === 'not_available') {
+    return 'No usable chemistry signal';
+  }
+  return formatStatusLabel(value);
+}
+
+function formatChemistryOutcomeLabel(value: string): string {
+  if (value === 'chemistry_rerank.applied') {
+    return 'Applied';
+  }
+  if (value === 'chemistry_rerank.match_opened') {
+    return 'Match opened';
+  }
+  if (value === 'chemistry_rerank.chat_started') {
+    return 'Chat started';
+  }
+  if (value === 'chemistry_rerank.plan_ready') {
+    return 'Plan ready';
+  }
+  if (value === 'chemistry_rerank.plan_confirmed') {
+    return 'Plan confirmed';
+  }
+  if (value === 'chemistry_rerank.follow_through_positive') {
+    return 'Positive follow-through';
+  }
+  return formatStatusLabel(value.replaceAll('.', ' '));
+}
+
 function releasePostureTone(
   status: ReleaseLaunchPosture['status'] | null | undefined,
 ): 'healthy' | 'watch' | 'alert' {
@@ -1099,6 +1214,9 @@ export function OpsPage() {
   const [identity, setIdentity] = useState<IdentityItem[]>([]);
   const [matchOps, setMatchOps] = useState<MatchOpsMetrics | null>(null);
   const [rankingRollout, setRankingRollout] = useState<MatchRankingRollout | null>(null);
+  const [chemistryEvaluation, setChemistryEvaluation] = useState<ChemistryRerankEvaluation | null>(
+    null,
+  );
   const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
   const [releaseEvidence, setReleaseEvidence] = useState<ReleaseEvidenceBundle | null>(null);
   const [conciergeWorkspace, setConciergeWorkspace] = useState<AdminConciergeWorkspace | null>(
@@ -1207,6 +1325,7 @@ export function OpsPage() {
         identityResp,
         matchOpsResp,
         rolloutResp,
+        chemistryEvaluationResp,
         pilotHealthResp,
         releaseEvidenceResp,
         conciergeWorkspaceResp,
@@ -1217,6 +1336,9 @@ export function OpsPage() {
         fetchJson<{ ok: true; metrics: MatchOpsMetrics }>('/api/admin/match-ops/metrics?limit=7'),
         fetchJson<{ ok: true } & MatchRankingRollout>(
           '/api/admin/experiments/match-ranking/rollout',
+        ),
+        fetchJson<{ ok: true; item: ChemistryRerankEvaluation }>(
+          '/api/admin/experiments/chemistry-rerank/evaluation',
         ),
         fetchJson<{ item: PilotHealthSnapshot }>('/api/admin/pilot/health'),
         fetchJson<{ item: ReleaseEvidenceBundle }>('/api/admin/release/evidence'),
@@ -1240,6 +1362,7 @@ export function OpsPage() {
       setIdentity(identityResp.items);
       setMatchOps(matchOpsResp.metrics);
       setRankingRollout(rolloutResp);
+      setChemistryEvaluation(chemistryEvaluationResp.item);
       setPilotHealth(pilotHealthResp.item);
       setReleaseEvidence(releaseEvidenceResp.item);
       setConciergeWorkspace(conciergeWorkspaceResp.workspace);
@@ -1417,6 +1540,65 @@ export function OpsPage() {
         );
       }),
     [rankingRollout],
+  );
+
+  const chemistryVariantRows = useMemo(
+    () =>
+      (chemistryEvaluation?.variants ?? []).map((variant) => {
+        const readOutcome = (type: string) =>
+          variant.outcomes.find((item) => item.type === type)?.count ?? 0;
+
+        return (
+          <tr key={variant.variant}>
+            <td>{variant.variant}</td>
+            <td>{variant.assignments}</td>
+            <td>{variant.exposures}</td>
+            <td>{readOutcome('chemistry_rerank.applied')}</td>
+            <td>{readOutcome('chemistry_rerank.match_opened')}</td>
+            <td>{readOutcome('chemistry_rerank.chat_started')}</td>
+            <td>{readOutcome('chemistry_rerank.plan_ready')}</td>
+            <td>{readOutcome('chemistry_rerank.plan_confirmed')}</td>
+            <td>{readOutcome('chemistry_rerank.follow_through_positive')}</td>
+          </tr>
+        );
+      }),
+    [chemistryEvaluation],
+  );
+
+  const chemistryReasonRows = useMemo(
+    () =>
+      (chemistryEvaluation?.slateSummary.reasons ?? []).map((entry) => (
+        <tr key={entry.key}>
+          <td>{formatChemistryReasonLabel(entry.key)}</td>
+          <td>{entry.count}</td>
+          <td>{formatPercent(entry.percentage)}</td>
+        </tr>
+      )),
+    [chemistryEvaluation],
+  );
+
+  const chemistryConfidenceRows = useMemo(
+    () =>
+      (chemistryEvaluation?.slateSummary.confidenceBuckets ?? []).map((entry) => (
+        <tr key={entry.key}>
+          <td>{formatStatusLabel(entry.key)}</td>
+          <td>{entry.count}</td>
+          <td>{formatPercent(entry.percentage)}</td>
+        </tr>
+      )),
+    [chemistryEvaluation],
+  );
+
+  const chemistryBoostRows = useMemo(
+    () =>
+      (chemistryEvaluation?.slateSummary.boostBands ?? []).map((entry) => (
+        <tr key={entry.key}>
+          <td>{formatStatusLabel(entry.key)}</td>
+          <td>{entry.count}</td>
+          <td>{formatPercent(entry.percentage)}</td>
+        </tr>
+      )),
+    [chemistryEvaluation],
   );
 
   const matchOpsAlertCards = useMemo(
@@ -3746,6 +3928,207 @@ export function OpsPage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
+            <h2>Chemistry rerank evaluation</h2>
+            <p className="muted">
+              Internal-only guardrails and outcome readouts for the bounded chemistry assist.
+            </p>
+          </div>
+          {chemistryEvaluation ? (
+            <>
+              <div className="ops-kpi-grid">
+                <div className="ops-kpi">
+                  <span>Experiment key</span>
+                  <strong>{chemistryEvaluation.key}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Feature flag</span>
+                  <strong>{chemistryEvaluation.featureEnabled ? 'On' : 'Off'}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Experiment active</span>
+                  <strong>{chemistryEvaluation.experiment?.active ? 'Yes' : 'No'}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Cached slates</span>
+                  <strong>{chemistryEvaluation.slateSummary.totalSlates}</strong>
+                  <small>
+                    {chemistryEvaluation.slateSummary.totalCandidates} candidates ·{' '}
+                    {chemistryEvaluation.slateSummary.summarizedCandidates} summarized
+                  </small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Eligible candidates</span>
+                  <strong>{chemistryEvaluation.slateSummary.eligible}</strong>
+                  <small>
+                    {chemistryEvaluation.slateSummary.applied} applied ·{' '}
+                    {chemistryEvaluation.slateSummary.suppressed} held baseline
+                  </small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Inactive / no signal</span>
+                  <strong>{chemistryEvaluation.slateSummary.inactive}</strong>
+                  <small>Trust, consent, or chemistry readiness kept baseline ordering intact</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Applied within eligible</span>
+                  <strong>
+                    {formatPercent(chemistryEvaluation.slateSummary.applicationRateWithinEligible)}
+                  </strong>
+                  <small>
+                    {chemistryEvaluation.slateSummary.missingCandidateSummaries} cached candidates
+                    without a safe chemistry summary
+                  </small>
+                </div>
+              </div>
+
+              <div className="ops-note">
+                Chemistry stays optional, additive, bounded, and private. These diagnostics use
+                cached member-safe slate summaries plus experiment telemetry only; they do not
+                expose raw chemistry vectors, numeric chemistry scores, or counterpart-only detail.
+              </div>
+
+              <div className="ops-kpi-grid">
+                <div className="ops-kpi">
+                  <span>Top rerank window</span>
+                  <strong>{chemistryEvaluation.tuning.topWindowSize}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Score delta window</span>
+                  <strong>{chemistryEvaluation.tuning.scoreDeltaWindow}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Stale after</span>
+                  <strong>{chemistryEvaluation.tuning.staleAfterDays} days</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Confidence floor</span>
+                  <strong>{chemistryEvaluation.tuning.minConfidenceForRerank}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>High-confidence threshold</span>
+                  <strong>{chemistryEvaluation.tuning.highConfidenceThreshold}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Max boost band</span>
+                  <strong>{chemistryEvaluation.tuning.mediumBoost}</strong>
+                  <small>
+                    Small {chemistryEvaluation.tuning.smallBoost} @{' '}
+                    {chemistryEvaluation.tuning.smallBoostScoreThreshold} · medium @{' '}
+                    {chemistryEvaluation.tuning.mediumBoostScoreThreshold}
+                  </small>
+                </div>
+              </div>
+
+              <div className="ops-form-grid">
+                <div className="ops-form-panel">
+                  <h3>Safe reason breakdown</h3>
+                  <div className="ops-table-wrapper">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>Reason</th>
+                          <th>Count</th>
+                          <th>Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chemistryReasonRows.length ? (
+                          chemistryReasonRows
+                        ) : (
+                          <tr>
+                            <td colSpan={3}>No chemistry summaries yet.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="ops-form-panel">
+                  <h3>Confidence bucket breakdown</h3>
+                  <div className="ops-table-wrapper">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>Bucket</th>
+                          <th>Count</th>
+                          <th>Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chemistryConfidenceRows.length ? (
+                          chemistryConfidenceRows
+                        ) : (
+                          <tr>
+                            <td colSpan={3}>No chemistry summaries yet.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="ops-form-panel">
+                  <h3>Boost-band breakdown</h3>
+                  <div className="ops-table-wrapper">
+                    <table className="ops-table">
+                      <thead>
+                        <tr>
+                          <th>Boost band</th>
+                          <th>Count</th>
+                          <th>Share</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chemistryBoostRows.length ? (
+                          chemistryBoostRows
+                        ) : (
+                          <tr>
+                            <td colSpan={3}>No chemistry summaries yet.</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div className="ops-table-wrapper">
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>Variant</th>
+                      <th>Assignments</th>
+                      <th>Exposures</th>
+                      <th>{formatChemistryOutcomeLabel('chemistry_rerank.applied')}</th>
+                      <th>{formatChemistryOutcomeLabel('chemistry_rerank.match_opened')}</th>
+                      <th>{formatChemistryOutcomeLabel('chemistry_rerank.chat_started')}</th>
+                      <th>{formatChemistryOutcomeLabel('chemistry_rerank.plan_ready')}</th>
+                      <th>{formatChemistryOutcomeLabel('chemistry_rerank.plan_confirmed')}</th>
+                      <th>
+                        {formatChemistryOutcomeLabel('chemistry_rerank.follow_through_positive')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chemistryVariantRows.length ? (
+                      chemistryVariantRows
+                    ) : (
+                      <tr>
+                        <td colSpan={9}>No chemistry experiment activity yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <p className="muted">Chemistry diagnostics are not available yet.</p>
+          )}
         </div>
 
         <div className="ops-card">

@@ -224,6 +224,9 @@ export function MatchDossierCard({
             {actionability.recommendedAction}
           </p>
           <p className="mt-1 text-sm text-slate-600">{actionability.reasonSummary}</p>
+          {actionability.chemistryContext ? (
+            <p className="mt-2 text-xs text-slate-500">{actionability.chemistryContext}</p>
+          ) : null}
         </div>
       ) : null}
 

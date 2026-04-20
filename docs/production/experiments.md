@@ -76,6 +76,19 @@ This document tracks the production-safe experiment keys wired into the member j
   - `chemistry_rerank.plan_ready`
   - `chemistry_rerank.plan_confirmed`
   - `chemistry_rerank.follow_through_positive`
+- Guardrails:
+  - chemistry stays optional, additive-only, top-window bounded, and never a hard gate
+  - no raw chemistry vectors, embeddings, or public chemistry score are exposed anywhere
+  - low-confidence, stale, opted-out, control, and unavailable states all preserve the baseline curated order
+- Internal evaluation readouts:
+  - `/api/admin/experiments/chemistry-rerank/evaluation`
+  - `/admin/ops` chemistry rerank evaluation card
+  - sourced only from cached member-safe slate summaries plus experiment assignment/exposure/outcome counts
+  - tuning surfaces the live top-window, score-delta, staleness, confidence, and max-boost guardrails so operators can tighten the feature without widening it into a general analytics project
+- Success signals:
+  - applied remains a minority of eligible candidates
+  - assist shows healthier downstream match-opened / chat-started / plan-ready / plan-confirmed / positive follow-through counts than control
+  - safe reason and confidence breakdowns stay dominated by `not_available`, `control`, or bounded low-signal holdouts rather than large applied counts
 
 ### `concierge_queue_strategy_v1`
 
@@ -96,5 +109,6 @@ This document tracks the production-safe experiment keys wired into the member j
 
 - Member routes only render copy-family hints such as balanced, affirming, direct, gentle, plan-forward, light, or specific framing.
 - Chemistry rerank is private, optional, and bounded: it can lightly assist curated ordering when both sides already opted in and high-confidence chemistry truth is present, but it never becomes a public score or a hard gate.
+- Chemistry evaluation readouts are internal-only and exist to tune or tighten the feature, not to create a second ranking system or expose member-facing chemistry metrics.
 - Operator routes can inspect experiment key, variant/copy family, latest exposure, and latest durable outcome in the concierge workspace.
 - This layer is deliberately not a general analytics dashboard, scheduler, or outbound messaging system.

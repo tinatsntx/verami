@@ -40,6 +40,18 @@ export type ChemistryRerankMemberState = 'inactive' | 'eligible' | 'applied';
 export type ChemistryRerankConfidenceBucket = 'low' | 'medium' | 'high';
 export type ChemistryRerankBoostBand = 'none' | 'small' | 'medium';
 
+export type ChemistryRerankTuning = {
+  topWindowSize: number;
+  scoreDeltaWindow: number;
+  staleAfterDays: number;
+  minConfidenceForRerank: number;
+  highConfidenceThreshold: number;
+  smallBoostScoreThreshold: number;
+  mediumBoostScoreThreshold: number;
+  smallBoost: number;
+  mediumBoost: number;
+};
+
 export type ChemistryRerankDecision = {
   eligible: boolean;
   applied: boolean;
@@ -122,6 +134,26 @@ function resolveMediumBoost(): number {
     DEFAULT_MEDIUM_BOOST,
   );
   return Math.max(configured, resolveSmallBoost());
+}
+
+export function resolveChemistryRerankTuning(): ChemistryRerankTuning {
+  const smallBoost = resolveSmallBoost();
+  const mediumBoost = Math.max(
+    parsePositiveNumber(process.env.CHEMISTRY_RERANK_MEDIUM_BOOST, DEFAULT_MEDIUM_BOOST),
+    smallBoost,
+  );
+
+  return {
+    topWindowSize: resolveTopWindowSize(),
+    scoreDeltaWindow: resolveScoreDeltaWindow(),
+    staleAfterDays: resolveStaleAfterDays(),
+    minConfidenceForRerank: MIN_CONFIDENCE_FOR_RERANK,
+    highConfidenceThreshold: HIGH_CONFIDENCE_THRESHOLD,
+    smallBoostScoreThreshold: SMALL_BOOST_SCORE_THRESHOLD,
+    mediumBoostScoreThreshold: MEDIUM_BOOST_SCORE_THRESHOLD,
+    smallBoost,
+    mediumBoost,
+  };
 }
 
 function round3(value: number): number {

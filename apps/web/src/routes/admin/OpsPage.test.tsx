@@ -1218,6 +1218,102 @@ describe('OpsPage', () => {
           );
         }
 
+        if (url.includes('/api/admin/experiments/chemistry-rerank/evaluation')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ok: true,
+                item: {
+                  key: 'chemistry_rerank_v1',
+                  featureEnabled: true,
+                  experiment: {
+                    id: 'exp-chem-1',
+                    key: 'chemistry_rerank_v1',
+                    active: true,
+                    startAt: '2026-03-16T00:00:00.000Z',
+                    endAt: null,
+                    variants: ['control', 'assist'],
+                  },
+                  tuning: {
+                    topWindowSize: 6,
+                    scoreDeltaWindow: 0.12,
+                    staleAfterDays: 30,
+                    minConfidenceForRerank: 0.55,
+                    highConfidenceThreshold: 0.78,
+                    smallBoostScoreThreshold: 0.62,
+                    mediumBoostScoreThreshold: 0.82,
+                    smallBoost: 0.04,
+                    mediumBoost: 0.08,
+                  },
+                  slateSummary: {
+                    totalSlates: 5,
+                    totalCandidates: 18,
+                    summarizedCandidates: 14,
+                    missingCandidateSummaries: 4,
+                    eligible: 6,
+                    applied: 2,
+                    suppressed: 4,
+                    inactive: 8,
+                    applicationRateWithinEligible: 33.33,
+                    states: [
+                      { key: 'inactive', count: 8, percentage: 57.14 },
+                      { key: 'eligible', count: 4, percentage: 28.57 },
+                      { key: 'applied', count: 2, percentage: 14.29 },
+                    ],
+                    reasons: [
+                      { key: 'feature_disabled', count: 0, percentage: 0 },
+                      { key: 'control', count: 2, percentage: 14.29 },
+                      { key: 'not_available', count: 8, percentage: 57.14 },
+                      { key: 'low_signal', count: 1, percentage: 7.14 },
+                      { key: 'outside_window', count: 1, percentage: 7.14 },
+                      { key: 'applied', count: 2, percentage: 14.29 },
+                    ],
+                    confidenceBuckets: [
+                      { key: 'medium', count: 3, percentage: 21.43 },
+                      { key: 'high', count: 2, percentage: 14.29 },
+                      { key: 'not_surfaced', count: 9, percentage: 64.29 },
+                    ],
+                    boostBands: [
+                      { key: 'none', count: 12, percentage: 85.71 },
+                      { key: 'small', count: 1, percentage: 7.14 },
+                      { key: 'medium', count: 1, percentage: 7.14 },
+                    ],
+                  },
+                  variants: [
+                    {
+                      variant: 'control',
+                      assignments: 11,
+                      exposures: 7,
+                      outcomes: [
+                        { type: 'chemistry_rerank.applied', count: 0 },
+                        { type: 'chemistry_rerank.match_opened', count: 2 },
+                        { type: 'chemistry_rerank.chat_started', count: 1 },
+                        { type: 'chemistry_rerank.plan_ready', count: 0 },
+                        { type: 'chemistry_rerank.plan_confirmed', count: 0 },
+                        { type: 'chemistry_rerank.follow_through_positive', count: 0 },
+                      ],
+                    },
+                    {
+                      variant: 'assist',
+                      assignments: 10,
+                      exposures: 8,
+                      outcomes: [
+                        { type: 'chemistry_rerank.applied', count: 2 },
+                        { type: 'chemistry_rerank.match_opened', count: 4 },
+                        { type: 'chemistry_rerank.chat_started', count: 3 },
+                        { type: 'chemistry_rerank.plan_ready', count: 2 },
+                        { type: 'chemistry_rerank.plan_confirmed', count: 1 },
+                        { type: 'chemistry_rerank.follow_through_positive', count: 1 },
+                      ],
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }
+
         if (url.includes('/api/admin/release/evidence')) {
           return Promise.resolve(
             new Response(
@@ -2206,8 +2302,17 @@ describe('OpsPage', () => {
     expect(screen.getByText('Phone verification')).toBeInTheDocument();
     expect(screen.getAllByText('Worker backlog').length).toBeGreaterThan(0);
     expect(screen.getByText('Ranking rollout')).toBeInTheDocument();
+    expect(screen.getByText('Chemistry rerank evaluation')).toBeInTheDocument();
     expect(screen.getByText('Canonical backend')).toBeInTheDocument();
     expect(screen.getByText('stability_rcfa')).toBeInTheDocument();
+    expect(screen.getByText('chemistry_rerank_v1')).toBeInTheDocument();
+    expect(screen.getByText('Safe reason breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Confidence bucket breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Boost-band breakdown')).toBeInTheDocument();
+    expect(screen.getByText('Control held baseline order')).toBeInTheDocument();
+    expect(screen.getAllByText('Bounded assist applied').length).toBeGreaterThan(0);
+    expect(screen.getByText('Inactive / no signal')).toBeInTheDocument();
+    expect(screen.getByText('33.33%')).toBeInTheDocument();
     expect(screen.getByText('Launch posture')).toBeInTheDocument();
     expect(screen.getByText(/Managed runner managed/i)).toBeInTheDocument();
     expect(
@@ -2251,7 +2356,7 @@ describe('OpsPage', () => {
     expect(screen.getByRole('heading', { name: 'Avery' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avery + Jordan' })).toBeInTheDocument();
     expect(screen.getByText('Chemistry influence')).toBeInTheDocument();
-    expect(screen.getByText('Bounded assist applied')).toBeInTheDocument();
+    expect(screen.getAllByText('Bounded assist applied').length).toBeGreaterThan(0);
     expect(screen.getByText('Plan readiness / proposal assist')).toBeInTheDocument();
     expect(screen.getByText('Date-day check-in / recovery loop')).toBeInTheDocument();
     expect(screen.getByText('Outcome resolution / second-date loop')).toBeInTheDocument();
