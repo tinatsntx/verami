@@ -1,5 +1,6 @@
 import { type ConciergeAction, type Prisma } from '../prismaClient';
 import { prisma } from '../db/prisma';
+import { type JourneyExperimentKey } from '../domain/experiments/journeyExperiments';
 import {
   buildConciergeOperatorContext,
   buildConciergeSnapshotSummary,
@@ -46,6 +47,10 @@ import {
   type MatchFollowThroughSummary,
   type MemberFollowThroughSummary,
 } from './followThroughSummary';
+import {
+  loadJourneyExperimentActivitySummaries,
+  type JourneyExperimentActivitySummary,
+} from './journeyExperimentService';
 import { isPhoneVerified } from './phoneVerificationState';
 
 type WorkspaceParams = {
@@ -68,6 +73,12 @@ type ConciergeQueueState = {
 
 type ConciergeBucketCounts = Record<ConciergeQueueBucket, number>;
 
+const MATCH_JOURNEY_EXPERIMENT_KEYS: JourneyExperimentKey[] = [
+  'warm_intro_guidance_v1',
+  'conversation_reengagement_v1',
+  'proposal_assist_v1',
+];
+
 type WarmIntroLoopStatus = WarmIntroResolutionStatus;
 
 type WarmIntroLoopMemberState = {
@@ -79,6 +90,27 @@ type WarmIntroLoopMemberState = {
   viewedAt: string | null;
   respondedAt: string | null;
 };
+
+function buildAdminJourneyExperimentSummaries(params: {
+  userIds: string[];
+  labelByUserId: Map<string, string>;
+  activityByUserId: Map<string, JourneyExperimentActivitySummary[]>;
+}): AdminJourneyExperimentSummary[] {
+  return params.userIds.flatMap((userId) =>
+    (params.activityByUserId.get(userId) ?? []).map((entry) => ({
+      userId,
+      userLabel: params.labelByUserId.get(userId) ?? 'Member',
+      key: entry.key,
+      variant: entry.variant,
+      memberVisible: entry.memberVisible,
+      copyFamily: entry.copyFamily,
+      latestExposureSurface: entry.latestExposureSurface,
+      latestExposureAt: entry.latestExposureAt,
+      latestOutcomeType: entry.latestOutcomeType,
+      latestOutcomeAt: entry.latestOutcomeAt,
+    })),
+  );
+}
 
 type WarmIntroLoopSummary = {
   packetId: string;
@@ -104,6 +136,19 @@ type ConciergeTargetActionPanel = {
   activeAction: ConciergeActionRecord | null;
   history: ConciergeActionRecord[];
   timeline: ConciergeActionTimelineEvent[];
+};
+
+type AdminJourneyExperimentSummary = {
+  userId: string;
+  userLabel: string;
+  key: JourneyExperimentKey;
+  variant: string;
+  memberVisible: boolean;
+  copyFamily: string | null;
+  latestExposureSurface: string | null;
+  latestExposureAt: string | null;
+  latestOutcomeType: string | null;
+  latestOutcomeAt: string | null;
 };
 
 type BaseQueueMember = {
@@ -321,6 +366,7 @@ type BaseMatchDossier = {
   dateStake: MatchStakeSummary | null;
   warmIntroLoop: WarmIntroLoopSummary | null;
   followThrough: MatchFollowThroughSummary | null;
+  experiments: AdminJourneyExperimentSummary[];
   safety: {
     pairReportCount: number;
     openModerationCases: number;
@@ -334,6 +380,9 @@ type MatchDossier = BaseMatchDossier & {
 export type AdminConciergeWorkspace = {
   generatedAt: string;
   viewerAdminId: string | null;
+  experiments: {
+    queueStrategy: AdminJourneyExperimentSummary | null;
+  };
   queue: {
     bucketCounts: ConciergeBucketCounts;
     members: QueueMember[];
@@ -1867,6 +1916,7 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
     dateStake: serializeStake(match),
     warmIntroLoop: null,
     followThrough: null,
+    experiments: [],
     safety: {
       pairReportCount,
       openModerationCases,
@@ -2270,6 +2320,37 @@ export async function buildAdminConciergeWorkspace(
       return left.label.localeCompare(right.label);
     });
 
+  const matchExperimentActivity =
+    enhancedMatchBase && enhancedMatchBase.members.length
+      ? await loadJourneyExperimentActivitySummaries({
+          userIds: enhancedMatchBase.members.map((memberItem) => memberItem.id),
+          keys: MATCH_JOURNEY_EXPERIMENT_KEYS,
+        })
+      : new Map<string, JourneyExperimentActivitySummary[]>();
+  const matchExperiments = enhancedMatchBase
+    ? buildAdminJourneyExperimentSummaries({
+        userIds: enhancedMatchBase.members.map((memberItem) => memberItem.id),
+        labelByUserId: new Map(
+          enhancedMatchBase.members.map((memberItem) => [memberItem.id, memberItem.displayName]),
+        ),
+        activityByUserId: matchExperimentActivity,
+      })
+    : [];
+  const queueStrategyActivity = params.viewerAdminId
+    ? await loadJourneyExperimentActivitySummaries({
+        userIds: [params.viewerAdminId],
+        keys: ['concierge_queue_strategy_v1'],
+      })
+    : new Map<string, JourneyExperimentActivitySummary[]>();
+  const queueStrategyExperiment =
+    params.viewerAdminId && queueStrategyActivity.has(params.viewerAdminId)
+      ? buildAdminJourneyExperimentSummaries({
+          userIds: [params.viewerAdminId],
+          labelByUserId: new Map([[params.viewerAdminId, 'Operator']]),
+          activityByUserId: queueStrategyActivity,
+        })[0] ?? null
+      : null;
+
   const member = enhancedMember
     ? {
         ...enhancedMember,
@@ -2284,6 +2365,7 @@ export async function buildAdminConciergeWorkspace(
   const match = enhancedMatchBase
     ? {
         ...enhancedMatchBase,
+        experiments: matchExperiments,
         queueState: buildQueueStateFromFollowThrough({
           summary: enhancedMatchBase.followThrough,
           latestAction:
@@ -2365,6 +2447,9 @@ export async function buildAdminConciergeWorkspace(
   return {
     generatedAt: new Date().toISOString(),
     viewerAdminId: params.viewerAdminId ?? null,
+    experiments: {
+      queueStrategy: queueStrategyExperiment,
+    },
     queue,
     selectedMemberId: member?.member.id ?? selectedMemberId ?? null,
     selectedMatchId: match?.match.matchId ?? selectedMatchId ?? null,

@@ -56,6 +56,47 @@ function formatNextStepLabel(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatExperimentKeyLabel(value: MatchDossier['experiments'][number]['key']): string {
+  if (value === 'warm_intro_guidance_v1') {
+    return 'Warm intro guidance';
+  }
+  if (value === 'conversation_reengagement_v1') {
+    return 'Conversation re-engagement';
+  }
+  if (value === 'proposal_assist_v1') {
+    return 'Proposal assist';
+  }
+  return 'Concierge queue strategy';
+}
+
+function formatExperimentVariantLabel(experiment: MatchDossier['experiments'][number]): string {
+  const variantLabel = experiment.variant
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const copyFamilyLabel =
+    experiment.copyFamily && experiment.copyFamily !== experiment.variant
+      ? experiment.copyFamily
+          .replaceAll('_', ' ')
+          .replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : null;
+  return copyFamilyLabel ? `${variantLabel} (${copyFamilyLabel})` : variantLabel;
+}
+
+function formatExperimentSurfaceLabel(value: string | null): string {
+  if (!value) {
+    return 'No exposure logged yet';
+  }
+  const [, surface] = value.split(':');
+  return (surface ?? value).replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function formatExperimentOutcomeLabel(value: string | null): string {
+  if (!value) {
+    return 'No outcome logged yet';
+  }
+  return value.replaceAll('.', ' · ').replaceAll('_', ' ');
+}
+
 function priorityClasses(priority: ConciergeActionability['priority'] | undefined): string {
   if (priority === 'high') {
     return 'bg-rose-100 text-rose-800';
@@ -177,6 +218,35 @@ export function MatchDossierCard({
               ))}
             </ul>
           ) : null}
+        </div>
+      ) : null}
+
+      {dossier.experiments.length ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Active experiment context
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {dossier.experiments.map((experiment) => (
+              <div
+                key={`${experiment.userId}-${experiment.key}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">
+                  {formatExperimentKeyLabel(experiment.key)} · {experiment.userLabel}
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatExperimentVariantLabel(experiment)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Exposure: {formatExperimentSurfaceLabel(experiment.latestExposureSurface)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Outcome: {formatExperimentOutcomeLabel(experiment.latestOutcomeType)}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
 

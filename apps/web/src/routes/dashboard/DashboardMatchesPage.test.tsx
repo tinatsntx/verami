@@ -16,6 +16,10 @@ const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMat
 const fetchGodModeStatusMock = vi.spyOn(dashboardApi, 'fetchGodModeStatus');
 const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMatchPlan');
 const logDashboardDateDayViewedMock = vi.spyOn(dashboardApi, 'logDashboardDateDayViewed');
+const logDashboardJourneyExperimentExposureMock = vi.spyOn(
+  dashboardApi,
+  'logDashboardJourneyExperimentExposure',
+);
 const logDashboardOutcomeResolutionViewedMock = vi.spyOn(
   dashboardApi,
   'logDashboardOutcomeResolutionViewed',
@@ -113,8 +117,29 @@ function buildWarmIntro(): dashboardApi.DashboardWarmIntroPacket {
   };
 }
 
+function buildExperiments(): dashboardApi.DashboardMatchExperiments {
+  return {
+    warmIntroGuidance: {
+      key: 'warm_intro_guidance_v1',
+      variant: 'affirming_bridge',
+      copyFamily: 'affirming',
+    },
+    conversationReengagement: {
+      key: 'conversation_reengagement_v1',
+      variant: 'gentle_reconnect',
+      copyFamily: 'gentle',
+    },
+    proposalAssist: {
+      key: 'proposal_assist_v1',
+      variant: 'specific_proposal',
+      copyFamily: 'specific',
+    },
+  };
+}
+
 function buildSummary(
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
+  experiments: dashboardApi.DashboardMatchExperiments | null = null,
 ): dashboardApi.DashboardSummary {
   const now = new Date().toISOString();
   return {
@@ -220,6 +245,7 @@ function buildSummary(
             text: 'I’m free Thursday after work if that fits.',
             createdAt: now,
           },
+          experiments: experiments ?? undefined,
         },
       ],
     },
@@ -252,6 +278,7 @@ function buildSummary(
 function buildMatchProfile(
   plan: dashboardApi.DashboardMatchPlan | null = null,
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
+  experiments: dashboardApi.DashboardMatchExperiments | null = null,
 ): dashboardApi.DashboardMatchProfile {
   return {
     matchId: 'match-1',
@@ -266,6 +293,7 @@ function buildMatchProfile(
     dateStake: null,
     plan,
     warmIntro,
+    experiments: experiments ?? undefined,
     snapshotSummary: {
       relationshipIntent: 'long_term',
       ageRange: { min: 30, max: 42 },
@@ -286,6 +314,7 @@ describe('DashboardMatchesPage', () => {
     fetchGodModeStatusMock.mockReset();
     confirmDashboardMatchPlanMock.mockReset();
     logDashboardDateDayViewedMock.mockReset();
+    logDashboardJourneyExperimentExposureMock.mockReset();
     logDashboardOutcomeResolutionViewedMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
@@ -299,6 +328,7 @@ describe('DashboardMatchesPage', () => {
       ok: true,
       plan: buildPlan(),
     });
+    logDashboardJourneyExperimentExposureMock.mockResolvedValue({ ok: true });
     logDashboardDateDayViewedMock.mockResolvedValue({
       ok: true,
       plan: buildPlan({
@@ -438,8 +468,11 @@ describe('DashboardMatchesPage', () => {
 
   it('shows the concierge warm intro packet and logs the member view', async () => {
     const warmIntro = buildWarmIntro();
-    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(warmIntro));
-    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(null, warmIntro));
+    const experiments = buildExperiments();
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(warmIntro, experiments));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(
+      buildMatchProfile(null, warmIntro, experiments),
+    );
 
     render(
       <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
@@ -460,10 +493,27 @@ describe('DashboardMatchesPage', () => {
     expect(screen.getByText('A good first topic')).toBeInTheDocument();
     expect(screen.getByText('What to do next')).toBeInTheDocument();
     expect(screen.getByText('Safety note')).toBeInTheDocument();
+    expect(screen.getByText('Confidence-first framing')).toBeInTheDocument();
+    expect(screen.getByText('Gentle reconnect framing')).toBeInTheDocument();
+    expect(screen.getByText('Specific proposal framing')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Interested' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(logDashboardWarmIntroViewedMock).toHaveBeenCalledWith('match-1');
+    });
+    await waitFor(() => {
+      expect(logDashboardJourneyExperimentExposureMock).toHaveBeenCalledWith('match-1', {
+        key: 'warm_intro_guidance_v1',
+        surface: 'dashboard_matches_warm_intro',
+      });
+      expect(logDashboardJourneyExperimentExposureMock).toHaveBeenCalledWith('match-1', {
+        key: 'conversation_reengagement_v1',
+        surface: 'dashboard_matches_conversation_momentum',
+      });
+      expect(logDashboardJourneyExperimentExposureMock).toHaveBeenCalledWith('match-1', {
+        key: 'proposal_assist_v1',
+        surface: 'dashboard_matches_plan_readiness',
+      });
     });
 
     await userEvent.click(screen.getByRole('button', { name: 'Interested' }));

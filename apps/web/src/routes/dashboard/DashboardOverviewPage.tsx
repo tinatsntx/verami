@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { fetchDashboardSummary, type DashboardSummary } from '../../api/dashboard';
+import {
+  fetchDashboardSummary,
+  logDashboardJourneyExperimentExposure,
+  type DashboardSummary,
+} from '../../api/dashboard';
 import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
 import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
@@ -19,6 +23,10 @@ import {
 } from '../../lib/conversationMomentum';
 import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
+import {
+  buildJourneyExperimentHint,
+  getJourneyExperimentContext,
+} from '../../lib/journeyExperiments';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
 import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
@@ -358,6 +366,31 @@ function findFeaturedPlanReadiness(summary: DashboardSummary) {
   );
 }
 
+function OverviewExperimentExposure(props: {
+  matchId: string;
+  keyName: 'warm_intro_guidance_v1' | 'conversation_reengagement_v1' | 'proposal_assist_v1';
+  surface:
+    | 'dashboard_overview_warm_intro'
+    | 'dashboard_overview_conversation_momentum'
+    | 'dashboard_overview_plan_readiness';
+}) {
+  const exposureKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const nextKey = `${props.keyName}:${props.surface}:${props.matchId}`;
+    if (exposureKeyRef.current === nextKey) {
+      return;
+    }
+    exposureKeyRef.current = nextKey;
+    void logDashboardJourneyExperimentExposure(props.matchId, {
+      key: props.keyName,
+      surface: props.surface,
+    }).catch(() => {});
+  }, [props.keyName, props.matchId, props.surface]);
+
+  return null;
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -433,6 +466,20 @@ export function DashboardOverviewPage() {
           partnerName: featuredWarmIntroMatch.partnerName,
         })
       : null;
+  const featuredWarmIntroExperiment = getJourneyExperimentContext(
+    featuredWarmIntroMatch?.experiments,
+    'warm_intro_guidance_v1',
+  );
+  const featuredMomentumExperiment = getJourneyExperimentContext(
+    featuredMomentum?.thread.experiments,
+    'conversation_reengagement_v1',
+  );
+  const featuredMomentumHint = buildJourneyExperimentHint(featuredMomentumExperiment);
+  const featuredProposalExperiment = getJourneyExperimentContext(
+    featuredPlanReadiness?.thread.experiments,
+    'proposal_assist_v1',
+  );
+  const featuredProposalHint = buildJourneyExperimentHint(featuredProposalExperiment);
   const planLoopMatch = findPlanLoopMatch(summary);
   const planLoopOutcome = planLoopMatch
     ? buildMatchOutcomeModel({
@@ -586,38 +633,67 @@ export function DashboardOverviewPage() {
               )
             ) : null}
             {featuredMomentum ? (
-              <ConversationMomentumCard
-                model={featuredMomentum.model}
-                title={`${featuredMomentum.thread.partnerName} conversation`}
-              />
+              <>
+                {featuredMomentumExperiment ? (
+                  <OverviewExperimentExposure
+                    matchId={featuredMomentum.thread.matchId}
+                    keyName={featuredMomentumExperiment.key}
+                    surface="dashboard_overview_conversation_momentum"
+                  />
+                ) : null}
+                <ConversationMomentumCard
+                  model={featuredMomentum.model}
+                  title={`${featuredMomentum.thread.partnerName} conversation`}
+                  experimentHint={featuredMomentumHint}
+                />
+              </>
             ) : null}
             {featuredPlanReadiness ? (
-              <PlanReadinessCard
-                model={featuredPlanReadiness.model}
-                title={`${featuredPlanReadiness.thread.partnerName} proposal assist`}
-              />
+              <>
+                {featuredProposalExperiment ? (
+                  <OverviewExperimentExposure
+                    matchId={featuredPlanReadiness.thread.matchId}
+                    keyName={featuredProposalExperiment.key}
+                    surface="dashboard_overview_plan_readiness"
+                  />
+                ) : null}
+                <PlanReadinessCard
+                  model={featuredPlanReadiness.model}
+                  title={`${featuredPlanReadiness.thread.partnerName} proposal assist`}
+                  experimentHint={featuredProposalHint}
+                />
+              </>
             ) : null}
             {featuredWarmIntro && featuredWarmIntroMatch ? (
-              <IntroResolutionCard
-                packet={featuredWarmIntro}
-                partnerName={featuredWarmIntroMatch.partnerName}
-                title="Introduction status"
-                messagesHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
-                  featuredWarmIntroMatch.matchId,
-                )}`}
-                conciergeHref={
-                  featuredWarmIntroConciergePrompt
-                    ? `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(
-                        featuredWarmIntroConciergePrompt.mode,
-                      )}&conciergePrefill=${encodeURIComponent(
-                        featuredWarmIntroConciergePrompt.prompt,
-                      )}`
-                    : null
-                }
-                reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
-                  featuredWarmIntroMatch.matchId,
-                )}`}
-              />
+              <>
+                {featuredWarmIntroExperiment ? (
+                  <OverviewExperimentExposure
+                    matchId={featuredWarmIntroMatch.matchId}
+                    keyName={featuredWarmIntroExperiment.key}
+                    surface="dashboard_overview_warm_intro"
+                  />
+                ) : null}
+                <IntroResolutionCard
+                  packet={featuredWarmIntro}
+                  partnerName={featuredWarmIntroMatch.partnerName}
+                  title="Introduction status"
+                  messagesHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                    featuredWarmIntroMatch.matchId,
+                  )}`}
+                  conciergeHref={
+                    featuredWarmIntroConciergePrompt
+                      ? `/dashboard/messages?tab=concierge&conciergeMode=${encodeURIComponent(
+                          featuredWarmIntroConciergePrompt.mode,
+                        )}&conciergePrefill=${encodeURIComponent(
+                          featuredWarmIntroConciergePrompt.prompt,
+                        )}`
+                      : null
+                  }
+                  reportBlockHref={`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(
+                    featuredWarmIntroMatch.matchId,
+                  )}`}
+                />
+              </>
             ) : null}
             {hasStakeStatus ? (
               <article className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">

@@ -5,8 +5,14 @@ import { Prisma } from '../prismaClient';
 
 import { chemistryV2Enabled } from '../config/flags';
 import { prisma } from '../db/prisma';
+import { type JourneyExperimentKey } from '../domain/experiments/journeyExperiments';
 import { AppError, asyncHandler } from '../middleware/errors';
 import { isGodModeRequest } from '../services/godMode';
+import {
+  recordJourneyExperimentExposure,
+  recordJourneyExperimentOutcome,
+  resolveMemberJourneyExperimentContexts,
+} from '../services/journeyExperimentService';
 import { resolveMembershipTier } from '../services/membershipTier';
 import { isPhoneVerified, resolvePhoneVerifiedAt } from '../services/phoneVerificationState';
 import {
@@ -124,6 +130,56 @@ const matchPlanResponseSchema = z
     ]),
   })
   .strict();
+
+const dashboardJourneyExperimentExposureSchema = z
+  .object({
+    key: z.enum([
+      'warm_intro_guidance_v1',
+      'conversation_reengagement_v1',
+      'proposal_assist_v1',
+    ]),
+    surface: z.enum([
+      'dashboard_overview_warm_intro',
+      'dashboard_matches_warm_intro',
+      'dashboard_messages_warm_intro',
+      'dashboard_overview_conversation_momentum',
+      'dashboard_matches_conversation_momentum',
+      'dashboard_messages_conversation_momentum',
+      'dashboard_overview_plan_readiness',
+      'dashboard_matches_plan_readiness',
+      'dashboard_messages_plan_readiness',
+    ]),
+    matchId: z.string().trim().min(1).max(128),
+  })
+  .strict();
+
+function hasReengagedConversation(params: {
+  matchStatus: string | null;
+  viewerMessageCount: number;
+  otherMessageCount: number;
+  lastMessageAt: Date | null;
+}) {
+  if ((params.matchStatus ?? '').toLowerCase() !== 'chat_open') {
+    return false;
+  }
+  if (params.viewerMessageCount < 1 || params.otherMessageCount < 1) {
+    return false;
+  }
+  if (params.viewerMessageCount + params.otherMessageCount < 4) {
+    return false;
+  }
+  if (!params.lastMessageAt) {
+    return false;
+  }
+  const ageMs = Date.now() - params.lastMessageAt.getTime();
+  return ageMs <= 4 * 24 * 60 * 60 * 1000;
+}
+
+function hasProposalConfirmed(plan: {
+  viewerResponse: { status: string } | null;
+} | null): boolean {
+  return plan?.viewerResponse?.status === 'plan_confirmed';
+}
 
 const matchDateDaySignalSchema = z
   .object({
@@ -2251,6 +2307,10 @@ dashboardRouter.get(
       })),
       userId,
     );
+    const journeyExperiments = await resolveMemberJourneyExperimentContexts(
+      userId,
+      (req as any).requestId,
+    );
 
     const matchItems = matchRows.map((match) => {
       const partner = match.a === userId ? match.userB : match.userA;
@@ -2285,6 +2345,7 @@ dashboardRouter.get(
         dateStake: latestDateStakeByMatch.get(match.id) ?? null,
         plan: latestPlanByMatch.get(match.id) ?? null,
         warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
+        experiments: journeyExperiments,
         lastMessage: lastMessage
           ? {
               id: lastMessage.id,
@@ -2295,6 +2356,83 @@ dashboardRouter.get(
           : null,
       };
     });
+
+    await Promise.all(
+      matchItems.flatMap((item) => {
+        const outcomeWrites: Array<Promise<unknown>> = [];
+        if (journeyExperiments.warmIntroGuidance && item.warmIntro?.resolution.openerSentOrChatStarted) {
+          outcomeWrites.push(
+            recordJourneyExperimentOutcome({
+              key: 'warm_intro_guidance_v1',
+              userId,
+              type: 'intro_guidance.chat_started',
+              dedupeKey: `match:${item.matchId}:chat_started`,
+              meta: {
+                matchId: item.matchId,
+                packetId: item.warmIntro.id,
+              },
+              requestId: (req as any).requestId,
+            }),
+          );
+        }
+        if (
+          journeyExperiments.conversationReengagement &&
+          hasReengagedConversation({
+            matchStatus: item.status,
+            viewerMessageCount: item.viewerMessageCount ?? 0,
+            otherMessageCount: item.otherMemberMessageCount ?? 0,
+            lastMessageAt: item.lastMessage ? new Date(item.lastMessage.createdAt) : null,
+          })
+        ) {
+          outcomeWrites.push(
+            recordJourneyExperimentOutcome({
+              key: 'conversation_reengagement_v1',
+              userId,
+              type: 'conversation_reengagement.reengaged',
+              dedupeKey: `match:${item.matchId}:reengaged`,
+              meta: {
+                matchId: item.matchId,
+                viewerMessageCount: item.viewerMessageCount ?? 0,
+                otherMessageCount: item.otherMemberMessageCount ?? 0,
+              },
+              requestId: (req as any).requestId,
+            }),
+          );
+        }
+        if (journeyExperiments.conversationReengagement && item.plan) {
+          outcomeWrites.push(
+            recordJourneyExperimentOutcome({
+              key: 'conversation_reengagement_v1',
+              userId,
+              type: 'conversation_reengagement.plan_ready',
+              dedupeKey: `match:${item.matchId}:plan:${item.plan.id}`,
+              meta: {
+                matchId: item.matchId,
+                planId: item.plan.id,
+                planStatus: item.plan.status,
+              },
+              requestId: (req as any).requestId,
+            }),
+          );
+        }
+        if (journeyExperiments.proposalAssist && hasProposalConfirmed(item.plan)) {
+          outcomeWrites.push(
+            recordJourneyExperimentOutcome({
+              key: 'proposal_assist_v1',
+              userId,
+              type: 'proposal_assist.plan_confirmed',
+              dedupeKey: `match:${item.matchId}:plan_confirmed:${item.plan?.id ?? 'unknown'}`,
+              meta: {
+                matchId: item.matchId,
+                planId: item.plan?.id ?? null,
+              },
+              requestId: (req as any).requestId,
+            }),
+          );
+        }
+        return outcomeWrites;
+      }),
+    );
 
     const unreadMatchesCount = matchItems.reduce((count, item) => count + (item.unread ? 1 : 0), 0);
     const pendingMatchesCount = matchItems.reduce(
@@ -2565,6 +2703,7 @@ dashboardRouter.get(
           take: 1,
           select: {
             createdAt: true,
+            senderId: true,
           },
         },
       },
@@ -2638,6 +2777,72 @@ dashboardRouter.get(
       ],
       userId,
     );
+    const journeyExperiments = await resolveMemberJourneyExperimentContexts(
+      userId,
+      (req as any).requestId,
+    );
+    const latestWarmIntro = latestWarmIntroByMatch.get(match.id) ?? null;
+
+    if (journeyExperiments.warmIntroGuidance && latestWarmIntro?.resolution.openerSentOrChatStarted) {
+      await recordJourneyExperimentOutcome({
+        key: 'warm_intro_guidance_v1',
+        userId,
+        type: 'intro_guidance.chat_started',
+        dedupeKey: `match:${match.id}:chat_started`,
+        meta: {
+          matchId: match.id,
+          packetId: latestWarmIntro.id,
+        },
+        requestId: (req as any).requestId,
+      });
+    }
+    if (
+      journeyExperiments.conversationReengagement &&
+      hasReengagedConversation({
+        matchStatus: match.status,
+        viewerMessageCount: match.messages[0]?.senderId === userId ? 1 : 0,
+        otherMessageCount: match.messages[0] && match.messages[0].senderId !== userId ? 1 : 0,
+        lastMessageAt: match.messages[0]?.createdAt ?? null,
+      })
+    ) {
+      await recordJourneyExperimentOutcome({
+        key: 'conversation_reengagement_v1',
+        userId,
+        type: 'conversation_reengagement.reengaged',
+        dedupeKey: `match:${match.id}:reengaged`,
+        meta: {
+          matchId: match.id,
+        },
+        requestId: (req as any).requestId,
+      });
+    }
+    if (journeyExperiments.conversationReengagement && latestPlan) {
+      await recordJourneyExperimentOutcome({
+        key: 'conversation_reengagement_v1',
+        userId,
+        type: 'conversation_reengagement.plan_ready',
+        dedupeKey: `match:${match.id}:plan:${latestPlan.id}`,
+        meta: {
+          matchId: match.id,
+          planId: latestPlan.id,
+          planStatus: latestPlan.status,
+        },
+        requestId: (req as any).requestId,
+      });
+    }
+    if (journeyExperiments.proposalAssist && hasProposalConfirmed(latestPlan)) {
+      await recordJourneyExperimentOutcome({
+        key: 'proposal_assist_v1',
+        userId,
+        type: 'proposal_assist.plan_confirmed',
+        dedupeKey: `match:${match.id}:plan_confirmed:${latestPlan?.id ?? 'unknown'}`,
+        meta: {
+          matchId: match.id,
+          planId: latestPlan?.id ?? null,
+        },
+        requestId: (req as any).requestId,
+      });
+    }
 
     res.json({
       ok: true,
@@ -2653,10 +2858,47 @@ dashboardRouter.get(
         photos: profilePhotos,
         dateStake: latestDateStake,
         plan: latestPlan,
-        warmIntro: latestWarmIntroByMatch.get(match.id) ?? null,
+        warmIntro: latestWarmIntro,
+        experiments: journeyExperiments,
         snapshotSummary: buildSnapshotSummary(mapValue),
       },
     });
+  }),
+);
+
+dashboardRouter.post(
+  '/experiments/exposure',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const payload = dashboardJourneyExperimentExposureSchema.parse(req.body ?? {});
+    const match = await prisma.match.findUnique({
+      where: { id: payload.matchId },
+      select: {
+        id: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    await recordJourneyExperimentExposure({
+      key: payload.key as JourneyExperimentKey,
+      userId,
+      surface: payload.surface,
+      dedupeKey: `match:${payload.matchId}`,
+      requestId: (req as any).requestId,
+    });
+
+    res.json({ ok: true });
   }),
 );
 
@@ -2788,6 +3030,17 @@ dashboardRouter.post(
     const audienceMembers = buildWarmIntroAudienceMembers(match).filter((member) =>
       nextPacket ? warmIntroMatchesAudience(nextPacket.audience, member.memberSide) : true,
     );
+    await recordJourneyExperimentOutcome({
+      key: 'warm_intro_guidance_v1',
+      userId,
+      type: 'intro_guidance.viewed',
+      dedupeKey: `match:${match.id}:packet:${packetAction.id}:viewed`,
+      meta: {
+        matchId: match.id,
+        packetId: packetAction.id,
+      },
+      requestId: (req as any).requestId,
+    });
     res.json({
       ok: true,
       warmIntro: nextPacket
@@ -3026,6 +3279,19 @@ dashboardRouter.post(
       });
     }
 
+    await recordJourneyExperimentOutcome({
+      key: 'warm_intro_guidance_v1',
+      userId,
+      type: 'intro_guidance.responded',
+      dedupeKey: `match:${match.id}:packet:${packetAction.id}:intent:${payload.intent}`,
+      meta: {
+        matchId: match.id,
+        packetId: packetAction.id,
+        intent: payload.intent,
+      },
+      requestId: (req as any).requestId,
+    });
+
     res.json({
       ok: true,
       warmIntro: nextPacket
@@ -3081,6 +3347,7 @@ dashboardRouter.post(
     }
 
     const actor = `member:${userId}`;
+    let recordedPlanId: string | null = null;
     try {
       const latestExistingPlan = await prisma.datePlan.findFirst({
         where: { matchId: match.id },
@@ -3147,6 +3414,7 @@ dashboardRouter.post(
               updatedAt: true,
             },
           });
+      recordedPlanId = nextPlan.id;
 
       const respondedAt = new Date();
       await prisma.datePlanResponse.upsert({
@@ -3237,6 +3505,34 @@ dashboardRouter.post(
         });
       }
       throw error;
+    }
+
+    if (recordedPlanId) {
+      await recordJourneyExperimentOutcome({
+        key: 'proposal_assist_v1',
+        userId,
+        type: 'proposal_assist.responded',
+        dedupeKey: `match:${match.id}:plan:${recordedPlanId}:intent:confirm_interest`,
+        meta: {
+          matchId: match.id,
+          planId: recordedPlanId,
+          intent: 'confirm_interest',
+        },
+        requestId: (req as any).requestId,
+      });
+      if (hasProposalConfirmed(plan)) {
+        await recordJourneyExperimentOutcome({
+          key: 'proposal_assist_v1',
+          userId,
+          type: 'proposal_assist.plan_confirmed',
+          dedupeKey: `match:${match.id}:plan_confirmed:${recordedPlanId}`,
+          meta: {
+            matchId: match.id,
+            planId: recordedPlanId,
+          },
+          requestId: (req as any).requestId,
+        });
+      }
     }
 
     res.json({

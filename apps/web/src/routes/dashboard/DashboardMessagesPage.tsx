@@ -16,6 +16,7 @@ import {
   fetchDashboardMatchProfile,
   fetchDashboardSummary,
   logDashboardDateDayViewed,
+  logDashboardJourneyExperimentExposure,
   logDashboardNextStepViewed,
   logDashboardOutcomeResolutionViewed,
   logDashboardPlanResponseViewed,
@@ -64,6 +65,11 @@ import {
 } from '../../lib/conversationMomentum';
 import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
+import {
+  buildJourneyExperimentExposureId,
+  buildJourneyExperimentHint,
+  getJourneyExperimentContext,
+} from '../../lib/journeyExperiments';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
 import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
@@ -231,6 +237,7 @@ export function DashboardMessagesPage() {
   >(null);
   const threadScrollRef = useRef<HTMLDivElement | null>(null);
   const keepPinnedToBottomRef = useRef(true);
+  const experimentExposureLogRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -378,6 +385,25 @@ export function DashboardMessagesPage() {
     selectedMatchProfile?.dateStake ?? selectedMatchThread?.dateStake ?? null;
   const selectedMatchWarmIntro =
     selectedMatchProfile?.warmIntro ?? selectedMatchThread?.warmIntro ?? null;
+  const selectedMatchExperiments =
+    selectedMatchProfile?.experiments ?? selectedMatchThread?.experiments ?? null;
+  const selectedMatchWarmIntroExperiment = getJourneyExperimentContext(
+    selectedMatchExperiments,
+    'warm_intro_guidance_v1',
+  );
+  const selectedMatchWarmIntroHint = buildJourneyExperimentHint(selectedMatchWarmIntroExperiment);
+  const selectedMatchConversationExperiment = getJourneyExperimentContext(
+    selectedMatchExperiments,
+    'conversation_reengagement_v1',
+  );
+  const selectedMatchConversationHint = buildJourneyExperimentHint(
+    selectedMatchConversationExperiment,
+  );
+  const selectedMatchProposalExperiment = getJourneyExperimentContext(
+    selectedMatchExperiments,
+    'proposal_assist_v1',
+  );
+  const selectedMatchProposalHint = buildJourneyExperimentHint(selectedMatchProposalExperiment);
   const selectedMatchWarmIntroConciergePrompt =
     selectedMatchWarmIntro && selectedMatchThread
       ? buildIntroResolutionConciergePrompt(selectedMatchWarmIntro, {
@@ -975,6 +1001,70 @@ export function DashboardMessagesPage() {
       selectedMatchPlanReadinessModel.state !== 'conversation_closed' &&
       selectedMatchPlanReadinessModel.state !== 'plan_already_exists',
   );
+
+  useEffect(() => {
+    if (!selectedMatchThread || !selectedMatchWarmIntro || !selectedMatchWarmIntroExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedMatchThread.matchId,
+      key: selectedMatchWarmIntroExperiment.key,
+      surface: 'dashboard_messages_warm_intro',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedMatchThread.matchId, {
+      key: selectedMatchWarmIntroExperiment.key,
+      surface: 'dashboard_messages_warm_intro',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedMatchThread, selectedMatchWarmIntro, selectedMatchWarmIntroExperiment]);
+
+  useEffect(() => {
+    if (!selectedMatchThread || !selectedMatchMomentumModel || !selectedMatchConversationExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedMatchThread.matchId,
+      key: selectedMatchConversationExperiment.key,
+      surface: 'dashboard_messages_conversation_momentum',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedMatchThread.matchId, {
+      key: selectedMatchConversationExperiment.key,
+      surface: 'dashboard_messages_conversation_momentum',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedMatchConversationExperiment, selectedMatchMomentumModel, selectedMatchThread]);
+
+  useEffect(() => {
+    if (!selectedMatchThread || !shouldShowSelectedPlanReadiness || !selectedMatchProposalExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedMatchThread.matchId,
+      key: selectedMatchProposalExperiment.key,
+      surface: 'dashboard_messages_plan_readiness',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedMatchThread.matchId, {
+      key: selectedMatchProposalExperiment.key,
+      surface: 'dashboard_messages_plan_readiness',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedMatchProposalExperiment, selectedMatchThread, shouldShowSelectedPlanReadiness]);
+
   const selectedMatchLastIncomingMessage = useMemo(
     () => [...selectedMatchMessages].reverse().find((message) => !message.isYou) ?? null,
     [selectedMatchMessages],
@@ -1817,6 +1907,7 @@ export function DashboardMessagesPage() {
             <WarmIntroCard
               packet={selectedMatchWarmIntro}
               partnerName={selectedMatchThread?.partnerName ?? null}
+              experimentHint={selectedMatchWarmIntroHint}
               onViewed={() => handleWarmIntroViewed(selectedMatchThread.matchId)}
               onRespond={(intent) =>
                 handleWarmIntroResponse(
@@ -1968,6 +2059,7 @@ export function DashboardMessagesPage() {
           <ConversationMomentumCard
             model={selectedMatchMomentumModel}
             title="Conversation momentum"
+            experimentHint={selectedMatchConversationHint}
             onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
             quickStartDisabled={sending || conciergeLocked || planBusy || feedbackBusy}
             showPrimaryAction={false}
@@ -1979,6 +2071,7 @@ export function DashboardMessagesPage() {
           <PlanReadinessCard
             model={selectedMatchPlanReadinessModel}
             title="Plan readiness"
+            experimentHint={selectedMatchProposalHint}
             onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
             quickStartDisabled={sending || conciergeLocked || planBusy || feedbackBusy}
             showPrimaryAction={false}

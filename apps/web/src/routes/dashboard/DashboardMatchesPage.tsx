@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import {
@@ -7,6 +7,7 @@ import {
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
   logDashboardDateDayViewed,
+  logDashboardJourneyExperimentExposure,
   logDashboardNextStepViewed,
   logDashboardOutcomeResolutionViewed,
   logDashboardPlanResponseViewed,
@@ -56,6 +57,11 @@ import {
 } from '../../lib/conversationMomentum';
 import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
+import {
+  buildJourneyExperimentExposureId,
+  buildJourneyExperimentHint,
+  getJourneyExperimentContext,
+} from '../../lib/journeyExperiments';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
 import { buildNextStepAlignmentModel } from '../../lib/nextStepAlignment';
@@ -233,6 +239,7 @@ export function DashboardMatchesPage() {
   const [respondingIntent, setRespondingIntent] = useState<
     'interested' | 'need_help' | 'not_now' | 'pass' | null
   >(null);
+  const experimentExposureLogRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -481,6 +488,22 @@ export function DashboardMatchesPage() {
   const selectedPlan = selectedProfile?.plan ?? selectedThread?.plan ?? null;
   const selectedDateStake = selectedProfile?.dateStake ?? selectedThread?.dateStake ?? null;
   const selectedWarmIntro = selectedProfile?.warmIntro ?? selectedThread?.warmIntro ?? null;
+  const selectedExperiments = selectedProfile?.experiments ?? selectedThread?.experiments ?? null;
+  const selectedWarmIntroExperiment = getJourneyExperimentContext(
+    selectedExperiments,
+    'warm_intro_guidance_v1',
+  );
+  const selectedWarmIntroHint = buildJourneyExperimentHint(selectedWarmIntroExperiment);
+  const selectedConversationExperiment = getJourneyExperimentContext(
+    selectedExperiments,
+    'conversation_reengagement_v1',
+  );
+  const selectedConversationHint = buildJourneyExperimentHint(selectedConversationExperiment);
+  const selectedProposalExperiment = getJourneyExperimentContext(
+    selectedExperiments,
+    'proposal_assist_v1',
+  );
+  const selectedProposalHint = buildJourneyExperimentHint(selectedProposalExperiment);
   const selectedWarmIntroConciergePrompt =
     selectedWarmIntro && selectedThread
       ? buildIntroResolutionConciergePrompt(selectedWarmIntro, {
@@ -662,6 +685,70 @@ export function DashboardMatchesPage() {
       selectedPlanReadinessModel.state !== 'conversation_closed' &&
       selectedPlanReadinessModel.state !== 'plan_already_exists',
   );
+
+  useEffect(() => {
+    if (!selectedThread || !selectedWarmIntro || !selectedWarmIntroExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedThread.matchId,
+      key: selectedWarmIntroExperiment.key,
+      surface: 'dashboard_matches_warm_intro',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedThread.matchId, {
+      key: selectedWarmIntroExperiment.key,
+      surface: 'dashboard_matches_warm_intro',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedThread, selectedWarmIntro, selectedWarmIntroExperiment]);
+
+  useEffect(() => {
+    if (!selectedThread || !selectedMomentumModel || !selectedConversationExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedThread.matchId,
+      key: selectedConversationExperiment.key,
+      surface: 'dashboard_matches_conversation_momentum',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedThread.matchId, {
+      key: selectedConversationExperiment.key,
+      surface: 'dashboard_matches_conversation_momentum',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedConversationExperiment, selectedMomentumModel, selectedThread]);
+
+  useEffect(() => {
+    if (!selectedThread || !shouldShowSelectedPlanReadiness || !selectedProposalExperiment) {
+      return;
+    }
+    const exposureId = buildJourneyExperimentExposureId({
+      matchId: selectedThread.matchId,
+      key: selectedProposalExperiment.key,
+      surface: 'dashboard_matches_plan_readiness',
+    });
+    if (experimentExposureLogRef.current.has(exposureId)) {
+      return;
+    }
+    experimentExposureLogRef.current.add(exposureId);
+    void logDashboardJourneyExperimentExposure(selectedThread.matchId, {
+      key: selectedProposalExperiment.key,
+      surface: 'dashboard_matches_plan_readiness',
+    }).catch(() => {
+      experimentExposureLogRef.current.delete(exposureId);
+    });
+  }, [selectedProposalExperiment, selectedThread, shouldShowSelectedPlanReadiness]);
+
   const selectedThreadHasPlanLoop = Boolean(
     selectedPlanModel &&
       selectedPlanModel.state !== 'no_plan_yet' &&
@@ -1407,6 +1494,7 @@ export function DashboardMatchesPage() {
                       <WarmIntroCard
                         packet={selectedWarmIntro}
                         partnerName={selectedThread.partnerName}
+                        experimentHint={selectedWarmIntroHint}
                         className="mt-3"
                         onViewed={() => handleWarmIntroViewed(selectedThread.matchId)}
                         onRespond={(intent) =>
@@ -1444,6 +1532,7 @@ export function DashboardMatchesPage() {
                   {selectedMomentumModel ? (
                     <ConversationMomentumCard
                       model={selectedMomentumModel}
+                      experimentHint={selectedConversationHint}
                       className="mt-3"
                       onQuickStart={(quickStart) =>
                         handlePlanQuickStart(quickStart.prompt, quickStart.mode)
@@ -1455,6 +1544,7 @@ export function DashboardMatchesPage() {
                   {selectedPlanReadinessModel && shouldShowSelectedPlanReadiness ? (
                     <PlanReadinessCard
                       model={selectedPlanReadinessModel}
+                      experimentHint={selectedProposalHint}
                       className="mt-3"
                       onQuickStart={(quickStart) =>
                         handlePlanQuickStart(quickStart.prompt, quickStart.mode)

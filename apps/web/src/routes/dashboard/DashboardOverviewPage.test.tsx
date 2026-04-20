@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,7 @@ import { DashboardOverviewPage } from './DashboardOverviewPage';
 describe('DashboardOverviewPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(dashboardApi, 'logDashboardJourneyExperimentExposure').mockResolvedValue({ ok: true });
   });
 
   it('renders account hub summary cards', async () => {
@@ -543,6 +544,23 @@ describe('DashboardOverviewPage', () => {
                 lastMessageAt: null,
               },
             },
+            experiments: {
+              warmIntroGuidance: {
+                key: 'warm_intro_guidance_v1',
+                variant: 'affirming_bridge',
+                copyFamily: 'affirming',
+              },
+              conversationReengagement: {
+                key: 'conversation_reengagement_v1',
+                variant: 'gentle_reconnect',
+                copyFamily: 'gentle',
+              },
+              proposalAssist: {
+                key: 'proposal_assist_v1',
+                variant: 'specific_proposal',
+                copyFamily: 'specific',
+              },
+            },
             lastMessage: {
               id: 'msg-1',
               text: 'Want to meet this week?',
@@ -587,6 +605,8 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('Alex proposal assist')).toBeInTheDocument();
     expect(screen.getByText('This looks ready for a low-pressure next step')).toBeInTheDocument();
     expect(screen.getByText('Opening help is queued for Alex')).toBeInTheDocument();
+    expect(screen.getByText('Gentle reconnect framing')).toBeInTheDocument();
+    expect(screen.getByText('Specific proposal framing')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ask concierge for an opener' })).toHaveAttribute(
       'href',
       '/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=Help%20me%20open%20with%20Alex.%20Keep%20it%20low-pressure%2C%20honest%2C%20and%20grounded%20in%20the%20warm%20intro%20guidance.',
@@ -595,5 +615,19 @@ describe('DashboardOverviewPage', () => {
       'href',
       '/dashboard/messages?tab=matches&matchId=match-1',
     );
+    await waitFor(() => {
+      expect(dashboardApi.logDashboardJourneyExperimentExposure).toHaveBeenCalledWith('match-1', {
+        key: 'warm_intro_guidance_v1',
+        surface: 'dashboard_overview_warm_intro',
+      });
+      expect(dashboardApi.logDashboardJourneyExperimentExposure).toHaveBeenCalledWith('match-1', {
+        key: 'conversation_reengagement_v1',
+        surface: 'dashboard_overview_conversation_momentum',
+      });
+      expect(dashboardApi.logDashboardJourneyExperimentExposure).toHaveBeenCalledWith('match-1', {
+        key: 'proposal_assist_v1',
+        surface: 'dashboard_overview_plan_readiness',
+      });
+    });
   });
 });

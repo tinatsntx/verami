@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 
 import { planReadinessTone, type PlanReadinessModel } from '../../lib/planReadiness';
+import type { JourneyExperimentHint } from '../../lib/journeyExperiments';
 import type { MatchJourneyQuickStart } from '../../lib/matchJourney';
 
 type PlanReadinessCardProps = {
@@ -10,6 +11,7 @@ type PlanReadinessCardProps = {
   onQuickStart?: (quickStart: MatchJourneyQuickStart) => void;
   quickStartDisabled?: boolean;
   showPrimaryAction?: boolean;
+  experimentHint?: JourneyExperimentHint | null;
 };
 
 function toneClasses(model: PlanReadinessModel): string {
@@ -36,6 +38,7 @@ export function PlanReadinessCard({
   onQuickStart,
   quickStartDisabled = false,
   showPrimaryAction = true,
+  experimentHint = null,
 }: PlanReadinessCardProps) {
   const quickStarts = onQuickStart ? model.quickStarts.slice(0, 3) : [];
 
@@ -67,6 +70,11 @@ export function PlanReadinessCard({
                 Keep safety tools visible
               </span>
             ) : null}
+            {experimentHint ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                {experimentHint.badge}
+              </span>
+            ) : null}
           </div>
         </div>
         {showPrimaryAction && model.nextAction?.href ? (
@@ -82,6 +90,7 @@ export function PlanReadinessCard({
       <div className="mt-3 space-y-1">
         <p className="text-sm font-semibold text-slate-900">{model.title}</p>
         <p className="text-sm text-slate-600">{model.summary}</p>
+        {experimentHint ? <p className="text-xs text-slate-500">{experimentHint.note}</p> : null}
       </div>
 
       <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3">

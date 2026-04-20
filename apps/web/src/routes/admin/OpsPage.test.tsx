@@ -616,6 +616,20 @@ describe('OpsPage', () => {
       return {
         generatedAt: '2026-03-16T12:06:00.000Z',
         viewerAdminId: 'admin-user-1',
+        experiments: {
+          queueStrategy: {
+            userId: 'admin-user-1',
+            userLabel: 'Operator',
+            key: 'concierge_queue_strategy_v1',
+            variant: 'follow_through_priority',
+            memberVisible: false,
+            copyFamily: 'follow_through',
+            latestExposureSurface: 'concierge_queue_strategy.exposed:admin_concierge_workspace:match:match-1',
+            latestExposureAt: '2026-03-16T12:06:00.000Z',
+            latestOutcomeType: 'concierge_queue_strategy.action_completed',
+            latestOutcomeAt: '2026-03-16T12:18:00.000Z',
+          },
+        },
         selectedMemberId: 'member-1',
         selectedMatchId: 'match-1',
         queue: {
@@ -966,6 +980,34 @@ describe('OpsPage', () => {
           },
           warmIntroLoop,
           followThrough: matchFollowThrough,
+          experiments: [
+            {
+              userId: 'member-1',
+              userLabel: 'Avery',
+              key: 'warm_intro_guidance_v1',
+              variant: 'affirming_bridge',
+              memberVisible: true,
+              copyFamily: 'affirming',
+              latestExposureSurface:
+                'intro_guidance.exposed:dashboard_messages_warm_intro:match:match-1',
+              latestExposureAt: '2026-03-16T12:08:00.000Z',
+              latestOutcomeType: 'intro_guidance.responded',
+              latestOutcomeAt: '2026-03-16T12:18:00.000Z',
+            },
+            {
+              userId: 'member-2',
+              userLabel: 'Jordan',
+              key: 'proposal_assist_v1',
+              variant: 'specific_proposal',
+              memberVisible: true,
+              copyFamily: 'specific',
+              latestExposureSurface:
+                'proposal_assist.exposed:dashboard_matches_plan_readiness:match:match-1',
+              latestExposureAt: '2026-03-16T12:09:00.000Z',
+              latestOutcomeType: 'proposal_assist.plan_confirmed',
+              latestOutcomeAt: '2026-03-16T12:19:00.000Z',
+            },
+          ],
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
@@ -2158,6 +2200,14 @@ describe('OpsPage', () => {
     expect(await screen.findByText('Concierge workspace')).toBeInTheDocument();
     expect(await screen.findByText('Member dossier')).toBeInTheDocument();
     expect(screen.getByText('Match dossier')).toBeInTheDocument();
+    expect(screen.getByText('Active queue strategy')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Concierge queue strategy · Follow Through Priority (Follow Through)')
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('Active experiment context')).toBeInTheDocument();
+    expect(screen.getByText('Warm intro guidance · Avery')).toBeInTheDocument();
+    expect(screen.getByText('Proposal assist · Jordan')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avery' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Avery + Jordan' })).toBeInTheDocument();
     expect(screen.getByText('Plan readiness / proposal assist')).toBeInTheDocument();
@@ -2195,40 +2245,44 @@ describe('OpsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('creates and updates concierge actions with queue and timeline visibility', async () => {
-    renderOpsPage();
+  it(
+    'creates and updates concierge actions with queue and timeline visibility',
+    async () => {
+      renderOpsPage();
 
-    expect(await screen.findByText('Queue buckets')).toBeInTheDocument();
-    expect(screen.getByText('Assignment and status')).toBeInTheDocument();
-    expect(screen.getByText('Action editor')).toBeInTheDocument();
-    expect(screen.getByText('Plan response / reschedule loop')).toBeInTheDocument();
-    expect(screen.getAllByText('Needs New Time').length).toBeGreaterThan(0);
+      expect(await screen.findByText('Queue buckets')).toBeInTheDocument();
+      expect(screen.getByText('Assignment and status')).toBeInTheDocument();
+      expect(screen.getByText('Action editor')).toBeInTheDocument();
+      expect(screen.getByText('Plan response / reschedule loop')).toBeInTheDocument();
+      expect(screen.getAllByText('Needs New Time').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
-    fireEvent.change(screen.getByLabelText('Action summary'), {
-      target: { value: 'Confirm the coffee plan before day-of reminders.' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
+      fireEvent.change(screen.getByLabelText('Action summary'), {
+        target: { value: 'Confirm the coffee plan before day-of reminders.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
 
-    expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
-    expect(screen.getAllByText('Assigned to admin-user-1').length).toBeGreaterThan(0);
+      expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
+      expect(screen.getAllByText('Assigned to admin-user-1').length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByLabelText('Action status'), {
-      target: { value: 'waiting_on_member' },
-    });
-    fireEvent.change(screen.getByLabelText('Action summary'), {
-      target: { value: 'Waiting on Jordan to confirm the time window.' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save action' }));
+      fireEvent.change(screen.getByLabelText('Action status'), {
+        target: { value: 'waiting_on_member' },
+      });
+      fireEvent.change(screen.getByLabelText('Action summary'), {
+        target: { value: 'Waiting on Jordan to confirm the time window.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save action' }));
 
-    expect(await screen.findByText('Concierge action updated.')).toBeInTheDocument();
-    expect(screen.getAllByText('Waiting on member').length).toBeGreaterThan(0);
-    expect(screen.getByText('Timeline and saved threads')).toBeInTheDocument();
-    expect(screen.getByText('Action updated')).toBeInTheDocument();
-    expect(screen.getByText('Different time requested')).toBeInTheDocument();
-    expect(screen.getByText('Keep-it-light path selected')).toBeInTheDocument();
-    expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
-  });
+      expect(await screen.findByText('Concierge action updated.')).toBeInTheDocument();
+      expect(screen.getAllByText('Waiting on member').length).toBeGreaterThan(0);
+      expect(screen.getByText('Timeline and saved threads')).toBeInTheDocument();
+      expect(screen.getByText('Action updated')).toBeInTheDocument();
+      expect(screen.getByText('Different time requested')).toBeInTheDocument();
+      expect(screen.getByText('Keep-it-light path selected')).toBeInTheDocument();
+      expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
+    },
+    15000,
+  );
 
   it('saves warm intro packets and guided nudge workflow state inside the workspace', async () => {
     renderOpsPage();

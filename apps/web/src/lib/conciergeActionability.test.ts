@@ -168,6 +168,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     plan: null,
     dateStake: null,
     warmIntroLoop: null,
+    experiments: [],
     safety: {
       pairReportCount: 0,
       openModerationCases: 0,
@@ -193,6 +194,7 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
     plan: overrides.plan ?? base.plan,
     dateStake: overrides.dateStake ?? base.dateStake,
     warmIntroLoop: overrides.warmIntroLoop ?? base.warmIntroLoop,
+    experiments: overrides.experiments ?? base.experiments,
     followThrough: overrides.followThrough ?? base.followThrough,
   };
 }

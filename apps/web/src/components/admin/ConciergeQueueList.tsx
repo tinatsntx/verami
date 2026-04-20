@@ -1,5 +1,6 @@
 import {
   conciergeQueueBucketLabels,
+  type AdminJourneyExperimentSummary,
   type ConciergeQueueBucket,
   type QueueMatch,
   type QueueMember,
@@ -12,6 +13,7 @@ type ConciergeQueueListProps = {
   selectedBucket: ConciergeQueueBucket;
   selectedMemberId?: string | null;
   selectedMatchId?: string | null;
+  queueStrategyExperiment?: AdminJourneyExperimentSummary | null;
   onSelectBucket: (bucket: ConciergeQueueBucket) => void;
   onSelectMember: (memberId: string, matchId?: string | null) => void;
   onSelectMatch: (matchId: string) => void;
@@ -31,6 +33,39 @@ function formatBucketCountLabel(count: number): string {
   return count === 1 ? '1 item' : `${count} items`;
 }
 
+function formatExperimentKeyLabel(key: AdminJourneyExperimentSummary['key']): string {
+  if (key === 'concierge_queue_strategy_v1') {
+    return 'Concierge queue strategy';
+  }
+  if (key === 'warm_intro_guidance_v1') {
+    return 'Warm intro guidance';
+  }
+  if (key === 'conversation_reengagement_v1') {
+    return 'Conversation re-engagement';
+  }
+  return 'Proposal assist';
+}
+
+function formatExperimentVariantLabel(experiment: AdminJourneyExperimentSummary): string {
+  const variantLabel = experiment.variant
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const copyFamilyLabel =
+    experiment.copyFamily && experiment.copyFamily !== experiment.variant
+      ? experiment.copyFamily
+          .replaceAll('_', ' ')
+          .replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : null;
+  return copyFamilyLabel ? `${variantLabel} (${copyFamilyLabel})` : variantLabel;
+}
+
+function formatExperimentOutcomeLabel(value: string | null): string {
+  if (!value) {
+    return 'No outcome yet';
+  }
+  return value.replaceAll('.', ' · ').replaceAll('_', ' ');
+}
+
 export function ConciergeQueueList({
   bucketCounts,
   members,
@@ -38,6 +73,7 @@ export function ConciergeQueueList({
   selectedBucket,
   selectedMemberId = null,
   selectedMatchId = null,
+  queueStrategyExperiment = null,
   onSelectBucket,
   onSelectMember,
   onSelectMatch,
@@ -51,6 +87,20 @@ export function ConciergeQueueList({
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           Queue buckets
         </p>
+        {queueStrategyExperiment ? (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-800">
+              Active queue strategy
+            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">
+              {formatExperimentKeyLabel(queueStrategyExperiment.key)} ·{' '}
+              {formatExperimentVariantLabel(queueStrategyExperiment)}
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              Latest outcome: {formatExperimentOutcomeLabel(queueStrategyExperiment.latestOutcomeType)}
+            </p>
+          </div>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {(Object.keys(conciergeQueueBucketLabels) as ConciergeQueueBucket[]).map((bucket) => (
             <button

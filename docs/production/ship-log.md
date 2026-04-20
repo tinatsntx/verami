@@ -1,5 +1,13 @@
 # Ship Log
 
+## 2026-04-20
+
+- Phase 3S wired the existing canonical experiment primitives into the shipped member and concierge journey instead of creating a second analytics system: the new typed registry covers `warm_intro_guidance_v1`, `conversation_reengagement_v1`, `proposal_assist_v1`, and `concierge_queue_strategy_v1`, with deterministic assignment, idempotent exposure writes, idempotent outcome writes, and one shared service boundary for both member-safe and operator-only telemetry.
+- The member-facing experiment exposures are intentionally narrow and tied to already-shipped decision points only: `dashboard_overview_warm_intro`, `dashboard_matches_warm_intro`, `dashboard_messages_warm_intro`, `dashboard_overview_conversation_momentum`, `dashboard_matches_conversation_momentum`, `dashboard_messages_conversation_momentum`, `dashboard_overview_plan_readiness`, `dashboard_matches_plan_readiness`, and `dashboard_messages_plan_readiness`. Members only receive safe copy-family hints, never internal experiment keys, operator logic, or hidden counterpart detail.
+- Durable outcome events now follow persisted truth or bounded UI actions instead of synthetic guesses: `intro_guidance.viewed`, `intro_guidance.responded`, `intro_guidance.chat_started`, `conversation_reengagement.reengaged`, `conversation_reengagement.plan_ready`, `proposal_assist.responded`, `proposal_assist.plan_confirmed`, `concierge_queue_strategy.action_saved`, `concierge_queue_strategy.action_claimed`, and `concierge_queue_strategy.action_completed`.
+- Concierge workspace now surfaces the active queue strategy, match-level experiment context, latest exposure, and latest durable outcome next to the same queue/dossier recommendations operators already use, so experiment state explains why a given prompt family or triage strategy is active without leaking that internal context to member routes.
+- Intentionally left out of scope for Phase 3S: fake scheduling, auto-send behavior, public reliability scoring, launch-governance edits, realtime transport changes, or a generic analytics dashboard.
+
 ## 2026-04-19
 
 - Phase 3M added a shared plan-response and reschedule-recovery layer on top of the existing `DatePlan`, `DateStake`, feedback, and match-thread truth instead of inventing a scheduler: members can now move through `awaiting_my_plan_response`, `plan_response_ready`, `needs_new_time`, `not_ready_to_confirm`, `reconfirming_plan`, `plan_confirmed`, `follow_up_after_plan`, and `conversation_closed` from one durable response model.

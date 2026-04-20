@@ -834,6 +834,40 @@ function formatStatusLabel(value: string | null | undefined): string {
   return value ? value.replaceAll('_', ' ') : 'unknown';
 }
 
+function formatJourneyExperimentKeyLabel(
+  value: NonNullable<AdminConciergeWorkspace['experiments']['queueStrategy']>['key'],
+): string {
+  if (value === 'concierge_queue_strategy_v1') {
+    return 'Concierge queue strategy';
+  }
+  if (value === 'warm_intro_guidance_v1') {
+    return 'Warm intro guidance';
+  }
+  if (value === 'conversation_reengagement_v1') {
+    return 'Conversation re-engagement';
+  }
+  return 'Proposal assist';
+}
+
+function formatJourneyExperimentVariantLabel(
+  experiment: NonNullable<AdminConciergeWorkspace['experiments']['queueStrategy']>,
+): string {
+  const variantLabel = experiment.variant
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const copyFamilyLabel =
+    experiment.copyFamily && experiment.copyFamily !== experiment.variant
+      ? experiment.copyFamily
+          .replaceAll('_', ' ')
+          .replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : null;
+  return copyFamilyLabel ? `${variantLabel} (${copyFamilyLabel})` : variantLabel;
+}
+
+function formatJourneyExperimentOutcomeLabel(value: string | null): string {
+  return value ? value.replaceAll('.', ' · ').replaceAll('_', ' ') : 'No outcome yet';
+}
+
 function releasePostureTone(
   status: ReleaseLaunchPosture['status'] | null | undefined,
 ): 'healthy' | 'watch' | 'alert' {
@@ -2212,6 +2246,13 @@ export function OpsPage() {
                 match{' '}
                 {conciergeWorkspace.match?.members.map((item) => item.displayName).join(' + ') ??
                   'none'}
+                {conciergeWorkspace.experiments.queueStrategy
+                  ? ` · strategy ${formatJourneyExperimentKeyLabel(
+                      conciergeWorkspace.experiments.queueStrategy.key,
+                    )} / ${formatJourneyExperimentVariantLabel(
+                      conciergeWorkspace.experiments.queueStrategy,
+                    )}`
+                  : ''}
               </div>
               {conciergeActionMessage ? (
                 <div
@@ -2235,6 +2276,7 @@ export function OpsPage() {
                     selectedBucket={conciergeQueueBucket}
                     selectedMemberId={conciergeWorkspace.selectedMemberId}
                     selectedMatchId={conciergeWorkspace.selectedMatchId}
+                    queueStrategyExperiment={conciergeWorkspace.experiments.queueStrategy}
                     onSelectBucket={setConciergeQueueBucket}
                     onSelectMember={(memberId, matchId) => {
                       setConciergeTargetType('member');
@@ -2281,11 +2323,29 @@ export function OpsPage() {
                         {conciergeQueueBucketLabels[selectedConciergeQueueState.bucket]}
                       </span>
                     ) : null}
+                    {conciergeWorkspace.experiments.queueStrategy ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">
+                        {formatJourneyExperimentKeyLabel(
+                          conciergeWorkspace.experiments.queueStrategy.key,
+                        )}{' '}
+                        ·{' '}
+                        {formatJourneyExperimentVariantLabel(
+                          conciergeWorkspace.experiments.queueStrategy,
+                        )}
+                      </span>
+                    ) : null}
                     {selectedConciergeQueueState?.latestAction ? (
                       <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
                         {conciergeActionTypeLabels[
                           selectedConciergeQueueState.latestAction.actionType as ConciergeActionType
                         ] ?? selectedConciergeQueueState.latestAction.actionType}
+                      </span>
+                    ) : null}
+                    {conciergeWorkspace.experiments.queueStrategy?.latestOutcomeType ? (
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                        {formatJourneyExperimentOutcomeLabel(
+                          conciergeWorkspace.experiments.queueStrategy.latestOutcomeType,
+                        )}
                       </span>
                     ) : null}
                   </div>

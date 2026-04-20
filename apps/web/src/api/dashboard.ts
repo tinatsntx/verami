@@ -150,6 +150,7 @@ export type DashboardSummary = {
       dateStake?: DashboardMatchProfile['dateStake'];
       plan?: DashboardMatchPlan | null;
       warmIntro?: DashboardWarmIntroPacket | null;
+      experiments?: DashboardMatchExperiments;
       lastMessage: {
         id: string;
         text: string;
@@ -185,6 +186,23 @@ export type DashboardSummary = {
     nextDropAt: string;
     tier: string;
   } | null;
+};
+
+export type DashboardJourneyExperimentKey =
+  | 'warm_intro_guidance_v1'
+  | 'conversation_reengagement_v1'
+  | 'proposal_assist_v1';
+
+export type DashboardJourneyExperimentContext = {
+  key: DashboardJourneyExperimentKey;
+  variant: string;
+  copyFamily: string;
+};
+
+export type DashboardMatchExperiments = {
+  warmIntroGuidance: DashboardJourneyExperimentContext | null;
+  conversationReengagement: DashboardJourneyExperimentContext | null;
+  proposalAssist: DashboardJourneyExperimentContext | null;
 };
 
 export type DashboardNextBestAction = {
@@ -473,6 +491,7 @@ export type DashboardMatchProfile = {
   } | null;
   plan?: DashboardMatchPlan | null;
   warmIntro?: DashboardWarmIntroPacket | null;
+  experiments?: DashboardMatchExperiments;
   snapshotSummary: DashboardSummary['profile']['snapshotSummary'];
 };
 
@@ -677,6 +696,28 @@ export async function logDashboardWarmIntroViewed(matchId: string): Promise<{
   warmIntro: DashboardWarmIntroPacket | null;
 }> {
   return postMemberJSON(`/v1/me/matches/${encodeURIComponent(matchId)}/warm-intro-viewed`, {});
+}
+
+export async function logDashboardJourneyExperimentExposure(
+  matchId: string,
+  payload: {
+    key: DashboardJourneyExperimentKey;
+    surface:
+      | 'dashboard_overview_warm_intro'
+      | 'dashboard_matches_warm_intro'
+      | 'dashboard_messages_warm_intro'
+      | 'dashboard_overview_conversation_momentum'
+      | 'dashboard_matches_conversation_momentum'
+      | 'dashboard_messages_conversation_momentum'
+      | 'dashboard_overview_plan_readiness'
+      | 'dashboard_matches_plan_readiness'
+      | 'dashboard_messages_plan_readiness';
+  },
+): Promise<{ ok: true }> {
+  return postMemberJSON('/v1/me/experiments/exposure', {
+    ...payload,
+    matchId,
+  });
 }
 
 export async function respondToDashboardWarmIntro(

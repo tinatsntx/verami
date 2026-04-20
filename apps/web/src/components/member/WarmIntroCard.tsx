@@ -5,6 +5,7 @@ import type {
   DashboardWarmIntroResponseIntent,
 } from '../../api/dashboard';
 import { buildWarmIntroResponseModel } from '../../lib/warmIntro';
+import type { JourneyExperimentHint } from '../../lib/journeyExperiments';
 
 type WarmIntroCardProps = {
   packet: DashboardWarmIntroPacket;
@@ -16,6 +17,7 @@ type WarmIntroCardProps = {
   onRespond?: (intent: DashboardWarmIntroResponseIntent) => void | Promise<void>;
   respondingIntent?: DashboardWarmIntroResponseIntent | null;
   reportBlockHref?: string | null;
+  experimentHint?: JourneyExperimentHint | null;
 };
 
 function formatUpdatedAt(value: string | null | undefined): string | null {
@@ -57,6 +59,7 @@ export function WarmIntroCard({
   onRespond,
   respondingIntent = null,
   reportBlockHref = null,
+  experimentHint = null,
 }: WarmIntroCardProps) {
   const viewedPacketIdRef = useRef<string | null>(null);
   const updatedAtLabel = formatUpdatedAt(packet.updatedAt);
@@ -102,6 +105,11 @@ export function WarmIntroCard({
                 Member preview
               </span>
             ) : null}
+            {experimentHint ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                {experimentHint.badge}
+              </span>
+            ) : null}
           </div>
         </div>
         {updatedAtLabel ? (
@@ -114,6 +122,9 @@ export function WarmIntroCard({
         <p className="text-xs text-slate-500">
           Treat this as a conversation starter, not a deterministic prediction.
         </p>
+        {experimentHint ? (
+          <p className="text-xs text-slate-500">{experimentHint.note}</p>
+        ) : null}
         {!preview ? <p className="text-sm text-slate-700">{responseModel.summary}</p> : null}
         {!preview && responseModel.responseLabel ? (
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">

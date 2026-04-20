@@ -174,6 +174,25 @@ export type ConciergeActionTimelineEvent = {
   createdAt: string;
 };
 
+export type AdminJourneyExperimentKey =
+  | 'warm_intro_guidance_v1'
+  | 'conversation_reengagement_v1'
+  | 'proposal_assist_v1'
+  | 'concierge_queue_strategy_v1';
+
+export type AdminJourneyExperimentSummary = {
+  userId: string;
+  userLabel: string;
+  key: AdminJourneyExperimentKey;
+  variant: string;
+  memberVisible: boolean;
+  copyFamily: string | null;
+  latestExposureSurface: string | null;
+  latestExposureAt: string | null;
+  latestOutcomeType: string | null;
+  latestOutcomeAt: string | null;
+};
+
 export type ConciergeQueueState = {
   bucket: ConciergeQueueBucket;
   priority: ConciergeQueuePriority;
@@ -690,11 +709,15 @@ export type MatchDossier = {
   };
   queueState: ConciergeQueueState;
   followThrough: MatchFollowThroughSummary | null;
+  experiments: AdminJourneyExperimentSummary[];
 };
 
 export type AdminConciergeWorkspace = {
   generatedAt: string;
   viewerAdminId: string | null;
+  experiments: {
+    queueStrategy: AdminJourneyExperimentSummary | null;
+  };
   queue: {
     bucketCounts: Record<ConciergeQueueBucket, number>;
     members: QueueMember[];

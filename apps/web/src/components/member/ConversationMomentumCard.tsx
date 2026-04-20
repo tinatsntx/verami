@@ -6,6 +6,7 @@ import {
   type ConversationMomentumModel,
   type ConversationMomentumQuickStart,
 } from '../../lib/conversationMomentum';
+import type { JourneyExperimentHint } from '../../lib/journeyExperiments';
 
 type ConversationMomentumCardProps = {
   model: ConversationMomentumModel;
@@ -14,6 +15,7 @@ type ConversationMomentumCardProps = {
   onQuickStart?: (quickStart: ConversationMomentumQuickStart) => void;
   quickStartDisabled?: boolean;
   showPrimaryAction?: boolean;
+  experimentHint?: JourneyExperimentHint | null;
 };
 
 function toneClasses(model: ConversationMomentumModel): string {
@@ -73,6 +75,7 @@ export function ConversationMomentumCard({
   onQuickStart,
   quickStartDisabled = false,
   showPrimaryAction = true,
+  experimentHint = null,
 }: ConversationMomentumCardProps) {
   const quickStarts = onQuickStart ? model.quickStarts.slice(0, 3) : [];
 
@@ -105,6 +108,11 @@ export function ConversationMomentumCard({
                 {flagLabel(flag)}
               </span>
             ))}
+            {experimentHint ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                {experimentHint.badge}
+              </span>
+            ) : null}
           </div>
         </div>
         {showPrimaryAction && model.nextAction?.href ? (
@@ -120,6 +128,7 @@ export function ConversationMomentumCard({
       <div className="mt-3 space-y-1">
         <p className="text-sm font-semibold text-slate-900">{model.title}</p>
         <p className="text-sm text-slate-600">{model.summary}</p>
+        {experimentHint ? <p className="text-xs text-slate-500">{experimentHint.note}</p> : null}
       </div>
 
       {model.notes.length ? (

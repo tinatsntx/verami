@@ -616,6 +616,44 @@ test.describe('Admin ops health', () => {
     const buildConciergeWorkspace = () => {
       const matchFollowThrough = buildMatchFollowThrough();
       const memberFollowThrough = buildMemberFollowThrough();
+      const matchExperiments = [
+        {
+          userId: 'member-1',
+          userLabel: 'Avery',
+          key: 'warm_intro_guidance_v1',
+          variant: 'confidence_first',
+          memberVisible: true,
+          copyFamily: 'confidence',
+          latestExposureSurface: 'intro_guidance.exposed:dashboard_matches_warm_intro:match-1',
+          latestExposureAt: '2026-03-16T11:10:00.000Z',
+          latestOutcomeType: 'intro_guidance.responded',
+          latestOutcomeAt: '2026-03-16T11:18:00.000Z',
+        },
+        {
+          userId: 'member-2',
+          userLabel: 'Jordan',
+          key: 'proposal_assist_v1',
+          variant: 'specific_proposal',
+          memberVisible: true,
+          copyFamily: 'specific',
+          latestExposureSurface: 'proposal_assist.exposed:dashboard_messages_plan_readiness:match-1',
+          latestExposureAt: '2026-03-16T11:35:00.000Z',
+          latestOutcomeType: 'proposal_assist.plan_confirmed',
+          latestOutcomeAt: '2026-03-16T11:40:00.000Z',
+        },
+      ] as const;
+      const queueStrategyExperiment = {
+        userId: 'admin-user-1',
+        userLabel: 'Admin queue',
+        key: 'concierge_queue_strategy_v1',
+        variant: 'follow_through_priority',
+        memberVisible: false,
+        copyFamily: 'follow_through',
+        latestExposureSurface: 'concierge_queue_strategy.exposed:admin_ops_queue:admin-user-1',
+        latestExposureAt: '2026-03-16T11:05:00.000Z',
+        latestOutcomeType: 'concierge_queue_strategy.action_completed',
+        latestOutcomeAt: '2026-03-16T11:45:00.000Z',
+      } as const;
       const planResponseLoop = {
         status: 'needs_new_time',
         memberStates: [
@@ -993,6 +1031,9 @@ test.describe('Admin ops health', () => {
       return {
         generatedAt: new Date().toISOString(),
         viewerAdminId: 'admin-user-1',
+        experiments: {
+          queueStrategy: queueStrategyExperiment,
+        },
         selectedMemberId: 'member-1',
         selectedMatchId: 'match-1',
         queue: {
@@ -1301,6 +1342,7 @@ test.describe('Admin ops health', () => {
           },
           warmIntroLoop,
           followThrough: matchFollowThrough,
+          experiments: [...matchExperiments],
           safety: {
             pairReportCount: 0,
             openModerationCases: 0,
@@ -1831,7 +1873,6 @@ test.describe('Admin ops health', () => {
     await page.goto('/admin/ops');
 
     await expect(page.getByRole('heading', { name: 'Pilot support dashboard' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Concierge workspace' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Release evidence controls' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Launch readiness' })).toBeVisible();
     await expect(

@@ -41,6 +41,10 @@ import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getFirstCohortActivationGate } from "../services/releaseSignoff";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
+import {
+  recordJourneyExperimentExposure,
+  recordJourneyExperimentOutcome,
+} from "../services/journeyExperimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
@@ -2276,10 +2280,24 @@ router.get(
   "/concierge/workspace",
   asyncHandler(async (req, res) => {
     const query = conciergeWorkspaceQuerySchema.parse(req.query ?? {});
+    const viewerAdminId = ((req as any).adminUser as string) ?? null;
+    if (viewerAdminId) {
+      await recordJourneyExperimentExposure({
+        key: "concierge_queue_strategy_v1",
+        userId: viewerAdminId,
+        surface: "admin_concierge_workspace",
+        dedupeKey: query.matchId
+          ? `match:${query.matchId}`
+          : query.memberId
+            ? `member:${query.memberId}`
+            : "default",
+        requestId: (req as any).requestId,
+      });
+    }
     const workspace = await buildAdminConciergeWorkspace({
       memberId: query.memberId ?? null,
       matchId: query.matchId ?? null,
-      viewerAdminId: ((req as any).adminUser as string) ?? null,
+      viewerAdminId,
     });
 
     res.json({
@@ -2365,6 +2383,51 @@ router.post(
           workflowStatus: change.after.workflowStatus,
           summary: change.after.summary,
         },
+      });
+    }
+
+    await recordJourneyExperimentOutcome({
+      key: "concierge_queue_strategy_v1",
+      userId: actor,
+      type: "concierge_queue_strategy.action_saved",
+      dedupeKey: `action:${created.id}:saved`,
+      meta: {
+        actionId: created.id,
+        targetType: created.targetType,
+        targetId: created.targetId,
+        actionType: created.actionType,
+        status: created.status,
+      } as Prisma.InputJsonValue,
+      requestId: (req as any).requestId,
+    });
+    if (created.assignedTo) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_claimed",
+        dedupeKey: `action:${created.id}:claimed:${created.assignedTo}`,
+        meta: {
+          actionId: created.id,
+          assignedTo: created.assignedTo,
+          targetType: created.targetType,
+          targetId: created.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+    if (created.status === "resolved" || created.status === "closed") {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_completed",
+        dedupeKey: `action:${created.id}:completed`,
+        meta: {
+          actionId: created.id,
+          status: created.status,
+          targetType: created.targetType,
+          targetId: created.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
       });
     }
 
@@ -2457,6 +2520,54 @@ router.patch(
           workflowStatus: change.after.workflowStatus,
           summary: change.after.summary,
         },
+      });
+    }
+
+    await recordJourneyExperimentOutcome({
+      key: "concierge_queue_strategy_v1",
+      userId: actor,
+      type: "concierge_queue_strategy.action_saved",
+      dedupeKey: `action:${updated.id}:saved`,
+      meta: {
+        actionId: updated.id,
+        targetType: updated.targetType,
+        targetId: updated.targetId,
+        actionType: updated.actionType,
+        status: updated.status,
+      } as Prisma.InputJsonValue,
+      requestId: (req as any).requestId,
+    });
+    if (updated.assignedTo && current.assignedTo !== updated.assignedTo) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_claimed",
+        dedupeKey: `action:${updated.id}:claimed:${updated.assignedTo}`,
+        meta: {
+          actionId: updated.id,
+          assignedTo: updated.assignedTo,
+          targetType: updated.targetType,
+          targetId: updated.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+    if (
+      (updated.status === "resolved" || updated.status === "closed") &&
+      updated.status !== current.status
+    ) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_completed",
+        dedupeKey: `action:${updated.id}:completed`,
+        meta: {
+          actionId: updated.id,
+          status: updated.status,
+          targetType: updated.targetType,
+          targetId: updated.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
       });
     }
 
