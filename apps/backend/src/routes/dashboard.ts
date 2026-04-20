@@ -55,6 +55,7 @@ import {
   serializeOutcomeResolutionState,
   type OutcomeResolutionIntent,
 } from '../services/outcomeResolutionLoop';
+import { buildDashboardOutcomeAlignmentSummary } from '../services/outcomeAlignmentLoop';
 
 export const dashboardRouter = Router();
 
@@ -1039,17 +1040,17 @@ function serializeDashboardPlanSummary(
       }
     | null
     | undefined,
-  outcome:
-    | {
-        userId: string;
-        viewedAt: Date | null;
-        intent: string | null;
-        respondedAt: Date | null;
-      }
-    | null
-    | undefined,
+  outcomes: Array<{
+    userId: string;
+    viewedAt: Date | null;
+    intent: string | null;
+    respondedAt: Date | null;
+  }>,
+  viewerId: string,
+  participantIds: string[],
   matchStatus: string | null = 'chat_open',
 ) {
+  const outcome = outcomes.find((entry) => entry.userId === viewerId) ?? null;
   const feedbackScores = asRecord(feedback?.scores);
   const startsAtIso = plan.startsAt?.toISOString() ?? null;
   const startsAtValue = startsAtIso ? new Date(startsAtIso).getTime() : null;
@@ -1119,6 +1120,21 @@ function serializeDashboardPlanSummary(
           }
         : null,
     }),
+    outcomeAlignment: buildDashboardOutcomeAlignmentSummary({
+      matchStatus,
+      hasPlan: true,
+      planStatus: plan.status ?? null,
+      planStartsAt: plan.startsAt,
+      planUpdatedAt: plan.updatedAt,
+      participantIds,
+      outcomes: outcomes.map((entry) => ({
+        userId: entry.userId,
+        viewedAt: entry.viewedAt,
+        intent: normalizeOutcomeResolutionIntent(entry.intent),
+        respondedAt: entry.respondedAt,
+      })),
+      viewerId,
+    }),
   };
 }
 
@@ -1162,6 +1178,8 @@ async function loadLatestDashboardPlans(
   matches: Array<{
     id: string;
     status: string | null;
+    a?: string | null;
+    b?: string | null;
   }>,
   userId: string,
 ) {
@@ -1171,6 +1189,33 @@ async function loadLatestDashboardPlans(
   }
   const matchIds = matches.map((match) => match.id);
   const matchStatusById = new Map(matches.map((match) => [match.id, match.status] as const));
+  const participantIdsByMatchId = new Map(
+    matches.map((match) => [
+      match.id,
+      [match.a, match.b].filter((value): value is string => Boolean(value)),
+    ] as const),
+  );
+  const missingParticipantMatchIds = matches
+    .filter((match) => !participantIdsByMatchId.get(match.id)?.length)
+    .map((match) => match.id);
+  if (missingParticipantMatchIds.length > 0) {
+    const participantRows = await prisma.match.findMany({
+      where: {
+        id: { in: missingParticipantMatchIds },
+      },
+      select: {
+        id: true,
+        a: true,
+        b: true,
+      },
+    });
+    for (const row of participantRows) {
+      participantIdsByMatchId.set(
+        row.id,
+        [row.a, row.b].filter((value): value is string => Boolean(value)),
+      );
+    }
+  }
 
   const plans = await prisma.datePlan.findMany({
     where: {
@@ -1238,16 +1283,16 @@ async function loadLatestDashboardPlans(
       signaledAt: Date | null;
     }
   >();
-  const outcomeByDateId = new Map<
+  const outcomesByDateId = new Map<
     string,
-    {
+    Array<{
       id: string;
       planId: string;
       userId: string;
       viewedAt: Date | null;
       intent: string | null;
       respondedAt: Date | null;
-    }
+    }>
   >();
 
   const dateIds = [...latestPlanByMatch.values()].map((plan) => plan.id);
@@ -1326,7 +1371,6 @@ async function loadLatestDashboardPlans(
     const outcomeEntries = await prisma.datePlanOutcomeResolution.findMany({
       where: {
         planId: { in: dateIds },
-        userId,
       },
       orderBy: { updatedAt: 'desc' },
       select: {
@@ -1340,11 +1384,15 @@ async function loadLatestDashboardPlans(
     });
 
     for (const outcome of outcomeEntries) {
-      if (!outcomeByDateId.has(outcome.planId)) {
-        outcomeByDateId.set(outcome.planId, {
-          ...outcome,
-          intent: outcome.intent ?? null,
-        });
+      const existing = outcomesByDateId.get(outcome.planId) ?? [];
+      if (!existing.some((entry) => entry.userId === outcome.userId)) {
+        outcomesByDateId.set(outcome.planId, [
+          ...existing,
+          {
+            ...outcome,
+            intent: outcome.intent ?? null,
+          },
+        ]);
       }
     }
   }
@@ -1357,7 +1405,9 @@ async function loadLatestDashboardPlans(
         feedbackByDateId.get(plan.id),
         responseByDateId.get(plan.id),
         dayOfSignalByDateId.get(plan.id),
-        outcomeByDateId.get(plan.id),
+        outcomesByDateId.get(plan.id) ?? [],
+        userId,
+        participantIdsByMatchId.get(matchId) ?? [],
         matchStatusById.get(matchId) ?? 'chat_open',
       ),
     );
@@ -1446,21 +1496,56 @@ async function loadLatestPlanOutcomeResolutionForUser(planId: string, userId: st
   });
 }
 
+async function loadLatestPlanOutcomes(planId: string) {
+  return prisma.datePlanOutcomeResolution.findMany({
+    where: {
+      planId,
+    },
+    orderBy: { updatedAt: 'desc' },
+    select: {
+      userId: true,
+      viewedAt: true,
+      intent: true,
+      respondedAt: true,
+    },
+  });
+}
+
+async function loadMatchParticipantIds(matchId: string) {
+  const match = await prisma.match.findUnique({
+    where: { id: matchId },
+    select: {
+      a: true,
+      b: true,
+    },
+  });
+
+  if (!match) {
+    return [];
+  }
+
+  return [match.a, match.b].filter((value): value is string => Boolean(value));
+}
+
 async function serializeLatestPlanForUser(params: {
   matchId: string;
   userId: string;
   matchStatus: string | null;
+  participantIds?: string[];
 }) {
   const latestPlan = await loadLatestPlanRecordForMatch(params.matchId);
   if (!latestPlan) {
     return null;
   }
 
-  const [feedback, response, dayOfSignal, outcome] = await Promise.all([
+  const [feedback, response, dayOfSignal, outcomes, participantIds] = await Promise.all([
     loadLatestPlanFeedbackForUser(latestPlan.id, params.userId),
     loadLatestPlanResponseForUser(latestPlan.id, params.userId),
     loadLatestPlanDayOfSignalForUser(latestPlan.id, params.userId),
-    loadLatestPlanOutcomeResolutionForUser(latestPlan.id, params.userId),
+    loadLatestPlanOutcomes(latestPlan.id),
+    params.participantIds?.length
+      ? Promise.resolve(params.participantIds)
+      : loadMatchParticipantIds(params.matchId),
   ]);
 
   return serializeDashboardPlanSummary(
@@ -1468,7 +1553,9 @@ async function serializeLatestPlanForUser(params: {
     feedback,
     response,
     dayOfSignal,
-    outcome,
+    outcomes,
+    params.userId,
+    participantIds,
     params.matchStatus,
   );
 }
@@ -2009,6 +2096,8 @@ dashboardRouter.get(
         matchRows.map((match) => ({
           id: match.id,
           status: match.status,
+          a: match.a,
+          b: match.b,
         })),
         userId,
       );
@@ -2389,6 +2478,8 @@ dashboardRouter.get(
           {
             id: match.id,
             status: match.status,
+            a: match.a,
+            b: match.b,
           },
         ],
         userId,

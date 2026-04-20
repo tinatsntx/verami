@@ -329,6 +329,19 @@ describe('DashboardOverviewPage', () => {
                 needsRecovery: false,
                 needsSafetyFollowUp: false,
               },
+              outcomeAlignment: {
+                status: 'one_sided_interest',
+                title: 'There is not clear mutual momentum yet',
+                summary:
+                  'You saved interest, but the post-plan signals are not aligned enough for a confident second-date push.',
+                recommendedAction:
+                  'Keep it low-pressure, let it settle, or ask concierge to help word the next step without overcommitting.',
+                canAskConciergeHelp: true,
+                canDraftSecondDateMessage: false,
+                canPause: true,
+                canClose: true,
+                showSafetyReminder: false,
+              },
             },
           },
         ],
@@ -366,6 +379,12 @@ describe('DashboardOverviewPage', () => {
 
     expect(await screen.findByText('Alex outcome resolution')).toBeInTheDocument();
     expect(screen.getByText('You saved that you are open to another date')).toBeInTheDocument();
+    expect(screen.getByText('Alex mutual next step')).toBeInTheDocument();
+    expect(screen.getByText('There is not clear mutual momentum yet')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Ask concierge for help' }),
+    ).toHaveAttribute('href', expect.stringContaining('/dashboard/messages?tab=concierge'));
+    expect(screen.queryByText(/they passed/i)).not.toBeInTheDocument();
     expect(
       screen.getByText(
         'Private to you. Verami does not notify the other member, and this does not create a mutual second-date decision by itself.',

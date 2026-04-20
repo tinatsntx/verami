@@ -367,6 +367,45 @@ export type OutcomeResolutionLoopSummary = {
   needsSafetyFollowUp: boolean;
 };
 
+export type OutcomeAlignmentState =
+  | "no_alignment_needed"
+  | "awaiting_other_outcome"
+  | "mutual_second_date_ready"
+  | "mutual_not_sure"
+  | "one_sided_interest"
+  | "needs_concierge_follow_up"
+  | "graceful_close_ready"
+  | "safety_follow_up"
+  | "conversation_closed";
+
+export type OutcomeAlignmentLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  status: OutcomeResolutionState;
+  viewedAt: string | null;
+  intent: OutcomeResolutionIntent | null;
+  respondedAt: string | null;
+  needsResponse: boolean;
+  needsRecovery: boolean;
+  needsSafetyFollowUp: boolean;
+};
+
+export type OutcomeAlignmentLoopSummary = {
+  status: OutcomeAlignmentState;
+  memberStates: OutcomeAlignmentLoopMemberState[];
+  waitingOnMemberIds: string[];
+  interestedMemberIds: string[];
+  notSureMemberIds: string[];
+  gracefulCloseMemberIds: string[];
+  helpRequestedMemberIds: string[];
+  unsafeMemberIds: string[];
+  latestAlignmentAt: string | null;
+  mutualSecondDateReady: boolean;
+  oneSidedInterest: boolean;
+  needsConciergeFollowUp: boolean;
+  needsSafetyFollowUp: boolean;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
@@ -379,6 +418,7 @@ export type MatchPlanSummary = {
   responseLoop: PlanResponseLoopSummary | null;
   dayOfLoop: DateDayLoopSummary | null;
   outcomeLoop: OutcomeResolutionLoopSummary | null;
+  alignmentLoop?: OutcomeAlignmentLoopSummary | null;
 };
 
 export type MatchStakeSummary = {
@@ -629,6 +669,7 @@ export type ConciergeActionabilityState =
   | "outcome_resolution_needed"
   | "outcome_recovery"
   | "second_date_assist"
+  | "soft_hold_follow_up"
   | "graceful_close_assist"
   | "post_date_safety_follow_up"
   | "plan_needs_confirmation"
@@ -659,8 +700,12 @@ export type ConciergePromptFamily =
   | "outcome_resolution_check_in"
   | "outcome_recovery_support"
   | "second_date_follow_up"
+  | "second_date_bridge"
+  | "soft_hold_follow_up"
   | "graceful_close_note"
-  | "safety_support_check_in";
+  | "graceful_close_support"
+  | "safety_support_check_in"
+  | "safety_follow_up_support";
 
 export type ConciergeActionability = {
   state: ConciergeActionabilityState;
@@ -731,8 +776,12 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   outcome_resolution_check_in: "Outcome-resolution check-in",
   outcome_recovery_support: "Outcome recovery support",
   second_date_follow_up: "Second-date follow-up",
+  second_date_bridge: "Second-date bridge",
+  soft_hold_follow_up: "Soft-hold follow-up",
   graceful_close_note: "Graceful close note",
+  graceful_close_support: "Graceful close support",
   safety_support_check_in: "Safety / support check-in",
+  safety_follow_up_support: "Safety follow-up support",
 };
 
 function isRecentLowSafety(match: MatchDossier | null): boolean {
@@ -849,6 +898,7 @@ export function buildConciergeActionability(
   const planResponseLoop = match.plan?.responseLoop ?? null;
   const dateDayLoop = match.plan?.dayOfLoop ?? null;
   const outcomeLoop = match.plan?.outcomeLoop ?? null;
+  const alignmentLoop = match.plan?.alignmentLoop ?? null;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
   const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
   const conversationCooled = isOlderThan(lastActivityAt, 4);
@@ -942,14 +992,14 @@ export function buildConciergeActionability(
     });
   }
 
-  if (outcomeLoop?.status === "safety_follow_up") {
+  if (alignmentLoop?.status === "safety_follow_up" || outcomeLoop?.status === "safety_follow_up") {
     return finish({
       state: "post_date_safety_follow_up",
       reasonSummary:
-        "A member privately recorded a post-date safety concern, so concierge should move into support-first follow-up instead of momentum or planning.",
+        "The post-date follow-through needs a support-first posture, so concierge should avoid momentum-building and keep the next step entirely private and member-led.",
       recommendedAction:
         "Offer a private support check-in that validates the member’s concern, avoids pushing further contact, and keeps the next step entirely in their control.",
-      suggestedPromptFamily: "safety_support_check_in",
+      suggestedPromptFamily: "safety_follow_up_support",
       priority: "high",
     });
   }
@@ -987,15 +1037,62 @@ export function buildConciergeActionability(
     });
   }
 
+  if (alignmentLoop?.status === "mutual_second_date_ready") {
+    return finish({
+      state: "second_date_assist",
+      reasonSummary:
+        "Both members privately landed on another-date interest, so concierge can now help bridge that into one simple, low-pressure next move.",
+      recommendedAction:
+        "Offer one simple second-date bridge that references the real plan outcome and makes the next invitation easy to answer without overselling certainty.",
+      suggestedPromptFamily: "second_date_bridge",
+      priority: "normal",
+    });
+  }
+
+  if (
+    alignmentLoop?.status === "awaiting_other_outcome" ||
+    alignmentLoop?.status === "mutual_not_sure" ||
+    alignmentLoop?.status === "one_sided_interest" ||
+    alignmentLoop?.status === "needs_concierge_follow_up"
+  ) {
+    return finish({
+      state: "soft_hold_follow_up",
+      reasonSummary:
+        alignmentLoop.status === "awaiting_other_outcome"
+          ? "One side still has not saved a private post-date outcome, so concierge should not present this as settled."
+          : alignmentLoop.status === "needs_concierge_follow_up"
+            ? "The private post-date loop points toward concierge help or recovery, not a clean second-date push."
+            : alignmentLoop.status === "one_sided_interest"
+              ? "The mutual follow-through is asymmetric, so the next move should stay low-pressure instead of reading this as a shared green light."
+              : "Both sides are still in a soft-hold zone, so concierge should keep the next move gentle and optional.",
+      recommendedAction:
+        "Offer one low-pressure follow-up that keeps room for time, clarification, or a graceful pause without forcing a yes-or-no conclusion.",
+      suggestedPromptFamily: "soft_hold_follow_up",
+      priority: "normal",
+    });
+  }
+
+  if (alignmentLoop?.status === "graceful_close_ready") {
+    return finish({
+      state: "graceful_close_assist",
+      reasonSummary:
+        "The mutual follow-through now points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.",
+      recommendedAction:
+        "Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.",
+      suggestedPromptFamily: "graceful_close_support",
+      priority: "normal",
+    });
+  }
+
   if (outcomeLoop?.status === "interested_in_second_date") {
     return finish({
       state: "second_date_assist",
       reasonSummary:
-        "Both sides privately recorded interest in another date, so concierge can help shape a low-pressure second-date follow-up without pretending that interest is automatic in chat.",
+        "A member privately recorded interest in another date, but mutual alignment is not fully settled yet.",
       recommendedAction:
-        "Offer one simple second-date follow-up draft that references the real plan outcome and keeps the next invitation easy to answer.",
+        "Keep any draft low-pressure and avoid presenting this as a confirmed mutual green light until the shared follow-through is clearer.",
       suggestedPromptFamily: "second_date_follow_up",
-      priority: "normal",
+      priority: "light",
     });
   }
 
@@ -1573,6 +1670,24 @@ export function buildConciergeDraft(
           "Private follow-through signals point toward another date, so the draft should stay clear and low-pressure.",
         draft: `Hi ${quiet} — if you want a second-date follow-up with ${lead}, keep it easy to answer: “I enjoyed meeting you and I’d be open to doing that again. If you feel the same, would another simple public plan sometime soon feel easy for you?”`,
       };
+    case "second_date_bridge":
+      return {
+        family,
+        title: "Second-date bridge",
+        rationale:
+          actionability?.reasonSummary ??
+          "The mutual post-date loop supports another date, so the next draft can be slightly more confident without sounding automatic.",
+        draft: `Hi ${quiet} — the useful second-date note here is warm but still easy to answer: “I liked meeting you and I’d be up for seeing you again. If another simple plan sounds good on your side too, would next week feel easier for a quick coffee, walk, or drink?”`,
+      };
+    case "soft_hold_follow_up":
+      return {
+        family,
+        title: "Soft-hold follow-up",
+        rationale:
+          actionability?.reasonSummary ??
+          "The post-date loop is not fully aligned yet, so the next draft should lower pressure rather than chase certainty.",
+        draft: `Hi ${quiet} — if you want to keep this grounded without forcing it forward, try: “No rush on my side. I mostly wanted to leave room for a clear next step whenever it feels right, whether that means another conversation, a simple plan later, or just leaving it here honestly.”`,
+      };
     case "graceful_close_note":
       return {
         family,
@@ -1581,6 +1696,15 @@ export function buildConciergeDraft(
           actionability?.reasonSummary ??
           "The private outcome loop points toward a calm close, so the message should be short, respectful, and final enough to reduce ambiguity.",
         draft: `Hi ${quiet} — if you want to close this with ${lead}, a concise note is enough: “Thanks again for meeting / trying to coordinate. I’m going to leave this here rather than keep it open-ended, but I appreciate the time.”`,
+      };
+    case "graceful_close_support":
+      return {
+        family,
+        title: "Graceful close support",
+        rationale:
+          actionability?.reasonSummary ??
+          "The mutual follow-through points toward a calm close, so the draft should reduce ambiguity without sounding punitive.",
+        draft: `Hi ${quiet} — if you want a clean close with ${lead}, keep it simple: “Thanks again for the time. I’m going to leave this here rather than stretch it out, but I appreciate the conversation and wanted to be clear.”`,
       };
     case "reengagement_assist":
       return {
@@ -1592,6 +1716,7 @@ export function buildConciergeDraft(
         draft: `Hi ${quiet} — if you’re still open to this match, a gentle re-open is enough: “Hey, this slipped for me. If you’re still interested, I’d be open to keeping it simple and seeing if a quick coffee or walk sometime soon feels easy.”`,
       };
     case "safety_support_check_in":
+    case "safety_follow_up_support":
       return {
         family,
         title: "Safety / support check-in",

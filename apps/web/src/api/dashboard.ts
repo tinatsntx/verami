@@ -308,6 +308,29 @@ export type DashboardOutcomeResolutionViewerState = {
   needsSafetyFollowUp: boolean;
 } | null;
 
+export type DashboardOutcomeAlignmentState =
+  | 'no_alignment_needed'
+  | 'awaiting_other_outcome'
+  | 'mutual_second_date_ready'
+  | 'mutual_not_sure'
+  | 'one_sided_interest'
+  | 'needs_concierge_follow_up'
+  | 'graceful_close_ready'
+  | 'safety_follow_up'
+  | 'conversation_closed';
+
+export type DashboardOutcomeAlignmentSummary = {
+  status: DashboardOutcomeAlignmentState;
+  title: string;
+  summary: string;
+  recommendedAction: string;
+  canAskConciergeHelp: boolean;
+  canDraftSecondDateMessage: boolean;
+  canPause: boolean;
+  canClose: boolean;
+  showSafetyReminder: boolean;
+};
+
 export type DashboardMatchPlan = {
   id: string;
   status: string;
@@ -320,6 +343,7 @@ export type DashboardMatchPlan = {
   viewerResponse: DashboardPlanViewerResponse;
   viewerDayOf: DashboardPlanDayOfViewerState;
   viewerOutcomeResolution: DashboardOutcomeResolutionViewerState;
+  outcomeAlignment?: DashboardOutcomeAlignmentSummary | null;
 };
 
 export type DashboardWarmIntroLifecycleStatus =

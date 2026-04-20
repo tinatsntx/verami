@@ -10,6 +10,7 @@ import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
 import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { PlanResponseCard } from '../../components/member/PlanResponseCard';
@@ -22,6 +23,7 @@ import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildOutcomeAlignmentModel } from '../../lib/outcomeAlignment';
 import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
 import { buildPlanReadinessModel, planReadinessPriority } from '../../lib/planReadiness';
 import { buildPlanResponseModel } from '../../lib/planResponse';
@@ -245,6 +247,43 @@ function findFeaturedOutcomeResolution(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedOutcomeAlignment(summary: DashboardSummary) {
+  const rankedStates = [
+    'safety_follow_up',
+    'needs_concierge_follow_up',
+    'one_sided_interest',
+    'awaiting_other_outcome',
+    'mutual_not_sure',
+    'graceful_close_ready',
+    'mutual_second_date_ready',
+  ] as const;
+
+  const models = summary.messages.matches
+    .map((thread) => ({
+      thread,
+      model: buildOutcomeAlignmentModel({
+        partnerName: thread.partnerName,
+        plan: thread.plan ?? null,
+      }),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        thread: DashboardSummary['messages']['matches'][number];
+        model: NonNullable<ReturnType<typeof buildOutcomeAlignmentModel>>;
+      } => Boolean(entry.model),
+    );
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 function findFeaturedPlanReadiness(summary: DashboardSummary) {
   return (
     summary.messages.matches
@@ -345,6 +384,7 @@ export function DashboardOverviewPage() {
   const featuredPlanResponse = findFeaturedPlanResponse(summary);
   const featuredDateDay = findFeaturedDateDay(summary);
   const featuredOutcomeResolution = findFeaturedOutcomeResolution(summary);
+  const featuredOutcomeAlignment = findFeaturedOutcomeAlignment(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -452,6 +492,12 @@ export function DashboardOverviewPage() {
               <OutcomeResolutionCard
                 model={featuredOutcomeResolution.model}
                 title={`${featuredOutcomeResolution.thread.partnerName} outcome resolution`}
+              />
+            ) : null}
+            {featuredOutcomeAlignment ? (
+              <OutcomeAlignmentCard
+                model={featuredOutcomeAlignment.model}
+                title={`${featuredOutcomeAlignment.thread.partnerName} mutual next step`}
               />
             ) : null}
             {planLoopMatch ? (

@@ -459,6 +459,134 @@ describe("conciergeActionability", () => {
     expect(draft?.draft).toContain("second-date follow-up");
   });
 
+  it("uses the mutual alignment layer for a second-date bridge when both sides are aligned", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        isPast: true,
+        feedbacks: [],
+        responseLoop: null,
+        dayOfLoop: null,
+        outcomeLoop: null,
+        alignmentLoop: {
+          status: "mutual_second_date_ready",
+          memberStates: [
+            {
+              memberId: "member-a",
+              memberName: "Avery",
+              status: "interested_in_second_date",
+              viewedAt: new Date().toISOString(),
+              intent: "happened_and_interested",
+              respondedAt: new Date().toISOString(),
+              needsResponse: false,
+              needsRecovery: false,
+              needsSafetyFollowUp: false,
+            },
+            {
+              memberId: "member-b",
+              memberName: "Jordan",
+              status: "interested_in_second_date",
+              viewedAt: new Date().toISOString(),
+              intent: "happened_and_interested",
+              respondedAt: new Date().toISOString(),
+              needsResponse: false,
+              needsRecovery: false,
+              needsSafetyFollowUp: false,
+            },
+          ],
+          waitingOnMemberIds: [],
+          interestedMemberIds: ["member-a", "member-b"],
+          notSureMemberIds: [],
+          gracefulCloseMemberIds: [],
+          helpRequestedMemberIds: [],
+          unsafeMemberIds: [],
+          latestAlignmentAt: new Date().toISOString(),
+          mutualSecondDateReady: true,
+          oneSidedInterest: false,
+          needsConciergeFollowUp: false,
+          needsSafetyFollowUp: false,
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("second_date_bridge", match, member, actionability);
+
+    expect(actionability?.state).toBe("second_date_assist");
+    expect(actionability?.suggestedPromptFamily).toBe("second_date_bridge");
+    expect(draft?.title).toBe("Second-date bridge");
+  });
+
+  it("keeps the operator in a soft-hold follow-up when mutual alignment is still unsettled", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        isPast: true,
+        feedbacks: [],
+        responseLoop: null,
+        dayOfLoop: null,
+        outcomeLoop: null,
+        alignmentLoop: {
+          status: "awaiting_other_outcome",
+          memberStates: [
+            {
+              memberId: "member-a",
+              memberName: "Avery",
+              status: "interested_in_second_date",
+              viewedAt: new Date().toISOString(),
+              intent: "happened_and_interested",
+              respondedAt: new Date().toISOString(),
+              needsResponse: false,
+              needsRecovery: false,
+              needsSafetyFollowUp: false,
+            },
+            {
+              memberId: "member-b",
+              memberName: "Jordan",
+              status: "awaiting_my_outcome_resolution",
+              viewedAt: null,
+              intent: null,
+              respondedAt: null,
+              needsResponse: true,
+              needsRecovery: false,
+              needsSafetyFollowUp: false,
+            },
+          ],
+          waitingOnMemberIds: ["member-b"],
+          interestedMemberIds: ["member-a"],
+          notSureMemberIds: [],
+          gracefulCloseMemberIds: [],
+          helpRequestedMemberIds: [],
+          unsafeMemberIds: [],
+          latestAlignmentAt: new Date().toISOString(),
+          mutualSecondDateReady: false,
+          oneSidedInterest: false,
+          needsConciergeFollowUp: false,
+          needsSafetyFollowUp: false,
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("soft_hold_follow_up", match, member, actionability);
+
+    expect(actionability?.state).toBe("soft_hold_follow_up");
+    expect(actionability?.suggestedPromptFamily).toBe("soft_hold_follow_up");
+    expect(draft?.title).toBe("Soft-hold follow-up");
+  });
+
   it("keeps support-first posture when the private outcome loop flags safety", () => {
     const member = createMemberDossier();
     const match = createMatchDossier({
@@ -507,10 +635,10 @@ describe("conciergeActionability", () => {
     });
 
     const actionability = buildConciergeActionability(match, member);
-    const draft = buildConciergeDraft("safety_support_check_in", match, member, actionability);
+    const draft = buildConciergeDraft("safety_follow_up_support", match, member, actionability);
 
     expect(actionability?.state).toBe("post_date_safety_follow_up");
-    expect(actionability?.suggestedPromptFamily).toBe("safety_support_check_in");
+    expect(actionability?.suggestedPromptFamily).toBe("safety_follow_up_support");
     expect(draft?.draft).toContain("you do not need to keep engaging");
   });
 

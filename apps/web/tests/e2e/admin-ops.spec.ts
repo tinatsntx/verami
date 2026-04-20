@@ -681,6 +681,44 @@ test.describe('Admin ops health', () => {
         needsRecovery: false,
         needsSafetyFollowUp: false,
       };
+      const alignmentLoop = {
+        status: 'awaiting_other_outcome',
+        memberStates: [
+          {
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'interested_in_second_date',
+            viewedAt: '2026-03-16T20:05:00.000Z',
+            intent: 'happened_and_interested',
+            respondedAt: '2026-03-16T20:08:00.000Z',
+            needsResponse: false,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+          {
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'awaiting_my_outcome_resolution',
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsResponse: true,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+        ],
+        waitingOnMemberIds: ['member-2'],
+        interestedMemberIds: ['member-1'],
+        notSureMemberIds: [],
+        gracefulCloseMemberIds: [],
+        helpRequestedMemberIds: [],
+        unsafeMemberIds: [],
+        latestAlignmentAt: '2026-03-16T20:08:00.000Z',
+        mutualSecondDateReady: false,
+        oneSidedInterest: false,
+        needsConciergeFollowUp: false,
+        needsSafetyFollowUp: false,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === 'none'
@@ -1020,6 +1058,7 @@ test.describe('Admin ops health', () => {
                 responseLoop: planResponseLoop,
                 dayOfLoop,
                 outcomeLoop,
+                alignmentLoop,
               },
               dateStake: {
                 id: 'stake-1',
@@ -1139,6 +1178,7 @@ test.describe('Admin ops health', () => {
             responseLoop: planResponseLoop,
             dayOfLoop,
             outcomeLoop,
+            alignmentLoop,
           },
           dateStake: {
             id: 'stake-1',
@@ -1711,9 +1751,15 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();
+    await expect(page.getByText('Mutual outcome alignment')).toBeVisible();
     await expect(page.getByText('Needs New Time').first()).toBeVisible();
     await expect(page.getByText('Needs Day Of Help').first()).toBeVisible();
     await expect(page.getByText(/Interested in second date/i).first()).toBeVisible();
+    await expect(
+      page.getByText(
+        'At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.',
+      ),
+    ).toBeVisible();
     await expect(
       page.getByText(
         'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',

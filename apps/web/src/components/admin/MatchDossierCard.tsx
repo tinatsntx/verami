@@ -48,6 +48,10 @@ function formatOutcomeResolutionLabel(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatOutcomeAlignmentLabel(value: string): string {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
   if (priority === "high") {
     return "bg-rose-100 text-rose-800";
@@ -333,6 +337,56 @@ export function MatchDossierCard({
                   <p className="text-xs text-slate-500">
                     Responded {new Date(state.respondedAt).toLocaleString()}
                     {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ""}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {dossier.plan?.alignmentLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Mutual outcome alignment
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {formatOutcomeAlignmentLabel(dossier.plan.alignmentLoop.status)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {dossier.plan.alignmentLoop.unsafeMemberIds.length
+              ? "A private safety concern is on file, so operator follow-up should stay support-first and not revive the match."
+              : dossier.plan.alignmentLoop.helpRequestedMemberIds.length
+                ? "The shared post-date picture points toward concierge help or recovery instead of another-date momentum."
+                : dossier.plan.alignmentLoop.mutualSecondDateReady
+                  ? "Both members privately landed on another-date interest, so a low-pressure second-date bridge is now truthful."
+                  : dossier.plan.alignmentLoop.oneSidedInterest
+                    ? "The private follow-through is asymmetric, so operator language should stay neutral instead of presenting a clean mutual green light."
+                    : dossier.plan.alignmentLoop.waitingOnMemberIds.length
+                      ? "At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet."
+                      : dossier.plan.alignmentLoop.status === "graceful_close_ready"
+                        ? "The mutual follow-through points toward a calm close rather than another date."
+                        : dossier.plan.alignmentLoop.status === "mutual_not_sure"
+                          ? "Both members are still in a soft-hold zone, so the next move should keep pressure low."
+                          : "The mutual post-date alignment summary is available for this match."}
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.plan.alignmentLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.respondedAt ?? state.viewedAt ?? state.status}-alignment`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatOutcomeResolutionLabel(state.status)}
+                  {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ""}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                </p>
+                {state.respondedAt ? (
+                  <p className="text-xs text-slate-500">
+                    Responded {new Date(state.respondedAt).toLocaleString()}
                   </p>
                 ) : null}
               </div>

@@ -54,6 +54,26 @@ function buildPlan(
       needsRecovery: false,
     },
     viewerOutcomeResolution: null,
+    outcomeAlignment: null,
+    ...overrides,
+  };
+}
+
+function buildOutcomeAlignment(
+  overrides: Partial<NonNullable<dashboardApi.DashboardMatchPlan['outcomeAlignment']>> = {},
+): NonNullable<dashboardApi.DashboardMatchPlan['outcomeAlignment']> {
+  return {
+    status: 'one_sided_interest',
+    title: 'There is not clear mutual momentum yet',
+    summary:
+      'You saved interest, but the post-plan signals are not aligned enough for a confident second-date push.',
+    recommendedAction:
+      'Keep it low-pressure, let it settle, or ask concierge to help word the next step without overcommitting.',
+    canAskConciergeHelp: true,
+    canDraftSecondDateMessage: false,
+    canPause: true,
+    canClose: true,
+    showSafetyReminder: false,
     ...overrides,
   };
 }
@@ -748,5 +768,38 @@ describe('DashboardMessagesPage', () => {
     await waitFor(() => {
       expect(respondToDashboardWarmIntroMock).toHaveBeenCalledWith('match-1', 'need_help');
     });
+  });
+
+  it('shows member-safe mutual next-step guidance without leaking counterpart detail', async () => {
+    const alignedPlan = buildPlan({
+      startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+      isPast: true,
+      viewerOutcomeResolution: buildOutcomeResolution({
+        status: 'interested_in_second_date',
+        viewedAt: new Date().toISOString(),
+        intent: 'happened_and_interested',
+        respondedAt: new Date().toISOString(),
+        needsResponse: false,
+        needsRecovery: false,
+        needsSafetyFollowUp: false,
+      }),
+      outcomeAlignment: buildOutcomeAlignment(),
+    });
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(alignedPlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(alignedPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Ari mutual next step')).toBeInTheDocument();
+    expect(screen.getByText('There is not clear mutual momentum yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pause for now' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/dashboard/messages?tab=concierge'),
+    );
+    expect(screen.queryByText(/they passed/i)).not.toBeInTheDocument();
   });
 });

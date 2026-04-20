@@ -85,6 +85,26 @@ type PlanFixture = {
     needsRecovery: boolean;
     needsSafetyFollowUp: boolean;
   } | null;
+  outcomeAlignment: {
+    status:
+      | 'no_alignment_needed'
+      | 'awaiting_other_outcome'
+      | 'mutual_second_date_ready'
+      | 'mutual_not_sure'
+      | 'one_sided_interest'
+      | 'needs_concierge_follow_up'
+      | 'graceful_close_ready'
+      | 'safety_follow_up'
+      | 'conversation_closed';
+    title: string;
+    summary: string;
+    recommendedAction: string;
+    canAskConciergeHelp: boolean;
+    canDraftSecondDateMessage: boolean;
+    canPause: boolean;
+    canClose: boolean;
+    showSafetyReminder: boolean;
+  } | null;
 } | null;
 
 function buildPlanFixture(
@@ -107,6 +127,7 @@ function buildPlanFixture(
       signaledAt: null,
     },
     viewerOutcomeResolution: null,
+    outcomeAlignment: null,
     ...overrides,
   };
 }
@@ -951,5 +972,53 @@ test.describe('dashboard messages UI', () => {
     ).toHaveValue(
       'Help me send a low-pressure second-date follow-up to Ari. Keep it grounded in the fact that the first plan already happened and do not assume they feel exactly the same.',
     );
+  });
+
+  test('shows member-safe mutual next-step guidance when post-date signals are still asymmetric', async ({
+    page,
+  }) => {
+    await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerDayOf: {
+          status: 'post_plan_reflection_ready',
+          viewedAt: new Date().toISOString(),
+          kind: 'still_on',
+          signaledAt: new Date().toISOString(),
+        },
+        viewerOutcomeResolution: {
+          status: 'interested_in_second_date',
+          viewedAt: new Date().toISOString(),
+          intent: 'happened_and_interested',
+          respondedAt: new Date().toISOString(),
+          needsResponse: false,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
+        },
+        outcomeAlignment: {
+          status: 'one_sided_interest',
+          title: 'There is not clear mutual momentum yet',
+          summary:
+            'You saved interest, but the post-plan signals are not aligned enough for a confident second-date push.',
+          recommendedAction:
+            'Keep it low-pressure, let it settle, or ask concierge to help word the next step without overcommitting.',
+          canAskConciergeHelp: true,
+          canDraftSecondDateMessage: false,
+          canPause: true,
+          canClose: true,
+          showSafetyReminder: false,
+        },
+      }),
+      null,
+    );
+
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
+
+    await expect(page.getByText('Ari mutual next step')).toBeVisible();
+    await expect(page.getByText('There is not clear mutual momentum yet')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Pause for now' })).toBeVisible();
+    await expect(page.getByText(/they passed/i)).toHaveCount(0);
   });
 });

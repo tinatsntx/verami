@@ -38,6 +38,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { OutcomeAlignmentCard } from '../../components/member/OutcomeAlignmentCard';
 import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { PlanResponseCard } from '../../components/member/PlanResponseCard';
@@ -54,6 +55,7 @@ import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildOutcomeAlignmentModel } from '../../lib/outcomeAlignment';
 import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
 import { buildPlanReadinessModel } from '../../lib/planReadiness';
 import { buildPlanResponseModel } from '../../lib/planResponse';
@@ -545,6 +547,16 @@ export function DashboardMatchesPage() {
     () =>
       selectedThread
         ? buildOutcomeResolutionModel({
+            partnerName: selectedThread.partnerName,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedPlan, selectedThread],
+  );
+  const selectedOutcomeAlignmentModel = useMemo(
+    () =>
+      selectedThread
+        ? buildOutcomeAlignmentModel({
             partnerName: selectedThread.partnerName,
             plan: selectedPlan,
           })
@@ -1413,6 +1425,13 @@ export function DashboardMatchesPage() {
                       error={outcomeResolutionError}
                       onViewed={() => handleOutcomeResolutionViewed()}
                       onRespond={(intent) => handleOutcomeResolution(intent)}
+                    />
+                  ) : null}
+                  {selectedOutcomeAlignmentModel ? (
+                    <OutcomeAlignmentCard
+                      model={selectedOutcomeAlignmentModel}
+                      className="mt-3"
+                      title={`${selectedThread.partnerName} mutual next step`}
                     />
                   ) : null}
                   {selectedOutcomeModel ? (

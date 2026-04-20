@@ -309,6 +309,44 @@ describe("OpsPage", () => {
         needsRecovery: false,
         needsSafetyFollowUp: false,
       };
+      const alignmentLoop = {
+        status: "awaiting_other_outcome",
+        memberStates: [
+          {
+            memberId: "member-1",
+            memberName: "Avery",
+            status: "interested_in_second_date",
+            viewedAt: "2026-03-16T20:05:00.000Z",
+            intent: "happened_and_interested",
+            respondedAt: "2026-03-16T20:08:00.000Z",
+            needsResponse: false,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+          {
+            memberId: "member-2",
+            memberName: "Jordan",
+            status: "awaiting_my_outcome_resolution",
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsResponse: true,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+        ],
+        waitingOnMemberIds: ["member-2"],
+        interestedMemberIds: ["member-1"],
+        notSureMemberIds: [],
+        gracefulCloseMemberIds: [],
+        helpRequestedMemberIds: [],
+        unsafeMemberIds: [],
+        latestAlignmentAt: "2026-03-16T20:08:00.000Z",
+        mutualSecondDateReady: false,
+        oneSidedInterest: false,
+        needsConciergeFollowUp: false,
+        needsSafetyFollowUp: false,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
@@ -662,6 +700,7 @@ describe("OpsPage", () => {
                 responseLoop: planResponseLoop,
                 dayOfLoop,
                 outcomeLoop,
+                alignmentLoop,
               },
               dateStake: {
                 id: "stake-1",
@@ -797,6 +836,7 @@ describe("OpsPage", () => {
             responseLoop: planResponseLoop,
             dayOfLoop,
             outcomeLoop,
+            alignmentLoop,
           },
           dateStake: {
             id: "stake-1",
@@ -1929,8 +1969,14 @@ describe("OpsPage", () => {
     expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
     expect(screen.getByText("Date-day check-in / recovery loop")).toBeInTheDocument();
     expect(screen.getByText("Outcome resolution / second-date loop")).toBeInTheDocument();
+    expect(screen.getByText("Mutual outcome alignment")).toBeInTheDocument();
     expect(
       screen.getByText("At least one member still owes a private outcome answer for this plan."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "At least one member still has not saved a private post-date outcome, so mutual next-step guidance is not settled yet.",
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
