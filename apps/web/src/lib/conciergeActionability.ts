@@ -271,6 +271,49 @@ export type PlanResponseLoopSummary = {
   needsRecovery: boolean;
 };
 
+export type DateDaySignalKind =
+  | "still_on"
+  | "running_late"
+  | "need_new_time"
+  | "help_me"
+  | "report_no_show";
+
+export type DateDayState =
+  | "plan_upcoming"
+  | "day_of_check_in_needed"
+  | "all_set_for_plan"
+  | "running_late_or_change_requested"
+  | "needs_day_of_help"
+  | "possible_no_show_help_available"
+  | "post_plan_reflection_ready"
+  | "conversation_closed";
+
+export type DateDayLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  status: DateDayState;
+  viewedAt: string | null;
+  kind: DateDaySignalKind | null;
+  signaledAt: string | null;
+  feedbackSubmitted: boolean;
+};
+
+export type DateDayLoopSummary = {
+  status: DateDayState;
+  memberStates: DateDayLoopMemberState[];
+  waitingOnMemberIds: string[];
+  viewedMemberIds: string[];
+  pendingSignalMemberIds: string[];
+  stillOnMemberIds: string[];
+  runningLateMemberIds: string[];
+  needsNewTimeMemberIds: string[];
+  helpRequestedMemberIds: string[];
+  noShowReportedMemberIds: string[];
+  latestSignalAt: string | null;
+  allSet: boolean;
+  needsRecovery: boolean;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
@@ -281,6 +324,7 @@ export type MatchPlanSummary = {
   isPast: boolean;
   feedbacks: MatchFeedbackSummary[];
   responseLoop: PlanResponseLoopSummary | null;
+  dayOfLoop: DateDayLoopSummary | null;
 };
 
 export type MatchStakeSummary = {
@@ -524,6 +568,10 @@ export type ConciergeActionabilityState =
   | "momentum_at_risk"
   | "reengagement_ready"
   | "planning_ready"
+  | "date_day_check_in"
+  | "date_day_recovery"
+  | "date_day_help_requested"
+  | "date_day_no_show_support"
   | "plan_needs_confirmation"
   | "post_plan_reflection_needed"
   | "conversation_quiet"
@@ -536,6 +584,10 @@ export type ConciergePromptFamily =
   | "proposal_bridge"
   | "light_plan_ask"
   | "specific_plan_proposal"
+  | "day_of_reassurance"
+  | "running_late_recovery"
+  | "day_of_help"
+  | "no_show_support"
   | "bridge_to_reconfirm"
   | "different_time_suggestion"
   | "more_chat_before_plan"
@@ -600,6 +652,10 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   proposal_bridge: "Proposal bridge",
   light_plan_ask: "Light plan ask",
   specific_plan_proposal: "Specific plan proposal",
+  day_of_reassurance: "Date-day reassurance",
+  running_late_recovery: "Running-late recovery",
+  day_of_help: "Date-day help",
+  no_show_support: "No-show support",
   bridge_to_reconfirm: "Bridge to reconfirm",
   different_time_suggestion: "Different-time suggestion",
   more_chat_before_plan: "More chat before plan",
@@ -724,6 +780,7 @@ export function buildConciergeActionability(
 
   const warmIntroLoop = match.warmIntroLoop;
   const planResponseLoop = match.plan?.responseLoop ?? null;
+  const dateDayLoop = match.plan?.dayOfLoop ?? null;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
   const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
   const conversationCooled = isOlderThan(lastActivityAt, 4);
@@ -762,6 +819,58 @@ export function buildConciergeActionability(
         "Do not draft a momentum nudge for this thread. Leave the record descriptive and focus operator time on live conversations.",
       suggestedPromptFamily: "reengagement_assist",
       priority: "light",
+    });
+  }
+
+  if (dateDayLoop?.status === "possible_no_show_help_available") {
+    return finish({
+      state: "date_day_no_show_support",
+      reasonSummary:
+        "A member saved a possible no-show signal on the live plan, so concierge should switch into support and recovery instead of nudging momentum.",
+      recommendedAction:
+        "Offer a private support draft that acknowledges the live no-show concern, avoids blame inflation, and helps the member decide whether to pause, document, or ask for follow-through.",
+      suggestedPromptFamily: "no_show_support",
+      priority: "high",
+    });
+  }
+
+  if (dateDayLoop?.status === "needs_day_of_help") {
+    return finish({
+      state: "date_day_help_requested",
+      reasonSummary:
+        "A member explicitly asked concierge for same-day help, so the useful next move is a grounded recovery draft rather than a generic confirmation nudge.",
+      recommendedAction:
+        "Offer one calm same-day support draft that clarifies the current blocker, keeps the tone practical, and leaves room for a clean change of plan.",
+      suggestedPromptFamily: "day_of_help",
+      priority: "high",
+    });
+  }
+
+  if (dateDayLoop?.status === "running_late_or_change_requested") {
+    return finish({
+      state: "date_day_recovery",
+      reasonSummary:
+        dateDayLoop.needsNewTimeMemberIds.length > 0
+          ? "A member said today no longer works, so the next useful move is a clean new-time recovery instead of vague reassurance."
+          : "A same-day logistics issue is on file, so concierge should help the members recover the plan honestly without pretending timing is settled.",
+      recommendedAction:
+        dateDayLoop.needsNewTimeMemberIds.length > 0
+          ? "Draft one concrete recovery that suggests the simplest next time window instead of reopening the entire thread."
+          : "Help the member acknowledge the delay, restate the best next timing signal, and keep the message easy to answer in real time.",
+      suggestedPromptFamily: "running_late_recovery",
+      priority: "high",
+    });
+  }
+
+  if (dateDayLoop?.status === "day_of_check_in_needed") {
+    return finish({
+      state: "date_day_check_in",
+      reasonSummary:
+        "The plan is in the same-day window and at least one member still owes a live check-in, so concierge should help them ground the plan in current reality.",
+      recommendedAction:
+        "Use one date-day reassurance draft that makes it easy to confirm the plan is still on or name the real blocker without overexplaining.",
+      suggestedPromptFamily: "day_of_reassurance",
+      priority: "normal",
     });
   }
 
@@ -1177,6 +1286,42 @@ export function buildConciergeDraft(
           actionability?.reasonSummary ??
           "The thread already has enough reciprocal signal to try one concrete public plan.",
         draft: `Hi ${quiet} — this looks ready for one concrete option: “I’d be up for keeping this simple if you are. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : "Thursday evening"} work, or is there another public option that feels easier?”`,
+      };
+    case "day_of_reassurance":
+      return {
+        family,
+        title: "Date-day reassurance",
+        rationale:
+          actionability?.reasonSummary ??
+          "The plan is in the same-day window, so the right nudge is one calm reality check instead of extra pressure.",
+        draft: `Hi ${quiet} — a simple same-day check-in is enough here: “Still good for ${planLabel} around ${planTime}? If yes, great. If the timing shifted, feel free to say that plainly and suggest the easiest adjustment.”`,
+      };
+    case "running_late_recovery":
+      return {
+        family,
+        title: "Running-late recovery",
+        rationale:
+          actionability?.reasonSummary ??
+          "A same-day logistics issue is already on file, so the next move should reduce friction and make the recovery path explicit.",
+        draft: `Hi ${quiet} — if the current timing for ${planLabel} slipped, try one direct recovery: “I’m still interested, but the current timing is off for me. Would ${match.plan?.startsAt ? "later today" : "another easy window"} feel easier, or should we pick a cleaner time?”`,
+      };
+    case "day_of_help":
+      return {
+        family,
+        title: "Date-day help",
+        rationale:
+          actionability?.reasonSummary ??
+          "A member asked concierge for same-day help, so the draft should lower pressure and clarify the cleanest next move.",
+        draft: `Hi ${quiet} — you do not need to force today’s plan as written. A useful same-day reply can be simple: “I still want to handle this honestly, but I need to slow the logistics down for a moment. I can confirm the current plan, suggest another time, or explain the blocker more clearly — whichever is most accurate.”`,
+      };
+    case "no_show_support":
+      return {
+        family,
+        title: "No-show support",
+        rationale:
+          actionability?.reasonSummary ??
+          "A possible no-show signal is on file, so concierge should stay supportive and factual rather than momentum-oriented.",
+        draft: `Hi ${quiet} — I’m sorry this got messy. You do not need to smooth it over right now. A grounded next step could be: “I’m marking this as a missed plan for now. If there’s a real explanation, you can share it plainly. If not, I’m going to step back.”`,
       };
     case "bridge_to_reconfirm":
       return {

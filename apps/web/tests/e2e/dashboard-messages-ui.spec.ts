@@ -43,9 +43,25 @@ type PlanFixture = {
     needsResponse: boolean;
     needsRecovery: boolean;
   } | null;
+  viewerDayOf: {
+    status:
+      | 'plan_upcoming'
+      | 'day_of_check_in_needed'
+      | 'all_set_for_plan'
+      | 'running_late_or_change_requested'
+      | 'needs_day_of_help'
+      | 'possible_no_show_help_available'
+      | 'post_plan_reflection_ready'
+      | 'conversation_closed';
+    viewedAt: string | null;
+    kind: 'still_on' | 'running_late' | 'need_new_time' | 'help_me' | 'report_no_show' | null;
+    signaledAt: string | null;
+  } | null;
 } | null;
 
-function buildPlanFixture(overrides: Partial<NonNullable<PlanFixture>> = {}): NonNullable<PlanFixture> {
+function buildPlanFixture(
+  overrides: Partial<NonNullable<PlanFixture>> = {},
+): NonNullable<PlanFixture> {
   return {
     id: 'plan-1',
     status: 'confirmed',
@@ -56,6 +72,12 @@ function buildPlanFixture(overrides: Partial<NonNullable<PlanFixture>> = {}): No
     isPast: false,
     currentUserFeedback: null,
     viewerResponse: null,
+    viewerDayOf: {
+      status: 'plan_upcoming',
+      viewedAt: null,
+      kind: null,
+      signaledAt: null,
+    },
     ...overrides,
   };
 }
@@ -152,6 +174,8 @@ async function mockDashboardMessagesPage(
   let warmIntroResponseCount = 0;
   let planResponseViewedCount = 0;
   let planResponseCount = 0;
+  let dateDayViewedCount = 0;
+  let dateDaySignalCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -417,40 +441,104 @@ async function mockDashboardMessagesPage(
     });
   });
 
-  await context.route(apiPath('/v1/me/matches/match-1/warm-intro-response(?:\\?.*)?'), async (route) => {
+  await context.route(
+    apiPath('/v1/me/matches/match-1/warm-intro-response(?:\\?.*)?'),
+    async (route) => {
+      if (fulfillPreflight(route)) return;
+      warmIntroResponseCount += 1;
+      const postData = route.request().postDataJSON() as { intent?: string };
+      const intent = postData?.intent ?? 'need_help';
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          warmIntro: warmIntro
+            ? {
+                ...warmIntro,
+                viewerState: {
+                  lifecycleStatus:
+                    intent === 'interested'
+                      ? 'intro_interested'
+                      : intent === 'need_help'
+                        ? 'intro_need_help'
+                        : intent === 'not_now'
+                          ? 'intro_not_now'
+                          : 'intro_pass',
+                  viewedAt: warmIntro.viewerState.viewedAt ?? now,
+                  responseIntent: intent,
+                  respondedAt: now,
+                },
+                resolution: {
+                  ...warmIntro.resolution,
+                  status:
+                    intent === 'need_help' ? 'intro_help_requested' : warmIntro.resolution.status,
+                  waitingOn: intent === 'need_help' ? 'none' : warmIntro.resolution.waitingOn,
+                  viewerAskedForHelp: intent === 'need_help',
+                },
+              }
+            : null,
+        }),
+      });
+    },
+  );
+
+  await context.route(apiPath('/v1/me/matches/match-1/date-day-viewed(?:\\?.*)?'), (route) => {
     if (fulfillPreflight(route)) return;
-    warmIntroResponseCount += 1;
-    const postData = route.request().postDataJSON() as { intent?: string };
-    const intent = postData?.intent ?? 'need_help';
+    dateDayViewedCount += 1;
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerDayOf: currentPlan.viewerDayOf
+            ? {
+                ...currentPlan.viewerDayOf,
+                viewedAt: now,
+              }
+            : null,
+        }
+      : null;
     route.fulfill({
       status: 200,
       headers: CORS_HEADERS,
       body: JSON.stringify({
         ok: true,
-        warmIntro: warmIntro
-          ? {
-              ...warmIntro,
-              viewerState: {
-                lifecycleStatus:
-                  intent === 'interested'
-                    ? 'intro_interested'
-                    : intent === 'need_help'
-                      ? 'intro_need_help'
-                      : intent === 'not_now'
-                        ? 'intro_not_now'
-                        : 'intro_pass',
-                viewedAt: warmIntro.viewerState.viewedAt ?? now,
-                responseIntent: intent,
-                respondedAt: now,
-              },
-              resolution: {
-                ...warmIntro.resolution,
-                status: intent === 'need_help' ? 'intro_help_requested' : warmIntro.resolution.status,
-                waitingOn: intent === 'need_help' ? 'none' : warmIntro.resolution.waitingOn,
-                viewerAskedForHelp: intent === 'need_help',
-              },
-            }
-          : null,
+        plan: currentPlan,
+      }),
+    });
+  });
+
+  await context.route(apiPath('/v1/me/matches/match-1/date-day-signal(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    dateDaySignalCount += 1;
+    const postData = route.request().postDataJSON() as {
+      kind?: 'still_on' | 'running_late' | 'need_new_time' | 'help_me' | 'report_no_show';
+    };
+    const kind = postData?.kind ?? 'still_on';
+    const status =
+      kind === 'still_on'
+        ? 'all_set_for_plan'
+        : kind === 'help_me'
+          ? 'needs_day_of_help'
+          : kind === 'report_no_show'
+            ? 'possible_no_show_help_available'
+            : 'running_late_or_change_requested';
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerDayOf: {
+            status,
+            viewedAt: currentPlan.viewerDayOf?.viewedAt ?? now,
+            kind,
+            signaledAt: now,
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
       }),
     });
   });
@@ -529,6 +617,8 @@ async function mockDashboardMessagesPage(
     getWarmIntroResponseCount: () => warmIntroResponseCount,
     getPlanResponseViewedCount: () => planResponseViewedCount,
     getPlanResponseCount: () => planResponseCount,
+    getDateDayViewedCount: () => dateDayViewedCount,
+    getDateDaySignalCount: () => dateDaySignalCount,
   };
 }
 
@@ -543,7 +633,9 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByRole('heading', { name: 'What happens next' })).toBeVisible();
     await expect(page.getByText('This match is ready for a concrete next step')).toBeVisible();
     await expect(page.getByText('Plan readiness')).toBeVisible();
-    await expect(page.getByText('Keep warming this up before you lock the next step')).toBeVisible();
+    await expect(
+      page.getByText('Keep warming this up before you lock the next step'),
+    ).toBeVisible();
     await expect(page.getByText('Plan loop')).toBeVisible();
     await expect(page.getByText('Introduction status')).toBeVisible();
     await expect(page.getByText('Decide what you want with Ari')).toBeVisible();
@@ -560,9 +652,7 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByText('What to do next')).toBeVisible();
     await expect(page.getByText('Safety note')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Help me open' })).toBeVisible();
-    await expect
-      .poll(() => dashboardMessages.getWarmIntroViewedCount())
-      .toBe(1);
+    await expect.poll(() => dashboardMessages.getWarmIntroViewedCount()).toBe(1);
 
     const outgoing = page.getByTestId('message-bubble-outgoing').first();
     await expect(outgoing).toBeVisible();
@@ -576,9 +666,7 @@ test.describe('dashboard messages UI', () => {
     expect(sizing.bubbleWidth).toBeLessThan(sizing.threadWidth * 0.9);
 
     await page.getByRole('button', { name: 'Help me open' }).click();
-    await expect
-      .poll(() => dashboardMessages.getWarmIntroResponseCount())
-      .toBe(1);
+    await expect.poll(() => dashboardMessages.getWarmIntroResponseCount()).toBe(1);
     await expect(page.getByRole('heading', { name: 'Verami Concierge' })).toBeVisible();
     await expect(page.getByLabel('Mode')).toHaveValue('comms');
     await expect(
@@ -607,6 +695,40 @@ test.describe('dashboard messages UI', () => {
       'verami-plan-ari.ics',
     );
     await expect(page.getByText('Calendar helpers create a personal reminder only.')).toBeVisible();
+  });
+
+  test('captures a same-day review and routes date-day help into concierge', async ({ page }) => {
+    const dashboardMessages = await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        startsAt: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+        viewerDayOf: {
+          status: 'day_of_check_in_needed',
+          viewedAt: null,
+          kind: null,
+          signaledAt: null,
+        },
+      }),
+    );
+
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
+
+    await expect(page.getByText('Same-day check-in is due with Ari')).toBeVisible();
+    await page.getByRole('button', { name: 'I reviewed the date-day check-in' }).click();
+    await expect.poll(() => dashboardMessages.getDateDayViewedCount()).toBe(1);
+
+    await page.getByRole('button', { name: 'Need concierge help' }).click();
+
+    await expect.poll(() => dashboardMessages.getDateDaySignalCount()).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Verami Concierge' })).toBeVisible();
+    await expect(page.getByLabel('Mode')).toHaveValue('planner');
+    await expect(
+      page.getByRole('textbox', {
+        name: 'Ask Verami Concierge for coaching, comms, or planning help…',
+      }),
+    ).toHaveValue(
+      'Help me navigate a same-day blocker with Ari. Keep it calm, practical, and grounded in the current plan details.',
+    );
   });
 
   test('shows a private post-plan check-in without claiming the date happened', async ({

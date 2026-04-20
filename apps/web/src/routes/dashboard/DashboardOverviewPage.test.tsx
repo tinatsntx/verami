@@ -137,6 +137,14 @@ describe('DashboardOverviewPage', () => {
               isPast: false,
               currentUserFeedback: null,
               viewerResponse: null,
+              viewerDayOf: {
+                status: 'day_of_check_in_needed',
+                viewedAt: null,
+                kind: null,
+                signaledAt: null,
+                needsCheckIn: true,
+                needsRecovery: false,
+              },
             },
           },
         ],
@@ -181,6 +189,7 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('My next step')).toBeInTheDocument();
     expect(screen.getByText("Today's Focus")).toBeInTheDocument();
     expect(screen.getByText('Plan loop')).toBeInTheDocument();
+    expect(screen.getByText('Alex date-day loop')).toBeInTheDocument();
     expect(screen.getByText('Private signal summary')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open messages' }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Reply to Alex').length).toBeGreaterThan(0);

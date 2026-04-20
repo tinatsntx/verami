@@ -331,6 +331,7 @@ describe("conciergeActionability", () => {
         isPast: true,
         feedbacks: [],
         responseLoop: null,
+        dayOfLoop: null,
       },
     });
 
@@ -339,6 +340,65 @@ describe("conciergeActionability", () => {
 
     expect(actionability?.state).toBe("post_plan_reflection_needed");
     expect(draft?.draft).toContain("quick private follow-up");
+  });
+
+  it("builds a same-day recovery draft when date-day help is requested", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        isPast: false,
+        feedbacks: [],
+        responseLoop: null,
+        dayOfLoop: {
+          status: "needs_day_of_help",
+          memberStates: [
+            {
+              memberId: "member-a",
+              memberName: "Avery",
+              status: "all_set_for_plan",
+              viewedAt: new Date().toISOString(),
+              kind: "still_on",
+              signaledAt: new Date().toISOString(),
+              feedbackSubmitted: false,
+            },
+            {
+              memberId: "member-b",
+              memberName: "Jordan",
+              status: "needs_day_of_help",
+              viewedAt: new Date().toISOString(),
+              kind: "help_me",
+              signaledAt: new Date().toISOString(),
+              feedbackSubmitted: false,
+            },
+          ],
+          waitingOnMemberIds: [],
+          viewedMemberIds: ["member-a", "member-b"],
+          pendingSignalMemberIds: [],
+          stillOnMemberIds: ["member-a"],
+          runningLateMemberIds: [],
+          needsNewTimeMemberIds: [],
+          helpRequestedMemberIds: ["member-b"],
+          noShowReportedMemberIds: [],
+          latestSignalAt: new Date().toISOString(),
+          allSet: false,
+          needsRecovery: true,
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("day_of_help", match, member, actionability);
+
+    expect(actionability?.state).toBe("date_day_help_requested");
+    expect(actionability?.suggestedPromptFamily).toBe("day_of_help");
+    expect(draft?.title).toBe("Date-day help");
+    expect(draft?.draft).toContain("do not need to force today’s plan as written");
   });
 
   it("builds proposal-specific drafts from the shared plan readiness layer", () => {

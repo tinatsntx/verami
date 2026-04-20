@@ -137,6 +137,14 @@
 - Added a reusable member journey model and status rail across launch gate, waitlist, login, dashboard overview, profile, verification, privacy, matches, and messages so members see one coherent path from access through trust, profile signal, curated intros, planning, and safety.
 - Extended trust and safety cues into match-detail and live-message surfaces with consistent report/manual-block support, while aligning match explainability copy so fit notes read as conversation starters rather than deterministic scores.
 
+## 2026-04-20
+
+- Phase 3N adds a truthful date-day loop on top of the existing `DatePlan`, `DateStake`, plan-response, and feedback models: dashboard payloads now carry compact member-safe day-of state, and members can durably save `still_on`, `running_late`, `need_new_time`, `help_me`, and `report_no_show` signals without any auto-send or scheduler behavior.
+- Matches, messages, and overview now share one calm date-day card that moves from upcoming plan, to same-day review, to logistics recovery, no-show support, or post-plan reflection only when the persisted state actually supports those transitions.
+- Concierge workspace dossiers and timeline history now include the same day-of loop, so operators can see which member viewed the same-day prompt, which signal was saved, and whether the real next move is reassurance, recovery, help, or no-show support.
+- New audit events now cover date-day review plus saved day-of signals, and the operator actionability layer adds matching draft families for reassurance, running-late recovery, day-of help, and no-show support without introducing a public reliability score.
+- Intentionally left out of scope for Phase 3N: fake scheduler logic, calendar writeback, live location, automatic no-show adjudication, auto-sent messages, launch-governance changes, and any inference that a past plan means the date happened or went well.
+
 ## 2026-04-15
 
 - Declared `apps/backend` as the canonical production member backend and documented route ownership.

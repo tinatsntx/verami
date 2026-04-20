@@ -250,6 +250,32 @@ export type DashboardPlanViewerResponse = {
   needsRecovery: boolean;
 } | null;
 
+export type DashboardPlanDayOfSignalKind =
+  | 'still_on'
+  | 'running_late'
+  | 'need_new_time'
+  | 'help_me'
+  | 'report_no_show';
+
+export type DashboardPlanDayOfState =
+  | 'plan_upcoming'
+  | 'day_of_check_in_needed'
+  | 'all_set_for_plan'
+  | 'running_late_or_change_requested'
+  | 'needs_day_of_help'
+  | 'possible_no_show_help_available'
+  | 'post_plan_reflection_ready'
+  | 'conversation_closed';
+
+export type DashboardPlanDayOfViewerState = {
+  status: DashboardPlanDayOfState;
+  viewedAt: string | null;
+  kind: DashboardPlanDayOfSignalKind | null;
+  signaledAt: string | null;
+  needsCheckIn: boolean;
+  needsRecovery: boolean;
+} | null;
+
 export type DashboardMatchPlan = {
   id: string;
   status: string;
@@ -260,6 +286,7 @@ export type DashboardMatchPlan = {
   isPast: boolean;
   currentUserFeedback: DashboardMatchPlanFeedback | null;
   viewerResponse: DashboardPlanViewerResponse;
+  viewerDayOf: DashboardPlanDayOfViewerState;
 };
 
 export type DashboardWarmIntroLifecycleStatus =
@@ -703,6 +730,13 @@ export async function logDashboardPlanResponseViewed(matchId: string) {
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/plan-response-viewed`, {});
 }
 
+export async function logDashboardDateDayViewed(matchId: string) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/date-day-viewed`, {});
+}
+
 export async function respondToDashboardPlan(
   matchId: string,
   intent: DashboardPlanResponseIntent,
@@ -712,5 +746,17 @@ export async function respondToDashboardPlan(
     plan: DashboardMatchPlan | null;
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/plan-response`, {
     intent,
+  });
+}
+
+export async function signalDashboardMatchDateDay(
+  matchId: string,
+  kind: DashboardPlanDayOfSignalKind,
+) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/date-day-signal`, {
+    kind,
   });
 }

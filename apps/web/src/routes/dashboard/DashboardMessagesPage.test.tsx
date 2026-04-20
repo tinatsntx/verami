@@ -12,10 +12,12 @@ const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary'
 const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
 const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
+const logDashboardDateDayViewedMock = vi.spyOn(dashboardApi, 'logDashboardDateDayViewed');
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const logDashboardPlanResponseViewedMock = vi.spyOn(dashboardApi, 'logDashboardPlanResponseViewed');
 const respondToDashboardPlanMock = vi.spyOn(dashboardApi, 'respondToDashboardPlan');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
+const signalDashboardMatchDateDayMock = vi.spyOn(dashboardApi, 'signalDashboardMatchDateDay');
 const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
   dashboardApi,
   'submitDashboardMatchPlanFeedback',
@@ -35,6 +37,14 @@ function buildPlan(
     isPast: false,
     currentUserFeedback: null,
     viewerResponse: null,
+    viewerDayOf: {
+      status: 'plan_upcoming',
+      viewedAt: null,
+      kind: null,
+      signaledAt: null,
+      needsCheckIn: false,
+      needsRecovery: false,
+    },
     ...overrides,
   };
 }
@@ -272,10 +282,12 @@ describe('DashboardMessagesPage', () => {
     fetchConciergeThreadMock.mockReset();
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
+    logDashboardDateDayViewedMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
     logDashboardPlanResponseViewedMock.mockReset();
     respondToDashboardPlanMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
+    signalDashboardMatchDateDayMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
     submitDashboardMatchPlanFeedbackMock.mockReset();
 
@@ -285,6 +297,19 @@ describe('DashboardMessagesPage', () => {
       thread: { id: 'concierge-thread', messages: [] },
     });
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
+    logDashboardDateDayViewedMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerDayOf: {
+          status: 'day_of_check_in_needed',
+          viewedAt: new Date().toISOString(),
+          kind: null,
+          signaledAt: null,
+          needsCheckIn: true,
+          needsRecovery: false,
+        },
+      }),
+    });
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     logDashboardPlanResponseViewedMock.mockResolvedValue({
       ok: true,
@@ -309,6 +334,19 @@ describe('DashboardMessagesPage', () => {
       }),
     });
     respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
+    signalDashboardMatchDateDayMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerDayOf: {
+          status: 'needs_day_of_help',
+          viewedAt: new Date().toISOString(),
+          kind: 'help_me',
+          signaledAt: new Date().toISOString(),
+          needsCheckIn: true,
+          needsRecovery: true,
+        },
+      }),
+    });
     fetchMatchChatMessagesMock.mockResolvedValue({
       ok: true,
       chat: {
@@ -470,6 +508,46 @@ describe('DashboardMessagesPage', () => {
         }),
       );
     });
+  });
+
+  it('captures same-day check-in and routes day-of help into concierge', async () => {
+    const sameDayPlan = buildPlan({
+      viewerDayOf: {
+        status: 'day_of_check_in_needed',
+        viewedAt: null,
+        kind: null,
+        signaledAt: null,
+        needsCheckIn: true,
+        needsRecovery: false,
+      },
+    });
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(sameDayPlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(sameDayPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Same-day check-in is due with Ari')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'I reviewed the date-day check-in' }));
+    await waitFor(() => {
+      expect(logDashboardDateDayViewedMock).toHaveBeenCalledWith('match-1');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Need concierge help/i }));
+    await waitFor(() => {
+      expect(signalDashboardMatchDateDayMock).toHaveBeenCalledWith('match-1', 'help_me');
+    });
+    expect(await screen.findByRole('heading', { name: 'Verami Concierge' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Mode')).toHaveValue('planner');
+    expect(
+      screen.getByPlaceholderText('Ask Verami Concierge for coaching, comms, or planning help…'),
+    ).toHaveValue(
+      'Help me navigate a same-day blocker with Ari. Keep it calm, practical, and grounded in the current plan details.',
+    );
   });
 
   it('lets the member submit a post-plan follow-through check-in', async () => {

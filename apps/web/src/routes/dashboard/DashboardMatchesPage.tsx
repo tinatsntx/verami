@@ -6,14 +6,17 @@ import {
   fetchDashboardSummary,
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
+  logDashboardDateDayViewed,
   logDashboardPlanResponseViewed,
   logDashboardWarmIntroViewed,
   respondToDashboardPlan,
   respondToDashboardWarmIntro,
   seedGodModeDemoMatches,
+  signalDashboardMatchDateDay,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardPlanDayOfSignalKind,
   type DashboardPlanResponseIntent,
   type DashboardWarmIntroPacket,
   type DashboardSummary,
@@ -25,6 +28,7 @@ import { readErrorEnvelope } from '../../api/errorEnvelope';
 import { submitReport } from '../../api/reports';
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
 import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
+import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
@@ -41,6 +45,7 @@ import {
   buildConversationMomentumWarmIntro,
   conversationMomentumTone,
 } from '../../lib/conversationMomentum';
+import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
@@ -199,6 +204,10 @@ export function DashboardMatchesPage() {
     null,
   );
   const [planResponseError, setPlanResponseError] = useState<string | null>(null);
+  const [dateDayBusy, setDateDayBusy] = useState<DashboardPlanDayOfSignalKind | 'view' | null>(
+    null,
+  );
+  const [dateDayError, setDateDayError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
@@ -513,6 +522,16 @@ export function DashboardMatchesPage() {
         : null,
     [selectedPlan, selectedThread],
   );
+  const selectedDateDayModel = useMemo(
+    () =>
+      selectedThread
+        ? buildDateDayModel({
+            partnerName: selectedThread.partnerName,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedPlan, selectedThread],
+  );
   const selectedOutcomeModel = useMemo(
     () =>
       selectedThread
@@ -612,6 +631,7 @@ export function DashboardMatchesPage() {
   useEffect(() => {
     setPlanError(null);
     setPlanResponseError(null);
+    setDateDayError(null);
     setFeedbackError(null);
   }, [selectedMatchId]);
 
@@ -852,6 +872,63 @@ export function DashboardMatchesPage() {
       }
     } finally {
       setPlanResponseBusy(null);
+    }
+  };
+
+  const handleDateDayViewed = async () => {
+    if (!selectedThread || dateDayBusy) {
+      return;
+    }
+    setDateDayBusy('view');
+    setDateDayError(null);
+    try {
+      const response = await logDashboardDateDayViewed(selectedThread.matchId);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setDateDayError(
+          envelope?.message ?? 'We couldn’t save that same-day check-in right now.',
+        );
+      } else {
+        setDateDayError('We couldn’t save that same-day check-in right now.');
+      }
+    } finally {
+      setDateDayBusy(null);
+    }
+  };
+
+  const handleDateDaySignal = async (kind: DashboardPlanDayOfSignalKind) => {
+    if (!selectedThread || dateDayBusy) {
+      return;
+    }
+    setDateDayBusy(kind);
+    setDateDayError(null);
+    try {
+      const response = await signalDashboardMatchDateDay(selectedThread.matchId, kind);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+      if (kind === 'help_me') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=planner&conciergePrefill=${encodeURIComponent(
+            `Help me navigate a same-day blocker with ${selectedThread.partnerName}. Keep it calm, practical, and grounded in the current plan details.`,
+          )}`,
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setDateDayError(
+          envelope?.message ?? 'We couldn’t save that same-day signal right now.',
+        );
+      } else {
+        setDateDayError('We couldn’t save that same-day signal right now.');
+      }
+    } finally {
+      setDateDayBusy(null);
     }
   };
 
@@ -1214,6 +1291,17 @@ export function DashboardMatchesPage() {
                       error={planResponseError}
                       onViewed={() => handlePlanResponseViewed()}
                       onRespond={(intent) => handlePlanResponse(intent)}
+                    />
+                  ) : null}
+                  {selectedDateDayModel ? (
+                    <DateDayCard
+                      model={selectedDateDayModel}
+                      className="mt-3"
+                      title={`${selectedThread.partnerName} date-day loop`}
+                      busyState={dateDayBusy}
+                      error={dateDayError}
+                      onViewed={() => handleDateDayViewed()}
+                      onSignal={(kind) => handleDateDaySignal(kind)}
                     />
                   ) : null}
                   {selectedOutcomeModel ? (

@@ -6,6 +6,7 @@ import {
   type DashboardSummary,
 } from '../../api/dashboard';
 import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
+import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
@@ -16,6 +17,7 @@ import {
   buildConversationMomentumWarmIntro,
   conversationMomentumPriority,
 } from '../../lib/conversationMomentum';
+import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
@@ -166,6 +168,42 @@ function findFeaturedPlanResponse(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedDateDay(summary: DashboardSummary) {
+  const rankedStates = [
+    'possible_no_show_help_available',
+    'needs_day_of_help',
+    'running_late_or_change_requested',
+    'day_of_check_in_needed',
+    'all_set_for_plan',
+    'plan_upcoming',
+  ] as const;
+
+  const models = summary.messages.matches
+    .map((thread) => ({
+      thread,
+      model: buildDateDayModel({
+        partnerName: thread.partnerName,
+        plan: thread.plan ?? null,
+      }),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        thread: DashboardSummary['messages']['matches'][number];
+        model: NonNullable<ReturnType<typeof buildDateDayModel>>;
+      } => Boolean(entry.model),
+    );
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 function findFeaturedPlanReadiness(summary: DashboardSummary) {
   return (
     summary.messages.matches
@@ -264,6 +302,7 @@ export function DashboardOverviewPage() {
   const featuredMomentum = findFeaturedMomentum(summary);
   const featuredPlanReadiness = findFeaturedPlanReadiness(summary);
   const featuredPlanResponse = findFeaturedPlanResponse(summary);
+  const featuredDateDay = findFeaturedDateDay(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -359,6 +398,12 @@ export function DashboardOverviewPage() {
               <PlanResponseCard
                 model={featuredPlanResponse.model}
                 title={`${featuredPlanResponse.thread.partnerName} plan response`}
+              />
+            ) : null}
+            {featuredDateDay ? (
+              <DateDayCard
+                model={featuredDateDay.model}
+                title={`${featuredDateDay.thread.partnerName} date-day loop`}
               />
             ) : null}
             {planLoopMatch ? (

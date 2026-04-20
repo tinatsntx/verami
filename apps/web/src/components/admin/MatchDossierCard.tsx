@@ -40,6 +40,10 @@ function formatPlanResponseLabel(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatDateDayLabel(value: string): string {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
   if (priority === "high") {
     return "bg-rose-100 text-rose-800";
@@ -225,6 +229,55 @@ export function MatchDossierCard({
                     Responded {new Date(state.respondedAt).toLocaleString()}
                     {state.intent ? ` · ${formatPlanResponseLabel(state.intent)}` : ""}
                   </p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {dossier.plan?.dayOfLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Date-day check-in / recovery loop
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {formatDateDayLabel(dossier.plan.dayOfLoop.status)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {dossier.plan.dayOfLoop.noShowReportedMemberIds.length
+              ? "A member logged a possible no-show, so the next operator action should stay supportive and factual."
+              : dossier.plan.dayOfLoop.helpRequestedMemberIds.length
+                ? "A member explicitly asked concierge for same-day help before the current plan can settle cleanly."
+                : dossier.plan.dayOfLoop.needsNewTimeMemberIds.length
+                  ? "A member said today no longer works, so the plan needs a clean recovery window instead of vague reassurance."
+                  : dossier.plan.dayOfLoop.runningLateMemberIds.length
+                    ? "A same-day delay is on file, so the thread needs honest logistics recovery instead of generic encouragement."
+                    : dossier.plan.dayOfLoop.waitingOnMemberIds.length
+                      ? "At least one member still owes a same-day check-in on the live plan."
+                      : dossier.plan.dayOfLoop.allSet
+                        ? "Both members have current same-day confirmation on file for this plan."
+                        : "The date-day loop is active for this match."}
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.plan.dayOfLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.signaledAt ?? state.viewedAt ?? state.status}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">{formatDateDayLabel(state.status)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                </p>
+                {state.signaledAt ? (
+                  <p className="text-xs text-slate-500">
+                    Signal {new Date(state.signaledAt).toLocaleString()}
+                    {state.kind ? ` · ${formatDateDayLabel(state.kind)}` : ""}
+                  </p>
+                ) : null}
+                {state.feedbackSubmitted ? (
+                  <p className="text-xs text-slate-500">Private reflection already saved.</p>
                 ) : null}
               </div>
             ))}

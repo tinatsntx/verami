@@ -58,6 +58,24 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "plan.reconfirm_requested") {
     return "Plan reconfirmation requested";
   }
+  if (event.eventType === "plan.day_of_viewed") {
+    return "Date-day check-in viewed";
+  }
+  if (event.eventType === "plan.day_of_still_on") {
+    return "Still-on signal saved";
+  }
+  if (event.eventType === "plan.day_of_running_late") {
+    return "Running-late signal saved";
+  }
+  if (event.eventType === "plan.day_of_needs_new_time") {
+    return "New-time signal saved";
+  }
+  if (event.eventType === "plan.day_of_help_requested") {
+    return "Date-day help requested";
+  }
+  if (event.eventType === "plan.day_of_no_show_reported") {
+    return "Possible no-show reported";
+  }
   return event.eventType.replaceAll("_", " ");
 }
 

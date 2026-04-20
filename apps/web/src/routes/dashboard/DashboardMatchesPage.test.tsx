@@ -15,8 +15,10 @@ const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, 'fetchDashboardSummary'
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
 const fetchGodModeStatusMock = vi.spyOn(dashboardApi, 'fetchGodModeStatus');
 const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMatchPlan');
+const logDashboardDateDayViewedMock = vi.spyOn(dashboardApi, 'logDashboardDateDayViewed');
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
+const signalDashboardMatchDateDayMock = vi.spyOn(dashboardApi, 'signalDashboardMatchDateDay');
 
 function buildPlan(
   overrides: Partial<dashboardApi.DashboardMatchPlan> = {},
@@ -31,6 +33,14 @@ function buildPlan(
     isPast: false,
     currentUserFeedback: null,
     viewerResponse: null,
+    viewerDayOf: {
+      status: 'plan_upcoming',
+      viewedAt: null,
+      kind: null,
+      signaledAt: null,
+      needsCheckIn: false,
+      needsRecovery: false,
+    },
     ...overrides,
   };
 }
@@ -209,6 +219,7 @@ function buildSummary(
 }
 
 function buildMatchProfile(
+  plan: dashboardApi.DashboardMatchPlan | null = null,
   warmIntro: dashboardApi.DashboardWarmIntroPacket | null = null,
 ): dashboardApi.DashboardMatchProfile {
   return {
@@ -222,7 +233,7 @@ function buildMatchProfile(
     bio: 'Direct, playful, and ready to meet in person.',
     photos: [],
     dateStake: null,
-    plan: null,
+    plan,
     warmIntro,
     snapshotSummary: {
       relationshipIntent: 'long_term',
@@ -243,8 +254,10 @@ describe('DashboardMatchesPage', () => {
     fetchDashboardMatchProfileMock.mockReset();
     fetchGodModeStatusMock.mockReset();
     confirmDashboardMatchPlanMock.mockReset();
+    logDashboardDateDayViewedMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
+    signalDashboardMatchDateDayMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
@@ -253,8 +266,34 @@ describe('DashboardMatchesPage', () => {
       ok: true,
       plan: buildPlan(),
     });
+    logDashboardDateDayViewedMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerDayOf: {
+          status: 'day_of_check_in_needed',
+          viewedAt: new Date().toISOString(),
+          kind: null,
+          signaledAt: null,
+          needsCheckIn: true,
+          needsRecovery: false,
+        },
+      }),
+    });
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
+    signalDashboardMatchDateDayMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        viewerDayOf: {
+          status: 'all_set_for_plan',
+          viewedAt: new Date().toISOString(),
+          kind: 'still_on',
+          signaledAt: new Date().toISOString(),
+          needsCheckIn: false,
+          needsRecovery: false,
+        },
+      }),
+    });
   });
 
   it('shows match state, stake availability, and the next action in context', async () => {
@@ -333,7 +372,7 @@ describe('DashboardMatchesPage', () => {
   it('shows the concierge warm intro packet and logs the member view', async () => {
     const warmIntro = buildWarmIntro();
     fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(warmIntro));
-    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(warmIntro));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(null, warmIntro));
 
     render(
       <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
@@ -364,5 +403,39 @@ describe('DashboardMatchesPage', () => {
     await waitFor(() => {
       expect(respondToDashboardWarmIntroMock).toHaveBeenCalledWith('match-1', 'interested');
     });
+  });
+
+  it('captures same-day review and a still-on signal from the match detail view', async () => {
+    const sameDayPlan = buildPlan({
+      viewerDayOf: {
+        status: 'day_of_check_in_needed',
+        viewedAt: null,
+        kind: null,
+        signaledAt: null,
+        needsCheckIn: true,
+        needsRecovery: false,
+      },
+    });
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary());
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(sameDayPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/matches?matchId=match-1']}>
+        <DashboardMatchesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Same-day check-in is due with Ari')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'I reviewed the date-day check-in' }));
+    await waitFor(() => {
+      expect(logDashboardDateDayViewedMock).toHaveBeenCalledWith('match-1');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Still on/i }));
+    await waitFor(() => {
+      expect(signalDashboardMatchDateDayMock).toHaveBeenCalledWith('match-1', 'still_on');
+    });
+    expect(await screen.findByText('You confirmed the plan is still on')).toBeInTheDocument();
   });
 });

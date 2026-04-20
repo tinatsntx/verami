@@ -1,65 +1,77 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from '@playwright/test';
 
-import { mockAuthenticatedUser } from "./helpers/auth";
-import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
+import { mockAuthenticatedUser } from './helpers/auth';
+import { CORS_HEADERS, apiPath, fulfillPreflight } from './helpers/route';
 
-test.describe("Admin ops health", () => {
-  test("renders the read-only pilot health and trust registry surfaces", async ({ page }) => {
+test.describe('Admin ops health', () => {
+  test('renders the read-only pilot health and trust registry surfaces', async ({ page }) => {
     await mockAuthenticatedUser(page, {
-      userId: "admin-user-1",
-      email: "admin@example.com",
-      backendToken: "admin-backend-token",
+      userId: 'admin-user-1',
+      email: 'admin@example.com',
+      backendToken: 'admin-backend-token',
       seedLaunchGate: true,
     });
 
-    await page.route(apiPath("/me(?:\\?.*)?"), (route) => {
+    await page.route(apiPath('/me(?:\\?.*)?'), (route) => {
       if (fulfillPreflight(route)) return;
       route.fulfill({
         status: 200,
         headers: CORS_HEADERS,
         body: JSON.stringify({
           user: {
-            id: "admin-user-1",
-            email: "admin@example.com",
+            id: 'admin-user-1',
+            email: 'admin@example.com',
             emailVerifiedAt: new Date().toISOString(),
             phone: null,
             phoneVerifiedAt: null,
-            state: "ACTIVE",
-            role: "ADMIN",
+            state: 'ACTIVE',
+            role: 'ADMIN',
             intakeComplete: true,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           },
           profile: null,
           intake: {
-            id: "intake-1",
-            status: "SUBMITTED",
+            id: 'intake-1',
+            status: 'SUBMITTED',
             updatedAt: new Date().toISOString(),
           },
           features: {
             canAccessIntake: true,
             canUseMessaging: true,
             canSeeDiscovery: true,
-            profileStatus: "ACTIVE",
+            profileStatus: 'ACTIVE',
           },
-          nextStep: "READY_TO_USE",
+          nextStep: 'READY_TO_USE',
         }),
       });
     });
 
-    await page.route("**/api/admin/stakes/active", (route) => {
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
-    });
-    await page.route("**/api/admin/memberships/past-due", (route) => {
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
-    });
-    await page.route("**/api/admin/identity?state=*", (route) => {
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) });
-    });
-    await page.route("**/api/admin/match-ops/metrics?limit=7", (route) => {
+    await page.route('**/api/admin/stakes/active', (route) => {
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      });
+    });
+    await page.route('**/api/admin/memberships/past-due', (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      });
+    });
+    await page.route('**/api/admin/identity?state=*', (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      });
+    });
+    await page.route('**/api/admin/match-ops/metrics?limit=7', (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
         body: JSON.stringify({
           ok: true,
           metrics: {
@@ -76,13 +88,13 @@ test.describe("Admin ops health", () => {
         }),
       });
     });
-    await page.route("**/api/admin/experiments/match-ranking/rollout", (route) => {
+    await page.route('**/api/admin/experiments/match-ranking/rollout', (route) => {
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           ok: true,
-          key: "match_ranker_v1",
+          key: 'match_ranker_v1',
           featureFlags: {
             experimentsEnabled: true,
             rcfaEnabled: true,
@@ -90,8 +102,8 @@ test.describe("Admin ops health", () => {
             rcfaExplanationsEnabled: true,
           },
           canonicalBackend: {
-            service: "apps/backend",
-            legacyService: "packages/api",
+            service: 'apps/backend',
+            legacyService: 'packages/api',
           },
           experiment: null,
           assignments: [],
@@ -100,57 +112,57 @@ test.describe("Admin ops health", () => {
         }),
       });
     });
-    await page.route("**/api/admin/release/evidence", (route) => {
+    await page.route('**/api/admin/release/evidence', (route) => {
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           item: {
             generatedAt: new Date().toISOString(),
             latestSignoff: {
-              schemaVersion: "phase_2_10",
-              reviewer: "codex",
-              environmentLabel: "staging",
-              environmentTag: "staging-live",
-              commitSha: "abc1234",
-              apiUrl: "https://api.verami.app",
-              webUrl: "https://verami.app",
-              migrationVersion: "20260416_phase_2_9",
+              schemaVersion: 'phase_2_10',
+              reviewer: 'codex',
+              environmentLabel: 'staging',
+              environmentTag: 'staging-live',
+              commitSha: 'abc1234',
+              apiUrl: 'https://api.verami.app',
+              webUrl: 'https://verami.app',
+              migrationVersion: '20260416_phase_2_9',
               attestation: {
-                operatorName: "ops-admin",
-                operatorRole: "Launch operator",
-                approverName: "launch-reviewer",
-                approverRole: "Approver",
-                commitSha: "abc1234",
-                apiUrlUsed: "https://api.verami.app",
-                webUrlUsed: "https://verami.app",
+                operatorName: 'ops-admin',
+                operatorRole: 'Launch operator',
+                approverName: 'launch-reviewer',
+                approverRole: 'Approver',
+                commitSha: 'abc1234',
+                apiUrlUsed: 'https://api.verami.app',
+                webUrlUsed: 'https://verami.app',
                 startedAt: new Date().toISOString(),
                 endedAt: new Date().toISOString(),
                 correctUrlsConfirmed: true,
                 correctLaunchModeConfirmed: true,
                 goNoGoCriteriaAcknowledged: true,
-                expectedLaunchMode: "invite_only_small_cohort",
-                observedLaunchMode: "invite_only_small_cohort",
-                notes: "Manual checks completed.",
-                evidenceLinks: ["https://example.com/signoff"],
+                expectedLaunchMode: 'invite_only_small_cohort',
+                observedLaunchMode: 'invite_only_small_cohort',
+                notes: 'Manual checks completed.',
+                evidenceLinks: ['https://example.com/signoff'],
               },
               workerHealth: {
-                status: "green",
+                status: 'green',
                 notes: null,
                 lastHeartbeatAt: new Date().toISOString(),
                 lastProcessedJobAt: new Date().toISOString(),
                 backlogCount: 0,
                 failedCount: 0,
               },
-              cronHealth: { status: "green", notes: null, staleTaskCount: 0, taskCount: 1 },
+              cronHealth: { status: 'green', notes: null, staleTaskCount: 0, taskCount: 1 },
               protectedHealth: {
-                readinessStatus: "green",
-                readinessRecommendation: "pilot_go",
+                readinessStatus: 'green',
+                readinessRecommendation: 'pilot_go',
                 readinessReasons: [],
                 worker: {
-                  status: "green",
+                  status: 'green',
                   notes: null,
-                  summary: "Background worker is publishing evidence and privacy jobs on time.",
+                  summary: 'Background worker is publishing evidence and privacy jobs on time.',
                   lastHeartbeatAt: new Date().toISOString(),
                   lastProcessedJobAt: new Date().toISOString(),
                   backlogCount: 0,
@@ -158,23 +170,23 @@ test.describe("Admin ops health", () => {
                   oldestBacklogAgeMinutes: null,
                 },
                 cron: {
-                  status: "green",
+                  status: 'green',
                   notes: null,
-                  summary: "Cron tasks are current.",
+                  summary: 'Cron tasks are current.',
                   tasks: [],
                 },
               },
-              commands: [{ name: "npm run lint", status: "passed", output: "ok", required: true }],
+              commands: [{ name: 'npm run lint', status: 'passed', output: 'ok', required: true }],
               manualChecks: {
-                memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
-                inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
-                verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
-                privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
-                privacyDeletion: { status: "passed", notes: null, evidenceLinks: [] },
-                reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
-                adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                memberLoginLaunchGate: { status: 'passed', notes: null, evidenceLinks: [] },
+                inviteWaitlistPath: { status: 'passed', notes: null, evidenceLinks: [] },
+                verificationStatusSurface: { status: 'passed', notes: null, evidenceLinks: [] },
+                privacyExport: { status: 'passed', notes: null, evidenceLinks: [] },
+                privacyDeletion: { status: 'passed', notes: null, evidenceLinks: [] },
+                reportToModerationCase: { status: 'passed', notes: null, evidenceLinks: [] },
+                adminOpsVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                workerCronHealthVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                launchModeAuditTrail: { status: 'passed', notes: null, evidenceLinks: [] },
               },
               requiredDrills: {
                 totalRequired: 6,
@@ -186,78 +198,78 @@ test.describe("Admin ops health", () => {
               },
               preflight: {
                 executedAt: new Date().toISOString(),
-                environmentTag: "staging-live",
-                expectedLaunchMode: "invite_only_small_cohort",
+                environmentTag: 'staging-live',
+                expectedLaunchMode: 'invite_only_small_cohort',
                 safeLiveTestingConfirmed: true,
                 safeDatabaseConfirmed: true,
-                requiredEnvironment: ["VERAMI_API_URL"],
+                requiredEnvironment: ['VERAMI_API_URL'],
                 warnings: [],
                 toolchain: {
-                  requiredNode: "20.19.0",
-                  requiredNpm: "10.x",
-                  actualNode: "20.19.0",
-                  actualNpm: "10.8.0",
+                  requiredNode: '20.19.0',
+                  requiredNpm: '10.x',
+                  actualNode: '20.19.0',
+                  actualNpm: '10.8.0',
                 },
               },
-              recommendation: "pilot_go",
-              summary: "All automated checks passed.",
+              recommendation: 'pilot_go',
+              summary: 'All automated checks passed.',
               liveEvidence: {
-                attestationSource: "backend_capture",
+                attestationSource: 'backend_capture',
                 attestationRecordedAt: new Date().toISOString(),
                 healthCaptureRecordedAt: new Date().toISOString(),
                 healthCaptureFreshUntil: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
-                healthCaptureActor: "admin-user-1",
-                healthCaptureEnvironmentTag: "staging-live",
-                drillSource: "backend_capture",
+                healthCaptureActor: 'admin-user-1',
+                healthCaptureEnvironmentTag: 'staging-live',
+                drillSource: 'backend_capture',
                 requiredDrillMaxAgeHours: 168,
-                bundleJsonPath: "docs/release-signoff/2026-04-16-phase-2-9.json",
+                bundleJsonPath: 'docs/release-signoff/2026-04-16-phase-2-9.json',
               },
               managedRunner: {
-                runnerType: "managed",
-                environmentName: "pilot-live-signoff",
-                workflowName: "Release Go/No-Go",
-                workflowRunId: "90210",
-                workflowRunAttempt: "1",
-                workflowRunUrl: "https://github.com/example/verami/actions/runs/90210",
+                runnerType: 'managed',
+                environmentName: 'pilot-live-signoff',
+                workflowName: 'Release Go/No-Go',
+                workflowRunId: '90210',
+                workflowRunAttempt: '1',
+                workflowRunUrl: 'https://github.com/example/verami/actions/runs/90210',
               },
               releaseMetadata: {
-                releaseSha: "abc1234",
-                environmentLabel: "staging",
-                expectedLaunchMode: "invite_only_small_cohort",
-                workflowRunId: "90210",
-                workflowRunUrl: "https://github.com/example/verami/actions/runs/90210",
-                operatorName: "ops-admin",
-                approverName: "launch-reviewer",
+                releaseSha: 'abc1234',
+                environmentLabel: 'staging',
+                expectedLaunchMode: 'invite_only_small_cohort',
+                workflowRunId: '90210',
+                workflowRunUrl: 'https://github.com/example/verami/actions/runs/90210',
+                operatorName: 'ops-admin',
+                approverName: 'launch-reviewer',
                 recordedAt: new Date().toISOString(),
                 dryRun: true,
-                source: "managed_runner",
+                source: 'managed_runner',
               },
-              authoritativeOutcome: "awaiting_operator_dispatch",
+              authoritativeOutcome: 'awaiting_operator_dispatch',
               recordedAt: new Date().toISOString(),
             },
             latestAttestation: null,
             latestHealthCapture: {
-              schemaVersion: "phase_2_10_health_capture",
-              environmentLabel: "staging",
-              environmentTag: "staging-live",
-              regionKey: "dfw",
+              schemaVersion: 'phase_2_10_health_capture',
+              environmentLabel: 'staging',
+              environmentTag: 'staging-live',
+              regionKey: 'dfw',
               capturedAt: new Date().toISOString(),
               freshnessWindowMinutes: 20,
               backendHealth: {
                 ok: true,
-                service: "duet-backend",
+                service: 'duet-backend',
                 readiness: true,
-                commitSha: "abc1234",
+                commitSha: 'abc1234',
                 checkedAt: new Date().toISOString(),
               },
               protectedHealth: {
-                readinessStatus: "green",
-                readinessRecommendation: "pilot_go",
+                readinessStatus: 'green',
+                readinessRecommendation: 'pilot_go',
                 readinessReasons: [],
                 worker: {
-                  status: "green",
+                  status: 'green',
                   notes: null,
-                  summary: "Background worker is publishing evidence and privacy jobs on time.",
+                  summary: 'Background worker is publishing evidence and privacy jobs on time.',
                   lastHeartbeatAt: new Date().toISOString(),
                   lastProcessedJobAt: new Date().toISOString(),
                   backlogCount: 0,
@@ -265,40 +277,40 @@ test.describe("Admin ops health", () => {
                   oldestBacklogAgeMinutes: null,
                 },
                 cron: {
-                  status: "green",
+                  status: 'green',
                   notes: null,
-                  summary: "Cron tasks are current.",
+                  summary: 'Cron tasks are current.',
                   tasks: [],
                 },
               },
               pilotReadiness: {
-                status: "green",
-                recommendation: "pilot_go",
+                status: 'green',
+                recommendation: 'pilot_go',
                 reasons: [],
-                effectiveMode: "invite_only_small_cohort",
-                effectiveLabel: "Invite only · small cohort",
-                workerStatus: "healthy",
-                cronStatus: "healthy",
+                effectiveMode: 'invite_only_small_cohort',
+                effectiveLabel: 'Invite only · small cohort',
+                workerStatus: 'healthy',
+                cronStatus: 'healthy',
                 workerBacklogCount: 0,
                 cronTaskCount: 1,
                 moderationOpenCases: 2,
                 reportsEscalated24h: 1,
                 privacyBacklogCount: 2,
-                watchWindow: "day_0",
+                watchWindow: 'day_0',
                 freezeRecommended: false,
               },
               notes: null,
               releaseMetadata: {
-                releaseSha: "abc1234",
-                environmentLabel: "staging",
-                expectedLaunchMode: "invite_only_small_cohort",
-                workflowRunId: "90210",
-                workflowRunUrl: "https://github.com/example/verami/actions/runs/90210",
-                operatorName: "ops-admin",
-                approverName: "launch-reviewer",
+                releaseSha: 'abc1234',
+                environmentLabel: 'staging',
+                expectedLaunchMode: 'invite_only_small_cohort',
+                workflowRunId: '90210',
+                workflowRunUrl: 'https://github.com/example/verami/actions/runs/90210',
+                operatorName: 'ops-admin',
+                approverName: 'launch-reviewer',
                 recordedAt: new Date().toISOString(),
                 dryRun: true,
-                source: "managed_runner",
+                source: 'managed_runner',
               },
             },
             drillSummary: {
@@ -309,20 +321,20 @@ test.describe("Admin ops health", () => {
               stale: [],
               items: [
                 {
-                  drillKey: "report_spike",
-                  status: "completed",
-                  environmentLabel: "staging",
-                  environmentTag: "staging-live",
-                  commitSha: "abc1234",
-                  operatorName: "ops-admin",
-                  reviewerName: "launch-reviewer",
+                  drillKey: 'report_spike',
+                  status: 'completed',
+                  environmentLabel: 'staging',
+                  environmentTag: 'staging-live',
+                  commitSha: 'abc1234',
+                  operatorName: 'ops-admin',
+                  reviewerName: 'launch-reviewer',
                   startedAt: new Date().toISOString(),
                   completedAt: new Date().toISOString(),
-                  triggerMethod: "seeded spike",
-                  observedState: "Queue depth increased",
-                  actionTaken: "triaged queue",
-                  recoveryConfirmed: "queue normalized",
-                  evidenceLinks: ["https://example.com/drill/report-spike"],
+                  triggerMethod: 'seeded spike',
+                  observedState: 'Queue depth increased',
+                  actionTaken: 'triaged queue',
+                  recoveryConfirmed: 'queue normalized',
+                  evidenceLinks: ['https://example.com/drill/report-spike'],
                   followUpNotes: null,
                   recordedAt: new Date().toISOString(),
                 },
@@ -331,22 +343,22 @@ test.describe("Admin ops health", () => {
             latestActivation: null,
             latestFreeze: null,
             launchPosture: {
-              status: "awaiting_operator_dispatch",
-              reason: "Managed dry-run is complete and waiting for protected live dispatch.",
-              commitSha: "abc1234",
-              environmentLabel: "staging",
-              environmentTag: "staging-live",
-              expectedLaunchMode: "invite_only_small_cohort",
+              status: 'awaiting_operator_dispatch',
+              reason: 'Managed dry-run is complete and waiting for protected live dispatch.',
+              commitSha: 'abc1234',
+              environmentLabel: 'staging',
+              environmentTag: 'staging-live',
+              expectedLaunchMode: 'invite_only_small_cohort',
               latestRecordedAt: new Date().toISOString(),
               eligibleForActivation: false,
-              authoritativeOutcome: "awaiting_operator_dispatch",
+              authoritativeOutcome: 'awaiting_operator_dispatch',
               dryRun: true,
-              source: "managed_runner",
-              workflowRunUrl: "https://github.com/example/verami/actions/runs/90210",
+              source: 'managed_runner',
+              workflowRunUrl: 'https://github.com/example/verami/actions/runs/90210',
             },
             activationGate: {
               allowed: false,
-              blockers: ["Latest signoff is awaiting operator dispatch."],
+              blockers: ['Latest signoff is awaiting operator dispatch.'],
               staleAfterHours: 24,
               healthFreshnessMinutes: 20,
               requiredDrillMaxAgeHours: 168,
@@ -361,13 +373,14 @@ test.describe("Admin ops health", () => {
                 items: [],
               },
             },
-            decisionSummaryMarkdown: "# Release Decision Summary\n\n- Authoritative outcome: awaiting_operator_dispatch\n",
-            blockerLedger: ["Latest signoff is awaiting operator dispatch."],
+            decisionSummaryMarkdown:
+              '# Release Decision Summary\n\n- Authoritative outcome: awaiting_operator_dispatch\n',
+            blockerLedger: ['Latest signoff is awaiting operator dispatch.'],
           },
         }),
       });
     });
-    let conciergeActionMode: "none" | "created" | "updated" = "none";
+    let conciergeActionMode: 'none' | 'created' | 'updated' = 'none';
     let savedWarmIntroAction: Record<string, unknown> | null = null;
     let savedGuidedNudgeAction: Record<string, unknown> | null = null;
 
@@ -376,78 +389,79 @@ test.describe("Admin ops health", () => {
       existing?: Record<string, unknown> | null,
     ) => {
       const now =
-        payload.workflowStatus === "ready"
-          ? "2026-03-16T12:10:00.000Z"
-          : "2026-03-16T12:00:00.000Z";
+        payload.workflowStatus === 'ready'
+          ? '2026-03-16T12:10:00.000Z'
+          : '2026-03-16T12:00:00.000Z';
       const memberStates = savedGuidedNudgeAction
         ? [
             {
-              memberId: "member-2",
-              memberName: "Jordan",
-              memberSide: "member_b",
-              lifecycleStatus: "intro_need_help",
-              responseIntent: "need_help",
-              viewedAt: "2026-03-16T12:12:00.000Z",
-              respondedAt: "2026-03-16T12:18:00.000Z",
+              memberId: 'member-2',
+              memberName: 'Jordan',
+              memberSide: 'member_b',
+              lifecycleStatus: 'intro_need_help',
+              responseIntent: 'need_help',
+              viewedAt: '2026-03-16T12:12:00.000Z',
+              respondedAt: '2026-03-16T12:18:00.000Z',
             },
           ]
         : [];
       return {
-        id: existing?.id ?? "warm-intro-1",
-        targetType: "match",
-        targetId: "match-1",
-        actionType: "warm_intro_packet",
-        status: payload.status ?? "needs_action",
-        workflowStatus: payload.workflowStatus ?? "draft",
-        audience: payload.audience ?? "both",
-        summary: payload.summary ?? "Warm intro packet ready for both members.",
-        body: payload.body ?? "Operator-only note about shared fit.",
-        reasonTags: payload.reasonTags ?? ["intro_ready", "shared_fit"],
+        id: existing?.id ?? 'warm-intro-1',
+        targetType: 'match',
+        targetId: 'match-1',
+        actionType: 'warm_intro_packet',
+        status: payload.status ?? 'needs_action',
+        workflowStatus: payload.workflowStatus ?? 'draft',
+        audience: payload.audience ?? 'both',
+        summary: payload.summary ?? 'Warm intro packet ready for both members.',
+        body: payload.body ?? 'Operator-only note about shared fit.',
+        reasonTags: payload.reasonTags ?? ['intro_ready', 'shared_fit'],
         memberStates,
         memberContent: payload.memberContent ?? {
-          headline: "This match already has enough signal to feel easy to start.",
+          headline: 'This match already has enough signal to feel easy to start.',
           whyThisCouldWork: [
-            "Both members want low-pressure first plans.",
-            "Their stated values overlap on consistency and kindness.",
+            'Both members want low-pressure first plans.',
+            'Their stated values overlap on consistency and kindness.',
           ],
-          conversationStarter: "Ask what a simple first date looks like for them this week.",
-          goodNextStep: "Keep the first move to one easy question and one public plan idea.",
-          safetyNote: "Keep the first plan public until details feel settled.",
+          conversationStarter: 'Ask what a simple first date looks like for them this week.',
+          goodNextStep: 'Keep the first move to one easy question and one public plan idea.',
+          safetyNote: 'Keep the first plan public until details feel settled.',
         },
         draftText: null,
-        createdBy: "admin-user-1",
-        updatedBy: "admin-user-1",
-        assignedTo: payload.assignedTo ?? "admin-user-1",
-        createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+        createdBy: 'admin-user-1',
+        updatedBy: 'admin-user-1',
+        assignedTo: payload.assignedTo ?? 'admin-user-1',
+        createdAt: existing?.createdAt ?? '2026-03-16T12:00:00.000Z',
         updatedAt: now,
         resolvedAt:
-          payload.workflowStatus === "archived" || payload.workflowStatus === "superseded"
+          payload.workflowStatus === 'archived' || payload.workflowStatus === 'superseded'
             ? now
             : null,
         closedAt: null,
         warmIntro: {
-          matchId: "match-1",
-          status: payload.workflowStatus ?? "draft",
-          audience: payload.audience ?? "both",
+          matchId: 'match-1',
+          status: payload.workflowStatus ?? 'draft',
+          audience: payload.audience ?? 'both',
           headline:
             payload.memberContent?.headline ??
-            "This match already has enough signal to feel easy to start.",
+            'This match already has enough signal to feel easy to start.',
           whyThisCouldWork: payload.memberContent?.whyThisCouldWork ?? [
-            "Both members want low-pressure first plans.",
-            "Their stated values overlap on consistency and kindness.",
+            'Both members want low-pressure first plans.',
+            'Their stated values overlap on consistency and kindness.',
           ],
           conversationStarter:
             payload.memberContent?.conversationStarter ??
-            "Ask what a simple first date looks like for them this week.",
+            'Ask what a simple first date looks like for them this week.',
           goodNextStep:
             payload.memberContent?.goodNextStep ??
-            "Keep the first move to one easy question and one public plan idea.",
+            'Keep the first move to one easy question and one public plan idea.',
           safetyNote:
-            payload.memberContent?.safetyNote ?? "Keep the first plan public until details feel settled.",
-          internalNote: payload.body ?? "Operator-only note about shared fit.",
-          createdBy: "admin-user-1",
-          updatedBy: "admin-user-1",
-          createdAt: existing?.createdAt ?? "2026-03-16T12:00:00.000Z",
+            payload.memberContent?.safetyNote ??
+            'Keep the first plan public until details feel settled.',
+          internalNote: payload.body ?? 'Operator-only note about shared fit.',
+          createdBy: 'admin-user-1',
+          updatedBy: 'admin-user-1',
+          createdAt: existing?.createdAt ?? '2026-03-16T12:00:00.000Z',
           updatedAt: now,
           memberStates,
         },
@@ -460,43 +474,43 @@ test.describe("Admin ops health", () => {
       existing?: Record<string, unknown> | null,
     ) => {
       const now =
-        payload.workflowStatus === "sent_via_existing_channel"
-          ? "2026-03-16T12:20:00.000Z"
-          : "2026-03-16T12:15:00.000Z";
+        payload.workflowStatus === 'sent_via_existing_channel'
+          ? '2026-03-16T12:20:00.000Z'
+          : '2026-03-16T12:15:00.000Z';
       return {
-        id: existing?.id ?? "guided-nudge-1",
-        targetType: "match",
-        targetId: "match-1",
-        actionType: "guided_nudge",
-        status: payload.status ?? "needs_action",
-        workflowStatus: payload.workflowStatus ?? "drafted",
+        id: existing?.id ?? 'guided-nudge-1',
+        targetType: 'match',
+        targetId: 'match-1',
+        actionType: 'guided_nudge',
+        status: payload.status ?? 'needs_action',
+        workflowStatus: payload.workflowStatus ?? 'drafted',
         audience: null,
-        summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
-        body: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
-        reasonTags: payload.reasonTags ?? ["needs_warm_nudge"],
+        summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
+        body: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
+        reasonTags: payload.reasonTags ?? ['needs_warm_nudge'],
         memberContent: null,
         draftText:
           payload.draftText ??
-          "Hi Avery and Jordan — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. Right now the working plan is Coffee at Oak Cliff around 3/17/2026, 1:00:00 PM.",
-        createdBy: "admin-user-1",
-        updatedBy: "admin-user-1",
-        assignedTo: payload.assignedTo ?? "admin-user-1",
-        createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+          'Hi Avery and Jordan — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. Right now the working plan is Coffee at Oak Cliff around 3/17/2026, 1:00:00 PM.',
+        createdBy: 'admin-user-1',
+        updatedBy: 'admin-user-1',
+        assignedTo: payload.assignedTo ?? 'admin-user-1',
+        createdAt: existing?.createdAt ?? '2026-03-16T12:15:00.000Z',
         updatedAt: now,
-        resolvedAt: payload.workflowStatus === "dismissed" ? now : null,
+        resolvedAt: payload.workflowStatus === 'dismissed' ? now : null,
         closedAt: null,
         warmIntro: null,
         guidedNudge: {
-          matchId: "match-1",
-          status: payload.workflowStatus ?? "drafted",
-          summary: payload.summary ?? "Drafted a guided nudge for the quieter side.",
+          matchId: 'match-1',
+          status: payload.workflowStatus ?? 'drafted',
+          summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
           draftText:
             payload.draftText ??
-            "Hi Avery and Jordan — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. Right now the working plan is Coffee at Oak Cliff around 3/17/2026, 1:00:00 PM.",
-          internalNote: payload.body ?? "Only use if the thread stays one-sided through tomorrow.",
-          createdBy: "admin-user-1",
-          updatedBy: "admin-user-1",
-          createdAt: existing?.createdAt ?? "2026-03-16T12:15:00.000Z",
+            'Hi Avery and Jordan — this looks close to a real plan. If you’re both still interested, narrow it to one public option, one time window, and one place. Right now the working plan is Coffee at Oak Cliff around 3/17/2026, 1:00:00 PM.',
+          internalNote: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
+          createdBy: 'admin-user-1',
+          updatedBy: 'admin-user-1',
+          createdAt: existing?.createdAt ?? '2026-03-16T12:15:00.000Z',
           updatedAt: now,
         },
       };
@@ -511,44 +525,44 @@ test.describe("Admin ops health", () => {
       const helpRequested = Boolean(savedGuidedNudgeAction);
       return {
         packetId: String(warmIntroAction.id),
-        status: helpRequested ? "intro_help_requested" : "intro_pending_response",
-        label: helpRequested ? "Concierge help requested" : "Pending response",
+        status: helpRequested ? 'intro_help_requested' : 'intro_pending_response',
+        label: helpRequested ? 'Concierge help requested' : 'Pending response',
         summary: helpRequested
-          ? "A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up."
-          : "The intro was viewed, but no explicit next-step response is on file yet.",
+          ? 'A member explicitly asked concierge for help opening this match, so the next real action is an assistive draft or operator follow-up.'
+          : 'The intro was viewed, but no explicit next-step response is on file yet.',
         createdAt: String(warmIntroAction.createdAt),
         surfacedAt: String(warmIntroAction.updatedAt),
-        latestResponseAt: helpRequested ? "2026-03-16T12:18:00.000Z" : null,
+        latestResponseAt: helpRequested ? '2026-03-16T12:18:00.000Z' : null,
         memberStates: helpRequested
           ? [
               {
-                memberId: "member-2",
-                memberName: "Jordan",
-                memberSide: "member_b",
-                lifecycleStatus: "intro_need_help",
-                responseIntent: "need_help",
-                viewedAt: "2026-03-16T12:12:00.000Z",
-                respondedAt: "2026-03-16T12:18:00.000Z",
+                memberId: 'member-2',
+                memberName: 'Jordan',
+                memberSide: 'member_b',
+                lifecycleStatus: 'intro_need_help',
+                responseIntent: 'need_help',
+                viewedAt: '2026-03-16T12:12:00.000Z',
+                respondedAt: '2026-03-16T12:18:00.000Z',
               },
             ]
           : [
               {
-                memberId: "member-2",
-                memberName: "Jordan",
-                memberSide: "member_b",
-                lifecycleStatus: "intro_response_needed",
+                memberId: 'member-2',
+                memberName: 'Jordan',
+                memberSide: 'member_b',
+                lifecycleStatus: 'intro_response_needed',
                 responseIntent: null,
-                viewedAt: "2026-03-16T12:12:00.000Z",
+                viewedAt: '2026-03-16T12:12:00.000Z',
                 respondedAt: null,
               },
             ],
         conversionSignals: helpRequested
           ? [
-              "Jordan viewed the intro packet.",
-              "Jordan asked concierge for help opening this match.",
+              'Jordan viewed the intro packet.',
+              'Jordan asked concierge for help opening this match.',
             ]
-          : ["Jordan viewed the intro packet.", "Jordan still needs to choose the next step."],
-        waitingOnMemberIds: helpRequested ? [] : ["member-2"],
+          : ['Jordan viewed the intro packet.', 'Jordan still needs to choose the next step.'],
+        waitingOnMemberIds: helpRequested ? [] : ['member-2'],
         mutualInterest: false,
         openerReady: false,
         openerSentOrChatStarted: false,
@@ -558,25 +572,25 @@ test.describe("Admin ops health", () => {
 
     const buildConciergeWorkspace = () => {
       const planResponseLoop = {
-        status: "needs_new_time",
+        status: 'needs_new_time',
         memberStates: [
           {
-            memberId: "member-1",
-            memberName: "Avery",
-            status: "plan_confirmed",
-            viewedAt: "2026-03-16T11:32:00.000Z",
-            intent: "confirm_interest",
-            respondedAt: "2026-03-16T11:34:00.000Z",
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'plan_confirmed',
+            viewedAt: '2026-03-16T11:32:00.000Z',
+            intent: 'confirm_interest',
+            respondedAt: '2026-03-16T11:34:00.000Z',
             needsResponse: false,
             needsRecovery: false,
           },
           {
-            memberId: "member-2",
-            memberName: "Jordan",
-            status: "needs_new_time",
-            viewedAt: "2026-03-16T11:36:00.000Z",
-            intent: "need_different_time",
-            respondedAt: "2026-03-16T11:40:00.000Z",
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'needs_new_time',
+            viewedAt: '2026-03-16T11:36:00.000Z',
+            intent: 'need_different_time',
+            respondedAt: '2026-03-16T11:40:00.000Z',
             needsResponse: false,
             needsRecovery: true,
           },
@@ -584,40 +598,74 @@ test.describe("Admin ops health", () => {
         waitingOnMemberIds: [],
         pendingViewMemberIds: [],
         readyToRespondMemberIds: [],
-        needsNewTimeMemberIds: ["member-2"],
+        needsNewTimeMemberIds: ['member-2'],
         notReadyMemberIds: [],
         helpRequestedMemberIds: [],
-        confirmedMemberIds: ["member-1"],
-        latestResponseAt: "2026-03-16T11:40:00.000Z",
+        confirmedMemberIds: ['member-1'],
+        latestResponseAt: '2026-03-16T11:40:00.000Z',
         allConfirmed: false,
+        needsRecovery: true,
+      };
+      const dayOfLoop = {
+        status: 'needs_day_of_help',
+        memberStates: [
+          {
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'day_of_check_in_needed',
+            viewedAt: '2026-03-16T15:28:00.000Z',
+            kind: null,
+            signaledAt: null,
+            feedbackSubmitted: false,
+          },
+          {
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'needs_day_of_help',
+            viewedAt: '2026-03-16T15:34:00.000Z',
+            kind: 'help_me',
+            signaledAt: '2026-03-16T15:36:00.000Z',
+            feedbackSubmitted: false,
+          },
+        ],
+        waitingOnMemberIds: ['member-1'],
+        viewedMemberIds: ['member-1', 'member-2'],
+        pendingSignalMemberIds: ['member-1'],
+        stillOnMemberIds: [],
+        runningLateMemberIds: [],
+        needsNewTimeMemberIds: [],
+        helpRequestedMemberIds: ['member-2'],
+        noShowReportedMemberIds: [],
+        latestSignalAt: '2026-03-16T15:36:00.000Z',
+        allSet: false,
         needsRecovery: true,
       };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
-        conciergeActionMode === "none"
+        conciergeActionMode === 'none'
           ? null
           : {
-              id: "action-1",
-              targetType: "match",
-              targetId: "match-1",
-              actionType: "match_plan_support",
-              status: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
+              id: 'action-1',
+              targetType: 'match',
+              targetId: 'match-1',
+              actionType: 'match_plan_support',
+              status: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
               workflowStatus: null,
               audience: null,
               summary:
-                conciergeActionMode === "updated"
-                  ? "Waiting on Jordan to confirm the time window."
-                  : "Confirm the coffee plan before day-of reminders.",
-              body: "Check that both members still agree on Oak Cliff and Thursday evening.",
-              reasonTags: ["plan_pending", "day_of_follow_through"],
+                conciergeActionMode === 'updated'
+                  ? 'Waiting on Jordan to confirm the time window.'
+                  : 'Confirm the coffee plan before day-of reminders.',
+              body: 'Check that both members still agree on Oak Cliff and Thursday evening.',
+              reasonTags: ['plan_pending', 'day_of_follow_through'],
               memberContent: null,
               draftText:
-                conciergeActionMode === "updated"
-                  ? "Quick check-in: does Thursday at 6 still work for both of you?"
+                conciergeActionMode === 'updated'
+                  ? 'Quick check-in: does Thursday at 6 still work for both of you?'
                   : null,
-              createdBy: "admin-user-1",
-              updatedBy: "admin-user-1",
-              assignedTo: "admin-user-1",
+              createdBy: 'admin-user-1',
+              updatedBy: 'admin-user-1',
+              assignedTo: 'admin-user-1',
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
               resolvedAt: null,
@@ -632,30 +680,30 @@ test.describe("Admin ops health", () => {
         ...(latestAction
           ? [
               {
-                id: "audit-1",
-                actionId: "action-1",
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
-                status: "needs_action",
+                id: 'audit-1',
+                actionId: 'action-1',
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
+                status: 'needs_action',
                 workflowStatus: null,
-                summary: "Confirm the coffee plan before day-of reminders.",
+                summary: 'Confirm the coffee plan before day-of reminders.',
                 notes: null,
                 createdAt: new Date().toISOString(),
               },
-              ...(conciergeActionMode === "updated"
+              ...(conciergeActionMode === 'updated'
                 ? [
                     {
-                      id: "audit-2",
-                      actionId: "action-1",
-                      actor: "admin-user-1",
-                      eventType: "concierge_action.update",
-                      targetType: "match",
-                      targetId: "match-1",
-                      status: "waiting_on_member",
+                      id: 'audit-2',
+                      actionId: 'action-1',
+                      actor: 'admin-user-1',
+                      eventType: 'concierge_action.update',
+                      targetType: 'match',
+                      targetId: 'match-1',
+                      status: 'waiting_on_member',
                       workflowStatus: null,
-                      summary: "Waiting on Jordan to confirm the time window.",
+                      summary: 'Waiting on Jordan to confirm the time window.',
                       notes: null,
                       createdAt: new Date().toISOString(),
                     },
@@ -666,59 +714,72 @@ test.describe("Admin ops health", () => {
         ...(warmIntroLoop
           ? [
               {
-                id: "audit-warm-intro-viewed",
+                id: 'audit-warm-intro-viewed',
                 actionId: warmIntroLoop.packetId,
-                actor: "member-2",
-                eventType: "concierge_intro.viewed",
-                targetType: "match",
-                targetId: "match-1",
-                status: "needs_action",
-                workflowStatus: "ready",
-                summary: "Jordan viewed the member-facing intro packet.",
+                actor: 'member-2',
+                eventType: 'concierge_intro.viewed',
+                targetType: 'match',
+                targetId: 'match-1',
+                status: 'needs_action',
+                workflowStatus: 'ready',
+                summary: 'Jordan viewed the member-facing intro packet.',
                 notes: null,
-                createdAt: "2026-03-16T12:12:00.000Z",
+                createdAt: '2026-03-16T12:12:00.000Z',
               },
-              ...(warmIntroLoop.status === "intro_help_requested"
+              ...(warmIntroLoop.status === 'intro_help_requested'
                 ? [
                     {
-                      id: "audit-warm-intro-responded",
+                      id: 'audit-warm-intro-responded',
                       actionId: warmIntroLoop.packetId,
-                      actor: "member-2",
-                      eventType: "concierge_intro.help_requested",
-                      targetType: "match",
-                      targetId: "match-1",
-                      status: "needs_action",
-                      workflowStatus: "ready",
-                      summary: "Jordan asked concierge for help opening this match.",
+                      actor: 'member-2',
+                      eventType: 'concierge_intro.help_requested',
+                      targetType: 'match',
+                      targetId: 'match-1',
+                      status: 'needs_action',
+                      workflowStatus: 'ready',
+                      summary: 'Jordan asked concierge for help opening this match.',
                       notes: null,
-                      createdAt: "2026-03-16T12:18:00.000Z",
+                      createdAt: '2026-03-16T12:18:00.000Z',
                     },
                   ]
                 : []),
             ]
           : []),
         {
-          id: "audit-plan-response-needs-new-time",
-          actionId: "plan-1",
-          actor: "member-2",
-          eventType: "plan.response_needs_new_time",
-          targetType: "match",
-          targetId: "match-1",
-          status: "waiting_on_member",
+          id: 'audit-plan-response-needs-new-time',
+          actionId: 'plan-1',
+          actor: 'member-2',
+          eventType: 'plan.response_needs_new_time',
+          targetType: 'match',
+          targetId: 'match-1',
+          status: 'waiting_on_member',
           workflowStatus: null,
-          summary: "Jordan asked for a different time for the current plan.",
+          summary: 'Jordan asked for a different time for the current plan.',
           notes: null,
-          createdAt: "2026-03-16T11:40:00.000Z",
+          createdAt: '2026-03-16T11:40:00.000Z',
+        },
+        {
+          id: 'audit-date-day-help',
+          actionId: 'plan-1',
+          actor: 'member-2',
+          eventType: 'plan.day_of_help_requested',
+          targetType: 'match',
+          targetId: 'match-1',
+          status: 'needs_action',
+          workflowStatus: null,
+          summary: 'Jordan asked concierge for same-day help on the live plan.',
+          notes: null,
+          createdAt: '2026-03-16T15:36:00.000Z',
         },
         ...(savedWarmIntroAction
           ? [
               {
-                id: "audit-warm-intro",
+                id: 'audit-warm-intro',
                 actionId: savedWarmIntroAction.id,
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
                 status: savedWarmIntroAction.status,
                 workflowStatus: savedWarmIntroAction.workflowStatus,
                 summary: savedWarmIntroAction.summary,
@@ -730,12 +791,12 @@ test.describe("Admin ops health", () => {
         ...(savedGuidedNudgeAction
           ? [
               {
-                id: "audit-guided-nudge",
+                id: 'audit-guided-nudge',
                 actionId: savedGuidedNudgeAction.id,
-                actor: "admin-user-1",
-                eventType: "concierge_action.create",
-                targetType: "match",
-                targetId: "match-1",
+                actor: 'admin-user-1',
+                eventType: 'concierge_action.create',
+                targetType: 'match',
+                targetId: 'match-1',
                 status: savedGuidedNudgeAction.status,
                 workflowStatus: savedGuidedNudgeAction.workflowStatus,
                 summary: savedGuidedNudgeAction.summary,
@@ -748,37 +809,38 @@ test.describe("Admin ops health", () => {
 
       return {
         generatedAt: new Date().toISOString(),
-        viewerAdminId: "admin-user-1",
-        selectedMemberId: "member-1",
-        selectedMatchId: "match-1",
+        viewerAdminId: 'admin-user-1',
+        selectedMemberId: 'member-1',
+        selectedMatchId: 'match-1',
         queue: {
           bucketCounts: {
-            needs_action: conciergeActionMode === "none" ? 2 : conciergeActionMode === "created" ? 2 : 0,
-            waiting_on_member: conciergeActionMode === "updated" ? 2 : 0,
+            needs_action:
+              conciergeActionMode === 'none' ? 2 : conciergeActionMode === 'created' ? 2 : 0,
+            waiting_on_member: conciergeActionMode === 'updated' ? 2 : 0,
             resolved: 0,
             safety_review: 0,
           },
           members: [
             {
-              id: "member-1",
-              displayName: "Avery",
-              email: "avery@example.com",
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone + selfie verified",
+              id: 'member-1',
+              displayName: 'Avery',
+              email: 'avery@example.com',
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone + selfie verified',
               activeConversationCount: 1,
               pendingPlanCount: 1,
               cooledConversationCount: 0,
-              relatedMatchId: "match-1",
+              relatedMatchId: 'match-1',
               warmIntroLoop,
               queueState: {
-                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-                priority: "normal",
+                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+                priority: 'normal',
                 reasonSummary:
-                  conciergeActionMode === "updated"
-                    ? "Waiting on Jordan to confirm the time window."
-                    : "1 planning thread still needs operator follow-through.",
+                  conciergeActionMode === 'updated'
+                    ? 'Waiting on Jordan to confirm the time window.'
+                    : '1 planning thread still needs operator follow-through.',
                 lastTouchedAt: new Date().toISOString(),
                 latestAction: latestAction
                   ? {
@@ -800,21 +862,21 @@ test.describe("Admin ops health", () => {
           ],
           matches: [
             {
-              matchId: "match-1",
-              label: "Avery + Jordan",
-              status: "chat_open",
+              matchId: 'match-1',
+              label: 'Avery + Jordan',
+              status: 'chat_open',
               lastActivityAt: new Date().toISOString(),
               messageCount: 3,
-              planStatus: "confirmed",
-              stakeStatus: "authorized",
+              planStatus: 'confirmed',
+              stakeStatus: 'authorized',
               warmIntroLoop,
               queueState: {
-                bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-                priority: "normal",
+                bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+                priority: 'normal',
                 reasonSummary:
-                  conciergeActionMode === "updated"
-                    ? "Waiting on Jordan to confirm the time window."
-                    : "An upcoming confirmed plan still needs operator follow-through.",
+                  conciergeActionMode === 'updated'
+                    ? 'Waiting on Jordan to confirm the time window.'
+                    : 'An upcoming confirmed plan still needs operator follow-through.',
                 lastTouchedAt: new Date().toISOString(),
                 latestAction: latestAction
                   ? {
@@ -837,41 +899,41 @@ test.describe("Admin ops health", () => {
         },
         member: {
           member: {
-            id: "member-1",
-            displayName: "Avery",
-            email: "avery@example.com",
-            city: "Dallas",
-            state: "TX",
-            bio: "Warm communicator",
-            launchMode: "IN_PILOT",
-            intakeStatus: "submitted",
-            membershipTier: "MEMBER",
-            planStatus: "active_paid",
+            id: 'member-1',
+            displayName: 'Avery',
+            email: 'avery@example.com',
+            city: 'Dallas',
+            state: 'TX',
+            bio: 'Warm communicator',
+            launchMode: 'IN_PILOT',
+            intakeStatus: 'submitted',
+            membershipTier: 'MEMBER',
+            planStatus: 'active_paid',
             membershipActiveUntil: null,
-            membershipSource: "PAYPAL",
-            verificationLabel: "Phone + selfie verified",
+            membershipSource: 'PAYPAL',
+            verificationLabel: 'Phone + selfie verified',
             phoneVerified: true,
-            selfieStatus: "approved",
-            faceCheckStatus: "passed",
-            moderationState: "CLEAR",
+            selfieStatus: 'approved',
+            faceCheckStatus: 'passed',
+            moderationState: 'CLEAR',
             profileReadinessPercent: 90,
           },
           snapshotSummary: {
-            relationshipIntent: "long_term",
+            relationshipIntent: 'long_term',
             ageRange: { min: 28, max: 38 },
             distanceKm: 25,
-            values: ["kindness", "consistency"],
-            interests: ["coffee", "walks"],
+            values: ['kindness', 'consistency'],
+            interests: ['coffee', 'walks'],
             dealbreakers: [],
             politicsConsent: false,
             politics: null,
           },
           relationshipProfile: {
-            band: "HIGH_SIGNAL",
+            band: 'HIGH_SIGNAL',
             overallScore: 84,
             trustScore: 88,
             outcomeScore: 74,
-            summaryBullets: ["Usually follows through once plans are explicit."],
+            summaryBullets: ['Usually follows through once plans are explicit.'],
             behavior: {
               activeDays30: 8,
               chatsOpened30: 4,
@@ -897,30 +959,31 @@ test.describe("Admin ops health", () => {
           recentOutcomeHighlights: [],
           relatedMatches: [
             {
-              matchId: "match-1",
-              partnerId: "member-2",
-              partnerName: "Jordan",
-              status: "chat_open",
+              matchId: 'match-1',
+              partnerId: 'member-2',
+              partnerName: 'Jordan',
+              status: 'chat_open',
               lastActivityAt: new Date().toISOString(),
               introWindowClosed: false,
               unread: false,
               messageCount: 3,
               plan: {
-                id: "plan-1",
-                status: "confirmed",
-                activity: "Coffee",
-                venue: "Oak Cliff",
+                id: 'plan-1',
+                status: 'confirmed',
+                activity: 'Coffee',
+                venue: 'Oak Cliff',
                 startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-                updatedAt: "2026-03-16T11:30:00.000Z",
+                updatedAt: '2026-03-16T11:30:00.000Z',
                 isPast: false,
                 feedbacks: [],
                 responseLoop: planResponseLoop,
+                dayOfLoop,
               },
               dateStake: {
-                id: "stake-1",
-                status: "authorized",
+                id: 'stake-1',
+                status: 'authorized',
                 amountCents: 500,
-                currency: "USD",
+                currency: 'USD',
                 graceWindowHours: 4,
                 ruleOutcome: null,
                 authorizedAt: new Date().toISOString(),
@@ -935,20 +998,20 @@ test.describe("Admin ops health", () => {
           warmIntroLoops: warmIntroLoop
             ? [
                 {
-                  matchId: "match-1",
-                  partnerName: "Jordan",
+                  matchId: 'match-1',
+                  partnerName: 'Jordan',
                   label: warmIntroLoop.label,
                   summary: warmIntroLoop.summary,
                 },
               ]
             : [],
           queueState: {
-            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-            priority: "normal",
+            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+            priority: 'normal',
             reasonSummary:
-              conciergeActionMode === "updated"
-                ? "Waiting on Jordan to confirm the time window."
-                : "1 planning thread still needs operator follow-through.",
+              conciergeActionMode === 'updated'
+                ? 'Waiting on Jordan to confirm the time window.'
+                : '1 planning thread still needs operator follow-through.',
             lastTouchedAt: new Date().toISOString(),
             latestAction: null,
             actionCount: 0,
@@ -956,8 +1019,8 @@ test.describe("Admin ops health", () => {
         },
         match: {
           match: {
-            matchId: "match-1",
-            status: "chat_open",
+            matchId: 'match-1',
+            status: 'chat_open',
             createdAt: new Date().toISOString(),
             chatOpenedAt: new Date().toISOString(),
             closesAt: null,
@@ -966,46 +1029,46 @@ test.describe("Admin ops health", () => {
           },
           members: [
             {
-              id: "member-1",
-              displayName: "Avery",
-              email: "avery@example.com",
+              id: 'member-1',
+              displayName: 'Avery',
+              email: 'avery@example.com',
               age: 32,
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone + selfie verified",
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone + selfie verified',
               phoneVerified: true,
-              selfieStatus: "approved",
-              moderationState: "CLEAR",
+              selfieStatus: 'approved',
+              moderationState: 'CLEAR',
               snapshotSummary: {
-                relationshipIntent: "long_term",
+                relationshipIntent: 'long_term',
                 ageRange: { min: 28, max: 38 },
                 distanceKm: 25,
-                values: ["kindness", "consistency"],
-                interests: ["coffee", "walks"],
+                values: ['kindness', 'consistency'],
+                interests: ['coffee', 'walks'],
                 dealbreakers: [],
                 politicsConsent: false,
                 politics: null,
               },
             },
             {
-              id: "member-2",
-              displayName: "Jordan",
-              email: "jordan@example.com",
+              id: 'member-2',
+              displayName: 'Jordan',
+              email: 'jordan@example.com',
               age: 33,
-              city: "Dallas",
-              state: "TX",
-              membershipTier: "MEMBER",
-              verificationLabel: "Phone verified",
+              city: 'Dallas',
+              state: 'TX',
+              membershipTier: 'MEMBER',
+              verificationLabel: 'Phone verified',
               phoneVerified: true,
-              selfieStatus: "pending",
-              moderationState: "CLEAR",
+              selfieStatus: 'pending',
+              moderationState: 'CLEAR',
               snapshotSummary: {
-                relationshipIntent: "long_term",
+                relationshipIntent: 'long_term',
                 ageRange: { min: 29, max: 39 },
                 distanceKm: 20,
-                values: ["kindness", "consistency"],
-                interests: ["coffee", "music"],
+                values: ['kindness', 'consistency'],
+                interests: ['coffee', 'music'],
                 dealbreakers: [],
                 politicsConsent: false,
                 politics: null,
@@ -1016,28 +1079,29 @@ test.describe("Admin ops health", () => {
             messageCount: 3,
             reciprocalExchange: true,
             lastMessage: {
-              senderId: "member-2",
-              senderName: "Jordan",
-              text: "Thursday works for me.",
+              senderId: 'member-2',
+              senderName: 'Jordan',
+              text: 'Thursday works for me.',
               createdAt: new Date().toISOString(),
             },
           },
           plan: {
-            id: "plan-1",
-            status: "confirmed",
-            activity: "Coffee",
-            venue: "Oak Cliff",
+            id: 'plan-1',
+            status: 'confirmed',
+            activity: 'Coffee',
+            venue: 'Oak Cliff',
             startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-            updatedAt: "2026-03-16T11:30:00.000Z",
+            updatedAt: '2026-03-16T11:30:00.000Z',
             isPast: false,
             feedbacks: [],
             responseLoop: planResponseLoop,
+            dayOfLoop,
           },
           dateStake: {
-            id: "stake-1",
-            status: "authorized",
+            id: 'stake-1',
+            status: 'authorized',
             amountCents: 500,
-            currency: "USD",
+            currency: 'USD',
             graceWindowHours: 4,
             ruleOutcome: null,
             authorizedAt: new Date().toISOString(),
@@ -1052,12 +1116,12 @@ test.describe("Admin ops health", () => {
             openModerationCases: 0,
           },
           queueState: {
-            bucket: conciergeActionMode === "updated" ? "waiting_on_member" : "needs_action",
-            priority: "normal",
+            bucket: conciergeActionMode === 'updated' ? 'waiting_on_member' : 'needs_action',
+            priority: 'normal',
             reasonSummary:
-              conciergeActionMode === "updated"
-                ? "Waiting on Jordan to confirm the time window."
-                : "An upcoming confirmed plan still needs operator follow-through.",
+              conciergeActionMode === 'updated'
+                ? 'Waiting on Jordan to confirm the time window.'
+                : 'An upcoming confirmed plan still needs operator follow-through.',
             lastTouchedAt: new Date().toISOString(),
             latestAction: latestAction
               ? {
@@ -1078,16 +1142,16 @@ test.describe("Admin ops health", () => {
         },
         actions: {
           member: {
-            targetType: "member",
-            targetId: "member-1",
+            targetType: 'member',
+            targetId: 'member-1',
             latestAction: null,
             activeAction: null,
             history: [],
             timeline: [],
           },
           match: {
-            targetType: "match",
-            targetId: "match-1",
+            targetType: 'match',
+            targetId: 'match-1',
             latestAction,
             activeAction: latestAction,
             history: matchHistory,
@@ -1096,110 +1160,112 @@ test.describe("Admin ops health", () => {
         },
       };
     };
-    await page.route("**/api/admin/concierge/workspace**", (route) => {
+    await page.route('**/api/admin/concierge/workspace**', (route) => {
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           ok: true,
           workspace: buildConciergeWorkspace(),
         }),
       });
     });
-    await page.route("**/api/admin/concierge/actions", (route) => {
+    await page.route('**/api/admin/concierge/actions', (route) => {
       const payload = route.request().postDataJSON() as Record<string, any>;
-      if (payload.actionType === "warm_intro_packet") {
+      if (payload.actionType === 'warm_intro_packet') {
         savedWarmIntroAction = buildWarmIntroAction(payload, savedWarmIntroAction);
-      } else if (payload.actionType === "guided_nudge") {
+      } else if (payload.actionType === 'guided_nudge') {
         savedGuidedNudgeAction = buildGuidedNudgeAction(payload, savedGuidedNudgeAction);
       } else {
-        conciergeActionMode = "created";
+        conciergeActionMode = 'created';
       }
       route.fulfill({
         status: 201,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           ok: true,
           item:
-            payload.actionType === "warm_intro_packet"
+            payload.actionType === 'warm_intro_packet'
               ? savedWarmIntroAction
-              : payload.actionType === "guided_nudge"
+              : payload.actionType === 'guided_nudge'
                 ? savedGuidedNudgeAction
                 : buildConciergeWorkspace().actions.match.latestAction,
         }),
       });
     });
-    await page.route("**/api/admin/concierge/actions/*", (route) => {
+    await page.route('**/api/admin/concierge/actions/*', (route) => {
       const payload = route.request().postDataJSON() as Record<string, any>;
-      const actionId = route.request().url().split("/").pop();
-      if (actionId === "warm-intro-1") {
+      const actionId = route.request().url().split('/').pop();
+      if (actionId === 'warm-intro-1') {
         savedWarmIntroAction = buildWarmIntroAction(payload, savedWarmIntroAction);
-      } else if (actionId === "guided-nudge-1") {
+      } else if (actionId === 'guided-nudge-1') {
         savedGuidedNudgeAction = buildGuidedNudgeAction(payload, savedGuidedNudgeAction);
       } else {
-        conciergeActionMode = "updated";
+        conciergeActionMode = 'updated';
       }
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           ok: true,
           item:
-            actionId === "warm-intro-1"
+            actionId === 'warm-intro-1'
               ? savedWarmIntroAction
-              : actionId === "guided-nudge-1"
+              : actionId === 'guided-nudge-1'
                 ? savedGuidedNudgeAction
                 : buildConciergeWorkspace().actions.match.latestAction,
         }),
       });
     });
-    await page.route("**/api/admin/pilot/health", (route) => {
+    await page.route('**/api/admin/pilot/health', (route) => {
       route.fulfill({
         status: 200,
-        contentType: "application/json",
+        contentType: 'application/json',
         body: JSON.stringify({
           item: {
             generatedAt: new Date().toISOString(),
             readiness: {
-              status: "yellow",
-              recommendation: "pilot_go_with_restrictions",
-              reasons: ["Launch is running invite-only while trust-sensitive operations stay within SLA."],
+              status: 'yellow',
+              recommendation: 'pilot_go_with_restrictions',
+              reasons: [
+                'Launch is running invite-only while trust-sensitive operations stay within SLA.',
+              ],
             },
             region: {
-              regionKey: "dfw",
-              name: "Dallas-Fort Worth",
-              mode: "INVITE_ONLY",
+              regionKey: 'dfw',
+              name: 'Dallas-Fort Worth',
+              mode: 'INVITE_ONLY',
               regionEnabled: true,
               admitsPaused: false,
               invitesPaused: false,
               newMemberDailyCap: 25,
               activeMemberCap: 150,
               fallbackMessage: null,
-              effectiveMode: "invite_only_small_cohort",
-              effectiveLabel: "Invite only · small cohort",
+              effectiveMode: 'invite_only_small_cohort',
+              effectiveLabel: 'Invite only · small cohort',
             },
             launch: {
-              effectiveMode: "invite_only_small_cohort",
-              effectiveLabel: "Invite only · small cohort",
+              effectiveMode: 'invite_only_small_cohort',
+              effectiveLabel: 'Invite only · small cohort',
               admissionsOpen: true,
               invitesOpen: true,
-              reasons: ["Admissions are capped while operator staffing ramps."],
+              reasons: ['Admissions are capped while operator staffing ramps.'],
               recentChanges: [
                 {
-                  id: "launch-change-1",
-                  actor: "admin@example.com",
-                  action: "pilot_controls_updated",
+                  id: 'launch-change-1',
+                  actor: 'admin@example.com',
+                  action: 'pilot_controls_updated',
                   createdAt: new Date().toISOString(),
-                  rawMode: "INVITE_ONLY",
-                  effectiveMode: "invite_only_small_cohort",
-                  effectiveLabel: "Invite only · small cohort",
-                  notes: "Holding cohort size during launch week.",
+                  rawMode: 'INVITE_ONLY',
+                  effectiveMode: 'invite_only_small_cohort',
+                  effectiveLabel: 'Invite only · small cohort',
+                  notes: 'Holding cohort size during launch week.',
                 },
               ],
               suggestedPresets: [
                 {
-                  effectiveMode: "invite_only_small_cohort",
-                  mode: "INVITE_ONLY",
+                  effectiveMode: 'invite_only_small_cohort',
+                  mode: 'INVITE_ONLY',
                   regionEnabled: true,
                   admitsPaused: false,
                   invitesPaused: false,
@@ -1244,8 +1310,22 @@ test.describe("Admin ops health", () => {
               },
             },
             waitlist: { total: 11, last24h: 3, last7d: 5 },
-            invites: { created: 8, redeemed: 3, active: 5, last24h: 4, last7d: 8, redeemedLast24h: 2, redeemedLast7d: 3 },
-            members: { usersInScope: 14, active: 9, newToday: 2, onboardingStarts24h: 5, onboardingStarts7d: 13 },
+            invites: {
+              created: 8,
+              redeemed: 3,
+              active: 5,
+              last24h: 4,
+              last7d: 8,
+              redeemedLast24h: 2,
+              redeemedLast7d: 3,
+            },
+            members: {
+              usersInScope: 14,
+              active: 9,
+              newToday: 2,
+              onboardingStarts24h: 5,
+              onboardingStarts7d: 13,
+            },
             verificationFunnel: {
               intakeComplete: 12,
               phoneVerified: 10,
@@ -1259,13 +1339,13 @@ test.describe("Admin ops health", () => {
             },
             trust: [
               {
-                key: "phone_verification",
-                label: "Phone verification",
-                mode: "vendor_backed",
+                key: 'phone_verification',
+                label: 'Phone verification',
+                mode: 'vendor_backed',
                 providerConfigured: true,
-                providerName: "twilio_verify",
-                health: "healthy",
-                memberClaim: "Phone is confirmed with a one-time verification code.",
+                providerName: 'twilio_verify',
+                health: 'healthy',
+                memberClaim: 'Phone is confirmed with a one-time verification code.',
                 disabledReason: null,
                 lastHealthCheckAt: new Date().toISOString(),
               },
@@ -1326,15 +1406,15 @@ test.describe("Admin ops health", () => {
                 oldestReadyExportAgeHours: 2,
               },
               latestJobs: {
-                purge: { status: "completed", completedAt: new Date().toISOString() },
-                accountDeletion: { status: "completed", completedAt: new Date().toISOString() },
+                purge: { status: 'completed', completedAt: new Date().toISOString() },
+                accountDeletion: { status: 'completed', completedAt: new Date().toISOString() },
               },
             },
             operations: {
               worker: {
                 enabled: true,
-                status: "healthy",
-                summary: "Background worker is publishing evidence and privacy jobs on time.",
+                status: 'healthy',
+                summary: 'Background worker is publishing evidence and privacy jobs on time.',
                 reasons: [],
                 unpublishedCount: 0,
                 failedCount: 0,
@@ -1345,62 +1425,62 @@ test.describe("Admin ops health", () => {
                 latestAttemptAt: new Date().toISOString(),
               },
               cron: {
-                status: "healthy",
-                summary: "Cron tasks are current.",
+                status: 'healthy',
+                summary: 'Cron tasks are current.',
                 reasons: [],
                 tasks: [
                   {
-                    key: "privacy-retention",
-                    label: "Privacy retention",
-                    status: "healthy",
+                    key: 'privacy-retention',
+                    label: 'Privacy retention',
+                    status: 'healthy',
                     lastSuccessAt: new Date().toISOString(),
                     lastAttemptAt: new Date().toISOString(),
                     backlogCount: 0,
                     errorCount: 0,
                     staleMinutes: 5,
-                    summary: "Last run completed successfully.",
+                    summary: 'Last run completed successfully.',
                   },
                 ],
               },
               smoke: {
-                status: "yellow",
+                status: 'yellow',
                 latest: {
-                  schemaVersion: "phase_2_6",
-                  reviewer: "codex",
-                  environmentLabel: "staging",
-                  commitSha: "abc1234",
-                  apiUrl: "https://api.verami.app",
-                  webUrl: "https://verami.app",
-                  migrationVersion: "20260416_phase_2_5",
+                  schemaVersion: 'phase_2_6',
+                  reviewer: 'codex',
+                  environmentLabel: 'staging',
+                  commitSha: 'abc1234',
+                  apiUrl: 'https://api.verami.app',
+                  webUrl: 'https://verami.app',
+                  migrationVersion: '20260416_phase_2_5',
                   attestation: {
-                    operatorName: "ops-admin",
-                    approverName: "launch-reviewer",
+                    operatorName: 'ops-admin',
+                    approverName: 'launch-reviewer',
                     startedAt: new Date().toISOString(),
                     endedAt: new Date().toISOString(),
                     correctUrlsConfirmed: true,
                     correctLaunchModeConfirmed: true,
-                    expectedLaunchMode: "invite_only_small_cohort",
-                    observedLaunchMode: "invite_only_small_cohort",
-                    notes: "Manual checks completed.",
-                    evidenceLinks: ["https://example.com/signoff"],
+                    expectedLaunchMode: 'invite_only_small_cohort',
+                    observedLaunchMode: 'invite_only_small_cohort',
+                    notes: 'Manual checks completed.',
+                    evidenceLinks: ['https://example.com/signoff'],
                   },
                   workerHealth: {
-                    status: "green",
+                    status: 'green',
                     notes: null,
                     lastHeartbeatAt: new Date().toISOString(),
                     lastProcessedJobAt: new Date().toISOString(),
                     backlogCount: 0,
                     failedCount: 0,
                   },
-                  cronHealth: { status: "green", notes: null, staleTaskCount: 0, taskCount: 1 },
+                  cronHealth: { status: 'green', notes: null, staleTaskCount: 0, taskCount: 1 },
                   protectedHealth: {
-                    readinessStatus: "yellow",
-                    readinessRecommendation: "pilot_go_with_restrictions",
-                    readinessReasons: ["Invite-only cap remains in place."],
+                    readinessStatus: 'yellow',
+                    readinessRecommendation: 'pilot_go_with_restrictions',
+                    readinessReasons: ['Invite-only cap remains in place.'],
                     worker: {
-                      status: "green",
+                      status: 'green',
                       notes: null,
-                      summary: "Background worker is publishing evidence and privacy jobs on time.",
+                      summary: 'Background worker is publishing evidence and privacy jobs on time.',
                       lastHeartbeatAt: new Date().toISOString(),
                       lastProcessedJobAt: new Date().toISOString(),
                       backlogCount: 0,
@@ -1408,35 +1488,41 @@ test.describe("Admin ops health", () => {
                       oldestBacklogAgeMinutes: null,
                     },
                     cron: {
-                      status: "green",
+                      status: 'green',
                       notes: null,
-                      summary: "Cron tasks are current.",
+                      summary: 'Cron tasks are current.',
                       tasks: [
                         {
-                          key: "privacy-retention",
-                          label: "Privacy retention",
-                          status: "green",
+                          key: 'privacy-retention',
+                          label: 'Privacy retention',
+                          status: 'green',
                           lastSuccessAt: new Date().toISOString(),
                           lastAttemptAt: new Date().toISOString(),
                           backlogCount: 0,
                           errorCount: 0,
                           staleMinutes: 5,
-                          summary: "Last run completed successfully.",
+                          summary: 'Last run completed successfully.',
                         },
                       ],
                     },
                   },
-                  commands: [{ name: "npm run lint", status: "passed", output: "ok", required: true }],
+                  commands: [
+                    { name: 'npm run lint', status: 'passed', output: 'ok', required: true },
+                  ],
                   manualChecks: {
-                    memberLoginLaunchGate: { status: "passed", notes: null, evidenceLinks: [] },
-                    inviteWaitlistPath: { status: "passed", notes: null, evidenceLinks: [] },
-                    verificationStatusSurface: { status: "passed", notes: null, evidenceLinks: [] },
-                    privacyExport: { status: "passed", notes: null, evidenceLinks: [] },
-                    privacyDeletion: { status: "passed", notes: null, evidenceLinks: [] },
-                    reportToModerationCase: { status: "passed", notes: null, evidenceLinks: [] },
-                    adminOpsVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                    workerCronHealthVisibility: { status: "passed", notes: null, evidenceLinks: [] },
-                    launchModeAuditTrail: { status: "passed", notes: null, evidenceLinks: [] },
+                    memberLoginLaunchGate: { status: 'passed', notes: null, evidenceLinks: [] },
+                    inviteWaitlistPath: { status: 'passed', notes: null, evidenceLinks: [] },
+                    verificationStatusSurface: { status: 'passed', notes: null, evidenceLinks: [] },
+                    privacyExport: { status: 'passed', notes: null, evidenceLinks: [] },
+                    privacyDeletion: { status: 'passed', notes: null, evidenceLinks: [] },
+                    reportToModerationCase: { status: 'passed', notes: null, evidenceLinks: [] },
+                    adminOpsVisibility: { status: 'passed', notes: null, evidenceLinks: [] },
+                    workerCronHealthVisibility: {
+                      status: 'passed',
+                      notes: null,
+                      evidenceLinks: [],
+                    },
+                    launchModeAuditTrail: { status: 'passed', notes: null, evidenceLinks: [] },
                   },
                   requiredDrills: {
                     totalRequired: 6,
@@ -1445,16 +1531,16 @@ test.describe("Admin ops health", () => {
                     missing: [],
                     items: [
                       {
-                        drillKey: "report_spike",
-                        status: "completed",
-                        environmentLabel: "staging",
-                        operatorName: "ops-admin",
-                        reviewerName: "launch-reviewer",
-                        triggerMethod: "seeded spike",
-                        observedState: "Queue depth increased",
-                        actionTaken: "triaged queue",
-                        recoveryConfirmed: "queue normalized",
-                        evidenceLinks: ["https://example.com/drill/report-spike"],
+                        drillKey: 'report_spike',
+                        status: 'completed',
+                        environmentLabel: 'staging',
+                        operatorName: 'ops-admin',
+                        reviewerName: 'launch-reviewer',
+                        triggerMethod: 'seeded spike',
+                        observedState: 'Queue depth increased',
+                        actionTaken: 'triaged queue',
+                        recoveryConfirmed: 'queue normalized',
+                        evidenceLinks: ['https://example.com/drill/report-spike'],
                         followUpNotes: null,
                         recordedAt: new Date().toISOString(),
                       },
@@ -1462,15 +1548,15 @@ test.describe("Admin ops health", () => {
                   },
                   preflight: {
                     executedAt: new Date().toISOString(),
-                    environmentTag: "staging-live",
-                    expectedLaunchMode: "invite_only_small_cohort",
+                    environmentTag: 'staging-live',
+                    expectedLaunchMode: 'invite_only_small_cohort',
                     safeLiveTestingConfirmed: true,
                     safeDatabaseConfirmed: true,
-                    requiredEnvironment: ["VERAMI_API_URL"],
+                    requiredEnvironment: ['VERAMI_API_URL'],
                     warnings: [],
                   },
-                  recommendation: "pilot_go_with_restrictions",
-                  summary: "All automated checks passed; cohort remains invite only.",
+                  recommendation: 'pilot_go_with_restrictions',
+                  summary: 'All automated checks passed; cohort remains invite only.',
                   recordedAt: new Date().toISOString(),
                 },
               },
@@ -1490,16 +1576,16 @@ test.describe("Admin ops health", () => {
                   missing: [],
                   items: [
                     {
-                      drillKey: "report_spike",
-                      status: "completed",
-                      environmentLabel: "staging",
-                      operatorName: "ops-admin",
-                      reviewerName: "launch-reviewer",
-                      triggerMethod: "seeded spike",
-                      observedState: "Queue depth increased",
-                      actionTaken: "triaged queue",
-                      recoveryConfirmed: "queue normalized",
-                      evidenceLinks: ["https://example.com/drill/report-spike"],
+                      drillKey: 'report_spike',
+                      status: 'completed',
+                      environmentLabel: 'staging',
+                      operatorName: 'ops-admin',
+                      reviewerName: 'launch-reviewer',
+                      triggerMethod: 'seeded spike',
+                      observedState: 'Queue depth increased',
+                      actionTaken: 'triaged queue',
+                      recoveryConfirmed: 'queue normalized',
+                      evidenceLinks: ['https://example.com/drill/report-spike'],
                       followUpNotes: null,
                       recordedAt: new Date().toISOString(),
                     },
@@ -1508,46 +1594,46 @@ test.describe("Admin ops health", () => {
               },
               recentBatches: [
                 {
-                  id: "campaign-1",
-                  name: "DFW Cohort Batch 1",
-                  source: "manual",
+                  id: 'campaign-1',
+                  name: 'DFW Cohort Batch 1',
+                  source: 'manual',
                   createdAt: new Date().toISOString(),
                   expiresAt: null,
                   maxUses: 25,
                   redeemedCount: 3,
                   activeCount: 1,
-                  createdByAdminId: "ops-admin",
+                  createdByAdminId: 'ops-admin',
                 },
               ],
             },
             watchMode: {
               activationStartedAt: new Date().toISOString(),
-              currentWindow: "day_0",
+              currentWindow: 'day_0',
               freezeRecommended: false,
               ownerFields: {
-                launchOwner: "ops-admin",
-                moderationOwner: "trust-lead",
-                privacyOwner: "privacy-lead",
+                launchOwner: 'ops-admin',
+                moderationOwner: 'trust-lead',
+                privacyOwner: 'privacy-lead',
               },
               abortThresholds: [
                 {
-                  key: "worker_backlog",
-                  title: "Worker backlog",
-                  status: "healthy",
+                  key: 'worker_backlog',
+                  title: 'Worker backlog',
+                  status: 'healthy',
                   value: 0,
                   threshold: 10,
-                  summary: "Worker backlog is inside the healthy band.",
+                  summary: 'Worker backlog is inside the healthy band.',
                 },
               ],
             },
             alerts: [
               {
-                key: "concierge_backlog",
-                title: "Concierge backlog threads",
-                status: "watch",
+                key: 'concierge_backlog',
+                title: 'Concierge backlog threads',
+                status: 'watch',
                 value: 2,
                 threshold: 5,
-                summary: "Concierge backlog threads is inside the healthy band.",
+                summary: 'Concierge backlog threads is inside the healthy band.',
               },
             ],
           },
@@ -1555,81 +1641,97 @@ test.describe("Admin ops health", () => {
       });
     });
 
-    await page.goto("/admin/ops");
+    await page.goto('/admin/ops');
 
-    await expect(page.getByRole("heading", { name: "Pilot support dashboard" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Concierge workspace" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Release evidence controls" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Launch readiness" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Release signoff and background jobs" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Cohort activation and drills" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "72-hour watch mode" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Pilot KPIs" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Trust registry" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Verification, moderation, and concierge" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Launch control audit" })).toBeVisible();
-    await expect(page.getByText("Dallas-Fort Worth")).toBeVisible();
-    await expect(page.getByText("Phone verification")).toBeVisible();
-    await expect(page.getByText("Concierge load")).toBeVisible();
-    await expect(page.getByText("Operator message support")).toBeVisible();
-    await expect(page.getByText("Plan readiness / proposal assist")).toBeVisible();
-    await expect(page.getByText("Queue buckets")).toBeVisible();
-    await expect(page.getByText("Action editor")).toBeVisible();
-    await expect(page.getByText("Plan response / reschedule loop")).toBeVisible();
-    await expect(page.getByText("Needs New Time").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Capture attestation" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pilot support dashboard' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Concierge workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Release evidence controls' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Launch readiness' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Release signoff and background jobs' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cohort activation and drills' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '72-hour watch mode' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pilot KPIs' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Trust registry' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Verification, moderation, and concierge' }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Launch control audit' })).toBeVisible();
+    await expect(page.getByText('Dallas-Fort Worth')).toBeVisible();
+    await expect(page.getByText('Phone verification')).toBeVisible();
+    await expect(page.getByText('Concierge load')).toBeVisible();
+    await expect(page.getByText('Operator message support')).toBeVisible();
+    await expect(page.getByText('Plan readiness / proposal assist')).toBeVisible();
+    await expect(page.getByText('Queue buckets')).toBeVisible();
+    await expect(page.getByText('Action editor')).toBeVisible();
+    await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
+    await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
+    await expect(page.getByText('Needs New Time').first()).toBeVisible();
+    await expect(page.getByText('Needs Day Of Help').first()).toBeVisible();
+    await expect(
+      page.getByText(
+        'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Capture attestation' })).toBeVisible();
 
-    await page.getByRole("button", { name: "Claim to me" }).click();
-    await page.getByLabel("Action summary").fill("Confirm the coffee plan before day-of reminders.");
-    await page.getByRole("button", { name: "Create action" }).click();
+    await page.getByRole('button', { name: 'Claim to me' }).click();
+    await page
+      .getByLabel('Action summary')
+      .fill('Confirm the coffee plan before day-of reminders.');
+    await page.getByRole('button', { name: 'Create action' }).click();
 
-    await expect(page.getByText("Concierge action created.")).toBeVisible();
-    await expect(page.getByText("Assigned to admin-user-1").first()).toBeVisible();
+    await expect(page.getByText('Concierge action created.')).toBeVisible();
+    await expect(page.getByText('Assigned to admin-user-1').first()).toBeVisible();
 
-    await page.getByLabel("Action status").selectOption("waiting_on_member");
-    await page.getByLabel("Action summary").fill("Waiting on Jordan to confirm the time window.");
-    await page.getByRole("button", { name: "Save action" }).click();
+    await page.getByLabel('Action status').selectOption('waiting_on_member');
+    await page.getByLabel('Action summary').fill('Waiting on Jordan to confirm the time window.');
+    await page.getByRole('button', { name: 'Save action' }).click();
 
-    await expect(page.getByText("Concierge action updated.")).toBeVisible();
-    await expect(page.getByText("Timeline and saved threads")).toBeVisible();
+    await expect(page.getByText('Concierge action updated.')).toBeVisible();
+    await expect(page.getByText('Timeline and saved threads')).toBeVisible();
     await expect(page.getByText(/^Action updated$/)).toBeVisible();
-    await expect(page.getByText("Different time requested")).toBeVisible();
+    await expect(page.getByText('Different time requested')).toBeVisible();
+    await expect(page.getByText('Date-day help requested')).toBeVisible();
 
     const introPacketCard = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Draft member-facing intro" }) });
-    await introPacketCard.getByLabel("Headline").fill(
-      "This match already has enough signal to feel easy to start.",
-    );
-    await introPacketCard.getByLabel(/Why this could work/i).fill(
-      "Both members want low-pressure first plans.\nTheir stated values overlap on consistency and kindness.",
-    );
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'Draft member-facing intro' }) });
     await introPacketCard
-      .getByLabel("A good first topic")
-      .fill("Ask what a simple first date looks like for them this week.");
+      .getByLabel('Headline')
+      .fill('This match already has enough signal to feel easy to start.');
     await introPacketCard
-      .getByLabel("What to do next")
-      .fill("Keep the first move to one easy question and one public plan idea.");
-    await introPacketCard.getByRole("button", { name: "Create packet" }).click();
+      .getByLabel(/Why this could work/i)
+      .fill(
+        'Both members want low-pressure first plans.\nTheir stated values overlap on consistency and kindness.',
+      );
+    await introPacketCard
+      .getByLabel('A good first topic')
+      .fill('Ask what a simple first date looks like for them this week.');
+    await introPacketCard
+      .getByLabel('What to do next')
+      .fill('Keep the first move to one easy question and one public plan idea.');
+    await introPacketCard.getByRole('button', { name: 'Create packet' }).click();
 
-    await expect(page.getByText("Warm intro packet created.")).toBeVisible();
-    await expect(page.getByText("Preview meta")).toBeVisible();
+    await expect(page.getByText('Warm intro packet created.')).toBeVisible();
+    await expect(page.getByText('Preview meta')).toBeVisible();
     await expect(
-      page.getByText("This match already has enough signal to feel easy to start."),
+      page.getByText('This match already has enough signal to feel easy to start.'),
     ).toBeVisible();
 
     const nudgeCard = page
-      .locator("article")
-      .filter({ has: page.getByRole("heading", { name: "Draft guided nudge" }) });
-    await nudgeCard.getByLabel("Workflow state").selectOption("sent_via_existing_channel");
-    await nudgeCard.getByRole("button", { name: "Generate draft" }).click();
-    await nudgeCard.getByRole("button", { name: "Create nudge log" }).click();
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'Draft guided nudge' }) });
+    await nudgeCard.getByLabel('Workflow state').selectOption('sent_via_existing_channel');
+    await nudgeCard.getByRole('button', { name: 'Generate draft' }).click();
+    await nudgeCard.getByRole('button', { name: 'Create nudge log' }).click();
 
-    await expect(page.getByText("Guided nudge created.")).toBeVisible();
-    await expect(page.getByText("Sent via existing channel").first()).toBeVisible();
-    await expect(page.getByText("Warm intro conversion")).toBeVisible();
-    await expect(page.getByText("Warm intro loops")).toBeVisible();
-    await expect(page.getByText("Warm intro help requested")).toBeVisible();
-    await expect(page.getByText("Concierge help requested").first()).toBeVisible();
+    await expect(page.getByText('Guided nudge created.')).toBeVisible();
+    await expect(page.getByText('Sent via existing channel').first()).toBeVisible();
+    await expect(page.getByText('Warm intro conversion')).toBeVisible();
+    await expect(page.getByText('Warm intro loops')).toBeVisible();
+    await expect(page.getByText('Warm intro help requested')).toBeVisible();
+    await expect(page.getByText('Concierge help requested').first()).toBeVisible();
   });
 });

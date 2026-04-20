@@ -21,6 +21,14 @@ function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchP
       needsResponse: true,
       needsRecovery: false,
     },
+    viewerDayOf: {
+      status: 'plan_upcoming',
+      viewedAt: null,
+      kind: null,
+      signaledAt: null,
+      needsCheckIn: false,
+      needsRecovery: false,
+    },
     ...overrides,
   };
 }

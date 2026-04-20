@@ -234,6 +234,40 @@ describe("OpsPage", () => {
         allConfirmed: false,
         needsRecovery: true,
       };
+      const dayOfLoop = {
+        status: "needs_day_of_help",
+        memberStates: [
+          {
+            memberId: "member-1",
+            memberName: "Avery",
+            status: "all_set_for_plan",
+            viewedAt: "2026-03-16T15:32:00.000Z",
+            kind: "still_on",
+            signaledAt: "2026-03-16T15:33:00.000Z",
+            feedbackSubmitted: false,
+          },
+          {
+            memberId: "member-2",
+            memberName: "Jordan",
+            status: "needs_day_of_help",
+            viewedAt: "2026-03-16T15:34:00.000Z",
+            kind: "help_me",
+            signaledAt: "2026-03-16T15:36:00.000Z",
+            feedbackSubmitted: false,
+          },
+        ],
+        waitingOnMemberIds: [],
+        viewedMemberIds: ["member-1", "member-2"],
+        pendingSignalMemberIds: [],
+        stillOnMemberIds: ["member-1"],
+        runningLateMemberIds: [],
+        needsNewTimeMemberIds: [],
+        helpRequestedMemberIds: ["member-2"],
+        noShowReportedMemberIds: [],
+        latestSignalAt: "2026-03-16T15:36:00.000Z",
+        allSet: false,
+        needsRecovery: true,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
@@ -585,6 +619,7 @@ describe("OpsPage", () => {
                 isPast: false,
                 feedbacks: [],
                 responseLoop: planResponseLoop,
+                dayOfLoop,
               },
               dateStake: {
                 id: "stake-1",
@@ -718,6 +753,7 @@ describe("OpsPage", () => {
             isPast: false,
             feedbacks: [],
             responseLoop: planResponseLoop,
+            dayOfLoop,
           },
           dateStake: {
             id: "stake-1",
@@ -1848,15 +1884,21 @@ describe("OpsPage", () => {
     expect(screen.getByRole("heading", { name: "Avery" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
     expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
+    expect(screen.getByText("Date-day check-in / recovery loop")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A member explicitly asked concierge for same-day help before the current plan can settle cleanly.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
-    expect(screen.getAllByText(/different-time suggestion/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/date-day help/i).length).toBeGreaterThan(0);
     const assistiveDraftCard = screen
       .getByText("Assistive draft helper")
       .closest("article");
     expect(assistiveDraftCard).not.toBeNull();
     fireEvent.click(within(assistiveDraftCard!).getByRole("button", { name: "Generate draft" }));
     expect(
-      within(assistiveDraftCard!).getByDisplayValue(/if the current time for Coffee at Oak Cliff is off/i),
+      within(assistiveDraftCard!).getByDisplayValue(/you do not need to force today’s plan as written/i),
     ).toBeInTheDocument();
   });
 
