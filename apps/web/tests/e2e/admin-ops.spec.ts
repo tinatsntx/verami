@@ -640,6 +640,47 @@ test.describe('Admin ops health', () => {
         allSet: false,
         needsRecovery: true,
       };
+      const outcomeLoop = {
+        status: 'interested_in_second_date',
+        memberStates: [
+          {
+            memberId: 'member-1',
+            memberName: 'Avery',
+            status: 'interested_in_second_date',
+            viewedAt: '2026-03-16T20:05:00.000Z',
+            intent: 'happened_and_interested',
+            respondedAt: '2026-03-16T20:08:00.000Z',
+            needsResponse: false,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+          {
+            memberId: 'member-2',
+            memberName: 'Jordan',
+            status: 'awaiting_my_outcome_resolution',
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsResponse: true,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+        ],
+        waitingOnMemberIds: ['member-2'],
+        pendingViewMemberIds: ['member-2'],
+        readyToRespondMemberIds: [],
+        happenedMemberIds: ['member-1'],
+        didNotHappenMemberIds: [],
+        interestedMemberIds: ['member-1'],
+        notSureMemberIds: [],
+        gracefulCloseMemberIds: [],
+        helpRequestedMemberIds: [],
+        unsafeMemberIds: [],
+        latestOutcomeAt: '2026-03-16T20:08:00.000Z',
+        allResponded: false,
+        needsRecovery: false,
+        needsSafetyFollowUp: false,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === 'none'
@@ -978,6 +1019,7 @@ test.describe('Admin ops health', () => {
                 feedbacks: [],
                 responseLoop: planResponseLoop,
                 dayOfLoop,
+                outcomeLoop,
               },
               dateStake: {
                 id: 'stake-1',
@@ -1096,6 +1138,7 @@ test.describe('Admin ops health', () => {
             feedbacks: [],
             responseLoop: planResponseLoop,
             dayOfLoop,
+            outcomeLoop,
           },
           dateStake: {
             id: 'stake-1',
@@ -1667,8 +1710,10 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Action editor')).toBeVisible();
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
+    await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();
     await expect(page.getByText('Needs New Time').first()).toBeVisible();
     await expect(page.getByText('Needs Day Of Help').first()).toBeVisible();
+    await expect(page.getByText(/Interested in second date/i).first()).toBeVisible();
     await expect(
       page.getByText(
         'A member explicitly asked concierge for same-day help before the current plan can settle cleanly.',

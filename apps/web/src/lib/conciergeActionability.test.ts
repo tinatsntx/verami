@@ -332,6 +332,7 @@ describe("conciergeActionability", () => {
         feedbacks: [],
         responseLoop: null,
         dayOfLoop: null,
+        outcomeLoop: null,
       },
     });
 
@@ -389,6 +390,7 @@ describe("conciergeActionability", () => {
           allSet: false,
           needsRecovery: true,
         },
+        outcomeLoop: null,
       },
     });
 
@@ -399,6 +401,117 @@ describe("conciergeActionability", () => {
     expect(actionability?.suggestedPromptFamily).toBe("day_of_help");
     expect(draft?.title).toBe("Date-day help");
     expect(draft?.draft).toContain("do not need to force today’s plan as written");
+  });
+
+  it("builds a second-date follow-up when the private outcome loop is positive", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        isPast: true,
+        feedbacks: [],
+        responseLoop: null,
+        dayOfLoop: null,
+        outcomeLoop: {
+          status: "interested_in_second_date",
+          memberStates: [
+            {
+              memberId: "member-a",
+              memberName: "Avery",
+              status: "interested_in_second_date",
+              viewedAt: new Date().toISOString(),
+              intent: "happened_and_interested",
+              respondedAt: new Date().toISOString(),
+              needsResponse: false,
+              needsRecovery: false,
+              needsSafetyFollowUp: false,
+            },
+          ],
+          waitingOnMemberIds: [],
+          pendingViewMemberIds: [],
+          readyToRespondMemberIds: [],
+          happenedMemberIds: ["member-a"],
+          didNotHappenMemberIds: [],
+          interestedMemberIds: ["member-a"],
+          notSureMemberIds: [],
+          gracefulCloseMemberIds: [],
+          helpRequestedMemberIds: [],
+          unsafeMemberIds: [],
+          latestOutcomeAt: new Date().toISOString(),
+          allResponded: false,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("second_date_follow_up", match, member, actionability);
+
+    expect(actionability?.state).toBe("second_date_assist");
+    expect(actionability?.suggestedPromptFamily).toBe("second_date_follow_up");
+    expect(draft?.title).toBe("Second-date follow-up");
+    expect(draft?.draft).toContain("second-date follow-up");
+  });
+
+  it("keeps support-first posture when the private outcome loop flags safety", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      plan: {
+        id: "plan-1",
+        status: "confirmed",
+        activity: "Coffee",
+        venue: "Oak Cliff",
+        startsAt: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(),
+        updatedAt: new Date().toISOString(),
+        isPast: true,
+        feedbacks: [],
+        responseLoop: null,
+        dayOfLoop: null,
+        outcomeLoop: {
+          status: "safety_follow_up",
+          memberStates: [
+            {
+              memberId: "member-b",
+              memberName: "Jordan",
+              status: "safety_follow_up",
+              viewedAt: new Date().toISOString(),
+              intent: "felt_unsafe",
+              respondedAt: new Date().toISOString(),
+              needsResponse: false,
+              needsRecovery: false,
+              needsSafetyFollowUp: true,
+            },
+          ],
+          waitingOnMemberIds: [],
+          pendingViewMemberIds: [],
+          readyToRespondMemberIds: [],
+          happenedMemberIds: [],
+          didNotHappenMemberIds: [],
+          interestedMemberIds: [],
+          notSureMemberIds: [],
+          gracefulCloseMemberIds: [],
+          helpRequestedMemberIds: [],
+          unsafeMemberIds: ["member-b"],
+          latestOutcomeAt: new Date().toISOString(),
+          allResponded: true,
+          needsRecovery: false,
+          needsSafetyFollowUp: true,
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft("safety_support_check_in", match, member, actionability);
+
+    expect(actionability?.state).toBe("post_date_safety_follow_up");
+    expect(actionability?.suggestedPromptFamily).toBe("safety_support_check_in");
+    expect(draft?.draft).toContain("you do not need to keep engaging");
   });
 
   it("builds proposal-specific drafts from the shared plan readiness layer", () => {

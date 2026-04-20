@@ -57,6 +57,34 @@ type PlanFixture = {
     kind: 'still_on' | 'running_late' | 'need_new_time' | 'help_me' | 'report_no_show' | null;
     signaledAt: string | null;
   } | null;
+  viewerOutcomeResolution: {
+    status:
+      | 'no_outcome_resolution_needed'
+      | 'awaiting_my_outcome_resolution'
+      | 'outcome_resolution_ready'
+      | 'plan_happened'
+      | 'plan_did_not_happen'
+      | 'needs_recovery'
+      | 'interested_in_second_date'
+      | 'not_sure_yet'
+      | 'graceful_close'
+      | 'safety_follow_up'
+      | 'conversation_closed';
+    viewedAt: string | null;
+    intent:
+      | 'happened_and_interested'
+      | 'happened_not_sure'
+      | 'happened_not_continuing'
+      | 'did_not_happen_need_recovery'
+      | 'did_not_happen_not_continuing'
+      | 'need_concierge_help'
+      | 'felt_unsafe'
+      | null;
+    respondedAt: string | null;
+    needsResponse: boolean;
+    needsRecovery: boolean;
+    needsSafetyFollowUp: boolean;
+  } | null;
 } | null;
 
 function buildPlanFixture(
@@ -78,6 +106,7 @@ function buildPlanFixture(
       kind: null,
       signaledAt: null,
     },
+    viewerOutcomeResolution: null,
     ...overrides,
   };
 }
@@ -176,6 +205,8 @@ async function mockDashboardMessagesPage(
   let planResponseCount = 0;
   let dateDayViewedCount = 0;
   let dateDaySignalCount = 0;
+  let outcomeResolutionViewedCount = 0;
+  let outcomeResolutionCount = 0;
 
   await mockAuthenticatedUser(page, {
     userId: 'dashboard-user-1',
@@ -612,6 +643,92 @@ async function mockDashboardMessagesPage(
     });
   });
 
+  await context.route(
+    apiPath('/v1/me/matches/match-1/outcome-resolution-viewed(?:\\?.*)?'),
+    (route) => {
+      if (fulfillPreflight(route)) return;
+      outcomeResolutionViewedCount += 1;
+      currentPlan = currentPlan
+        ? {
+            ...currentPlan,
+            viewerOutcomeResolution: currentPlan.viewerOutcomeResolution
+              ? {
+                  ...currentPlan.viewerOutcomeResolution,
+                  status: 'outcome_resolution_ready',
+                  viewedAt: now,
+                }
+              : {
+                  status: 'outcome_resolution_ready',
+                  viewedAt: now,
+                  intent: null,
+                  respondedAt: null,
+                  needsResponse: true,
+                  needsRecovery: false,
+                  needsSafetyFollowUp: false,
+                },
+          }
+        : null;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          plan: currentPlan,
+        }),
+      });
+    },
+  );
+
+  await context.route(apiPath('/v1/me/matches/match-1/outcome-resolution(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    outcomeResolutionCount += 1;
+    const postData = route.request().postDataJSON() as { intent?: string };
+    const intent = postData?.intent ?? 'happened_and_interested';
+    const status =
+      intent === 'happened_and_interested'
+        ? 'interested_in_second_date'
+        : intent === 'happened_not_sure'
+          ? 'not_sure_yet'
+          : intent === 'need_concierge_help' || intent === 'did_not_happen_need_recovery'
+            ? 'needs_recovery'
+            : intent === 'felt_unsafe'
+              ? 'safety_follow_up'
+              : intent === 'did_not_happen_not_continuing'
+                ? 'plan_did_not_happen'
+                : 'graceful_close';
+    currentPlan = currentPlan
+      ? {
+          ...currentPlan,
+          viewerOutcomeResolution: {
+            status,
+            viewedAt: currentPlan.viewerOutcomeResolution?.viewedAt ?? now,
+            intent:
+              intent === 'happened_and_interested' ||
+              intent === 'happened_not_sure' ||
+              intent === 'happened_not_continuing' ||
+              intent === 'did_not_happen_need_recovery' ||
+              intent === 'did_not_happen_not_continuing' ||
+              intent === 'need_concierge_help' ||
+              intent === 'felt_unsafe'
+                ? intent
+                : null,
+            respondedAt: now,
+            needsResponse: false,
+            needsRecovery: status === 'needs_recovery' || status === 'plan_did_not_happen',
+            needsSafetyFollowUp: status === 'safety_follow_up',
+          },
+        }
+      : null;
+    route.fulfill({
+      status: 200,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({
+        ok: true,
+        plan: currentPlan,
+      }),
+    });
+  });
+
   return {
     getWarmIntroViewedCount: () => warmIntroViewedCount,
     getWarmIntroResponseCount: () => warmIntroResponseCount,
@@ -619,6 +736,8 @@ async function mockDashboardMessagesPage(
     getPlanResponseCount: () => planResponseCount,
     getDateDayViewedCount: () => dateDayViewedCount,
     getDateDaySignalCount: () => dateDaySignalCount,
+    getOutcomeResolutionViewedCount: () => outcomeResolutionViewedCount,
+    getOutcomeResolutionCount: () => outcomeResolutionCount,
   };
 }
 
@@ -786,6 +905,51 @@ test.describe('dashboard messages UI', () => {
       }),
     ).toHaveValue(
       'Help me respond to the current plan with Ari. I want a calm, honest next step that leaves room for a different time or more chat first.',
+    );
+  });
+
+  test('captures a private outcome and routes second-date help into concierge', async ({
+    page,
+  }) => {
+    const dashboardMessages = await mockDashboardMessagesPage(
+      page,
+      buildPlanFixture({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerDayOf: {
+          status: 'post_plan_reflection_ready',
+          viewedAt: new Date().toISOString(),
+          kind: 'still_on',
+          signaledAt: new Date().toISOString(),
+        },
+        viewerOutcomeResolution: {
+          status: 'awaiting_my_outcome_resolution',
+          viewedAt: null,
+          intent: null,
+          respondedAt: null,
+          needsResponse: true,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
+        },
+      }),
+      null,
+    );
+
+    await page.goto('/dashboard/messages?tab=matches&matchId=match-1');
+
+    await expect(page.getByText('Review the private outcome loop with Ari')).toBeVisible();
+    await page.getByRole('button', { name: 'I reviewed the private outcome loop' }).click();
+    await expect.poll(() => dashboardMessages.getOutcomeResolutionViewedCount()).toBe(1);
+
+    await page.getByRole('button', { name: /It happened, open to another date/i }).click();
+    await expect.poll(() => dashboardMessages.getOutcomeResolutionCount()).toBe(1);
+    await expect(page.getByLabel('Mode')).toHaveValue('comms');
+    await expect(
+      page.getByRole('textbox', {
+        name: 'Ask Verami Concierge for coaching, comms, or planning help…',
+      }),
+    ).toHaveValue(
+      'Help me send a low-pressure second-date follow-up to Ari. Keep it grounded in the fact that the first plan already happened and do not assume they feel exactly the same.',
     );
   });
 });

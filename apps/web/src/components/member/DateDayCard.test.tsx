@@ -26,6 +26,7 @@ function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchP
       needsCheckIn: true,
       needsRecovery: false,
     },
+    viewerOutcomeResolution: null,
     ...overrides,
   };
 }

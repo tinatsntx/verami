@@ -139,6 +139,11 @@
 
 ## 2026-04-20
 
+- Phase 3O adds a durable private outcome-resolution and second-date/closure loop on top of the existing `DatePlan`, `Feedback`, plan-response, and date-day truth: members can now review a past plan, save whether it happened, whether they want another date, whether recovery is needed, or whether support/safety follow-up is the right next step, all without notifying the other member or inventing a mutual decision.
+- Matches, messages, and overview now share one outcome-resolution card that stays factual and private, routes positive outcomes into a second-date drafting assist, routes ambiguous or failed plans into recovery help, and routes unsafe outcomes into support-first follow-up instead of momentum language.
+- Concierge operator tooling now carries the same outcome loop in the dossier, queue-state reasoning, draft-family selection, and audit timeline, including durable events for outcome reviewed, submitted, second-date interest, graceful close, recovery requested, help requested, and safety flagged.
+- Intentionally left out of scope for Phase 3O: fake scheduler state, automatic second-date booking, auto-sent closure notes, public reliability scoring, launch-governance work, or any inference that both members want the same next step.
+
 - Phase 3N adds a truthful date-day loop on top of the existing `DatePlan`, `DateStake`, plan-response, and feedback models: dashboard payloads now carry compact member-safe day-of state, and members can durably save `still_on`, `running_late`, `need_new_time`, `help_me`, and `report_no_show` signals without any auto-send or scheduler behavior.
 - Matches, messages, and overview now share one calm date-day card that moves from upcoming plan, to same-day review, to logistics recovery, no-show support, or post-plan reflection only when the persisted state actually supports those transitions.
 - Concierge workspace dossiers and timeline history now include the same day-of loop, so operators can see which member viewed the same-day prompt, which signal was saved, and whether the real next move is reassurance, recovery, help, or no-show support.

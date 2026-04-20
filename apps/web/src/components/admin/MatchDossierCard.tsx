@@ -44,6 +44,10 @@ function formatDateDayLabel(value: string): string {
   return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function formatOutcomeResolutionLabel(value: string): string {
+  return value.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function priorityClasses(priority: ConciergeActionability["priority"] | undefined): string {
   if (priority === "high") {
     return "bg-rose-100 text-rose-800";
@@ -278,6 +282,58 @@ export function MatchDossierCard({
                 ) : null}
                 {state.feedbackSubmitted ? (
                   <p className="text-xs text-slate-500">Private reflection already saved.</p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {dossier.plan?.outcomeLoop ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Outcome resolution / second-date loop
+          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-900">
+            {formatOutcomeResolutionLabel(dossier.plan.outcomeLoop.status)}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            {dossier.plan.outcomeLoop.unsafeMemberIds.length
+              ? "A member logged a private safety concern after the plan window, so operator follow-up should stay support-first."
+              : dossier.plan.outcomeLoop.helpRequestedMemberIds.length
+                ? "A member explicitly asked concierge for help deciding what to do after the plan window."
+                : dossier.plan.outcomeLoop.interestedMemberIds.length === dossier.members.length &&
+                    dossier.members.length > 0
+                  ? "Both members privately recorded interest in another date."
+                  : dossier.plan.outcomeLoop.gracefulCloseMemberIds.length === dossier.members.length &&
+                      dossier.members.length > 0
+                    ? "Both sides privately resolved toward a calm close."
+                    : dossier.plan.outcomeLoop.waitingOnMemberIds.length
+                      ? "At least one member still owes a private outcome answer for this plan."
+                      : dossier.plan.outcomeLoop.didNotHappenMemberIds.length
+                        ? "The private outcome loop says the plan did not happen cleanly and needs recovery or closure guidance."
+                        : dossier.plan.outcomeLoop.happenedMemberIds.length
+                          ? "The private outcome loop says the plan happened, but the next step is not fully aligned yet."
+                          : "The outcome-resolution loop is available for this match."}
+          </p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {dossier.plan.outcomeLoop.memberStates.map((state) => (
+              <div
+                key={`${state.memberId}-${state.respondedAt ?? state.viewedAt ?? state.status}`}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-2"
+              >
+                <p className="text-sm font-semibold text-slate-900">{state.memberName}</p>
+                <p className="mt-1 text-xs text-slate-600">
+                  {formatOutcomeResolutionLabel(state.status)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Viewed {state.viewedAt ? new Date(state.viewedAt).toLocaleString() : "not yet"}
+                </p>
+                {state.respondedAt ? (
+                  <p className="text-xs text-slate-500">
+                    Responded {new Date(state.respondedAt).toLocaleString()}
+                    {state.intent ? ` · ${formatOutcomeResolutionLabel(state.intent)}` : ""}
+                  </p>
                 ) : null}
               </div>
             ))}

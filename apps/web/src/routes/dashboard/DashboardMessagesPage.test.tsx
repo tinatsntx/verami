@@ -13,11 +13,19 @@ const fetchConciergeThreadMock = vi.spyOn(dashboardApi, 'fetchConciergeThread');
 const sendConciergeMessageMock = vi.spyOn(dashboardApi, 'sendConciergeMessage');
 const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMatchProfile');
 const logDashboardDateDayViewedMock = vi.spyOn(dashboardApi, 'logDashboardDateDayViewed');
+const logDashboardOutcomeResolutionViewedMock = vi.spyOn(
+  dashboardApi,
+  'logDashboardOutcomeResolutionViewed',
+);
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const logDashboardPlanResponseViewedMock = vi.spyOn(dashboardApi, 'logDashboardPlanResponseViewed');
 const respondToDashboardPlanMock = vi.spyOn(dashboardApi, 'respondToDashboardPlan');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 const signalDashboardMatchDateDayMock = vi.spyOn(dashboardApi, 'signalDashboardMatchDateDay');
+const submitDashboardOutcomeResolutionMock = vi.spyOn(
+  dashboardApi,
+  'submitDashboardOutcomeResolution',
+);
 const submitDashboardMatchPlanFeedbackMock = vi.spyOn(
   dashboardApi,
   'submitDashboardMatchPlanFeedback',
@@ -45,6 +53,7 @@ function buildPlan(
       needsCheckIn: false,
       needsRecovery: false,
     },
+    viewerOutcomeResolution: null,
     ...overrides,
   };
 }
@@ -59,6 +68,23 @@ function buildViewerResponse(
     respondedAt: null,
     needsResponse: true,
     needsRecovery: false,
+    ...overrides,
+  };
+}
+
+function buildOutcomeResolution(
+  overrides: Partial<
+    NonNullable<dashboardApi.DashboardMatchPlan['viewerOutcomeResolution']>
+  > = {},
+): NonNullable<dashboardApi.DashboardMatchPlan['viewerOutcomeResolution']> {
+  return {
+    status: 'awaiting_my_outcome_resolution',
+    viewedAt: null,
+    intent: null,
+    respondedAt: null,
+    needsResponse: true,
+    needsRecovery: false,
+    needsSafetyFollowUp: false,
     ...overrides,
   };
 }
@@ -283,12 +309,14 @@ describe('DashboardMessagesPage', () => {
     sendConciergeMessageMock.mockReset();
     fetchDashboardMatchProfileMock.mockReset();
     logDashboardDateDayViewedMock.mockReset();
+    logDashboardOutcomeResolutionViewedMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
     logDashboardPlanResponseViewedMock.mockReset();
     respondToDashboardPlanMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
     signalDashboardMatchDateDayMock.mockReset();
     fetchMatchChatMessagesMock.mockReset();
+    submitDashboardOutcomeResolutionMock.mockReset();
     submitDashboardMatchPlanFeedbackMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
@@ -320,6 +348,17 @@ describe('DashboardMessagesPage', () => {
         }),
       }),
     });
+    logDashboardOutcomeResolutionViewedMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerOutcomeResolution: buildOutcomeResolution({
+          status: 'outcome_resolution_ready',
+          viewedAt: new Date().toISOString(),
+        }),
+      }),
+    });
     respondToDashboardPlanMock.mockResolvedValue({
       ok: true,
       plan: buildPlan({
@@ -345,6 +384,20 @@ describe('DashboardMessagesPage', () => {
           needsCheckIn: true,
           needsRecovery: true,
         },
+      }),
+    });
+    submitDashboardOutcomeResolutionMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerOutcomeResolution: buildOutcomeResolution({
+          status: 'interested_in_second_date',
+          viewedAt: new Date().toISOString(),
+          intent: 'happened_and_interested',
+          respondedAt: new Date().toISOString(),
+          needsResponse: false,
+        }),
       }),
     });
     fetchMatchChatMessagesMock.mockResolvedValue({
@@ -620,6 +673,49 @@ describe('DashboardMessagesPage', () => {
     ).toHaveValue(
       'Help me respond to the current plan with Ari. I want a calm, honest next step that leaves room for a different time or more chat first.',
     );
+  });
+
+  it('captures an explicit outcome resolution and routes second-date help into concierge', async () => {
+    const pastPlan = buildPlan({
+      startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+      isPast: true,
+      viewerOutcomeResolution: buildOutcomeResolution(),
+    });
+    fetchDashboardSummaryMock.mockResolvedValueOnce(buildSummary(pastPlan));
+    fetchDashboardMatchProfileMock.mockResolvedValueOnce(buildMatchProfile(pastPlan));
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard/messages?tab=matches&matchId=match-1']}>
+        <DashboardMessagesPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Review the private outcome loop with Ari')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'I reviewed the private outcome loop' }));
+
+    await waitFor(() => {
+      expect(logDashboardOutcomeResolutionViewedMock).toHaveBeenCalledWith('match-1');
+    });
+    expect(await screen.findByText('Save your private outcome')).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /It happened, open to another date/i }),
+    );
+
+    await waitFor(() => {
+      expect(submitDashboardOutcomeResolutionMock).toHaveBeenCalledWith(
+        'match-1',
+        'happened_and_interested',
+      );
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Mode')).toHaveValue('comms');
+      expect(
+        screen.getByPlaceholderText('Ask Verami Concierge for coaching, comms, or planning help…'),
+      ).toHaveValue(
+        'Help me send a low-pressure second-date follow-up to Ari. Keep it grounded in the fact that the first plan already happened and do not assume they feel exactly the same.',
+      );
+    });
   });
 
   it('shows the warm intro card inside the match conversation rail and captures help requests', async () => {

@@ -314,6 +314,59 @@ export type DateDayLoopSummary = {
   needsRecovery: boolean;
 };
 
+export type OutcomeResolutionIntent =
+  | "happened_and_interested"
+  | "happened_not_sure"
+  | "happened_not_continuing"
+  | "did_not_happen_need_recovery"
+  | "did_not_happen_not_continuing"
+  | "need_concierge_help"
+  | "felt_unsafe";
+
+export type OutcomeResolutionState =
+  | "no_outcome_resolution_needed"
+  | "awaiting_my_outcome_resolution"
+  | "outcome_resolution_ready"
+  | "plan_happened"
+  | "plan_did_not_happen"
+  | "needs_recovery"
+  | "interested_in_second_date"
+  | "not_sure_yet"
+  | "graceful_close"
+  | "safety_follow_up"
+  | "conversation_closed";
+
+export type OutcomeResolutionLoopMemberState = {
+  memberId: string;
+  memberName: string;
+  status: OutcomeResolutionState;
+  viewedAt: string | null;
+  intent: OutcomeResolutionIntent | null;
+  respondedAt: string | null;
+  needsResponse: boolean;
+  needsRecovery: boolean;
+  needsSafetyFollowUp: boolean;
+};
+
+export type OutcomeResolutionLoopSummary = {
+  status: OutcomeResolutionState;
+  memberStates: OutcomeResolutionLoopMemberState[];
+  waitingOnMemberIds: string[];
+  pendingViewMemberIds: string[];
+  readyToRespondMemberIds: string[];
+  happenedMemberIds: string[];
+  didNotHappenMemberIds: string[];
+  interestedMemberIds: string[];
+  notSureMemberIds: string[];
+  gracefulCloseMemberIds: string[];
+  helpRequestedMemberIds: string[];
+  unsafeMemberIds: string[];
+  latestOutcomeAt: string | null;
+  allResponded: boolean;
+  needsRecovery: boolean;
+  needsSafetyFollowUp: boolean;
+};
+
 export type MatchPlanSummary = {
   id: string;
   status: string;
@@ -325,6 +378,7 @@ export type MatchPlanSummary = {
   feedbacks: MatchFeedbackSummary[];
   responseLoop: PlanResponseLoopSummary | null;
   dayOfLoop: DateDayLoopSummary | null;
+  outcomeLoop: OutcomeResolutionLoopSummary | null;
 };
 
 export type MatchStakeSummary = {
@@ -572,6 +626,11 @@ export type ConciergeActionabilityState =
   | "date_day_recovery"
   | "date_day_help_requested"
   | "date_day_no_show_support"
+  | "outcome_resolution_needed"
+  | "outcome_recovery"
+  | "second_date_assist"
+  | "graceful_close_assist"
+  | "post_date_safety_follow_up"
   | "plan_needs_confirmation"
   | "post_plan_reflection_needed"
   | "conversation_quiet"
@@ -597,6 +656,10 @@ export type ConciergePromptFamily =
   | "reengagement_assist"
   | "plan_confirmation_nudge"
   | "reflection_follow_up"
+  | "outcome_resolution_check_in"
+  | "outcome_recovery_support"
+  | "second_date_follow_up"
+  | "graceful_close_note"
   | "safety_support_check_in";
 
 export type ConciergeActionability = {
@@ -665,6 +728,10 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   reengagement_assist: "Re-engagement assist",
   plan_confirmation_nudge: "Plan-confirmation nudge",
   reflection_follow_up: "Reflection follow-up",
+  outcome_resolution_check_in: "Outcome-resolution check-in",
+  outcome_recovery_support: "Outcome recovery support",
+  second_date_follow_up: "Second-date follow-up",
+  graceful_close_note: "Graceful close note",
   safety_support_check_in: "Safety / support check-in",
 };
 
@@ -781,6 +848,7 @@ export function buildConciergeActionability(
   const warmIntroLoop = match.warmIntroLoop;
   const planResponseLoop = match.plan?.responseLoop ?? null;
   const dateDayLoop = match.plan?.dayOfLoop ?? null;
+  const outcomeLoop = match.plan?.outcomeLoop ?? null;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
   const momentumAtRisk = isOlderThan(lastActivityAt, 2) && !isOlderThan(lastActivityAt, 4);
   const conversationCooled = isOlderThan(lastActivityAt, 4);
@@ -870,6 +938,89 @@ export function buildConciergeActionability(
       recommendedAction:
         "Use one date-day reassurance draft that makes it easy to confirm the plan is still on or name the real blocker without overexplaining.",
       suggestedPromptFamily: "day_of_reassurance",
+      priority: "normal",
+    });
+  }
+
+  if (outcomeLoop?.status === "safety_follow_up") {
+    return finish({
+      state: "post_date_safety_follow_up",
+      reasonSummary:
+        "A member privately recorded a post-date safety concern, so concierge should move into support-first follow-up instead of momentum or planning.",
+      recommendedAction:
+        "Offer a private support check-in that validates the member’s concern, avoids pushing further contact, and keeps the next step entirely in their control.",
+      suggestedPromptFamily: "safety_support_check_in",
+      priority: "high",
+    });
+  }
+
+  if (outcomeLoop?.status === "needs_recovery" || outcomeLoop?.status === "plan_did_not_happen") {
+    return finish({
+      state: "outcome_recovery",
+      reasonSummary:
+        outcomeLoop.helpRequestedMemberIds.length > 0
+          ? "A member explicitly asked concierge for help after the plan window, so recovery support matters more than generic reflection copy."
+          : "The private outcome loop says the plan did not land cleanly, so concierge should help with recovery or a clean exit instead of a second-date nudge.",
+      recommendedAction:
+        outcomeLoop.helpRequestedMemberIds.length > 0
+          ? "Offer one grounded support draft that helps the member explain what happened and decide whether they want recovery, pause, or closure."
+          : "Draft one calm recovery note that names the missed plan honestly and makes the next step specific instead of vague.",
+      suggestedPromptFamily: "outcome_recovery_support",
+      priority: "high",
+    });
+  }
+
+  if (
+    outcomeLoop?.status === "awaiting_my_outcome_resolution" ||
+    outcomeLoop?.status === "outcome_resolution_ready"
+  ) {
+    return finish({
+      state: "outcome_resolution_needed",
+      reasonSummary:
+        outcomeLoop.status === "outcome_resolution_ready"
+          ? "A member already reviewed the private outcome loop and still owes a saved answer about what actually happened."
+          : "The plan window passed, but at least one member still has not reviewed the private outcome loop.",
+      recommendedAction:
+        "Prompt for one private, truthful check-in that separates whether the plan happened from whether the member wants another date.",
+      suggestedPromptFamily: "outcome_resolution_check_in",
+      priority: "high",
+    });
+  }
+
+  if (outcomeLoop?.status === "interested_in_second_date") {
+    return finish({
+      state: "second_date_assist",
+      reasonSummary:
+        "Both sides privately recorded interest in another date, so concierge can help shape a low-pressure second-date follow-up without pretending that interest is automatic in chat.",
+      recommendedAction:
+        "Offer one simple second-date follow-up draft that references the real plan outcome and keeps the next invitation easy to answer.",
+      suggestedPromptFamily: "second_date_follow_up",
+      priority: "normal",
+    });
+  }
+
+  if (outcomeLoop?.status === "not_sure_yet" || outcomeLoop?.status === "plan_happened") {
+    return finish({
+      state: "outcome_resolution_needed",
+      reasonSummary:
+        outcomeLoop.status === "not_sure_yet"
+          ? "The private outcome loop says the member is not sure yet, so concierge should help them keep the next step low-pressure instead of forcing a fast decision."
+          : "The plan appears to have happened, but the next-step intent is not aligned yet across the private follow-through loop.",
+      recommendedAction:
+        "Offer one low-pressure check-in or draft that keeps room for either a second-date ask or a respectful pause, depending on what the member actually wants next.",
+      suggestedPromptFamily: "outcome_resolution_check_in",
+      priority: "normal",
+    });
+  }
+
+  if (outcomeLoop?.status === "graceful_close") {
+    return finish({
+      state: "graceful_close_assist",
+      reasonSummary:
+        "The private outcome loop points toward a calm close, so concierge should help the member exit clearly instead of reviving the thread.",
+      recommendedAction:
+        "Offer a short, respectful close note that does not over-explain and does not invite an accidental restart unless the member wants that.",
+      suggestedPromptFamily: "graceful_close_note",
       priority: "normal",
     });
   }
@@ -1394,6 +1545,42 @@ export function buildConciergeDraft(
           actionability?.reasonSummary ??
           "The scheduled time passed, and the useful missing signal is the private check-in.",
         draft: `Hi ${first} and ${second} — quick private follow-up after ${planLabel}. No pressure to continue anything. I’d mainly love to know whether it happened, how it felt logistically, and whether you want help with any next step.`,
+      };
+    case "outcome_resolution_check_in":
+      return {
+        family,
+        title: "Outcome-resolution check-in",
+        rationale:
+          actionability?.reasonSummary ??
+          "The missing signal is the private answer about what actually happened and what the member wants next.",
+        draft: `Hi ${quiet} — no pressure to land on a perfect next move right away. The useful check-in is just the truthful one: did ${planLabel} actually happen, and if it did, are you leaning toward another date, still unsure, or ready to close it out?`,
+      };
+    case "outcome_recovery_support":
+      return {
+        family,
+        title: "Outcome recovery support",
+        rationale:
+          actionability?.reasonSummary ??
+          "The plan did not land cleanly, so the next message should focus on recovery or closure instead of pretending momentum is intact.",
+        draft: `Hi ${quiet} — if ${planLabel} did not actually happen, the useful next note is simple and honest: “I want to name this clearly so it does not stay vague. That plan did not land for me. If you want to try one cleaner next step, I’m open to that. If not, I’d rather close this out directly.”`,
+      };
+    case "second_date_follow_up":
+      return {
+        family,
+        title: "Second-date follow-up",
+        rationale:
+          actionability?.reasonSummary ??
+          "Private follow-through signals point toward another date, so the draft should stay clear and low-pressure.",
+        draft: `Hi ${quiet} — if you want a second-date follow-up with ${lead}, keep it easy to answer: “I enjoyed meeting you and I’d be open to doing that again. If you feel the same, would another simple public plan sometime soon feel easy for you?”`,
+      };
+    case "graceful_close_note":
+      return {
+        family,
+        title: "Graceful close note",
+        rationale:
+          actionability?.reasonSummary ??
+          "The private outcome loop points toward a calm close, so the message should be short, respectful, and final enough to reduce ambiguity.",
+        draft: `Hi ${quiet} — if you want to close this with ${lead}, a concise note is enough: “Thanks again for meeting / trying to coordinate. I’m going to leave this here rather than keep it open-ended, but I appreciate the time.”`,
       };
     case "reengagement_assist":
       return {

@@ -16,9 +16,17 @@ const fetchDashboardMatchProfileMock = vi.spyOn(dashboardApi, 'fetchDashboardMat
 const fetchGodModeStatusMock = vi.spyOn(dashboardApi, 'fetchGodModeStatus');
 const confirmDashboardMatchPlanMock = vi.spyOn(dashboardApi, 'confirmDashboardMatchPlan');
 const logDashboardDateDayViewedMock = vi.spyOn(dashboardApi, 'logDashboardDateDayViewed');
+const logDashboardOutcomeResolutionViewedMock = vi.spyOn(
+  dashboardApi,
+  'logDashboardOutcomeResolutionViewed',
+);
 const logDashboardWarmIntroViewedMock = vi.spyOn(dashboardApi, 'logDashboardWarmIntroViewed');
 const respondToDashboardWarmIntroMock = vi.spyOn(dashboardApi, 'respondToDashboardWarmIntro');
 const signalDashboardMatchDateDayMock = vi.spyOn(dashboardApi, 'signalDashboardMatchDateDay');
+const submitDashboardOutcomeResolutionMock = vi.spyOn(
+  dashboardApi,
+  'submitDashboardOutcomeResolution',
+);
 
 function buildPlan(
   overrides: Partial<dashboardApi.DashboardMatchPlan> = {},
@@ -41,6 +49,7 @@ function buildPlan(
       needsCheckIn: false,
       needsRecovery: false,
     },
+    viewerOutcomeResolution: null,
     ...overrides,
   };
 }
@@ -255,9 +264,11 @@ describe('DashboardMatchesPage', () => {
     fetchGodModeStatusMock.mockReset();
     confirmDashboardMatchPlanMock.mockReset();
     logDashboardDateDayViewedMock.mockReset();
+    logDashboardOutcomeResolutionViewedMock.mockReset();
     logDashboardWarmIntroViewedMock.mockReset();
     respondToDashboardWarmIntroMock.mockReset();
     signalDashboardMatchDateDayMock.mockReset();
+    submitDashboardOutcomeResolutionMock.mockReset();
 
     fetchDashboardSummaryMock.mockResolvedValue(buildSummary());
     fetchDashboardMatchProfileMock.mockResolvedValue(buildMatchProfile());
@@ -279,6 +290,22 @@ describe('DashboardMatchesPage', () => {
         },
       }),
     });
+    logDashboardOutcomeResolutionViewedMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerOutcomeResolution: {
+          status: 'outcome_resolution_ready',
+          viewedAt: new Date().toISOString(),
+          intent: null,
+          respondedAt: null,
+          needsResponse: true,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
+        },
+      }),
+    });
     logDashboardWarmIntroViewedMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     respondToDashboardWarmIntroMock.mockResolvedValue({ ok: true, warmIntro: buildWarmIntro() });
     signalDashboardMatchDateDayMock.mockResolvedValue({
@@ -291,6 +318,22 @@ describe('DashboardMatchesPage', () => {
           signaledAt: new Date().toISOString(),
           needsCheckIn: false,
           needsRecovery: false,
+        },
+      }),
+    });
+    submitDashboardOutcomeResolutionMock.mockResolvedValue({
+      ok: true,
+      plan: buildPlan({
+        startsAt: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(),
+        isPast: true,
+        viewerOutcomeResolution: {
+          status: 'graceful_close',
+          viewedAt: new Date().toISOString(),
+          intent: 'happened_not_continuing',
+          respondedAt: new Date().toISOString(),
+          needsResponse: false,
+          needsRecovery: false,
+          needsSafetyFollowUp: false,
         },
       }),
     });

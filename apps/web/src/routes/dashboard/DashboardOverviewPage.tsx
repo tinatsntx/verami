@@ -10,6 +10,7 @@ import { DateDayCard } from '../../components/member/DateDayCard';
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { PlanResponseCard } from '../../components/member/PlanResponseCard';
 import {
@@ -21,6 +22,7 @@ import { buildDateDayModel } from '../../lib/dateDayJourney';
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
 import { buildPlanReadinessModel, planReadinessPriority } from '../../lib/planReadiness';
 import { buildPlanResponseModel } from '../../lib/planResponse';
 
@@ -204,6 +206,45 @@ function findFeaturedDateDay(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedOutcomeResolution(summary: DashboardSummary) {
+  const rankedStates = [
+    'safety_follow_up',
+    'needs_recovery',
+    'graceful_close',
+    'interested_in_second_date',
+    'not_sure_yet',
+    'outcome_resolution_ready',
+    'awaiting_my_outcome_resolution',
+    'plan_did_not_happen',
+    'plan_happened',
+  ] as const;
+
+  const models = summary.messages.matches
+    .map((thread) => ({
+      thread,
+      model: buildOutcomeResolutionModel({
+        partnerName: thread.partnerName,
+        plan: thread.plan ?? null,
+      }),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        thread: DashboardSummary['messages']['matches'][number];
+        model: NonNullable<ReturnType<typeof buildOutcomeResolutionModel>>;
+      } => Boolean(entry.model),
+    );
+
+  for (const state of rankedStates) {
+    const match = models.find((entry) => entry.model.state === state);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 function findFeaturedPlanReadiness(summary: DashboardSummary) {
   return (
     summary.messages.matches
@@ -303,6 +344,7 @@ export function DashboardOverviewPage() {
   const featuredPlanReadiness = findFeaturedPlanReadiness(summary);
   const featuredPlanResponse = findFeaturedPlanResponse(summary);
   const featuredDateDay = findFeaturedDateDay(summary);
+  const featuredOutcomeResolution = findFeaturedOutcomeResolution(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -404,6 +446,12 @@ export function DashboardOverviewPage() {
               <DateDayCard
                 model={featuredDateDay.model}
                 title={`${featuredDateDay.thread.partnerName} date-day loop`}
+              />
+            ) : null}
+            {featuredOutcomeResolution ? (
+              <OutcomeResolutionCard
+                model={featuredOutcomeResolution.model}
+                title={`${featuredOutcomeResolution.thread.partnerName} outcome resolution`}
               />
             ) : null}
             {planLoopMatch ? (

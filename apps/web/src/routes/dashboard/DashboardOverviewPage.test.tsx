@@ -145,6 +145,7 @@ describe('DashboardOverviewPage', () => {
                 needsCheckIn: true,
                 needsRecovery: false,
               },
+              viewerOutcomeResolution: null,
             },
           },
         ],
@@ -200,6 +201,176 @@ describe('DashboardOverviewPage', () => {
     expect(screen.getByText('Profile readiness')).toBeInTheDocument();
     expect(screen.getByText('Relationship profile')).toBeInTheDocument();
     expect(screen.getByText('Membership & Date Stakes')).toBeInTheDocument();
+  });
+
+  it('shows the private outcome-resolution card when a past plan needs a next-step answer', async () => {
+    const now = new Date().toISOString();
+    vi.spyOn(dashboardApi, 'fetchDashboardSummary').mockResolvedValue({
+      ok: true,
+      user: { id: 'user-1', name: 'Taylor', email: 'taylor@example.com' },
+      launchGate: { mode: 'IN_PILOT', checkedAt: now },
+      intake: { status: 'submitted', lastUpdatedAt: now },
+      nextBestActions: [],
+      profileReadinessPercent: 76,
+      relationshipProfile: {
+        band: 'GROWING',
+        overallScore: 72,
+        trustScore: 68,
+        outcomeScore: 54,
+        explicitSignals: {
+          relationshipIntent: 'long_term',
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 1,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: true,
+          faceCheckPassed: false,
+        },
+        chemistry: {
+          status: 'pending',
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: 'NOT_STARTED',
+          interpretability: null,
+          dataQualityScore: null,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 5,
+          chatsOpened30: 2,
+          messagesSent30: 6,
+          successfulDates90: 1,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 54,
+        },
+        summaryBullets: ['Intent is set to long term.'],
+      },
+      profile: {
+        snapshotSummary: {
+          relationshipIntent: 'long_term',
+          ageRange: { min: 28, max: 37 },
+          distanceKm: 20,
+          values: ['kindness'],
+          interests: ['hiking'],
+          dealbreakers: ['smoking'],
+          politicsConsent: false,
+          politics: null,
+        },
+        photos: [],
+        photoCount: 0,
+        photoLimit: 9,
+      },
+      verification: {
+        phoneVerified: true,
+        phoneVerifiedAt: now,
+        selfieStatus: 'approved',
+        selfieReviewReason: null,
+      },
+      membership: {
+        status: 'active_paid',
+        tier: 'MEMBER',
+        membershipSource: 'PAYPAL',
+        membershipActiveUntil: '2026-03-01T00:00:00.000Z',
+        paypalSubscriptionId: 'I-subscription',
+      },
+      dateStakes: { pendingCount: 0, activeCount: 0 },
+      counts: { unreadMessages: 0, newMatches: 1 },
+      messages: {
+        concierge: null,
+        matches: [
+          {
+            matchId: 'match-1',
+            partnerId: 'user-2',
+            partnerName: 'Alex',
+            status: 'chat_open',
+            createdAt: now,
+            closesAt: null,
+            introWindowClosed: false,
+            unread: false,
+            messageCount: 4,
+            viewerMessageCount: 2,
+            otherMemberMessageCount: 2,
+            warmIntro: null,
+            lastMessage: {
+              id: 'msg-1',
+              text: 'Thanks again for meeting.',
+              createdAt: now,
+            },
+            plan: {
+              id: 'plan-1',
+              status: 'confirmed',
+              activity: 'Coffee',
+              venue: 'Oak Cliff',
+              startsAt: '2026-02-18T00:00:00.000Z',
+              updatedAt: now,
+              isPast: true,
+              currentUserFeedback: null,
+              viewerResponse: null,
+              viewerDayOf: {
+                status: 'post_plan_reflection_ready',
+                viewedAt: now,
+                kind: 'still_on',
+                signaledAt: now,
+                needsCheckIn: false,
+                needsRecovery: false,
+              },
+              viewerOutcomeResolution: {
+                status: 'interested_in_second_date',
+                viewedAt: now,
+                intent: 'happened_and_interested',
+                respondedAt: now,
+                needsResponse: false,
+                needsRecovery: false,
+                needsSafetyFollowUp: false,
+              },
+            },
+          },
+        ],
+      },
+      operatingMetrics: {
+        personal: {
+          userId: 'user-1',
+          activeDays30: 5,
+          chatsOpened30: 2,
+          messagesSent30: 6,
+          successfulDates90: 1,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 54,
+        },
+        system: {
+          windowDays: 28,
+          verifiedActiveUsers: 42,
+          chatsOpened: 30,
+          matchesWithFirstMessage: 24,
+          successfulDates: 12,
+          positiveFeedbackCount: 8,
+          hardNoFeedbackCount: 2,
+          successfulDatesPer100VerifiedActiveUsers: 28.57,
+        },
+      },
+      matchDrop: null,
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardOverviewPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Alex outcome resolution')).toBeInTheDocument();
+    expect(screen.getByText('You saved that you are open to another date')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Private to you. Verami does not notify the other member, and this does not create a mutual second-date decision by itself.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows the warm intro card when a curated packet exists', async () => {

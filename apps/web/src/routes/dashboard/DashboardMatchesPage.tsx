@@ -7,15 +7,18 @@ import {
   fetchDashboardMatchProfile,
   fetchGodModeStatus,
   logDashboardDateDayViewed,
+  logDashboardOutcomeResolutionViewed,
   logDashboardPlanResponseViewed,
   logDashboardWarmIntroViewed,
   respondToDashboardPlan,
   respondToDashboardWarmIntro,
   seedGodModeDemoMatches,
   signalDashboardMatchDateDay,
+  submitDashboardOutcomeResolution,
   submitDashboardMatchPlanFeedback,
   type DashboardMatchProfile,
   type DashboardMatchPlan,
+  type DashboardOutcomeResolutionIntent,
   type DashboardPlanDayOfSignalKind,
   type DashboardPlanResponseIntent,
   type DashboardWarmIntroPacket,
@@ -35,6 +38,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { OutcomeResolutionCard } from '../../components/member/OutcomeResolutionCard';
 import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { PlanResponseCard } from '../../components/member/PlanResponseCard';
 import { WarmIntroCard } from '../../components/member/WarmIntroCard';
@@ -50,6 +54,7 @@ import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildOutcomeResolutionModel } from '../../lib/outcomeResolution';
 import { buildPlanReadinessModel } from '../../lib/planReadiness';
 import { buildPlanResponseModel } from '../../lib/planResponse';
 import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from '../../lib/suggestions';
@@ -208,6 +213,10 @@ export function DashboardMatchesPage() {
     null,
   );
   const [dateDayError, setDateDayError] = useState<string | null>(null);
+  const [outcomeResolutionBusy, setOutcomeResolutionBusy] = useState<
+    DashboardOutcomeResolutionIntent | 'view' | null
+  >(null);
+  const [outcomeResolutionError, setOutcomeResolutionError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
@@ -526,6 +535,16 @@ export function DashboardMatchesPage() {
     () =>
       selectedThread
         ? buildDateDayModel({
+            partnerName: selectedThread.partnerName,
+            plan: selectedPlan,
+          })
+        : null,
+    [selectedPlan, selectedThread],
+  );
+  const selectedOutcomeResolutionModel = useMemo(
+    () =>
+      selectedThread
+        ? buildOutcomeResolutionModel({
             partnerName: selectedThread.partnerName,
             plan: selectedPlan,
           })
@@ -932,6 +951,87 @@ export function DashboardMatchesPage() {
     }
   };
 
+  const handleOutcomeResolutionViewed = async () => {
+    if (!selectedThread || outcomeResolutionBusy) {
+      return;
+    }
+    setOutcomeResolutionBusy('view');
+    setOutcomeResolutionError(null);
+    try {
+      const response = await logDashboardOutcomeResolutionViewed(selectedThread.matchId);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setOutcomeResolutionError(
+          envelope?.message ?? 'We couldn’t save that outcome review right now.',
+        );
+      } else {
+        setOutcomeResolutionError('We couldn’t save that outcome review right now.');
+      }
+    } finally {
+      setOutcomeResolutionBusy(null);
+    }
+  };
+
+  const handleOutcomeResolution = async (intent: DashboardOutcomeResolutionIntent) => {
+    if (!selectedThread || outcomeResolutionBusy) {
+      return;
+    }
+    setOutcomeResolutionBusy(intent);
+    setOutcomeResolutionError(null);
+    try {
+      const response = await submitDashboardOutcomeResolution(selectedThread.matchId, intent);
+      if (response.plan) {
+        mergePlanIntoState(selectedThread.matchId, response.plan);
+      }
+      if (intent === 'happened_and_interested') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me send a low-pressure second-date follow-up to ${selectedThread.partnerName}. Keep it grounded in the fact that the first plan already happened and do not assume they feel exactly the same.`,
+          )}`,
+        );
+      } else if (
+        intent === 'happened_not_continuing' ||
+        intent === 'did_not_happen_not_continuing'
+      ) {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=comms&conciergePrefill=${encodeURIComponent(
+            `Help me write a short, respectful close note to ${selectedThread.partnerName}. Keep it calm, honest, and not accidentally reopen the thread.`,
+          )}`,
+        );
+      } else if (
+        intent === 'did_not_happen_need_recovery' ||
+        intent === 'need_concierge_help'
+      ) {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=coach&conciergePrefill=${encodeURIComponent(
+            `Help me sort out what happened with ${selectedThread.partnerName}. The plan did not land cleanly, and I want the calmest next step for recovery or closure.`,
+          )}`,
+        );
+      } else if (intent === 'felt_unsafe') {
+        navigate(
+          `/dashboard/messages?tab=concierge&conciergeMode=coach&conciergePrefill=${encodeURIComponent(
+            `I felt unsafe after my interaction with ${selectedThread.partnerName}. Help me think through a support-first next step without pressuring me to continue the thread.`,
+          )}`,
+        );
+      }
+    } catch (error) {
+      if (error instanceof HttpError) {
+        const envelope = await readErrorEnvelope(error);
+        setOutcomeResolutionError(
+          envelope?.message ?? 'We couldn’t save that outcome check-in right now.',
+        );
+      } else {
+        setOutcomeResolutionError('We couldn’t save that outcome check-in right now.');
+      }
+    } finally {
+      setOutcomeResolutionBusy(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <section className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
@@ -1302,6 +1402,17 @@ export function DashboardMatchesPage() {
                       error={dateDayError}
                       onViewed={() => handleDateDayViewed()}
                       onSignal={(kind) => handleDateDaySignal(kind)}
+                    />
+                  ) : null}
+                  {selectedOutcomeResolutionModel ? (
+                    <OutcomeResolutionCard
+                      model={selectedOutcomeResolutionModel}
+                      className="mt-3"
+                      title={`${selectedThread.partnerName} outcome resolution`}
+                      busyState={outcomeResolutionBusy}
+                      error={outcomeResolutionError}
+                      onViewed={() => handleOutcomeResolutionViewed()}
+                      onRespond={(intent) => handleOutcomeResolution(intent)}
                     />
                   ) : null}
                   {selectedOutcomeModel ? (

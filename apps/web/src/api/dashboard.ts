@@ -276,6 +276,38 @@ export type DashboardPlanDayOfViewerState = {
   needsRecovery: boolean;
 } | null;
 
+export type DashboardOutcomeResolutionIntent =
+  | 'happened_and_interested'
+  | 'happened_not_sure'
+  | 'happened_not_continuing'
+  | 'did_not_happen_need_recovery'
+  | 'did_not_happen_not_continuing'
+  | 'need_concierge_help'
+  | 'felt_unsafe';
+
+export type DashboardOutcomeResolutionState =
+  | 'no_outcome_resolution_needed'
+  | 'awaiting_my_outcome_resolution'
+  | 'outcome_resolution_ready'
+  | 'plan_happened'
+  | 'plan_did_not_happen'
+  | 'needs_recovery'
+  | 'interested_in_second_date'
+  | 'not_sure_yet'
+  | 'graceful_close'
+  | 'safety_follow_up'
+  | 'conversation_closed';
+
+export type DashboardOutcomeResolutionViewerState = {
+  status: DashboardOutcomeResolutionState;
+  viewedAt: string | null;
+  intent: DashboardOutcomeResolutionIntent | null;
+  respondedAt: string | null;
+  needsResponse: boolean;
+  needsRecovery: boolean;
+  needsSafetyFollowUp: boolean;
+} | null;
+
 export type DashboardMatchPlan = {
   id: string;
   status: string;
@@ -287,6 +319,7 @@ export type DashboardMatchPlan = {
   currentUserFeedback: DashboardMatchPlanFeedback | null;
   viewerResponse: DashboardPlanViewerResponse;
   viewerDayOf: DashboardPlanDayOfViewerState;
+  viewerOutcomeResolution: DashboardOutcomeResolutionViewerState;
 };
 
 export type DashboardWarmIntroLifecycleStatus =
@@ -737,6 +770,13 @@ export async function logDashboardDateDayViewed(matchId: string) {
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/date-day-viewed`, {});
 }
 
+export async function logDashboardOutcomeResolutionViewed(matchId: string) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/outcome-resolution-viewed`, {});
+}
+
 export async function respondToDashboardPlan(
   matchId: string,
   intent: DashboardPlanResponseIntent,
@@ -758,5 +798,17 @@ export async function signalDashboardMatchDateDay(
     plan: DashboardMatchPlan | null;
   }>(`/v1/me/matches/${encodeURIComponent(matchId)}/date-day-signal`, {
     kind,
+  });
+}
+
+export async function submitDashboardOutcomeResolution(
+  matchId: string,
+  intent: DashboardOutcomeResolutionIntent,
+) {
+  return postMemberJSON<{
+    ok: true;
+    plan: DashboardMatchPlan | null;
+  }>(`/v1/me/matches/${encodeURIComponent(matchId)}/outcome-resolution`, {
+    intent,
   });
 }

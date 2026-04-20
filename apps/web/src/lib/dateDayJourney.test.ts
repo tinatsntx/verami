@@ -22,6 +22,7 @@ function buildPlan(overrides: Partial<DashboardMatchPlan> = {}): DashboardMatchP
       needsCheckIn: true,
       needsRecovery: false,
     },
+    viewerOutcomeResolution: null,
     ...overrides,
   };
 }
@@ -57,5 +58,25 @@ describe('buildDateDayModel', () => {
     expect(model?.state).toBe('running_late_or_change_requested');
     expect(model?.summary).toContain('not solid as written');
     expect(model?.notes).toContain('Latest signal: Need New Time');
+  });
+
+  it('does not allow same-day signals before the date-day window opens', () => {
+    const model = buildDateDayModel({
+      partnerName: 'Ari',
+      plan: buildPlan({
+        viewerDayOf: {
+          status: 'plan_upcoming',
+          viewedAt: null,
+          kind: null,
+          signaledAt: null,
+          needsCheckIn: false,
+          needsRecovery: false,
+        },
+      }),
+    });
+
+    expect(model?.state).toBe('plan_upcoming');
+    expect(model?.canMarkViewed).toBe(false);
+    expect(model?.canSignal).toBe(false);
   });
 });

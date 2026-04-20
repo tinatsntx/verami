@@ -169,6 +169,16 @@ enum DatePlanDayOfSignalKind {
   report_no_show
 }
 
+enum DatePlanOutcomeResolutionIntent {
+  happened_and_interested
+  happened_not_sure
+  happened_not_continuing
+  did_not_happen_need_recovery
+  did_not_happen_not_continuing
+  need_concierge_help
+  felt_unsafe
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -259,6 +269,7 @@ model User {
   dateStakesCounterpart   DateStake[] @relation("CounterpartStake")
   datePlanResponses       DatePlanResponse[]
   datePlanDayOfSignals    DatePlanDayOfSignal[]
+  datePlanOutcomeResolutions DatePlanOutcomeResolution[]
   invite                  Invite?     @relation("InviteConsumed", fields: [inviteId], references: [id], onDelete: SetNull)
   referralInvites         Invite[]    @relation("InviteReferrer")
   referralsMade           Referral[]  @relation("ReferralReferrer")
@@ -432,6 +443,7 @@ model DatePlan {
   feedbacks Feedback[]
   responses DatePlanResponse[]
   dayOfSignals DatePlanDayOfSignal[]
+  outcomeResolutions DatePlanOutcomeResolution[]
 
   @@map("dates")
 }
@@ -472,6 +484,25 @@ model DatePlanDayOfSignal {
   @@index([planId], map: "date_plan_day_of_signals_plan_idx")
   @@index([userId], map: "date_plan_day_of_signals_user_idx")
   @@map("date_plan_day_of_signals")
+}
+
+model DatePlanOutcomeResolution {
+  id          String                          @id @default(uuid()) @db.Uuid
+  planId      String                          @db.Uuid @map("plan_id")
+  userId      String                          @db.Uuid @map("user_id")
+  viewedAt    DateTime?                       @map("viewed_at")
+  intent      DatePlanOutcomeResolutionIntent?
+  respondedAt DateTime?                       @map("responded_at")
+  createdAt   DateTime                        @default(now()) @map("created_at")
+  updatedAt   DateTime                        @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_outcome_resolutions_plan_user_key")
+  @@index([planId], map: "date_plan_outcome_resolutions_plan_idx")
+  @@index([userId], map: "date_plan_outcome_resolutions_user_idx")
+  @@map("date_plan_outcome_resolutions")
 }
 
 model Stake {

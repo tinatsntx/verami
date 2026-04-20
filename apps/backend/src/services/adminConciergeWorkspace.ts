@@ -35,6 +35,10 @@ import {
   buildDateDayLoopSummary,
   type DateDayLoopSummary,
 } from "./dateDayLoop";
+import {
+  buildOutcomeResolutionLoopSummary,
+  type OutcomeResolutionLoopSummary,
+} from "./outcomeResolutionLoop";
 import { isPhoneVerified } from "./phoneVerificationState";
 
 type WorkspaceParams = {
@@ -151,6 +155,7 @@ type MatchPlanSummary = {
   feedbacks: MatchFeedbackSummary[];
   responseLoop: PlanResponseLoopSummary | null;
   dayOfLoop: DateDayLoopSummary | null;
+  outcomeLoop: OutcomeResolutionLoopSummary | null;
 };
 
 type MatchStakeSummary = {
@@ -465,6 +470,19 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
             viewedAt: true;
             kind: true;
             signaledAt: true;
+            updatedAt: true;
+          };
+        };
+        outcomeResolutions: {
+          orderBy: {
+            updatedAt: "desc";
+          };
+          take: 6;
+          select: {
+            userId: true;
+            viewedAt: true;
+            intent: true;
+            respondedAt: true;
             updatedAt: true;
           };
         };
@@ -869,6 +887,14 @@ const MATCH_RESPONSE_TIMELINE_EVENTS = new Set([
   "plan.day_of_needs_new_time",
   "plan.day_of_help_requested",
   "plan.day_of_no_show_reported",
+  "plan.outcome_viewed",
+  "plan.outcome_submitted",
+  "plan.outcome_second_date_interested",
+  "plan.outcome_not_sure_yet",
+  "plan.outcome_graceful_close",
+  "plan.outcome_recovery_requested",
+  "plan.outcome_help_requested",
+  "plan.outcome_safety_flagged",
 ]);
 
 function asString(value: unknown): string | null {
@@ -936,6 +962,18 @@ function isActiveDateDayLoop(loop: DateDayLoopSummary | null): boolean {
   );
 }
 
+function isActiveOutcomeResolutionLoop(loop: OutcomeResolutionLoopSummary | null): boolean {
+  if (!loop) {
+    return false;
+  }
+  return ![
+    "no_outcome_resolution_needed",
+    "interested_in_second_date",
+    "graceful_close",
+    "conversation_closed",
+  ].includes(loop.status);
+}
+
 function describePlanResponseLoop(loop: PlanResponseLoopSummary | null): string | null {
   if (!loop) {
     return null;
@@ -995,6 +1033,45 @@ function describeDateDayLoop(loop: DateDayLoopSummary | null): string | null {
   return "This upcoming plan is still approaching its date-day check-in window.";
 }
 
+function describeOutcomeResolutionLoop(loop: OutcomeResolutionLoopSummary | null): string | null {
+  if (!loop) {
+    return null;
+  }
+  if (loop.status === "safety_follow_up") {
+    return "A member recorded a private safety concern after the plan window and needs support-first follow-up.";
+  }
+  if (loop.status === "needs_recovery") {
+    return loop.helpRequestedMemberIds.length > 0
+      ? "A member explicitly asked concierge for help after the plan window."
+      : "The plan did not land cleanly and at least one member needs recovery follow-up.";
+  }
+  if (loop.status === "outcome_resolution_ready") {
+    return "A member reviewed the private outcome check-in and still owes a saved answer.";
+  }
+  if (loop.status === "awaiting_my_outcome_resolution") {
+    return "A member still has not reviewed the private outcome check-in for the past plan.";
+  }
+  if (loop.status === "interested_in_second_date") {
+    return "Both sides privately recorded interest in another date.";
+  }
+  if (loop.status === "not_sure_yet") {
+    return "Both sides recorded that they are not sure about the next step yet.";
+  }
+  if (loop.status === "graceful_close") {
+    return "The private follow-through points toward a calm close rather than another date.";
+  }
+  if (loop.status === "plan_happened") {
+    return "At least one member said the plan happened, but the next-step outcome is not aligned yet.";
+  }
+  if (loop.status === "plan_did_not_happen") {
+    return "At least one member said the plan did not happen, so recovery or closure guidance matters more than momentum.";
+  }
+  if (loop.status === "conversation_closed") {
+    return "This conversation is closed, so the outcome-resolution loop is no longer active.";
+  }
+  return null;
+}
+
 function hasReciprocalMessages(messages: RichMatchRecord["messages"]): boolean {
   const senderIds = new Set(messages.map((message) => message.senderId));
   return senderIds.size >= 2;
@@ -1007,6 +1084,7 @@ function computeLastActivityAt(match: RichMatchRecord): Date {
     match.dates[0]?.feedbacks[0]?.createdAt ?? null,
     match.dates[0]?.responses[0]?.updatedAt ?? null,
     match.dates[0]?.dayOfSignals[0]?.updatedAt ?? null,
+    match.dates[0]?.outcomeResolutions[0]?.updatedAt ?? null,
     match.dates[0]?.updatedAt ?? null,
     match.dates[0]?.startsAt ?? null,
     match.chatOpenedAt ?? null,
@@ -1115,6 +1193,7 @@ function serializeMatchAuditTimeline(
       const after = asRecord(audit.after);
       const responseIntent = asString(after.responseIntent);
       const dayOfSignalKind = asString(after.dayOfSignalKind);
+      const outcomeIntent = asString(after.outcomeIntent);
       const planActivity = asString(after.planActivity);
       const planVenue = asString(after.planVenue);
       const summary =
@@ -1122,7 +1201,9 @@ function serializeMatchAuditTimeline(
           ? `Intent: ${responseIntent.replaceAll("_", " ")}`
           : dayOfSignalKind
             ? `Date-day signal: ${dayOfSignalKind.replaceAll("_", " ")}`
-          : [planActivity, planVenue].filter(Boolean).join(" • ") || asString(after.summary);
+            : outcomeIntent
+              ? `Outcome: ${outcomeIntent.replaceAll("_", " ")}`
+              : [planActivity, planVenue].filter(Boolean).join(" • ") || asString(after.summary);
       return {
         id: audit.id,
         actionId: audit.entityId,
@@ -1192,6 +1273,21 @@ function serializePlan(match: RichMatchRecord): MatchPlanSummary | null {
       signaledAt: signal.signaledAt,
     })),
   });
+  const outcomeLoop = buildOutcomeResolutionLoopSummary({
+    matchStatus: match.status,
+    hasPlan: true,
+    planStatus: plan.status ?? null,
+    planStartsAt: plan.startsAt,
+    planUpdatedAt: plan.updatedAt,
+    participantIds: [match.a, match.b].filter((value): value is string => Boolean(value)),
+    memberNames: Object.fromEntries(nameByUserId),
+    outcomes: plan.outcomeResolutions.map((outcome) => ({
+      userId: outcome.userId,
+      viewedAt: outcome.viewedAt,
+      intent: outcome.intent,
+      respondedAt: outcome.respondedAt,
+    })),
+  });
   return {
     id: plan.id,
     status: plan.status ?? "unknown",
@@ -1203,6 +1299,7 @@ function serializePlan(match: RichMatchRecord): MatchPlanSummary | null {
     feedbacks,
     responseLoop,
     dayOfLoop,
+    outcomeLoop,
   };
 }
 
@@ -1466,6 +1563,17 @@ async function loadMatchRecords(params: { userId?: string; matchId?: string; tak
               viewedAt: true,
               kind: true,
               signaledAt: true,
+              updatedAt: true,
+            },
+          },
+          outcomeResolutions: {
+            orderBy: { updatedAt: "desc" },
+            take: 6,
+            select: {
+              userId: true,
+              viewedAt: true,
+              intent: true,
+              respondedAt: true,
               updatedAt: true,
             },
           },
@@ -1943,6 +2051,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
       const plan = matchRecord ? serializePlan(matchRecord) : null;
       const dateDayReason = describeDateDayLoop(plan?.dayOfLoop ?? null);
       const planResponseReason = describePlanResponseLoop(plan?.responseLoop ?? null);
+      const outcomeReason = describeOutcomeResolutionLoop(plan?.outcomeLoop ?? null);
       const needsReflection =
         Boolean(plan?.isPast) && (plan?.feedbacks.length ?? 0) < Math.max(participantIds.length, 1);
       const defaultReason =
@@ -1950,6 +2059,8 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           ? `${openCaseCount} open moderation case(s) touch this match and need review.`
           : warmIntroLoop
             ? warmIntroLoop.summary
+          : outcomeReason
+            ? outcomeReason
           : dateDayReason
             ? dateDayReason
           : planResponseReason
@@ -1970,6 +2081,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           lastTouchedAt: matchRecord ? computeLastActivityAt(matchRecord) : item.lastActivityAt ? new Date(item.lastActivityAt) : null,
           hasSafetySignal: openCaseCount > 0,
           hasOpenWork:
+            isActiveOutcomeResolutionLoop(plan?.outcomeLoop ?? null) ||
             isActiveDateDayLoop(plan?.dayOfLoop ?? null) ||
             isActivePlanResponseLoop(plan?.responseLoop ?? null) ||
             Boolean(plan && !plan.isPast && plan.dayOfLoop?.status !== "all_set_for_plan") ||
@@ -2011,6 +2123,9 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           defaultReason:
             enhancedMemberBase.warmIntroLoops[0]?.summary ??
             enhancedMemberBase.relatedMatches
+              .map((relatedMatch) => describeOutcomeResolutionLoop(relatedMatch.plan?.outcomeLoop ?? null))
+              .find((value): value is string => Boolean(value)) ??
+            enhancedMemberBase.relatedMatches
               .map((relatedMatch) => describePlanResponseLoop(relatedMatch.plan?.responseLoop ?? null))
               .find((value): value is string => Boolean(value)) ??
             (enhancedMemberBase.counts.pendingPlanCount > 0
@@ -2040,6 +2155,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
           lastTouchedAt: enhancedMatchBase.match.lastActivityAt ? new Date(enhancedMatchBase.match.lastActivityAt) : null,
           hasSafetySignal: enhancedMatchBase.safety.openModerationCases > 0 || enhancedMatchBase.safety.pairReportCount > 0,
           hasOpenWork:
+            isActiveOutcomeResolutionLoop(enhancedMatchBase.plan?.outcomeLoop ?? null) ||
             isActivePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ||
             Boolean(enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast) ||
             (Boolean(enhancedMatchBase.plan?.isPast) &&
@@ -2047,6 +2163,7 @@ export async function buildAdminConciergeWorkspace(params: WorkspaceParams): Pro
             (enhancedMatchBase.match.status === "chat_open" && enhancedMatchBase.conversation.messageCount > 0),
           defaultReason:
             enhancedMatchBase.warmIntroLoop?.summary ??
+            describeOutcomeResolutionLoop(enhancedMatchBase.plan?.outcomeLoop ?? null) ??
             describePlanResponseLoop(enhancedMatchBase.plan?.responseLoop ?? null) ??
             (enhancedMatchBase.plan && !enhancedMatchBase.plan.isPast
               ? "This upcoming plan still needs concierge follow-through."

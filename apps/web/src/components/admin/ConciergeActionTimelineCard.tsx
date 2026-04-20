@@ -76,6 +76,30 @@ function formatEventTitle(event: ConciergeActionTimelineEvent): string {
   if (event.eventType === "plan.day_of_no_show_reported") {
     return "Possible no-show reported";
   }
+  if (event.eventType === "plan.outcome_viewed") {
+    return "Outcome loop viewed";
+  }
+  if (event.eventType === "plan.outcome_submitted") {
+    return "Outcome captured";
+  }
+  if (event.eventType === "plan.outcome_second_date_interested") {
+    return "Second-date interest recorded";
+  }
+  if (event.eventType === "plan.outcome_not_sure_yet") {
+    return "Not-sure-yet outcome recorded";
+  }
+  if (event.eventType === "plan.outcome_graceful_close") {
+    return "Graceful close recorded";
+  }
+  if (event.eventType === "plan.outcome_recovery_requested") {
+    return "Outcome recovery requested";
+  }
+  if (event.eventType === "plan.outcome_help_requested") {
+    return "Outcome help requested";
+  }
+  if (event.eventType === "plan.outcome_safety_flagged") {
+    return "Outcome safety follow-up recorded";
+  }
   return event.eventType.replaceAll("_", " ");
 }
 

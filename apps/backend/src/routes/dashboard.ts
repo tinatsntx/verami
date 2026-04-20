@@ -50,6 +50,11 @@ import {
   serializeDateDayViewerState,
   type DateDaySignalKind,
 } from '../services/dateDayLoop';
+import {
+  normalizeOutcomeResolutionIntent,
+  serializeOutcomeResolutionState,
+  type OutcomeResolutionIntent,
+} from '../services/outcomeResolutionLoop';
 
 export const dashboardRouter = Router();
 
@@ -116,6 +121,20 @@ const matchPlanResponseSchema = z
 const matchDateDaySignalSchema = z
   .object({
     kind: z.enum(['still_on', 'running_late', 'need_new_time', 'help_me', 'report_no_show']),
+  })
+  .strict();
+
+const matchOutcomeResolutionSchema = z
+  .object({
+    intent: z.enum([
+      'happened_and_interested',
+      'happened_not_sure',
+      'happened_not_continuing',
+      'did_not_happen_need_recovery',
+      'did_not_happen_not_continuing',
+      'need_concierge_help',
+      'felt_unsafe',
+    ]),
   })
   .strict();
 
@@ -948,6 +967,10 @@ function isMissingDatePlanDayOfSignalTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['dateplandayofsignal', 'date_plan_day_of_signals']);
 }
 
+function isMissingDatePlanOutcomeResolutionTableError(error: unknown): boolean {
+  return isMissingKnownTable(error, ['dateplanoutcomeresolution', 'date_plan_outcome_resolutions']);
+}
+
 function isMissingFeedbackTableError(error: unknown): boolean {
   return isMissingKnownTable(error, ['feedback']);
 }
@@ -1016,6 +1039,15 @@ function serializeDashboardPlanSummary(
       }
     | null
     | undefined,
+  outcome:
+    | {
+        userId: string;
+        viewedAt: Date | null;
+        intent: string | null;
+        respondedAt: Date | null;
+      }
+    | null
+    | undefined,
   matchStatus: string | null = 'chat_open',
 ) {
   const feedbackScores = asRecord(feedback?.scores);
@@ -1068,7 +1100,22 @@ function serializeDashboardPlanSummary(
             userId: dayOfSignal.userId,
             viewedAt: dayOfSignal.viewedAt,
             kind: normalizeDateDaySignalKind(dayOfSignal.kind),
-            signaledAt: dayOfSignal.signaledAt,
+          signaledAt: dayOfSignal.signaledAt,
+        }
+      : null,
+    }),
+    viewerOutcomeResolution: serializeOutcomeResolutionState({
+      matchStatus,
+      hasPlan: true,
+      planStatus: plan.status ?? null,
+      planStartsAt: plan.startsAt,
+      planUpdatedAt: plan.updatedAt,
+      outcome: outcome
+        ? {
+            userId: outcome.userId,
+            viewedAt: outcome.viewedAt,
+            intent: normalizeOutcomeResolutionIntent(outcome.intent),
+            respondedAt: outcome.respondedAt,
           }
         : null,
     }),
@@ -1191,6 +1238,17 @@ async function loadLatestDashboardPlans(
       signaledAt: Date | null;
     }
   >();
+  const outcomeByDateId = new Map<
+    string,
+    {
+      id: string;
+      planId: string;
+      userId: string;
+      viewedAt: Date | null;
+      intent: string | null;
+      respondedAt: Date | null;
+    }
+  >();
 
   const dateIds = [...latestPlanByMatch.values()].map((plan) => plan.id);
   if (dateIds.length) {
@@ -1264,6 +1322,31 @@ async function loadLatestDashboardPlans(
         });
       }
     }
+
+    const outcomeEntries = await prisma.datePlanOutcomeResolution.findMany({
+      where: {
+        planId: { in: dateIds },
+        userId,
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        planId: true,
+        userId: true,
+        viewedAt: true,
+        intent: true,
+        respondedAt: true,
+      },
+    });
+
+    for (const outcome of outcomeEntries) {
+      if (!outcomeByDateId.has(outcome.planId)) {
+        outcomeByDateId.set(outcome.planId, {
+          ...outcome,
+          intent: outcome.intent ?? null,
+        });
+      }
+    }
   }
 
   for (const [matchId, plan] of latestPlanByMatch.entries()) {
@@ -1274,6 +1357,7 @@ async function loadLatestDashboardPlans(
         feedbackByDateId.get(plan.id),
         responseByDateId.get(plan.id),
         dayOfSignalByDateId.get(plan.id),
+        outcomeByDateId.get(plan.id),
         matchStatusById.get(matchId) ?? 'chat_open',
       ),
     );
@@ -1346,6 +1430,22 @@ async function loadLatestPlanDayOfSignalForUser(planId: string, userId: string) 
   });
 }
 
+async function loadLatestPlanOutcomeResolutionForUser(planId: string, userId: string) {
+  return prisma.datePlanOutcomeResolution.findFirst({
+    where: {
+      planId,
+      userId,
+    },
+    orderBy: { updatedAt: 'desc' },
+    select: {
+      userId: true,
+      viewedAt: true,
+      intent: true,
+      respondedAt: true,
+    },
+  });
+}
+
 async function serializeLatestPlanForUser(params: {
   matchId: string;
   userId: string;
@@ -1356,10 +1456,11 @@ async function serializeLatestPlanForUser(params: {
     return null;
   }
 
-  const [feedback, response, dayOfSignal] = await Promise.all([
+  const [feedback, response, dayOfSignal, outcome] = await Promise.all([
     loadLatestPlanFeedbackForUser(latestPlan.id, params.userId),
     loadLatestPlanResponseForUser(latestPlan.id, params.userId),
     loadLatestPlanDayOfSignalForUser(latestPlan.id, params.userId),
+    loadLatestPlanOutcomeResolutionForUser(latestPlan.id, params.userId),
   ]);
 
   return serializeDashboardPlanSummary(
@@ -1367,6 +1468,7 @@ async function serializeLatestPlanForUser(params: {
     feedback,
     response,
     dayOfSignal,
+    outcome,
     params.matchStatus,
   );
 }
@@ -1389,6 +1491,26 @@ const PLAN_DAY_OF_MATCH_EVENT_TYPES = {
   noShowReported: 'plan.day_of_no_show_reported',
 } as const;
 
+const PLAN_OUTCOME_MATCH_EVENT_TYPES = {
+  viewed: 'plan.outcome_viewed',
+  submitted: 'plan.outcome_submitted',
+  secondDateInterested: 'plan.outcome_second_date_interested',
+  notSureYet: 'plan.outcome_not_sure_yet',
+  gracefulClose: 'plan.outcome_graceful_close',
+  recoveryRequested: 'plan.outcome_recovery_requested',
+  helpRequested: 'plan.outcome_help_requested',
+  safetyFlagged: 'plan.outcome_safety_flagged',
+} as const;
+
+function isDateDaySignalWindowOpen(
+  state: ReturnType<typeof serializeDateDayViewerState> | null,
+): boolean {
+  if (!state) {
+    return false;
+  }
+  return state.status !== 'plan_upcoming' && state.status !== 'post_plan_reflection_ready';
+}
+
 function buildPlanMatchAuditPayload(params: {
   matchId: string;
   matchStatus: string | null;
@@ -1403,6 +1525,7 @@ function buildPlanMatchAuditPayload(params: {
   memberId?: string | null;
   responseIntent?: PlanResponseIntent | null;
   dayOfSignalKind?: DateDaySignalKind | null;
+  outcomeIntent?: OutcomeResolutionIntent | null;
 }) {
   return {
     targetType: 'match',
@@ -1417,6 +1540,7 @@ function buildPlanMatchAuditPayload(params: {
     memberId: params.memberId ?? null,
     responseIntent: params.responseIntent ?? null,
     dayOfSignalKind: params.dayOfSignalKind ?? null,
+    outcomeIntent: params.outcomeIntent ?? null,
   };
 }
 
@@ -1893,6 +2017,7 @@ dashboardRouter.get(
         !isMissingDatePlanTableError(error) &&
         !isMissingDatePlanResponseTableError(error) &&
         !isMissingDatePlanDayOfSignalTableError(error) &&
+        !isMissingDatePlanOutcomeResolutionTableError(error) &&
         !isMissingFeedbackTableError(error)
       ) {
         throw error;
@@ -2274,6 +2399,7 @@ dashboardRouter.get(
         !isMissingDatePlanTableError(error) &&
         !isMissingDatePlanResponseTableError(error) &&
         !isMissingDatePlanDayOfSignalTableError(error) &&
+        !isMissingDatePlanOutcomeResolutionTableError(error) &&
         !isMissingFeedbackTableError(error)
       ) {
         throw error;
@@ -2870,6 +2996,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
@@ -3010,6 +3137,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
@@ -3093,6 +3221,31 @@ dashboardRouter.post(
       );
     }
 
+    const viewerState = serializeDateDayViewerState({
+      matchStatus: match.status,
+      hasPlan: true,
+      planStatus: latestPlan.status,
+      planStartsAt: latestPlan.startsAt,
+      planUpdatedAt: latestPlan.updatedAt,
+      feedbackSubmitted: false,
+      signal: latestSignal
+        ? {
+            userId: latestSignal.userId,
+            viewedAt: latestSignal.viewedAt,
+            kind: normalizeDateDaySignalKind(latestSignal.kind),
+            signaledAt: latestSignal.signaledAt,
+          }
+        : null,
+    });
+
+    if (viewerState?.status === 'plan_upcoming') {
+      throw new AppError(
+        409,
+        'date_day_not_ready',
+        'Date-day check-ins open within 24 hours of the confirmed plan.',
+      );
+    }
+
     const alreadyViewedCurrentPlan =
       latestSignal?.viewedAt != null &&
       latestSignal.viewedAt.getTime() >= latestPlan.updatedAt.getTime();
@@ -3150,6 +3303,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(503, 'date_day_unavailable', 'Date-day check-ins are unavailable right now.', {
@@ -3231,6 +3385,31 @@ dashboardRouter.post(
         404,
         'plan_not_found',
         'A confirmed plan is required before you can send a date-day signal.',
+      );
+    }
+
+    const viewerState = serializeDateDayViewerState({
+      matchStatus: match.status,
+      hasPlan: true,
+      planStatus: latestPlan.status,
+      planStartsAt: latestPlan.startsAt,
+      planUpdatedAt: latestPlan.updatedAt,
+      feedbackSubmitted: false,
+      signal: latestSignal
+        ? {
+            userId: latestSignal.userId,
+            viewedAt: latestSignal.viewedAt,
+            kind: normalizeDateDaySignalKind(latestSignal.kind),
+            signaledAt: latestSignal.signaledAt,
+          }
+        : null,
+    });
+
+    if (!isDateDaySignalWindowOpen(viewerState)) {
+      throw new AppError(
+        409,
+        'date_day_not_ready',
+        'Date-day signals are only available once the plan enters the same-day window.',
       );
     }
 
@@ -3334,6 +3513,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(503, 'date_day_unavailable', 'Date-day check-ins are unavailable right now.', {
@@ -3529,6 +3709,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(503, 'plan_unavailable', 'Plan confirmation is unavailable right now.', {
@@ -3673,7 +3854,10 @@ dashboardRouter.post(
         });
       }
     } catch (error) {
-      if (isMissingFeedbackTableError(error)) {
+      if (
+        isMissingFeedbackTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error)
+      ) {
         throw new AppError(
           503,
           'plan_feedback_unavailable',
@@ -3698,6 +3882,7 @@ dashboardRouter.post(
         isMissingDatePlanTableError(error) ||
         isMissingDatePlanResponseTableError(error) ||
         isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
         isMissingFeedbackTableError(error)
       ) {
         throw new AppError(
@@ -3706,6 +3891,443 @@ dashboardRouter.post(
           'Follow-through check-ins are unavailable right now.',
           {
             reason: 'feedback_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/outcome-resolution-viewed',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    const actor = `member:${userId}`;
+    let latestPlan:
+      | {
+          id: string;
+          matchId: string | null;
+          activity: string | null;
+          venue: string | null;
+          startsAt: Date | null;
+          status: string | null;
+          updatedAt: Date;
+        }
+      | null = null;
+    let latestOutcome:
+      | {
+          userId: string;
+          viewedAt: Date | null;
+          intent: string | null;
+          respondedAt: Date | null;
+        }
+      | null = null;
+    try {
+      latestPlan = await loadLatestPlanRecordForMatch(match.id);
+      if (latestPlan) {
+        latestOutcome = await loadLatestPlanOutcomeResolutionForUser(latestPlan.id, userId);
+      }
+    } catch (error) {
+      if (isMissingDatePlanTableError(error) || isMissingDatePlanOutcomeResolutionTableError(error)) {
+        throw new AppError(
+          503,
+          'outcome_resolution_unavailable',
+          'Outcome check-ins are unavailable right now.',
+          {
+            reason: 'outcome_resolution_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    if (!latestPlan) {
+      throw new AppError(
+        404,
+        'plan_not_found',
+        'A confirmed plan is required before you can save an outcome check-in view.',
+      );
+    }
+
+    const viewerState = serializeOutcomeResolutionState({
+      matchStatus: match.status,
+      hasPlan: true,
+      planStatus: latestPlan.status,
+      planStartsAt: latestPlan.startsAt,
+      planUpdatedAt: latestPlan.updatedAt,
+      outcome: latestOutcome
+        ? {
+            userId: latestOutcome.userId,
+            viewedAt: latestOutcome.viewedAt,
+            intent: normalizeOutcomeResolutionIntent(latestOutcome.intent),
+            respondedAt: latestOutcome.respondedAt,
+          }
+        : null,
+    });
+
+    if (viewerState?.status === 'conversation_closed') {
+      throw new AppError(
+        409,
+        'conversation_closed',
+        'This conversation is closed, so the outcome loop is no longer active.',
+      );
+    }
+
+    if (!viewerState || viewerState.status === 'no_outcome_resolution_needed') {
+      throw new AppError(
+        409,
+        'outcome_resolution_not_ready',
+        'Outcome check-ins open after the scheduled plan time passes on a live plan.',
+      );
+    }
+
+    const alreadyViewedCurrentPlan =
+      latestOutcome?.viewedAt != null &&
+      latestOutcome.viewedAt.getTime() >= latestPlan.updatedAt.getTime();
+    if (!alreadyViewedCurrentPlan) {
+      const viewedAt = new Date();
+      try {
+        await prisma.datePlanOutcomeResolution.upsert({
+          where: {
+            planId_userId: {
+              planId: latestPlan.id,
+              userId,
+            },
+          },
+          update: {
+            viewedAt,
+          },
+          create: {
+            planId: latestPlan.id,
+            userId,
+            viewedAt,
+          },
+        });
+      } catch (error) {
+        if (isMissingDatePlanOutcomeResolutionTableError(error)) {
+          throw new AppError(
+            503,
+            'outcome_resolution_unavailable',
+            'Outcome check-ins are unavailable right now.',
+            {
+              reason: 'outcome_resolution_storage_unavailable',
+            },
+          );
+        }
+        throw error;
+      }
+
+      await ensurePlanMatchAuditEvent({
+        actor,
+        matchId: match.id,
+        eventType: PLAN_OUTCOME_MATCH_EVENT_TYPES.viewed,
+        after: buildPlanMatchAuditPayload({
+          matchId: match.id,
+          matchStatus: match.status,
+          plan: latestPlan,
+          memberId: userId,
+        }) as Prisma.InputJsonValue,
+        notes: `plan outcome viewed | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | planUpdatedAt=${latestPlan.updatedAt.toISOString()}`,
+      });
+    }
+
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
+        throw new AppError(
+          503,
+          'outcome_resolution_unavailable',
+          'Outcome check-ins are unavailable right now.',
+          {
+            reason: 'outcome_resolution_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    res.json({
+      ok: true,
+      plan,
+    });
+  }),
+);
+
+dashboardRouter.post(
+  '/matches/:matchId/outcome-resolution',
+  asyncHandler(async (req, res) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new AppError(401, 'unauthorized');
+    }
+
+    const params = matchProfileParamSchema.parse(req.params);
+    const payload = matchOutcomeResolutionSchema.parse(req.body);
+    const match = await prisma.match.findUnique({
+      where: { id: params.matchId },
+      select: {
+        id: true,
+        status: true,
+        a: true,
+        b: true,
+      },
+    });
+    if (!match) {
+      throw new AppError(404, 'match_not_found', 'That match could not be found.');
+    }
+    if (match.a !== userId && match.b !== userId) {
+      throw new AppError(403, 'forbidden', 'You do not have access to that match.');
+    }
+
+    const actor = `member:${userId}`;
+    let latestPlan:
+      | {
+          id: string;
+          matchId: string | null;
+          activity: string | null;
+          venue: string | null;
+          startsAt: Date | null;
+          status: string | null;
+          updatedAt: Date;
+        }
+      | null = null;
+    let latestOutcome:
+      | {
+          userId: string;
+          viewedAt: Date | null;
+          intent: string | null;
+          respondedAt: Date | null;
+        }
+      | null = null;
+    try {
+      latestPlan = await loadLatestPlanRecordForMatch(match.id);
+      if (latestPlan) {
+        latestOutcome = await loadLatestPlanOutcomeResolutionForUser(latestPlan.id, userId);
+      }
+    } catch (error) {
+      if (isMissingDatePlanTableError(error) || isMissingDatePlanOutcomeResolutionTableError(error)) {
+        throw new AppError(
+          503,
+          'outcome_resolution_unavailable',
+          'Outcome check-ins are unavailable right now.',
+          {
+            reason: 'outcome_resolution_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    if (!latestPlan) {
+      throw new AppError(
+        404,
+        'plan_not_found',
+        'A confirmed plan is required before you can save an outcome check-in.',
+      );
+    }
+
+    const normalizedIntent = normalizeOutcomeResolutionIntent(payload.intent);
+    if (!normalizedIntent) {
+      throw new AppError(400, 'validation_error', 'Enter a valid outcome check-in.', {
+        reason: 'invalid_outcome_resolution',
+      });
+    }
+
+    const viewerState = serializeOutcomeResolutionState({
+      matchStatus: match.status,
+      hasPlan: true,
+      planStatus: latestPlan.status,
+      planStartsAt: latestPlan.startsAt,
+      planUpdatedAt: latestPlan.updatedAt,
+      outcome: latestOutcome
+        ? {
+            userId: latestOutcome.userId,
+            viewedAt: latestOutcome.viewedAt,
+            intent: normalizeOutcomeResolutionIntent(latestOutcome.intent),
+            respondedAt: latestOutcome.respondedAt,
+          }
+        : null,
+    });
+
+    if (viewerState?.status === 'conversation_closed') {
+      throw new AppError(
+        409,
+        'conversation_closed',
+        'This conversation is closed, so the outcome loop is no longer active.',
+      );
+    }
+
+    if (!viewerState || viewerState.status === 'no_outcome_resolution_needed') {
+      throw new AppError(
+        409,
+        'outcome_resolution_not_ready',
+        'Outcome check-ins open after the scheduled plan time passes on a live plan.',
+      );
+    }
+
+    const currentIntent = normalizeOutcomeResolutionIntent(latestOutcome?.intent);
+    const currentOutcomeStillLive =
+      latestOutcome?.respondedAt != null &&
+      latestOutcome.respondedAt.getTime() >= latestPlan.updatedAt.getTime();
+    if (currentOutcomeStillLive && currentIntent === normalizedIntent) {
+      const plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+      res.json({
+        ok: true,
+        plan,
+      });
+      return;
+    }
+
+    const respondedAt = new Date();
+    const currentViewedStillLive =
+      latestOutcome?.viewedAt != null &&
+      latestOutcome.viewedAt.getTime() >= latestPlan.updatedAt.getTime();
+    try {
+      await prisma.datePlanOutcomeResolution.upsert({
+        where: {
+          planId_userId: {
+            planId: latestPlan.id,
+            userId,
+          },
+        },
+        update: {
+          viewedAt: currentViewedStillLive ? latestOutcome?.viewedAt ?? respondedAt : respondedAt,
+          intent: normalizedIntent,
+          respondedAt,
+        },
+        create: {
+          planId: latestPlan.id,
+          userId,
+          viewedAt: respondedAt,
+          intent: normalizedIntent,
+          respondedAt,
+        },
+      });
+    } catch (error) {
+      if (isMissingDatePlanOutcomeResolutionTableError(error)) {
+        throw new AppError(
+          503,
+          'outcome_resolution_unavailable',
+          'Outcome check-ins are unavailable right now.',
+          {
+            reason: 'outcome_resolution_storage_unavailable',
+          },
+        );
+      }
+      throw error;
+    }
+
+    const baseAfter = buildPlanMatchAuditPayload({
+      matchId: match.id,
+      matchStatus: match.status,
+      plan: latestPlan,
+      memberId: userId,
+      outcomeIntent: normalizedIntent,
+    }) as Prisma.InputJsonValue;
+
+    await prisma.adminAudit.create({
+      data: {
+        actor,
+        action: PLAN_OUTCOME_MATCH_EVENT_TYPES.submitted,
+        entityType: 'match',
+        entityId: match.id,
+        after: baseAfter,
+        notes: `plan outcome submitted | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | intent=${normalizedIntent} | respondedAt=${respondedAt.toISOString()}`,
+      },
+    });
+
+    const specificEventType =
+      normalizedIntent === 'happened_and_interested'
+        ? PLAN_OUTCOME_MATCH_EVENT_TYPES.secondDateInterested
+        : normalizedIntent === 'happened_not_sure'
+          ? PLAN_OUTCOME_MATCH_EVENT_TYPES.notSureYet
+          : normalizedIntent === 'did_not_happen_need_recovery'
+            ? PLAN_OUTCOME_MATCH_EVENT_TYPES.recoveryRequested
+            : normalizedIntent === 'need_concierge_help'
+              ? PLAN_OUTCOME_MATCH_EVENT_TYPES.helpRequested
+              : normalizedIntent === 'felt_unsafe'
+                ? PLAN_OUTCOME_MATCH_EVENT_TYPES.safetyFlagged
+                : normalizedIntent === 'happened_not_continuing' ||
+                    normalizedIntent === 'did_not_happen_not_continuing'
+                  ? PLAN_OUTCOME_MATCH_EVENT_TYPES.gracefulClose
+                  : null;
+    if (specificEventType) {
+      await prisma.adminAudit.create({
+        data: {
+          actor,
+          action: specificEventType,
+          entityType: 'match',
+          entityId: match.id,
+          after: baseAfter,
+          notes: `plan outcome ${specificEventType} | matchId=${match.id} | planId=${latestPlan.id} | memberId=${userId} | intent=${normalizedIntent} | respondedAt=${respondedAt.toISOString()}`,
+        },
+      });
+    }
+
+    let plan: ReturnType<typeof serializeDashboardPlanSummary> | null = null;
+    try {
+      plan = await serializeLatestPlanForUser({
+        matchId: match.id,
+        userId,
+        matchStatus: match.status,
+      });
+    } catch (error) {
+      if (
+        isMissingDatePlanTableError(error) ||
+        isMissingDatePlanResponseTableError(error) ||
+        isMissingDatePlanDayOfSignalTableError(error) ||
+        isMissingDatePlanOutcomeResolutionTableError(error) ||
+        isMissingFeedbackTableError(error)
+      ) {
+        throw new AppError(
+          503,
+          'outcome_resolution_unavailable',
+          'Outcome check-ins are unavailable right now.',
+          {
+            reason: 'outcome_resolution_storage_unavailable',
           },
         );
       }

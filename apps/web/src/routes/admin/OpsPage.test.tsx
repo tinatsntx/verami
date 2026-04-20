@@ -268,6 +268,47 @@ describe("OpsPage", () => {
         allSet: false,
         needsRecovery: true,
       };
+      const outcomeLoop = {
+        status: "interested_in_second_date",
+        memberStates: [
+          {
+            memberId: "member-1",
+            memberName: "Avery",
+            status: "interested_in_second_date",
+            viewedAt: "2026-03-16T20:05:00.000Z",
+            intent: "happened_and_interested",
+            respondedAt: "2026-03-16T20:08:00.000Z",
+            needsResponse: false,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+          {
+            memberId: "member-2",
+            memberName: "Jordan",
+            status: "awaiting_my_outcome_resolution",
+            viewedAt: null,
+            intent: null,
+            respondedAt: null,
+            needsResponse: true,
+            needsRecovery: false,
+            needsSafetyFollowUp: false,
+          },
+        ],
+        waitingOnMemberIds: ["member-2"],
+        pendingViewMemberIds: ["member-2"],
+        readyToRespondMemberIds: [],
+        happenedMemberIds: ["member-1"],
+        didNotHappenMemberIds: [],
+        interestedMemberIds: ["member-1"],
+        notSureMemberIds: [],
+        gracefulCloseMemberIds: [],
+        helpRequestedMemberIds: [],
+        unsafeMemberIds: [],
+        latestOutcomeAt: "2026-03-16T20:08:00.000Z",
+        allResponded: false,
+        needsRecovery: false,
+        needsSafetyFollowUp: false,
+      };
       const warmIntroLoop = buildWarmIntroLoop();
       const latestAction =
         conciergeActionMode === "none"
@@ -620,6 +661,7 @@ describe("OpsPage", () => {
                 feedbacks: [],
                 responseLoop: planResponseLoop,
                 dayOfLoop,
+                outcomeLoop,
               },
               dateStake: {
                 id: "stake-1",
@@ -754,6 +796,7 @@ describe("OpsPage", () => {
             feedbacks: [],
             responseLoop: planResponseLoop,
             dayOfLoop,
+            outcomeLoop,
           },
           dateStake: {
             id: "stake-1",
@@ -1885,6 +1928,10 @@ describe("OpsPage", () => {
     expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
     expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
     expect(screen.getByText("Date-day check-in / recovery loop")).toBeInTheDocument();
+    expect(screen.getByText("Outcome resolution / second-date loop")).toBeInTheDocument();
+    expect(
+      screen.getByText("At least one member still owes a private outcome answer for this plan."),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "A member explicitly asked concierge for same-day help before the current plan can settle cleanly.",
@@ -1933,6 +1980,7 @@ describe("OpsPage", () => {
     expect(screen.getByText("Timeline and saved threads")).toBeInTheDocument();
     expect(screen.getByText("Action updated")).toBeInTheDocument();
     expect(screen.getByText("Different time requested")).toBeInTheDocument();
+    expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
   });
 
   it("saves warm intro packets and guided nudge workflow state inside the workspace", async () => {
