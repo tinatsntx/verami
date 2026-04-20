@@ -328,6 +328,10 @@ describe('DashboardMessagesPage', () => {
     expect(await screen.findByText('What happens next')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText('This match is ready for a concrete next step')).toBeInTheDocument();
+      expect(screen.getByText('Plan readiness')).toBeInTheDocument();
+      expect(
+        screen.getByText('Keep the conversation simple before you suggest a plan'),
+      ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Move chat into a plan' })).toBeInTheDocument();
       const stakeLinks = screen.getAllByRole('link', { name: 'Open Date Stakes' });
       expect(
@@ -346,6 +350,27 @@ describe('DashboardMessagesPage', () => {
           text: expect.stringContaining('Ari'),
           context: expect.objectContaining({
             source: 'dashboard_messages_next_step',
+            planningState: 'ready_for_next_step_planning',
+          }),
+        }),
+      );
+    });
+
+    sendConciergeMessageMock.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask concierge for a bridge' }));
+
+    await waitFor(() => {
+      expect(sendConciergeMessageMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mode: 'coach',
+          text: expect.stringContaining('Ari'),
+          context: expect.objectContaining({
+            source: 'dashboard_messages_plan_loop',
+            planReadiness: expect.objectContaining({
+              state: 'not_ready_for_plan',
+              suggestedPromptFamily: 'keep_talking_bridge',
+            }),
           }),
         }),
       );

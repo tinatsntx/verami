@@ -429,6 +429,8 @@ test.describe('dashboard messages UI', () => {
     await expect(page.getByTestId('messages-thread-scroll')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What happens next' })).toBeVisible();
     await expect(page.getByText('This match is ready for a concrete next step')).toBeVisible();
+    await expect(page.getByText('Plan readiness')).toBeVisible();
+    await expect(page.getByText('Keep warming this up before you lock the next step')).toBeVisible();
     await expect(page.getByText('Plan loop')).toBeVisible();
     await expect(page.getByText('Introduction status')).toBeVisible();
     await expect(page.getByText('Decide what you want with Ari')).toBeVisible();

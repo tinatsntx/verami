@@ -6,6 +6,7 @@ import {
   type MatchFollowThroughSummary,
   type MemberDossier,
 } from "../../lib/conciergeActionability";
+import { planReadinessTone, type PlanReadinessModel } from "../../lib/planReadiness";
 import { buildWhyThisMatchBullets } from "../../lib/suggestions";
 
 type MatchDossierCardProps = {
@@ -13,6 +14,7 @@ type MatchDossierCardProps = {
   member: MemberDossier | null;
   actionability: ConciergeActionability | null;
   followThrough?: MatchFollowThroughSummary | null;
+  planReadiness?: PlanReadinessModel | null;
   selectedMemberId?: string | null;
   onSelectMember?: (memberId: string) => void;
 };
@@ -44,11 +46,29 @@ function priorityClasses(priority: ConciergeActionability["priority"] | undefine
   return "bg-slate-100 text-slate-700";
 }
 
+function planReadinessClasses(planReadiness: PlanReadinessModel): string {
+  const tone = planReadinessTone(planReadiness.state);
+  if (tone === "emerald") {
+    return "bg-emerald-100 text-emerald-800";
+  }
+  if (tone === "amber") {
+    return "bg-amber-100 text-amber-900";
+  }
+  if (tone === "rose") {
+    return "bg-rose-100 text-rose-700";
+  }
+  if (tone === "slate") {
+    return "bg-slate-200 text-slate-700";
+  }
+  return "bg-indigo-100 text-indigo-700";
+}
+
 export function MatchDossierCard({
   dossier,
   member,
   actionability,
   followThrough = null,
+  planReadiness = null,
   selectedMemberId = null,
   onSelectMember,
 }: MatchDossierCardProps) {
@@ -92,6 +112,34 @@ export function MatchDossierCard({
           </p>
           <p className="mt-2 text-sm font-semibold text-slate-900">{actionability.recommendedAction}</p>
           <p className="mt-1 text-sm text-slate-600">{actionability.reasonSummary}</p>
+        </div>
+      ) : null}
+
+      {planReadiness && planReadiness.state !== "conversation_closed" ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Plan readiness / proposal assist
+            </p>
+            <span
+              className={[
+                "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                planReadinessClasses(planReadiness),
+              ].join(" ")}
+            >
+              {planReadiness.label}
+            </span>
+          </div>
+          <p className="mt-2 text-sm font-semibold text-slate-900">{planReadiness.title}</p>
+          <p className="mt-1 text-sm text-slate-600">{planReadiness.summary}</p>
+          <p className="mt-2 text-xs text-slate-500">{planReadiness.whyThisSuggestion}</p>
+          {planReadiness.notes.length ? (
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              {planReadiness.notes.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 

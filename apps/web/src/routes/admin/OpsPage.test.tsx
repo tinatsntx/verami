@@ -1795,6 +1795,7 @@ describe("OpsPage", () => {
     expect(screen.getByText("Match dossier")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Avery" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Avery + Jordan" })).toBeInTheDocument();
+    expect(screen.getByText("Plan readiness / proposal assist")).toBeInTheDocument();
     expect(screen.getByText("Assistive draft helper")).toBeInTheDocument();
     expect(screen.getByText(/Turn the warm conversation into a plan/i)).toBeInTheDocument();
     const assistiveDraftCard = screen

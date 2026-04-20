@@ -153,6 +153,9 @@ function buildSummary(
           closesAt: null,
           introWindowClosed: false,
           unread: false,
+          messageCount: 4,
+          viewerMessageCount: 2,
+          otherMemberMessageCount: 2,
           warmIntro,
           lastMessage: {
             id: 'message-1',
@@ -256,6 +259,8 @@ describe('DashboardMatchesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Planning \(1\)/ }));
     expect(screen.getAllByText('Date Stakes available').length).toBeGreaterThan(0);
     expect(await screen.findByText('Plan loop', {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(screen.getByText('Plan readiness')).toBeInTheDocument();
+    expect(screen.getByText('This looks ready for a low-pressure next step')).toBeInTheDocument();
     expect(screen.getByText('Turn the warm conversation into one real next step')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open form' })).toBeInTheDocument();
     expect(screen.queryByText('What we learned')).not.toBeInTheDocument();

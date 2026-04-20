@@ -9,6 +9,7 @@ import { ConversationMomentumCard } from '../../components/member/ConversationMo
 import { IntroResolutionCard } from '../../components/member/IntroResolutionCard';
 import { MemberJourneyCard } from '../../components/member/MemberJourneyCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
+import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import {
   buildConversationMomentumModel,
   buildConversationMomentumWarmIntro,
@@ -17,6 +18,7 @@ import {
 import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildPlanReadinessModel, planReadinessPriority } from '../../lib/planReadiness';
 
 function toRelative(nextIso: string | null): string | null {
   if (!nextIso) return null;
@@ -125,6 +127,43 @@ function findPlanLoopMatch(summary: DashboardSummary) {
   return null;
 }
 
+function findFeaturedPlanReadiness(summary: DashboardSummary) {
+  return (
+    summary.messages.matches
+      .map((thread) => ({
+        thread,
+        model: buildPlanReadinessModel({
+          partnerName: thread.partnerName,
+          matchId: thread.matchId,
+          conversation: {
+            status: thread.status,
+            createdAt: thread.createdAt,
+            chatOpenedAt: thread.chatOpenedAt ?? null,
+            introWindowClosed: thread.introWindowClosed,
+            unread: thread.unread,
+            lastMessageAt: thread.lastMessage?.createdAt ?? null,
+            lastMessageIsYou: thread.lastMessage?.isYou ?? null,
+            messageCount: thread.messageCount ?? null,
+            viewerMessageCount: thread.viewerMessageCount ?? null,
+            otherMemberMessageCount: thread.otherMemberMessageCount ?? null,
+          },
+          warmIntro: buildConversationMomentumWarmIntro(thread.warmIntro),
+          plan: thread.plan ?? null,
+          dateStake: thread.dateStake ?? null,
+        }),
+      }))
+      .filter(
+        (entry) =>
+          entry.model.state !== 'conversation_closed' &&
+          entry.model.state !== 'plan_already_exists',
+      )
+      .sort(
+        (left, right) =>
+          planReadinessPriority(right.model.state) - planReadinessPriority(left.model.state),
+      )[0] ?? null
+  );
+}
+
 export function DashboardOverviewPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -184,6 +223,7 @@ export function DashboardOverviewPage() {
   const firstMatchPreview = summary.messages.matches[0];
   const featuredAction = focusItems[0] ?? null;
   const featuredMomentum = findFeaturedMomentum(summary);
+  const featuredPlanReadiness = findFeaturedPlanReadiness(summary);
   const featuredWarmIntro =
     summary.messages.matches.find((thread) => thread.warmIntro)?.warmIntro ?? null;
   const featuredWarmIntroMatch =
@@ -317,6 +357,12 @@ export function DashboardOverviewPage() {
               <ConversationMomentumCard
                 model={featuredMomentum.model}
                 title={`${featuredMomentum.thread.partnerName} conversation`}
+              />
+            ) : null}
+            {featuredPlanReadiness ? (
+              <PlanReadinessCard
+                model={featuredPlanReadiness.model}
+                title={`${featuredPlanReadiness.thread.partnerName} proposal assist`}
               />
             ) : null}
             {featuredWarmIntro && featuredWarmIntroMatch ? (

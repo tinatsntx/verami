@@ -34,6 +34,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { Composer } from '../../components/messages/Composer';
 import { ConversationLayout } from '../../components/messages/ConversationLayout';
@@ -48,6 +49,7 @@ import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel, type MatchJourneyQuickStart } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildPlanReadinessModel } from '../../lib/planReadiness';
 import {
   buildConvoStarters,
   buildWhyThisMatchBullets,
@@ -830,6 +832,60 @@ export function DashboardMessagesPage() {
       selectedMatchWarmIntro,
     ],
   );
+  const selectedMatchPlanReadinessModel = useMemo(
+    () =>
+      selectedMatchThread
+        ? buildPlanReadinessModel({
+            partnerName: selectedMatchThread.partnerName,
+            matchId: selectedMatchThread.matchId,
+            conversation: {
+              status: selectedMatchThread.status,
+              createdAt: selectedMatchThread.createdAt,
+              chatOpenedAt:
+                selectedMatchChatState?.chatOpenedAt ?? selectedMatchThread.chatOpenedAt ?? null,
+              introWindowClosed: selectedMatchThread.introWindowClosed,
+              unread: selectedMatchThread.unread,
+              lastMessageAt:
+                selectedMatchMessages[selectedMatchMessages.length - 1]?.createdAt ??
+                selectedMatchThread.lastMessage?.createdAt ??
+                null,
+              lastMessageIsYou:
+                selectedMatchMessages.length > 0
+                  ? selectedMatchMessages[selectedMatchMessages.length - 1]?.isYou ?? null
+                  : selectedMatchThread.lastMessage?.isYou ?? null,
+              messageCount:
+                selectedMatchMessages.length || selectedMatchThread.messageCount || null,
+              viewerMessageCount:
+                selectedMatchMessages.filter((message) => message.isYou).length ||
+                selectedMatchThread.viewerMessageCount ||
+                null,
+              otherMemberMessageCount:
+                selectedMatchMessages.filter((message) => !message.isYou).length ||
+                selectedMatchThread.otherMemberMessageCount ||
+                null,
+            },
+            warmIntro: buildConversationMomentumWarmIntro(selectedMatchWarmIntro),
+            plan: selectedMatchPlan,
+            dateStake: selectedMatchDateStake,
+            paths: {
+              messages: null,
+            },
+          })
+        : null,
+    [
+      selectedMatchChatState?.chatOpenedAt,
+      selectedMatchDateStake,
+      selectedMatchMessages,
+      selectedMatchPlan,
+      selectedMatchThread,
+      selectedMatchWarmIntro,
+    ],
+  );
+  const shouldShowSelectedPlanReadiness = Boolean(
+    selectedMatchPlanReadinessModel &&
+      selectedMatchPlanReadinessModel.state !== 'conversation_closed' &&
+      selectedMatchPlanReadinessModel.state !== 'plan_already_exists',
+  );
   const selectedMatchLastIncomingMessage = useMemo(
     () => [...selectedMatchMessages].reverse().find((message) => !message.isYou) ?? null,
     [selectedMatchMessages],
@@ -1009,6 +1065,15 @@ export function DashboardMessagesPage() {
         source: 'dashboard_messages_plan_loop',
         quickStartKey: quickStart.key,
         planState: selectedMatchPlanModel?.state ?? null,
+        planReadiness: selectedMatchPlanReadinessModel
+          ? {
+              state: selectedMatchPlanReadinessModel.state,
+              label: selectedMatchPlanReadinessModel.label,
+              summary: selectedMatchPlanReadinessModel.summary,
+              suggestedPromptFamily: selectedMatchPlanReadinessModel.suggestedPromptFamily,
+              whyThisSuggestion: selectedMatchPlanReadinessModel.whyThisSuggestion,
+            }
+          : null,
         match: {
           id: selectedMatchThread.matchId,
           name: selectedMatchThread.partnerName,
@@ -1519,6 +1584,17 @@ export function DashboardMessagesPage() {
           <ConversationMomentumCard
             model={selectedMatchMomentumModel}
             title="Conversation momentum"
+            onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
+            quickStartDisabled={sending || conciergeLocked || planBusy || feedbackBusy}
+            showPrimaryAction={false}
+          />
+        ) : null}
+        {selectedMatchThread &&
+        selectedMatchPlanReadinessModel &&
+        shouldShowSelectedPlanReadiness ? (
+          <PlanReadinessCard
+            model={selectedMatchPlanReadinessModel}
+            title="Plan readiness"
             onQuickStart={(quickStart) => void runSelectedPlanQuickStart(quickStart)}
             quickStartDisabled={sending || conciergeLocked || planBusy || feedbackBusy}
             showPrimaryAction={false}

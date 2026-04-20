@@ -19,6 +19,9 @@ type ConciergeDraftCardProps = {
 const allFamilies: ConciergePromptFamily[] = [
   "warm_intro",
   "opening_move_assist",
+  "proposal_bridge",
+  "light_plan_ask",
+  "specific_plan_proposal",
   "reply_assist",
   "momentum_nudge",
   "reengagement_assist",

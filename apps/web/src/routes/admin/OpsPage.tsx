@@ -2160,6 +2160,7 @@ export function OpsPage() {
                       member={conciergeWorkspace.member}
                       actionability={conciergeActionability}
                       followThrough={conciergeFollowThrough}
+                      planReadiness={conciergeActionability?.planReadiness ?? null}
                       selectedMemberId={conciergeWorkspace.selectedMemberId}
                       onSelectMember={(memberId) => {
                         setConciergeTargetType("member");

@@ -211,7 +211,8 @@ describe("conciergeActionability", () => {
     const actionability = buildConciergeActionability(createMatchDossier(), createMemberDossier());
 
     expect(actionability?.state).toBe("planning_ready");
-    expect(actionability?.suggestedPromptFamily).toBe("plan_confirmation_nudge");
+    expect(actionability?.suggestedPromptFamily).toBe("light_plan_ask");
+    expect(actionability?.planReadiness?.state).toBe("ready_for_light_plan_ask");
   });
 
   it("prioritizes opening-move assist when mutual interest or concierge help is already on file", () => {
@@ -336,6 +337,35 @@ describe("conciergeActionability", () => {
 
     expect(actionability?.state).toBe("post_plan_reflection_needed");
     expect(draft?.draft).toContain("quick private follow-up");
+  });
+
+  it("builds proposal-specific drafts from the shared plan readiness layer", () => {
+    const member = createMemberDossier();
+    const match = createMatchDossier({
+      conversation: {
+        messageCount: 6,
+        reciprocalExchange: true,
+        lastMessage: {
+          senderId: "member-b",
+          senderName: "Jordan",
+          text: "Thursday evening or Saturday afternoon both work for me.",
+          createdAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    const actionability = buildConciergeActionability(match, member);
+    const draft = buildConciergeDraft(
+      "specific_plan_proposal",
+      match,
+      member,
+      actionability,
+    );
+
+    expect(actionability?.suggestedPromptFamily).toBe("specific_plan_proposal");
+    expect(actionability?.planReadiness?.state).toBe("ready_for_specific_plan_proposal");
+    expect(draft?.title).toBe("Specific plan proposal");
+    expect(draft?.draft).toContain("one concrete option");
   });
 
   it("summarizes member reliability and match follow-through without numeric labels", () => {

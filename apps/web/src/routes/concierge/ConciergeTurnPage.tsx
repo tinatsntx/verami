@@ -350,7 +350,8 @@ export function ConciergeTurnPage() {
           <h1 className="text-3xl font-semibold text-slate-900">Verami Concierge</h1>
           <p className="max-w-2xl text-base text-slate-600">
             One question at a time, Concierge tightens your profile signal, improves curated match
-            drops, and suggests better conversation starters. You can pause and resume later.
+            drops, and later helps you judge whether a conversation is ready for a light ask, a
+            specific proposal, or one better bridge message first. You can pause and resume later.
           </p>
         </div>
 
@@ -377,8 +378,9 @@ export function ConciergeTurnPage() {
                 <p className="mt-2">
                   Concierge asks follow-ups to fill the specific gaps that still affect curation,
                   not to interrogate you or promise perfect outcomes. Later, the same logic helps
-                  you decide whether a live match needs a better reply, a clearer plan confirmation,
-                  a personal calendar reminder, a private post-plan check-in, or a calm next-step
+                  you decide whether a live match needs a better reply, one clearer bridge into a
+                  simple plan ask, a more specific proposal, a cleaner plan confirmation, a
+                  personal calendar reminder, a private post-plan check-in, or a calm next-step
                   message after the scheduled time passes.
                 </p>
               </div>
@@ -441,9 +443,9 @@ export function ConciergeTurnPage() {
               </h2>
               <p className="mt-1 text-sm text-slate-600">
                 This is assistive planning, not hidden scheduling. When a match is live, Concierge
-                can help with ideas, timing prompts, plan-confirmation wording, change-of-plan
-                drafts, personal reminder prep, post-plan follow-ups, and cleaner next-step
-                messages.
+                can help with ideas, readiness checks, low-pressure plan asks, specific proposal
+                wording, plan-confirmation wording, change-of-plan drafts, personal reminder prep,
+                post-plan follow-ups, and cleaner next-step messages.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

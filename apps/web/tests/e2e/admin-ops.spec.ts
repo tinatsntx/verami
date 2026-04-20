@@ -1520,6 +1520,7 @@ test.describe("Admin ops health", () => {
     await expect(page.getByText("Phone verification")).toBeVisible();
     await expect(page.getByText("Concierge load")).toBeVisible();
     await expect(page.getByText("Operator message support")).toBeVisible();
+    await expect(page.getByText("Plan readiness / proposal assist")).toBeVisible();
     await expect(page.getByText("Queue buckets")).toBeVisible();
     await expect(page.getByText("Action editor")).toBeVisible();
     await expect(page.getByRole("button", { name: "Capture attestation" })).toBeVisible();

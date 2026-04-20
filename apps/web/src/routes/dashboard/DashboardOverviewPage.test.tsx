@@ -119,6 +119,9 @@ describe('DashboardOverviewPage', () => {
             closesAt: '2026-02-21T00:00:00.000Z',
             introWindowClosed: false,
             unread: true,
+            messageCount: 4,
+            viewerMessageCount: 2,
+            otherMemberMessageCount: 2,
             lastMessage: {
               id: 'msg-1',
               text: 'Want to meet this week?',
@@ -189,11 +192,12 @@ describe('DashboardOverviewPage', () => {
   });
 
   it('shows the warm intro card when a curated packet exists', async () => {
+    const now = new Date().toISOString();
     vi.spyOn(dashboardApi, 'fetchDashboardSummary').mockResolvedValue({
       ok: true,
       user: { id: 'user-1', name: 'Taylor', email: 'taylor@example.com' },
-      launchGate: { mode: 'IN_PILOT', checkedAt: '2026-02-18T00:00:00.000Z' },
-      intake: { status: 'submitted', lastUpdatedAt: '2026-02-18T00:00:00.000Z' },
+      launchGate: { mode: 'IN_PILOT', checkedAt: now },
+      intake: { status: 'submitted', lastUpdatedAt: now },
       nextBestActions: [],
       profileReadinessPercent: 76,
       relationshipProfile: {
@@ -252,7 +256,7 @@ describe('DashboardOverviewPage', () => {
       },
       verification: {
         phoneVerified: true,
-        phoneVerifiedAt: '2026-02-18T00:00:00.000Z',
+        phoneVerifiedAt: now,
         selfieStatus: 'approved',
         selfieReviewReason: null,
       },
@@ -273,10 +277,13 @@ describe('DashboardOverviewPage', () => {
             partnerId: 'user-2',
             partnerName: 'Alex',
             status: 'chat_open',
-            createdAt: '2026-02-17T00:00:00.000Z',
-            closesAt: '2026-02-21T00:00:00.000Z',
+            createdAt: now,
+            closesAt: null,
             introWindowClosed: false,
             unread: false,
+            messageCount: 4,
+            viewerMessageCount: 2,
+            otherMemberMessageCount: 2,
             warmIntro: {
               id: 'warm-intro-1',
               status: 'ready',
@@ -286,12 +293,12 @@ describe('DashboardOverviewPage', () => {
               conversationStarter: 'Ask what a low-pressure first date looks like this week.',
               goodNextStep: 'Keep it to one easy reply and one public plan idea.',
               safetyNote: 'Keep the first plan public until details feel clear.',
-              updatedAt: '2026-02-18T00:00:00.000Z',
+              updatedAt: now,
               viewerState: {
                 lifecycleStatus: 'intro_need_help',
-                viewedAt: '2026-02-18T00:01:00.000Z',
+                viewedAt: now,
                 responseIntent: 'need_help',
-                respondedAt: '2026-02-18T00:02:00.000Z',
+                respondedAt: now,
               },
               resolution: {
                 status: 'intro_help_requested',
@@ -311,7 +318,7 @@ describe('DashboardOverviewPage', () => {
             lastMessage: {
               id: 'msg-1',
               text: 'Want to meet this week?',
-              createdAt: '2026-02-18T00:00:00.000Z',
+              createdAt: now,
             },
             plan: null,
           },
@@ -349,6 +356,8 @@ describe('DashboardOverviewPage', () => {
     );
 
     expect(await screen.findByText('Introduction status')).toBeInTheDocument();
+    expect(screen.getByText('Alex proposal assist')).toBeInTheDocument();
+    expect(screen.getByText('This looks ready for a low-pressure next step')).toBeInTheDocument();
     expect(screen.getByText('Opening help is queued for Alex')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ask concierge for an opener' })).toHaveAttribute(
       'href',

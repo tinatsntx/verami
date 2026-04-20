@@ -28,6 +28,7 @@ import { MatchJourneyCard } from '../../components/member/MatchJourneyCard';
 import { MatchNextStepCard } from '../../components/member/MatchNextStepCard';
 import { MatchOutcomeCard } from '../../components/member/MatchOutcomeCard';
 import { MatchPlanCard } from '../../components/member/MatchPlanCard';
+import { PlanReadinessCard } from '../../components/member/PlanReadinessCard';
 import { WarmIntroCard } from '../../components/member/WarmIntroCard';
 import { ResultsPage } from '../results/ResultsPage';
 import { WhyThisMatch } from '../../components/WhyThisMatch';
@@ -40,6 +41,7 @@ import { buildIntroResolutionConciergePrompt } from '../../lib/introResolution';
 import { buildDashboardMemberJourney } from '../../lib/memberJourney';
 import { buildMatchJourneyModel } from '../../lib/matchJourney';
 import { buildMatchOutcomeModel, buildMatchPlanModel } from '../../lib/planJourney';
+import { buildPlanReadinessModel } from '../../lib/planReadiness';
 import { buildSuggestedNextMessage, buildWhyThisMatchBullets } from '../../lib/suggestions';
 
 type TriageTab = 'new' | 'reply_needed' | 'planning' | 'all';
@@ -532,6 +534,39 @@ export function DashboardMatchesPage() {
           })
         : null,
     [selectedDateStake, selectedPlan, selectedThread, selectedWarmIntro],
+  );
+  const selectedPlanReadinessModel = useMemo(
+    () =>
+      selectedThread
+        ? buildPlanReadinessModel({
+            partnerName: selectedThread.partnerName,
+            matchId: selectedThread.matchId,
+            conversation: {
+              status: selectedThread.status,
+              createdAt: selectedThread.createdAt,
+              chatOpenedAt: selectedThread.chatOpenedAt ?? null,
+              introWindowClosed: selectedThread.introWindowClosed,
+              unread: selectedThread.unread,
+              lastMessageAt: selectedThread.lastMessage?.createdAt ?? null,
+              lastMessageIsYou: selectedThread.lastMessage?.isYou ?? null,
+              messageCount: selectedThread.messageCount ?? null,
+              viewerMessageCount: selectedThread.viewerMessageCount ?? null,
+              otherMemberMessageCount: selectedThread.otherMemberMessageCount ?? null,
+            },
+            warmIntro: buildConversationMomentumWarmIntro(selectedWarmIntro),
+            plan: selectedPlan,
+            dateStake: selectedDateStake,
+            paths: {
+              messages: null,
+            },
+          })
+        : null,
+    [selectedDateStake, selectedPlan, selectedThread, selectedWarmIntro],
+  );
+  const shouldShowSelectedPlanReadiness = Boolean(
+    selectedPlanReadinessModel &&
+      selectedPlanReadinessModel.state !== 'conversation_closed' &&
+      selectedPlanReadinessModel.state !== 'plan_already_exists',
   );
   const selectedThreadHasPlanLoop = Boolean(
     selectedPlanModel &&
@@ -1048,6 +1083,17 @@ export function DashboardMatchesPage() {
                   {selectedMomentumModel ? (
                     <ConversationMomentumCard
                       model={selectedMomentumModel}
+                      className="mt-3"
+                      onQuickStart={(quickStart) =>
+                        handlePlanQuickStart(quickStart.prompt, quickStart.mode)
+                      }
+                      quickStartDisabled={planBusy || feedbackBusy}
+                      showPrimaryAction={false}
+                    />
+                  ) : null}
+                  {selectedPlanReadinessModel && shouldShowSelectedPlanReadiness ? (
+                    <PlanReadinessCard
+                      model={selectedPlanReadinessModel}
                       className="mt-3"
                       onQuickStart={(quickStart) =>
                         handlePlanQuickStart(quickStart.prompt, quickStart.mode)

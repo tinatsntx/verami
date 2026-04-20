@@ -1,3 +1,4 @@
+import { buildPlanReadinessModel, type PlanReadinessModel } from "./planReadiness";
 import { buildWhyThisMatchBullets } from "./suggestions";
 
 export type ConciergeQueueBucket = "needs_action" | "waiting_on_member" | "resolved" | "safety_review";
@@ -486,6 +487,9 @@ export type ConciergeActionabilityState =
 export type ConciergePromptFamily =
   | "warm_intro"
   | "opening_move_assist"
+  | "proposal_bridge"
+  | "light_plan_ask"
+  | "specific_plan_proposal"
   | "reply_assist"
   | "momentum_nudge"
   | "reengagement_assist"
@@ -499,6 +503,7 @@ export type ConciergeActionability = {
   recommendedAction: string;
   suggestedPromptFamily: ConciergePromptFamily;
   priority: "light" | "normal" | "high";
+  planReadiness: PlanReadinessModel | null;
 };
 
 export type ConciergeDraft = {
@@ -542,6 +547,9 @@ export function findLatestTimelineEvent(
 export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   warm_intro: "Warm intro",
   opening_move_assist: "Opening-move assist",
+  proposal_bridge: "Proposal bridge",
+  light_plan_ask: "Light plan ask",
+  specific_plan_proposal: "Specific plan proposal",
   reply_assist: "Reply assist",
   momentum_nudge: "Momentum nudge",
   reengagement_assist: "Re-engagement assist",
@@ -589,10 +597,76 @@ function isOlderThan(lastActivityAt: string | null, days: number): boolean {
   return diffDays >= days;
 }
 
-export function buildConciergeActionability(match: MatchDossier | null, member: MemberDossier | null): ConciergeActionability | null {
+function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
+  const participantLabel =
+    match.members.length >= 2
+      ? `${match.members[0]?.displayName ?? "Member"} and ${match.members[1]?.displayName ?? "Member"}`
+      : match.members[0]?.displayName ?? "this match";
+  const messageCount = Math.max(0, match.conversation.messageCount);
+  const reciprocalCount = Math.floor(messageCount / 2);
+  const syntheticViewerCount = match.conversation.reciprocalExchange
+    ? Math.max(1, Math.ceil(messageCount / 2))
+    : messageCount > 0
+      ? 1
+      : 0;
+  const syntheticOtherCount = match.conversation.reciprocalExchange
+    ? Math.max(1, reciprocalCount)
+    : 0;
+
+  return buildPlanReadinessModel({
+    partnerName: participantLabel,
+    matchId: match.match.matchId,
+    conversation: {
+      status: match.match.status,
+      createdAt: match.match.createdAt,
+      chatOpenedAt: match.match.chatOpenedAt,
+      introWindowClosed: match.match.introWindowClosed,
+      lastMessageAt: match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt,
+      lastMessageIsYou: null,
+      messageCount,
+      viewerMessageCount: syntheticViewerCount,
+      otherMemberMessageCount: syntheticOtherCount,
+    },
+    warmIntro: match.warmIntroLoop
+      ? {
+          openerReady: match.warmIntroLoop.openerReady,
+          openerSentOrChatStarted: match.warmIntroLoop.openerSentOrChatStarted,
+          viewerAskedForHelp: match.warmIntroLoop.status === "intro_help_requested",
+        }
+      : null,
+    plan: match.plan
+      ? {
+          status: match.plan.status,
+          isPast: match.plan.isPast,
+          activity: match.plan.activity,
+          venue: match.plan.venue,
+          startsAt: match.plan.startsAt,
+        }
+      : null,
+    dateStake: match.dateStake,
+    paths: {
+      matches: "/admin/ops",
+      messages: "/admin/ops",
+      stakes: "/admin/ops",
+    },
+  });
+}
+
+export function buildConciergeActionability(
+  match: MatchDossier | null,
+  member: MemberDossier | null,
+): ConciergeActionability | null {
   if (!match) {
     return null;
   }
+
+  const planReadiness = buildOperatorPlanReadiness(match);
+  const finish = (
+    actionability: Omit<ConciergeActionability, "planReadiness">,
+  ): ConciergeActionability => ({
+    ...actionability,
+    planReadiness,
+  });
 
   const warmIntroLoop = match.warmIntroLoop;
   const lastActivityAt = match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt;
@@ -606,9 +680,14 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
     match.safety.pairReportCount > 0 ||
     match.safety.openModerationCases > 0 ||
     isRecentLowSafety(match) ||
-    Boolean(member?.flags.some((flag) => flag.toLowerCase().includes("moderation") || flag.toLowerCase().includes("low-safety")))
+    Boolean(
+      member?.flags.some(
+        (flag) =>
+          flag.toLowerCase().includes("moderation") || flag.toLowerCase().includes("low-safety"),
+      ),
+    )
   ) {
-    return {
+    return finish({
       state: "hold_for_safety_review",
       reasonSummary:
         "Report, moderation, or low-safety follow-up signals are present, so this match should pause for human review before any nudge goes out.",
@@ -616,11 +695,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Review the safety context first. If concierge reaches out at all, keep it to a private support check-in instead of momentum-building.",
       suggestedPromptFamily: "safety_support_check_in",
       priority: "high",
-    };
+    });
   }
 
   if (conversationClosed) {
-    return {
+    return finish({
       state: "conversation_closed",
       reasonSummary:
         "This match is no longer a live conversation, so operator effort should move to active threads instead of a fresh nudge.",
@@ -628,11 +707,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Do not draft a momentum nudge for this thread. Leave the record descriptive and focus operator time on live conversations.",
       suggestedPromptFamily: "reengagement_assist",
       priority: "light",
-    };
+    });
   }
 
   if (match.plan?.isPast && match.plan.feedbacks.length === 0) {
-    return {
+    return finish({
       state: "post_plan_reflection_needed",
       reasonSummary:
         "The scheduled plan window has passed, but neither side has a saved private reflection on file yet.",
@@ -640,11 +719,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Use a low-pressure private follow-up that asks how it went without assuming the date happened or went well.",
       suggestedPromptFamily: "reflection_follow_up",
       priority: "high",
-    };
+    });
   }
 
   if (match.dateStake?.status === "authorized") {
-    return {
+    return finish({
       state: "plan_needs_confirmation",
       reasonSummary:
         "The plan is already concrete and the Date Stakes trust layer is active, so concierge should focus on clean follow-through instead of reopening the fit question.",
@@ -652,11 +731,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Confirm the live plan details, keep the logistics simple, and avoid adding extra friction unless the members surface a blocker.",
       suggestedPromptFamily: "plan_confirmation_nudge",
       priority: "normal",
-    };
+    });
   }
 
   if (match.plan && !match.plan.isPast && match.dateStake?.status !== "authorized") {
-    return {
+    return finish({
       state: "plan_needs_confirmation",
       reasonSummary:
         "A concrete plan exists, but it still needs cleaner confirmation or trust-layer follow-through before concierge can treat it as settled.",
@@ -664,12 +743,12 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Help them narrow to one clear time and place, or confirm the existing plan details if they are already close.",
       suggestedPromptFamily: "plan_confirmation_nudge",
       priority: "normal",
-    };
+    });
   }
 
   if (warmIntroLoop) {
     if (warmIntroLoop.status === "intro_help_requested") {
-      return {
+      return finish({
         state: "opener_ready",
         reasonSummary:
           warmIntroLoop.summary ||
@@ -678,11 +757,14 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Draft one low-pressure opener or reply angle, grounded in the warm intro packet, and leave the final send decision to the member.",
         suggestedPromptFamily: "opening_move_assist",
         priority: "high",
-      };
+      });
     }
 
-    if (warmIntroLoop.status === "intro_mutual_interest" || warmIntroLoop.status === "opener_ready") {
-      return {
+    if (
+      warmIntroLoop.status === "intro_mutual_interest" ||
+      warmIntroLoop.status === "opener_ready"
+    ) {
+      return finish({
         state: "opener_ready",
         reasonSummary:
           warmIntroLoop.summary ||
@@ -691,11 +773,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Shape one easy opening move that sounds human, reflects the shared fit, and gives the other member a simple way to answer.",
         suggestedPromptFamily: "opening_move_assist",
         priority: "normal",
-      };
+      });
     }
 
     if (warmIntroLoop.status === "intro_waiting_on_other_member") {
-      return {
+      return finish({
         state: "intro_waiting_on_other_member",
         reasonSummary:
           warmIntroLoop.summary ||
@@ -704,11 +786,11 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Leave the intro live, note who is still holding the blocker, and only prepare a light follow-up if the wait turns into a real stall.",
         suggestedPromptFamily: "warm_intro",
         priority: "normal",
-      };
+      });
     }
 
     if (warmIntroLoop.status === "intro_pending_response") {
-      return {
+      return finish({
         state: "intro_pending_response",
         reasonSummary:
           warmIntroLoop.summary ||
@@ -717,7 +799,7 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Keep the intro packet simple and visible. Avoid drafting heavier follow-up until at least one member gives a real next-step signal.",
         suggestedPromptFamily: "warm_intro",
         priority: "light",
-      };
+      });
     }
 
     if (
@@ -729,19 +811,18 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
   }
 
   if (conversationCooled && match.conversation.messageCount > 0) {
-    return {
+    return finish({
       state: "reengagement_ready",
-      reasonSummary:
-        "The thread has gone quiet long enough that the next move should be a deliberate revive-or-leave-it-alone decision.",
+      reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Use one low-pressure re-engagement draft only if the fit still looks worthwhile. Otherwise, leave the thread untouched and move on.",
+        "Revive the thread with one low-pressure re-open before you suggest a plan, or decide that the conversation no longer deserves operator energy.",
       suggestedPromptFamily: "reengagement_assist",
       priority: "normal",
-    };
+    });
   }
 
   if (match.conversation.messageCount === 0) {
-    return {
+    return finish({
       state: "intro_ready",
       reasonSummary:
         "The match exists, but no one has used the intro window yet, so concierge can make the opening move easier.",
@@ -749,12 +830,12 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Send a concise warm intro that names the shared fit and gives them one easy way to respond.",
       suggestedPromptFamily: "warm_intro",
       priority: "light",
-    };
+    });
   }
 
   if (!match.conversation.reciprocalExchange) {
     if (momentumAtRisk) {
-      return {
+      return finish({
         state: "momentum_at_risk",
         reasonSummary:
           "One side already opened the thread, but the exchange is cooling before it became reciprocal.",
@@ -762,13 +843,13 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Draft one low-pressure follow-up for the quieter side rather than escalating into a heavier planning push.",
         suggestedPromptFamily: "momentum_nudge",
         priority: "normal",
-      };
+      });
     }
     if (
       warmIntroLoop?.status === "opener_sent_or_chat_started" ||
       match.conversation.messageCount === 1
     ) {
-      return {
+      return finish({
         state: "opener_sent_waiting",
         reasonSummary:
           "A real opener is already on the board, so the live blocker is the first reply rather than another fresh intro.",
@@ -776,9 +857,9 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
           "Let the thread breathe or prepare one light backup follow-up, but do not treat this like a plan-ready conversation yet.",
         suggestedPromptFamily: "opening_move_assist",
         priority: "light",
-      };
+      });
     }
-    return {
+    return finish({
       state: "reply_received",
       reasonSummary:
         "One side has replied, but the thread is still one-sided, so the useful move is a clearer answer rather than a bigger plan push.",
@@ -786,42 +867,50 @@ export function buildConciergeActionability(match: MatchDossier | null, member: 
         "Shape one reply-assist draft for the quieter side so the exchange becomes reciprocal before concierge pushes for planning.",
       suggestedPromptFamily: "reply_assist",
       priority: "light",
-    };
+    });
   }
 
-  if (!match.plan && match.conversation.reciprocalExchange && match.conversation.messageCount >= 3) {
-    return {
+  if (planReadiness.state === "ready_for_specific_plan_proposal") {
+    return finish({
       state: "planning_ready",
-      reasonSummary:
-        "Both members are engaged and the thread has enough live signal to try one concrete public next step.",
+      reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Push for one low-pressure plan with one time window and one place instead of more vague back-and-forth.",
-      suggestedPromptFamily: "plan_confirmation_nudge",
+        "Draft one concrete public proposal with a time window and a simple place, then keep the ask easy to accept, decline, or adjust.",
+      suggestedPromptFamily: "specific_plan_proposal",
+      priority: "high",
+    });
+  }
+
+  if (planReadiness.state === "ready_for_light_plan_ask") {
+    return finish({
+      state: "planning_ready",
+      reasonSummary: planReadiness.summary,
+      recommendedAction:
+        "Draft one low-pressure plan ask that tests readiness without sounding like a locked itinerary.",
+      suggestedPromptFamily: "light_plan_ask",
       priority: "normal",
-    };
+    });
   }
 
-  if (!match.plan && match.conversation.reciprocalExchange && match.conversation.messageCount >= 3) {
-    return {
+  if (planReadiness.state === "warming_up") {
+    return finish({
       state: "meaningful_exchange_active",
-      reasonSummary:
-        "The thread is reciprocal and still warm, but it needs one more grounded turn before concierge treats it as planning-ready.",
+      reasonSummary: planReadiness.summary,
       recommendedAction:
-        "Keep the exchange specific and easy to answer so the next move toward a real plan feels natural.",
-      suggestedPromptFamily: "reply_assist",
+        "Use one better bridge message so the next move toward a plan feels earned instead of abrupt.",
+      suggestedPromptFamily: "proposal_bridge",
       priority: "light",
-    };
+    });
   }
 
-  return {
+  return finish({
     state: "early_exchange_building",
-    reasonSummary:
-      "The conversation has started, but it still needs a little more back-and-forth before it becomes a real-world plan.",
+    reasonSummary: planReadiness.summary,
     recommendedAction:
       "Keep it warm with one better question or one clearer response before you ask for a plan.",
-    suggestedPromptFamily: "reply_assist",
+    suggestedPromptFamily: "proposal_bridge",
     priority: "light",
-  };
+  });
 }
 
 export function buildMemberReliabilitySummary(member: MemberDossier | null): MemberReliabilitySummary | null {
@@ -944,6 +1033,36 @@ export function buildConciergeDraft(
         draft: `Hi ${quiet} — you do not need a perfect opener here. A simple start is enough: “Hey ${lead}, Verami’s intro made this feel easy to answer. I’d be up for keeping this simple — what kind of first plan usually feels low-pressure for you?”`,
       };
     }
+    case "proposal_bridge":
+      return {
+        family,
+        title: "Proposal bridge",
+        rationale:
+          actionability?.planReadiness?.whyThisSuggestion ??
+          actionability?.reasonSummary ??
+          "The thread is warm enough to bridge toward a next step, but it still needs one more grounded turn before a proposal feels natural.",
+        draft: `Hi ${quiet} — the best move here is one bridge message instead of jumping straight into logistics: “I’m enjoying this. Before we overplan it, what kind of first meet-up usually feels low-pressure and easy for you?”`,
+      };
+    case "light_plan_ask":
+      return {
+        family,
+        title: "Light plan ask",
+        rationale:
+          actionability?.planReadiness?.whyThisSuggestion ??
+          actionability?.reasonSummary ??
+          "There is enough live exchange for one soft invite, but the ask should stay easy to answer and easy to decline.",
+        draft: `Hi ${quiet} — this looks ready for one light ask: “I’d be up for keeping this simple if you are. Would a quick coffee or walk sometime this week feel easy for you?”`,
+      };
+    case "specific_plan_proposal":
+      return {
+        family,
+        title: "Specific plan proposal",
+        rationale:
+          actionability?.planReadiness?.whyThisSuggestion ??
+          actionability?.reasonSummary ??
+          "The thread already has enough reciprocal signal to try one concrete public plan.",
+        draft: `Hi ${quiet} — this looks ready for one concrete option: “I’d be up for keeping this simple if you are. Would ${planLabel} sometime around ${match.plan?.startsAt ? planTime : "Thursday evening"} work, or is there another public option that feels easier?”`,
+      };
     case "reply_assist":
       return {
         family,
