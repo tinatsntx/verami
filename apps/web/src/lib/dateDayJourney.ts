@@ -112,6 +112,7 @@ export function buildDateDayModel(input: BuildDateDayModelInput): DateDayModel |
     currentSignal: dayOf.kind,
     canMarkViewed: dayOf.status === "day_of_check_in_needed" && !dayOf.viewedAt,
     canSignal:
+      dayOf.status !== "plan_upcoming" &&
       dayOf.status !== "conversation_closed" &&
       dayOf.status !== "post_plan_reflection_ready",
   };
