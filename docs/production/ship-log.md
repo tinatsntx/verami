@@ -2,6 +2,8 @@
 
 ## 2026-04-20
 
+- Phase 3V.1 adds DB-backed seeded route integration coverage for `/api/admin/experiments/journey/readout`, proving persisted journey experiment assignments, exposures, outcomes, inactive states, latest safe signals, auth/admin gating, and no user IDs/raw metadata/raw chemistry internals leak through the operator-only payload.
+
 - Phase 3V adds an operator-only journey experiment readout for the shipped decision experiments: `/api/admin/experiments/journey/readout` now aggregates active state, variants, assignment counts, exposure counts, outcome counts, and latest sanitized exposure/outcome signals without user IDs, raw metadata, raw chemistry internals, or member-facing disclosures.
 - Admin ops now renders that readout as a bounded decision-context card next to the existing ranking and chemistry surfaces, and match actionability carries one concise experiment-context note so operators can interpret guidance families without treating variants as public scores or automation triggers.
 - The readout intentionally stays high-level and internal-only; it is not a general analytics dashboard, does not change member-facing behavior, and does not broaden chemistry, scheduling, launch-governance, or outbound-message scope.
