@@ -1,5 +1,10 @@
 # Ship Log
 
+## 2026-04-21
+
+- Phase 3W.1 adds DB-backed seeded route integration coverage for `/api/admin/concierge/workspace`, proving the persisted concierge workspace payload carries the operator-safe chemistry, experiment, plan recovery, Date Stakes, stale activity, safety, date-day, outcome, and next-step ingredients needed by the 3W decision-quality layer without changing member-facing behavior.
+- The proof covers admin auth gating plus four concise workspace cases: clear next step, chemistry/recovery mixed signals, stale context, and safety-first follow-through, while guarding against raw chemistry internals, embeddings, vectors, raw metadata, or private seeded secrets leaking through the admin payload.
+
 ## 2026-04-20
 
 - Phase 3U.1 adds DB-backed seeded route integration coverage for `/api/admin/experiments/chemistry-rerank/evaluation`, proving persisted `chemistry_rerank_v1` assignments, exposures, outcomes, match-slate chemistry summary aggregation, auth/admin gating, tuning fields, and no user IDs/raw metadata/raw chemistry internals leak through the operator-only payload.
