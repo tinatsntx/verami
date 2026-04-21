@@ -2,6 +2,8 @@
 
 ## 2026-04-20
 
+- Phase 3U.1 adds DB-backed seeded route integration coverage for `/api/admin/experiments/chemistry-rerank/evaluation`, proving persisted `chemistry_rerank_v1` assignments, exposures, outcomes, match-slate chemistry summary aggregation, auth/admin gating, tuning fields, and no user IDs/raw metadata/raw chemistry internals leak through the operator-only payload.
+
 - Phase 3V.1 adds DB-backed seeded route integration coverage for `/api/admin/experiments/journey/readout`, proving persisted journey experiment assignments, exposures, outcomes, inactive states, latest safe signals, auth/admin gating, and no user IDs/raw metadata/raw chemistry internals leak through the operator-only payload.
 
 - Phase 3V adds an operator-only journey experiment readout for the shipped decision experiments: `/api/admin/experiments/journey/readout` now aggregates active state, variants, assignment counts, exposure counts, outcome counts, and latest sanitized exposure/outcome signals without user IDs, raw metadata, raw chemistry internals, or member-facing disclosures.
