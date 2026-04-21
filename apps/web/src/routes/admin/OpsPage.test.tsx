@@ -2499,6 +2499,18 @@ describe('OpsPage', () => {
         'Experiment context is present for warm intro and proposal assist plus other journey experiments. Use it as operator-only decision context, not a member-facing score or automation trigger.',
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText('Decision-quality check')).toBeInTheDocument();
+    expect(screen.getByText('Mixed Signals')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Experiment context is present, but live follow-through is the stronger signal for this next action.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Operator caution: Use the variant to understand the guidance family only;/,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText('Warm intro guidance · Avery')).toBeInTheDocument();
     expect(screen.getByText('Proposal assist · Jordan')).toBeInTheDocument();
     expect(screen.getByText('Chemistry rerank · Avery')).toBeInTheDocument();

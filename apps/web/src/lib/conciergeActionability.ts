@@ -878,14 +878,27 @@ export type ConciergePromptFamily =
   | 'safety_support_check_in'
   | 'safety_follow_up_support';
 
-export type ConciergeActionability = {
+export type ConciergeDecisionQuality =
+  | 'clear_next_step'
+  | 'mixed_signals'
+  | 'stale_context'
+  | 'safety_first'
+  | 'needs_human_judgment';
+
+type ConciergeActionabilityCore = {
   state: ConciergeActionabilityState;
   reasonSummary: string;
   recommendedAction: string;
   suggestedPromptFamily: ConciergePromptFamily;
   priority: 'light' | 'normal' | 'high';
+};
+
+export type ConciergeActionability = ConciergeActionabilityCore & {
   chemistryContext: string | null;
   experimentContext: string | null;
+  decisionQuality: ConciergeDecisionQuality;
+  decisionQualitySummary: string;
+  decisionQualityCaution: string | null;
   planReadiness: PlanReadinessModel | null;
 };
 
@@ -1010,6 +1023,132 @@ function buildExperimentContext(match: MatchDossier): string | null {
   return `Experiment context is present for ${labelText}${suffix}. Use it as operator-only decision context, not a member-facing score or automation trigger.`;
 }
 
+const operatorCautionStates = new Set<ConciergeActionabilityState>([
+  'date_day_recovery',
+  'date_day_help_requested',
+  'date_day_no_show_support',
+  'outcome_resolution_needed',
+  'outcome_recovery',
+  'soft_hold_follow_up',
+  'graceful_close_assist',
+  'post_plan_reflection_needed',
+  'plan_needs_confirmation',
+]);
+
+function buildDecisionQuality(
+  match: MatchDossier,
+  actionability: ConciergeActionabilityCore,
+  summary: MatchFollowThroughSummary | null,
+): Pick<
+  ConciergeActionability,
+  'decisionQuality' | 'decisionQualitySummary' | 'decisionQualityCaution'
+> {
+  const safetyActive =
+    actionability.state === 'hold_for_safety_review' ||
+    actionability.suggestedPromptFamily === 'safety_support_check_in' ||
+    actionability.suggestedPromptFamily === 'safety_follow_up_support' ||
+    match.safety.pairReportCount > 0 ||
+    match.safety.openModerationCases > 0 ||
+    summary?.safetyActive === true ||
+    match.plan?.outcomeLoop?.needsSafetyFollowUp === true ||
+    match.plan?.alignmentLoop?.needsSafetyFollowUp === true ||
+    match.plan?.nextStepLoop?.status === 'safety_follow_up_active';
+
+  if (safetyActive) {
+    return {
+      decisionQuality: 'safety_first',
+      decisionQualitySummary:
+        'Safety or moderation context should drive the operator posture before any other signal.',
+      decisionQualityCaution:
+        'Review the safety context first; do not use chemistry, experiment, or momentum signals to revive this match.',
+    };
+  }
+
+  const chemistryApplied = match.chemistryInfluence.some((entry) => entry.applied);
+  const hasJourneyExperiment = match.experiments.some(
+    (experiment) => experiment.key !== 'chemistry_rerank_v1',
+  );
+  const liveContextStale =
+    summary?.stalenessBucket === 'stale' ||
+    summary?.stalenessBucket === 'inactive' ||
+    (!summary &&
+      match.conversation.messageCount > 0 &&
+      isOlderThan(match.conversation.lastMessage?.createdAt ?? match.match.lastActivityAt, 4));
+
+  if (liveContextStale) {
+    return {
+      decisionQuality: 'stale_context',
+      decisionQualitySummary:
+        chemistryApplied || hasJourneyExperiment
+          ? 'Internal chemistry or experiment context exists, but the live match signal is stale.'
+          : 'The current recommendation is based on stale or inactive live match context.',
+      decisionQualityCaution:
+        'Confirm current member intent before nudging; live follow-through should outweigh older chemistry, experiment, or planning context.',
+    };
+  }
+
+  if (chemistryApplied && !match.conversation.reciprocalExchange) {
+    return {
+      decisionQuality: 'mixed_signals',
+      decisionQualitySummary:
+        'Chemistry assist is present, but the live conversation has not shown reciprocal exchange yet.',
+      decisionQualityCaution:
+        'Treat chemistry as background only; prioritize the opener/help path or wait for a live reply before escalating.',
+    };
+  }
+
+  if (
+    hasJourneyExperiment &&
+    summary &&
+    operatorCautionStates.has(actionability.state)
+  ) {
+    return {
+      decisionQuality: 'mixed_signals',
+      decisionQualitySummary:
+        'Experiment context is present, but live follow-through is the stronger signal for this next action.',
+      decisionQualityCaution:
+        'Use the variant to understand the guidance family only; do not let it override recovery, hold, or support-first signals.',
+    };
+  }
+
+  const secondDateAssist =
+    actionability.state === 'second_date_assist' ||
+    actionability.suggestedPromptFamily === 'second_date_follow_up' ||
+    actionability.suggestedPromptFamily === 'second_date_gentle_opener' ||
+    actionability.suggestedPromptFamily === 'second_date_specific_proposal' ||
+    actionability.suggestedPromptFamily === 'second_date_bridge';
+  const mutualSecondDateReady =
+    match.plan?.alignmentLoop?.mutualSecondDateReady === true ||
+    match.plan?.nextStepLoop?.alignmentStatus === 'mutual_second_date_ready';
+
+  if (secondDateAssist && !mutualSecondDateReady) {
+    return {
+      decisionQuality: 'mixed_signals',
+      decisionQualitySummary:
+        'Second-date support is possible, but mutual next-step alignment is not fully settled.',
+      decisionQualityCaution:
+        'Keep the language low-pressure and do not present this as a shared green light until both sides align.',
+    };
+  }
+
+  if (summary?.operatorHelpAvailable || operatorCautionStates.has(actionability.state)) {
+    return {
+      decisionQuality: 'needs_human_judgment',
+      decisionQualitySummary:
+        'The next move has a clear direction, but tone and timing still need operator judgment.',
+      decisionQualityCaution:
+        'Use the suggested draft as a starting point; keep the final action member-led and reversible.',
+    };
+  }
+
+  return {
+    decisionQuality: 'clear_next_step',
+    decisionQualitySummary:
+      'The current recommendation is supported by live match state and no stronger caution is active.',
+    decisionQualityCaution: null,
+  };
+}
+
 function summarizeSharedFit(match: MatchDossier | null, member: MemberDossier | null): string[] {
   if (!match || match.members.length < 2) {
     return member?.relationshipProfile.summaryBullets.slice(0, 2) ?? [];
@@ -1122,15 +1261,11 @@ function buildFollowThroughDrivenActionability(
 ): ConciergeActionability {
   const chemistryContext = buildChemistryContext(match);
   const experimentContext = buildExperimentContext(match);
-  const finish = (
-    actionability: Omit<
-      ConciergeActionability,
-      'planReadiness' | 'chemistryContext' | 'experimentContext'
-    >,
-  ): ConciergeActionability => ({
+  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => ({
     ...actionability,
     chemistryContext,
     experimentContext,
+    ...buildDecisionQuality(match, actionability, summary),
     planReadiness,
   });
 
@@ -1298,15 +1433,11 @@ export function buildConciergeActionability(
   const planReadiness = buildOperatorPlanReadiness(match);
   const chemistryContext = buildChemistryContext(match);
   const experimentContext = buildExperimentContext(match);
-  const finish = (
-    actionability: Omit<
-      ConciergeActionability,
-      'planReadiness' | 'chemistryContext' | 'experimentContext'
-    >,
-  ): ConciergeActionability => ({
+  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => ({
     ...actionability,
     chemistryContext,
     experimentContext,
+    ...buildDecisionQuality(match, actionability, null),
     planReadiness,
   });
 

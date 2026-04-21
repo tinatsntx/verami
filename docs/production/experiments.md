@@ -114,5 +114,6 @@ This document tracks the production-safe experiment keys wired into the member j
 - Operator routes can inspect experiment key, variant/copy family, latest exposure, and latest durable outcome in the concierge workspace.
 - `/api/admin/experiments/journey/readout` provides an operator-only aggregate readout for the shipped journey experiments: active/inactive state, variants, assignment counts, exposure counts, outcome counts, and latest sanitized exposure/outcome signal.
 - `/admin/ops` renders that readout as decision context only. Operators should use it to understand which guidance family or queue treatment they are seeing, not as public product scoring, member-facing rationale, or an automation trigger.
+- Concierge decision-quality checks interpret experiments and chemistry alongside live journey truth. If safety, stale context, recovery, or unresolved mutual alignment conflicts with an experiment variant, live operator judgment wins.
 - The readout deliberately omits user IDs, raw event metadata, raw chemistry internals, embeddings, vectors, and counterpart-private detail. Malformed or missing telemetry should collapse to zero/empty state instead of blocking the operator page.
 - This layer is deliberately not a general analytics dashboard, scheduler, or outbound messaging system.

@@ -2130,6 +2130,13 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Action editor')).toBeVisible();
     await expect(page.getByText('Chemistry influence')).toBeVisible();
     await expect(page.getByText('Bounded assist applied').first()).toBeVisible();
+    await expect(page.getByText('Decision-quality check')).toBeVisible();
+    await expect(page.getByText('Mixed Signals')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Experiment context is present, but live follow-through is the stronger signal for this next action.',
+      ),
+    ).toBeVisible();
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();

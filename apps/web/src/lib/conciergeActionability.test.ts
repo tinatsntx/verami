@@ -6,6 +6,7 @@ import {
   buildMatchFollowThroughSummary,
   buildMemberReliabilitySummary,
   type MatchDossier,
+  type MatchFollowThroughSummary,
   type MemberDossier,
 } from './conciergeActionability';
 
@@ -200,6 +201,30 @@ function createMatchDossier(overrides: Partial<MatchDossier> = {}): MatchDossier
   };
 }
 
+function createFollowThroughSummary(
+  overrides: Partial<MatchFollowThroughSummary> = {},
+): MatchFollowThroughSummary {
+  return {
+    primaryStatus: 'conversation_stalled',
+    queueBucket: 'conversation_stalled',
+    attentionLevel: 'normal',
+    recommendedAction: 'conversation_reengagement',
+    trajectory: 'The thread cooled after an initial exchange.',
+    currentFrictionPoint: 'The latest live conversation signal is stale.',
+    recommendedActionText: 'Confirm whether a light re-engagement still makes sense.',
+    reasonSummary: 'The thread needs one current signal before concierge pushes momentum.',
+    lastMeaningfulAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+    lastMeaningfulEvent: 'Last reply is outside the fresh follow-through window.',
+    stalenessBucket: 'stale',
+    operatorHelpAvailable: false,
+    safetyActive: false,
+    safetyFlags: [],
+    trustFlags: [],
+    bullets: [],
+    ...overrides,
+  };
+}
+
 describe('conciergeActionability', () => {
   it('holds for safety review when safety signals are present', () => {
     const actionability = buildConciergeActionability(
@@ -211,6 +236,8 @@ describe('conciergeActionability', () => {
 
     expect(actionability?.state).toBe('hold_for_safety_review');
     expect(actionability?.suggestedPromptFamily).toBe('safety_support_check_in');
+    expect(actionability?.decisionQuality).toBe('safety_first');
+    expect(actionability?.decisionQualityCaution).toContain('Review the safety context first');
   });
 
   it('recommends a plan prompt once the exchange is reciprocal', () => {
@@ -219,6 +246,8 @@ describe('conciergeActionability', () => {
     expect(actionability?.state).toBe('planning_ready');
     expect(actionability?.suggestedPromptFamily).toBe('light_plan_ask');
     expect(actionability?.planReadiness?.state).toBe('ready_for_light_plan_ask');
+    expect(actionability?.decisionQuality).toBe('clear_next_step');
+    expect(actionability?.decisionQualitySummary).toContain('supported by live match state');
   });
 
   it('keeps chemistry influence subordinate when a bounded rerank was applied', () => {
@@ -244,6 +273,71 @@ describe('conciergeActionability', () => {
 
     expect(actionability?.chemistryContext).toContain('lightly influenced');
     expect(actionability?.chemistryContext).toContain('trust, consent, and live journey signals');
+  });
+
+  it('flags mixed decision quality when chemistry assist is present before reciprocal exchange', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        conversation: {
+          messageCount: 1,
+          reciprocalExchange: false,
+          lastMessage: {
+            senderId: 'member-a',
+            senderName: 'Avery',
+            text: 'Would coffee feel easy this week?',
+            createdAt: new Date().toISOString(),
+          },
+        },
+        chemistryInfluence: [
+          {
+            memberId: 'member-a',
+            memberName: 'Avery',
+            counterpartId: 'member-b',
+            counterpartName: 'Jordan',
+            eligible: true,
+            applied: true,
+            state: 'applied',
+            reason: 'applied',
+            confidenceBucket: 'high',
+            boostBand: 'small',
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.decisionQuality).toBe('mixed_signals');
+    expect(actionability?.decisionQualitySummary).toContain(
+      'has not shown reciprocal exchange yet',
+    );
+    expect(actionability?.decisionQualityCaution).toContain('Treat chemistry as background only');
+  });
+
+  it('flags stale decision quality when experiment context exists but follow-through is stale', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        followThrough: createFollowThroughSummary(),
+        experiments: [
+          {
+            userId: 'member-a',
+            userLabel: 'Avery',
+            key: 'conversation_reengagement_v1',
+            variant: 'gentle_reconnect',
+            memberVisible: true,
+            copyFamily: 'gentle',
+            latestExposureSurface: 'conversation_reengagement.exposed:dashboard_messages',
+            latestExposureAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+            latestOutcomeType: null,
+            latestOutcomeAt: null,
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.decisionQuality).toBe('stale_context');
+    expect(actionability?.decisionQualitySummary).toContain('live match signal is stale');
+    expect(actionability?.decisionQualityCaution).toContain('Confirm current member intent');
   });
 
   it('explains when chemistry was available but the bounded rerank held baseline ordering', () => {
@@ -308,6 +402,44 @@ describe('conciergeActionability', () => {
     expect(actionability?.experimentContext).toBe(
       'Experiment context is present for warm intro and proposal assist. Use it as operator-only decision context, not a member-facing score or automation trigger.',
     );
+  });
+
+  it('flags mixed decision quality when experiment context is outweighed by live recovery work', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        followThrough: createFollowThroughSummary({
+          primaryStatus: 'plan_recovery',
+          queueBucket: 'plan_recovery',
+          attentionLevel: 'high',
+          recommendedAction: 'plan_recovery',
+          recommendedActionText: 'Recover the current plan before any proposal assist copy.',
+          reasonSummary: 'A member asked for a different time, so recovery comes first.',
+          stalenessBucket: 'fresh',
+          operatorHelpAvailable: true,
+        }),
+        experiments: [
+          {
+            userId: 'member-b',
+            userLabel: 'Jordan',
+            key: 'proposal_assist_v1',
+            variant: 'specific_proposal',
+            memberVisible: true,
+            copyFamily: 'specific',
+            latestExposureSurface: 'proposal_assist.exposed:dashboard_messages_plan_readiness',
+            latestExposureAt: new Date().toISOString(),
+            latestOutcomeType: null,
+            latestOutcomeAt: null,
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.decisionQuality).toBe('mixed_signals');
+    expect(actionability?.decisionQualitySummary).toContain(
+      'live follow-through is the stronger signal',
+    );
+    expect(actionability?.decisionQualityCaution).toContain('do not let it override recovery');
   });
 
   it('maps the shared follow-through summary into queue-driven operator actionability', () => {
@@ -610,6 +742,8 @@ describe('conciergeActionability', () => {
 
     expect(actionability?.state).toBe('second_date_assist');
     expect(actionability?.suggestedPromptFamily).toBe('second_date_follow_up');
+    expect(actionability?.decisionQuality).toBe('mixed_signals');
+    expect(actionability?.decisionQualityCaution).toContain('shared green light');
     expect(draft?.title).toBe('Second-date follow-up');
     expect(draft?.draft).toContain('second-date follow-up');
   });

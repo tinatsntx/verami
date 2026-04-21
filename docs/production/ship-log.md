@@ -167,6 +167,10 @@
 
 ## 2026-04-20
 
+- Phase 3W adds an operator-only decision-quality review layer to concierge actionability so existing chemistry, experiment, follow-through, plan, date-day, outcome, and next-step signals are interpreted as clear next step, mixed signals, stale context, safety-first, or needs-human-judgment instead of a hidden score.
+- Match dossiers now show one bounded decision-quality check under the best next concierge action, including concise cautions when live follow-through outweighs experiment context, chemistry exists before reciprocal exchange, safety overrides momentum, or stale context needs a fresh member signal.
+- The slice stays web/admin-only and does not add backend payload fields, member-facing UI, automation, public scoring, or a general analytics dashboard.
+
 - Phase 3R adds a shared internal follow-through intelligence layer in the concierge workspace so queue placement, dossier summaries, and operator next-step recommendations all derive from the same saved intro, conversation, plan, date-day, outcome, and next-step truth instead of ad hoc UI branches.
 - Admin queue buckets are now normalized around real operator needs like opener help, stalled conversations, plan recovery, date-day attention, outcome follow-up, second-date follow-up, graceful close follow-up, safety follow-up, and resolved threads, with a bucket-sync guard that snaps the selected queue view to the selected dossier when the default bucket is empty.
 - Member and match dossiers now surface a compact internal summary for trajectory, current friction point, recommended next action, safety and trust flags, and last meaningful progress, while the operator actionability model consumes the same follow-through payload to keep assistive draft families aligned with the queue.
