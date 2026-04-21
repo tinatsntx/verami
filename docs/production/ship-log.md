@@ -2,6 +2,7 @@
 
 ## 2026-04-20
 
+- Phase 3U was reconciled against current branch head at `081daae` and now has direct admin route contract coverage for `/api/admin/experiments/chemistry-rerank/evaluation`, including auth/admin gating, populated operator-safe payload shape, empty states, and a raw-internals guard.
 - Phase 3U adds an operator-only chemistry evaluation layer on top of the bounded 3T rerank: admin ops now reads cached member-safe chemistry summaries plus `chemistry_rerank_v1` assignment/exposure/outcome counts to show eligible vs applied vs held-baseline volume, safe reason buckets, confidence buckets, boost bands, and per-variant downstream outcomes without exposing raw chemistry internals or public scores.
 - The chemistry rerank guardrails are now centralized and inspectable in one place, so the live top-window scope, score-delta window, staleness threshold, confidence floor, and max boost band can be tightened from one backend source of truth instead of drifting across the service and operator UI.
 - Concierge actionability and the match dossier now carry one explicit chemistry context line that keeps chemistry subordinate to trust, consent, verification, and live journey signals rather than letting operators over-index on it as a dominant ranking feature.

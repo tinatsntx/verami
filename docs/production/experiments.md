@@ -85,6 +85,7 @@ This document tracks the production-safe experiment keys wired into the member j
   - `/admin/ops` chemistry rerank evaluation card
   - sourced only from cached member-safe slate summaries plus experiment assignment/exposure/outcome counts
   - tuning surfaces the live top-window, score-delta, staleness, confidence, and max-boost guardrails so operators can tighten the feature without widening it into a general analytics project
+  - route contract coverage locks admin gating, populated payload shape, empty states, and the absence of raw chemistry internals
 - Success signals:
   - applied remains a minority of eligible candidates
   - assist shows healthier downstream match-opened / chat-started / plan-ready / plan-confirmed / positive follow-through counts than control
