@@ -2,6 +2,10 @@
 
 ## 2026-04-20
 
+- Phase 3V adds an operator-only journey experiment readout for the shipped decision experiments: `/api/admin/experiments/journey/readout` now aggregates active state, variants, assignment counts, exposure counts, outcome counts, and latest sanitized exposure/outcome signals without user IDs, raw metadata, raw chemistry internals, or member-facing disclosures.
+- Admin ops now renders that readout as a bounded decision-context card next to the existing ranking and chemistry surfaces, and match actionability carries one concise experiment-context note so operators can interpret guidance families without treating variants as public scores or automation triggers.
+- The readout intentionally stays high-level and internal-only; it is not a general analytics dashboard, does not change member-facing behavior, and does not broaden chemistry, scheduling, launch-governance, or outbound-message scope.
+
 - Phase 3U was reconciled against current branch head at `081daae` and now has direct admin route contract coverage for `/api/admin/experiments/chemistry-rerank/evaluation`, including auth/admin gating, populated operator-safe payload shape, empty states, and a raw-internals guard.
 - Phase 3U adds an operator-only chemistry evaluation layer on top of the bounded 3T rerank: admin ops now reads cached member-safe chemistry summaries plus `chemistry_rerank_v1` assignment/exposure/outcome counts to show eligible vs applied vs held-baseline volume, safe reason buckets, confidence buckets, boost bands, and per-variant downstream outcomes without exposing raw chemistry internals or public scores.
 - The chemistry rerank guardrails are now centralized and inspectable in one place, so the live top-window scope, score-delta window, staleness threshold, confidence floor, and max boost band can be tightened from one backend source of truth instead of drifting across the service and operator UI.

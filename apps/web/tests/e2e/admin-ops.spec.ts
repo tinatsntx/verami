@@ -112,6 +112,96 @@ test.describe('Admin ops health', () => {
         }),
       });
     });
+    await page.route('**/api/admin/experiments/journey/readout', (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          item: {
+            generatedAt: '2026-03-16T12:00:00.000Z',
+            featureEnabled: true,
+            totals: { experiments: 5, active: 4, assignments: 28, exposures: 19, outcomes: 8 },
+            items: [
+              {
+                key: 'warm_intro_guidance_v1',
+                active: true,
+                memberVisible: true,
+                assignmentUnit: 'user',
+                exposureEvent: 'intro_guidance.exposed',
+                exposureSurfaces: ['dashboard_matches_warm_intro'],
+                outcomeTypes: ['intro_guidance.chat_started'],
+                experiment: {
+                  id: 'exp-warm-1',
+                  key: 'warm_intro_guidance_v1',
+                  active: true,
+                  startAt: '2026-03-16T00:00:00.000Z',
+                  endAt: null,
+                  variants: ['control', 'affirming_bridge'],
+                },
+                variants: [
+                  {
+                    variant: 'affirming_bridge',
+                    copyFamily: 'affirming',
+                    assignments: 5,
+                    exposures: 4,
+                    outcomes: [{ type: 'intro_guidance.chat_started', count: 2 }],
+                  },
+                ],
+                latestExposure: {
+                  variant: 'affirming_bridge',
+                  surface: 'dashboard_matches_warm_intro',
+                  createdAt: '2026-03-16T11:45:00.000Z',
+                },
+                latestOutcome: {
+                  variant: 'affirming_bridge',
+                  type: 'intro_guidance.chat_started',
+                  createdAt: '2026-03-16T11:50:00.000Z',
+                },
+                totals: { assignments: 5, exposures: 4, outcomes: 2 },
+              },
+              {
+                key: 'concierge_queue_strategy_v1',
+                active: true,
+                memberVisible: false,
+                assignmentUnit: 'user',
+                exposureEvent: 'concierge_queue_strategy.exposed',
+                exposureSurfaces: ['admin_concierge_workspace'],
+                outcomeTypes: ['concierge_queue_strategy.action_saved'],
+                experiment: {
+                  id: 'exp-queue-1',
+                  key: 'concierge_queue_strategy_v1',
+                  active: true,
+                  startAt: '2026-03-16T00:00:00.000Z',
+                  endAt: null,
+                  variants: ['control', 'follow_through_priority'],
+                },
+                variants: [
+                  {
+                    variant: 'follow_through_priority',
+                    copyFamily: 'follow_through',
+                    assignments: 3,
+                    exposures: 3,
+                    outcomes: [{ type: 'concierge_queue_strategy.action_saved', count: 1 }],
+                  },
+                ],
+                latestExposure: {
+                  variant: 'follow_through_priority',
+                  surface: 'admin_concierge_workspace',
+                  createdAt: '2026-03-16T11:40:00.000Z',
+                },
+                latestOutcome: {
+                  variant: 'follow_through_priority',
+                  type: 'concierge_queue_strategy.action_saved',
+                  createdAt: '2026-03-16T11:55:00.000Z',
+                },
+                totals: { assignments: 3, exposures: 3, outcomes: 1 },
+              },
+            ],
+          },
+        }),
+      });
+    });
     await page.route('**/api/admin/experiments/chemistry-rerank/evaluation', (route) => {
       route.fulfill({
         status: 200,
@@ -730,7 +820,8 @@ test.describe('Admin ops health', () => {
           variant: 'specific_proposal',
           memberVisible: true,
           copyFamily: 'specific',
-          latestExposureSurface: 'proposal_assist.exposed:dashboard_messages_plan_readiness:match-1',
+          latestExposureSurface:
+            'proposal_assist.exposed:dashboard_messages_plan_readiness:match-1',
           latestExposureAt: '2026-03-16T11:35:00.000Z',
           latestOutcomeType: 'proposal_assist.plan_confirmed',
           latestOutcomeAt: '2026-03-16T11:40:00.000Z',
@@ -1471,8 +1562,7 @@ test.describe('Admin ops health', () => {
               variant: 'assist',
               memberVisible: false,
               copyFamily: 'bounded_assist',
-              latestExposureSurface:
-                'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
+              latestExposureSurface: 'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
               latestExposureAt: new Date().toISOString(),
               latestOutcomeType: 'chemistry_rerank.applied',
               latestOutcomeAt: new Date().toISOString(),
@@ -2026,6 +2116,11 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Concierge load')).toBeVisible();
     await expect(page.getByText('Operator message support')).toBeVisible();
     await expect(page.getByText('Plan readiness / proposal assist')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Journey experiment readout' })).toBeVisible();
+    await expect(page.getByText('Operator-only treatment')).toBeVisible();
+    await expect(
+      page.getByText('Outcome intro guidance · chat started · affirming bridge'),
+    ).toBeVisible();
     await expect(page.getByText('Chemistry rerank · Avery')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Chemistry rerank evaluation' })).toBeVisible();
     await expect(page.getByText('Safe reason breakdown')).toBeVisible();

@@ -24,6 +24,7 @@ import {
   buildMemberReliabilitySummary,
   conciergeQueueBucketLabels,
   conciergeActionTypeLabels,
+  type AdminJourneyExperimentKey,
   type AdminConciergeWorkspace,
   type ConciergeActionRecord,
   type ConciergePromptFamily,
@@ -212,6 +213,64 @@ type ChemistryRerankEvaluation = {
       count: number;
     }>;
   }>;
+};
+
+type JourneyExperimentReadoutVariant = {
+  variant: string;
+  copyFamily: string | null;
+  assignments: number;
+  exposures: number;
+  outcomes: Array<{
+    type: string;
+    count: number;
+  }>;
+};
+
+type JourneyExperimentReadoutItem = {
+  key: AdminJourneyExperimentKey;
+  active: boolean;
+  memberVisible: boolean;
+  assignmentUnit: 'user';
+  exposureEvent: string;
+  exposureSurfaces: string[];
+  outcomeTypes: string[];
+  experiment: {
+    id: string;
+    key: AdminJourneyExperimentKey;
+    active: boolean;
+    startAt: string | null;
+    endAt: string | null;
+    variants: string[];
+  } | null;
+  variants: JourneyExperimentReadoutVariant[];
+  latestExposure: {
+    variant: string;
+    surface: string;
+    createdAt: string;
+  } | null;
+  latestOutcome: {
+    variant: string;
+    type: string;
+    createdAt: string;
+  } | null;
+  totals: {
+    assignments: number;
+    exposures: number;
+    outcomes: number;
+  };
+};
+
+type JourneyExperimentReadout = {
+  generatedAt: string;
+  featureEnabled: boolean;
+  totals: {
+    experiments: number;
+    active: number;
+    assignments: number;
+    exposures: number;
+    outcomes: number;
+  };
+  items: JourneyExperimentReadoutItem[];
 };
 
 type TrustFeatureStatus = {
@@ -903,9 +962,7 @@ function formatStatusLabel(value: string | null | undefined): string {
   return value ? value.replaceAll('_', ' ') : 'unknown';
 }
 
-function formatJourneyExperimentKeyLabel(
-  value: NonNullable<AdminConciergeWorkspace['experiments']['queueStrategy']>['key'],
-): string {
+function formatJourneyExperimentKeyLabel(value: AdminJourneyExperimentKey): string {
   if (value === 'concierge_queue_strategy_v1') {
     return 'Concierge queue strategy';
   }
@@ -915,26 +972,49 @@ function formatJourneyExperimentKeyLabel(
   if (value === 'conversation_reengagement_v1') {
     return 'Conversation re-engagement';
   }
+  if (value === 'chemistry_rerank_v1') {
+    return 'Chemistry rerank';
+  }
   return 'Proposal assist';
+}
+
+function formatJourneyExperimentVariantName(variant: string, copyFamily: string | null): string {
+  const variantLabel = variant
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const copyFamilyLabel =
+    copyFamily && copyFamily !== variant
+      ? copyFamily.replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+      : null;
+  return copyFamilyLabel ? `${variantLabel} (${copyFamilyLabel})` : variantLabel;
 }
 
 function formatJourneyExperimentVariantLabel(
   experiment: NonNullable<AdminConciergeWorkspace['experiments']['queueStrategy']>,
 ): string {
-  const variantLabel = experiment.variant
-    .replaceAll('_', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  const copyFamilyLabel =
-    experiment.copyFamily && experiment.copyFamily !== experiment.variant
-      ? experiment.copyFamily
-          .replaceAll('_', ' ')
-          .replace(/\b\w/g, (letter) => letter.toUpperCase())
-      : null;
-  return copyFamilyLabel ? `${variantLabel} (${copyFamilyLabel})` : variantLabel;
+  return formatJourneyExperimentVariantName(experiment.variant, experiment.copyFamily);
 }
 
 function formatJourneyExperimentOutcomeLabel(value: string | null): string {
   return value ? value.replaceAll('.', ' · ').replaceAll('_', ' ') : 'No outcome yet';
+}
+
+function formatJourneyExperimentSurfaceLabel(value: string | null): string {
+  return value ? value.replaceAll('_', ' ') : 'No exposure yet';
+}
+
+function formatJourneyReadoutLatestSignal(item: JourneyExperimentReadoutItem): string {
+  if (item.latestOutcome) {
+    return `Outcome ${formatJourneyExperimentOutcomeLabel(item.latestOutcome.type)} · ${formatStatusLabel(
+      item.latestOutcome.variant,
+    )}`;
+  }
+  if (item.latestExposure) {
+    return `Exposure ${formatJourneyExperimentSurfaceLabel(
+      item.latestExposure.surface,
+    )} · ${formatStatusLabel(item.latestExposure.variant)}`;
+  }
+  return 'No exposure or outcome yet';
 }
 
 function formatChemistryReasonLabel(
@@ -1217,6 +1297,8 @@ export function OpsPage() {
   const [chemistryEvaluation, setChemistryEvaluation] = useState<ChemistryRerankEvaluation | null>(
     null,
   );
+  const [journeyExperimentReadout, setJourneyExperimentReadout] =
+    useState<JourneyExperimentReadout | null>(null);
   const [pilotHealth, setPilotHealth] = useState<PilotHealthSnapshot | null>(null);
   const [releaseEvidence, setReleaseEvidence] = useState<ReleaseEvidenceBundle | null>(null);
   const [conciergeWorkspace, setConciergeWorkspace] = useState<AdminConciergeWorkspace | null>(
@@ -1326,6 +1408,7 @@ export function OpsPage() {
         matchOpsResp,
         rolloutResp,
         chemistryEvaluationResp,
+        journeyExperimentReadoutResp,
         pilotHealthResp,
         releaseEvidenceResp,
         conciergeWorkspaceResp,
@@ -1339,6 +1422,9 @@ export function OpsPage() {
         ),
         fetchJson<{ ok: true; item: ChemistryRerankEvaluation }>(
           '/api/admin/experiments/chemistry-rerank/evaluation',
+        ),
+        fetchJson<{ ok: true; item: JourneyExperimentReadout }>(
+          '/api/admin/experiments/journey/readout',
         ),
         fetchJson<{ item: PilotHealthSnapshot }>('/api/admin/pilot/health'),
         fetchJson<{ item: ReleaseEvidenceBundle }>('/api/admin/release/evidence'),
@@ -1363,6 +1449,7 @@ export function OpsPage() {
       setMatchOps(matchOpsResp.metrics);
       setRankingRollout(rolloutResp);
       setChemistryEvaluation(chemistryEvaluationResp.item);
+      setJourneyExperimentReadout(journeyExperimentReadoutResp.item);
       setPilotHealth(pilotHealthResp.item);
       setReleaseEvidence(releaseEvidenceResp.item);
       setConciergeWorkspace(conciergeWorkspaceResp.workspace);
@@ -1540,6 +1627,36 @@ export function OpsPage() {
         );
       }),
     [rankingRollout],
+  );
+
+  const journeyExperimentRows = useMemo(
+    () =>
+      (journeyExperimentReadout?.items ?? []).map((item) => (
+        <tr key={item.key}>
+          <td>
+            {formatJourneyExperimentKeyLabel(item.key)}
+            <br />
+            <small>{item.memberVisible ? 'Member-surface copy' : 'Operator-only treatment'}</small>
+          </td>
+          <td>
+            {item.active ? 'Active' : 'Inactive'}
+            <br />
+            <small>{item.experiment ? 'configured' : 'not configured'}</small>
+          </td>
+          <td>
+            {item.variants
+              .map((variant) =>
+                formatJourneyExperimentVariantName(variant.variant, variant.copyFamily),
+              )
+              .join(' · ')}
+          </td>
+          <td>{item.totals.assignments}</td>
+          <td>{item.totals.exposures}</td>
+          <td>{item.totals.outcomes}</td>
+          <td>{formatJourneyReadoutLatestSignal(item)}</td>
+        </tr>
+      )),
+    [journeyExperimentReadout],
   );
 
   const chemistryVariantRows = useMemo(
@@ -3932,6 +4049,78 @@ export function OpsPage() {
 
         <div className="ops-card ops-card--wide">
           <div className="ops-card__header">
+            <h2>Journey experiment readout</h2>
+            <p className="muted">
+              Operator-only assignment, exposure, and outcome context for shipped journey decisions.
+            </p>
+          </div>
+          {journeyExperimentReadout ? (
+            <>
+              <div className="ops-kpi-grid">
+                <div className="ops-kpi">
+                  <span>Experiment flag</span>
+                  <strong>{journeyExperimentReadout.featureEnabled ? 'On' : 'Off'}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Registered experiments</span>
+                  <strong>{journeyExperimentReadout.totals.experiments}</strong>
+                  <small>{journeyExperimentReadout.totals.active} active right now</small>
+                </div>
+                <div className="ops-kpi">
+                  <span>Assignments</span>
+                  <strong>{journeyExperimentReadout.totals.assignments}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Exposures</span>
+                  <strong>{journeyExperimentReadout.totals.exposures}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Outcomes</span>
+                  <strong>{journeyExperimentReadout.totals.outcomes}</strong>
+                </div>
+                <div className="ops-kpi">
+                  <span>Latest refresh</span>
+                  <strong>{new Date(journeyExperimentReadout.generatedAt).toLocaleString()}</strong>
+                </div>
+              </div>
+
+              <div className="ops-note">
+                Internal-only readout. Treat variants as decision context for operator judgment, not
+                member-facing rationale, public scores, or automation triggers.
+              </div>
+
+              <div className="ops-table-wrapper">
+                <table className="ops-table">
+                  <thead>
+                    <tr>
+                      <th>Experiment</th>
+                      <th>Status</th>
+                      <th>Variants</th>
+                      <th>Assignments</th>
+                      <th>Exposures</th>
+                      <th>Outcomes</th>
+                      <th>Latest signal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {journeyExperimentRows.length ? (
+                      journeyExperimentRows
+                    ) : (
+                      <tr>
+                        <td colSpan={7}>No journey experiment readout available yet.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <p className="muted">No journey experiment readout loaded yet.</p>
+          )}
+        </div>
+
+        <div className="ops-card ops-card--wide">
+          <div className="ops-card__header">
             <h2>Chemistry rerank evaluation</h2>
             <p className="muted">
               Internal-only guardrails and outcome readouts for the bounded chemistry assist.
@@ -3971,7 +4160,9 @@ export function OpsPage() {
                 <div className="ops-kpi">
                   <span>Inactive / no signal</span>
                   <strong>{chemistryEvaluation.slateSummary.inactive}</strong>
-                  <small>Trust, consent, or chemistry readiness kept baseline ordering intact</small>
+                  <small>
+                    Trust, consent, or chemistry readiness kept baseline ordering intact
+                  </small>
                 </div>
                 <div className="ops-kpi">
                   <span>Applied within eligible</span>

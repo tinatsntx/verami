@@ -39,6 +39,7 @@ import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
 import { buildChemistryRerankEvaluation } from "../services/chemistryRerankEvaluation";
+import { buildJourneyExperimentReadout } from "../services/journeyExperimentReadout";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getFirstCohortActivationGate } from "../services/releaseSignoff";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
@@ -1230,6 +1231,14 @@ router.get(
   "/experiments/chemistry-rerank/evaluation",
   asyncHandler(async (_req, res) => {
     const item = await buildChemistryRerankEvaluation();
+    res.json({ ok: true, item });
+  }),
+);
+
+router.get(
+  "/experiments/journey/readout",
+  asyncHandler(async (_req, res) => {
+    const item = await buildJourneyExperimentReadout();
     res.json({ ok: true, item });
   }),
 );

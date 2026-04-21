@@ -885,6 +885,7 @@ export type ConciergeActionability = {
   suggestedPromptFamily: ConciergePromptFamily;
   priority: 'light' | 'normal' | 'high';
   chemistryContext: string | null;
+  experimentContext: string | null;
   planReadiness: PlanReadinessModel | null;
 };
 
@@ -977,6 +978,36 @@ function buildChemistryContext(match: MatchDossier): string | null {
   }
 
   return 'Chemistry did not produce a usable rerank signal for this match, so the baseline curated order stayed intact.';
+}
+
+function formatExperimentContextKey(key: AdminJourneyExperimentKey): string {
+  if (key === 'warm_intro_guidance_v1') {
+    return 'warm intro';
+  }
+  if (key === 'conversation_reengagement_v1') {
+    return 'conversation re-engagement';
+  }
+  if (key === 'proposal_assist_v1') {
+    return 'proposal assist';
+  }
+  if (key === 'chemistry_rerank_v1') {
+    return 'chemistry rerank';
+  }
+  return 'queue strategy';
+}
+
+function buildExperimentContext(match: MatchDossier): string | null {
+  if (!match.experiments.length) {
+    return null;
+  }
+
+  const labels = Array.from(
+    new Set(match.experiments.map((experiment) => formatExperimentContextKey(experiment.key))),
+  ).slice(0, 2);
+  const labelText = labels.length === 1 ? labels[0] : labels.join(' and ');
+  const suffix = match.experiments.length > labels.length ? ' plus other journey experiments' : '';
+
+  return `Experiment context is present for ${labelText}${suffix}. Use it as operator-only decision context, not a member-facing score or automation trigger.`;
 }
 
 function summarizeSharedFit(match: MatchDossier | null, member: MemberDossier | null): string[] {
@@ -1090,11 +1121,16 @@ function buildFollowThroughDrivenActionability(
   planReadiness: PlanReadinessModel,
 ): ConciergeActionability {
   const chemistryContext = buildChemistryContext(match);
+  const experimentContext = buildExperimentContext(match);
   const finish = (
-    actionability: Omit<ConciergeActionability, 'planReadiness' | 'chemistryContext'>,
+    actionability: Omit<
+      ConciergeActionability,
+      'planReadiness' | 'chemistryContext' | 'experimentContext'
+    >,
   ): ConciergeActionability => ({
     ...actionability,
     chemistryContext,
+    experimentContext,
     planReadiness,
   });
 
@@ -1261,11 +1297,16 @@ export function buildConciergeActionability(
 
   const planReadiness = buildOperatorPlanReadiness(match);
   const chemistryContext = buildChemistryContext(match);
+  const experimentContext = buildExperimentContext(match);
   const finish = (
-    actionability: Omit<ConciergeActionability, 'planReadiness' | 'chemistryContext'>,
+    actionability: Omit<
+      ConciergeActionability,
+      'planReadiness' | 'chemistryContext' | 'experimentContext'
+    >,
   ): ConciergeActionability => ({
     ...actionability,
     chemistryContext,
+    experimentContext,
     planReadiness,
   });
 

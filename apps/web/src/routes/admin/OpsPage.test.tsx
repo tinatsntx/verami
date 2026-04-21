@@ -624,7 +624,8 @@ describe('OpsPage', () => {
             variant: 'follow_through_priority',
             memberVisible: false,
             copyFamily: 'follow_through',
-            latestExposureSurface: 'concierge_queue_strategy.exposed:admin_concierge_workspace:match:match-1',
+            latestExposureSurface:
+              'concierge_queue_strategy.exposed:admin_concierge_workspace:match:match-1',
             latestExposureAt: '2026-03-16T12:06:00.000Z',
             latestOutcomeType: 'concierge_queue_strategy.action_completed',
             latestOutcomeAt: '2026-03-16T12:18:00.000Z',
@@ -1040,8 +1041,7 @@ describe('OpsPage', () => {
               variant: 'assist',
               memberVisible: false,
               copyFamily: 'bounded_assist',
-              latestExposureSurface:
-                'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
+              latestExposureSurface: 'chemistry_rerank.exposed:matches_curated_slate:match:match-1',
               latestExposureAt: '2026-03-16T12:10:00.000Z',
               latestOutcomeType: 'chemistry_rerank.applied',
               latestOutcomeAt: '2026-03-16T12:20:00.000Z',
@@ -1212,6 +1212,143 @@ describe('OpsPage', () => {
                 assignments: [{ variant: 'stability_rcfa', count: 1 }],
                 exposures: [{ variant: 'stability_rcfa', count: 1 }],
                 outcomes: [{ variant: 'stability_rcfa', type: 'successful_date', count: 1 }],
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } },
+            ),
+          );
+        }
+
+        if (url.includes('/api/admin/experiments/journey/readout')) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                ok: true,
+                item: {
+                  generatedAt: '2026-03-16T12:00:00.000Z',
+                  featureEnabled: true,
+                  totals: {
+                    experiments: 5,
+                    active: 4,
+                    assignments: 28,
+                    exposures: 19,
+                    outcomes: 8,
+                  },
+                  items: [
+                    {
+                      key: 'warm_intro_guidance_v1',
+                      active: true,
+                      memberVisible: true,
+                      assignmentUnit: 'user',
+                      exposureEvent: 'intro_guidance.exposed',
+                      exposureSurfaces: [
+                        'dashboard_overview_warm_intro',
+                        'dashboard_matches_warm_intro',
+                        'dashboard_messages_warm_intro',
+                      ],
+                      outcomeTypes: [
+                        'intro_guidance.viewed',
+                        'intro_guidance.responded',
+                        'intro_guidance.chat_started',
+                      ],
+                      experiment: {
+                        id: 'exp-warm-1',
+                        key: 'warm_intro_guidance_v1',
+                        active: true,
+                        startAt: '2026-03-16T00:00:00.000Z',
+                        endAt: null,
+                        variants: ['control', 'affirming_bridge', 'direct_open'],
+                      },
+                      variants: [
+                        {
+                          variant: 'control',
+                          copyFamily: 'balanced',
+                          assignments: 4,
+                          exposures: 3,
+                          outcomes: [
+                            { type: 'intro_guidance.viewed', count: 2 },
+                            { type: 'intro_guidance.responded', count: 1 },
+                            { type: 'intro_guidance.chat_started', count: 1 },
+                          ],
+                        },
+                        {
+                          variant: 'affirming_bridge',
+                          copyFamily: 'affirming',
+                          assignments: 5,
+                          exposures: 4,
+                          outcomes: [
+                            { type: 'intro_guidance.viewed', count: 2 },
+                            { type: 'intro_guidance.responded', count: 1 },
+                            { type: 'intro_guidance.chat_started', count: 1 },
+                          ],
+                        },
+                      ],
+                      latestExposure: {
+                        variant: 'affirming_bridge',
+                        surface: 'dashboard_matches_warm_intro',
+                        createdAt: '2026-03-16T11:45:00.000Z',
+                      },
+                      latestOutcome: {
+                        variant: 'affirming_bridge',
+                        type: 'intro_guidance.chat_started',
+                        createdAt: '2026-03-16T11:50:00.000Z',
+                      },
+                      totals: {
+                        assignments: 9,
+                        exposures: 7,
+                        outcomes: 8,
+                      },
+                    },
+                    {
+                      key: 'concierge_queue_strategy_v1',
+                      active: true,
+                      memberVisible: false,
+                      assignmentUnit: 'user',
+                      exposureEvent: 'concierge_queue_strategy.exposed',
+                      exposureSurfaces: ['admin_concierge_workspace'],
+                      outcomeTypes: [
+                        'concierge_queue_strategy.action_saved',
+                        'concierge_queue_strategy.action_claimed',
+                        'concierge_queue_strategy.action_completed',
+                      ],
+                      experiment: {
+                        id: 'exp-queue-1',
+                        key: 'concierge_queue_strategy_v1',
+                        active: true,
+                        startAt: '2026-03-16T00:00:00.000Z',
+                        endAt: null,
+                        variants: [
+                          'control',
+                          'intro_conversion_priority',
+                          'follow_through_priority',
+                        ],
+                      },
+                      variants: [
+                        {
+                          variant: 'follow_through_priority',
+                          copyFamily: 'follow_through',
+                          assignments: 3,
+                          exposures: 3,
+                          outcomes: [{ type: 'concierge_queue_strategy.action_saved', count: 1 }],
+                        },
+                      ],
+                      latestExposure: {
+                        variant: 'follow_through_priority',
+                        surface: 'admin_concierge_workspace',
+                        createdAt: '2026-03-16T11:40:00.000Z',
+                      },
+                      latestOutcome: {
+                        variant: 'follow_through_priority',
+                        type: 'concierge_queue_strategy.action_saved',
+                        createdAt: '2026-03-16T11:55:00.000Z',
+                      },
+                      totals: {
+                        assignments: 3,
+                        exposures: 3,
+                        outcomes: 1,
+                      },
+                    },
+                  ],
+                },
               }),
               { status: 200, headers: { 'Content-Type': 'application/json' } },
             ),
@@ -2302,6 +2439,13 @@ describe('OpsPage', () => {
     expect(screen.getByText('Phone verification')).toBeInTheDocument();
     expect(screen.getAllByText('Worker backlog').length).toBeGreaterThan(0);
     expect(screen.getByText('Ranking rollout')).toBeInTheDocument();
+    expect(screen.getByText('Journey experiment readout')).toBeInTheDocument();
+    expect(screen.getByText('Registered experiments')).toBeInTheDocument();
+    expect(screen.getByText('Warm intro guidance')).toBeInTheDocument();
+    expect(screen.getByText('Operator-only treatment')).toBeInTheDocument();
+    expect(
+      screen.getByText('Outcome intro guidance · chat started · affirming bridge'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Chemistry rerank evaluation')).toBeInTheDocument();
     expect(screen.getByText('Canonical backend')).toBeInTheDocument();
     expect(screen.getByText('stability_rcfa')).toBeInTheDocument();
@@ -2350,6 +2494,11 @@ describe('OpsPage', () => {
         .length,
     ).toBeGreaterThan(0);
     expect(screen.getByText('Active experiment context')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Experiment context is present for warm intro and proposal assist plus other journey experiments. Use it as operator-only decision context, not a member-facing score or automation trigger.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText('Warm intro guidance · Avery')).toBeInTheDocument();
     expect(screen.getByText('Proposal assist · Jordan')).toBeInTheDocument();
     expect(screen.getByText('Chemistry rerank · Avery')).toBeInTheDocument();
@@ -2392,44 +2541,40 @@ describe('OpsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it(
-    'creates and updates concierge actions with queue and timeline visibility',
-    async () => {
-      renderOpsPage();
+  it('creates and updates concierge actions with queue and timeline visibility', async () => {
+    renderOpsPage();
 
-      expect(await screen.findByText('Queue buckets')).toBeInTheDocument();
-      expect(screen.getByText('Assignment and status')).toBeInTheDocument();
-      expect(screen.getByText('Action editor')).toBeInTheDocument();
-      expect(screen.getByText('Plan response / reschedule loop')).toBeInTheDocument();
-      expect(screen.getAllByText('Needs New Time').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Queue buckets')).toBeInTheDocument();
+    expect(screen.getByText('Assignment and status')).toBeInTheDocument();
+    expect(screen.getByText('Action editor')).toBeInTheDocument();
+    expect(screen.getByText('Plan response / reschedule loop')).toBeInTheDocument();
+    expect(screen.getAllByText('Needs New Time').length).toBeGreaterThan(0);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
-      fireEvent.change(screen.getByLabelText('Action summary'), {
-        target: { value: 'Confirm the coffee plan before day-of reminders.' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
+    fireEvent.change(screen.getByLabelText('Action summary'), {
+      target: { value: 'Confirm the coffee plan before day-of reminders.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
 
-      expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
-      expect(screen.getAllByText('Assigned to admin-user-1').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
+    expect(screen.getAllByText('Assigned to admin-user-1').length).toBeGreaterThan(0);
 
-      fireEvent.change(screen.getByLabelText('Action status'), {
-        target: { value: 'waiting_on_member' },
-      });
-      fireEvent.change(screen.getByLabelText('Action summary'), {
-        target: { value: 'Waiting on Jordan to confirm the time window.' },
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Save action' }));
+    fireEvent.change(screen.getByLabelText('Action status'), {
+      target: { value: 'waiting_on_member' },
+    });
+    fireEvent.change(screen.getByLabelText('Action summary'), {
+      target: { value: 'Waiting on Jordan to confirm the time window.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save action' }));
 
-      expect(await screen.findByText('Concierge action updated.')).toBeInTheDocument();
-      expect(screen.getAllByText('Waiting on member').length).toBeGreaterThan(0);
-      expect(screen.getByText('Timeline and saved threads')).toBeInTheDocument();
-      expect(screen.getByText('Action updated')).toBeInTheDocument();
-      expect(screen.getByText('Different time requested')).toBeInTheDocument();
-      expect(screen.getByText('Keep-it-light path selected')).toBeInTheDocument();
-      expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
-    },
-    15000,
-  );
+    expect(await screen.findByText('Concierge action updated.')).toBeInTheDocument();
+    expect(screen.getAllByText('Waiting on member').length).toBeGreaterThan(0);
+    expect(screen.getByText('Timeline and saved threads')).toBeInTheDocument();
+    expect(screen.getByText('Action updated')).toBeInTheDocument();
+    expect(screen.getByText('Different time requested')).toBeInTheDocument();
+    expect(screen.getByText('Keep-it-light path selected')).toBeInTheDocument();
+    expect(screen.getAllByText(/Interested in second date/i).length).toBeGreaterThan(0);
+  }, 15000);
 
   it('saves warm intro packets and guided nudge workflow state inside the workspace', async () => {
     renderOpsPage();

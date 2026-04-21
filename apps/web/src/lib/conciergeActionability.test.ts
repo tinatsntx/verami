@@ -272,6 +272,44 @@ describe('conciergeActionability', () => {
     );
   });
 
+  it('adds one bounded operator-only experiment context note when assignment context is present', () => {
+    const actionability = buildConciergeActionability(
+      createMatchDossier({
+        experiments: [
+          {
+            userId: 'member-a',
+            userLabel: 'Avery',
+            key: 'warm_intro_guidance_v1',
+            variant: 'affirming_bridge',
+            memberVisible: true,
+            copyFamily: 'affirming',
+            latestExposureSurface: 'intro_guidance.exposed:dashboard_matches_warm_intro',
+            latestExposureAt: new Date().toISOString(),
+            latestOutcomeType: 'intro_guidance.chat_started',
+            latestOutcomeAt: new Date().toISOString(),
+          },
+          {
+            userId: 'member-b',
+            userLabel: 'Jordan',
+            key: 'proposal_assist_v1',
+            variant: 'specific_proposal',
+            memberVisible: true,
+            copyFamily: 'specific',
+            latestExposureSurface: 'proposal_assist.exposed:dashboard_messages_plan_readiness',
+            latestExposureAt: new Date().toISOString(),
+            latestOutcomeType: null,
+            latestOutcomeAt: null,
+          },
+        ],
+      }),
+      createMemberDossier(),
+    );
+
+    expect(actionability?.experimentContext).toBe(
+      'Experiment context is present for warm intro and proposal assist. Use it as operator-only decision context, not a member-facing score or automation trigger.',
+    );
+  });
+
   it('maps the shared follow-through summary into queue-driven operator actionability', () => {
     const actionability = buildConciergeActionability(
       createMatchDossier({

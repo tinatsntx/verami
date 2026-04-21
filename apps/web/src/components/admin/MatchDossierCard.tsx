@@ -100,7 +100,9 @@ function formatExperimentOutcomeLabel(value: string | null): string {
   return value.replaceAll('.', ' · ').replaceAll('_', ' ');
 }
 
-function formatChemistryStateLabel(value: MatchDossier['chemistryInfluence'][number]['state']): string {
+function formatChemistryStateLabel(
+  value: MatchDossier['chemistryInfluence'][number]['state'],
+): string {
   if (value === 'applied') {
     return 'Applied';
   }
@@ -227,6 +229,9 @@ export function MatchDossierCard({
           {actionability.chemistryContext ? (
             <p className="mt-2 text-xs text-slate-500">{actionability.chemistryContext}</p>
           ) : null}
+          {actionability.experimentContext ? (
+            <p className="mt-2 text-xs text-slate-500">{actionability.experimentContext}</p>
+          ) : null}
         </div>
       ) : null}
 
@@ -311,7 +316,9 @@ export function MatchDossierCard({
                 </p>
                 <p className="mt-2 text-xs text-slate-500">
                   Boost band: {formatStatusLabel(entry.boostBand)} · Confidence:{' '}
-                  {entry.confidenceBucket ? formatStatusLabel(entry.confidenceBucket) : 'Not surfaced'}
+                  {entry.confidenceBucket
+                    ? formatStatusLabel(entry.confidenceBucket)
+                    : 'Not surfaced'}
                 </p>
               </div>
             ))}
