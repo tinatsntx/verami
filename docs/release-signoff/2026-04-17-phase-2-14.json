@@ -1,0 +1,115 @@
+{
+  "phase": "2.14",
+  "title": "Protected Environment Provisioning + Human Live Signoff",
+  "recordedAt": "2026-04-17T15:18:48Z",
+  "closure": "operator_blocked_no_repo_changes",
+  "branch": "codex/phase-2-14-protected-environment-provisioning-human-live-signoff",
+  "candidateReleaseSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+  "candidateIntegrity": {
+    "stillValid": true,
+    "existsLocally": true,
+    "existsOnOrigin": true,
+    "matchesLatestAuthoritativeDryRun": true,
+    "laterCommitsDocsOnly": true,
+    "laterChangedPaths": [
+      "docs/production/ship-log.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.json",
+      "docs/release-signoff/2026-04-17-phase-2-12.md",
+      "docs/release-signoff/2026-04-17-phase-2-12.json",
+      "docs/release-signoff/2026-04-17-phase-2-13.md",
+      "docs/release-signoff/2026-04-17-phase-2-13.json"
+    ]
+  },
+  "authoritativeDryRun": {
+    "runId": "24566521976",
+    "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976",
+    "authoritativeOutcome": "awaiting_operator_dispatch",
+    "candidateShaMatches": true,
+    "laterSupersedingRunFound": false
+  },
+  "environmentProvisioning": {
+    "environmentName": "pilot-live-signoff",
+    "exists": true,
+    "environmentId": "14270326724",
+    "createdAt": "2026-04-17T15:17:38Z",
+    "canAdminsBypass": true,
+    "protectionRules": [],
+    "deploymentBranchPolicy": null,
+    "attemptedReviewerProvisioning": true,
+    "attemptedReviewerUserId": "29621088",
+    "attemptedReviewerLogin": "tinatsntx",
+    "reviewerProvisioningOutcome": "failed_plan_limit",
+    "reviewerProvisioningError": "422 Failed to create the environment protection rule. Please ensure the billing plan supports the required reviewers protection rule."
+  },
+  "secretContract": {
+    "repoSecretsPresent": false,
+    "dryRunEnvironmentSecretsPresent": false,
+    "liveEnvironmentSecretsPresent": false,
+    "requiredMissingSecrets": ["RELEASE_SIGNOFF_ADMIN_TOKEN", "DATABASE_URL"]
+  },
+  "managedLiveWorkflow": {
+    "attempted": false,
+    "runId": null,
+    "url": null,
+    "reason": "The environment name now exists, but protected reviewer support, live secrets, and fresh human evidence were still missing in-session."
+  },
+  "repoOriginBlockers": [],
+  "operatorOrEnvironmentBlockers": [
+    {
+      "blocker": "pilot-live-signoff exists but required-reviewer protection failed with 422 because the current GitHub billing plan does not support that rule.",
+      "category": "environment"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret was present for RELEASE_SIGNOFF_ADMIN_TOKEN.",
+      "category": "auth"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret was present for DATABASE_URL.",
+      "category": "database"
+    },
+    {
+      "blocker": "Fresh named operator / approver attestation on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "attestation"
+    },
+    {
+      "blocker": "Fresh required drill evidence on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "drills"
+    },
+    {
+      "blocker": "Fresh protected live pilot / worker / cron / readiness capture on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 was not available in-session.",
+      "category": "health"
+    }
+  ],
+  "activation": {
+    "activated": false,
+    "watchStarted": false
+  },
+  "repoOriginBlockerNewlyProven": false,
+  "anotherCodingPhaseJustified": false,
+  "phase2CycleShouldStop": true,
+  "humanNextActions": [
+    "Decide the live environment protection contract outside repo code: either upgrade/configure GitHub so pilot-live-signoff can use required reviewers, or explicitly change the operational policy if an unprotected environment is intentionally acceptable.",
+    "Configure the intended reviewer or reviewers for pilot-live-signoff. The current repo admin visible in-session is tinatsntx (29621088).",
+    "Populate the live workflow secret path with RELEASE_SIGNOFF_ADMIN_TOKEN and a safe live DATABASE_URL.",
+    "Capture fresh named operator / approver attestation in /admin/ops on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Record the required fresh drill evidence on the same candidate SHA.",
+    "Capture fresh protected live health on the same candidate SHA immediately before dispatch.",
+    "Dispatch .github/workflows/release-go-no-go.yml with release_sha=5c81351df37e6f51501fe143b4e6e4f00786f646, confirmed environment_label, confirmed environment_tag, confirmed expected_launch_mode, confirmed verami_web_url, confirmed verami_api_url, dry_run=false, and run_activation_if_go=false unless explicitly approved to activate on success.",
+    "Only if that managed live run returns pilot_go, activate first cohort and start the 72-hour watch."
+  ],
+  "verificationCommands": [
+    "gh run list --workflow release-go-no-go.yml --limit 20 --json databaseId,headSha,status,conclusion,displayTitle,createdAt,updatedAt,url,headBranch,event",
+    "gh api repos/tinatsntx/duet-concierge/environments",
+    "gh api repos/tinatsntx/duet-concierge/environments/pilot-live-signoff",
+    "gh api repos/tinatsntx/duet-concierge/collaborators?affiliation=all",
+    "gh secret list",
+    "gh secret list --env pilot-release-dry-run",
+    "gh secret list --env pilot-live-signoff",
+    "git rev-parse 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git cat-file -t 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git branch -r --contains 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git diff --name-only 5c81351df37e6f51501fe143b4e6e4f00786f646..HEAD",
+    "gh workflow view .github/workflows/release-go-no-go.yml"
+  ]
+}

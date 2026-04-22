@@ -919,10 +919,12 @@ export function AccountStep() {
 
           <WizardNavigation
             onNext={() => undefined}
-            nextLabel={next ? `Continue to ${next.title}` : "Next"}
+            nextLabel="Save and continue"
             onSave={() => saveDraft()}
             saving={saving}
             disableNext={!canContinue}
+            backLabel="Back"
+            saveLabel="Save and return later"
           />
         </form>
       </div>

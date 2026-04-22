@@ -1,19 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
-import {
-  API,
-  HttpError,
-  IS_LEGACY_INTAKE,
-  LEGACY_INTAKE_API,
-  PRIMARY_API,
-  getLegacyJSON,
-  getPrimaryJSON,
-  postLegacyJSON,
-  postPrimaryJSON,
-} from "../../api/http";
-import { clearLocalIntakeDraft, clearLocalIntakeStatus } from "../../api/intakeStorage";
-import { useAuthSession } from "../../hooks/useAuthSession";
-import { ensureBackendToken } from "../../lib/authClient";
+import { API, HttpError, getJSON, postJSON } from '../../api/http';
+import { clearLocalIntakeDraft, clearLocalIntakeStatus } from '../../api/intakeStorage';
+import { useAuthSession } from '../../hooks/useAuthSession';
+import { ensureBackendToken } from '../../lib/authClient';
+import { ModerationQueuePanel, PilotControlsPanel, TrustStatusPanel } from './Phase2Panels';
 
 type Verification = {
   id: string;
@@ -76,20 +67,22 @@ type UserSummary = {
   createdAt: string;
 };
 
-type MembershipTierOption = "FREE" | "MEMBER" | "FOUNDING";
+type MembershipTierOption = 'FREE' | 'MEMBER' | 'FOUNDING';
 
-const ACTIVE_PLAN_STATUSES = new Set(["active_paid", "active_trial"]);
+const ACTIVE_PLAN_STATUSES = new Set(['active_paid', 'active_trial']);
 
 const deriveUserTier = (user: UserSummary): MembershipTierOption => {
-  const hasCredit = Boolean(user.membershipActiveUntil && new Date(user.membershipActiveUntil) > new Date());
-  const hasActivePlan = ACTIVE_PLAN_STATUSES.has((user.planStatus ?? "inactive").toLowerCase());
+  const hasCredit = Boolean(
+    user.membershipActiveUntil && new Date(user.membershipActiveUntil) > new Date(),
+  );
+  const hasActivePlan = ACTIVE_PLAN_STATUSES.has((user.planStatus ?? 'inactive').toLowerCase());
   if (!hasCredit && !hasActivePlan) {
-    return "FREE";
+    return 'FREE';
   }
-  if ((user.membershipSource ?? "").toUpperCase() === "FOUNDING") {
-    return "FOUNDING";
+  if ((user.membershipSource ?? '').toUpperCase() === 'FOUNDING') {
+    return 'FOUNDING';
   }
-  return "MEMBER";
+  return 'MEMBER';
 };
 
 type PilotKpiMetrics = {
@@ -107,7 +100,7 @@ type PilotKpiDaily = {
 type PilotStatus = {
   regionKey: string;
   name: string;
-  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  mode: 'WAITLIST_ONLY' | 'INVITE_ONLY' | 'PUBLIC';
   inviteRequired: boolean;
   radiusMiles: number;
   centerLat: number;
@@ -136,7 +129,7 @@ type PilotStatus = {
 type PilotRegionSummary = {
   regionKey: string;
   name: string;
-  mode: "WAITLIST_ONLY" | "INVITE_ONLY" | "PUBLIC";
+  mode: 'WAITLIST_ONLY' | 'INVITE_ONLY' | 'PUBLIC';
   radiusMiles: number;
   centerLat: number;
   centerLng: number;
@@ -178,66 +171,59 @@ type ReferralMetrics = {
   acceptedUsers: number;
 };
 
-type LoadState = "idle" | "loading" | "error";
-type DeleteState = "idle" | "working" | "done" | "error";
+type LoadState = 'idle' | 'loading' | 'error';
+type DeleteState = 'idle' | 'working' | 'done' | 'error';
 
-type AdminBase = "/api/admin" | "/admin";
+type AdminBase = '/api/admin' | '/admin';
 
-const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
-type AdminHost = "primary" | "legacy";
-const ADMIN_HOSTS: AdminHost[] = IS_LEGACY_INTAKE ? ["legacy", "primary"] : ["primary", "legacy"];
+const ADMIN_BASES: AdminBase[] = ['/api/admin', '/admin'];
 
 async function blobToDataUrl(blob: Blob): Promise<string> {
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-    reader.onerror = () => reject(new Error("preview_decode_failed"));
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('preview_decode_failed'));
     reader.readAsDataURL(blob);
   });
 }
 
 async function requestAdmin<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: unknown } = {},
+  options: { method?: 'GET' | 'POST'; body?: unknown } = {},
   preferredBase?: AdminBase | null,
 ): Promise<{ data: T; base: AdminBase }> {
   const bases = preferredBase ? [preferredBase] : ADMIN_BASES;
   let lastError: unknown;
   let authError: unknown;
 
-  for (const host of ADMIN_HOSTS) {
-    for (const base of bases) {
-      try {
-        if (options.method === "POST") {
-          const data =
-            host === "legacy"
-              ? await postLegacyJSON<T>(`${base}${path}`, options.body ?? {})
-              : await postPrimaryJSON<T>(`${base}${path}`, options.body ?? {});
-          return { data, base };
-        }
-        const data = host === "legacy" ? await getLegacyJSON<T>(`${base}${path}`) : await getPrimaryJSON<T>(`${base}${path}`);
+  for (const base of bases) {
+    try {
+      if (options.method === 'POST') {
+        const data = await postJSON<T>(`${base}${path}`, options.body ?? {});
         return { data, base };
-      } catch (error) {
-        if (error instanceof HttpError) {
-          if (error.response.status === 404 && !preferredBase) {
-            lastError = error;
-            continue;
-          }
-          if ((error.response.status === 401 || error.response.status === 403) && !preferredBase) {
-            authError = authError ?? Object.assign(error, { adminBase: base });
-            lastError = error;
-            continue;
-          }
+      }
+      const data = await getJSON<T>(`${base}${path}`);
+      return { data, base };
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.response.status === 404 && !preferredBase) {
+          lastError = error;
+          continue;
         }
-        lastError = error;
-        if (preferredBase) {
-          break;
+        if ((error.response.status === 401 || error.response.status === 403) && !preferredBase) {
+          authError = authError ?? Object.assign(error, { adminBase: base });
+          lastError = error;
+          continue;
         }
+      }
+      lastError = error;
+      if (preferredBase) {
+        break;
       }
     }
   }
 
-  throw authError ?? lastError ?? new Error("Admin API not available");
+  throw authError ?? lastError ?? new Error('Admin API not available');
 }
 
 const Card: React.FC<{ title: string; children: React.ReactNode; description?: string }> = ({
@@ -256,8 +242,8 @@ const Card: React.FC<{ title: string; children: React.ReactNode; description?: s
 
 export const AdminConsole: React.FC = () => {
   const [tab, setTab] = useState<
-    "verifications" | "disputes" | "flags" | "selfies" | "users" | "pilot" | "referrals"
-  >("verifications");
+    'verifications' | 'disputes' | 'flags' | 'selfies' | 'users' | 'pilot' | 'referrals' | 'moderation' | 'trust'
+  >('verifications');
   const [adminBase, setAdminBase] = useState<AdminBase | null>(null);
 
   const { session: authSession } = useAuthSession();
@@ -265,7 +251,7 @@ export const AdminConsole: React.FC = () => {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [flags, setFlags] = useState<AiFlag[]>([]);
   const [selfies, setSelfies] = useState<PendingSelfie[]>([]);
-  const [selfieScope, setSelfieScope] = useState<"pending" | "reviewed">("pending");
+  const [selfieScope, setSelfieScope] = useState<'pending' | 'reviewed'>('pending');
   const [selfiePreviews, setSelfiePreviews] = useState<Record<string, string>>({});
   const [selfiePreviewErrors, setSelfiePreviewErrors] = useState<Record<string, string>>({});
   const selfiePreviewRef = useRef<Record<string, string>>({});
@@ -273,52 +259,52 @@ export const AdminConsole: React.FC = () => {
   const [planTierByUser, setPlanTierByUser] = useState<Record<string, MembershipTierOption>>({});
   const [planMonthsByUser, setPlanMonthsByUser] = useState<Record<string, string>>({});
   const [planBusyByUser, setPlanBusyByUser] = useState<Record<string, boolean>>({});
-  const [userQuery, setUserQuery] = useState("");
-  const [userState, setUserState] = useState<LoadState>("idle");
+  const [userQuery, setUserQuery] = useState('');
+  const [userState, setUserState] = useState<LoadState>('idle');
   const [userError, setUserError] = useState<string | null>(null);
-  const [deleteEmail, setDeleteEmail] = useState("");
-  const [deleteState, setDeleteState] = useState<DeleteState>("idle");
+  const [deleteEmail, setDeleteEmail] = useState('');
+  const [deleteState, setDeleteState] = useState<DeleteState>('idle');
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [resetState, setResetState] = useState<DeleteState>("idle");
+  const [resetState, setResetState] = useState<DeleteState>('idle');
   const [resetError, setResetError] = useState<string | null>(null);
 
-  const [state, setState] = useState<LoadState>("idle");
+  const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const [pilotState, setPilotState] = useState<LoadState>("idle");
+  const [pilotState, setPilotState] = useState<LoadState>('idle');
   const [pilotError, setPilotError] = useState<string | null>(null);
   const [pilotRegions, setPilotRegions] = useState<PilotRegionSummary[]>([]);
-  const [selectedPilotRegionKey, setSelectedPilotRegionKey] = useState("dfw");
+  const [selectedPilotRegionKey, setSelectedPilotRegionKey] = useState('dfw');
   const [pilotStatus, setPilotStatus] = useState<PilotStatus | null>(null);
-  const [pilotRegionSaveState, setPilotRegionSaveState] = useState<LoadState>("idle");
+  const [pilotRegionSaveState, setPilotRegionSaveState] = useState<LoadState>('idle');
   const [pilotRegionSaveError, setPilotRegionSaveError] = useState<string | null>(null);
   const [pilotRegionForm, setPilotRegionForm] = useState({
-    regionKey: "dfw",
-    name: "Dallas-Fort Worth",
-    centerLat: "32.7767",
-    centerLng: "-96.7970",
-    radiusMiles: "40",
-    pilotCitiesCsv: "",
-    zipPrefixesCsv: "",
+    regionKey: 'dfw',
+    name: 'Dallas-Fort Worth',
+    centerLat: '32.7767',
+    centerLng: '-96.7970',
+    radiusMiles: '40',
+    pilotCitiesCsv: '',
+    zipPrefixesCsv: '',
   });
   const [pilotInviteResult, setPilotInviteResult] = useState<InviteResult | null>(null);
   const [pilotInviteError, setPilotInviteError] = useState<string | null>(null);
   const [pilotInviteBusy, setPilotInviteBusy] = useState(false);
-  const [pilotCampaignName, setPilotCampaignName] = useState("DFW Pilot");
-  const [pilotCampaignSource, setPilotCampaignSource] = useState<"qr" | "partner" | "manual">("qr");
-  const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState("250");
-  const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState("1");
-  const [pilotCampaignExpires, setPilotCampaignExpires] = useState("");
+  const [pilotCampaignName, setPilotCampaignName] = useState('DFW Pilot');
+  const [pilotCampaignSource, setPilotCampaignSource] = useState<'qr' | 'partner' | 'manual'>('qr');
+  const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState('25');
+  const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState('1');
+  const [pilotCampaignExpires, setPilotCampaignExpires] = useState('');
 
-  const [referralState, setReferralState] = useState<LoadState>("idle");
+  const [referralState, setReferralState] = useState<LoadState>('idle');
   const [referralError, setReferralError] = useState<string | null>(null);
   const [referralMetrics, setReferralMetrics] = useState<ReferralMetrics | null>(null);
   const [referralConfigForm, setReferralConfigForm] = useState({
-    foundingMonths: "",
-    referralMonths: "",
-    annualReferralCap: "",
-    minActiveDays: "",
-    minMessages: "",
+    foundingMonths: '',
+    referralMonths: '',
+    annualReferralCap: '',
+    minActiveDays: '',
+    minMessages: '',
   });
 
   const clearLocalIntakeCaches = useCallback(
@@ -357,7 +343,7 @@ export const AdminConsole: React.FC = () => {
   const splitCsv = useCallback((value: string): string[] => {
     const deduped = new Set<string>();
     value
-      .split(",")
+      .split(',')
       .map((entry) => entry.trim())
       .filter((entry) => entry.length > 0)
       .forEach((entry) => deduped.add(entry));
@@ -365,20 +351,24 @@ export const AdminConsole: React.FC = () => {
   }, []);
 
   const load = useCallback(async () => {
-    setState("loading");
+    setState('loading');
     setError(null);
     try {
-      const baseResponse = await requestAdmin<{ items: PendingSelfie[] }>("/selfies/pending", {}, adminBase);
+      const baseResponse = await requestAdmin<{ items: PendingSelfie[] }>(
+        '/selfies/pending',
+        {},
+        adminBase,
+      );
       const activeBase = adminBase ?? baseResponse.base;
       if (!adminBase) {
         setAdminBase(baseResponse.base);
       }
 
       let selfieResponse = baseResponse;
-      if (selfieScope === "reviewed") {
+      if (selfieScope === 'reviewed') {
         try {
           selfieResponse = await requestAdmin<{ items: PendingSelfie[] }>(
-            "/selfies/recent",
+            '/selfies/recent',
             {},
             activeBase,
           );
@@ -406,18 +396,18 @@ export const AdminConsole: React.FC = () => {
       };
 
       const [v, d, f] = await Promise.all([
-        resolveOptional<{ items: Verification[] }>("/verifications", { items: [] }),
-        resolveOptional<{ items: Dispute[] }>("/disputes", { items: [] }),
-        resolveOptional<{ items: AiFlag[] }>("/ai-flags", { items: [] }),
+        resolveOptional<{ items: Verification[] }>('/verifications', { items: [] }),
+        resolveOptional<{ items: Dispute[] }>('/disputes', { items: [] }),
+        resolveOptional<{ items: AiFlag[] }>('/ai-flags', { items: [] }),
       ]);
 
       setVerifications(v.items);
       setDisputes(d.items);
       setFlags(f.items);
-      setState("idle");
+      setState('idle');
     } catch (err) {
       console.error(err);
-      if (!adminBase && err && typeof err === "object" && "adminBase" in err) {
+      if (!adminBase && err && typeof err === 'object' && 'adminBase' in err) {
         const base = (err as { adminBase?: AdminBase }).adminBase;
         if (base) {
           setAdminBase(base);
@@ -425,39 +415,39 @@ export const AdminConsole: React.FC = () => {
       }
       if (err instanceof HttpError) {
         if (err.response.status === 401) {
-          setError("Admin access required. Sign in with an admin account.");
+          setError('Admin access required. Sign in with an admin account.');
         } else if (err.response.status === 403) {
-          setError("Admin permissions required for this account.");
+          setError('Admin permissions required for this account.');
         } else if (err.response.status === 404) {
-          setError("Admin API not available for this environment.");
+          setError('Admin API not available for this environment.');
         } else {
           setError(`Admin request failed (${err.response.status}).`);
         }
       } else {
         setError((err as Error).message);
       }
-      setState("error");
+      setState('error');
     }
   }, [adminBase, selfieScope]);
 
   const loadUsers = useCallback(
     async (queryOverride?: string) => {
-      setUserState("loading");
+      setUserState('loading');
       setUserError(null);
       try {
         const query = (queryOverride ?? userQuery).trim();
         const params = new URLSearchParams();
         if (query) {
-          params.set("query", query);
+          params.set('query', query);
         }
-        params.set("limit", "50");
-        const path = params.toString() ? `/users?${params.toString()}` : "/users";
+        params.set('limit', '50');
+        const path = params.toString() ? `/users?${params.toString()}` : '/users';
         const response = await requestAdmin<{ items: UserSummary[] }>(path, {}, adminBase);
         if (!adminBase) {
           setAdminBase(response.base);
         }
         setUsers(response.data.items);
-        setUserState("idle");
+        setUserState('idle');
       } catch (err) {
         console.error(err);
         if (err instanceof HttpError) {
@@ -465,13 +455,13 @@ export const AdminConsole: React.FC = () => {
         } else {
           setUserError((err as Error).message);
         }
-        setUserState("error");
+        setUserState('error');
       }
     },
     [adminBase, userQuery],
   );
 
-  const pilotRegionKey = selectedPilotRegionKey.trim().toLowerCase() || "dfw";
+  const pilotRegionKey = selectedPilotRegionKey.trim().toLowerCase() || 'dfw';
 
   const syncPilotRegionForm = useCallback((pilot: PilotStatus) => {
     setPilotRegionForm({
@@ -480,17 +470,21 @@ export const AdminConsole: React.FC = () => {
       centerLat: pilot.centerLat.toString(),
       centerLng: pilot.centerLng.toString(),
       radiusMiles: pilot.radiusMiles.toString(),
-      pilotCitiesCsv: pilot.pilotCities.join(", "),
-      zipPrefixesCsv: pilot.zipPrefixes.join(", "),
+      pilotCitiesCsv: pilot.pilotCities.join(', '),
+      zipPrefixesCsv: pilot.zipPrefixes.join(', '),
     });
   }, []);
 
   const loadPilot = useCallback(
     async (regionKeyOverride?: string) => {
-      setPilotState("loading");
+      setPilotState('loading');
       setPilotError(null);
       try {
-        const regionsResponse = await requestAdmin<{ items: PilotRegionSummary[] }>("/pilot/regions", {}, adminBase);
+        const regionsResponse = await requestAdmin<{ items: PilotRegionSummary[] }>(
+          '/pilot/regions',
+          {},
+          adminBase,
+        );
         const activeBase = adminBase ?? regionsResponse.base;
         if (!adminBase) {
           setAdminBase(regionsResponse.base);
@@ -503,11 +497,15 @@ export const AdminConsole: React.FC = () => {
           targetRegionKey = regions[0].regionKey;
         }
 
-        const response = await requestAdmin<PilotStatus>(`/pilot/${targetRegionKey}`, {}, activeBase);
+        const response = await requestAdmin<PilotStatus>(
+          `/pilot/${targetRegionKey}`,
+          {},
+          activeBase,
+        );
         setPilotStatus(response.data);
         setSelectedPilotRegionKey(response.data.regionKey);
         syncPilotRegionForm(response.data);
-        setPilotState("idle");
+        setPilotState('idle');
       } catch (err) {
         console.error(err);
         if (err instanceof HttpError) {
@@ -515,24 +513,24 @@ export const AdminConsole: React.FC = () => {
         } else {
           setPilotError((err as Error).message);
         }
-        setPilotState("error");
+        setPilotState('error');
       }
     },
     [adminBase, pilotRegionKey, syncPilotRegionForm],
   );
 
   const updatePilotMode = useCallback(
-    async (mode: PilotStatus["mode"]) => {
+    async (mode: PilotStatus['mode']) => {
       if (!pilotStatus) {
         return;
       }
-      setPilotState("loading");
+      setPilotState('loading');
       setPilotError(null);
       try {
         await requestAdmin(
           `/pilot/${pilotRegionKey}/mode`,
           {
-            method: "POST",
+            method: 'POST',
             body: { mode, autoPromoteEnabled: pilotStatus.autoPromoteEnabled },
           },
           adminBase,
@@ -545,7 +543,7 @@ export const AdminConsole: React.FC = () => {
         } else {
           setPilotError((err as Error).message);
         }
-        setPilotState("error");
+        setPilotState('error');
       }
     },
     [adminBase, loadPilot, pilotRegionKey, pilotStatus],
@@ -556,13 +554,13 @@ export const AdminConsole: React.FC = () => {
       if (!pilotStatus) {
         return;
       }
-      setPilotState("loading");
+      setPilotState('loading');
       setPilotError(null);
       try {
         await requestAdmin(
           `/pilot/${pilotRegionKey}/mode`,
           {
-            method: "POST",
+            method: 'POST',
             body: { mode: pilotStatus.mode, autoPromoteEnabled: enabled },
           },
           adminBase,
@@ -575,7 +573,7 @@ export const AdminConsole: React.FC = () => {
         } else {
           setPilotError((err as Error).message);
         }
-        setPilotState("error");
+        setPilotState('error');
       }
     },
     [adminBase, loadPilot, pilotRegionKey, pilotStatus],
@@ -584,20 +582,20 @@ export const AdminConsole: React.FC = () => {
   const savePilotRegion = useCallback(async () => {
     const normalizedRegionKey = pilotRegionForm.regionKey.trim().toLowerCase();
     if (!normalizedRegionKey) {
-      setPilotRegionSaveError("Region key is required.");
-      setPilotRegionSaveState("error");
+      setPilotRegionSaveError('Region key is required.');
+      setPilotRegionSaveState('error');
       return;
     }
     const centerLat = parseRequiredFloat(pilotRegionForm.centerLat);
     const centerLng = parseRequiredFloat(pilotRegionForm.centerLng);
     const radiusMiles = parseRequiredFloat(pilotRegionForm.radiusMiles);
     if (centerLat == null || centerLng == null || radiusMiles == null) {
-      setPilotRegionSaveError("Center latitude, longitude, and radius are required.");
-      setPilotRegionSaveState("error");
+      setPilotRegionSaveError('Center latitude, longitude, and radius are required.');
+      setPilotRegionSaveState('error');
       return;
     }
 
-    setPilotRegionSaveState("loading");
+    setPilotRegionSaveState('loading');
     setPilotRegionSaveError(null);
     try {
       const payload = {
@@ -610,15 +608,15 @@ export const AdminConsole: React.FC = () => {
         zipPrefixes: splitCsv(pilotRegionForm.zipPrefixesCsv),
       };
       const response = await requestAdmin<{ ok: true }>(
-        "/pilot/regions",
-        { method: "POST", body: payload },
+        '/pilot/regions',
+        { method: 'POST', body: payload },
         adminBase,
       );
       if (!adminBase) {
         setAdminBase(response.base);
       }
       await loadPilot(normalizedRegionKey);
-      setPilotRegionSaveState("idle");
+      setPilotRegionSaveState('idle');
     } catch (err) {
       console.error(err);
       if (err instanceof HttpError) {
@@ -626,7 +624,7 @@ export const AdminConsole: React.FC = () => {
       } else {
         setPilotRegionSaveError((err as Error).message);
       }
-      setPilotRegionSaveState("error");
+      setPilotRegionSaveState('error');
     }
   }, [adminBase, loadPilot, parseRequiredFloat, pilotRegionForm, splitCsv]);
 
@@ -634,8 +632,9 @@ export const AdminConsole: React.FC = () => {
     setPilotInviteBusy(true);
     setPilotInviteError(null);
     setPilotInviteResult(null);
-    const fallbackCampaignName =
-      pilotStatus?.name?.trim().length ? `${pilotStatus.name.trim()} Pilot` : `${pilotRegionKey.toUpperCase()} Pilot`;
+    const fallbackCampaignName = pilotStatus?.name?.trim().length
+      ? `${pilotStatus.name.trim()} Pilot`
+      : `${pilotRegionKey.toUpperCase()} Pilot`;
     const payload = {
       name: pilotCampaignName.trim() || fallbackCampaignName,
       source: pilotCampaignSource,
@@ -645,8 +644,8 @@ export const AdminConsole: React.FC = () => {
     };
     try {
       const response = await requestAdmin<InviteResult>(
-        "/invites/campaigns",
-        { method: "POST", body: payload },
+        '/invites/campaigns',
+        { method: 'POST', body: payload },
         adminBase,
       );
       if (!adminBase) {
@@ -676,10 +675,14 @@ export const AdminConsole: React.FC = () => {
   ]);
 
   const loadReferrals = useCallback(async () => {
-    setReferralState("loading");
+    setReferralState('loading');
     setReferralError(null);
     try {
-      const response = await requestAdmin<ReferralMetrics>(`/referrals/metrics?region=${pilotRegionKey}`, {}, adminBase);
+      const response = await requestAdmin<ReferralMetrics>(
+        `/referrals/metrics?region=${pilotRegionKey}`,
+        {},
+        adminBase,
+      );
       if (!adminBase) {
         setAdminBase(response.base);
       }
@@ -691,7 +694,7 @@ export const AdminConsole: React.FC = () => {
         minActiveDays: response.data.config.minActiveDays.toString(),
         minMessages: response.data.config.minMessages.toString(),
       });
-      setReferralState("idle");
+      setReferralState('idle');
     } catch (err) {
       console.error(err);
       if (err instanceof HttpError) {
@@ -699,7 +702,7 @@ export const AdminConsole: React.FC = () => {
       } else {
         setReferralError((err as Error).message);
       }
-      setReferralState("error");
+      setReferralState('error');
     }
   }, [adminBase, pilotRegionKey]);
 
@@ -707,7 +710,7 @@ export const AdminConsole: React.FC = () => {
     if (!referralMetrics) {
       return;
     }
-    setReferralState("loading");
+    setReferralState('loading');
     setReferralError(null);
     try {
       const payload: Record<string, number> = {};
@@ -723,7 +726,7 @@ export const AdminConsole: React.FC = () => {
       if (minActiveDays !== null) payload.minActiveDays = minActiveDays;
       if (minMessages !== null) payload.minMessages = minMessages;
 
-      await requestAdmin("/referrals/config", { method: "POST", body: payload }, adminBase);
+      await requestAdmin('/referrals/config', { method: 'POST', body: payload }, adminBase);
       await loadReferrals();
     } catch (err) {
       console.error(err);
@@ -732,7 +735,7 @@ export const AdminConsole: React.FC = () => {
       } else {
         setReferralError((err as Error).message);
       }
-      setReferralState("error");
+      setReferralState('error');
     }
   }, [adminBase, loadReferrals, parseOptionalInt, referralConfigForm, referralMetrics]);
 
@@ -745,8 +748,8 @@ export const AdminConsole: React.FC = () => {
   );
 
   const handleUserClear = useCallback(() => {
-    setUserQuery("");
-    void loadUsers("");
+    setUserQuery('');
+    void loadUsers('');
   }, [loadUsers]);
 
   useEffect(() => {
@@ -754,7 +757,7 @@ export const AdminConsole: React.FC = () => {
   }, [load]);
 
   useEffect(() => {
-    if (tab !== "users") {
+    if (tab !== 'users') {
       return;
     }
     void loadUsers();
@@ -777,7 +780,7 @@ export const AdminConsole: React.FC = () => {
       const next = { ...prev };
       for (const user of users) {
         if (!next[user.id]) {
-          next[user.id] = "0";
+          next[user.id] = '0';
         }
       }
       return next;
@@ -785,14 +788,14 @@ export const AdminConsole: React.FC = () => {
   }, [users]);
 
   useEffect(() => {
-    if (tab !== "pilot") {
+    if (tab !== 'pilot') {
       return;
     }
     void loadPilot();
   }, [tab, loadPilot]);
 
   useEffect(() => {
-    if (tab !== "referrals") {
+    if (tab !== 'referrals') {
       return;
     }
     void loadReferrals();
@@ -807,7 +810,7 @@ export const AdminConsole: React.FC = () => {
         if (activeIds.has(id)) {
           next[id] = url;
         } else {
-          if (url.startsWith("blob:")) {
+          if (url.startsWith('blob:')) {
             URL.revokeObjectURL(url);
           }
           changed = true;
@@ -855,17 +858,15 @@ export const AdminConsole: React.FC = () => {
       await Promise.all(
         missing.map(async (item) => {
           try {
-            const previewHosts = Array.from(
-              new Set<string>([PRIMARY_API, LEGACY_INTAKE_API, API].filter(Boolean)),
-            );
+            const previewHosts = [API];
             let response: Response | null = null;
             for (const host of previewHosts) {
               const candidate = await fetch(`${host}${adminBase}/selfies/${item.id}`, {
-                method: "GET",
+                method: 'GET',
                 headers: {
                   Authorization: `Bearer ${token}`,
                 },
-                credentials: "include",
+                credentials: 'include',
                 signal: controller.signal,
               });
               if (candidate.ok) {
@@ -874,18 +875,18 @@ export const AdminConsole: React.FC = () => {
               }
             }
             if (!response?.ok) {
-              throw new Error("Selfie preview unavailable.");
+              throw new Error('Selfie preview unavailable.');
             }
 
-            const contentType = response.headers.get("Content-Type") ?? "";
+            const contentType = response.headers.get('Content-Type') ?? '';
             let url: string | null = null;
-            if (contentType.includes("application/json")) {
+            if (contentType.includes('application/json')) {
               const data = (await response.json()) as { url?: string };
-              if (typeof data?.url === "string" && data.url.length) {
+              if (typeof data?.url === 'string' && data.url.length) {
                 // Backward compatibility path while legacy APIs still return URL payloads.
-                const remote = await fetch(data.url, { method: "GET", signal: controller.signal });
+                const remote = await fetch(data.url, { method: 'GET', signal: controller.signal });
                 if (!remote.ok) {
-                  throw new Error("Selfie preview unavailable.");
+                  throw new Error('Selfie preview unavailable.');
                 }
                 const blob = await remote.blob();
                 if (cancelled) {
@@ -893,7 +894,7 @@ export const AdminConsole: React.FC = () => {
                 }
                 url = await blobToDataUrl(blob);
               } else {
-                throw new Error("Selfie preview unavailable.");
+                throw new Error('Selfie preview unavailable.');
               }
             } else {
               const blob = await response.blob();
@@ -908,7 +909,7 @@ export const AdminConsole: React.FC = () => {
             }
             setSelfiePreviews((prev) => {
               if (prev[item.id]) {
-                if (url.startsWith("blob:")) {
+                if (url.startsWith('blob:')) {
                   URL.revokeObjectURL(url);
                 }
                 return prev;
@@ -925,7 +926,7 @@ export const AdminConsole: React.FC = () => {
               if (prev[item.id]) {
                 return prev;
               }
-              return { ...prev, [item.id]: "Preview unavailable" };
+              return { ...prev, [item.id]: 'Preview unavailable' };
             });
           }
         }),
@@ -943,34 +944,18 @@ export const AdminConsole: React.FC = () => {
   useEffect(() => {
     return () => {
       Object.values(selfiePreviewRef.current).forEach((url) => {
-        if (url.startsWith("blob:")) {
+        if (url.startsWith('blob:')) {
           URL.revokeObjectURL(url);
         }
       });
     };
   }, []);
 
-  const approve = useCallback(async (id: string) => {
-    const response = await requestAdmin(`/verifications/${id}/approve`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
-
-  const deny = useCallback(async (id: string) => {
-    const response = await requestAdmin(`/verifications/${id}/deny`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
-
-  const updateDisputeState = useCallback(
-    async (id: string, state: string) => {
+  const approve = useCallback(
+    async (id: string) => {
       const response = await requestAdmin(
-        `/disputes/${id}/update`,
-        { method: "POST", body: { state } },
+        `/verifications/${id}/approve`,
+        { method: 'POST' },
         adminBase,
       );
       if (!adminBase) {
@@ -981,37 +966,91 @@ export const AdminConsole: React.FC = () => {
     [adminBase, load],
   );
 
-  const dismissFlag = useCallback(async (id: string) => {
-    const response = await requestAdmin(`/ai-flags/${id}/dismiss`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
+  const deny = useCallback(
+    async (id: string) => {
+      const response = await requestAdmin(
+        `/verifications/${id}/deny`,
+        { method: 'POST' },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
 
-  const escalateFlag = useCallback(async (id: string) => {
-    const response = await requestAdmin(`/ai-flags/${id}/escalate`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
+  const updateDisputeState = useCallback(
+    async (id: string, state: string) => {
+      const response = await requestAdmin(
+        `/disputes/${id}/update`,
+        { method: 'POST', body: { state } },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
 
-  const approveSelfie = useCallback(async (userId: string) => {
-    const response = await requestAdmin(`/selfies/${userId}/approve`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
+  const dismissFlag = useCallback(
+    async (id: string) => {
+      const response = await requestAdmin(`/ai-flags/${id}/dismiss`, { method: 'POST' }, adminBase);
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
 
-  const rejectSelfie = useCallback(async (userId: string) => {
-    const response = await requestAdmin(`/selfies/${userId}/reject`, { method: "POST" }, adminBase);
-    if (!adminBase) {
-      setAdminBase(response.base);
-    }
-    await load();
-  }, [adminBase, load]);
+  const escalateFlag = useCallback(
+    async (id: string) => {
+      const response = await requestAdmin(
+        `/ai-flags/${id}/escalate`,
+        { method: 'POST' },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
+
+  const approveSelfie = useCallback(
+    async (userId: string) => {
+      const response = await requestAdmin(
+        `/selfies/${userId}/approve`,
+        { method: 'POST' },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
+
+  const rejectSelfie = useCallback(
+    async (userId: string) => {
+      const response = await requestAdmin(
+        `/selfies/${userId}/reject`,
+        { method: 'POST' },
+        adminBase,
+      );
+      if (!adminBase) {
+        setAdminBase(response.base);
+      }
+      await load();
+    },
+    [adminBase, load],
+  );
 
   const deleteUser = useCallback(
     async (userId: string, email: string | null) => {
@@ -1024,13 +1063,17 @@ export const AdminConsole: React.FC = () => {
       }
       setUserError(null);
       try {
-        const response = await requestAdmin(`/users/${userId}/delete`, { method: "POST" }, adminBase);
+        const response = await requestAdmin(
+          `/users/${userId}/delete`,
+          { method: 'POST' },
+          adminBase,
+        );
         if (!adminBase) {
           setAdminBase(response.base);
         }
         clearLocalIntakeCaches(email, userId);
         await load();
-        if (tab === "users") {
+        if (tab === 'users') {
           await loadUsers();
         }
       } catch (err) {
@@ -1055,13 +1098,17 @@ export const AdminConsole: React.FC = () => {
       }
       setUserError(null);
       try {
-        const response = await requestAdmin(`/users/${userId}/reset`, { method: "POST" }, adminBase);
+        const response = await requestAdmin(
+          `/users/${userId}/reset`,
+          { method: 'POST' },
+          adminBase,
+        );
         if (!adminBase) {
           setAdminBase(response.base);
         }
         clearLocalIntakeCaches(email, userId);
         await load();
-        if (tab === "users") {
+        if (tab === 'users') {
           await loadUsers();
         }
       } catch (err) {
@@ -1078,10 +1125,10 @@ export const AdminConsole: React.FC = () => {
   const applyUserPlan = useCallback(
     async (user: UserSummary) => {
       const selectedTier = planTierByUser[user.id] ?? deriveUserTier(user);
-      const rawMonths = (planMonthsByUser[user.id] ?? "0").trim();
-      const months = Number.parseInt(rawMonths || "0", 10);
+      const rawMonths = (planMonthsByUser[user.id] ?? '0').trim();
+      const months = Number.parseInt(rawMonths || '0', 10);
       if (!Number.isFinite(months) || months < 0 || months > 24) {
-        setUserError("Complimentary months must be between 0 and 24.");
+        setUserError('Complimentary months must be between 0 and 24.');
         return;
       }
       setUserError(null);
@@ -1089,7 +1136,7 @@ export const AdminConsole: React.FC = () => {
       try {
         const response = await requestAdmin(
           `/users/${user.id}/plan`,
-          { method: "POST", body: { tier: selectedTier, complimentaryMonths: months } },
+          { method: 'POST', body: { tier: selectedTier, complimentaryMonths: months } },
           adminBase,
         );
         if (!adminBase) {
@@ -1113,8 +1160,8 @@ export const AdminConsole: React.FC = () => {
   const deleteByEmail = useCallback(async () => {
     const normalizedEmail = deleteEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      setDeleteError("Enter an email to delete.");
-      setDeleteState("error");
+      setDeleteError('Enter an email to delete.');
+      setDeleteState('error');
       return;
     }
     const confirmed = window.confirm(
@@ -1123,22 +1170,22 @@ export const AdminConsole: React.FC = () => {
     if (!confirmed) {
       return;
     }
-    setDeleteState("working");
+    setDeleteState('working');
     setDeleteError(null);
     try {
       const response = await requestAdmin(
-        "/users/delete-by-email",
-        { method: "POST", body: { email: normalizedEmail } },
+        '/users/delete-by-email',
+        { method: 'POST', body: { email: normalizedEmail } },
         adminBase,
       );
       if (!adminBase) {
         setAdminBase(response.base);
       }
       clearLocalIntakeCaches(normalizedEmail, null);
-      setDeleteState("done");
-      setDeleteEmail("");
+      setDeleteState('done');
+      setDeleteEmail('');
       await load();
-      if (tab === "users") {
+      if (tab === 'users') {
         await loadUsers();
       }
     } catch (err) {
@@ -1147,15 +1194,15 @@ export const AdminConsole: React.FC = () => {
       } else {
         setDeleteError((err as Error).message);
       }
-      setDeleteState("error");
+      setDeleteState('error');
     }
   }, [adminBase, clearLocalIntakeCaches, deleteEmail, load, loadUsers, tab]);
 
   const resetByEmail = useCallback(async () => {
     const normalizedEmail = deleteEmail.trim().toLowerCase();
     if (!normalizedEmail) {
-      setResetError("Enter an email to reset.");
-      setResetState("error");
+      setResetError('Enter an email to reset.');
+      setResetState('error');
       return;
     }
     const confirmed = window.confirm(
@@ -1164,21 +1211,21 @@ export const AdminConsole: React.FC = () => {
     if (!confirmed) {
       return;
     }
-    setResetState("working");
+    setResetState('working');
     setResetError(null);
     try {
       const response = await requestAdmin(
-        "/users/reset-by-email",
-        { method: "POST", body: { email: normalizedEmail } },
+        '/users/reset-by-email',
+        { method: 'POST', body: { email: normalizedEmail } },
         adminBase,
       );
       if (!adminBase) {
         setAdminBase(response.base);
       }
       clearLocalIntakeCaches(normalizedEmail, null);
-      setResetState("done");
+      setResetState('done');
       await load();
-      if (tab === "users") {
+      if (tab === 'users') {
         await loadUsers();
       }
     } catch (err) {
@@ -1187,7 +1234,7 @@ export const AdminConsole: React.FC = () => {
       } else {
         setResetError((err as Error).message);
       }
-      setResetState("error");
+      setResetState('error');
     }
   }, [adminBase, clearLocalIntakeCaches, deleteEmail, load, loadUsers, tab]);
 
@@ -1204,9 +1251,9 @@ export const AdminConsole: React.FC = () => {
           </div>
           {verifications.map((v) => (
             <div className="admin-table__row" key={v.id}>
-              <span>{v.userId ?? ""}</span>
+              <span>{v.userId ?? ''}</span>
               <span className={`badge badge-${v.status}`}>{v.status}</span>
-              <span>{v.reason ?? ""}</span>
+              <span>{v.reason ?? ''}</span>
               <span>{new Date(v.submittedAt).toLocaleString()}</span>
               <span className="admin-actions">
                 <button onClick={() => void approve(v.id)}>Approve</button>
@@ -1216,7 +1263,9 @@ export const AdminConsole: React.FC = () => {
               </span>
             </div>
           ))}
-          {!verifications.length && <div className="admin-table__empty">No verifications found.</div>}
+          {!verifications.length && (
+            <div className="admin-table__empty">No verifications found.</div>
+          )}
         </div>
       </Card>
     ),
@@ -1237,12 +1286,17 @@ export const AdminConsole: React.FC = () => {
           {disputes.map((d) => (
             <div className="admin-table__row" key={d.id}>
               <span>{d.id.slice(0, 8)}</span>
-              <span>{d.userId ?? ""}</span>
-              <span>{d.counterpartyId ?? ""}</span>
+              <span>{d.userId ?? ''}</span>
+              <span>{d.counterpartyId ?? ''}</span>
               <span className={`badge badge-${d.state}`}>{d.state}</span>
               <span className="admin-actions">
-                <button onClick={() => void updateDisputeState(d.id, "needs_info")}>Needs info</button>
-                <button onClick={() => void updateDisputeState(d.id, "resolved")} className="success">
+                <button onClick={() => void updateDisputeState(d.id, 'needs_info')}>
+                  Needs info
+                </button>
+                <button
+                  onClick={() => void updateDisputeState(d.id, 'resolved')}
+                  className="success"
+                >
                   Resolve
                 </button>
               </span>
@@ -1270,10 +1324,10 @@ export const AdminConsole: React.FC = () => {
           {flags.map((f) => (
             <div className="admin-table__row" key={f.id}>
               <span>{f.id.slice(0, 8)}</span>
-              <span>{f.objectType ?? ""}</span>
-              <span>{f.label ?? ""}</span>
-              <span>{f.riskScore ?? ""}</span>
-              <span className={`badge badge-${f.status ?? "open"}`}>{f.status ?? "open"}</span>
+              <span>{f.objectType ?? ''}</span>
+              <span>{f.label ?? ''}</span>
+              <span>{f.riskScore ?? ''}</span>
+              <span className={`badge badge-${f.status ?? 'open'}`}>{f.status ?? 'open'}</span>
               <span className="admin-actions">
                 <button onClick={() => void dismissFlag(f.id)}>Dismiss</button>
                 <button onClick={() => void escalateFlag(f.id)} className="danger">
@@ -1299,10 +1353,10 @@ export const AdminConsole: React.FC = () => {
             value={userQuery}
             onChange={(event) => setUserQuery(event.target.value)}
           />
-          <button type="submit" disabled={userState === "loading"}>
-            {userState === "loading" ? "Searching..." : "Search"}
+          <button type="submit" disabled={userState === 'loading'}>
+            {userState === 'loading' ? 'Searching...' : 'Search'}
           </button>
-          <button type="button" onClick={handleUserClear} disabled={userState === "loading"}>
+          <button type="button" onClick={handleUserClear} disabled={userState === 'loading'}>
             Clear
           </button>
         </form>
@@ -1320,22 +1374,28 @@ export const AdminConsole: React.FC = () => {
           {users.map((u) => (
             <div className="admin-table__row admin-table__row--users" key={u.id}>
               <span className="admin-user-meta">
-                <strong>{u.email ?? "(no email)"}</strong>
+                <strong>{u.email ?? '(no email)'}</strong>
                 <span className="muted">{u.id}</span>
                 {u.planStatus ? <span className="muted">Plan: {u.planStatus}</span> : null}
-                {u.membershipSource ? <span className="muted">Source: {u.membershipSource}</span> : null}
+                {u.membershipSource ? (
+                  <span className="muted">Source: {u.membershipSource}</span>
+                ) : null}
                 {u.membershipActiveUntil ? (
-                  <span className="muted">Premium until: {new Date(u.membershipActiveUntil).toLocaleDateString()}</span>
+                  <span className="muted">
+                    Premium until: {new Date(u.membershipActiveUntil).toLocaleDateString()}
+                  </span>
                 ) : null}
               </span>
-              <span>{u.verified ? "Verified" : "Unverified"}</span>
+              <span>{u.verified ? 'Verified' : 'Unverified'}</span>
               <span>
-                {u.phoneVerified ? "Verified" : "Unverified"}
-                {u.phoneNumber ? ` - ${u.phoneNumber}` : u.phone ? ` - ${u.phone}` : ""}
+                {u.phoneVerified ? 'Verified' : 'Unverified'}
+                {u.phoneNumber ? ` - ${u.phoneNumber}` : u.phone ? ` - ${u.phone}` : ''}
               </span>
-              <span className={`badge badge-${u.selfieStatus ?? "none"}`}>{u.selfieStatus ?? "none"}</span>
+              <span className={`badge badge-${u.selfieStatus ?? 'none'}`}>
+                {u.selfieStatus ?? 'none'}
+              </span>
               <span>
-                {typeof u.verificationLevel === "number" ? `L${u.verificationLevel}` : "n/a"}
+                {typeof u.verificationLevel === 'number' ? `L${u.verificationLevel}` : 'n/a'}
               </span>
               <span>{new Date(u.createdAt).toLocaleString()}</span>
               <span className="admin-actions">
@@ -1343,7 +1403,10 @@ export const AdminConsole: React.FC = () => {
                   <select
                     value={planTierByUser[u.id] ?? deriveUserTier(u)}
                     onChange={(event) =>
-                      setPlanTierByUser((prev) => ({ ...prev, [u.id]: event.target.value as MembershipTierOption }))
+                      setPlanTierByUser((prev) => ({
+                        ...prev,
+                        [u.id]: event.target.value as MembershipTierOption,
+                      }))
                     }
                     disabled={Boolean(planBusyByUser[u.id])}
                   >
@@ -1355,9 +1418,12 @@ export const AdminConsole: React.FC = () => {
                     type="number"
                     min={0}
                     max={24}
-                    value={planMonthsByUser[u.id] ?? "0"}
+                    value={planMonthsByUser[u.id] ?? '0'}
                     onChange={(event) =>
-                      setPlanMonthsByUser((prev) => ({ ...prev, [u.id]: event.target.value.replace(/\D/g, "").slice(0, 2) || "0" }))
+                      setPlanMonthsByUser((prev) => ({
+                        ...prev,
+                        [u.id]: event.target.value.replace(/\D/g, '').slice(0, 2) || '0',
+                      }))
                     }
                     disabled={Boolean(planBusyByUser[u.id])}
                     title="Complimentary months"
@@ -1367,7 +1433,7 @@ export const AdminConsole: React.FC = () => {
                     onClick={() => void applyUserPlan(u)}
                     disabled={Boolean(planBusyByUser[u.id])}
                   >
-                    {planBusyByUser[u.id] ? "Saving..." : "Apply plan"}
+                    {planBusyByUser[u.id] ? 'Saving...' : 'Apply plan'}
                   </button>
                 </span>
                 <button onClick={() => void resetUser(u.id, u.email)}>Reset</button>
@@ -1377,10 +1443,8 @@ export const AdminConsole: React.FC = () => {
               </span>
             </div>
           ))}
-          {userState === "loading" && (
-            <div className="admin-table__empty">Loading users...</div>
-          )}
-          {userState !== "loading" && !users.length && (
+          {userState === 'loading' && <div className="admin-table__empty">Loading users...</div>}
+          {userState !== 'loading' && !users.length && (
             <div className="admin-table__empty">No users found.</div>
           )}
         </div>
@@ -1407,14 +1471,14 @@ export const AdminConsole: React.FC = () => {
       <Card title="Selfies" description="Review pending selfies and override decisions.">
         <div className="admin-selfie-filters">
           <button
-            className={selfieScope === "pending" ? "active" : ""}
-            onClick={() => setSelfieScope("pending")}
+            className={selfieScope === 'pending' ? 'active' : ''}
+            onClick={() => setSelfieScope('pending')}
           >
             Pending
           </button>
           <button
-            className={selfieScope === "reviewed" ? "active" : ""}
-            onClick={() => setSelfieScope("reviewed")}
+            className={selfieScope === 'reviewed' ? 'active' : ''}
+            onClick={() => setSelfieScope('reviewed')}
           >
             Reviewed
           </button>
@@ -1429,15 +1493,23 @@ export const AdminConsole: React.FC = () => {
           {selfies.map((u) => (
             <div className="admin-table__row admin-table__row--selfie" key={u.id}>
               <span className="admin-selfie-meta">
-                <strong>{u.email ?? "(no email)"}</strong>
+                <strong>{u.email ?? '(no email)'}</strong>
                 <span className="muted">{u.id}</span>
-                <span className={`badge badge-${u.selfieStatus}`}>{u.selfieStatus.replace(/_/g, " ")}</span>
-                {u.selfieReviewReason ? <span className="muted">Reason: {u.selfieReviewReason}</span> : null}
+                <span className={`badge badge-${u.selfieStatus}`}>
+                  {u.selfieStatus.replace(/_/g, ' ')}
+                </span>
+                {u.selfieReviewReason ? (
+                  <span className="muted">Reason: {u.selfieReviewReason}</span>
+                ) : null}
                 {u.selfieLastCheckedAt ? (
-                  <span className="muted">Last checked: {new Date(u.selfieLastCheckedAt).toLocaleString()}</span>
+                  <span className="muted">
+                    Last checked: {new Date(u.selfieLastCheckedAt).toLocaleString()}
+                  </span>
                 ) : null}
               </span>
-              <span>{u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : "N/A"}</span>
+              <span>
+                {u.selfieUploadedAt ? new Date(u.selfieUploadedAt).toLocaleString() : 'N/A'}
+              </span>
               <span>
                 {selfiePreviews[u.id] ? (
                   <img
@@ -1455,12 +1527,15 @@ export const AdminConsole: React.FC = () => {
                         selfiePreviewRef.current = next;
                         return next;
                       });
-                      setSelfiePreviewErrors((prev) => ({ ...prev, [u.id]: "Preview unavailable" }));
+                      setSelfiePreviewErrors((prev) => ({
+                        ...prev,
+                        [u.id]: 'Preview unavailable',
+                      }));
                     }}
                   />
                 ) : (
                   <div className="admin-selfie-placeholder">
-                    {selfiePreviewErrors[u.id] ?? "Loading preview..."}
+                    {selfiePreviewErrors[u.id] ?? 'Loading preview...'}
                   </div>
                 )}
               </span>
@@ -1481,7 +1556,15 @@ export const AdminConsole: React.FC = () => {
         </div>
       </Card>
     ),
-    [approveSelfie, deleteUser, rejectSelfie, selfiePreviewErrors, selfiePreviews, selfies, selfieScope],
+    [
+      approveSelfie,
+      deleteUser,
+      rejectSelfie,
+      selfiePreviewErrors,
+      selfiePreviews,
+      selfies,
+      selfieScope,
+    ],
   );
 
   const renderPilot = useMemo(() => {
@@ -1490,16 +1573,19 @@ export const AdminConsole: React.FC = () => {
     const dailyRows = (pilotStatus?.kpis.daily ?? []).slice(-7).reverse();
     const selectedRegionLabel = pilotStatus?.name ?? selectedPilotRegionKey.toUpperCase();
 
-    const formatMetric = (value: number | null | undefined, suffix = "") => {
+    const formatMetric = (value: number | null | undefined, suffix = '') => {
       if (value == null || Number.isNaN(value)) {
-        return "-";
+        return '-';
       }
       return `${value}${suffix}`;
     };
 
     return (
       <div className="admin-grid admin-pilot">
-        <Card title="Pilot control" description="Manage launch mode, eligibility criteria, and region-level access.">
+        <Card
+          title="Pilot control"
+          description="Manage launch mode, eligibility criteria, and region-level access."
+        >
           {pilotError ? <div className="admin-error">Error: {pilotError}</div> : null}
           <div className="admin-pilot__region-actions">
             <label>
@@ -1522,10 +1608,10 @@ export const AdminConsole: React.FC = () => {
             <button
               type="button"
               className="admin-primary"
-              disabled={pilotState === "loading"}
+              disabled={pilotState === 'loading'}
               onClick={() => void loadPilot(selectedPilotRegionKey)}
             >
-              {pilotState === "loading" ? "Loading..." : "Refresh region"}
+              {pilotState === 'loading' ? 'Loading...' : 'Refresh region'}
             </button>
           </div>
 
@@ -1539,18 +1625,18 @@ export const AdminConsole: React.FC = () => {
               </div>
               <div>
                 <p className="admin-pilot__label">Mode</p>
-                <div className="admin-pill">{pilotStatus.mode.replace(/_/g, " ")}</div>
+                <div className="admin-pill">{pilotStatus.mode.replace(/_/g, ' ')}</div>
               </div>
               <div>
                 <p className="admin-pilot__label">Invite required</p>
-                <div className={`admin-pill ${pilotStatus.inviteRequired ? "warn" : "success"}`}>
-                  {pilotStatus.inviteRequired ? "Yes" : "No"}
+                <div className={`admin-pill ${pilotStatus.inviteRequired ? 'warn' : 'success'}`}>
+                  {pilotStatus.inviteRequired ? 'Yes' : 'No'}
                 </div>
               </div>
               <div>
                 <p className="admin-pilot__label">Eligibility</p>
-                <div className={`admin-pill ${pilotStatus.eligibleForPublic ? "success" : "warn"}`}>
-                  {pilotStatus.eligibleForPublic ? "Ready to promote" : "Not yet"}
+                <div className={`admin-pill ${pilotStatus.eligibleForPublic ? 'success' : 'warn'}`}>
+                  {pilotStatus.eligibleForPublic ? 'Ready to promote' : 'Not yet'}
                 </div>
               </div>
             </div>
@@ -1559,24 +1645,24 @@ export const AdminConsole: React.FC = () => {
           )}
 
           <div className="admin-mode-buttons">
-            {(["WAITLIST_ONLY", "INVITE_ONLY", "PUBLIC"] as const).map((mode) => (
+            {(['WAITLIST_ONLY', 'INVITE_ONLY', 'PUBLIC'] as const).map((mode) => (
               <button
                 key={mode}
-                className={pilotStatus?.mode === mode ? "active" : ""}
-                disabled={pilotState === "loading" || !pilotStatus}
+                className={pilotStatus?.mode === mode ? 'active' : ''}
+                disabled={pilotState === 'loading' || !pilotStatus}
                 onClick={() => {
                   if (!pilotStatus || pilotStatus.mode === mode) {
                     return;
                   }
                   const confirmed = window.confirm(
-                    `Switch ${pilotStatus.regionKey.toUpperCase()} mode to ${mode.replace(/_/g, " ")}?`,
+                    `Switch ${pilotStatus.regionKey.toUpperCase()} mode to ${mode.replace(/_/g, ' ')}?`,
                   );
                   if (confirmed) {
                     void updatePilotMode(mode);
                   }
                 }}
               >
-                {mode.replace(/_/g, " ")}
+                {mode.replace(/_/g, ' ')}
               </button>
             ))}
           </div>
@@ -1587,20 +1673,24 @@ export const AdminConsole: React.FC = () => {
                 <input
                   type="checkbox"
                   checked={pilotStatus.autoPromoteEnabled}
-                  disabled={pilotState === "loading"}
+                  disabled={pilotState === 'loading'}
                   onChange={(event) => void toggleAutoPromote(event.target.checked)}
                 />
                 Enable auto-promote when criteria are met
               </label>
               <p className="admin-pilot__hint">
-                Criteria: WAU at least {pilotStatus.criteria.verifiedWauThreshold}, reports/100 at most{" "}
-                {pilotStatus.criteria.maxReportsPer100Wau}, {pilotStatus.criteria.minConsecutiveDays} days.
+                Criteria: WAU at least {pilotStatus.criteria.verifiedWauThreshold}, reports/100 at
+                most {pilotStatus.criteria.maxReportsPer100Wau},{' '}
+                {pilotStatus.criteria.minConsecutiveDays} days.
               </p>
             </div>
           ) : null}
         </Card>
 
-        <Card title="Region geography" description="Add or update regions with city and ZIP coverage lists.">
+        <Card
+          title="Region geography"
+          description="Add or update regions with city and ZIP coverage lists."
+        >
           <div className="admin-pilot__form">
             <label>
               Region key
@@ -1608,7 +1698,10 @@ export const AdminConsole: React.FC = () => {
                 type="text"
                 value={pilotRegionForm.regionKey}
                 onChange={(event) =>
-                  setPilotRegionForm((prev) => ({ ...prev, regionKey: event.target.value.toLowerCase() }))
+                  setPilotRegionForm((prev) => ({
+                    ...prev,
+                    regionKey: event.target.value.toLowerCase(),
+                  }))
                 }
                 placeholder="e.g. san-antonio"
               />
@@ -1618,7 +1711,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.name}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, name: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, name: event.target.value }))
+                }
                 placeholder="San Antonio"
               />
             </label>
@@ -1627,7 +1722,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.centerLat}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, centerLat: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, centerLat: event.target.value }))
+                }
               />
             </label>
             <label>
@@ -1635,7 +1732,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.centerLng}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, centerLng: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, centerLng: event.target.value }))
+                }
               />
             </label>
             <label>
@@ -1643,7 +1742,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.radiusMiles}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, radiusMiles: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, radiusMiles: event.target.value }))
+                }
               />
             </label>
             <label>
@@ -1651,7 +1752,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.pilotCitiesCsv}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, pilotCitiesCsv: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, pilotCitiesCsv: event.target.value }))
+                }
                 placeholder="dallas, fort worth, arlington"
               />
             </label>
@@ -1660,7 +1763,9 @@ export const AdminConsole: React.FC = () => {
               <input
                 type="text"
                 value={pilotRegionForm.zipPrefixesCsv}
-                onChange={(event) => setPilotRegionForm((prev) => ({ ...prev, zipPrefixesCsv: event.target.value }))}
+                onChange={(event) =>
+                  setPilotRegionForm((prev) => ({ ...prev, zipPrefixesCsv: event.target.value }))
+                }
                 placeholder="750, 751, 752"
               />
             </label>
@@ -1668,33 +1773,35 @@ export const AdminConsole: React.FC = () => {
               <button
                 type="button"
                 className="admin-primary"
-                disabled={pilotRegionSaveState === "loading"}
+                disabled={pilotRegionSaveState === 'loading'}
                 onClick={() => void savePilotRegion()}
               >
-                {pilotRegionSaveState === "loading" ? "Saving..." : "Save region"}
+                {pilotRegionSaveState === 'loading' ? 'Saving...' : 'Save region'}
               </button>
               <button
                 type="button"
                 onClick={() =>
                   setPilotRegionForm({
-                    regionKey: "",
-                    name: "",
-                    centerLat: "",
-                    centerLng: "",
-                    radiusMiles: "40",
-                    pilotCitiesCsv: "",
-                    zipPrefixesCsv: "",
+                    regionKey: '',
+                    name: '',
+                    centerLat: '',
+                    centerLng: '',
+                    radiusMiles: '40',
+                    pilotCitiesCsv: '',
+                    zipPrefixesCsv: '',
                   })
                 }
               >
                 New region
               </button>
             </div>
-            {pilotRegionSaveError ? <div className="admin-error">Error: {pilotRegionSaveError}</div> : null}
+            {pilotRegionSaveError ? (
+              <div className="admin-error">Error: {pilotRegionSaveError}</div>
+            ) : null}
             {pilotStatus ? (
               <p className="muted">
-                Current {pilotStatus.regionKey.toUpperCase()} cities:{" "}
-                {pilotStatus.pilotCities.length ? pilotStatus.pilotCities.join(", ") : "none"}
+                Current {pilotStatus.regionKey.toUpperCase()} cities:{' '}
+                {pilotStatus.pilotCities.length ? pilotStatus.pilotCities.join(', ') : 'none'}
               </p>
             ) : null}
           </div>
@@ -1746,7 +1853,10 @@ export const AdminConsole: React.FC = () => {
           ) : null}
         </Card>
 
-        <Card title="Generate invites" description={`Create invite campaigns for ${selectedRegionLabel}.`}>
+        <Card
+          title="Generate invites"
+          description={`Create invite campaigns for ${selectedRegionLabel}.`}
+        >
           <div className="admin-pilot__form">
             <label>
               Campaign name
@@ -1760,7 +1870,9 @@ export const AdminConsole: React.FC = () => {
               Source
               <select
                 value={pilotCampaignSource}
-                onChange={(event) => setPilotCampaignSource(event.target.value as "qr" | "partner" | "manual")}
+                onChange={(event) =>
+                  setPilotCampaignSource(event.target.value as 'qr' | 'partner' | 'manual')
+                }
               >
                 <option value="qr">QR</option>
                 <option value="partner">Partner</option>
@@ -1799,13 +1911,14 @@ export const AdminConsole: React.FC = () => {
               disabled={pilotInviteBusy}
               onClick={() => void createPilotCampaign()}
             >
-              {pilotInviteBusy ? "Generating..." : "Generate invite campaign"}
+              {pilotInviteBusy ? 'Generating...' : 'Generate invite campaign'}
             </button>
             {pilotInviteError ? <div className="admin-error">Error: {pilotInviteError}</div> : null}
             {pilotInviteResult ? (
               <div className="admin-pilot__result">
                 <p>
-                  Invite URL: <a href={pilotInviteResult.inviteUrl}>{pilotInviteResult.inviteUrl}</a>
+                  Invite URL:{' '}
+                  <a href={pilotInviteResult.inviteUrl}>{pilotInviteResult.inviteUrl}</a>
                 </p>
                 {pilotInviteResult.qrPayload ? (
                   <p className="muted">QR payload: {pilotInviteResult.qrPayload}</p>
@@ -1850,7 +1963,10 @@ export const AdminConsole: React.FC = () => {
     const metrics = referralMetrics;
     return (
       <div className="admin-grid admin-referrals">
-        <Card title="Referral metrics" description="Track founding + referral credits for the pilot.">
+        <Card
+          title="Referral metrics"
+          description="Track founding + referral credits for the pilot."
+        >
           {referralError ? <div className="admin-error">Error: {referralError}</div> : null}
           {metrics ? (
             <>
@@ -1923,7 +2039,10 @@ export const AdminConsole: React.FC = () => {
                 min={0}
                 value={referralConfigForm.annualReferralCap}
                 onChange={(event) =>
-                  setReferralConfigForm((prev) => ({ ...prev, annualReferralCap: event.target.value }))
+                  setReferralConfigForm((prev) => ({
+                    ...prev,
+                    annualReferralCap: event.target.value,
+                  }))
                 }
               />
             </label>
@@ -1952,22 +2071,16 @@ export const AdminConsole: React.FC = () => {
             <button
               type="button"
               className="admin-primary"
-              disabled={referralState === "loading"}
+              disabled={referralState === 'loading'}
               onClick={() => void saveReferralConfig()}
             >
-              {referralState === "loading" ? "Saving..." : "Save config"}
+              {referralState === 'loading' ? 'Saving...' : 'Save config'}
             </button>
           </div>
         </Card>
       </div>
     );
-  }, [
-    referralConfigForm,
-    referralError,
-    referralMetrics,
-    referralState,
-    saveReferralConfig,
-  ]);
+  }, [referralConfigForm, referralError, referralMetrics, referralState, saveReferralConfig]);
 
   const renderDangerZone = useMemo(
     () => (
@@ -1983,27 +2096,29 @@ export const AdminConsole: React.FC = () => {
             />
           </div>
           <div className="admin-danger__actions">
-            <button
-              onClick={() => void resetByEmail()}
-              disabled={resetState === "working"}
-            >
-              {resetState === "working" ? "Resetting..." : "Reset data"}
+            <button onClick={() => void resetByEmail()} disabled={resetState === 'working'}>
+              {resetState === 'working' ? 'Resetting...' : 'Reset data'}
             </button>
             <button
               className="danger"
               onClick={() => void deleteByEmail()}
-              disabled={deleteState === "working"}
+              disabled={deleteState === 'working'}
             >
-              {deleteState === "working" ? "Deleting..." : "Delete user"}
+              {deleteState === 'working' ? 'Deleting...' : 'Delete user'}
             </button>
           </div>
           <p className="admin-danger__hint">
-            Reset keeps the account but clears intake, phone, and selfie data. Delete removes the account entirely.
+            Reset keeps the account but clears intake, phone, and selfie data. Delete removes the
+            account entirely.
           </p>
           {resetError ? <div className="admin-danger__error">{resetError}</div> : null}
           {deleteError ? <div className="admin-danger__error">{deleteError}</div> : null}
-          {resetState === "done" ? <div className="admin-danger__success">User data reset.</div> : null}
-          {deleteState === "done" ? <div className="admin-danger__success">User deleted.</div> : null}
+          {resetState === 'done' ? (
+            <div className="admin-danger__success">User data reset.</div>
+          ) : null}
+          {deleteState === 'done' ? (
+            <div className="admin-danger__success">User deleted.</div>
+          ) : null}
         </div>
       </Card>
     ),
@@ -2095,30 +2210,47 @@ export const AdminConsole: React.FC = () => {
       <style>{styles}</style>
       <header className="admin-shell__header">
         <h1>Admin Console</h1>
-        <p className="admin-shell__subtitle">Lightweight controls for verifications, disputes, AI flags, and selfies.</p>
+        <p className="admin-shell__subtitle">
+          Lightweight controls for verifications, disputes, AI flags, and selfies.
+        </p>
         <div className="admin-tabs">
-          <button className={tab === "verifications" ? "active" : ""} onClick={() => setTab("verifications")}>
+          <button
+            className={tab === 'verifications' ? 'active' : ''}
+            onClick={() => setTab('verifications')}
+          >
             Verifications
           </button>
-          <button className={tab === "disputes" ? "active" : ""} onClick={() => setTab("disputes")}>
+          <button className={tab === 'disputes' ? 'active' : ''} onClick={() => setTab('disputes')}>
             Disputes
           </button>
-          <button className={tab === "flags" ? "active" : ""} onClick={() => setTab("flags")}>
+          <button className={tab === 'flags' ? 'active' : ''} onClick={() => setTab('flags')}>
             AI Flags
           </button>
-          <button className={tab === "users" ? "active" : ""} onClick={() => setTab("users")}>
+          <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>
             Users
           </button>
-          <button className={tab === "selfies" ? "active" : ""} onClick={() => setTab("selfies")}>
+          <button
+            className={tab === 'moderation' ? 'active' : ''}
+            onClick={() => setTab('moderation')}
+          >
+            Moderation
+          </button>
+          <button className={tab === 'trust' ? 'active' : ''} onClick={() => setTab('trust')}>
+            Trust
+          </button>
+          <button className={tab === 'selfies' ? 'active' : ''} onClick={() => setTab('selfies')}>
             Selfies
           </button>
-          <button className={tab === "referrals" ? "active" : ""} onClick={() => setTab("referrals")}>
+          <button
+            className={tab === 'referrals' ? 'active' : ''}
+            onClick={() => setTab('referrals')}
+          >
             Referrals
           </button>
-          <button className={tab === "pilot" ? "active" : ""} onClick={() => setTab("pilot")}>
+          <button className={tab === 'pilot' ? 'active' : ''} onClick={() => setTab('pilot')}>
             Pilot
           </button>
-          <button onClick={() => void load()} disabled={state === "loading"}>
+          <button onClick={() => void load()} disabled={state === 'loading'}>
             Refresh
           </button>
         </div>
@@ -2126,14 +2258,17 @@ export const AdminConsole: React.FC = () => {
       </header>
 
       <main className="admin-grid">
-        {tab === "verifications" && renderVerifications}
-        {tab === "disputes" && renderDisputes}
-        {tab === "flags" && renderFlags}
-        {tab === "users" && renderUsers}
-        {tab === "selfies" && renderSelfies}
-        {tab === "selfies" && renderDangerZone}
-        {tab === "referrals" && renderReferrals}
-        {tab === "pilot" && renderPilot}
+        {tab === 'verifications' && renderVerifications}
+        {tab === 'disputes' && renderDisputes}
+        {tab === 'flags' && renderFlags}
+        {tab === 'users' && renderUsers}
+        {tab === 'moderation' && <ModerationQueuePanel />}
+        {tab === 'trust' && <TrustStatusPanel />}
+        {tab === 'selfies' && renderSelfies}
+        {tab === 'selfies' && renderDangerZone}
+        {tab === 'referrals' && renderReferrals}
+        {tab === 'pilot' && <PilotControlsPanel />}
+        {tab === 'pilot' && renderPilot}
       </main>
     </div>
   );

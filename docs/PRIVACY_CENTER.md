@@ -1,25 +1,35 @@
 # Privacy Center
 
-This document describes the privacy-facing assets added in Sprint 9.
+Verami now exposes member-facing privacy workflows from the dashboard and keeps the sensitive-artifact lifecycle explicit in backend jobs and admin ops.
 
-## Endpoints
+## Member flows
+
+| Surface | Purpose |
+| --- | --- |
+| `/dashboard/privacy` | Request a JSON account export and schedule or cancel account deletion. |
+| `/settings/privacy` | Review verification consent and the same deletion / export controls from settings. |
+| `/privacy` | Public privacy policy. |
+
+## Backend endpoints
 
 | Endpoint | Description |
 | --- | --- |
-| `GET /privacy/consents/export` | Returns JSON export of the authed user's consent records (type, version, timestamp, region). |
-| `POST /privacy/data-deletion` | Records a deletion request with optional context and returns the current status. |
-| `GET /privacy/data-deletion` | Fetches the latest deletion request status for the authed user. |
-| `GET /legal/biometric-verification-notice` | Serves Markdown notice from `apps/mobile/src/content/legal/biometric_verification_notice.md`. |
+| `GET /v1/account/deletion-requests/current` | Current deletion request state for the authed member. |
+| `POST /v1/account/deletion-requests/reauth` | Step-up proof for deletion or export. |
+| `POST /v1/account/deletion-requests` | Schedule account deletion after the grace window. |
+| `POST /v1/account/deletion-requests/cancel` | Cancel a pending or scheduled deletion request. |
+| `GET /v1/account/deletion-export` | Current export job state. |
+| `POST /v1/account/deletion-export` | Create a member-safe JSON export. |
+| `GET /v1/account/deletion-export/download/:token` | Download a ready export bundle until expiry. |
 
-## Consent & Threshold History
+## Retention and purge
 
-- `consentVersion` captured on verification session creation.
-- Current IDV thresholds: `doc=0.92`, `face=0.85`, `liveness=0.90`.
-- Guardrail thresholds: `toxicity=0.7`, `nudge=0.3`.
-- Adjustments logged in `/docs/runbooks/threshold-tuning.md`.
+- Raw verification and chemistry media are purged by cron / worker jobs, not in the HTTP request path.
+- Expired exports are marked expired and their payloads are pruned.
+- Deletion runs remove or schedule removal of sensitive artifacts before the user row is erased.
+- See [docs/production/retention-matrix.md](docs/production/retention-matrix.md) for the current artifact matrix.
 
-## Retention
+## Operator visibility
 
-- Raw biometric captures deleted by `verificationTtlJob` when `ttlExpiresAt` passes.
-- Message logs + inbound SMS hashed, stored for 30 days.
-- Deletion requests tracked in `data_deletion_requests` with statuses `pending`, `in_review`, `completed`.
+- `/admin/ops` summarizes deletion and export backlog plus purge job freshness.
+- `/api/admin/privacy/retention-health` returns the raw retention health payload for operator tooling.

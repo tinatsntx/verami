@@ -1,36 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { LEGACY_INTAKE_API, resolveApiBases } from "./http";
+import { resolveApiBases } from './http';
 
-describe("resolveApiBases", () => {
-  it("keeps member API on the same legacy host by default", () => {
+describe('resolveApiBases', () => {
+  it('defaults every production host to the canonical API', () => {
     const resolved = resolveApiBases({
-      host: "verami-intake-web-node.onrender.com",
-      preferLegacyIntake: true,
+      host: 'verami-intake-web-node.onrender.com',
     });
 
-    expect(resolved.api).toBe(LEGACY_INTAKE_API);
-    expect(resolved.isLegacyIntake).toBe(true);
-    expect(resolved.memberApi).toBe(LEGACY_INTAKE_API);
+    expect(resolved.api).toBe('https://api.verami.app');
+    expect(resolved.isLegacyIntake).toBe(false);
+    expect(resolved.memberApi).toBe('https://api.verami.app');
   });
 
-  it("honors an explicit member API override when provided", () => {
+  it('honors an explicit member API override when provided', () => {
     const resolved = resolveApiBases({
-      host: "verami-intake-web-node.onrender.com",
-      preferLegacyIntake: true,
-      explicitMember: "https://member-api.example.com",
+      host: 'verami-intake-web-node.onrender.com',
+      explicitMember: 'https://member-api.example.com',
     });
 
-    expect(resolved.memberApi).toBe("https://member-api.example.com");
+    expect(resolved.api).toBe('https://api.verami.app');
+    expect(resolved.memberApi).toBe('https://member-api.example.com');
   });
 
-  it("uses the primary production API for verami.app", () => {
+  it('honors an explicit primary override for local or staging runs', () => {
     const resolved = resolveApiBases({
-      host: "verami.app",
+      explicitPrimary: 'http://127.0.0.1:4010',
     });
 
-    expect(resolved.api).toBe("https://api.verami.app");
-    expect(resolved.memberApi).toBe("https://api.verami.app");
+    expect(resolved.api).toBe('http://127.0.0.1:4010');
+    expect(resolved.memberApi).toBe('http://127.0.0.1:4010');
     expect(resolved.isLegacyIntake).toBe(false);
   });
 });

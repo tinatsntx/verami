@@ -1,9 +1,6 @@
 import {
-  HttpError,
-  getLegacyJSON,
-  getPrimaryJSON,
-  postLegacyJSON,
-  postPrimaryJSON,
+  getMemberJSON,
+  postMemberJSON,
 } from "./http";
 
 export type RcfaClientItem = {
@@ -29,66 +26,12 @@ export type RcfaSessionPayload = {
   completed: boolean;
 };
 
-type RcfaBackend = "primary" | "legacy";
-
-let preferredBackend: RcfaBackend | null = null;
-
-function shouldFallback(error: unknown): boolean {
-  if (!(error instanceof HttpError)) {
-    return true;
-  }
-  const status = error.response.status;
-  return status === 401 || status === 403 || status === 404 || status >= 500;
-}
-
-function orderedBackends(): RcfaBackend[] {
-  if (preferredBackend === "primary") {
-    return ["primary", "legacy"];
-  }
-  if (preferredBackend === "legacy") {
-    return ["legacy", "primary"];
-  }
-  return ["primary", "legacy"];
-}
-
 async function rcfaGet<T>(path: string): Promise<T> {
-  let lastError: unknown;
-  for (const backend of orderedBackends()) {
-    try {
-      const data =
-        backend === "primary"
-          ? await getPrimaryJSON<T>(path, { cache: "no-store" })
-          : await getLegacyJSON<T>(path, { cache: "no-store" });
-      preferredBackend = backend;
-      return data;
-    } catch (error) {
-      lastError = error;
-      if (!shouldFallback(error)) {
-        throw error;
-      }
-    }
-  }
-  throw lastError;
+  return getMemberJSON<T>(path, { cache: "no-store" });
 }
 
 async function rcfaPost<T>(path: string, body?: unknown): Promise<T> {
-  let lastError: unknown;
-  for (const backend of orderedBackends()) {
-    try {
-      const data =
-        backend === "primary"
-          ? await postPrimaryJSON<T>(path, body)
-          : await postLegacyJSON<T>(path, body);
-      preferredBackend = backend;
-      return data;
-    } catch (error) {
-      lastError = error;
-      if (!shouldFallback(error)) {
-        throw error;
-      }
-    }
-  }
-  throw lastError;
+  return postMemberJSON<T>(path, body);
 }
 
 export async function startRcfa(form: "QUICK" | "FULL" = "QUICK") {

@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-04-16T00:00:00.000Z",
+  "phase": "2.9",
+  "startingCommitSha": "adbe03746df82874fc5543c0b17e7b2aa665626d",
+  "recommendation": "no_go",
+  "status": "implementation_complete_runner_ready_dry_run_pending",
+  "managedRunnerImplemented": true,
+  "dryRunExecuted": false,
+  "blockers": [
+    "No protected workflow dry-run has been executed in the pilot-live-signoff environment.",
+    "No fresh backend-captured operator attestation has been recorded for the target release commit.",
+    "No protected live health capture has been recorded immediately before signoff on the target release commit.",
+    "No completed required-drill set has been persisted for the same commit and environment.",
+    "No managed-runner npm run release:go-no-go run has produced a real pilot_go recommendation."
+  ],
+  "shipped": [
+    "Protected GitHub Actions go/no-go workflow",
+    "Pinned release runtime and release doctor environment validation",
+    "Structured attestation and drill schemas plus validator scripts",
+    "Backend launch posture and activation gate hardening",
+    "Ops UI visibility for managed runner metadata and protected health commit",
+    "Single-path operator docs and schema-aligned example evidence files"
+  ],
+  "nextSteps": [
+    "Run the protected workflow against a safe non-production environment",
+    "Capture attestation in /admin/ops",
+    "Record required drills in /admin/ops",
+    "Capture protected live health in /admin/ops",
+    "Re-run npm run release:go-no-go on the managed runner",
+    "If pilot_go, run npm run release:activate:first-cohort and start the 72-hour watch"
+  ]
+}

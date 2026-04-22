@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -20,6 +20,12 @@ import { HttpError } from "../../api/http";
 import { readErrorEnvelope } from "../../api/errorEnvelope";
 import { ConversationPrompts } from "../../components/ConversationPrompts";
 import { ProfileStrengthCard } from "../../components/ProfileStrengthCard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { ProfilePhotoManagerCard } from "../../components/profile/ProfilePhotoManagerCard";
+import { ProfileQuickEditCard } from "../../components/profile/ProfileQuickEditCard";
+import { ProfileSafetyCard } from "../../components/profile/ProfileSafetyCard";
+import { ProfileSnapshotCard } from "../../components/profile/ProfileSnapshotCard";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import { buildProfileFieldVariants, type ProfileFieldVariant } from "../../lib/suggestions";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -179,8 +185,6 @@ export function DashboardProfilePage() {
   const [selectedChemistryPhotoIds, setSelectedChemistryPhotoIds] = useState<string[]>([]);
   const [bodyConsentConfirmed, setBodyConsentConfirmed] = useState(false);
   const [showBodyConsentModal, setShowBodyConsentModal] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -235,6 +239,10 @@ export function DashboardProfilePage() {
 
   const verificationComplete = Boolean(
     summary?.verification.phoneVerified && summary?.verification.selfieStatus === "approved",
+  );
+  const memberJourney = useMemo(
+    () => (summary ? buildDashboardMemberJourney(summary, "profile") : null),
+    [summary],
   );
 
   const photoHelperText = useMemo(() => {
@@ -582,6 +590,22 @@ export function DashboardProfilePage() {
   }
 
   const snapshotSummary = profile.snapshotSummary;
+  const membershipLabel =
+    summary?.membership.tier === "FOUNDING"
+      ? "Founding"
+      : summary?.membership.tier === "MEMBER"
+        ? "Member"
+        : "Free Core";
+  const profileNextActions = (summary?.nextBestActions ?? [])
+    .filter((action) => action.ctaPath && action.ctaLabel)
+    .slice(0, 3)
+    .map((action) => ({
+      key: action.key,
+      title: action.title,
+      detail: action.detail,
+      ctaLabel: action.ctaLabel,
+      ctaPath: action.ctaPath,
+    }));
 
   return (
     <section className="space-y-5">
@@ -607,24 +631,26 @@ export function DashboardProfilePage() {
         </div>
       </header>
 
-      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-        <h2 className="text-lg font-semibold text-slate-900">Snapshot summary</h2>
-        <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-          <p>Intent: {snapshotSummary.relationshipIntent ?? "Not set"}</p>
-          <p>
-            Age range:{" "}
-            {snapshotSummary.ageRange
-              ? `${snapshotSummary.ageRange.min ?? "?"}–${snapshotSummary.ageRange.max ?? "?"}`
-              : "Not set"}
-          </p>
-          <p>Distance: {snapshotSummary.distanceKm != null ? `${snapshotSummary.distanceKm} km` : "Not set"}</p>
-          <p>Values: {valuesText}</p>
-          <p>Interests: {interestsText}</p>
-          <p>
-            Dealbreakers: {snapshotSummary.dealbreakers.length ? snapshotSummary.dealbreakers.join(", ") : "Not set"}
-          </p>
-        </div>
-      </article>
+      {memberJourney ? <MemberJourneyCard model={memberJourney} /> : null}
+
+      <ProfileSnapshotCard
+        relationshipIntent={snapshotSummary.relationshipIntent}
+        ageRange={snapshotSummary.ageRange}
+        distanceKm={snapshotSummary.distanceKm}
+        valuesText={valuesText}
+        interestsText={interestsText}
+        dealbreakersText={snapshotSummary.dealbreakers.length ? snapshotSummary.dealbreakers.join(", ") : "Not set"}
+      />
+
+      <ProfileSafetyCard
+        profileReadinessPercent={summary?.profileReadinessPercent ?? 0}
+        verificationComplete={verificationComplete}
+        photoCount={profile.photos.length}
+        photoLimit={profile.photoLimit}
+        membershipLabel={membershipLabel}
+        summaryBullet={summary?.relationshipProfile.summaryBullets[0] ?? null}
+        nextActions={profileNextActions}
+      />
 
       <ProfileStrengthCard
         photoCount={profile.photos.length}
@@ -715,143 +741,31 @@ export function DashboardProfilePage() {
         {conciergeError ? <p className="mt-2 text-sm text-rose-600">{conciergeError}</p> : null}
       </article>
 
-      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-        <h2 className="text-lg font-semibold text-slate-900">Quick edit</h2>
-        <p className="text-sm text-slate-700">Safe fields only. Full preference updates still happen in intake.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Display name</span>
-            <input
-              value={form.displayName}
-              onChange={(event) => updateField("displayName", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pronouns</span>
-            <input
-              value={form.pronouns}
-              onChange={(event) => updateField("pronouns", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-              placeholder="e.g., she/her"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">City</span>
-            <input
-              value={form.city}
-              onChange={(event) => updateField("city", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">State</span>
-            <input
-              value={form.state}
-              onChange={(event) => updateField("state", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-        </div>
+      <ProfileQuickEditCard
+        displayName={form.displayName}
+        pronouns={form.pronouns}
+        city={form.city}
+        state={form.state}
+        headline={form.headline}
+        lookingFor={form.lookingFor}
+        bio={form.bio}
+        saving={saving}
+        saveNotice={saveNotice}
+        error={error}
+        onFieldChange={updateField}
+        onSave={() => void handleSave()}
+      />
 
-        <div className="mt-3 space-y-3">
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">About me headline</span>
-            <input
-              value={form.headline}
-              onChange={(event) => updateField("headline", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Looking for</span>
-            <input
-              value={form.lookingFor}
-              onChange={(event) => updateField("lookingFor", event.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Bio</span>
-            <textarea
-              value={form.bio}
-              onChange={(event) => updateField("bio", event.target.value)}
-              rows={5}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
-        </div>
-
-        <div className="mt-4 flex items-center gap-2">
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void handleSave()}
-            className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving ? "Saving…" : "Save quick edits"}
-          </button>
-          {saveNotice ? <p className="text-sm text-emerald-700">{saveNotice}</p> : null}
-          {error ? <p className="text-sm text-rose-600">{error}</p> : null}
-        </div>
-      </article>
-
-      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-slate-900">Profile photos</h2>
-          <p className="text-xs font-medium text-slate-500">
-            {profile.photos.length} / {profile.photoLimit} used
-          </p>
-        </div>
-        <p className="mt-1 text-sm text-slate-600">{photoHelperText}</p>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) {
-              void handlePhotoFileSelected(file);
-            }
-            event.currentTarget.value = "";
-          }}
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={photoSaving || profile.photos.length >= profile.photoLimit}
-            className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {photoSaving ? "Uploading…" : "Choose photo"}
-          </button>
-          <p className="text-xs text-slate-500">JPG, PNG, or WEBP. Max 10MB.</p>
-        </div>
-        {photoNotice ? <p className="mt-2 text-sm text-emerald-700">{photoNotice}</p> : null}
-        {photoError ? <p className="mt-2 text-sm text-rose-600">{photoError}</p> : null}
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {profile.photos.length ? (
-            profile.photos.map((photo, index) => (
-              <div key={`${photo}-${index}`} className="rounded-md border border-slate-200 p-2">
-                <div className="aspect-[4/5] overflow-hidden rounded-md bg-slate-100">
-                  <img src={photo} alt={`Profile ${index + 1}`} className="h-full w-full object-cover" />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleRemovePhoto(index)}
-                  disabled={photoSaving}
-                  className="mt-2 w-full rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Remove
-                </button>
-              </div>
-            ))
-          ) : (
-            <p className="text-sm text-slate-500">No profile photos yet.</p>
-          )}
-        </div>
-      </article>
+      <ProfilePhotoManagerCard
+        photos={profile.photos}
+        photoLimit={profile.photoLimit}
+        helperText={photoHelperText}
+        photoSaving={photoSaving}
+        photoNotice={photoNotice}
+        photoError={photoError}
+        onChoosePhoto={(file) => void handlePhotoFileSelected(file)}
+        onRemovePhoto={(index) => void handleRemovePhoto(index)}
+      />
 
       {chemistry?.enabled ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
@@ -973,7 +887,7 @@ export function DashboardProfilePage() {
               disabled={!chemistryCanStart}
               className="rounded-xl bg-[var(--verami-color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(79,70,229,0.35)] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {chemistryBusy ? "Starting..." : "Start web scan"}
+              {chemistryBusy ? "Starting..." : "Start Chemistry on phone"}
             </button>
             <button
               type="button"
@@ -1016,7 +930,9 @@ export function DashboardProfilePage() {
                     Open mobile scan link
                   </a>
                 </div>
-                <p className="text-xs text-slate-500">Native app auto-scan: coming soon.</p>
+                <p className="text-xs text-slate-500">
+                  Chemistry continues in your phone browser today. Native-app handoff is not required.
+                </p>
                 <p className="text-xs text-slate-500">Session expires: {formatDateTime(chemistryExpiresAt)}</p>
               </div>
             </div>

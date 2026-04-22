@@ -87,8 +87,9 @@ export function Privacy() {
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold text-slate-900">Privacy & Verification</h1>
           <p className="text-sm text-slate-600">
-            Control how Duet verifies your identity. We only run document checks when you opt in and never store the
-            underlying media-only the status of the check.
+            Control how Verami verifies your identity. Document checks are optional and may use uploaded ID/selfie media
+            for 18+ review and authenticity checks. Raw verification media is removed on a retention schedule while
+            limited status and audit metadata can remain.
           </p>
         </header>
 
@@ -297,7 +298,7 @@ function DangerZoneCard() {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = "verami-account-export.zip";
+      anchor.download = "verami-account-export.json";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -385,7 +386,8 @@ function DangerZoneCard() {
         <div className="flex flex-col gap-1">
           <h3 className="text-base font-semibold text-slate-900">Download your data</h3>
           <p className="text-sm text-slate-600">
-            Generate a ZIP export of your account before it is deleted. Links expire after 72 hours.
+            Generate a JSON export of your account before it is deleted. Download links expire automatically after a
+            short retention window.
           </p>
         </div>
         <div className="mt-3 flex flex-col gap-3">
@@ -430,7 +432,7 @@ function DangerZoneCard() {
               onClick={() => void handleExportDownload()}
               className="rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
             >
-              Download ZIP
+              Download JSON export
             </button>
           )}
           {exportStatus?.expiresAt && (

@@ -1,5 +1,6 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
 
@@ -13,14 +14,35 @@ vi.mock("../db/prisma", () => ({
   },
 }));
 
-const app = createApp();
+const originalNodeEnv = process.env.NODE_ENV;
 
 describe("verify routes", () => {
   beforeEach(() => {
+    process.env.NODE_ENV = "test";
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    if (originalNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+      return;
+    }
+
+    process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  it("starts without auth and requires an email", async () => {
+    const app = createApp();
+    const response = await request(app).post("/v1/verify/start").send({}).expect(400);
+
+    expect(response.body).toMatchObject({
+      ok: false,
+      error: "missing email",
+    });
+  });
+
   it("completes the mock verification flow", async () => {
+    const app = createApp();
     const email = "test@example.com";
 
     // 1. Start verification
@@ -34,7 +56,6 @@ describe("verify routes", () => {
     const token = startRes.body.token;
     expect(token).toBeDefined();
     expect(typeof token).toBe("string");
-    // Ensure it's a hex string (since we're using crypto.randomBytes(20).toString('hex'))
     expect(token).toMatch(/^[0-9a-f]{40}$/);
 
     // 2. Complete verification
@@ -58,9 +79,15 @@ describe("verify routes", () => {
   });
 
   it("fails to complete with invalid token", async () => {
-    await request(app)
+    const app = createApp();
+    const response = await request(app)
       .post("/v1/verify/mock/complete")
       .send({ token: "invalid-token" })
       .expect(400);
+
+    expect(response.body).toMatchObject({
+      ok: false,
+      error: "invalid token",
+    });
   });
 });

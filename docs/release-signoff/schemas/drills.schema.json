@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://verami.app/schemas/release-signoff/drills.schema.json",
+  "title": "Verami Release Drill Evidence",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "phase_2_9_drills"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/drill"
+      }
+    }
+  },
+  "$defs": {
+    "drill": {
+      "type": "object",
+      "required": [
+        "drillKey",
+        "status",
+        "environmentLabel",
+        "environmentTag",
+        "commitSha",
+        "operatorName",
+        "reviewerName",
+        "startedAt",
+        "completedAt",
+        "triggerMethod",
+        "observedState",
+        "actionTaken",
+        "recoveryConfirmed",
+        "evidenceLinks",
+        "recordedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "drillKey": {
+          "enum": [
+            "verification_vendor_outage",
+            "report_spike",
+            "waitlist_only_mode",
+            "worker_cron_stopped",
+            "mistaken_invite_flood",
+            "purge_backlog"
+          ]
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "failed",
+            "pending"
+          ]
+        },
+        "environmentLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "environmentTag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "commitSha": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 120
+        },
+        "operatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reviewerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "triggerMethod": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "observedState": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "actionTaken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "recoveryConfirmed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "evidenceLinks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "followUpNotes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

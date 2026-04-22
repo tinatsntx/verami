@@ -4,7 +4,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { authorizeDateStake, cancelDateStake, initiateDateStake, type DateStake } from "../../api/dateStakes";
 import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
 import { HttpError } from "../../api/http";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { useSession } from "../../hooks/useSession";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 
 const amounts = [500, 1000, 2000];
 const graceWindows = [2, 4, 6];
@@ -137,6 +139,19 @@ export function StakesPage() {
     uuidPattern.test(matchId) &&
     uuidPattern.test(initiatorId) &&
     uuidPattern.test(counterpartId);
+  const journeyModel = buildStaticMemberJourney({
+    title: "Member journey",
+    summary:
+      "Date Stakes are part of the planning stage. They help two people confirm a real plan without turning trust into a threat or a hidden fee.",
+    currentStepId: "plans",
+    completedStepIds: ["join", "verify", "profile", "matches"],
+    attentionStepIds: ["plans"],
+    nextAction: {
+      label: "Back to matches",
+      detail: "Only use Date Stakes once a conversation is warm enough to move toward an actual date.",
+      href: isDashboardContext ? "/dashboard/matches" : "/membership",
+    },
+  });
 
   useEffect(() => {
     const sessionUserId = session?.user.id;
@@ -353,14 +368,19 @@ export function StakesPage() {
           </Link>
         ) : null}
         <p className="text-sm uppercase tracking-[0.2em] text-slate-500">Date Stakes</p>
-        <h1 className="text-3xl font-semibold text-slate-900">Dates that respect your time.</h1>
-        <p className="text-slate-600">A tiny promise that we'll both be there. Show-up energy, built in.</p>
+        <h1 className="text-3xl font-semibold text-slate-900">Move warm conversations toward a real plan</h1>
+        <p className="text-slate-600">
+          Date Stakes are an optional refundable hold. They are designed to reinforce follow-through, not punish people
+          or replace trust and safety judgment.
+        </p>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 space-y-1">
-          <p>• Set a small, refundable hold. Meet as planned. Get it back automatically.</p>
-          <p>• Zero awkwardness — it all happens quietly in the background.</p>
-          <p>• Not a fee — just a shared promise.</p>
+          <p>• Set a small refundable hold. If the date happens, the authorization is voided automatically.</p>
+          <p>• If plans change inside the grace window, both sides release cleanly.</p>
+          <p>• This is optional trust infrastructure, not a required fee for using Verami.</p>
         </div>
       </header>
+
+      <MemberJourneyCard model={journeyModel} compact />
 
       <section className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         {summaryLoading ? (
@@ -477,7 +497,7 @@ export function StakesPage() {
             disabled={!canStartStake}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-white font-semibold disabled:opacity-60"
           >
-            {loading ? "Starting..." : `Start ${amountLabel} hold`}
+            {loading ? "Starting..." : `Start ${amountLabel} refundable hold`}
           </button>
           <button
             onClick={cancelStake}
@@ -528,9 +548,9 @@ export function StakesPage() {
 
       <section className="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-5 text-sm text-slate-700">
         <p className="font-semibold text-slate-900">How it works</p>
-        <p>• Create a refundable hold (authorized, not captured).</p>
-        <p>• If both show, we void the authorization. If you cancel within the grace window, both holds release.</p>
-        <p>• If someone no-shows, that authorization remains until it expires.</p>
+        <p>• Create a refundable hold. The amount is authorized, not captured up front.</p>
+        <p>• If both show or cancel inside the grace window, the authorization is voided.</p>
+        <p>• If someone no-shows, the authorization stays in place until the normal authorization window expires.</p>
       </section>
     </div>
   );

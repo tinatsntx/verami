@@ -1,7 +1,15 @@
 import express from "express";
 import crypto from "crypto";
 import rateLimit from "express-rate-limit";
-import { Prisma, AdminVerifyStatus, AdminDisputeState, InviteSource, LaunchAccessMode } from "../prismaClient";
+import {
+  Prisma,
+  AdminVerifyStatus,
+  AdminDisputeState,
+  ConciergeActionStatus,
+  ConciergeActionTargetType,
+  InviteSource,
+  LaunchAccessMode,
+} from "../prismaClient";
 import { z } from "zod";
 
 import {
@@ -30,11 +38,28 @@ import {
 import { hashInviteToken } from "../services/inviteService";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
+import { buildChemistryRerankEvaluation } from "../services/chemistryRerankEvaluation";
+import { buildJourneyExperimentReadout } from "../services/journeyExperimentReadout";
 import { applyMembershipCredit, getReferralConfig, maybeHandleAcceptedUser } from "../services/referralProgram";
+import { getFirstCohortActivationGate } from "../services/releaseSignoff";
 import { setExperimentAssignmentOverride } from "../services/experimentService";
+import {
+  recordJourneyExperimentExposure,
+  recordJourneyExperimentOutcome,
+} from "../services/journeyExperimentService";
 import { getRecentMatchSystemKpiHistory, refreshRecentMatchSystemKpis } from "../services/matchOperatingMetrics";
 import { buildMatchOpsAlerts } from "../services/matchOpsAlerts";
 import { buildVerificationLevel } from "../services/verificationLevel";
+import { buildAdminConciergeWorkspace } from "../services/adminConciergeWorkspace";
+import {
+  buildConciergeActionCreateData,
+  buildConciergeActionUpdateData,
+  serializeConciergeAction,
+  GUIDED_NUDGE_ACTION_TYPE,
+  type WarmIntroMemberContent,
+  WARM_INTRO_ACTION_TYPE,
+} from "../services/conciergeActionLog";
+import { adminPhase2Router } from "./adminPhase2";
 
 const router = express.Router();
 const adminLimiter = rateLimit({
@@ -122,6 +147,310 @@ const experimentOverrideSchema = z.object({
   userId: z.string().uuid().or(z.string().min(1)),
   variant: z.string().min(1),
 });
+const conciergeWorkspaceQuerySchema = z.object({
+  memberId: z.string().uuid().optional(),
+  matchId: z.string().uuid().optional(),
+});
+const conciergeActionTypeValues = [
+  "member_follow_up",
+  "match_plan_support",
+  "post_date_follow_up",
+  "stake_support",
+  "safety_review",
+  "internal_note",
+  WARM_INTRO_ACTION_TYPE,
+  GUIDED_NUDGE_ACTION_TYPE,
+] as const;
+const conciergeActionTypeSchema = z.enum(conciergeActionTypeValues);
+const warmIntroWorkflowStatusSchema = z.enum(["draft", "ready", "superseded", "archived"]);
+const guidedNudgeWorkflowStatusSchema = z.enum([
+  "drafted",
+  "copied",
+  "sent_via_existing_channel",
+  "dismissed",
+]);
+const warmIntroAudienceSchema = z.enum(["member_a", "member_b", "both"]);
+const warmIntroMemberContentSchema = z
+  .object({
+    whyThisCouldWork: z.array(z.string().trim().min(3).max(180)).min(1).max(3),
+    conversationStarter: z.string().trim().min(3).max(280),
+    goodNextStep: z.string().trim().min(3).max(280),
+    safetyNote: z
+      .string()
+      .trim()
+      .max(240)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+  })
+  .strict();
+const conciergeAssignedToSchema = z
+  .string()
+  .trim()
+  .max(120)
+  .transform((value) => (value.length ? value : null))
+  .nullable()
+  .optional();
+const conciergeReasonTagsSchema = z.array(z.string().trim().min(1).max(40)).max(8).optional();
+const conciergeActionCreateSchema = z
+  .object({
+    targetType: z.nativeEnum(ConciergeActionTargetType),
+    targetId: z.string().uuid(),
+    actionType: conciergeActionTypeSchema,
+    status: z.nativeEnum(ConciergeActionStatus).default(ConciergeActionStatus.needs_action),
+    workflowStatus: z.string().trim().min(1).max(64).optional(),
+    audience: warmIntroAudienceSchema.optional(),
+    summary: z.string().trim().min(3).max(180),
+    body: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    reasonTags: conciergeReasonTagsSchema,
+    draftText: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    memberContent: warmIntroMemberContentSchema.optional(),
+    assignedTo: conciergeAssignedToSchema,
+  })
+  .strict()
+  .superRefine((payload, ctx) => {
+    if (payload.actionType === WARM_INTRO_ACTION_TYPE) {
+      if (!payload.audience) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Warm intro packets require an audience.",
+        });
+      }
+      if (!payload.memberContent) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Warm intro packets require member-visible content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+        });
+      }
+      return;
+    }
+
+    if (payload.actionType === GUIDED_NUDGE_ACTION_TYPE) {
+      if (payload.audience !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Guided nudges do not use audience targeting.",
+        });
+      }
+      if (payload.memberContent !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Guided nudges do not use warm intro member content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        });
+      }
+      return;
+    }
+
+    if (payload.workflowStatus !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["workflowStatus"],
+        message: "Workflow status is only supported for warm intro packets and guided nudges.",
+      });
+    }
+    if (payload.audience !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["audience"],
+        message: "Audience targeting is only supported for warm intro packets.",
+      });
+    }
+    if (payload.memberContent !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["memberContent"],
+        message: "Member-visible packet content is only supported for warm intro packets.",
+      });
+    }
+  });
+const conciergeActionPatchSchema = z
+  .object({
+    actionType: conciergeActionTypeSchema.optional(),
+    status: z.nativeEnum(ConciergeActionStatus).optional(),
+    workflowStatus: z.string().trim().min(1).max(64).optional(),
+    audience: warmIntroAudienceSchema.optional(),
+    summary: z.string().trim().min(3).max(180).optional(),
+    body: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    reasonTags: conciergeReasonTagsSchema,
+    draftText: z
+      .string()
+      .trim()
+      .max(4000)
+      .transform((value) => (value.length ? value : null))
+      .nullable()
+      .optional(),
+    memberContent: warmIntroMemberContentSchema.optional(),
+    assignedTo: conciergeAssignedToSchema,
+  })
+  .strict()
+  .superRefine((payload, ctx) => {
+    if (payload.actionType === WARM_INTRO_ACTION_TYPE) {
+      if (
+        payload.workflowStatus !== undefined &&
+        !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+        });
+      }
+      return;
+    }
+
+    if (payload.actionType === GUIDED_NUDGE_ACTION_TYPE) {
+      if (payload.audience !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["audience"],
+          message: "Guided nudges do not use audience targeting.",
+        });
+      }
+      if (payload.memberContent !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["memberContent"],
+          message: "Guided nudges do not use warm intro member content.",
+        });
+      }
+      if (
+        payload.workflowStatus !== undefined &&
+        !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        });
+      }
+      return;
+    }
+
+  })
+  .refine((payload) => Object.values(payload).some((value) => value !== undefined), {
+    message: "At least one field must be updated.",
+  });
+
+function normalizeWarmIntroMemberContent(
+  value:
+    | z.infer<typeof warmIntroMemberContentSchema>
+    | undefined,
+): WarmIntroMemberContent | undefined {
+  if (!value) {
+    return undefined;
+  }
+  return {
+    whyThisCouldWork: value.whyThisCouldWork,
+    conversationStarter: value.conversationStarter,
+    goodNextStep: value.goodNextStep,
+    safetyNote: value.safetyNote ?? null,
+  };
+}
+
+function resolveCreateWorkflowStatus(actionType: string, workflowStatus: string | undefined): string | null {
+  if (actionType === WARM_INTRO_ACTION_TYPE) {
+    return workflowStatus ?? "draft";
+  }
+  if (actionType === GUIDED_NUDGE_ACTION_TYPE) {
+    return workflowStatus ?? "drafted";
+  }
+  return workflowStatus ?? null;
+}
+
+function shouldSupersedeWarmIntroPacket(params: {
+  actionType: string;
+  targetType: ConciergeActionTargetType;
+  workflowStatus: string | null;
+}): boolean {
+  return (
+    params.actionType === WARM_INTRO_ACTION_TYPE &&
+    params.targetType === ConciergeActionTargetType.match &&
+    params.workflowStatus === "ready"
+  );
+}
+
+async function supersedeOtherWarmIntroPackets(params: {
+  tx: Prisma.TransactionClient;
+  targetId: string;
+  exceptId: string;
+  actor: string;
+}) {
+  const existing = await params.tx.conciergeAction.findMany({
+    where: {
+      targetType: ConciergeActionTargetType.match,
+      targetId: params.targetId,
+      actionType: WARM_INTRO_ACTION_TYPE,
+      workflowStatus: "ready",
+      id: { not: params.exceptId },
+    },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }],
+  });
+
+  const changes: Array<{
+    before: Prisma.ConciergeActionGetPayload<object>;
+    after: Prisma.ConciergeActionGetPayload<object>;
+  }> = [];
+
+  for (const action of existing) {
+    const updated = await params.tx.conciergeAction.update({
+      where: { id: action.id },
+      data: {
+        workflowStatus: "superseded",
+        status: ConciergeActionStatus.resolved,
+        updatedBy: params.actor,
+        resolvedAt: action.resolvedAt ?? new Date(),
+        closedAt: null,
+      },
+    });
+    changes.push({ before: action, after: updated });
+  }
+
+  return changes;
+}
 
 const toInt = (value: string | undefined, fallback: number): number => {
   const parsed = Number.parseInt(value ?? "", 10);
@@ -140,6 +469,10 @@ const toBool = (value: string | undefined, fallback = false): boolean => {
     return false;
   }
   return fallback;
+};
+
+const getMaxPilotInviteBatch = (): number => {
+  return toInt(process.env.PILOT_INVITE_BATCH_MAX, 25);
 };
 
 const normalizeEmail = (value?: string | null) => {
@@ -544,6 +877,7 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
 router.use(adminLimiter as unknown as express.RequestHandler);
 router.use(requireAdmin);
 router.use(express.json());
+router.use(adminPhase2Router);
 
 // Verifications ----------------------------------------------------------------
 router.get("/verifications", asyncHandler(async (req, res) => {
@@ -890,6 +1224,22 @@ router.get(
         }))
         .sort((left, right) => right.count - left.count || left.variant.localeCompare(right.variant)),
     });
+  }),
+);
+
+router.get(
+  "/experiments/chemistry-rerank/evaluation",
+  asyncHandler(async (_req, res) => {
+    const item = await buildChemistryRerankEvaluation();
+    res.json({ ok: true, item });
+  }),
+);
+
+router.get(
+  "/experiments/journey/readout",
+  asyncHandler(async (_req, res) => {
+    const item = await buildJourneyExperimentReadout();
+    res.json({ ok: true, item });
   }),
 );
 
@@ -1661,6 +2011,30 @@ router.post(
   asyncHandler(async (req, res) => {
     const payload = inviteCampaignSchema.parse(req.body ?? {});
     const actor = (req as any).adminUser as string;
+    const maxPilotInviteBatch = getMaxPilotInviteBatch();
+
+    if (payload.maxUses == null) {
+      return res.status(400).json({
+        error: "pilot_batch_max_uses_required",
+        message: "Campaign max uses must be set explicitly for invite-only cohort batches.",
+      });
+    }
+    if (payload.maxUses > maxPilotInviteBatch) {
+      return res.status(400).json({
+        error: "pilot_batch_limit_exceeded",
+        message: `Campaign max uses exceeds the pilot batch limit (${maxPilotInviteBatch}).`,
+      });
+    }
+
+    const gate = await getFirstCohortActivationGate();
+    if (!gate.allowed) {
+      return res.status(409).json({
+        error: "pilot_activation_blocked",
+        blockers: gate.blockers,
+        latestSignoff: gate.latestSignoff,
+        drills: gate.drillSummary,
+      });
+    }
 
     const campaign = await prisma.inviteCampaign.create({
       data: {
@@ -1920,6 +2294,305 @@ router.post(
 );
 
 // Match ops -------------------------------------------------------------------
+router.get(
+  "/concierge/workspace",
+  asyncHandler(async (req, res) => {
+    const query = conciergeWorkspaceQuerySchema.parse(req.query ?? {});
+    const viewerAdminId = ((req as any).adminUser as string) ?? null;
+    if (viewerAdminId) {
+      await recordJourneyExperimentExposure({
+        key: "concierge_queue_strategy_v1",
+        userId: viewerAdminId,
+        surface: "admin_concierge_workspace",
+        dedupeKey: query.matchId
+          ? `match:${query.matchId}`
+          : query.memberId
+            ? `member:${query.memberId}`
+            : "default",
+        requestId: (req as any).requestId,
+      });
+    }
+    const workspace = await buildAdminConciergeWorkspace({
+      memberId: query.memberId ?? null,
+      matchId: query.matchId ?? null,
+      viewerAdminId,
+    });
+
+    res.json({
+      ok: true,
+      workspace,
+    });
+  }),
+);
+
+router.post(
+  "/concierge/actions",
+  validateResource({ body: conciergeActionCreateSchema }),
+  asyncHandler(async (req, res) => {
+    const actor = (req as any).adminUser as string;
+    const payload = req.body as z.infer<typeof conciergeActionCreateSchema>;
+    const workflowStatus = resolveCreateWorkflowStatus(payload.actionType, payload.workflowStatus);
+    const { created, superseded } = await prisma.$transaction(async (tx) => {
+      const createdAction = await tx.conciergeAction.create({
+        data: buildConciergeActionCreateData({
+          targetType: payload.targetType,
+          targetId: payload.targetId,
+          actionType: payload.actionType,
+          status: payload.status,
+          workflowStatus,
+          audience: payload.audience ?? null,
+          summary: payload.summary.trim(),
+          body: payload.body ?? null,
+          reasonTags: payload.reasonTags ?? [],
+          memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
+          draftText: payload.draftText ?? null,
+          createdBy: actor,
+          updatedBy: actor,
+          assignedTo: payload.assignedTo ?? null,
+        }),
+      });
+      const supersededActions = shouldSupersedeWarmIntroPacket({
+        actionType: createdAction.actionType,
+        targetType: createdAction.targetType,
+        workflowStatus: createdAction.workflowStatus,
+      })
+        ? await supersedeOtherWarmIntroPackets({
+            tx,
+            targetId: createdAction.targetId,
+            exceptId: createdAction.id,
+            actor,
+          })
+        : [];
+      return { created: createdAction, superseded: supersededActions };
+    });
+
+    await writeAudit({
+      actor,
+      action: "concierge_action.create",
+      entityType: "concierge_action",
+      entityId: created.id,
+      after: created,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        targetType: created.targetType,
+        targetId: created.targetId,
+        actionType: created.actionType,
+        status: created.status,
+        workflowStatus: created.workflowStatus,
+        audience: created.audience,
+        assignedTo: created.assignedTo,
+        summary: created.summary,
+      },
+    });
+
+    for (const change of superseded) {
+      await writeAudit({
+        actor,
+        action: "concierge_intro.superseded",
+        entityType: "concierge_action",
+        entityId: change.after.id,
+        before: change.before,
+        after: change.after,
+        requestId: (req as any).requestId,
+        payloadSummary: {
+          targetType: change.after.targetType,
+          targetId: change.after.targetId,
+          actionType: change.after.actionType,
+          workflowStatus: change.after.workflowStatus,
+          summary: change.after.summary,
+        },
+      });
+    }
+
+    await recordJourneyExperimentOutcome({
+      key: "concierge_queue_strategy_v1",
+      userId: actor,
+      type: "concierge_queue_strategy.action_saved",
+      dedupeKey: `action:${created.id}:saved`,
+      meta: {
+        actionId: created.id,
+        targetType: created.targetType,
+        targetId: created.targetId,
+        actionType: created.actionType,
+        status: created.status,
+      } as Prisma.InputJsonValue,
+      requestId: (req as any).requestId,
+    });
+    if (created.assignedTo) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_claimed",
+        dedupeKey: `action:${created.id}:claimed:${created.assignedTo}`,
+        meta: {
+          actionId: created.id,
+          assignedTo: created.assignedTo,
+          targetType: created.targetType,
+          targetId: created.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+    if (created.status === "resolved" || created.status === "closed") {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_completed",
+        dedupeKey: `action:${created.id}:completed`,
+        meta: {
+          actionId: created.id,
+          status: created.status,
+          targetType: created.targetType,
+          targetId: created.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+
+    res.status(201).json({ ok: true, item: serializeConciergeAction(created) });
+  }),
+);
+
+router.patch(
+  "/concierge/actions/:id",
+  validateResource({ params: idParamSchema, body: conciergeActionPatchSchema }),
+  asyncHandler(async (req, res) => {
+    const actor = (req as any).adminUser as string;
+    const id = req.params.id;
+    const payload = req.body as z.infer<typeof conciergeActionPatchSchema>;
+    const current = await prisma.conciergeAction.findUnique({ where: { id } });
+    if (!current) {
+      return res.status(404).json({ error: "not_found" });
+    }
+
+    const nextActionType = payload.actionType ?? current.actionType;
+    const nextWorkflowStatus =
+      payload.workflowStatus === undefined
+        ? current.workflowStatus ?? null
+        : resolveCreateWorkflowStatus(nextActionType, payload.workflowStatus);
+    const { updated, superseded } = await prisma.$transaction(async (tx) => {
+      const updatedAction = await tx.conciergeAction.update({
+        where: { id },
+        data: buildConciergeActionUpdateData(current, {
+          actionType: payload.actionType,
+          status: payload.status,
+          workflowStatus: nextWorkflowStatus,
+          audience: payload.audience,
+          summary: payload.summary?.trim(),
+          body: payload.body,
+          reasonTags: payload.reasonTags,
+          memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
+          draftText: payload.draftText,
+          updatedBy: actor,
+          assignedTo: payload.assignedTo,
+        }),
+      });
+      const supersededActions = shouldSupersedeWarmIntroPacket({
+        actionType: updatedAction.actionType,
+        targetType: updatedAction.targetType,
+        workflowStatus: updatedAction.workflowStatus,
+      })
+        ? await supersedeOtherWarmIntroPackets({
+            tx,
+            targetId: updatedAction.targetId,
+            exceptId: updatedAction.id,
+            actor,
+          })
+        : [];
+      return { updated: updatedAction, superseded: supersededActions };
+    });
+
+    await writeAudit({
+      actor,
+      action: "concierge_action.update",
+      entityType: "concierge_action",
+      entityId: updated.id,
+      before: current,
+      after: updated,
+      requestId: (req as any).requestId,
+      payloadSummary: {
+        targetType: updated.targetType,
+        targetId: updated.targetId,
+        actionType: updated.actionType,
+        status: updated.status,
+        workflowStatus: updated.workflowStatus,
+        audience: updated.audience,
+        assignedTo: updated.assignedTo,
+        summary: updated.summary,
+      },
+    });
+
+    for (const change of superseded) {
+      await writeAudit({
+        actor,
+        action: "concierge_intro.superseded",
+        entityType: "concierge_action",
+        entityId: change.after.id,
+        before: change.before,
+        after: change.after,
+        requestId: (req as any).requestId,
+        payloadSummary: {
+          targetType: change.after.targetType,
+          targetId: change.after.targetId,
+          actionType: change.after.actionType,
+          workflowStatus: change.after.workflowStatus,
+          summary: change.after.summary,
+        },
+      });
+    }
+
+    await recordJourneyExperimentOutcome({
+      key: "concierge_queue_strategy_v1",
+      userId: actor,
+      type: "concierge_queue_strategy.action_saved",
+      dedupeKey: `action:${updated.id}:saved`,
+      meta: {
+        actionId: updated.id,
+        targetType: updated.targetType,
+        targetId: updated.targetId,
+        actionType: updated.actionType,
+        status: updated.status,
+      } as Prisma.InputJsonValue,
+      requestId: (req as any).requestId,
+    });
+    if (updated.assignedTo && current.assignedTo !== updated.assignedTo) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_claimed",
+        dedupeKey: `action:${updated.id}:claimed:${updated.assignedTo}`,
+        meta: {
+          actionId: updated.id,
+          assignedTo: updated.assignedTo,
+          targetType: updated.targetType,
+          targetId: updated.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+    if (
+      (updated.status === "resolved" || updated.status === "closed") &&
+      updated.status !== current.status
+    ) {
+      await recordJourneyExperimentOutcome({
+        key: "concierge_queue_strategy_v1",
+        userId: actor,
+        type: "concierge_queue_strategy.action_completed",
+        dedupeKey: `action:${updated.id}:completed`,
+        meta: {
+          actionId: updated.id,
+          status: updated.status,
+          targetType: updated.targetType,
+          targetId: updated.targetId,
+        } as Prisma.InputJsonValue,
+        requestId: (req as any).requestId,
+      });
+    }
+
+    res.json({ ok: true, item: serializeConciergeAction(updated) });
+  }),
+);
+
 router.get(
   "/match-ops/metrics",
   asyncHandler(async (req, res) => {

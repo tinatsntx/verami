@@ -39,6 +39,9 @@ type GenerateDashboardConciergeReplyInput = {
 type DashboardConciergeReply = {
   assistantText: string;
   suggestions?: string[];
+  source: "model" | "fallback";
+  fallbackReason?: string | null;
+  latencyMs: number;
 };
 
 const MAX_HISTORY_MESSAGES = 14;
@@ -97,7 +100,7 @@ function buildModeInstruction(mode: DashboardConciergeMode): string {
   return "Mode is coach. Focus on practical next steps with clear options.";
 }
 
-function parseResponseContent(rawContent: string | null | undefined): DashboardConciergeReply {
+function parseResponseContent(rawContent: string | null | undefined): Pick<DashboardConciergeReply, "assistantText" | "suggestions"> {
   const trimmed = (rawContent ?? "").trim();
   if (!trimmed.length) {
     return {
@@ -134,6 +137,9 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
         "You seem fun to talk to. Want to swap schedules for a quick drink this week?",
         "I enjoyed your vibe. Would you be up for a low-key walk and coffee this weekend?",
       ],
+      source: "fallback",
+      fallbackReason: "template_fallback",
+      latencyMs: 0,
     };
   }
 
@@ -146,6 +152,9 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
         "- Quiet wine bar with easy parking.\n" +
         "- Weekend daytime market meetup.\n" +
         "Next question: Which neighborhood works best for both of you?",
+      source: "fallback",
+      fallbackReason: "template_fallback",
+      latencyMs: 0,
     };
   }
 
@@ -162,6 +171,9 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
         "Looking for a kind, grounded connection with someone who enjoys real conversation.",
         "I love live music, weekend trips, and building something meaningful with the right person.",
       ],
+      source: "fallback",
+      fallbackReason: "template_fallback",
+      latencyMs: 0,
     };
   }
 
@@ -173,6 +185,9 @@ function buildStubResponse(mode: DashboardConciergeMode, text: string): Dashboar
       "- Add one concrete detail about your dating intent.\n" +
       "- Add a simple first-date preference.\n" +
       "Next question: Which section do you want to improve first?",
+    source: "fallback",
+    fallbackReason: "template_fallback",
+    latencyMs: 0,
   };
 }
 
@@ -189,8 +204,13 @@ function toOpenAiHistory(history: DashboardConciergeHistoryMessage[]): ResponseM
 export async function generateDashboardConciergeReply(
   input: GenerateDashboardConciergeReplyInput,
 ): Promise<DashboardConciergeReply> {
+  const startedAt = Date.now();
   if (shouldUseStub()) {
-    return buildStubResponse(input.mode, input.text);
+    return {
+      ...buildStubResponse(input.mode, input.text),
+      fallbackReason: "stub_mode",
+      latencyMs: Date.now() - startedAt,
+    };
   }
 
   const contextText = safeContext(input.context);
@@ -240,23 +260,49 @@ export async function generateDashboardConciergeReply(
     input: toResponseInput(messages),
   });
 
-  const completion = await Promise.race([
-    completionPromise,
-    new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("concierge_timeout")), timeoutMs);
-    }),
-  ]);
+  try {
+    const completion = await Promise.race([
+      completionPromise,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("concierge_timeout")), timeoutMs);
+      }),
+    ]);
 
-  const response = parseResponseContent(getResponseOutputText(completion));
-  if (input.mode === "comms" || input.mode === "profile") {
-    const suggestions = response.suggestions?.filter((item) => item.trim().length > 0) ?? [];
-    if (!suggestions.length) {
-      return buildStubResponse(input.mode, input.text);
+    const response = parseResponseContent(getResponseOutputText(completion));
+    if (input.mode === "comms" || input.mode === "profile") {
+      const suggestions = response.suggestions?.filter((item) => item.trim().length > 0) ?? [];
+      if (!suggestions.length) {
+        return {
+          ...buildStubResponse(input.mode, input.text),
+          fallbackReason: "missing_suggestions",
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+      return {
+        assistantText: response.assistantText,
+        suggestions: suggestions.slice(0, 3),
+        source: "model",
+        fallbackReason: null,
+        latencyMs: Date.now() - startedAt,
+      };
     }
+
     return {
       assistantText: response.assistantText,
-      suggestions: suggestions.slice(0, 3),
+      suggestions: response.suggestions,
+      source: "model",
+      fallbackReason: null,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (error) {
+    console.warn("[concierge] dashboard reply fallback", {
+      mode: input.mode,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {
+      ...buildStubResponse(input.mode, input.text),
+      fallbackReason: error instanceof Error ? error.message : "unknown_error",
+      latencyMs: Date.now() - startedAt,
     };
   }
-  return response;
 }

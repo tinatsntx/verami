@@ -2,8 +2,8 @@ import { FormEvent, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { WizardNavigation } from "../../components/WizardNavigation";
-import { intakeSteps } from "../../config/intakeSteps";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
+import { intakeSteps } from "../../config/intakeSteps";
 import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 import { SubmitErrorState } from "./SubmitErrorState";
 import { SubmitSuccessState } from "./SubmitSuccessState";
@@ -46,14 +46,16 @@ export function ReviewConsentStep() {
           <h2 className="text-lg font-semibold text-brand-900">After you submit</h2>
           {FEATURE_RCFA_ENABLED ? (
             <p className="text-sm text-brand-800">
-              You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
-              is non-diagnostic. After RCFA, Chemistry is recommended before you continue to membership and matches.
+              The next readiness step is RCFA Quick check-in: 44 one-at-a-time prompts that help improve curation.
+              This is non-diagnostic. After RCFA, Chemistry is available as optional photo-based polish before
+              membership and matches.
             </p>
           ) : (
             <p className="text-sm text-brand-800">
-              You'll continue to concierge chat after submitting to personalize your first introductions.
+              After profile setup, you'll move into membership and your first curated introductions.
             </p>
           )}
+          <p className="text-xs text-brand-700">You can submit now, pause, and resume the next step later if needed.</p>
         </section>
         <SubmitSuccessState submittedAt={submitResult.submittedAt} />
       </section>
@@ -66,14 +68,15 @@ export function ReviewConsentStep() {
         <h2 className="text-lg font-semibold text-brand-900">After you submit</h2>
         {FEATURE_RCFA_ENABLED ? (
           <p className="text-sm text-brand-800">
-            You'll start the RCFA Quick check-in next: 44 one-at-a-time prompts to improve matching accuracy. This
-            is non-diagnostic. After RCFA, Chemistry is recommended before you continue to membership and matches.
+            The next readiness step is RCFA Quick check-in: 44 one-at-a-time prompts that help improve curation. This
+            is non-diagnostic. After RCFA, Chemistry is available as optional photo-based polish before membership and matches.
           </p>
         ) : (
           <p className="text-sm text-brand-800">
-            You'll continue to concierge chat after submitting to personalize your first introductions.
+            After profile setup, you'll move into membership and your first curated introductions.
           </p>
         )}
+        <p className="text-xs text-brand-700">You can submit now, pause, and resume the next step later if needed.</p>
       </section>
 
       {submitStatus === "error" && submitError && (
@@ -200,12 +203,13 @@ export function ReviewConsentStep() {
               }
             : undefined
         }
-        backLabel={previous ? `Back to ${previous.title}` : "Back"}
+        backLabel="Back"
         onNext={() => undefined}
-        nextLabel={submitStatus === "submitting" ? "Submitting" : "Submit intake"}
+        nextLabel={submitStatus === "submitting" ? "Finishing profile setup..." : "Finish profile setup"}
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canSubmit || submitStatus === "submitting"}
+        saveLabel="Save and return later"
       />
     </form>
   );

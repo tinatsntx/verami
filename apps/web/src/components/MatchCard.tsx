@@ -8,8 +8,13 @@ import {
   type MatchChatState,
 } from "../api/matches";
 import { JobSolicitationModal } from "./JobSolicitationModal";
+import { SafetyToolsCard } from "./SafetyToolsCard";
 import { submitReport } from "../api/reports";
 import { submitSafetySignalFeedback } from "../api/safety";
+import { MatchJourneyCard } from "./member/MatchJourneyCard";
+import { MatchNextStepCard } from "./member/MatchNextStepCard";
+import { buildChemistryRerankCardSummary } from "../lib/chemistryRerank";
+import { buildMatchJourneyModel } from "../lib/matchJourney";
 
 export type MatchCardProps = {
   viewerEmail: string;
@@ -27,9 +32,19 @@ export type MatchCardProps = {
       photoVerified?: boolean;
       verifiedLane?: boolean;
     };
-    chemistry?: {
-      similarity?: number;
-      sharedTags?: string[];
+    chemistryRerank?: {
+      eligible: boolean;
+      applied: boolean;
+      state: "inactive" | "eligible" | "applied";
+      reason:
+        | "feature_disabled"
+        | "control"
+        | "not_available"
+        | "low_signal"
+        | "outside_window"
+        | "applied";
+      confidenceBucket: "medium" | "high" | null;
+      boostBand: "none" | "small" | "medium";
     };
     compatibility?: {
       vector?: Array<{
@@ -90,6 +105,34 @@ function statusChipClasses(status: string): string {
     return "bg-rose-100 text-rose-800";
   }
   return "bg-slate-100 text-slate-700";
+}
+
+function compatibilityTypeLabel(type: string): string {
+  const normalized = type.trim().toUpperCase();
+  if (normalized === "FOUNDATIONAL") {
+    return "Foundational fit";
+  }
+  if (normalized === "PROCESS") {
+    return "Process fit";
+  }
+  return "Compatibility";
+}
+
+function compatibilityStatusLabel(status: string): string {
+  const normalized = status.trim().toUpperCase();
+  if (normalized === "STRONG") {
+    return "Strong alignment";
+  }
+  if (normalized === "GOOD") {
+    return "Good alignment";
+  }
+  if (normalized === "MIXED") {
+    return "Mixed signal";
+  }
+  if (normalized === "WATCH") {
+    return "Worth discussing early";
+  }
+  return "Still forming";
 }
 
 export function MatchCard({
@@ -336,7 +379,108 @@ export function MatchCard({
   const whyYoureSeeingThis = (item.whyYoureSeeingThis ?? []).filter((value) => value.trim().length > 0);
   const compatibilityVector = item.compatibility?.vector ?? [];
   const foundationalMismatches = item.compatibility?.foundationalFit?.mismatches ?? [];
-  const sharedChemistryTags = item.chemistry?.sharedTags ?? [];
+  const chemistrySummary = buildChemistryRerankCardSummary(item.chemistryRerank ?? null);
+  const compatibilityPreview = compatibilityVector.slice(0, 4);
+  const compatibilityStrengths = compatibilityPreview
+    .filter((dimension) => {
+      const status = dimension.status.trim().toUpperCase();
+      return status === "STRONG" || status === "GOOD";
+    })
+    .map((dimension) => dimension.label);
+  const compatibilityWatchouts = compatibilityPreview
+    .filter((dimension) => {
+      const status = dimension.status.trim().toUpperCase();
+      return status === "MIXED" || status === "WATCH";
+    })
+    .map((dimension) => dimension.label);
+
+  const handleReportProfile = useCallback(async () => {
+    if (reportBusy) return;
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "profile",
+        targetId: item.id,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (error) {
+      console.error("report profile failed", error);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  }, [item.id, reportBusy, reportReason]);
+
+  const handleReportLastMessage = useCallback(async () => {
+    if (reportBusy || !lastOtherMessage) return;
+    setReportBusy(true);
+    setReportNotice(null);
+    try {
+      const response = await submitReport({
+        targetType: "message",
+        targetId: lastOtherMessage.id,
+        reason: reportReason,
+      });
+      setReportNotice(
+        response.reference ? `Report received. Reference: ${response.reference}.` : "Report received.",
+      );
+    } catch (error) {
+      console.error("report message failed", error);
+      setReportNotice("Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  }, [lastOtherMessage, reportBusy, reportReason]);
+
+  const matchJourney = useMemo(
+    () =>
+      buildMatchJourneyModel({
+        partnerName: name,
+        matchId: chat?.matchId ?? null,
+        verification:
+          viewerVerificationKnown || viewerVerificationNextSteps?.length
+            ? {
+                phoneVerified: !requiresPhoneVerification,
+                selfieStatus: requiresPhotoVerification ? "pending" : "approved",
+              }
+            : null,
+        chat:
+          chat != null
+            ? {
+                youConfirmed: chat.youConfirmed,
+                themConfirmed: chat.themConfirmed,
+                canChat: chat.canChat,
+                windowClosed: chat.windowClosed,
+              }
+            : null,
+        thread: {
+          status: chat?.canChat ? "chat_open" : "chat_pending",
+          introWindowClosed: chat?.windowClosed ?? false,
+          unread: false,
+          hasMessages: Boolean(messages.length || chat?.lastMessage),
+          planningEligible: Boolean(chat?.canChat && chat?.lastMessage && !chat.windowClosed),
+          lastActivityAt: chat?.lastMessage?.createdAt ?? chat?.chatOpenedAt ?? null,
+        },
+        messages: messagesLoaded ? messages : null,
+        paths: {
+          matches: "/results",
+        },
+      }),
+    [
+      chat,
+      messages,
+      messagesLoaded,
+      name,
+      requiresPhoneVerification,
+      requiresPhotoVerification,
+      viewerVerificationKnown,
+      viewerVerificationNextSteps,
+    ],
+  );
 
   return (
     <article
@@ -360,7 +504,7 @@ export function MatchCard({
           </div>
           {city && <p className="text-sm text-slate-600">Based in {city}</p>}
         </div>
-        <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">{Math.round(item.score)}</span>
+        <span className="rounded-full bg-brand-50 px-3 py-1 text-sm font-semibold text-brand-700">Curated match</span>
       </header>
 
       <button
@@ -374,6 +518,11 @@ export function MatchCard({
         <span aria-hidden>{open ? "Hide" : "Show"}</span>
       </button>
 
+      <MatchJourneyCard model={matchJourney} compact />
+      {matchJourney.planningState !== "new_intro" ? (
+        <MatchNextStepCard model={matchJourney} className="bg-slate-50" showPrimaryAction={false} />
+      ) : null}
+
       {open ? (
         <div id={"match-" + item.id + "-details"} className="space-y-3" aria-live="polite">
           <section>
@@ -382,30 +531,43 @@ export function MatchCard({
               {whyYoureSeeingThis.length ? whyYoureSeeingThis.map((reason) => <li key={reason}>{reason}</li>) : <li>Aligned preferences and profile signals.</li>}
             </ul>
           </section>
-          {sharedChemistryTags.length ? (
+          {chemistrySummary ? (
             <section>
-              <h4 className="text-sm font-semibold text-slate-800">Chemistry overlap</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {sharedChemistryTags.slice(0, 4).map((tag) => (
-                  <span key={tag} className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                    {tag}
-                  </span>
-                ))}
-              </div>
+              <h4 className="text-sm font-semibold text-slate-800">{chemistrySummary.title}</h4>
+              <p className="mt-1 text-sm text-slate-700">{chemistrySummary.detail}</p>
             </section>
           ) : null}
           {compatibilityVector.length ? (
             <section>
-              <h4 className="text-sm font-semibold text-slate-800">Compatibility vector</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {compatibilityVector.slice(0, 6).map((dimension) => (
-                  <span
-                    key={dimension.id}
-                    className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
-                    title={dimension.explanation}
-                  >
-                    {dimension.label}: {dimension.status}
-                  </span>
+              <h4 className="text-sm font-semibold text-slate-800">Compatibility snapshot</h4>
+              <p className="mt-1 text-sm text-slate-700">
+                {compatibilityStrengths.length
+                  ? `Strongest early fit: ${compatibilityStrengths.join(", ")}.`
+                  : "This match is still forming, so treat the fit as directional rather than settled."}
+              </p>
+              {compatibilityWatchouts.length ? (
+                <p className="mt-1 text-sm text-slate-700">
+                  Worth discussing early: {compatibilityWatchouts.join(", ")}.
+                </p>
+              ) : null}
+              <div className="mt-3 space-y-2">
+                {compatibilityPreview.map((dimension) => (
+                  <div key={dimension.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{dimension.label}</p>
+                        <p className="text-xs text-slate-500">
+                          {compatibilityTypeLabel(dimension.type)} · {compatibilityStatusLabel(dimension.status)}
+                        </p>
+                      </div>
+                      <span
+                        className={["rounded-full px-2 py-0.5 text-xs font-semibold", statusChipClasses(dimension.status)].join(" ")}
+                      >
+                        {compatibilityStatusLabel(dimension.status)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-600">{dimension.explanation}</p>
+                  </div>
                 ))}
               </div>
               {foundationalMismatches.length ? (
@@ -429,16 +591,19 @@ export function MatchCard({
               {item.conflicts.length ? item.conflicts.map((conflict) => <li key={conflict}>{conflict}</li>) : <li>No conflicts flagged.</li>}
             </ul>
           </section>
-          {item.scoreBreakdown ? (
-            <section>
-              <h4 className="text-sm font-semibold text-slate-800">Score components</h4>
-              <p className="mt-1 text-xs text-slate-600">
-                Base {Math.round(item.scoreBreakdown.baseScore ?? 0)} • Lane +{Math.round(item.scoreBreakdown.laneBoost ?? 0)} • Chemistry +{Math.round(item.scoreBreakdown.chemistryBoost ?? 0)} • RCFA +{Math.round(item.scoreBreakdown.rcfaBoost ?? 0)} • Profile +{Math.round(item.scoreBreakdown.relationshipProfileBoost ?? 0)}
-              </p>
-            </section>
-          ) : null}
         </div>
       ) : null}
+
+      <SafetyToolsCard
+        description="Report the profile before chat opens, report the latest incoming message if needed, or ask support for a manual block."
+        reportReason={reportReason}
+        reportBusy={reportBusy}
+        reportNotice={reportNotice}
+        canReportLastMessage={Boolean(lastOtherMessage)}
+        onReportReasonChange={setReportReason}
+        onReportProfile={() => void handleReportProfile()}
+        onReportLastMessage={() => void handleReportLastMessage()}
+      />
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <div className="flex items-start justify-between gap-3">
@@ -572,70 +737,6 @@ export function MatchCard({
               </button>
             </div>
             <p className="text-xs text-slate-500">Work talk is fine - job solicitation isn't.</p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <select
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
-                value={reportReason}
-                onChange={(event) => setReportReason(event.target.value)}
-                disabled={reportBusy}
-              >
-                <option value="UNSAFE_BEHAVIOR">Unsafe behavior</option>
-                <option value="HARASSMENT">Harassment</option>
-                <option value="JOB_SOLICITATION">Job solicitation / recruiting / networking</option>
-                <option value="NETWORKING_SALES">Networking / sales</option>
-              </select>
-              <button
-                type="button"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-                disabled={reportBusy}
-                onClick={async () => {
-                  if (reportBusy) return;
-                  setReportBusy(true);
-                  setReportNotice(null);
-                  try {
-                    await submitReport({
-                      targetType: "profile",
-                      targetId: item.id,
-                      reason: reportReason
-                    });
-                    setReportNotice("Report submitted.");
-                  } catch (error) {
-                    console.error("report profile failed", error);
-                    setReportNotice("Could not submit report.");
-                  } finally {
-                    setReportBusy(false);
-                  }
-                }}
-              >
-                Report profile
-              </button>
-              <button
-                type="button"
-                className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-60"
-                disabled={reportBusy || !lastOtherMessage}
-                onClick={async () => {
-                  if (reportBusy || !lastOtherMessage) return;
-                  setReportBusy(true);
-                  setReportNotice(null);
-                  try {
-                    await submitReport({
-                      targetType: "message",
-                      targetId: lastOtherMessage.id,
-                      reason: reportReason
-                    });
-                    setReportNotice("Report submitted.");
-                  } catch (error) {
-                    console.error("report message failed", error);
-                    setReportNotice("Could not submit report.");
-                  } finally {
-                    setReportBusy(false);
-                  }
-                }}
-              >
-                Report last message
-              </button>
-              {reportNotice ? <span className="text-xs text-slate-500">{reportNotice}</span> : null}
-            </div>
           </div>
         ) : null}
 

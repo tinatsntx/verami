@@ -50,7 +50,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
       </p>
       <p className="text-emerald-900">
         {FEATURE_RCFA_ENABLED
-          ? "Next up is the RCFA Quick check-in: 44 one-at-a-time prompts to improve match accuracy. After RCFA, Chemistry is the next intake step before membership options and matches."
+          ? "Next up is RCFA Quick check-in: a short, non-diagnostic readiness step that improves curation. After RCFA, Chemistry is available as optional polish before membership options and matches."
           : "Next up is membership options, then your match results."}
       </p>
       {autoLaunchEnabled ? (
@@ -69,7 +69,7 @@ export function SubmitSuccessState({ submittedAt }: { submittedAt: string }) {
         onClick={() => setAutoLaunchEnabled(false)}
         className="text-xs font-semibold text-emerald-700 hover:text-emerald-800"
       >
-        Stay on this page
+        Pause and resume later
       </button>
     </div>
   );

@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-04-16T00:00:00.000Z",
+  "phase": "2.7",
+  "startingCommitSha": "ae87df0",
+  "recommendation": "no_go",
+  "status": "implementation_complete_live_evidence_pending",
+  "liveRunExecuted": false,
+  "blockers": [
+    "No real npm run release:preflight:live result is attached to this phase record.",
+    "No backend-captured operator attestation has been recorded for the target environment.",
+    "No protected live health capture has been recorded immediately before signoff.",
+    "No completed required-drill set has been recorded inside the recency window.",
+    "No npm run release:go-no-go run has produced a real pilot_go recommendation.",
+    "No explicit first cohort activation event or 72-hour watch evidence exists yet."
+  ],
+  "shipped": [
+    "Backend evidence capture endpoints and admin audit persistence",
+    "Explicit first cohort activation and freeze workflows",
+    "Ops UI controls for attestation, drill, health capture, activation, freeze, and JSON export",
+    "Toolchain-enforcing preflight and JSON artifact-producing signoff",
+    "Operator scripts for go/no-go, activation, and watch review"
+  ],
+  "nextSteps": [
+    "Capture attestation in /admin/ops",
+    "Record the six required drills in /admin/ops",
+    "Capture protected live health in /admin/ops",
+    "Run npm run release:preflight:live",
+    "Run npm run release:go-no-go",
+    "If pilot_go, run npm run release:activate:first-cohort",
+    "Complete Day 0, 24h, and 72h watch reviews with npm run release:watch:first-cohort"
+  ]
+}

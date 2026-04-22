@@ -44,6 +44,9 @@ function isMissingIdAgeCheckTable(error: unknown): boolean {
 }
 
 export function idAgeCheckFallbackEnabled(): boolean {
+  if (typeof process.env.ID_AGE_CHECK_ENABLED === "string") {
+    return parseBooleanEnv(process.env.ID_AGE_CHECK_ENABLED, false);
+  }
   return parseBooleanEnv(process.env.ENABLE_ID_AGE_CHECK_FALLBACK, false);
 }
 

@@ -140,6 +140,53 @@ enum ChemistryStatus {
   error
 }
 
+enum ConciergeActionTargetType {
+  member
+  match
+}
+
+enum ConciergeActionStatus {
+  needs_action
+  waiting_on_member
+  resolved
+  closed
+  safety_review
+}
+
+enum DatePlanResponseIntent {
+  confirm_interest
+  need_different_time
+  need_more_chat_first
+  not_interested_in_this_plan
+  ask_concierge_for_help
+}
+
+enum DatePlanDayOfSignalKind {
+  still_on
+  running_late
+  need_new_time
+  help_me
+  report_no_show
+}
+
+enum DatePlanOutcomeResolutionIntent {
+  happened_and_interested
+  happened_not_sure
+  happened_not_continuing
+  did_not_happen_need_recovery
+  did_not_happen_not_continuing
+  need_concierge_help
+  felt_unsafe
+}
+
+enum DatePlanNextStepIntent {
+  help_me_plan_second_date
+  i_want_more_chat_first
+  not_ready_yet
+  help_me_close_kindly
+  i_need_concierge_help
+}
+
 model User {
   id                      String       @id @default(uuid()) @db.Uuid
   email                   String       @unique
@@ -186,10 +233,14 @@ model User {
   chemistryConsentJson    Json?        @map("chemistry_consent_json")
   chemistryInsightsJson   Json?        @map("chemistry_insights_json")
   launchMode              String?      @map("launch_mode")
+  launchRegionKey         String?      @map("launch_region_key")
   launchCheckedAt         DateTime?    @map("launch_checked_at")
   launchRiskFlags         Json?        @map("launch_risk_flags")
   inviteId                String?      @db.Uuid @map("invite_id")
   inviteConsumedAt         DateTime?    @map("invite_consumed_at")
+  moderationState         UserModerationState @default(CLEAR) @map("moderation_state")
+  moderationUpdatedAt     DateTime?    @map("moderation_updated_at")
+  moderationReason        String?      @map("moderation_reason")
   lastActivityIp          String?      @map("last_activity_ip")
   lastActivityUserAgent   String?      @map("last_activity_user_agent")
   solicitationStrikes     Int         @default(0) @map("solicitation_strikes")
@@ -224,6 +275,10 @@ model User {
   adminDisputesAsCounterparty AdminDispute[]  @relation("AdminDisputeCounterparty")
   dateStakesInitiated     DateStake[] @relation("InitiatorStake")
   dateStakesCounterpart   DateStake[] @relation("CounterpartStake")
+  datePlanResponses       DatePlanResponse[]
+  datePlanDayOfSignals    DatePlanDayOfSignal[]
+  datePlanOutcomeResolutions DatePlanOutcomeResolution[]
+  datePlanNextStepDecisions DatePlanNextStepDecision[]
   invite                  Invite?     @relation("InviteConsumed", fields: [inviteId], references: [id], onDelete: SetNull)
   referralInvites         Invite[]    @relation("InviteReferrer")
   referralsMade           Referral[]  @relation("ReferralReferrer")
@@ -239,6 +294,8 @@ model User {
   moderationSignals       ModerationSignal[]
   moderationSignalFeedback ModerationSignalFeedback[]
   credentialClaims        CredentialClaim[]
+  moderationCasesSubject  ModerationCase[] @relation("ModerationCaseSubject")
+  moderationCasesReporter ModerationCase[] @relation("ModerationCaseReporter")
 
   @@map("users")
 }
@@ -360,6 +417,7 @@ model ConversationMessage {
   threadId  String   @db.Uuid @map("thread_id")
   role      String
   text      String
+  metadata  Json?
   createdAt DateTime @default(now()) @map("created_at")
 
   thread ConversationThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
@@ -387,12 +445,93 @@ model DatePlan {
   venue     String?
   startsAt  DateTime? @map("starts_at")
   status    String?
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   match     Match?    @relation(fields: [matchId], references: [id], onDelete: Cascade)
   stakes    Stake[]
   feedbacks Feedback[]
+  responses DatePlanResponse[]
+  dayOfSignals DatePlanDayOfSignal[]
+  outcomeResolutions DatePlanOutcomeResolution[]
+  nextStepDecisions DatePlanNextStepDecision[]
 
   @@map("dates")
+}
+
+model DatePlanResponse {
+  id          String                 @id @default(uuid()) @db.Uuid
+  planId       String                 @db.Uuid @map("plan_id")
+  userId       String                 @db.Uuid @map("user_id")
+  viewedAt     DateTime?              @map("viewed_at")
+  intent       DatePlanResponseIntent?
+  respondedAt  DateTime?              @map("responded_at")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_responses_plan_user_key")
+  @@index([planId], map: "date_plan_responses_plan_idx")
+  @@index([userId], map: "date_plan_responses_user_idx")
+  @@map("date_plan_responses")
+}
+
+model DatePlanDayOfSignal {
+  id         String                 @id @default(uuid()) @db.Uuid
+  planId     String                 @db.Uuid @map("plan_id")
+  userId     String                 @db.Uuid @map("user_id")
+  viewedAt   DateTime?              @map("viewed_at")
+  kind       DatePlanDayOfSignalKind?
+  signaledAt DateTime?              @map("signaled_at")
+  createdAt  DateTime               @default(now()) @map("created_at")
+  updatedAt  DateTime               @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_day_of_signals_plan_user_key")
+  @@index([planId], map: "date_plan_day_of_signals_plan_idx")
+  @@index([userId], map: "date_plan_day_of_signals_user_idx")
+  @@map("date_plan_day_of_signals")
+}
+
+model DatePlanOutcomeResolution {
+  id          String                          @id @default(uuid()) @db.Uuid
+  planId      String                          @db.Uuid @map("plan_id")
+  userId      String                          @db.Uuid @map("user_id")
+  viewedAt    DateTime?                       @map("viewed_at")
+  intent      DatePlanOutcomeResolutionIntent?
+  respondedAt DateTime?                       @map("responded_at")
+  createdAt   DateTime                        @default(now()) @map("created_at")
+  updatedAt   DateTime                        @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_outcome_resolutions_plan_user_key")
+  @@index([planId], map: "date_plan_outcome_resolutions_plan_idx")
+  @@index([userId], map: "date_plan_outcome_resolutions_user_idx")
+  @@map("date_plan_outcome_resolutions")
+}
+
+model DatePlanNextStepDecision {
+  id          String                 @id @default(uuid()) @db.Uuid
+  planId      String                 @db.Uuid @map("plan_id")
+  userId      String                 @db.Uuid @map("user_id")
+  viewedAt    DateTime?              @map("viewed_at")
+  intent      DatePlanNextStepIntent?
+  respondedAt DateTime?              @map("responded_at")
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @updatedAt @map("updated_at")
+
+  plan DatePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId], map: "date_plan_next_steps_plan_user_key")
+  @@index([planId], map: "date_plan_next_steps_plan_idx")
+  @@index([userId], map: "date_plan_next_steps_user_idx")
+  @@map("date_plan_next_steps")
 }
 
 model Stake {
@@ -471,6 +610,7 @@ model Report {
 
   reporterUser User? @relation("ReportReporter", fields: [reporter], references: [id])
   reportedUser User? @relation("ReportReported", fields: [reported], references: [id])
+  moderationCase ModerationCase?
 
   @@map("reports")
 }
@@ -628,6 +768,7 @@ model SelfieVerificationSession {
   createdAt  DateTime @default(now()) @map("created_at")
   expiresAt  DateTime @map("expires_at")
   completedAt DateTime? @map("completed_at")
+  mediaDeletedAt DateTime? @map("media_deleted_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -666,6 +807,7 @@ model FaceCheckAttempt {
   resultJson      Json?    @map("result_json")
   processingError String?  @map("processing_error")
   expiresAt       DateTime? @map("expires_at")
+  mediaDeletedAt  DateTime? @map("media_deleted_at")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
@@ -902,6 +1044,83 @@ model AdminAudit {
   @@map("admin_audit")
 }
 
+model ConciergeAction {
+  id             String                    @id @default(uuid()) @db.Uuid
+  targetType     ConciergeActionTargetType @map("target_type")
+  targetId       String                    @db.Uuid @map("target_id")
+  actionType     String                    @map("action_type")
+  status         ConciergeActionStatus     @default(needs_action)
+  workflowStatus String?                   @map("workflow_status")
+  audience       String?
+  summary        String
+  body           String?
+  reasonTagsJson Json?                     @map("reason_tags_json")
+  memberContentJson Json?                  @map("member_content_json")
+  memberStateJson Json?                    @map("member_state_json")
+  draftText      String?                   @map("draft_text")
+  createdBy      String                    @map("created_by")
+  updatedBy      String?                   @map("updated_by")
+  assignedTo     String?                   @map("assigned_to")
+  createdAt      DateTime                  @default(now()) @map("created_at")
+  updatedAt      DateTime                  @updatedAt @map("updated_at")
+  resolvedAt     DateTime?                 @map("resolved_at")
+  closedAt       DateTime?                 @map("closed_at")
+
+  @@index([targetType, targetId, updatedAt(sort: Desc)], map: "concierge_actions_target_updated_idx")
+  @@index([status, updatedAt(sort: Desc)], map: "concierge_actions_status_updated_idx")
+  @@index([actionType, targetType, targetId, updatedAt(sort: Desc)], map: "concierge_actions_type_target_updated_idx")
+  @@map("concierge_actions")
+}
+
+model ModerationCase {
+  id                String                @id @default(uuid()) @db.Uuid
+  source            ModerationCaseSource
+  severity          ModerationCaseSeverity @default(MEDIUM)
+  status            ModerationCaseStatus  @default(NEW)
+  subjectUserId     String                @db.Uuid @map("subject_user_id")
+  reporterUserId    String?               @db.Uuid @map("reporter_user_id")
+  assigneeAdminId   String?               @map("assignee_admin_id")
+  reportId          String?               @unique @db.Uuid @map("report_id")
+  firstQueuedAt     DateTime              @default(now()) @map("first_queued_at")
+  firstAssignedAt   DateTime?             @map("first_assigned_at")
+  slaWarnAt         DateTime?             @map("sla_warn_at")
+  slaDueAt          DateTime?             @map("sla_due_at")
+  resolvedAt        DateTime?             @map("resolved_at")
+  reopenedAt        DateTime?             @map("reopened_at")
+  resolutionSummary String?               @map("resolution_summary")
+  evidenceJson      Json?                 @map("evidence_json")
+  metadata          Json?
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+
+  subjectUser  User   @relation("ModerationCaseSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+  reporterUser User?  @relation("ModerationCaseReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  report       Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  events       ModerationCaseEvent[]
+
+  @@index([status, severity, createdAt], map: "moderation_cases_status_severity_created_idx")
+  @@index([subjectUserId, createdAt], map: "moderation_cases_subject_created_idx")
+  @@index([reporterUserId, createdAt], map: "moderation_cases_reporter_created_idx")
+  @@map("moderation_cases")
+}
+
+model ModerationCaseEvent {
+  id        String                  @id @default(uuid()) @db.Uuid
+  caseId     String                 @db.Uuid @map("case_id")
+  type      ModerationCaseEventType
+  actorId   String?                 @map("actor_id")
+  note      String?
+  before    Json?
+  after     Json?
+  metadata  Json?
+  createdAt DateTime                @default(now()) @map("created_at")
+
+  case ModerationCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt], map: "moderation_case_events_case_created_idx")
+  @@map("moderation_case_events")
+}
+
 model DomainEvent {
   id            String   @id @default(uuid()) @db.Uuid
   type          String
@@ -927,6 +1146,12 @@ model RegionLaunchConfig {
   centerLng           Float           @map("center_lng")
   radiusMiles         Float           @map("radius_miles")
   mode                LaunchAccessMode @default(INVITE_ONLY)
+  regionEnabled       Boolean         @default(true) @map("region_enabled")
+  admitsPaused        Boolean         @default(false) @map("admits_paused")
+  invitesPaused       Boolean         @default(false) @map("invites_paused")
+  newMemberDailyCap   Int?            @map("new_member_daily_cap")
+  activeMemberCap     Int?            @map("active_member_cap")
+  fallbackMessage     String?         @map("fallback_message")
   updatedAt           DateTime        @updatedAt @map("updated_at")
   updatedByAdminId    String?         @map("updated_by_admin_id")
   autoPromoteEnabled  Boolean         @default(false) @map("auto_promote_enabled")
@@ -1234,4 +1459,71 @@ model AccountDataExportJob {
 
   @@index([userId, requestedAt], map: "idx_account_data_export_user_requested")
   @@map("account_data_export_jobs")
+}
+
+model RetentionJobRun {
+  id          String             @id @default(uuid()) @db.Uuid
+  kind        RetentionJobKind
+  status      RetentionJobStatus @default(RUNNING)
+  dryRun      Boolean            @default(false) @map("dry_run")
+  summary     Json?
+  error       String?
+  startedAt   DateTime           @default(now()) @map("started_at")
+  completedAt DateTime?          @map("completed_at")
+  createdBy   String?            @map("created_by")
+
+  @@index([kind, startedAt], map: "retention_job_runs_kind_started_idx")
+  @@index([status, startedAt], map: "retention_job_runs_status_started_idx")
+  @@map("retention_job_runs")
+}
+
+enum UserModerationState {
+  CLEAR
+  RESTRICTED
+  SUSPENDED
+  REVERIFY_REQUIRED
+}
+
+enum ModerationCaseSource {
+  MEMBER_REPORT
+  SIGNAL_ESCALATION
+  OPS_MANUAL
+  STAKE_DISPUTE
+}
+
+enum ModerationCaseSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum ModerationCaseStatus {
+  NEW
+  OPEN
+  WAITING_ON_USER
+  RESOLVED
+  REOPENED
+}
+
+enum ModerationCaseEventType {
+  CREATED
+  ASSIGNED
+  UNASSIGNED
+  SEVERITY_CHANGED
+  NOTE_ADDED
+  ACTION_APPLIED
+  RESOLVED
+  REOPENED
+}
+
+enum RetentionJobKind {
+  PURGE_DUE_ARTIFACTS
+  ACCOUNT_DELETION_PROCESSING
+}
+
+enum RetentionJobStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
 }

@@ -171,12 +171,13 @@ export function DealbreakersStep() {
 
       <WizardNavigation
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
-        backLabel={previous ? `Back to ${previous.title}` : "Back"}
+        backLabel="Back"
         onNext={() => undefined}
-        nextLabel={next ? `Continue to ${next.title}` : "Next"}
+        nextLabel="Save and continue"
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
+        saveLabel="Save and return later"
       />
     </form>
   );

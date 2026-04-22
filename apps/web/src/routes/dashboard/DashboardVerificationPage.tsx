@@ -8,7 +8,9 @@ import {
   uploadFaceCheckStep,
   type IdentityStatusResponse,
 } from "../../api/identity";
-import { fetchDashboardSummary } from "../../api/dashboard";
+import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 import {
   faceCheckResolvedForAttempt,
   mergeIdentityStatusForActiveFaceCheck,
@@ -66,6 +68,7 @@ function sleep(ms: number): Promise<void> {
 
 export function DashboardVerificationPage() {
   const [status, setStatus] = useState<IdentityStatusResponse | null>(null);
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
   const [dashboardPhoneVerified, setDashboardPhoneVerified] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -134,9 +137,11 @@ export function DashboardVerificationPage() {
         }
 
         if (dashboardResult.status === "fulfilled") {
+          setDashboardSummary(dashboardResult.value);
           setDashboardPhoneVerified(Boolean(dashboardResult.value.verification.phoneVerified));
         } else {
           console.error("dashboard summary fetch failed", dashboardResult.reason);
+          setDashboardSummary(null);
           setDashboardPhoneVerified(null);
         }
 
@@ -182,6 +187,53 @@ export function DashboardVerificationPage() {
     if (!faceCheckSession) return null;
     return faceCheckSession.steps.find((entry) => !faceCheckSession.completedSteps.includes(entry.step)) ?? null;
   }, [faceCheckSession]);
+  const verificationChecklist = useMemo(
+    () => [
+      {
+        key: "phone",
+        label: "Phone verification",
+        complete: phoneVerified,
+        detail: phoneVerified ? "Ready" : "Required before trust-gated features unlock.",
+      },
+      {
+        key: "selfie",
+        label: "Selfie review",
+        complete: status?.selfieStatus === "approved",
+        detail:
+          status?.selfieStatus === "approved"
+            ? "Approved"
+            : status?.selfieStatus === "pending"
+              ? "Review in progress"
+              : "Needed for a stronger trust profile.",
+      },
+      {
+        key: "facecheck",
+        label: faceCheckRequired ? "Live selfie check" : "Optional live selfie re-check",
+        complete: !faceCheckEnabled || faceCheckStatus === "passed" || !faceCheckRequired,
+        detail:
+          !faceCheckEnabled
+            ? "Not required in this environment"
+            : faceCheckStatus === "passed"
+              ? "Passed"
+              : faceCheckRequired
+                ? "Needed before some matching or messaging features unlock."
+                : "Available if we need a stronger trust signal later.",
+      },
+    ],
+    [faceCheckEnabled, faceCheckRequired, faceCheckStatus, phoneVerified, status?.selfieStatus],
+  );
+  const nextStepMessage = useMemo(() => {
+    const incomplete = verificationChecklist.find((item) => !item.complete);
+    if (!incomplete) {
+      return "Your trust basics are in place. You can move back into matches and messages with fewer blockers.";
+    }
+    return `Next best move: ${incomplete.label}. ${incomplete.detail}`;
+  }, [verificationChecklist]);
+  const dashboardJourney = useMemo(
+    () =>
+      dashboardSummary ? <MemberJourneyCard model={buildDashboardMemberJourney(dashboardSummary, "verify")} /> : null,
+    [dashboardSummary],
+  );
 
   const refreshStatus = async () => {
     const requestId = statusRequestIdRef.current + 1;
@@ -381,8 +433,13 @@ export function DashboardVerificationPage() {
     <section className="space-y-4">
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Verification &amp; Safety</h1>
-        <p className="text-sm text-slate-600">Safety Verification is required for everyone (phone + selfie).</p>
+        <p className="text-sm text-slate-600">
+          Phone verification is required. Photo review or a live selfie check can be required before some trust
+          features unlock.
+        </p>
       </header>
+
+      {dashboardJourney}
 
       <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
         {loading ? <p className="text-sm text-slate-600">Loading verification status…</p> : null}
@@ -398,6 +455,39 @@ export function DashboardVerificationPage() {
           </div>
         ) : null}
 
+        <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h2 className="text-sm font-semibold text-slate-900">Verification checklist</h2>
+            <div className="mt-3 space-y-2">
+              {verificationChecklist.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{item.label}</p>
+                    <p className="text-xs text-slate-600">{item.detail}</p>
+                  </div>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      item.complete ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {item.complete ? "Ready" : "Needs action"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h2 className="text-sm font-semibold text-slate-900">What this unlocks</h2>
+            <p className="mt-2 text-sm text-slate-700">{nextStepMessage}</p>
+            <p className="mt-3 text-xs text-slate-500">
+              Trust checks never change your preferences or matching logic. They only affect access to trust-gated features.
+            </p>
+          </div>
+        </div>
+
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             to="/intake/media"
@@ -406,10 +496,16 @@ export function DashboardVerificationPage() {
             Open verification flow
           </Link>
           <Link
+            to="/dashboard/privacy"
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
+          >
+            Privacy & support
+          </Link>
+          <Link
             to="/settings/credentials"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)]"
           >
-            Trust & credentials
+            Credentials
           </Link>
         </div>
       </article>
@@ -438,7 +534,9 @@ export function DashboardVerificationPage() {
                 {faceCheckStatus === "passed" ? "Run safety re-check" : "Start live selfie check"}
               </button>
               <p className="text-xs text-slate-500">
-                {faceCheckRequired ? "Required for access." : "Optional trust upgrade."}
+                {faceCheckRequired
+                  ? "Required before some matching or messaging features unlock."
+                  : "Optional trust upgrade."}
               </p>
             </div>
           ) : (

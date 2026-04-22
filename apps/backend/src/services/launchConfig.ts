@@ -5,6 +5,8 @@ import { prisma } from "../db/prisma";
 
 type RegionConfigDefaults = Prisma.RegionLaunchConfigCreateInput;
 
+const truthy = new Set(["1", "true", "yes", "on"]);
+
 const normalizeRegionKey = (regionKey?: string | null): string => {
   const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
   return key.length ? key : launchGateConfig.pilotRegionKey;
@@ -23,6 +25,16 @@ const normalizePilotCity = (value: string): string | null => {
 const normalizeZipPrefix = (value: string): string | null => {
   const matched = value.trim().match(/^\d{3,5}/);
   return matched ? matched[0] : null;
+};
+
+const envEnabled = (name: string): boolean => {
+  const value = process.env[name];
+  return typeof value === "string" ? truthy.has(value.trim().toLowerCase()) : false;
+};
+
+const parseOptionalPositiveInt = (name: string): number | null => {
+  const parsed = Number.parseInt(process.env[name] ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
 const parseStringListJson = (
@@ -85,7 +97,13 @@ const buildDefaultRegionConfig = (regionKey: string): RegionConfigDefaults => ({
   centerLat: launchGateConfig.pilotCenterLat,
   centerLng: launchGateConfig.pilotCenterLng,
   radiusMiles: launchGateConfig.pilotRadiusMiles,
-  mode: launchGateConfig.defaultLaunchMode as LaunchAccessMode,
+  mode: (envEnabled("PILOT_WAITLIST_ONLY") ? "WAITLIST_ONLY" : launchGateConfig.defaultLaunchMode) as LaunchAccessMode,
+  regionEnabled: !envEnabled("PILOT_REGION_DISABLED"),
+  admitsPaused: envEnabled("PILOT_ADMITS_PAUSED"),
+  invitesPaused: envEnabled("PILOT_INVITES_PAUSED"),
+  newMemberDailyCap: parseOptionalPositiveInt("PILOT_NEW_MEMBER_DAILY_CAP"),
+  activeMemberCap: parseOptionalPositiveInt("PILOT_ACTIVE_MEMBER_CAP"),
+  fallbackMessage: process.env.PILOT_FALLBACK_MESSAGE?.trim() || null,
   autoPromoteEnabled: false,
   promoteCriteriaJson: Prisma.DbNull,
   zipPrefixesJson: launchGateConfig.zipPrefixesInPilot,
@@ -98,7 +116,13 @@ const buildDefaultRegionRecord = (regionKey: string): RegionLaunchConfig => ({
   centerLat: launchGateConfig.pilotCenterLat,
   centerLng: launchGateConfig.pilotCenterLng,
   radiusMiles: launchGateConfig.pilotRadiusMiles,
-  mode: launchGateConfig.defaultLaunchMode as LaunchAccessMode,
+  mode: (envEnabled("PILOT_WAITLIST_ONLY") ? "WAITLIST_ONLY" : launchGateConfig.defaultLaunchMode) as LaunchAccessMode,
+  regionEnabled: !envEnabled("PILOT_REGION_DISABLED"),
+  admitsPaused: envEnabled("PILOT_ADMITS_PAUSED"),
+  invitesPaused: envEnabled("PILOT_INVITES_PAUSED"),
+  newMemberDailyCap: parseOptionalPositiveInt("PILOT_NEW_MEMBER_DAILY_CAP"),
+  activeMemberCap: parseOptionalPositiveInt("PILOT_ACTIVE_MEMBER_CAP"),
+  fallbackMessage: process.env.PILOT_FALLBACK_MESSAGE?.trim() || null,
   autoPromoteEnabled: false,
   promoteCriteriaJson: null,
   zipPrefixesJson: launchGateConfig.zipPrefixesInPilot,

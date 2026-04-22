@@ -36,6 +36,81 @@ services:
         value: gpt-4o-mini
       - key: FRONTEND_ORIGIN
         value: https://duet-web.onrender.com
+  - type: worker
+    name: duet-api-worker
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: .
+    buildCommand: npm install && npm run build --workspace apps/backend
+    startCommand: npm run start:worker --workspace apps/backend
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+  - type: cron
+    name: duet-pilot-kpi-refresh
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: .
+    schedule: "0 */6 * * *"
+    buildCommand: npm install && npm run build --workspace apps/backend
+    startCommand: npm run start:cron --workspace apps/backend
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CRON_ONCE
+        value: "true"
+      - key: CRON_TASK
+        value: pilot_kpi_refresh
+  - type: cron
+    name: duet-referral-evaluation
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: .
+    schedule: "15 */6 * * *"
+    buildCommand: npm install && npm run build --workspace apps/backend
+    startCommand: npm run start:cron --workspace apps/backend
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CRON_ONCE
+        value: "true"
+      - key: CRON_TASK
+        value: referral_evaluation
+  - type: cron
+    name: duet-match-metrics-refresh
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: .
+    schedule: "0 * * * *"
+    buildCommand: npm install && npm run build --workspace apps/backend
+    startCommand: npm run start:cron --workspace apps/backend
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CRON_ONCE
+        value: "true"
+      - key: CRON_TASK
+        value: match_metrics_refresh
+  - type: cron
+    name: duet-account-deletion-processing
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: .
+    schedule: "10 * * * *"
+    buildCommand: npm install && npm run build --workspace apps/backend
+    startCommand: npm run start:cron --workspace apps/backend
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: CRON_ONCE
+        value: "true"
+      - key: CRON_TASK
+        value: account_deletion_processing
   - type: web
     name: duet-web
     env: node

@@ -1,19 +1,19 @@
 {
   "ok": true,
-  "ranAt": "2026-04-01T12:14:31.824Z",
+  "ranAt": "2026-04-18T18:40:56.947Z",
   "steps": [
     {
       "label": "extract",
       "exitCode": 0,
-      "durationMs": 51,
-      "stdout": "extract: processed_files=2 tasks_added=18 total_tasks=214",
+      "durationMs": 77,
+      "stdout": "extract: processed_files=2 tasks_added=17 total_tasks=301",
       "stderr": ""
     },
     {
       "label": "audit",
       "exitCode": 0,
-      "durationMs": 11854,
-      "stdout": "audit: files_indexed=1046 tasks=214",
+      "durationMs": 28547,
+      "stdout": "audit: files_indexed=1301 tasks=301",
       "stderr": ""
     },
     {
@@ -26,8 +26,8 @@
     {
       "label": "roadmap",
       "exitCode": 0,
-      "durationMs": 50,
-      "stdout": "roadmap: total=214 implemented=185 in_progress=16 planned=13",
+      "durationMs": 51,
+      "stdout": "roadmap: total=301 implemented=276 in_progress=15 planned=10",
       "stderr": ""
     }
   ]

@@ -504,8 +504,9 @@ export function BasicsStep() {
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
-        nextLabel="Continue"
-        backLabel={previous ? `Back to ${previous.title}` : "Back"}
+        nextLabel="Save and continue"
+        backLabel="Back"
+        saveLabel="Save and return later"
       />
     </form>
   );

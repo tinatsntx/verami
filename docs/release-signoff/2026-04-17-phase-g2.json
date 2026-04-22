@@ -1,0 +1,143 @@
+{
+  "phase": "g2",
+  "title": "Owner Signoff Decision + Secret Provisioning + Authoritative Live Dispatch",
+  "recordedAt": "2026-04-17T18:19:57Z",
+  "closure": "operator_blocked_no_repo_changes",
+  "specificStopCondition": "platform_blocked",
+  "secondaryStopCondition": "owner_approval_missing",
+  "recommendedNextActor": "repo owner / platform operator",
+  "branch": "codex/phase-g2-owner-signoff-decision-secret-provisioning-authoritative-live-dispatch",
+  "candidateReleaseSha": "5c81351df37e6f51501fe143b4e6e4f00786f646",
+  "authoritativeDryRun": {
+    "runId": "24566521976",
+    "url": "https://github.com/tinatsntx/duet-concierge/actions/runs/24566521976",
+    "authoritativeOutcome": "awaiting_operator_dispatch",
+    "artifactBundlePath": ".codex-temp/g2-artifacts/24566521976/release-go-no-go-24566521976"
+  },
+  "baseline": {
+    "candidateStillLocked": true,
+    "laterCommitsDocsOnly": true,
+    "laterChangedPaths": [
+      "docs/production/ship-log.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.md",
+      "docs/release-signoff/2026-04-17-phase-2-11.json",
+      "docs/release-signoff/2026-04-17-phase-2-12.md",
+      "docs/release-signoff/2026-04-17-phase-2-12.json",
+      "docs/release-signoff/2026-04-17-phase-2-13.md",
+      "docs/release-signoff/2026-04-17-phase-2-13.json",
+      "docs/release-signoff/2026-04-17-phase-2-14.md",
+      "docs/release-signoff/2026-04-17-phase-2-14.json",
+      "docs/release-signoff/2026-04-17-phase-2-15.md",
+      "docs/release-signoff/2026-04-17-phase-2-15.json",
+      "docs/release-signoff/2026-04-17-phase-g1.md",
+      "docs/release-signoff/2026-04-17-phase-g1.json",
+      "docs/release-signoff/2026-04-17-phase-o1.md",
+      "docs/release-signoff/2026-04-17-phase-o1.json",
+      "docs/release-signoff/2026-04-17-phase-o2.md",
+      "docs/release-signoff/2026-04-17-phase-o2.json",
+      "docs/release-signoff/2026-04-17-phase-o3.md",
+      "docs/release-signoff/2026-04-17-phase-o3.json"
+    ],
+    "laterSupersedingRunFound": false
+  },
+  "governancePaths": {
+    "pathAProtectedEnvironmentAvailable": false,
+    "pathAEvidence": {
+      "environmentName": "pilot-live-signoff",
+      "environmentId": "14270326724",
+      "protectionRules": [],
+      "deploymentBranchPolicy": null,
+      "requiredReviewerAttempted": true,
+      "requiredReviewerAttemptError": "422 Failed to create the environment protection rule. Please ensure the billing plan supports the required reviewers protection rule."
+    },
+    "pathBOwnerApprovedFallbackAvailable": false,
+    "pathBEvidence": {
+      "ownerApprovedFallbackFoundInRepo": false
+    }
+  },
+  "secretContract": {
+    "repoSecretsPresent": false,
+    "dryRunEnvironmentSecretsPresent": false,
+    "liveEnvironmentSecretsPresent": false,
+    "requiredMissingSecrets": ["RELEASE_SIGNOFF_ADMIN_TOKEN", "DATABASE_URL"],
+    "adminAuthVerifiableInSession": false,
+    "protectedHealthVerifiableInSession": false
+  },
+  "humanEvidence": {
+    "attestationPresent": false,
+    "drillsPresent": false,
+    "protectedHealthPresent": false,
+    "candidateShaMatches": true
+  },
+  "managedLiveWorkflow": {
+    "runId": "not_dispatched",
+    "attempted": false,
+    "reason": "Neither the protected environment path nor the owner-approved fallback path was available, and the live secret plus evidence contracts were still unresolved."
+  },
+  "outcome": {
+    "status": "operator_blocked_no_repo_changes",
+    "firstCohortActivated": false,
+    "watchStarted": false,
+    "repoCodeChanged": false,
+    "newDeterministicRepoDefect": false
+  },
+  "blockers": [
+    {
+      "blocker": "pilot-live-signoff still has no protection rules.",
+      "category": "platform"
+    },
+    {
+      "blocker": "Required-reviewer protection still fails with GitHub 422 because the current billing plan does not support that rule.",
+      "category": "platform"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret is present for RELEASE_SIGNOFF_ADMIN_TOKEN.",
+      "category": "auth"
+    },
+    {
+      "blocker": "No repo-level or environment-level secret is present for DATABASE_URL.",
+      "category": "database"
+    },
+    {
+      "blocker": "Fresh named operator / approver attestation on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "attestation"
+    },
+    {
+      "blocker": "Fresh required drill evidence on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "drills"
+    },
+    {
+      "blocker": "Fresh protected live pilot / worker / cron / readiness capture on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646 is still missing.",
+      "category": "health"
+    },
+    {
+      "blocker": "No owner-approved fallback governance path was available in-session.",
+      "category": "governance"
+    }
+  ],
+  "ownerNextActions": [
+    "Resolve one governance path: enable real required-reviewer protection for pilot-live-signoff, or provide explicit written owner approval for a minimal auditable fallback path before any workflow change is made.",
+    "Populate the live workflow secret path with RELEASE_SIGNOFF_ADMIN_TOKEN and a safe live DATABASE_URL.",
+    "Verify protected admin auth on the intended live Verami backend/admin endpoints.",
+    "Capture fresh named operator / approver attestation in /admin/ops on candidate SHA 5c81351df37e6f51501fe143b4e6e4f00786f646.",
+    "Record the required fresh drill evidence on the same candidate SHA.",
+    "Capture fresh protected live pilot / worker / cron / readiness evidence on the same candidate SHA immediately before dispatch.",
+    "Dispatch .github/workflows/release-go-no-go.yml with release_sha=5c81351df37e6f51501fe143b4e6e4f00786f646, confirmed environment_label, confirmed environment_tag, confirmed expected_launch_mode, confirmed verami_web_url, confirmed verami_api_url, dry_run=false, and run_activation_if_go=false unless explicitly approved to activate on success.",
+    "Only if that managed live run returns pilot_go, activate first cohort and start the 72-hour watch."
+  ],
+  "verificationCommands": [
+    "git rev-parse 5c81351df37e6f51501fe143b4e6e4f00786f646",
+    "git diff --name-only 5c81351df37e6f51501fe143b4e6e4f00786f646..HEAD",
+    "gh run list --workflow release-go-no-go.yml --limit 50 --json databaseId,headSha,status,conclusion,displayTitle,createdAt,updatedAt,url,headBranch,event",
+    "gh run download 24566521976 --dir .codex-temp/g2-artifacts/24566521976",
+    "gh run view 24566521976 --json conclusion,status,jobs,headSha,url,displayTitle,createdAt,updatedAt",
+    "gh api repos/tinatsntx/duet-concierge/environments",
+    "gh api repos/tinatsntx/duet-concierge/environments/pilot-live-signoff",
+    "gh secret list",
+    "gh secret list --env pilot-release-dry-run",
+    "gh secret list --env pilot-live-signoff",
+    "git grep -n 'owner-approved fallback|owner approved fallback|minimal fallback governance|fallback governance' docs .github scripts/release",
+    "gh api repos/tinatsntx/duet-concierge/collaborators?affiliation=all",
+    "gh api --method PUT repos/tinatsntx/duet-concierge/environments/pilot-live-signoff --input <payload>"
+  ]
+}

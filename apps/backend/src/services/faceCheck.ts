@@ -324,6 +324,9 @@ function shouldIgnoreHeuristicPoseReason(reason: string): boolean {
 }
 
 export function getFaceCheckMode(): FaceCheckMode {
+  if (typeof process.env.FACE_CHECK_ENABLED === "string" && !parseBoolean(process.env.FACE_CHECK_ENABLED, false)) {
+    return "off";
+  }
   return parseFaceCheckMode(process.env.FACE_CHECK_MODE);
 }
 

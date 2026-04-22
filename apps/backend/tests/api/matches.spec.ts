@@ -218,6 +218,14 @@ describe("matches API", () => {
             reasons: ["Cached slate result"],
             conflicts: [],
             safeProfileSummary: { displayName: "Jordan", city: "Austin", photoVerified: false, verifiedLane: false },
+            chemistryRerank: {
+              eligible: true,
+              applied: true,
+              state: "applied",
+              reason: "applied",
+              confidenceBucket: "high",
+              boostBand: "small",
+            },
             explanations: {},
             compatibility: null,
             chat: null,
@@ -235,6 +243,14 @@ describe("matches API", () => {
     expect(matchesRes.body.ok).toBe(true);
     expect(matchesRes.body.items).toHaveLength(1);
     expect(matchesRes.body.items[0]?.id).toBe("cached-candidate-1");
+    expect(matchesRes.body.items[0]?.chemistryRerank).toEqual({
+      eligible: true,
+      applied: true,
+      state: "applied",
+      reason: "applied",
+      confidenceBucket: "high",
+      boostBand: "small",
+    });
     expect(matchesRes.body.meta?.cached).toBe(true);
     expect(typeof matchesRes.body.meta?.nextDropAt).toBe("string");
     expect(loadSnapshotsMock).not.toHaveBeenCalled();

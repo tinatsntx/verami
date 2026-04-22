@@ -17,6 +17,7 @@ import {
   listRegionLaunchConfigs,
 } from "../services/launchConfig";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
+import { evaluateAdmissionControls } from "../services/launchControls";
 import { buildRiskFlagRecords, requiresStepUp } from "../services/launchRisk";
 import { maybeHandleAcceptedUser } from "../services/referralProgram";
 import { haversineMiles, type LaunchGateDecision, type LaunchGateInput } from "../services/launchGate";
@@ -332,11 +333,12 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
         where: { id: req.user.id },
         data: {
           launchMode: decision.mode,
+          launchRegionKey: region.regionKey,
           launchCheckedAt: checkedAt,
           launchRiskFlags: riskFlagRecords,
         },
       });
-      await maybeHandleAcceptedUser(req.user.id);
+      await maybeHandleAcceptedUser(req.user.id, region.regionKey);
     } catch (error) {
       console.warn("[launch] failed to persist user launch state", error);
     }
@@ -390,6 +392,12 @@ router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req,
     regionKey: region.regionKey,
     name: region.name,
     mode: region.mode,
+    regionEnabled: region.regionEnabled,
+    admitsPaused: region.admitsPaused,
+    invitesPaused: region.invitesPaused,
+    newMemberDailyCap: region.newMemberDailyCap,
+    activeMemberCap: region.activeMemberCap,
+    fallbackMessage: region.fallbackMessage ?? null,
     inviteRequired: isInviteRequired(region.mode),
     radiusMiles: region.radiusMiles,
   });
@@ -460,6 +468,8 @@ router.post(
     let inviteAccepted = false;
     let inviteReason: string | null = null;
     let inviteId: string | null = null;
+    let launchControlReason: string | null = null;
+    let fallbackMessage: string | null = null;
 
     let hasConsumedInvite = false;
     if (req.user?.id) {
@@ -473,24 +483,41 @@ router.post(
         inviteId = userInvite?.inviteId ?? null;
       }
     }
+    const existingAdmission = hasRecentVerifiedPilot || hasConsumedInvite;
 
     if (inviteCode && !hasConsumedInvite) {
-      const validation = await validateInviteToken(inviteCode);
-      if (validation.valid) {
-        inviteId = validation.inviteId ?? null;
-        if (req.user?.id) {
-          const consumed = await consumeInviteToken(inviteCode, req.user.id);
-          if (consumed.valid) {
-            inviteAccepted = true;
-            inviteId = consumed.inviteId ?? inviteId;
+      const inviteControls = await evaluateAdmissionControls({
+        region,
+        path: "invite",
+      });
+      if (inviteControls.blocked) {
+        inviteReason = inviteControls.reason ?? "invites_paused";
+        launchControlReason = inviteControls.reason ?? "INVITES_PAUSED";
+        fallbackMessage = inviteControls.fallbackMessage;
+      } else {
+        const validation = await validateInviteToken(inviteCode);
+        if (validation.valid) {
+          inviteId = validation.inviteId ?? null;
+          if (req.user?.id) {
+            const consumed = await consumeInviteToken(inviteCode, req.user.id);
+            if (consumed.valid) {
+              inviteAccepted = true;
+              inviteId = consumed.inviteId ?? inviteId;
+              await prisma.user.update({
+                where: { id: req.user.id },
+                data: {
+                  launchRegionKey: region.regionKey,
+                },
+              });
+            } else {
+              inviteReason = consumed.reason ?? "invalid";
+            }
           } else {
-            inviteReason = consumed.reason ?? "invalid";
+            inviteAccepted = true;
           }
         } else {
-          inviteAccepted = true;
+          inviteReason = validation.reason ?? "invalid";
         }
-      } else {
-        inviteReason = validation.reason ?? "invalid";
       }
     }
 
@@ -500,15 +527,35 @@ router.post(
     let needsWaitlist = false;
     let reason = "UNKNOWN";
 
-    if (waitlistOnly) {
+    if (waitlistOnly && !existingAdmission) {
       allowed = false;
       needsWaitlist = true;
       reason = "WAITLIST_ONLY";
     } else if (decisionMode === "IN_PILOT") {
       if (inviteRequired && !inviteAccepted) {
-        allowed = false;
-        needsWaitlist = false;
-        reason = "INVITE_REQUIRED";
+        if (launchControlReason) {
+          allowed = false;
+          needsWaitlist = true;
+          reason = launchControlReason;
+        } else {
+          allowed = false;
+          needsWaitlist = false;
+          reason = "INVITE_REQUIRED";
+        }
+      } else if (!existingAdmission && !inviteRequired) {
+        const admitControls = await evaluateAdmissionControls({
+          region,
+          path: "admit",
+        });
+        if (admitControls.blocked) {
+          allowed = false;
+          needsWaitlist = true;
+          reason = admitControls.reason ?? "ADMITS_PAUSED";
+          fallbackMessage = admitControls.fallbackMessage;
+        } else {
+          allowed = true;
+          reason = hasRecentVerifiedPilot ? "RECENT_VERIFIED_PILOT" : "IN_PILOT";
+        }
       } else {
         allowed = true;
         reason = hasRecentVerifiedPilot ? "RECENT_VERIFIED_PILOT" : "IN_PILOT";
@@ -517,6 +564,10 @@ router.post(
       if (inviteAccepted) {
         allowed = true;
         reason = "INVITE_ACCEPTED";
+      } else if (launchControlReason) {
+        allowed = false;
+        needsWaitlist = true;
+        reason = launchControlReason;
       } else {
         allowed = false;
         needsWaitlist = true;
@@ -534,6 +585,7 @@ router.post(
         ...decision.reasonCodes,
         ...(hasRecentVerifiedPilot ? ["RECENT_VERIFIED_PILOT"] : []),
         ...(inviteCode ? [inviteAccepted ? "INVITE_ACCEPTED" : "INVITE_REJECTED"] : []),
+        ...(launchControlReason ? [launchControlReason] : []),
       ]),
     );
 
@@ -560,11 +612,12 @@ router.post(
           where: { id: req.user.id },
           data: {
             launchMode: decision.mode,
+            launchRegionKey: region.regionKey,
             launchCheckedAt: new Date(),
             launchRiskFlags: decision.riskFlags,
           },
         });
-        await maybeHandleAcceptedUser(req.user.id);
+        await maybeHandleAcceptedUser(req.user.id, region.regionKey);
       } catch (error) {
         console.warn("[launch] failed to persist user launch state", error);
       }
@@ -580,6 +633,7 @@ router.post(
       reasonCodes,
       recommendedNextStep,
       pilotRegionName: region.name,
+      fallbackMessage,
     });
   }),
 );

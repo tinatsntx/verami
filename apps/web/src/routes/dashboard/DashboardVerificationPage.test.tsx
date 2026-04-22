@@ -191,7 +191,18 @@ describe("DashboardVerificationPage", () => {
       </MemoryRouter>,
     );
 
+    expect(
+      await screen.findByText(
+        /Phone verification is required\. Photo review or a live selfie check can be required/i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Member journey")).toBeInTheDocument();
+    expect(await screen.findByText("Verification checklist")).toBeInTheDocument();
     expect(await screen.findByText("Selfie verification (live camera)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start live selfie check/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy & support" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Required before some matching or messaging features unlock."),
+    ).toBeInTheDocument();
   });
 });

@@ -334,11 +334,12 @@ export function PreferencesStep() {
 
       <WizardNavigation
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
-        backLabel={previous ? `Back to ${previous.title}` : "Back"}
+        backLabel="Back"
         onNext={() => undefined}
-        nextLabel={next ? `Continue to ${next.title}` : "Continue"}
+        nextLabel="Save and continue"
         onSave={() => saveDraft()}
         saving={saving}
+        saveLabel="Save and return later"
       />
     </form>
   );

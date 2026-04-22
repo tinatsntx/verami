@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "phase_2_10_attestation",
+  "environmentLabel": "pilot-staging",
+  "environmentTag": "pilot-live-safe",
+  "recordedAt": "2026-04-16T19:00:00.000Z",
+  "attestation": {
+    "operatorName": "Alex Operator",
+    "operatorRole": "Launch operator",
+    "approverName": "Riley Approver",
+    "approverRole": "Release approver",
+    "commitSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+    "apiUrlUsed": "https://api.verami.test",
+    "webUrlUsed": "https://web.verami.test",
+    "startedAt": "2026-04-16T18:15:00.000Z",
+    "endedAt": "2026-04-16T19:00:00.000Z",
+    "correctUrlsConfirmed": true,
+    "correctLaunchModeConfirmed": true,
+    "goNoGoCriteriaAcknowledged": true,
+    "expectedLaunchMode": "invite_only_small_cohort",
+    "observedLaunchMode": "invite_only_small_cohort",
+    "notes": "Example Phase 2.10 dry-run attestation. Replace names, commit, URLs, and evidence before a real run.",
+    "evidenceLinks": [
+      "https://evidence.verami.test/admin-ops/attestation",
+      "https://evidence.verami.test/release-thread/phase-2-10"
+    ]
+  },
+  "manualChecks": {
+    "memberLoginLaunchGate": {
+      "status": "passed",
+      "notes": "Member login reached the launch gate and reflected invite-only behavior.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/member-login-launch-gate"]
+    },
+    "inviteWaitlistPath": {
+      "status": "passed",
+      "notes": "Invite redemption and waitlist fallback both behaved as expected.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/invite-waitlist"]
+    },
+    "verificationStatusSurface": {
+      "status": "passed",
+      "notes": "Verification status surfaces matched the expected pilot state.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/verification-status"]
+    },
+    "privacyExport": {
+      "status": "passed",
+      "notes": "Privacy export request completed and showed the expected audit trail.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/privacy-export"]
+    },
+    "privacyDeletion": {
+      "status": "passed",
+      "notes": "Privacy deletion request entered the expected queue with audit evidence.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/privacy-deletion"]
+    },
+    "reportToModerationCase": {
+      "status": "passed",
+      "notes": "User report created a moderation case and surfaced correctly in admin tools.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/report-to-moderation"]
+    },
+    "adminOpsVisibility": {
+      "status": "passed",
+      "notes": "Admin ops surface showed the latest signoff, health, and posture details.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/admin-ops-visibility"]
+    },
+    "workerCronHealthVisibility": {
+      "status": "passed",
+      "notes": "Worker and cron visibility matched the protected health snapshot.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/worker-cron-visibility"]
+    },
+    "launchModeAuditTrail": {
+      "status": "passed",
+      "notes": "Launch mode and audit trail showed the expected invite-only cohort posture.",
+      "evidenceLinks": ["https://evidence.verami.test/checks/launch-audit"]
+    }
+  },
+  "releaseMetadata": {
+    "releaseSha": "3b4b74013f4dcc39146a038d20e11b6b12a9658d",
+    "environmentLabel": "pilot-staging",
+    "expectedLaunchMode": "invite_only_small_cohort",
+    "workflowRunId": "24530496088",
+    "workflowRunUrl": "https://github.com/example/verami/actions/runs/24530496088",
+    "operatorName": "Alex Operator",
+    "approverName": "Riley Approver",
+    "recordedAt": "2026-04-16T19:00:00.000Z",
+    "dryRun": true,
+    "source": "managed_runner"
+  }
+}

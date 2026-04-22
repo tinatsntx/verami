@@ -5,6 +5,10 @@ export type ReportTargetType = "profile" | "message";
 type ReportResponse = {
   ok: boolean;
   reportId?: string;
+  caseId?: string;
+  severity?: string;
+  reference?: string;
+  message?: string;
 };
 
 export async function submitReport(input: {

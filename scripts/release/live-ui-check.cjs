@@ -38,6 +38,11 @@ async function main() {
 
     let readyState = "unknown";
     let zipFallbackUsed = false;
+    let finalUrl = page.url();
+    let googleVisible = false;
+    let emailVisible = false;
+    let createAccountVisible = false;
+    let zipFallbackVisible = false;
 
     const eligibleVisible = await eligibleHeading.isVisible().catch(() => false);
     const needsGeoVisible = await needsGeoHeading.isVisible().catch(() => false);
@@ -45,9 +50,14 @@ async function main() {
 
     if (eligibleVisible) {
       readyState = "eligible";
+      createAccountVisible = await page
+        .getByRole("button", { name: /create account & start intake/i })
+        .isVisible()
+        .catch(() => false);
     } else if (needsGeoVisible) {
       readyState = "needs_geo";
       zipFallbackUsed = true;
+      zipFallbackVisible = true;
 
       assert(
         await zipFallbackInput.isVisible().catch(() => false),
@@ -61,6 +71,10 @@ async function main() {
       await zipFallbackInput.fill(zipCode);
       await zipFallbackButton.click();
       await page.waitForLoadState("networkidle");
+      createAccountVisible = await page
+        .getByRole("button", { name: /create account & start intake/i })
+        .isVisible()
+        .catch(() => false);
     } else if (ineligibleVisible) {
       throw new Error("[live-ui] Launch gate stayed in the out-of-pilot state before ZIP fallback.");
     } else {
@@ -85,19 +99,22 @@ async function main() {
       emailButton.waitFor(),
     ]);
 
-    const googleVisible = await googleButton.isVisible().catch(() => false);
-    const emailVisible = await emailButton.isVisible().catch(() => false);
+    googleVisible = await googleButton.isVisible().catch(() => false);
+    emailVisible = await emailButton.isVisible().catch(() => false);
     assert(
       googleVisible || emailVisible,
       "[live-ui] Expected at least one login provider CTA to be visible on /login.",
     );
+    finalUrl = page.url();
 
     console.log("[live-ui] PASS");
     console.log(` - launch gate URL: ${webBaseUrl}/launch-gate`);
     console.log(` - pilot zip: ${zipCode}`);
     console.log(` - initial ready state: ${readyState}`);
     console.log(` - zip fallback used: ${zipFallbackUsed}`);
-    console.log(` - final URL: ${page.url()}`);
+    console.log(` - final URL: ${finalUrl}`);
+    console.log(` - eligible CTA visible: ${createAccountVisible}`);
+    console.log(` - zip fallback visible: ${zipFallbackVisible}`);
     console.log(` - providers visible: google=${googleVisible}, email=${emailVisible}`);
   } finally {
     await browser.close();

@@ -3,9 +3,11 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { getRcfaStatus } from "../../api/rcfa";
 import { fetchMembershipStatus, type MembershipStatus } from "../../api/paypal";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { MembershipActions } from "../../components/MembershipActions";
 import { FEATURE_RCFA_ENABLED } from "../../config/featureFlags";
 import { useSession } from "../../hooks/useSession";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 import { clearMembershipGateRequired, getMembershipSelection, setMembershipSelection } from "../../lib/postIntakeFlow";
 import { hasCompletedRcfa } from "../../lib/rcfaGate";
 
@@ -32,7 +34,7 @@ const statusCopy: Record<MembershipStatus, { title: string; body: string; tone: 
   },
   inactive: {
     title: "Free Core",
-    body: "Core matching is active. Upgrade to a Member lane for priority and higher cadence.",
+    body: "Free Core keeps matching live. Paid lanes change speed, queue priority, and concierge priority, not your safety requirements.",
     tone: "warn",
   },
 };
@@ -177,6 +179,24 @@ export function MembershipPage() {
     }
     return "bg-slate-200 text-slate-700 ring-1 ring-slate-300";
   }, [membership?.tier]);
+  const journeyModel = useMemo(
+    () =>
+      buildStaticMemberJourney({
+        title: "Member journey",
+        summary:
+          "Membership sits after trust, profile signal, and curated intros. It speeds up the path toward real plans without replacing verification or safety controls.",
+        currentStepId: "plans",
+        completedStepIds: ["join", "verify", "profile", "matches"],
+        attentionStepIds: ["plans"],
+        nextAction: {
+          label: nextPath.includes("/matches") || nextPath === "/results" ? "Continue to matches" : "Return to dashboard",
+          detail:
+            "Free Core stays available, so you can keep moving even if you skip a paid lane today.",
+          href: nextPath,
+        },
+      }),
+    [nextPath],
+  );
 
   if (shouldGateWithRcfa && rcfaGateStatus === "checking") {
     return (
@@ -209,13 +229,14 @@ export function MembershipPage() {
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
       <header>
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Membership</p>
-        <h1 className="text-3xl font-bold text-slate-900">Duet Concierge plan</h1>
+        <h1 className="text-3xl font-bold text-slate-900">Membership and planning lanes</h1>
         <p className="mt-2 text-base text-slate-600">
-          Safety Verification is required for everyone (phone + selfie).
+          Free Core keeps your profile, matches, and messaging path moving. Paid lanes are for people who want faster
+          curated drops, higher queue priority, and quicker concierge handling.
         </p>
         <p className="mt-2 text-base text-slate-600">
-          Free Core is active by default. Upgrade to Founding ($7 seat-capped) or Member ($19 with trial).
-          Billing runs through PayPal—cards never touch our servers. Need help?{" "}
+          Phone verification is required for everyone, and photo review or selfie checks can still be required before
+          some trust features unlock. Billing runs through PayPal, so cards never touch our servers. Need help?{" "}
           <a
             href="mailto:support@verami.app"
             className="font-semibold text-brand-600 underline-offset-2 hover:underline"
@@ -225,6 +246,24 @@ export function MembershipPage() {
           .
         </p>
       </header>
+      <MemberJourneyCard model={journeyModel} compact />
+      <div className="grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Free Core</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Default starting lane</p>
+          <p className="mt-1 text-xs text-slate-600">You can keep matching, messaging, and upgrading later without losing progress.</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Paid lanes</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Higher cadence, higher queue priority</p>
+          <p className="mt-1 text-xs text-slate-600">Paid access changes speed and support priority, not your safety or verification requirements.</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Billing</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">Handled in PayPal</p>
+          <p className="mt-1 text-xs text-slate-600">You approve externally, then Verami confirms the lane status back here and routes you back into the product.</p>
+        </div>
+      </div>
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -273,6 +312,9 @@ export function MembershipPage() {
       <MembershipActions freeSelected={freeSelected} onChooseFreeCore={handleChooseFreeCore} />
       <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
         <p className="mb-2">Ready to continue?</p>
+        <p className="mb-3 text-xs text-slate-500">
+          Free Core stays available even if you skip the paid lanes today, so this is a speed and support decision rather than a hard gate.
+        </p>
         <Link
           to={nextPath}
           className="inline-flex rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"

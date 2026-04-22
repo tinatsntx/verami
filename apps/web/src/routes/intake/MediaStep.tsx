@@ -645,7 +645,7 @@ export function MediaStep() {
               Add
             </button>
           </div>
-          <p className="text-xs text-slate-500">Drag-and-drop coming soon. For now share a private link (Google Drive, Dropbox, etc.).</p>
+          <p className="text-xs text-slate-500">Use a private link for now (Google Drive, Dropbox, etc.).</p>
           {photoError && (
             <p className="text-sm text-red-600" role="alert">
               {photoError}
@@ -929,12 +929,13 @@ export function MediaStep() {
 
       <WizardNavigation
         onBack={previous ? () => { setCurrentStep(previous.id); navigate(previous.path); } : undefined}
-        backLabel={previous ? `Back to ${previous.title}` : "Back"}
+        backLabel="Back"
         onNext={() => undefined}
-        nextLabel={next ? `Continue to ${next.title}` : "Continue"}
+        nextLabel="Save and continue"
         onSave={() => saveDraft()}
         saving={saving}
         disableNext={!canContinue}
+        saveLabel="Save and return later"
       />
     </form>
   );

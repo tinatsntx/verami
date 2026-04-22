@@ -13,6 +13,67 @@ import {
 type JsonRecord = Record<string, unknown>;
 type TierLabel = "FREE_CORE" | "FOUNDING" | "MEMBER";
 
+export type ConciergeSnapshotSummary = {
+  relationshipIntent: string | null;
+  ageRange: { min: number | null; max: number | null } | null;
+  distanceKm: number | null;
+  values: string[];
+  interests: string[];
+  dealbreakers: string[];
+  politicsConsent: boolean;
+  politics: {
+    leaning: string;
+    importance: string;
+    openness: string;
+  } | null;
+};
+
+export type ConciergeOperatorMatchItem = {
+  matchId: string;
+  partnerId: string | null;
+  partnerName: string;
+  status: string;
+  introWindowClosed: boolean;
+  unread: boolean;
+  lastMessage: {
+    id: string;
+    text: string;
+    createdAt: string;
+  } | null;
+};
+
+export type ConciergeOperatorSupport = {
+  user: {
+    id: string;
+    email: string | null;
+    displayName: string;
+    intakeStatus: "not_started" | "in_progress" | "submitted";
+    launchMode: string | null;
+    planStatus: string;
+    membershipActiveUntil: string | null;
+    membershipSource: string | null;
+    phoneVerified: boolean;
+    selfieStatus: string;
+    rcfaStatus: string;
+    moderationState: string | null;
+  };
+  tierLabel: TierLabel;
+  profileReadinessPercent: number;
+  snapshotSummary: ConciergeSnapshotSummary;
+  counts: {
+    unreadMessages: number;
+    newMatches: number;
+  };
+  matchItems: ConciergeOperatorMatchItem[];
+  dateStakes: {
+    pendingCount: number;
+    activeCount: number;
+  };
+  faceCheck: Awaited<ReturnType<typeof getFaceCheckState>>;
+  chemistry: Awaited<ReturnType<typeof getChemistryState>>;
+  operatingMetrics: Awaited<ReturnType<typeof buildMatchOperatingMetricsForUser>>;
+};
+
 function asRecord(value: unknown): JsonRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return {};
@@ -87,7 +148,7 @@ function asProfilePhotos(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 }
 
-function buildSnapshotSummary(mapValue: JsonRecord) {
+export function buildConciergeSnapshotSummary(mapValue: JsonRecord): ConciergeSnapshotSummary {
   const politicsRaw = asRecord(mapValue.politics);
   const ageMinRaw = mapValue.age_min;
   const ageMaxRaw = mapValue.age_max;
@@ -146,7 +207,7 @@ function computeProfileReadiness(params: {
   return Math.min(100, score);
 }
 
-function deriveDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
+export function deriveConciergeDisplayName(profileName: string | null | undefined, email: string | null | undefined): string {
   if (typeof profileName === "string" && profileName.trim().length > 0) {
     return profileName.trim();
   }
@@ -191,6 +252,7 @@ export async function buildConciergeOperatorContext(params: {
 }): Promise<{
   actionPlan: MemberActionPlan;
   context: Record<string, unknown>;
+  support: ConciergeOperatorSupport;
 }> {
   const user = await prisma.user.findUnique({
     where: { id: params.userId },
@@ -207,6 +269,8 @@ export async function buildConciergeOperatorContext(params: {
       phoneVerified: true,
       phoneVerifiedAt: true,
       selfieStatus: true,
+      launchMode: true,
+      moderationState: true,
       rcfaStatus: true,
       chemistryTags: true,
       profile: {
@@ -240,7 +304,7 @@ export async function buildConciergeOperatorContext(params: {
   }
 
   const valuesMap = asRecord(user.valuesMap?.map);
-  const snapshotSummary = buildSnapshotSummary(valuesMap);
+  const snapshotSummary = buildConciergeSnapshotSummary(valuesMap);
   const hasIntakeSignals =
     Boolean(user.profile) ||
     Boolean(valuesMap.city) ||
@@ -326,7 +390,7 @@ export async function buildConciergeOperatorContext(params: {
   const matchItems = matchRows.map((match) => {
     const partner = match.a === params.userId ? match.userB : match.userA;
     const partnerId = match.a === params.userId ? match.b : match.a;
-    const partnerName = deriveDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
+    const partnerName = deriveConciergeDisplayName(partner?.profile?.displayName ?? null, partner?.email ?? null);
     const lastMessage = match.messages[0];
     const unread = Boolean(lastMessage && lastMessage.senderId !== params.userId);
     const introWindowClosed = Boolean(match.closesAt && match.closesAt <= new Date() && !lastMessage);
@@ -446,5 +510,30 @@ export async function buildConciergeOperatorContext(params: {
       dateStakes,
       selectedActionKey: params.selectedActionKey ?? null,
     }),
+    support: {
+      user: {
+        id: user.id,
+        email: user.email ?? null,
+        displayName: deriveConciergeDisplayName(user.profile?.displayName ?? null, user.email),
+        intakeStatus,
+        launchMode: user.launchMode ?? null,
+        planStatus: user.planStatus,
+        membershipActiveUntil: user.membershipActiveUntil?.toISOString() ?? null,
+        membershipSource: user.membershipSource ?? null,
+        phoneVerified,
+        selfieStatus,
+        rcfaStatus: user.rcfaStatus,
+        moderationState: user.moderationState ?? null,
+      },
+      tierLabel,
+      profileReadinessPercent,
+      snapshotSummary,
+      counts,
+      matchItems,
+      dateStakes,
+      faceCheck,
+      chemistry,
+      operatingMetrics,
+    },
   };
 }

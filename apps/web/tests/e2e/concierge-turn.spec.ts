@@ -144,7 +144,7 @@ test.describe("Concierge turn flow", () => {
     await expect(page.getByText("28%")).toBeVisible();
     await expect(page.getByText(/scroll up/i)).toHaveCount(0);
 
-    await page.getByRole("button", { name: /Skip question/i }).click();
+    await page.getByRole("button", { name: /Skip this question/i }).click();
 
     await expect(page.locator("p", { hasText: "What's your relationship goal right now?" }).first()).toBeVisible();
 
@@ -154,5 +154,6 @@ test.describe("Concierge turn flow", () => {
     await expect(page.getByRole("heading", { name: "Your values map" })).toBeVisible();
 
     expect(calls[0]?.event?.type).toBe("start");
+    expect(calls[1]?.event?.type).toBe("skip");
   });
 });

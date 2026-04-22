@@ -1,9 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 
+import type { Prisma } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import { AppError } from "../middleware/errors";
 import { isMembershipActive } from "./membershipService";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
+import { finishRetentionJobRun, purgeUserSensitiveArtifacts } from "./retentionOps";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
@@ -42,6 +44,22 @@ export type DataExportSummary = {
   downloadToken?: string | null;
 };
 
+type ArtifactPurgeSummary = {
+  selfieKeysDeleted: number;
+  faceCheckKeysDeleted: number;
+  chemistryKeysDeleted: number;
+};
+
+type AccountDeletionProcessingSummary = {
+  scanned: number;
+  completed: number;
+  alreadyDeleted: number;
+  blocked: number;
+  skipped: number;
+  exportsExpired: number;
+  artifactPurge: ArtifactPurgeSummary;
+};
+
 function parsePositiveInteger(value: string | undefined, fallback: number): number {
   if (typeof value !== "string") {
     return fallback;
@@ -63,6 +81,244 @@ function getExportTtlDays(): number {
 
 function getGracePeriodHours(): number {
   return getGraceDays() * 24;
+}
+
+function toRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  return value as Record<string, unknown>;
+}
+
+function serializeJobError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+function buildExpiredExportPayload(existingPayload: unknown): Record<string, unknown> {
+  const previous = toRecord(existingPayload);
+  const omitted = Array.isArray(previous.omitted)
+    ? previous.omitted.filter((entry): entry is string => typeof entry === "string")
+    : [];
+  if (!omitted.includes("payload_pruned_after_expiry")) {
+    omitted.push("payload_pruned_after_expiry");
+  }
+  return {
+    expired: true,
+    omitted,
+  };
+}
+
+function buildDeletionMetadata(
+  existing: unknown,
+  patch: {
+    artifactPurge?: ArtifactPurgeSummary;
+    exportsExpired?: number;
+    error?: string | null;
+    status: "completed" | "blocked";
+    processedAt?: Date;
+  },
+): Record<string, unknown> {
+  const current = toRecord(existing);
+  return {
+    ...current,
+    accountDeletion: {
+      ...toRecord(current.accountDeletion),
+      status: patch.status,
+      processedAt: (patch.processedAt ?? new Date()).toISOString(),
+      exportsExpired: patch.exportsExpired ?? 0,
+      artifactPurge: patch.artifactPurge ?? null,
+      error: patch.error ?? null,
+    },
+  };
+}
+
+async function createRetentionJobRun(dryRun = false) {
+  return prisma.retentionJobRun.create({
+    data: {
+      kind: "ACCOUNT_DELETION_PROCESSING",
+      status: "RUNNING",
+      dryRun,
+      createdBy: "system",
+    },
+    select: {
+      id: true,
+    },
+  });
+}
+
+async function expireUserExportsTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+): Promise<number> {
+  const jobs = await tx.accountDataExportJob.findMany({
+    where: { userId },
+    select: {
+      id: true,
+      payload: true,
+    },
+  });
+
+  for (const job of jobs) {
+    await tx.accountDataExportJob.update({
+      where: { id: job.id },
+      data: {
+        status: "expired",
+        expiresAt: now,
+        downloadToken: `${job.id}-expired`,
+        payload: buildExpiredExportPayload(job.payload) as any,
+      },
+    });
+  }
+
+  return jobs.length;
+}
+
+async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<AccountDeletionProcessingSummary> {
+  const due = await prisma.accountDeletionRequest.findMany({
+    where: {
+      status: "pending",
+      executableAt: { lte: new Date() },
+    },
+    orderBy: { executableAt: "asc" },
+    take: limit,
+    select: { id: true, userId: true },
+  });
+
+  const summary: AccountDeletionProcessingSummary = {
+    scanned: due.length,
+    completed: 0,
+    alreadyDeleted: 0,
+    blocked: 0,
+    skipped: 0,
+    exportsExpired: 0,
+    artifactPurge: {
+      selfieKeysDeleted: 0,
+      faceCheckKeysDeleted: 0,
+      chemistryKeysDeleted: 0,
+    },
+  };
+
+  for (const request of due) {
+    const now = new Date();
+    const artifactPurge = await purgeUserSensitiveArtifacts(request.userId).catch((error) => {
+      console.warn("[account-deletion] artifact purge failed", {
+        requestId: request.id,
+        userId: request.userId,
+        error: serializeJobError(error),
+      });
+      return {
+        selfieKeysDeleted: 0,
+        faceCheckKeysDeleted: 0,
+        chemistryKeysDeleted: 0,
+      } satisfies ArtifactPurgeSummary;
+    });
+
+    summary.artifactPurge.selfieKeysDeleted += artifactPurge.selfieKeysDeleted;
+    summary.artifactPurge.faceCheckKeysDeleted += artifactPurge.faceCheckKeysDeleted;
+    summary.artifactPurge.chemistryKeysDeleted += artifactPurge.chemistryKeysDeleted;
+
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.accountDeletionRequest.findUnique({
+          where: { id: request.id },
+          select: { status: true, userId: true, metadata: true },
+        });
+        if (!current || current.status !== "pending") {
+          return {
+            outcome: "skipped" as const,
+            exportsExpired: 0,
+          };
+        }
+
+        await tx.accountDeletionRequest.update({
+          where: { id: request.id },
+          data: {
+            status: "in_progress",
+            startedAt: now,
+          },
+        });
+
+        const exportsExpired = await expireUserExportsTx(tx, current.userId, now);
+
+        try {
+          await tx.user.delete({
+            where: { id: current.userId },
+          });
+        } catch (error: any) {
+          if (error?.code === "P2025") {
+            await tx.accountDeletionRequest.update({
+              where: { id: request.id },
+              data: {
+                status: "completed",
+                completedAt: now,
+                metadata: buildDeletionMetadata(current.metadata, {
+                  status: "completed",
+                  processedAt: now,
+                  artifactPurge,
+                  exportsExpired,
+                }) as any,
+              },
+            });
+            return {
+              outcome: "already_deleted" as const,
+              exportsExpired,
+            };
+          } else {
+            throw error;
+          }
+        }
+
+        await tx.accountDeletionRequest.update({
+          where: { id: request.id },
+          data: {
+            status: "completed",
+            completedAt: now,
+            metadata: buildDeletionMetadata(current.metadata, {
+              status: "completed",
+              processedAt: now,
+              artifactPurge,
+              exportsExpired,
+            }) as any,
+          },
+        });
+
+        return {
+          outcome: "completed" as const,
+          exportsExpired,
+        };
+      });
+
+      summary.exportsExpired += result.exportsExpired;
+      if (result.outcome === "completed") {
+        summary.completed += 1;
+      } else if (result.outcome === "already_deleted") {
+        summary.alreadyDeleted += 1;
+      } else {
+        summary.skipped += 1;
+      }
+    } catch (error: any) {
+      summary.blocked += 1;
+      await prisma.accountDeletionRequest.update({
+        where: { id: request.id },
+        data: {
+          status: "blocked",
+          blockedAt: new Date(),
+          metadata: buildDeletionMetadata(undefined, {
+            status: "blocked",
+            processedAt: new Date(),
+            artifactPurge,
+            error: error?.message ?? "unknown",
+          }) as any,
+        },
+      });
+    }
+  }
+
+  return summary;
 }
 
 function reauthSecret(): string {
@@ -218,76 +474,28 @@ export function verifyDeletionReauthProof(
 }
 
 export async function processDueAccountDeletionRequests(limit = 20): Promise<number> {
-  const due = await prisma.accountDeletionRequest.findMany({
-    where: {
-      status: "pending",
-      executableAt: { lte: new Date() },
-    },
-    orderBy: { executableAt: "asc" },
-    take: limit,
-    select: { id: true, userId: true },
-  });
+  const summary = await processDueAccountDeletionRequestsDetailed(limit);
+  return summary.completed + summary.alreadyDeleted;
+}
 
-  let processed = 0;
-  for (const request of due) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        const current = await tx.accountDeletionRequest.findUnique({
-          where: { id: request.id },
-          select: { status: true, userId: true },
-        });
-        if (!current || current.status !== "pending") {
-          return;
-        }
-
-        await tx.accountDeletionRequest.update({
-          where: { id: request.id },
-          data: {
-            status: "in_progress",
-            startedAt: new Date(),
-          },
-        });
-
-        await tx.user.delete({
-          where: { id: current.userId },
-        });
-
-        await tx.accountDeletionRequest.update({
-          where: { id: request.id },
-          data: {
-            status: "completed",
-            completedAt: new Date(),
-          },
-        });
-      });
-      processed += 1;
-    } catch (error: any) {
-      if (error?.code === "P2025") {
-        await prisma.accountDeletionRequest.update({
-          where: { id: request.id },
-          data: {
-            status: "completed",
-            completedAt: new Date(),
-          },
-        });
-        processed += 1;
-        continue;
-      }
-      await prisma.accountDeletionRequest.update({
-        where: { id: request.id },
-        data: {
-          status: "blocked",
-          blockedAt: new Date(),
-          metadata: {
-            reason: "delete_failed",
-            message: error?.message ?? "unknown",
-          } as any,
-        },
-      });
-    }
+export async function runAccountDeletionProcessingJob(limit = 20): Promise<AccountDeletionProcessingSummary> {
+  const jobRun = await createRetentionJobRun(false);
+  try {
+    const summary = await processDueAccountDeletionRequestsDetailed(limit);
+    await finishRetentionJobRun({
+      jobRunId: jobRun.id,
+      status: "SUCCEEDED",
+      summary,
+    });
+    return summary;
+  } catch (error) {
+    await finishRetentionJobRun({
+      jobRunId: jobRun.id,
+      status: "FAILED",
+      error: serializeJobError(error),
+    });
+    throw error;
   }
-
-  return processed;
 }
 
 export async function fetchAccountDeletionState(userId: string): Promise<AccountDeletionState> {
@@ -583,7 +791,10 @@ export async function fetchLatestDataExportStatus(userId: string): Promise<DataE
   if (isExpired && latest.status !== "expired") {
     await prisma.accountDataExportJob.update({
       where: { id: latest.id },
-      data: { status: "expired" },
+      data: {
+        status: "expired",
+        payload: buildExpiredExportPayload(null) as any,
+      },
     });
   }
   return {

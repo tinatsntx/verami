@@ -53,6 +53,9 @@ const matchUpdateMock = vi.spyOn(prisma.match, "update");
 const messageCreateMock = vi.spyOn(prisma.matchMessage, "create");
 const messageCountMock = vi.spyOn(prisma.matchMessage, "count");
 const messageFindManyMock = vi.spyOn(prisma.matchMessage, "findMany");
+const conciergeActionFindFirstMock = vi.spyOn(prisma.conciergeAction, "findFirst");
+const adminAuditFindFirstMock = vi.spyOn(prisma.adminAudit, "findFirst");
+const adminAuditCreateMock = vi.spyOn(prisma.adminAudit, "create");
 const domainEventCreateMock = vi.spyOn(prisma.domainEvent, "create");
 const transactionMock = vi.spyOn(prisma, "$transaction");
 
@@ -151,6 +154,9 @@ describe("matches + messaging flow", () => {
     messageCreateMock.mockReset();
     messageCountMock.mockReset();
     messageFindManyMock.mockReset();
+    conciergeActionFindFirstMock.mockReset();
+    adminAuditFindFirstMock.mockReset();
+    adminAuditCreateMock.mockReset();
     domainEventCreateMock.mockReset();
     transactionMock.mockReset();
 
@@ -247,6 +253,9 @@ describe("matches + messaging flow", () => {
       return messages.filter((entry) => entry.matchId === matchId);
     });
 
+    conciergeActionFindFirstMock.mockResolvedValue(null);
+    adminAuditFindFirstMock.mockResolvedValue(null);
+    adminAuditCreateMock.mockResolvedValue({ id: "audit-1" } as any);
     domainEventCreateMock.mockResolvedValue({ id: "event-1" } as any);
     transactionMock.mockImplementation(async (callback: any) => callback(prisma));
   });

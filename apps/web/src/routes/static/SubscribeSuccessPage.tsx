@@ -6,6 +6,8 @@ import {
   type MembershipStatus,
   type PaypalSubscription,
 } from "../../api/paypal";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 
 type LoadState = "idle" | "loading" | "error" | "done";
 
@@ -71,6 +73,23 @@ export function SubscribeSuccessPage() {
     const parsed = new Date(subscription.nextBillingTime);
     return Number.isNaN(parsed.getTime()) ? null : parsed.toLocaleString();
   }, [subscription]);
+  const journeyModel = useMemo(
+    () =>
+      buildStaticMemberJourney({
+        title: "Member journey",
+        summary:
+          "Membership and payments belong near the planning stage. Billing approval should route you back into matches and real plans, not into a dead end.",
+        currentStepId: "plans",
+        completedStepIds: ["join", "verify", "profile", "matches"],
+        attentionStepIds: ["plans"],
+        nextAction: {
+          label: "Check payment lane",
+          detail: "Confirm the lane that is now active on your account, then head back to matches.",
+          href: "/dashboard/payments",
+        },
+      }),
+    [],
+  );
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
@@ -78,9 +97,12 @@ export function SubscribeSuccessPage() {
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">Membership</p>
         <h1 className="text-3xl font-bold text-slate-900">PayPal approval complete</h1>
         <p className="mt-2 text-base text-slate-600">
-          We{"'"}re syncing your PayPal subscription and applying it to your account.
+          We{"'"}re syncing your PayPal subscription and applying the lane to your account. You can return to payments
+          for status or jump straight back into curated matches.
         </p>
       </header>
+
+      <MemberJourneyCard model={journeyModel} compact />
 
       {error ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -99,6 +121,9 @@ export function SubscribeSuccessPage() {
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 shadow-sm">
           <p className="text-sm font-semibold text-emerald-900">{status.title}</p>
           <p className="text-sm text-emerald-900">{status.body}</p>
+          <p className="mt-2 text-xs text-emerald-900">
+            Paid lanes affect speed and concierge priority. They do not replace verification or safety tools.
+          </p>
           <dl className="mt-3 space-y-1 text-xs text-emerald-900">
             <div className="flex gap-2">
               <dt className="font-semibold">PayPal status</dt>
@@ -116,16 +141,16 @@ export function SubscribeSuccessPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <Link
-          to="/concierge"
+          to="/dashboard/payments"
           className="inline-flex flex-1 items-center justify-center rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
         >
-          Return to concierge
+          Open payment status
         </Link>
         <Link
-          to="/membership"
+          to="/results"
           className="inline-flex flex-1 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
         >
-          Membership page
+          See curated matches
         </Link>
       </div>
     </div>

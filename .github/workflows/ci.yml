@@ -16,7 +16,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: duet
-        ports: ["5432:5432"]
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 10s
@@ -29,8 +29,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: '20'
+          cache: 'npm'
 
       - name: Install
         run: npm ci
@@ -67,6 +67,17 @@ jobs:
 
       - name: Unit tests (apps/web)
         run: npm run test --workspace apps/web
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E browser flows (CI-safe)
+        run: npm run test:e2e
+
+      - name: E2E smoke (launch waitlist)
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
+        run: npm run test:e2e:live
 
       - name: Unit tests (apps/mobile)
         run: npm run test --workspace apps/mobile

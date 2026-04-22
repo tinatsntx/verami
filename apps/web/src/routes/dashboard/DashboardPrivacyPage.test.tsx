@@ -1,0 +1,153 @@
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DashboardPrivacyPage } from "./DashboardPrivacyPage";
+import * as accountDeletionApi from "../../api/accountDeletion";
+import * as dashboardApi from "../../api/dashboard";
+import { HttpError } from "../../api/http";
+
+const fetchAccountDeletionStateMock = vi.spyOn(accountDeletionApi, "fetchAccountDeletionState");
+const fetchDataExportStatusMock = vi.spyOn(accountDeletionApi, "fetchDataExportStatus");
+const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, "fetchDashboardSummary");
+
+describe("DashboardPrivacyPage", () => {
+  beforeEach(() => {
+    fetchAccountDeletionStateMock.mockReset();
+    fetchDataExportStatusMock.mockReset();
+    fetchDashboardSummaryMock.mockReset();
+
+    fetchDashboardSummaryMock.mockResolvedValue({
+      ok: true,
+      user: { id: "user-1", name: "Test User", email: "test@example.com" },
+      launchGate: { mode: "IN_PILOT", checkedAt: new Date().toISOString() },
+      intake: { status: "submitted", lastUpdatedAt: null },
+      nextBestActions: [],
+      profileReadinessPercent: 82,
+      relationshipProfile: {
+        band: "GROWING",
+        overallScore: 64,
+        trustScore: 52,
+        outcomeScore: 40,
+        explicitSignals: {
+          relationshipIntent: "long_term",
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 0,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: true,
+          faceCheckPassed: false,
+        },
+        chemistry: {
+          status: "pending",
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: "NOT_STARTED",
+          interpretability: null,
+          dataQualityScore: null,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 3,
+          chatsOpened30: 1,
+          messagesSent30: 2,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 40,
+        },
+        summaryBullets: ["Privacy tools are always available."],
+      },
+      profile: {
+        snapshotSummary: {
+          relationshipIntent: "long_term",
+          ageRange: { min: 30, max: 45 },
+          distanceKm: 25,
+          values: ["kindness"],
+          interests: ["music"],
+          dealbreakers: [],
+          politicsConsent: false,
+          politics: null,
+        },
+        photos: [],
+        photoCount: 0,
+        photoLimit: 3,
+      },
+      verification: {
+        phoneVerified: true,
+        phoneVerifiedAt: new Date().toISOString(),
+        selfieStatus: "approved",
+        selfieReviewReason: null,
+      },
+      membership: {
+        status: "inactive",
+        tier: "FREE_CORE",
+        membershipSource: null,
+        membershipActiveUntil: null,
+        paypalSubscriptionId: null,
+      },
+      dateStakes: {
+        pendingCount: 0,
+        activeCount: 0,
+      },
+      counts: {
+        unreadMessages: 0,
+        newMatches: 0,
+      },
+      messages: {
+        concierge: null,
+        matches: [],
+      },
+      operatingMetrics: {
+        personal: {
+          userId: "user-1",
+          activeDays30: 3,
+          chatsOpened30: 1,
+          messagesSent30: 2,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 40,
+        },
+        system: {
+          windowDays: 28,
+          verifiedActiveUsers: 10,
+          chatsOpened: 7,
+          matchesWithFirstMessage: 6,
+          successfulDates: 2,
+          positiveFeedbackCount: 1,
+          hardNoFeedbackCount: 1,
+          successfulDatesPer100VerifiedActiveUsers: 20,
+        },
+      },
+      matchDrop: null,
+    });
+  });
+
+  it("renders the manual fallback without unfinished-product copy when the API is unavailable", async () => {
+    const notFound = new HttpError(new Response("", { status: 404 }));
+    fetchAccountDeletionStateMock.mockRejectedValue(notFound);
+    fetchDataExportStatusMock.mockRejectedValue(notFound);
+
+    render(
+      <MemoryRouter>
+        <DashboardPrivacyPage />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByText("Privacy request API is unavailable in this environment"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Member journey")).toBeInTheDocument();
+    expect(screen.getByText("What happens here")).toBeInTheDocument();
+    expect(screen.queryByText("Privacy workflows are being finalized")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request data export" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request account deletion" })).toBeInTheDocument();
+  });
+});

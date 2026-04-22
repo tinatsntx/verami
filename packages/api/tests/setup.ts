@@ -7,6 +7,46 @@ process.env.RTC_SIGNALING_SECRET ??= "test-rtc-signaling-secret";
 process.env.REAUTH_SECRET ??= "test-reauth-secret";
 process.env.CSRF_SECRET ??= "test-csrf-secret";
 
+class MockRedis {
+  status = "ready";
+  connect = vi.fn(async () => undefined);
+  quit = vi.fn(async () => undefined);
+  disconnect = vi.fn(async () => undefined);
+  del = vi.fn(async () => 1);
+  scan = vi.fn(async () => ["0", []] as [string, string[]]);
+  unlink = vi.fn(async (...keys: string[]) => keys.length);
+  on = vi.fn(() => this);
+  once = vi.fn(() => this);
+  duplicate = vi.fn(() => new MockRedis());
+}
+
+class MockQueue {
+  name: string;
+  add = vi.fn(async () => ({ id: "mock-job" }));
+  waitUntilReady = vi.fn(async () => undefined);
+  getJobs = vi.fn(async () => []);
+  close = vi.fn(async () => undefined);
+
+  constructor(name: string) {
+    this.name = name;
+  }
+}
+
+class MockWorker {
+  on = vi.fn(() => this);
+  close = vi.fn(async () => undefined);
+}
+
+vi.mock("ioredis", () => ({
+  default: MockRedis,
+  Redis: MockRedis,
+}));
+
+vi.mock("bullmq", () => ({
+  Queue: MockQueue,
+  Worker: MockWorker,
+}));
+
 const makeModel = () => ({
   findFirst: vi.fn(),
   findUnique: vi.fn(),

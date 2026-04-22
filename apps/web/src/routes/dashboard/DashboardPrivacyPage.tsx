@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { fetchDashboardSummary, type DashboardSummary } from "../../api/dashboard";
 import {
   cancelAccountDeletion,
   downloadDataExport,
@@ -12,7 +13,9 @@ import {
   type AccountDeletionState,
   type DataExportStatus,
 } from "../../api/accountDeletion";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { HttpError } from "../../api/http";
+import { buildDashboardMemberJourney } from "../../lib/memberJourney";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -63,9 +66,11 @@ function deletionSummary(state: AccountDeletionState | null): string {
 }
 
 export function DashboardPrivacyPage() {
+  const loadRequestRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [apiUnavailable, setApiUnavailable] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
 
   const [deletionState, setDeletionState] = useState<AccountDeletionState | null>(null);
   const [exportStatus, setExportStatus] = useState<DataExportStatus | null>(null);
@@ -94,28 +99,54 @@ export function DashboardPrivacyPage() {
   }, [deletionState?.phase]);
 
   const loadPrivacyState = useCallback(async () => {
+    const requestId = loadRequestRef.current + 1;
+    loadRequestRef.current = requestId;
     setLoading(true);
     setLoadError(null);
-    try {
-      const [nextDeletionState, nextExportStatus] = await Promise.all([
-        fetchAccountDeletionState(),
-        fetchDataExportStatus(),
-      ]);
-      setDeletionState(nextDeletionState);
-      setExportStatus(nextExportStatus);
-      setApiUnavailable(false);
-    } catch (error) {
-      if (isApiUnavailable(error)) {
-        setApiUnavailable(true);
-        setDeletionState(null);
-        setExportStatus(null);
-      } else {
-        setLoadError(toMessage(error, "We couldn’t load privacy status right now."));
-      }
-    } finally {
-      setLoading(false);
+    const [deletionResult, exportResult, dashboardResult] = await Promise.allSettled([
+      fetchAccountDeletionState(),
+      fetchDataExportStatus(),
+      fetchDashboardSummary(),
+    ]);
+
+    if (requestId !== loadRequestRef.current) {
+      return;
     }
+
+    if (dashboardResult.status === "fulfilled") {
+      setDashboardSummary(dashboardResult.value);
+    } else {
+      console.error("dashboard summary fetch failed", dashboardResult.reason);
+      setDashboardSummary(null);
+    }
+
+    if (deletionResult.status === "fulfilled" && exportResult.status === "fulfilled") {
+      setDeletionState(deletionResult.value);
+      setExportStatus(exportResult.value);
+      setApiUnavailable(false);
+      setLoading(false);
+      return;
+    }
+
+    const error =
+      deletionResult.status === "rejected"
+        ? deletionResult.reason
+        : exportResult.status === "rejected"
+          ? exportResult.reason
+          : new Error("privacy_state_unavailable");
+    if (isApiUnavailable(error)) {
+      setApiUnavailable(true);
+      setDeletionState(null);
+      setExportStatus(null);
+    } else {
+      setLoadError(toMessage(error, "We couldn’t load privacy status right now."));
+    }
+    setLoading(false);
   }, []);
+  const memberJourney = useMemo(
+    () => (dashboardSummary ? buildDashboardMemberJourney(dashboardSummary, "safety") : null),
+    [dashboardSummary],
+  );
 
   useEffect(() => {
     void loadPrivacyState();
@@ -156,7 +187,7 @@ export function DashboardPrivacyPage() {
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = href;
-      anchor.download = "verami-data-export.zip";
+      anchor.download = "verami-account-export.json";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -184,10 +215,11 @@ export function DashboardPrivacyPage() {
         intent: "deletion",
       });
       const next = await requestAccountDeletion({ reason: deletionReason.trim() || undefined }, proof);
-      setDeletionState(next);
+      setDeletionState(next ?? (await fetchAccountDeletionState()));
       setDeletionConfirm("");
       setDeletionReason("");
       setStatusMessage("Deletion request submitted.");
+      await loadPrivacyState();
     } catch (error) {
       if (isApiUnavailable(error)) {
         setApiUnavailable(true);
@@ -197,7 +229,7 @@ export function DashboardPrivacyPage() {
     } finally {
       setDeletionBusy(false);
     }
-  }, [deletionConfirm, deletionReason, password, totp]);
+  }, [deletionConfirm, deletionReason, loadPrivacyState, password, totp]);
 
   const handleDeletionCancel = useCallback(async () => {
     setDeletionBusy(true);
@@ -210,8 +242,9 @@ export function DashboardPrivacyPage() {
         intent: "deletion",
       });
       const next = await cancelAccountDeletion(proof);
-      setDeletionState(next);
+      setDeletionState(next ?? (await fetchAccountDeletionState()));
       setStatusMessage("Deletion request cancelled.");
+      await loadPrivacyState();
     } catch (error) {
       if (isApiUnavailable(error)) {
         setApiUnavailable(true);
@@ -221,7 +254,7 @@ export function DashboardPrivacyPage() {
     } finally {
       setDeletionBusy(false);
     }
-  }, [password, totp]);
+  }, [loadPrivacyState, password, totp]);
 
   return (
     <section className="space-y-4">
@@ -235,6 +268,32 @@ export function DashboardPrivacyPage() {
         <h1 className="mt-2 text-2xl font-semibold text-slate-900">Privacy</h1>
         <p className="text-sm text-slate-600">Manage data export and account deletion requests from one place.</p>
       </header>
+
+      {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
+
+      <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+        <h2 className="text-lg font-semibold text-slate-900">What happens here</h2>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Data export</p>
+            <p className="mt-1 text-xs text-slate-600">Request a JSON copy of your account records for your own archives.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Account deletion</p>
+            <p className="mt-1 text-xs text-slate-600">Schedule deletion with a clear confirmation flow and time window.</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <p className="text-sm font-semibold text-slate-900">Urgent trust issue</p>
+            <p className="mt-1 text-xs text-slate-600">
+              If a member feels unsafe, use match reporting first, then email{" "}
+              <a href="mailto:support@verami.app" className="font-semibold text-[var(--verami-color-primary)] hover:opacity-80">
+                support@verami.app
+              </a>
+              .
+            </p>
+          </div>
+        </div>
+      </article>
 
       {loading ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 text-sm text-slate-600 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
@@ -256,10 +315,10 @@ export function DashboardPrivacyPage() {
 
       {apiUnavailable ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
-          <h2 className="text-lg font-semibold text-slate-900">Privacy workflows are being finalized</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Privacy request API is unavailable in this environment</h2>
           <p className="mt-2 text-sm text-slate-600">
-            Data export and deletion endpoints are not active in this environment yet. Use the actions below and our team
-            will process requests manually.
+            Data export and deletion requests can still be handled manually. Use the actions below and our team will
+            process the request outside the product flow.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <a
@@ -281,7 +340,7 @@ export function DashboardPrivacyPage() {
           <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
             <h2 className="text-lg font-semibold text-slate-900">Data export</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Generate a downloadable export of your account data. You may be asked for password or 2FA.
+              Generate a downloadable JSON export of your account data. You may be asked for password or 2FA.
             </p>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-sm text-slate-600">
@@ -321,7 +380,7 @@ export function DashboardPrivacyPage() {
                   disabled={downloadBusy}
                   className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
                 >
-                  {downloadBusy ? "Preparing download..." : "Download export"}
+                  {downloadBusy ? "Preparing download..." : "Download JSON export"}
                 </button>
               ) : null}
               <span className="text-xs text-slate-500">

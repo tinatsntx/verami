@@ -169,6 +169,9 @@ function buildDisabledState(): SelfieAgeGateState {
 }
 
 export function selfieAgeGateEnabled(): boolean {
+  if (typeof process.env.SELFIE_AGE_GATE_ENABLED === "string") {
+    return parseBooleanEnv(process.env.SELFIE_AGE_GATE_ENABLED, false);
+  }
   return parseBooleanEnv(process.env.ENABLE_SELFIE_AGE_GATE, false);
 }
 

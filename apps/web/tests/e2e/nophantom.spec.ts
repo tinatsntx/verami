@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { mockAuthenticatedUser } from "./helpers/auth";
+import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
@@ -31,51 +32,17 @@ async function assertElementInTabOrder(locator: import("@playwright/test").Locat
 
 test.describe("Intake wizard", () => {
   test("submitting with optional interests omitted keeps UI accessible", async ({ page }) => {
+    const now = new Date().toISOString();
     const email = `nophantom-${Date.now()}@example.com`;
-    await mockAuthenticatedUser(page, { email });
+    await mockAuthenticatedUser(page, {
+      userId: "nophantom-user",
+      email,
+      backendToken: "nophantom-backend-token",
+      seedLaunchGate: true,
+    });
     await page.addInitScript((storedEmail) => {
       window.sessionStorage.setItem("duet:lastSubmittedEmail", storedEmail as string);
     }, email);
-    const sanitizedSubmission = {
-      account: { email, phone: "", otpConsent: true },
-      basics: {
-        displayName: "Casey",
-        birthdate: "1989-02-14",
-        pronouns: "",
-        relationshipIntent: "long_term",
-      },
-      location: {
-        city: "Austin",
-        coordinates: { latitude: 30.2672, longitude: -97.7431 },
-        willingToTravelKm: 25,
-        availability: { timezone: "America/Chicago" },
-      },
-      preferences: {
-        ageMin: 30,
-        ageMax: 40,
-        values: ["Curiosity"],
-        // interests intentionally omitted to verify "no phantom data"
-      },
-      dealbreakers: {
-        mustNot: [],
-        lifestyle: {
-          smoking: "no",
-          drinking: "no",
-          wantsKids: "open",
-        },
-        safety: [],
-      },
-      media: {
-        photos: [],
-        selfieVerified: false,
-      },
-      review: {
-        matchmakingConsent: true,
-        verificationConsent: true,
-        notesForMatchmaker: "",
-      },
-    } as const;
-
     const matchesResponse = {
       ok: true,
       nextCursor: "cursor-2",
@@ -95,25 +62,30 @@ test.describe("Intake wizard", () => {
 
     const sessionResponse = {
       user: {
-        id: "test-user",
+        id: "nophantom-user",
         email,
-        emailVerifiedAt: new Date().toISOString(),
+        emailVerifiedAt: now,
+        intakeComplete: true,
         phone: null,
         phoneVerifiedAt: null,
-        state: "VERIFIED_ONBOARDING",
+        state: "ACTIVE",
         role: "USER",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       },
       profile: null,
-      intake: null,
+      intake: {
+        id: "intake-1",
+        status: "SUBMITTED" as const,
+        updatedAt: now,
+      },
       features: {
         canAccessIntake: true,
-        canUseMessaging: false,
-        canSeeDiscovery: false,
-        profileStatus: "VERIFIED_ONBOARDING" as const,
+        canUseMessaging: true,
+        canSeeDiscovery: true,
+        profileStatus: "ACTIVE" as const,
       },
-      nextStep: "COMPLETE_INTAKE" as const,
+      nextStep: "READY_TO_USE" as const,
     };
 
     await page.route("**/v1/csrf-token", (route) => {
@@ -124,27 +96,153 @@ test.describe("Intake wizard", () => {
       });
     });
 
-    await page.route("**/me", (route) => {
-      route.fulfill({ status: 200, headers: JSON_HEADERS, body: JSON.stringify(sessionResponse) });
+    await page.route(apiPath("/me(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({ status: 200, headers: CORS_HEADERS, body: JSON.stringify(sessionResponse) });
     });
 
-    await page.route("**/v1/intake/draft?*", (route) => {
-      route.fulfill({ status: 200, headers: JSON_HEADERS, body: JSON.stringify({ ok: true, draft: null, updatedAt: null }) });
-    });
-
-    await page.route("**/v1/intake/save-draft", (route) => {
+    await page.route("**/v1/rcfa/status", (route) => {
       route.fulfill({
         status: 200,
         headers: JSON_HEADERS,
-        body: JSON.stringify({ ok: true, draft: {}, updatedAt: new Date().toISOString() }),
+        body: JSON.stringify({
+          ok: true,
+          latest: {
+            completedAt: now,
+            interpretability: "INTERPRETABLE",
+          },
+          session: null,
+        }),
       });
     });
 
-    await page.route("**/v1/intake/submit", async (route) => {
+    await page.route("**/v1/verification/status", (route) => {
       route.fulfill({
         status: 200,
         headers: JSON_HEADERS,
-        body: JSON.stringify({ ok: true, submittedAt: new Date().toISOString(), submission: sanitizedSubmission }),
+        body: JSON.stringify({
+          ok: true,
+          phoneVerified: true,
+          selfieStatus: "approved",
+          verificationLevel: 2,
+          nextSteps: [],
+        }),
+      });
+    });
+
+    await page.route("**/v1/me/god-mode", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ok: true, enabled: false, tier: "MEMBER" }),
+      });
+    });
+
+    await page.route("**/v1/me/dashboard", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          user: { id: "nophantom-user", name: "Casey", email },
+          launchGate: { mode: "IN_PILOT", checkedAt: now },
+          intake: { status: "submitted", lastUpdatedAt: now },
+          nextBestActions: [],
+          profileReadinessPercent: 85,
+          relationshipProfile: {
+            band: "GROWING",
+            overallScore: 72,
+            trustScore: 80,
+            outcomeScore: 65,
+            explicitSignals: {
+              relationshipIntent: "long term",
+              valuesCount: 1,
+              interestsCount: 0,
+              dealbreakerCount: 0,
+              politicsConsent: false,
+            },
+            verification: {
+              phoneVerified: true,
+              selfieApproved: true,
+              faceCheckPassed: false,
+            },
+            chemistry: {
+              status: "off",
+              hasInsights: false,
+              tagCount: 0,
+            },
+            rcfa: {
+              status: "complete",
+              interpretability: "INTERPRETABLE",
+              dataQualityScore: 87,
+              highlights: ["Signal is interpretable"],
+            },
+            behavior: {
+              activeDays30: 0,
+              chatsOpened30: 0,
+              messagesSent30: 0,
+              successfulDates90: 0,
+              noShowOrFailedDates90: 0,
+              reportsAgainst90: 0,
+              outcomeScore: 65,
+            },
+            summaryBullets: ["Ready for first matches"],
+          },
+          profile: {
+            snapshotSummary: {
+              relationshipIntent: "long term",
+              ageRange: { min: 30, max: 40 },
+              distanceKm: 25,
+              values: ["Curiosity"],
+              interests: [],
+              dealbreakers: [],
+              politicsConsent: false,
+              politics: null,
+            },
+            photos: [],
+            photoCount: 0,
+            photoLimit: 9,
+          },
+          verification: {
+            phoneVerified: true,
+            phoneVerifiedAt: now,
+            selfieStatus: "approved",
+            selfieReviewReason: null,
+          },
+          membership: {
+            status: "active",
+            tier: "MEMBER",
+            membershipSource: "PAYPAL",
+            membershipActiveUntil: null,
+            paypalSubscriptionId: "sub_123",
+          },
+          dateStakes: { pendingCount: 0, activeCount: 0 },
+          counts: { unreadMessages: 0, newMatches: 0 },
+          messages: { concierge: null, matches: [] },
+          operatingMetrics: {
+            personal: {
+              userId: "nophantom-user",
+              activeDays30: 0,
+              chatsOpened30: 0,
+              messagesSent30: 0,
+              successfulDates90: 0,
+              noShowOrFailedDates90: 0,
+              reportsAgainst90: 0,
+              outcomeScore: 65,
+            },
+            system: {
+              windowDays: 30,
+              verifiedActiveUsers: 10,
+              chatsOpened: 5,
+              matchesWithFirstMessage: 4,
+              successfulDates: 2,
+              positiveFeedbackCount: 3,
+              hardNoFeedbackCount: 1,
+              successfulDatesPer100VerifiedActiveUsers: 20,
+            },
+          },
+          matchDrop: null,
+        }),
       });
     });
 
@@ -154,12 +252,9 @@ test.describe("Intake wizard", () => {
       route.fulfill({ status: 200, headers: JSON_HEADERS, body: JSON.stringify(matchesResponse) });
     });
 
-    await page.route("**/auth/start-email", (route) => {
-      route.fulfill({ status: 204, headers: JSON_HEADERS, body: "" });
-    });
-
     await page.goto("/");
     await page.goto("/results");
+    await page.waitForURL("**/dashboard/matches");
 
     await expect(page.getByRole("heading", { name: "Your matches" })).toBeVisible();
     const accordionButton = page.getByRole("button", { name: /Why this match/i });

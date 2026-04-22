@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockAuthenticatedUser } from "./helpers/auth";
+import { CORS_HEADERS, apiPath, fulfillPreflight } from "./helpers/route";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
 
@@ -28,8 +29,14 @@ async function assertElementInTabOrder(locator: import("@playwright/test").Locat
 
 test.describe("Results persona explain", () => {
   test("shows matchmaker narrative and feedback controls", async ({ page }) => {
+    const now = new Date().toISOString();
     const email = `insights-${Date.now()}@example.com`;
-    await mockAuthenticatedUser(page);
+    await mockAuthenticatedUser(page, {
+      userId: "insights-user",
+      email,
+      backendToken: "insights-backend-token",
+      seedLaunchGate: true,
+    });
 
     const matchesResponse = {
       ok: true,
@@ -60,11 +67,200 @@ test.describe("Results persona explain", () => {
       window.sessionStorage.setItem("duet:lastSubmittedEmail", storedEmail as string);
     }, email);
 
+    await page.route(apiPath("/me(?:\\?.*)?"), (route) => {
+      if (fulfillPreflight(route)) return;
+      route.fulfill({
+        status: 200,
+        headers: CORS_HEADERS,
+        body: JSON.stringify({
+          user: {
+            id: "insights-user",
+            email,
+            emailVerifiedAt: now,
+            intakeComplete: true,
+            phone: "+12125550102",
+            phoneVerifiedAt: now,
+            state: "ACTIVE",
+            role: "USER",
+            createdAt: now,
+            updatedAt: now,
+          },
+          profile: null,
+          intake: {
+            id: "intake-1",
+            status: "SUBMITTED",
+            updatedAt: now,
+          },
+          features: {
+            canAccessIntake: true,
+            canUseMessaging: true,
+            canSeeDiscovery: true,
+            profileStatus: "ACTIVE",
+          },
+          nextStep: "READY_TO_USE",
+        }),
+      });
+    });
+
     await page.route("**/v1/csrf-token", (route) => {
       route.fulfill({
         status: 200,
         headers: JSON_HEADERS,
         body: JSON.stringify({ ok: true, csrfEnabled: false, csrfToken: "stub-token" }),
+      });
+    });
+
+    await page.route("**/v1/rcfa/status", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          latest: {
+            completedAt: now,
+            interpretability: "INTERPRETABLE",
+          },
+          session: null,
+        }),
+      });
+    });
+
+    await page.route("**/v1/verification/status", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          phoneVerified: true,
+          selfieStatus: "approved",
+          verificationLevel: 2,
+          nextSteps: [],
+        }),
+      });
+    });
+
+    await page.route("**/v1/me/god-mode", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ok: true, enabled: false, tier: "MEMBER" }),
+      });
+    });
+
+    await page.route("**/v1/me/dashboard", (route) => {
+      route.fulfill({
+        status: 200,
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          ok: true,
+          user: { id: "insights-user", name: "Tina", email },
+          launchGate: { mode: "IN_PILOT", checkedAt: now },
+          intake: { status: "submitted", lastUpdatedAt: now },
+          nextBestActions: [],
+          profileReadinessPercent: 92,
+          relationshipProfile: {
+            band: "HIGH_SIGNAL",
+            overallScore: 82,
+            trustScore: 90,
+            outcomeScore: 78,
+            explicitSignals: {
+              relationshipIntent: "long term",
+              valuesCount: 2,
+              interestsCount: 2,
+              dealbreakerCount: 1,
+              politicsConsent: false,
+            },
+            verification: {
+              phoneVerified: true,
+              selfieApproved: true,
+              faceCheckPassed: false,
+            },
+            chemistry: {
+              status: "off",
+              hasInsights: false,
+              tagCount: 0,
+            },
+            rcfa: {
+              status: "complete",
+              interpretability: "INTERPRETABLE",
+              dataQualityScore: 88,
+              highlights: ["Consistent profile"],
+            },
+            behavior: {
+              activeDays30: 10,
+              chatsOpened30: 2,
+              messagesSent30: 5,
+              successfulDates90: 1,
+              noShowOrFailedDates90: 0,
+              reportsAgainst90: 0,
+              outcomeScore: 78,
+            },
+            summaryBullets: ["High-signal profile"],
+          },
+          profile: {
+            snapshotSummary: {
+              relationshipIntent: "long term",
+              ageRange: { min: 30, max: 45 },
+              distanceKm: 25,
+              values: ["Adventure", "Playfulness"],
+              interests: ["Live music", "Weekend trips"],
+              dealbreakers: ["Non-communicator"],
+              politicsConsent: false,
+              politics: null,
+            },
+            photos: [],
+            photoCount: 0,
+            photoLimit: 9,
+          },
+          verification: {
+            phoneVerified: true,
+            phoneVerifiedAt: now,
+            selfieStatus: "approved",
+            selfieReviewReason: null,
+          },
+          membership: {
+            status: "active",
+            tier: "MEMBER",
+            membershipSource: "PAYPAL",
+            membershipActiveUntil: null,
+            paypalSubscriptionId: "sub_123",
+          },
+          dateStakes: {
+            pendingCount: 0,
+            activeCount: 0,
+          },
+          counts: {
+            unreadMessages: 0,
+            newMatches: 0,
+          },
+          messages: {
+            concierge: null,
+            matches: [],
+          },
+          operatingMetrics: {
+            personal: {
+              userId: "insights-user",
+              activeDays30: 10,
+              chatsOpened30: 2,
+              messagesSent30: 5,
+              successfulDates90: 1,
+              noShowOrFailedDates90: 0,
+              reportsAgainst90: 0,
+              outcomeScore: 78,
+            },
+            system: {
+              windowDays: 30,
+              verifiedActiveUsers: 10,
+              chatsOpened: 5,
+              matchesWithFirstMessage: 4,
+              successfulDates: 2,
+              positiveFeedbackCount: 3,
+              hardNoFeedbackCount: 1,
+              successfulDatesPer100VerifiedActiveUsers: 20,
+            },
+          },
+          matchDrop: null,
+        }),
       });
     });
 
@@ -82,6 +278,7 @@ test.describe("Results persona explain", () => {
 
     await page.goto("/");
     await page.goto("/results");
+    await page.waitForURL("**/dashboard/matches");
 
     await expect(page.getByRole("heading", { name: "Your matches" })).toBeVisible();
     await expect(

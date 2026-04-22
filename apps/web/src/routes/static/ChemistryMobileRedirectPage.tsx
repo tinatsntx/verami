@@ -595,7 +595,7 @@ export function ChemistryMobileRedirectPage() {
 
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">App setup</p>
-          <p className="mt-1 text-sm text-slate-700">Native app auto-scan is coming soon.</p>
+          <p className="mt-1 text-sm text-slate-700">Use this phone web flow today. Native-app handoff is not required.</p>
         </div>
 
         {notice ? <p className="mt-3 text-sm text-emerald-700">{notice}</p> : null}

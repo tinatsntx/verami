@@ -1,0 +1,65 @@
+name: Operator stack DB proof
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - 'codex/**'
+
+jobs:
+  operator-stack-db-proof:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: sodafountain/postgis_pgvector:15.3.4-20241202
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: duet_operator_stack_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d duet_operator_stack_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet_operator_stack_ci
+      TEST_DB_CONNECT_RETRIES: '30'
+      TEST_DB_CONNECT_DELAY_MS: '1000'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Bootstrap
+        run: npm run bootstrap
+
+      - name: Build workspace packages
+        run: npm run build:packages
+
+      - name: Wait for Postgres
+        run: |
+          for i in {1..30}; do
+            nc -z 127.0.0.1 5432 && echo "postgres ready" && exit 0
+            sleep 1
+          done
+          echo "postgres not ready on 127.0.0.1:5432" >&2
+          exit 1
+
+      - name: Prepare backend schema
+        run: |
+          echo 'CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS postgis;' | npx prisma db execute --schema apps/backend/prisma/schema.prisma --stdin
+          npm run db:push --workspace apps/backend
+
+      - name: Run DB-backed operator admin suites
+        run: npm run test:operator-stack-db

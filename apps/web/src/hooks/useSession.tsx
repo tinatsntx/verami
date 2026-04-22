@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
-} from "react";
+} from 'react';
 
 import {
   fetchSession,
@@ -21,15 +21,14 @@ import {
   type SessionResponse,
   type StartSmsResponse,
   type SubmitIntakeResponse,
-} from "../api/session";
-import { HttpError, IS_LEGACY_INTAKE } from "../api/http";
-import { ensureBackendToken } from "../lib/authClient";
+} from '../api/session';
+import { HttpError } from '../api/http';
 
 const DEFAULT_EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const DEFAULT_SMS_COOLDOWN_MS = 60 * 1000;
-const EMAIL_VERIFY_STORAGE_KEY = "verami:email-verified";
+const EMAIL_VERIFY_STORAGE_KEY = 'verami:email-verified';
 
-type SessionStatus = "initial" | "loading" | "authenticated" | "unauthenticated" | "error";
+type SessionStatus = 'initial' | 'loading' | 'authenticated' | 'unauthenticated' | 'error';
 
 type SessionContextValue = {
   status: SessionStatus;
@@ -50,7 +49,7 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | undefined>(undefined);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<SessionStatus>("initial");
+  const [status, setStatus] = useState<SessionStatus>('initial');
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadingRef = useRef(false);
@@ -62,31 +61,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     loadingRef.current = true;
     forceTick((count) => count + 1);
-    setStatus((prev) => (prev === "authenticated" ? prev : "loading"));
+    setStatus((prev) => (prev === 'authenticated' ? prev : 'loading'));
     setError(null);
     try {
-      const token = await ensureBackendToken();
-      if (!token && IS_LEGACY_INTAKE) {
-        setSession(null);
-        setStatus("unauthenticated");
-        setError(null);
-        return;
-      }
       const nextSession = await fetchSession();
       if (nextSession) {
         setSession(nextSession);
-        setStatus("authenticated");
+        setStatus('authenticated');
         setError(null);
       } else {
         setSession(null);
-        setStatus("unauthenticated");
+        setStatus('unauthenticated');
         setError(null);
       }
     } catch (err) {
-      console.error("Failed to refresh session", err);
+      console.error('Failed to refresh session', err);
       setSession(null);
-      setStatus("error");
-      setError("Could not load your account. Please try again.");
+      setStatus('error');
+      setError('Could not load your account. Please try again.');
     } finally {
       loadingRef.current = false;
       forceTick((count) => count + 1);
@@ -102,9 +94,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (event.key !== EMAIL_VERIFY_STORAGE_KEY) return;
       void refresh();
     };
-    window.addEventListener("storage", handleStorage);
+    window.addEventListener('storage', handleStorage);
     return () => {
-      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [refresh]);
 
@@ -115,7 +107,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (err instanceof HttpError) {
         let cooldownMs: number | null = null;
-        const retryHeader = err.response.headers.get("Retry-After");
+        const retryHeader = err.response.headers.get('Retry-After');
         if (retryHeader) {
           const seconds = Number.parseInt(retryHeader, 10);
           if (!Number.isNaN(seconds)) {
@@ -145,7 +137,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await refresh();
       } catch (err) {
         if (err instanceof HttpError) {
-          setError(err.response.status === 400 ? "That link has expired." : "We could not verify your email.");
+          setError(
+            err.response.status === 400
+              ? 'That link has expired.'
+              : 'We could not verify your email.',
+          );
         }
         throw err;
       }
@@ -161,7 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (err instanceof HttpError) {
         let cooldownMs: number | null = null;
-        const retryHeader = err.response.headers.get("Retry-After");
+        const retryHeader = err.response.headers.get('Retry-After');
         if (retryHeader) {
           const seconds = Number.parseInt(retryHeader, 10);
           if (!Number.isNaN(seconds)) {
@@ -171,13 +167,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           cooldownMs = DEFAULT_SMS_COOLDOWN_MS;
         }
         if (cooldownMs !== null) {
-          const message = "We just sent you a code. Please wait before requesting another.";
+          const message = 'We just sent you a code. Please wait before requesting another.';
           setError(message);
           const errorObj = new Error(message) as Error & { cooldownMs?: number };
           errorObj.cooldownMs = cooldownMs;
           throw errorObj;
         }
-        setError("Could not send the code. Please try again.");
+        setError('Could not send the code. Please try again.');
       }
       throw err;
     }
@@ -191,7 +187,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await refresh();
       } catch (err) {
         if (err instanceof HttpError) {
-          setError(err.response.status === 400 ? "That code is incorrect or expired." : "Could not verify the code.");
+          setError(
+            err.response.status === 400
+              ? 'That code is incorrect or expired.'
+              : 'Could not verify the code.',
+          );
         }
         throw err;
       }
@@ -208,14 +208,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
       const handleHttpError = (httpError: HttpError) => {
         if (httpError.response.status === 403) {
-          setError("Your account is not ready for editing yet.");
+          setError('Your account is not ready for editing yet.');
           return;
         }
         if (httpError.response.status === 401) {
-          setError("Please sign in again before saving your intake.");
+          setError('Please sign in again before saving your intake.');
           return;
         }
-        setError("Could not save your progress. Please retry.");
+        setError('Could not save your progress. Please retry.');
       };
 
       try {
@@ -230,7 +230,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             if (retryErr instanceof HttpError) {
               handleHttpError(retryErr);
             } else {
-              setError("Could not save your progress. Please retry.");
+              setError('Could not save your progress. Please retry.');
             }
             throw retryErr;
           }
@@ -239,7 +239,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (err instanceof HttpError) {
           handleHttpError(err);
         } else {
-          setError("Could not save your progress. Please retry.");
+          setError('Could not save your progress. Please retry.');
         }
         throw err;
       }
@@ -247,62 +247,65 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [refresh, sessionEmail],
   );
 
-  const submitDraft = useCallback(async (payload?: unknown) => {
-    const attempt = async () => {
-      setError(null);
-      const result = await submitIntakeDraft(payload);
-      await refresh();
-      return result;
-    };
+  const submitDraft = useCallback(
+    async (payload?: unknown) => {
+      const attempt = async () => {
+        setError(null);
+        const result = await submitIntakeDraft(payload);
+        await refresh();
+        return result;
+      };
 
-    const handleHttpError = (httpError: HttpError) => {
-      if (httpError.response.status === 400) {
-        setError("Please complete all steps before submitting.");
-        return;
-      }
-      if (httpError.response.status === 403) {
-        setError("Your intake cannot be submitted in the current account state.");
-        return;
-      }
-      if (httpError.response.status === 401) {
-        setError("Please sign in again before submitting your intake.");
-        return;
-      }
-      setError("Submission failed. Please try again.");
-    };
-
-    try {
-      return await attempt();
-    } catch (err) {
-      if (err instanceof HttpError && err.response.status === 401) {
-        try {
-          await refresh();
-          return await attempt();
-        } catch (retryErr) {
-          if (retryErr instanceof HttpError) {
-            handleHttpError(retryErr);
-          } else {
-            setError("Submission failed. Please try again.");
-          }
-          throw retryErr;
+      const handleHttpError = (httpError: HttpError) => {
+        if (httpError.response.status === 400) {
+          setError('Please complete all steps before submitting.');
+          return;
         }
-      }
+        if (httpError.response.status === 403) {
+          setError('Your intake cannot be submitted in the current account state.');
+          return;
+        }
+        if (httpError.response.status === 401) {
+          setError('Please sign in again before submitting your intake.');
+          return;
+        }
+        setError('Submission failed. Please try again.');
+      };
 
-      if (err instanceof HttpError) {
-        handleHttpError(err);
-      } else {
-        setError("Submission failed. Please try again.");
+      try {
+        return await attempt();
+      } catch (err) {
+        if (err instanceof HttpError && err.response.status === 401) {
+          try {
+            await refresh();
+            return await attempt();
+          } catch (retryErr) {
+            if (retryErr instanceof HttpError) {
+              handleHttpError(retryErr);
+            } else {
+              setError('Submission failed. Please try again.');
+            }
+            throw retryErr;
+          }
+        }
+
+        if (err instanceof HttpError) {
+          handleHttpError(err);
+        } else {
+          setError('Submission failed. Please try again.');
+        }
+        throw err;
       }
-      throw err;
-    }
-  }, [refresh]);
+    },
+    [refresh],
+  );
 
   const logout = useCallback(async () => {
     try {
       await apiLogout();
     } finally {
       setSession(null);
-      setStatus("unauthenticated");
+      setStatus('unauthenticated');
     }
   }, []);
 
@@ -322,7 +325,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       logout,
       setSession,
     }),
-    [status, loading, session, error, refresh, startEmail, verifyEmail, startSms, verifySms, saveDraft, submitDraft, logout],
+    [
+      status,
+      loading,
+      session,
+      error,
+      refresh,
+      startEmail,
+      verifyEmail,
+      startSms,
+      verifySms,
+      saveDraft,
+      submitDraft,
+      logout,
+    ],
   );
 
   return <SessionContext.Provider value={contextValue}>{children}</SessionContext.Provider>;
@@ -331,7 +347,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 export function useSession(): SessionContextValue {
   const ctx = useContext(SessionContext);
   if (!ctx) {
-    throw new Error("useSession must be used within a SessionProvider");
+    throw new Error('useSession must be used within a SessionProvider');
   }
   return ctx;
 }

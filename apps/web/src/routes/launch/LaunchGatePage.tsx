@@ -3,11 +3,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { checkLaunchStatus, type LaunchGeoInput, type LaunchStatusDecision } from "../../api/launch";
 import { fetchIntakeStatus } from "../../api/intakeStatus";
+import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
+import { buildStaticMemberJourney } from "../../lib/memberJourney";
 
 type GateView = "loading" | "eligible" | "needs_geo" | "ineligible" | "error";
 type RunCheckOptions = { requestPreciseLocation?: boolean; zip?: string | null };
@@ -274,6 +276,44 @@ export function LaunchGatePage() {
       Array.from(new Set((lastDecision?.reasonCodes ?? []).map((code) => GEO_REASON_COPY[code]).filter(Boolean))) as string[],
     [lastDecision?.reasonCodes],
   );
+  const launchJourney = useMemo(() => {
+    const attentionStepIds: Array<"join"> = [];
+    if (view === "needs_geo" || view === "ineligible" || view === "error") {
+      attentionStepIds.push("join");
+    }
+
+    return buildStaticMemberJourney({
+      title: "How the member journey hands off",
+      summary: sessionUserId
+        ? "You are still at the access checkpoint. Once Dallas access is confirmed, Verami sends you back to the right member step automatically."
+        : "Access comes first. Once Dallas access is confirmed, account creation hands off into verification, profile setup, curated matches, planning, and safety support.",
+      currentStepId: "join",
+      completedStepIds: sessionUserId ? ["join"] : [],
+      attentionStepIds,
+      nextAction:
+        view === "eligible"
+          ? {
+              label: sessionUserId ? "Continue into your account" : "Create account and start intake",
+              detail: sessionUserId
+                ? "We will route you to the right next step instead of dropping you back at the beginning."
+                : "Once access is confirmed, the next handoff is account creation and trust setup.",
+              href: null,
+            }
+          : {
+              label: "Join the waitlist if access is paused",
+              detail: "Waitlist keeps your place in line while the Dallas launch gate stays closed.",
+              href: "/waitlist",
+            },
+      customSummaries: {
+        join:
+          view === "eligible"
+            ? "Dallas access is available, so you can keep moving without guessing where to go next."
+            : "Dallas access still has to clear before the rest of the member flow opens.",
+        verify: "After access, trust checks unlock chat and reduce avoidable friction later.",
+        profile: "Once access is live, your next focus is building enough profile signal for curated intros.",
+      },
+    });
+  }, [sessionUserId, view]);
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -288,6 +328,8 @@ export function LaunchGatePage() {
             Log in to existing account
           </button>
         </div>
+
+        <MemberJourneyCard model={launchJourney} compact />
 
         {view === "loading" && (
           <>
