@@ -238,6 +238,8 @@ describe('conciergeActionability', () => {
     expect(actionability?.suggestedPromptFamily).toBe('safety_support_check_in');
     expect(actionability?.decisionQuality).toBe('safety_first');
     expect(actionability?.decisionQualityCaution).toContain('Review the safety context first');
+    expect(actionability?.operatorDraftPosture).toBe('support_first');
+    expect(actionability?.operatorDraftPostureSummary).toContain('Support-first');
   });
 
   it('recommends a plan prompt once the exchange is reciprocal', () => {
@@ -248,6 +250,8 @@ describe('conciergeActionability', () => {
     expect(actionability?.planReadiness?.state).toBe('ready_for_light_plan_ask');
     expect(actionability?.decisionQuality).toBe('clear_next_step');
     expect(actionability?.decisionQualitySummary).toContain('supported by live match state');
+    expect(actionability?.operatorDraftPosture).toBe('direct_reversible');
+    expect(actionability?.operatorDraftPostureSummary).toContain('Direct but reversible');
   });
 
   it('keeps chemistry influence subordinate when a bounded rerank was applied', () => {
@@ -311,6 +315,8 @@ describe('conciergeActionability', () => {
       'has not shown reciprocal exchange yet',
     );
     expect(actionability?.decisionQualityCaution).toContain('Treat chemistry as background only');
+    expect(actionability?.suggestedPromptFamily).toBe('opening_move_assist');
+    expect(actionability?.operatorDraftPosture).toBe('clarify_or_hold');
   });
 
   it('flags stale decision quality when experiment context exists but follow-through is stale', () => {
@@ -338,6 +344,8 @@ describe('conciergeActionability', () => {
     expect(actionability?.decisionQuality).toBe('stale_context');
     expect(actionability?.decisionQualitySummary).toContain('live match signal is stale');
     expect(actionability?.decisionQualityCaution).toContain('Confirm current member intent');
+    expect(actionability?.suggestedPromptFamily).toBe('reengagement_assist');
+    expect(actionability?.operatorDraftPosture).toBe('fresh_intent_check');
   });
 
   it('explains when chemistry was available but the bounded rerank held baseline ordering', () => {
@@ -440,6 +448,7 @@ describe('conciergeActionability', () => {
       'live follow-through is the stronger signal',
     );
     expect(actionability?.decisionQualityCaution).toContain('do not let it override recovery');
+    expect(actionability?.operatorDraftPosture).toBe('clarify_or_hold');
   });
 
   it('maps the shared follow-through summary into queue-driven operator actionability', () => {
@@ -500,6 +509,8 @@ describe('conciergeActionability', () => {
     expect(actionability?.state).toBe('date_day_help_requested');
     expect(actionability?.suggestedPromptFamily).toBe('day_of_help');
     expect(actionability?.priority).toBe('high');
+    expect(actionability?.decisionQuality).toBe('needs_human_judgment');
+    expect(actionability?.operatorDraftPosture).toBe('soft_scaffold');
   });
 
   it('prioritizes opening-move assist when mutual interest or concierge help is already on file', () => {
@@ -738,14 +749,20 @@ describe('conciergeActionability', () => {
     });
 
     const actionability = buildConciergeActionability(match, member);
-    const draft = buildConciergeDraft('second_date_follow_up', match, member, actionability);
+    const draft = buildConciergeDraft(
+      actionability?.suggestedPromptFamily ?? 'second_date_follow_up',
+      match,
+      member,
+      actionability,
+    );
 
     expect(actionability?.state).toBe('second_date_assist');
-    expect(actionability?.suggestedPromptFamily).toBe('second_date_follow_up');
+    expect(actionability?.suggestedPromptFamily).toBe('soft_hold_follow_up');
     expect(actionability?.decisionQuality).toBe('mixed_signals');
     expect(actionability?.decisionQualityCaution).toContain('shared green light');
-    expect(draft?.title).toBe('Second-date follow-up');
-    expect(draft?.draft).toContain('second-date follow-up');
+    expect(actionability?.operatorDraftPosture).toBe('clarify_or_hold');
+    expect(draft?.title).toBe('Soft-hold follow-up');
+    expect(draft?.draft).toContain('without forcing it forward');
   });
 
   it('uses the mutual alignment layer for a second-date bridge when both sides are aligned', () => {

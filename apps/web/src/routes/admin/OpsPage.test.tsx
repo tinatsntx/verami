@@ -2507,8 +2507,12 @@ describe('OpsPage', () => {
       ),
     ).toBeInTheDocument();
     expect(
+      screen.getByText(/Operator caution: Use the variant to understand the guidance family only;/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Best draft posture: Clarify or hold/).length).toBeGreaterThan(0);
+    expect(
       screen.getByText(
-        /Operator caution: Use the variant to understand the guidance family only;/,
+        'Clarify or hold: ask for one current signal, soften the ask, or pause instead of treating the next step as settled.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Warm intro guidance · Avery')).toBeInTheDocument();

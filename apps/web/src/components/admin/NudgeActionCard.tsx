@@ -1,5 +1,6 @@
 import {
   guidedNudgeWorkflowStatusLabels,
+  operatorPromptFamilyOptions,
   promptFamilyLabels,
   type ConciergeActionRecord,
   type ConciergeActionability,
@@ -28,20 +29,6 @@ type NudgeActionCardProps = {
   onSubmit: () => void;
   onReset: () => void;
 };
-
-const promptFamilies: ConciergePromptFamily[] = [
-  'warm_intro',
-  'opening_move_assist',
-  'proposal_bridge',
-  'light_plan_ask',
-  'specific_plan_proposal',
-  'reply_assist',
-  'momentum_nudge',
-  'reengagement_assist',
-  'plan_confirmation_nudge',
-  'reflection_follow_up',
-  'safety_support_check_in',
-];
 
 export function NudgeActionCard({
   currentAction,
@@ -110,7 +97,7 @@ export function NudgeActionCard({
             }
             className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
           >
-            {promptFamilies.map((family) => (
+            {operatorPromptFamilyOptions.map((family) => (
               <option key={family} value={family}>
                 {promptFamilyLabels[family]}
               </option>
@@ -162,8 +149,15 @@ export function NudgeActionCard({
               Recommended rationale
             </p>
             <p className="mt-1 text-sm text-slate-700">
-              {draftPreview?.rationale ?? actionability?.reasonSummary ?? 'Select a nudge family to draft from.'}
+              {draftPreview?.rationale ??
+                actionability?.reasonSummary ??
+                'Select a nudge family to draft from.'}
             </p>
+            {actionability ? (
+              <p className="mt-2 text-xs text-slate-500">
+                Best draft posture: {actionability.operatorDraftPostureSummary}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"

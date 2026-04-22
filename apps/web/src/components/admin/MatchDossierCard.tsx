@@ -259,14 +259,15 @@ export function MatchDossierCard({
                 {formatStatusLabel(actionability.decisionQuality)}
               </span>
             </div>
-            <p className="mt-2 text-sm text-slate-700">
-              {actionability.decisionQualitySummary}
-            </p>
+            <p className="mt-2 text-sm text-slate-700">{actionability.decisionQualitySummary}</p>
             {actionability.decisionQualityCaution ? (
               <p className="mt-2 text-xs text-slate-500">
                 Operator caution: {actionability.decisionQualityCaution}
               </p>
             ) : null}
+            <p className="mt-2 text-xs font-semibold text-slate-600">
+              Best draft posture: {actionability.operatorDraftPostureSummary}
+            </p>
           </div>
         </div>
       ) : null}

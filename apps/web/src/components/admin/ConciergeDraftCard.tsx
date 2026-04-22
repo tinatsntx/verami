@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   buildConciergeDraft,
+  operatorPromptFamilyOptions,
   promptFamilyLabels,
   type ConciergeActionability,
   type ConciergeDraft,
   type ConciergePromptFamily,
   type MatchDossier,
   type MemberDossier,
-} from "../../lib/conciergeActionability";
+} from '../../lib/conciergeActionability';
 
 type ConciergeDraftCardProps = {
   match: MatchDossier | null;
@@ -16,54 +17,42 @@ type ConciergeDraftCardProps = {
   actionability: ConciergeActionability | null;
 };
 
-const allFamilies: ConciergePromptFamily[] = [
-  "warm_intro",
-  "opening_move_assist",
-  "proposal_bridge",
-  "light_plan_ask",
-  "specific_plan_proposal",
-  "reply_assist",
-  "momentum_nudge",
-  "reengagement_assist",
-  "plan_confirmation_nudge",
-  "reflection_follow_up",
-  "safety_support_check_in",
-];
-
 export function ConciergeDraftCard({ match, member, actionability }: ConciergeDraftCardProps) {
   const families = useMemo(() => {
     const ordered = actionability
-      ? [actionability.suggestedPromptFamily, ...allFamilies]
-      : allFamilies;
+      ? [actionability.suggestedPromptFamily, ...operatorPromptFamilyOptions]
+      : operatorPromptFamilyOptions;
     return Array.from(new Set(ordered)).filter((family) => {
-      if (family === "reflection_follow_up") {
+      if (family === 'reflection_follow_up') {
         return Boolean(match?.plan?.isPast);
       }
-      if (family === "plan_confirmation_nudge") {
+      if (family === 'plan_confirmation_nudge') {
         return Boolean(match && (match.plan || match.conversation.reciprocalExchange));
       }
       return true;
     });
   }, [actionability, match]);
 
-  const [selectedFamily, setSelectedFamily] = useState<ConciergePromptFamily>(families[0] ?? "warm_intro");
+  const [selectedFamily, setSelectedFamily] = useState<ConciergePromptFamily>(
+    families[0] ?? 'warm_intro',
+  );
   const [draft, setDraft] = useState<ConciergeDraft | null>(null);
-  const [draftText, setDraftText] = useState("");
+  const [draftText, setDraftText] = useState('');
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setSelectedFamily(families[0] ?? "warm_intro");
+    setSelectedFamily(families[0] ?? 'warm_intro');
   }, [families]);
 
   useEffect(() => {
     if (!match) {
       setDraft(null);
-      setDraftText("");
+      setDraftText('');
       return;
     }
     const nextDraft = buildConciergeDraft(selectedFamily, match, member, actionability);
     setDraft(nextDraft);
-    setDraftText(nextDraft?.draft ?? "");
+    setDraftText(nextDraft?.draft ?? '');
   }, [actionability, match, member, selectedFamily]);
 
   const generateDraft = () => {
@@ -72,7 +61,7 @@ export function ConciergeDraftCard({ match, member, actionability }: ConciergeDr
     }
     const nextDraft = buildConciergeDraft(selectedFamily, match, member, actionability);
     setDraft(nextDraft);
-    setDraftText(nextDraft?.draft ?? "");
+    setDraftText(nextDraft?.draft ?? '');
     setCopyNotice(null);
   };
 
@@ -83,13 +72,13 @@ export function ConciergeDraftCard({ match, member, actionability }: ConciergeDr
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(draftText);
-        setCopyNotice("Draft copied for concierge use.");
+        setCopyNotice('Draft copied for concierge use.');
         return;
       }
     } catch (error) {
-      console.error("copy failed", error);
+      console.error('copy failed', error);
     }
-    setCopyNotice("Copy is unavailable in this browser session. Select the text manually.");
+    setCopyNotice('Copy is unavailable in this browser session. Select the text manually.');
   };
 
   return (
@@ -111,6 +100,15 @@ export function ConciergeDraftCard({ match, member, actionability }: ConciergeDr
         ) : null}
       </div>
 
+      {actionability ? (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Best draft posture
+          </p>
+          <p className="mt-1 text-sm text-slate-700">{actionability.operatorDraftPostureSummary}</p>
+        </div>
+      ) : null}
+
       <div className="mt-4 flex flex-wrap gap-2">
         {families.map((family) => (
           <button
@@ -118,11 +116,11 @@ export function ConciergeDraftCard({ match, member, actionability }: ConciergeDr
             type="button"
             onClick={() => setSelectedFamily(family)}
             className={[
-              "rounded-md border px-3 py-1.5 text-xs font-semibold",
+              'rounded-md border px-3 py-1.5 text-xs font-semibold',
               selectedFamily === family
-                ? "border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]"
-                : "border-slate-300 bg-white text-slate-700 hover:border-slate-400",
-            ].join(" ")}
+                ? 'border-[var(--verami-color-primary)] bg-[color:rgba(20,184,166,0.08)] text-[var(--verami-color-primary)]'
+                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400',
+            ].join(' ')}
           >
             {promptFamilyLabels[family]}
           </button>
@@ -136,7 +134,9 @@ export function ConciergeDraftCard({ match, member, actionability }: ConciergeDr
               {draft?.title ?? promptFamilyLabels[selectedFamily]}
             </p>
             <p className="mt-1 text-xs text-slate-600">
-              {draft?.rationale ?? actionability?.reasonSummary ?? "Choose a draft family and generate a starting point."}
+              {draft?.rationale ??
+                actionability?.reasonSummary ??
+                'Choose a draft family and generate a starting point.'}
             </p>
           </div>
           <button

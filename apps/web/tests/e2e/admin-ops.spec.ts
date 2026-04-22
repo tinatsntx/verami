@@ -2137,6 +2137,12 @@ test.describe('Admin ops health', () => {
         'Experiment context is present, but live follow-through is the stronger signal for this next action.',
       ),
     ).toBeVisible();
+    await expect(page.getByText(/Best draft posture: Clarify or hold/).first()).toBeVisible();
+    await expect(
+      page.getByText(
+        /^Clarify or hold: ask for one current signal, soften the ask, or pause instead of treating the next step as settled\.$/,
+      ),
+    ).toBeVisible();
     await expect(page.getByText('Plan response / reschedule loop')).toBeVisible();
     await expect(page.getByText('Date-day check-in / recovery loop')).toBeVisible();
     await expect(page.getByText('Outcome resolution / second-date loop')).toBeVisible();

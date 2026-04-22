@@ -885,6 +885,13 @@ export type ConciergeDecisionQuality =
   | 'safety_first'
   | 'needs_human_judgment';
 
+export type ConciergeOperatorDraftPosture =
+  | 'direct_reversible'
+  | 'clarify_or_hold'
+  | 'fresh_intent_check'
+  | 'support_first'
+  | 'soft_scaffold';
+
 type ConciergeActionabilityCore = {
   state: ConciergeActionabilityState;
   reasonSummary: string;
@@ -899,6 +906,8 @@ export type ConciergeActionability = ConciergeActionabilityCore & {
   decisionQuality: ConciergeDecisionQuality;
   decisionQualitySummary: string;
   decisionQualityCaution: string | null;
+  operatorDraftPosture: ConciergeOperatorDraftPosture;
+  operatorDraftPostureSummary: string;
   planReadiness: PlanReadinessModel | null;
 };
 
@@ -968,6 +977,41 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   safety_support_check_in: 'Safety / support check-in',
   safety_follow_up_support: 'Safety follow-up support',
 };
+
+export const operatorPromptFamilyOptions: ConciergePromptFamily[] = [
+  'warm_intro',
+  'opening_move_assist',
+  'proposal_bridge',
+  'light_plan_ask',
+  'specific_plan_proposal',
+  'day_of_reassurance',
+  'running_late_recovery',
+  'day_of_help',
+  'no_show_support',
+  'bridge_to_reconfirm',
+  'different_time_suggestion',
+  'more_chat_before_plan',
+  'concierge_help_offer',
+  'reply_assist',
+  'momentum_nudge',
+  'reengagement_assist',
+  'plan_confirmation_nudge',
+  'reflection_follow_up',
+  'outcome_resolution_check_in',
+  'outcome_recovery_support',
+  'second_date_follow_up',
+  'second_date_bridge',
+  'second_date_gentle_opener',
+  'second_date_specific_proposal',
+  'keep_light_bridge',
+  'soft_hold_follow_up',
+  'graceful_close_note',
+  'graceful_close_message',
+  'graceful_close_support',
+  'next_step_concierge_follow_up',
+  'safety_support_check_in',
+  'safety_follow_up_support',
+];
 
 function isRecentLowSafety(match: MatchDossier | null): boolean {
   return Boolean(
@@ -1097,11 +1141,7 @@ function buildDecisionQuality(
     };
   }
 
-  if (
-    hasJourneyExperiment &&
-    summary &&
-    operatorCautionStates.has(actionability.state)
-  ) {
+  if (hasJourneyExperiment && summary && operatorCautionStates.has(actionability.state)) {
     return {
       decisionQuality: 'mixed_signals',
       decisionQualitySummary:
@@ -1146,6 +1186,140 @@ function buildDecisionQuality(
     decisionQualitySummary:
       'The current recommendation is supported by live match state and no stronger caution is active.',
     decisionQualityCaution: null,
+  };
+}
+
+function calibratePromptFamilyForDecisionQuality(
+  match: MatchDossier,
+  actionability: ConciergeActionabilityCore,
+  decision: Pick<
+    ConciergeActionability,
+    'decisionQuality' | 'decisionQualitySummary' | 'decisionQualityCaution'
+  >,
+): ConciergePromptFamily {
+  const current = actionability.suggestedPromptFamily;
+
+  if (decision.decisionQuality === 'safety_first') {
+    return actionability.state === 'post_date_safety_follow_up' ||
+      current === 'safety_follow_up_support'
+      ? 'safety_follow_up_support'
+      : 'safety_support_check_in';
+  }
+
+  if (decision.decisionQuality === 'stale_context') {
+    if (match.plan && !match.plan.isPast) {
+      return 'bridge_to_reconfirm';
+    }
+    if (
+      current === 'specific_plan_proposal' ||
+      current === 'light_plan_ask' ||
+      current === 'proposal_bridge' ||
+      current === 'momentum_nudge' ||
+      current === 'plan_confirmation_nudge'
+    ) {
+      return 'reengagement_assist';
+    }
+    return current;
+  }
+
+  if (decision.decisionQuality === 'mixed_signals') {
+    if (actionability.state === 'second_date_assist') {
+      return 'soft_hold_follow_up';
+    }
+    if (
+      !match.conversation.reciprocalExchange &&
+      (current === 'specific_plan_proposal' ||
+        current === 'light_plan_ask' ||
+        current === 'proposal_bridge' ||
+        current === 'plan_confirmation_nudge')
+    ) {
+      return match.conversation.messageCount <= 1 ? 'opening_move_assist' : 'reply_assist';
+    }
+    return current;
+  }
+
+  if (decision.decisionQuality === 'needs_human_judgment') {
+    if (current === 'specific_plan_proposal') {
+      return 'light_plan_ask';
+    }
+    if (
+      current === 'second_date_specific_proposal' &&
+      match.plan?.alignmentLoop?.mutualSecondDateReady !== true
+    ) {
+      return 'second_date_gentle_opener';
+    }
+  }
+
+  return current;
+}
+
+function buildOperatorDraftPosture(
+  decisionQuality: ConciergeDecisionQuality,
+): Pick<ConciergeActionability, 'operatorDraftPosture' | 'operatorDraftPostureSummary'> {
+  if (decisionQuality === 'safety_first') {
+    return {
+      operatorDraftPosture: 'support_first',
+      operatorDraftPostureSummary:
+        'Support-first: keep outreach private, member-led, and separate from any momentum or proposal language.',
+    };
+  }
+
+  if (decisionQuality === 'stale_context') {
+    return {
+      operatorDraftPosture: 'fresh_intent_check',
+      operatorDraftPostureSummary:
+        'Fresh-intent check: confirm current interest or logistics before using older chemistry, experiment, or planning context.',
+    };
+  }
+
+  if (decisionQuality === 'mixed_signals') {
+    return {
+      operatorDraftPosture: 'clarify_or_hold',
+      operatorDraftPostureSummary:
+        'Clarify or hold: ask for one current signal, soften the ask, or pause instead of treating the next step as settled.',
+    };
+  }
+
+  if (decisionQuality === 'needs_human_judgment') {
+    return {
+      operatorDraftPosture: 'soft_scaffold',
+      operatorDraftPostureSummary:
+        'Soft scaffold: offer one reversible draft path and let the operator choose timing, wording, and whether to hold.',
+    };
+  }
+
+  return {
+    operatorDraftPosture: 'direct_reversible',
+    operatorDraftPostureSummary:
+      'Direct but reversible: use one concrete next step that is easy to accept, decline, or adjust.',
+  };
+}
+
+function applyOperatorCalibration(
+  match: MatchDossier,
+  actionability: ConciergeActionabilityCore,
+  summary: MatchFollowThroughSummary | null,
+): ConciergeActionabilityCore &
+  Pick<
+    ConciergeActionability,
+    | 'decisionQuality'
+    | 'decisionQualitySummary'
+    | 'decisionQualityCaution'
+    | 'operatorDraftPosture'
+    | 'operatorDraftPostureSummary'
+  > {
+  const decision = buildDecisionQuality(match, actionability, summary);
+  const suggestedPromptFamily = calibratePromptFamilyForDecisionQuality(
+    match,
+    actionability,
+    decision,
+  );
+
+  return {
+    ...actionability,
+    suggestedPromptFamily,
+    ...decision,
+    ...buildOperatorDraftPosture(decision.decisionQuality),
   };
 }
 
@@ -1261,13 +1435,15 @@ function buildFollowThroughDrivenActionability(
 ): ConciergeActionability {
   const chemistryContext = buildChemistryContext(match);
   const experimentContext = buildExperimentContext(match);
-  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => ({
-    ...actionability,
-    chemistryContext,
-    experimentContext,
-    ...buildDecisionQuality(match, actionability, summary),
-    planReadiness,
-  });
+  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => {
+    const calibrated = applyOperatorCalibration(match, actionability, summary);
+    return {
+      ...calibrated,
+      chemistryContext,
+      experimentContext,
+      planReadiness,
+    };
+  };
 
   switch (summary.queueBucket) {
     case 'safety_follow_up':
@@ -1433,13 +1609,15 @@ export function buildConciergeActionability(
   const planReadiness = buildOperatorPlanReadiness(match);
   const chemistryContext = buildChemistryContext(match);
   const experimentContext = buildExperimentContext(match);
-  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => ({
-    ...actionability,
-    chemistryContext,
-    experimentContext,
-    ...buildDecisionQuality(match, actionability, null),
-    planReadiness,
-  });
+  const finish = (actionability: ConciergeActionabilityCore): ConciergeActionability => {
+    const calibrated = applyOperatorCalibration(match, actionability, null);
+    return {
+      ...calibrated,
+      chemistryContext,
+      experimentContext,
+      planReadiness,
+    };
+  };
 
   if (match.followThrough) {
     return buildFollowThroughDrivenActionability(match, match.followThrough, planReadiness);
