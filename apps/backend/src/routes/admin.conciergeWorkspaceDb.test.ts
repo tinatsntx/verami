@@ -425,7 +425,7 @@ async function seedPlanLoops() {
       matchId: MATCH_MIXED_ID,
       activity: 'Coffee',
       venue: 'Fiction Coffee',
-      startsAt: daysFromNow(1),
+      startsAt: daysFromNow(3),
       status: 'proposed',
       updatedAt: minutesAgo(50),
     },
@@ -727,7 +727,14 @@ describeDb('admin concierge workspace db integration', () => {
         safetyActive: false,
       }),
     );
-    expect(experimentEntry(workspace.match.experiments, 'proposal_assist_v1')).toBeUndefined();
+    expect(experimentEntry(workspace.match.experiments, 'proposal_assist_v1')).toEqual(
+      expect.objectContaining({
+        key: 'proposal_assist_v1',
+        userId: MEMBER_C_ID,
+        variant: 'control',
+        memberVisible: true,
+      }),
+    );
     expectNoRawInternals(workspace);
   });
 

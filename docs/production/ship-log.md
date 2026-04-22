@@ -2,6 +2,10 @@
 
 ## 2026-04-21
 
+- Phase 3X adds a dedicated GitHub Actions proof lane for the converged operator stack: the workflow provisions a PostGIS/pgvector-capable database, prepares the backend schema, and runs the DB-backed chemistry evaluation, journey experiment readout, and concierge workspace admin suites together through one root script.
+- The proof script runs those DB route suites as isolated backend invocations so seeded experiment rows cannot interfere across files, and the concierge workspace DB fixture now stays outside the date-day window while asserting the current proposal-assist experiment context in the clear-next-step case.
+- The integration branch intentionally preserves the existing 3W.1 lineage, including the already-present `8cb3fa` date-day availability fix from the 3W branch head, because removing it would require branch surgery outside this convergence slice and the current operator-stack branch already validates against that state.
+
 - Phase 3W.1 adds DB-backed seeded route integration coverage for `/api/admin/concierge/workspace`, proving the persisted concierge workspace payload carries the operator-safe chemistry, experiment, plan recovery, Date Stakes, stale activity, safety, date-day, outcome, and next-step ingredients needed by the 3W decision-quality layer without changing member-facing behavior.
 - The proof covers admin auth gating plus four concise workspace cases: clear next step, chemistry/recovery mixed signals, stale context, and safety-first follow-through, while guarding against raw chemistry internals, embeddings, vectors, raw metadata, or private seeded secrets leaking through the admin payload.
 

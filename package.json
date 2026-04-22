@@ -28,6 +28,7 @@
     "fmt:check": "prettier -c .",
     "test": "npm run test --workspaces --if-present",
     "test:backend": "npm run test --workspace apps/backend",
+    "test:operator-stack-db": "npm run test --workspace apps/backend -- src/routes/admin.chemistryRerankEvaluationDb.test.ts && npm run test --workspace apps/backend -- src/routes/admin.journeyExperimentReadoutDb.test.ts && npm run test --workspace apps/backend -- src/routes/admin.conciergeWorkspaceDb.test.ts",
     "test:web": "npm run test --workspace apps/web --if-present",
     "test:e2e": "playwright test",
     "test:e2e:live": "playwright test --config playwright.live.config.ts",
