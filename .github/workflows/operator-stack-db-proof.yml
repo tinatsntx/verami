@@ -44,6 +44,9 @@ jobs:
       - name: Bootstrap
         run: npm run bootstrap
 
+      - name: Build workspace packages
+        run: npm run build:packages
+
       - name: Wait for Postgres
         run: |
           for i in {1..30}; do
