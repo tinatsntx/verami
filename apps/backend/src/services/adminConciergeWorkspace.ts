@@ -1226,6 +1226,7 @@ function serializeMatchAuditTimeline(
         status: null,
         workflowStatus: null,
         summary,
+        draftProvenance: null,
         notes: audit.notes ?? null,
         createdAt: audit.createdAt.toISOString(),
       } satisfies ConciergeActionTimelineEvent;

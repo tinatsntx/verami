@@ -2,7 +2,10 @@ import {
   conciergeActionTypeLabels,
   conciergeActionStatusLabels,
   guidedNudgeWorkflowStatusLabels,
+  operatorDraftOverrideReasonLabels,
+  promptFamilyLabels,
   warmIntroWorkflowStatusLabels,
+  type OperatorDraftProvenanceRecord,
   type ConciergeActionRecord,
   type ConciergeActionTimelineEvent,
 } from '../../lib/conciergeActionability';
@@ -137,6 +140,23 @@ function formatWorkflowStatusLabel(value: string | null): string | null {
   return value.replaceAll('_', ' ');
 }
 
+function formatDraftProvenance(value: OperatorDraftProvenanceRecord | null): string | null {
+  if (!value?.chosenPromptFamily) {
+    return null;
+  }
+  const chosen = promptFamilyLabels[value.chosenPromptFamily] ?? value.chosenPromptFamily;
+  if (value.followedSuggestedFamily) {
+    return `Draft provenance: followed recommended ${chosen}.`;
+  }
+  const suggested = value.suggestedPromptFamily
+    ? (promptFamilyLabels[value.suggestedPromptFamily] ?? value.suggestedPromptFamily)
+    : 'no recorded suggestion';
+  const reason = value.overrideReason
+    ? ` · ${operatorDraftOverrideReasonLabels[value.overrideReason]}`
+    : '';
+  return `Draft provenance: overrode ${suggested} with ${chosen}${reason}.`;
+}
+
 export function ConciergeActionTimelineCard({
   history,
   timeline,
@@ -182,6 +202,11 @@ export function ConciergeActionTimelineCard({
                       Workflow: {formatWorkflowStatusLabel(item.workflowStatus)}
                     </p>
                   ) : null}
+                  {formatDraftProvenance(item.draftProvenance) ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {formatDraftProvenance(item.draftProvenance)}
+                    </p>
+                  ) : null}
                   {item.reasonTags.length ? (
                     <p className="mt-1 text-xs text-slate-500">{item.reasonTags.join(', ')}</p>
                   ) : null}
@@ -218,6 +243,11 @@ export function ConciergeActionTimelineCard({
                   </p>
                   {event.summary ? (
                     <p className="mt-1 text-xs text-slate-500">{event.summary}</p>
+                  ) : null}
+                  {formatDraftProvenance(event.draftProvenance) ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {formatDraftProvenance(event.draftProvenance)}
+                    </p>
                   ) : null}
                   {event.notes ? (
                     <p className="mt-1 text-xs text-slate-500">{event.notes}</p>

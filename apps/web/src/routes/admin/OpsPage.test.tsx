@@ -52,6 +52,7 @@ describe('OpsPage', () => {
         summary: payload.summary ?? 'Warm intro packet ready for both members.',
         body: payload.body ?? 'Operator-only note about shared fit.',
         reasonTags: payload.reasonTags ?? ['intro_ready', 'shared_fit'],
+        draftProvenance: payload.draftProvenance ?? null,
         memberStates,
         memberContent: payload.memberContent ?? {
           headline: 'This match already has enough signal to feel easy to start.',
@@ -120,6 +121,7 @@ describe('OpsPage', () => {
         summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
         body: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
         reasonTags: payload.reasonTags ?? ['momentum_at_risk'],
+        draftProvenance: payload.draftProvenance ?? existing?.draftProvenance ?? null,
         memberContent: null,
         draftText:
           payload.draftText ??
@@ -606,6 +608,7 @@ describe('OpsPage', () => {
                 status: savedGuidedNudgeAction.status,
                 workflowStatus: savedGuidedNudgeAction.workflowStatus,
                 summary: savedGuidedNudgeAction.summary,
+                draftProvenance: savedGuidedNudgeAction.draftProvenance ?? null,
                 notes: null,
                 createdAt: savedGuidedNudgeAction.createdAt,
               },
@@ -2630,6 +2633,13 @@ describe('OpsPage', () => {
       .closest('article');
     expect(nudgeCard).not.toBeNull();
 
+    expect(within(nudgeCard!).getByText('Using the recommended draft family.')).toBeInTheDocument();
+    fireEvent.change(within(nudgeCard!).getByLabelText('Draft family'), {
+      target: { value: 'momentum_nudge' },
+    });
+    fireEvent.change(within(nudgeCard!).getByLabelText('Override reason'), {
+      target: { value: 'needed_softer_tone' },
+    });
     fireEvent.change(within(nudgeCard!).getByLabelText('Workflow state'), {
       target: { value: 'sent_via_existing_channel' },
     });
@@ -2642,5 +2652,10 @@ describe('OpsPage', () => {
     expect(screen.getByText('Warm intro conversion')).toBeInTheDocument();
     expect(screen.getByText('Warm intro loops')).toBeInTheDocument();
     expect(screen.getByText('Warm intro help requested')).toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        'Draft provenance: overrode Date-day help with Momentum nudge · Needed softer tone.',
+      ).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 });

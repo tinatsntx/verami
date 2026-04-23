@@ -600,6 +600,7 @@ test.describe('Admin ops health', () => {
         summary: payload.summary ?? 'Warm intro packet ready for both members.',
         body: payload.body ?? 'Operator-only note about shared fit.',
         reasonTags: payload.reasonTags ?? ['intro_ready', 'shared_fit'],
+        draftProvenance: payload.draftProvenance ?? null,
         memberStates,
         memberContent: payload.memberContent ?? {
           headline: 'This match already has enough signal to feel easy to start.',
@@ -672,6 +673,7 @@ test.describe('Admin ops health', () => {
         summary: payload.summary ?? 'Drafted a guided nudge for the quieter side.',
         body: payload.body ?? 'Only use if the thread stays one-sided through tomorrow.',
         reasonTags: payload.reasonTags ?? ['needs_warm_nudge'],
+        draftProvenance: payload.draftProvenance ?? existing?.draftProvenance ?? null,
         memberContent: null,
         draftText:
           payload.draftText ??
@@ -1206,6 +1208,7 @@ test.describe('Admin ops health', () => {
                 status: savedGuidedNudgeAction.status,
                 workflowStatus: savedGuidedNudgeAction.workflowStatus,
                 summary: savedGuidedNudgeAction.summary,
+                draftProvenance: savedGuidedNudgeAction.draftProvenance ?? null,
                 notes: null,
                 createdAt: savedGuidedNudgeAction.createdAt,
               },
@@ -2218,6 +2221,9 @@ test.describe('Admin ops health', () => {
     const nudgeCard = page
       .locator('article')
       .filter({ has: page.getByRole('heading', { name: 'Draft guided nudge' }) });
+    await expect(nudgeCard.getByText('Using the recommended draft family.')).toBeVisible();
+    await nudgeCard.getByLabel('Draft family').selectOption('momentum_nudge');
+    await nudgeCard.getByLabel('Override reason').selectOption('needed_softer_tone');
     await nudgeCard.getByLabel('Workflow state').selectOption('sent_via_existing_channel');
     await nudgeCard.getByRole('button', { name: 'Generate draft' }).click();
     await nudgeCard.getByRole('button', { name: 'Create nudge log' }).click();
@@ -2228,5 +2234,10 @@ test.describe('Admin ops health', () => {
     await expect(page.getByText('Warm intro loops')).toBeVisible();
     await expect(page.getByText('Warm intro help requested')).toBeVisible();
     await expect(page.getByText('Concierge help requested').first()).toBeVisible();
+    await expect(
+      page.getByText(
+        'Draft provenance: overrode Date-day help with Momentum nudge · Needed softer tone.',
+      ).first(),
+    ).toBeVisible();
   });
 });

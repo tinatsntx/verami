@@ -36,6 +36,14 @@ export type GuidedNudgeWorkflowStatus =
   | 'copied'
   | 'sent_via_existing_channel'
   | 'dismissed';
+export type OperatorDraftOverrideReason =
+  | 'member_signal_changed'
+  | 'safety_context'
+  | 'too_early'
+  | 'too_pushy'
+  | 'needed_softer_tone'
+  | 'needed_more_direct_tone'
+  | 'other';
 export type WarmIntroAudience = 'member_a' | 'member_b' | 'both';
 export type WarmIntroMemberLifecycleStatus =
   | 'intro_pending_view'
@@ -56,6 +64,14 @@ export type WarmIntroLoopStatus =
   | 'opener_sent_or_chat_started'
   | 'intro_passed'
   | 'intro_closed';
+
+export type OperatorDraftProvenanceRecord = {
+  suggestedPromptFamily: ConciergePromptFamily | null;
+  suggestedDraftPosture: ConciergeOperatorDraftPosture | null;
+  chosenPromptFamily: ConciergePromptFamily | null;
+  followedSuggestedFamily: boolean | null;
+  overrideReason: OperatorDraftOverrideReason | null;
+};
 
 export type WarmIntroMemberContent = {
   headline: string;
@@ -146,6 +162,7 @@ export type ConciergeActionRecord = {
   summary: string;
   body: string | null;
   reasonTags: string[];
+  draftProvenance: OperatorDraftProvenanceRecord | null;
   memberContent: WarmIntroMemberContent | null;
   memberStates: WarmIntroLoopMemberState[];
   draftText: string | null;
@@ -170,6 +187,7 @@ export type ConciergeActionTimelineEvent = {
   status: ConciergeActionStatus | null;
   workflowStatus: string | null;
   summary: string | null;
+  draftProvenance: OperatorDraftProvenanceRecord | null;
   notes: string | null;
   createdAt: string;
 };
@@ -977,6 +995,26 @@ export const promptFamilyLabels: Record<ConciergePromptFamily, string> = {
   safety_support_check_in: 'Safety / support check-in',
   safety_follow_up_support: 'Safety follow-up support',
 };
+
+export const operatorDraftOverrideReasonLabels: Record<OperatorDraftOverrideReason, string> = {
+  member_signal_changed: 'Member signal changed',
+  safety_context: 'Safety context',
+  too_early: 'Too early',
+  too_pushy: 'Too pushy',
+  needed_softer_tone: 'Needed softer tone',
+  needed_more_direct_tone: 'Needed more direct tone',
+  other: 'Other',
+};
+
+export const operatorDraftOverrideReasonOptions: OperatorDraftOverrideReason[] = [
+  'member_signal_changed',
+  'safety_context',
+  'too_early',
+  'too_pushy',
+  'needed_softer_tone',
+  'needed_more_direct_tone',
+  'other',
+];
 
 export const operatorPromptFamilyOptions: ConciergePromptFamily[] = [
   'warm_intro',
