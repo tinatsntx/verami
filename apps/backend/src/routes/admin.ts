@@ -466,6 +466,73 @@ function resolveCreateWorkflowStatus(actionType: string, workflowStatus: string 
   return workflowStatus ?? null;
 }
 
+function getConciergeActionPatchIssues(
+  actionType: string,
+  payload: z.infer<typeof conciergeActionPatchSchema>,
+): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+
+  if (actionType === WARM_INTRO_ACTION_TYPE) {
+    if (
+      payload.workflowStatus !== undefined &&
+      !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+    ) {
+      issues.push({
+        path: "workflowStatus",
+        message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+      });
+    }
+    return issues;
+  }
+
+  if (actionType === GUIDED_NUDGE_ACTION_TYPE) {
+    if (payload.audience !== undefined) {
+      issues.push({
+        path: "audience",
+        message: "Guided nudges do not use audience targeting.",
+      });
+    }
+    if (payload.memberContent !== undefined) {
+      issues.push({
+        path: "memberContent",
+        message: "Guided nudges do not use warm intro member content.",
+      });
+    }
+    if (
+      payload.workflowStatus !== undefined &&
+      !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+    ) {
+      issues.push({
+        path: "workflowStatus",
+        message:
+          "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+      });
+    }
+    return issues;
+  }
+
+  if (payload.workflowStatus !== undefined) {
+    issues.push({
+      path: "workflowStatus",
+      message: "Workflow status is only supported for warm intro packets and guided nudges.",
+    });
+  }
+  if (payload.audience !== undefined) {
+    issues.push({
+      path: "audience",
+      message: "Audience targeting is only supported for warm intro packets.",
+    });
+  }
+  if (payload.memberContent !== undefined) {
+    issues.push({
+      path: "memberContent",
+      message: "Member-visible packet content is only supported for warm intro packets.",
+    });
+  }
+
+  return issues;
+}
+
 function shouldSupersedeWarmIntroPacket(params: {
   actionType: string;
   targetType: ConciergeActionTargetType;
@@ -2533,6 +2600,16 @@ router.patch(
     }
 
     const nextActionType = payload.actionType ?? current.actionType;
+    const patchIssues = getConciergeActionPatchIssues(nextActionType, payload);
+    if (patchIssues.length) {
+      return res.status(400).json({
+        error: "invalid_request",
+        details: patchIssues.map((issue) => ({
+          path: [issue.path],
+          message: issue.message,
+        })),
+      });
+    }
     const nextWorkflowStatus =
       payload.workflowStatus === undefined
         ? current.workflowStatus ?? null

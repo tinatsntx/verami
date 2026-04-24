@@ -674,4 +674,42 @@ describeDb("admin match ops metrics", () => {
       }),
     );
   });
+
+  it("rejects invalid guided nudge workflow updates even when actionType is omitted", async () => {
+    const createResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "guided_nudge",
+        status: "needs_action",
+        workflowStatus: "drafted",
+        summary: "Draft a gentle follow-up for the quieter side.",
+        draftText:
+          "Hi Jordan - if you're still open to this, one simple reply is enough to keep it moving.",
+      })
+      .expect(201);
+
+    const actionId = createResponse.body?.item?.id ?? "";
+    expect(actionId).toBeTruthy();
+
+    const response = await request(app)
+      .patch(`/api/admin/concierge/actions/${actionId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        workflowStatus: "ready",
+      })
+      .expect(400);
+
+    expect(response.body?.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        }),
+      ]),
+    );
+  });
 });
