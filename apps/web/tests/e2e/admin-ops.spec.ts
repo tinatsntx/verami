@@ -3,6 +3,32 @@ import { expect, test } from '@playwright/test';
 import { mockAuthenticatedUser } from './helpers/auth';
 import { CORS_HEADERS, apiPath, fulfillPreflight } from './helpers/route';
 
+test('redirects unauthenticated admin and ops routes to login', async ({ page }) => {
+  await page.route('**/api/auth/session**', (route) => {
+    route.fulfill({
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+  });
+  await page.route(apiPath('/me(?:\\?.*)?'), (route) => {
+    if (fulfillPreflight(route)) return;
+    route.fulfill({
+      status: 401,
+      headers: CORS_HEADERS,
+      body: JSON.stringify({ error: { code: 'UNAUTHORIZED' } }),
+    });
+  });
+
+  await page.goto('/admin');
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fadmin$/);
+  await expect(page.getByRole('heading', { name: 'Admin Console' })).toHaveCount(0);
+
+  await page.goto('/admin/ops');
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fadmin%2Fops$/);
+  await expect(page.getByRole('heading', { name: 'Pilot support dashboard' })).toHaveCount(0);
+});
+
 test.describe('Admin ops health', () => {
   test('renders the read-only pilot health and trust registry surfaces', async ({ page }) => {
     await mockAuthenticatedUser(page, {

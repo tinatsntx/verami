@@ -153,6 +153,7 @@ export function DashboardPrivacyPage() {
   }, [loadPrivacyState]);
 
   const handleExportRequest = useCallback(async () => {
+    loadRequestRef.current += 1;
     setExportBusy(true);
     setExportError(null);
     setStatusMessage(null);

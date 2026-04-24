@@ -1,0 +1,57 @@
+[
+  {
+    "name": "mobile-launch-gate",
+    "url": "http://127.0.0.1:3000/launch-gate",
+    "title": "Verami Concierge Intake",
+    "screenshot": "C:\\Users\\mstin\\code\\duet-concierge\\docs\\audit-artifacts\\2026-04-24\\mobile-launch-gate.png",
+    "consoleMessages": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      }
+    ],
+    "failedRequests": []
+  },
+  {
+    "name": "mobile-waitlist",
+    "url": "http://127.0.0.1:3000/waitlist",
+    "title": "Verami Concierge Intake",
+    "screenshot": "C:\\Users\\mstin\\code\\duet-concierge\\docs\\audit-artifacts\\2026-04-24\\mobile-waitlist.png",
+    "consoleMessages": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      }
+    ],
+    "failedRequests": []
+  },
+  {
+    "name": "mobile-login",
+    "url": "http://127.0.0.1:3000/login?callbackUrl=%2Fdashboard",
+    "title": "Verami Concierge Intake",
+    "screenshot": "C:\\Users\\mstin\\code\\duet-concierge\\docs\\audit-artifacts\\2026-04-24\\mobile-login.png",
+    "consoleMessages": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      }
+    ],
+    "failedRequests": []
+  }
+]

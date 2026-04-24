@@ -139,7 +139,7 @@ test.describe("Concierge turn flow", () => {
 
     await page.goto("/concierge");
 
-    await expect(page.getByRole("heading", { name: "AI Matchmaker" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Verami Concierge" })).toBeVisible();
     await expect(page.locator("p", { hasText: "How far are you open to travel?" }).first()).toBeVisible();
     await expect(page.getByText("28%")).toBeVisible();
     await expect(page.getByText(/scroll up/i)).toHaveCount(0);
@@ -151,7 +151,7 @@ test.describe("Concierge turn flow", () => {
     await page.getByRole("button", { name: "Long-term partner" }).click();
 
     await expect(page.getByText("64%")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Your values map" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your curation summary is ready" })).toBeVisible();
 
     expect(calls[0]?.event?.type).toBe("start");
     expect(calls[1]?.event?.type).toBe("skip");
