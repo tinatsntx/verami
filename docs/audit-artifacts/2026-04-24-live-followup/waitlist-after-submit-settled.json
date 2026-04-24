@@ -1,0 +1,195 @@
+{
+  "url": "http://localhost:3000/waitlist",
+  "excerpts": [
+    "Join the waitlist",
+    "We’ll email you when Verami opens in your area.",
+    "Where the waitlist fits",
+    "The waitlist keeps your place in line while access is paused. When a seat opens, the next handoff is still verification, profile signal, curated matches, planning, and safety support.",
+    "Re-check Dallas access anytime without losing your place on the waitlist.",
+    "Email me when Verami launches near me.",
+    "Something went wrong. Please try again.",
+    "Join the waitlist"
+  ],
+  "logs": [
+    {
+      "level": "warn",
+      "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:40:05.196Z",
+      "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:40:05.284Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T14:41:04.018Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T14:41:10.903Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+      "timestamp": "2026-04-24T16:59:37.070Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+      "timestamp": "2026-04-24T16:59:37.080Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T16:59:37.470Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:09.066Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:09.414Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:10.392Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:11.056Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:12.072Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:12.396Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:13.665Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:14.332Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:14.993Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:15.317Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:16.343Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:17.334Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:17.677Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:18.357Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.010Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.343Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.684Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:20.366Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:20.684Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:21.026Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:21.748Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:56.058Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:19:29.310Z",
+      "url": "http://localhost:3000/assets/index.js"
+    }
+  ]
+}
