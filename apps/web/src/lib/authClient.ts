@@ -39,6 +39,7 @@ export type SignInOptions = {
 
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
 const SESSION_REQUEST_TIMEOUT_MS = 10_000;
+const DEV_AUTH_ENABLED = import.meta.env.VITE_DEV_AUTH_ENABLED === "true";
 
 const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> => {
   const response = await fetch(input, {
@@ -83,6 +84,23 @@ export const getProviders = async (): Promise<AuthProviders> => {
   return fetchJson<AuthProviders>("/api/auth/providers");
 };
 
+const getDevSession = async (): Promise<AuthSession | null> => {
+  if (!DEV_AUTH_ENABLED) {
+    return null;
+  }
+  const data = await fetchJson<AuthSession | Record<string, never>>("/api/dev-auth/session", {
+    cache: "no-store",
+  });
+  if (!data || Object.keys(data).length === 0) {
+    return null;
+  }
+  const session = data as AuthSession;
+  if (session.backendToken) {
+    setBackendToken(session.backendToken);
+  }
+  return session;
+};
+
 export const getSession = async (): Promise<AuthSession | null> => {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), SESSION_REQUEST_TIMEOUT_MS);
@@ -108,6 +126,10 @@ export const getSession = async (): Promise<AuthSession | null> => {
   }
   const data = (await response.json()) as AuthSession | null;
   if (!data || Object.keys(data).length === 0) {
+    const devSession = await getDevSession();
+    if (devSession) {
+      return devSession;
+    }
     setBackendToken(null);
     return null;
   }
@@ -171,7 +193,37 @@ export const signIn = async (
   throw new Error(data?.error ?? "Sign in failed.");
 };
 
+export const devSignIn = async (email?: string): Promise<AuthSession> => {
+  if (!DEV_AUTH_ENABLED) {
+    throw new Error("Dev auth is not enabled.");
+  }
+
+  const session = await fetchJson<AuthSession>("/api/dev-auth/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+
+  if (!session.backendToken) {
+    throw new Error("Dev auth did not return a backend token.");
+  }
+  setBackendToken(session.backendToken);
+  return session;
+};
+
 export const signOut = async (callbackUrl = "/login"): Promise<void> => {
+  if (DEV_AUTH_ENABLED) {
+    await fetch("/api/dev-auth/logout", {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => undefined);
+    setBackendToken(null);
+    window.location.href = callbackUrl;
+    return;
+  }
+
   const csrfToken = await getCsrfToken();
   const body = new URLSearchParams({
     csrfToken,

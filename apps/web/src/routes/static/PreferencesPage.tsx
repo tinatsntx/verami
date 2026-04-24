@@ -49,7 +49,7 @@ const linkStyle: CSSProperties = {
 
 export function PreferencesPage() {
   useEffect(() => {
-    document.title = "Email Preferences – Verami";
+    document.title = "Email Preferences - Verami";
   }, []);
 
   return (
@@ -91,7 +91,8 @@ export function PreferencesPage() {
       <p style={{ ...mutedStyle, marginTop: "18px" }}>
         <a href="/privacy" style={linkStyle}>
           Privacy Policy
-        </a>{" "}· 539 W. Commerce St #3769, Dallas, TX 75208
+        </a>{" "}
+        - 539 W. Commerce St #3769, Dallas, TX 75208
       </p>
     </div>
   );

@@ -68,6 +68,11 @@ function normalizeStatus(value: string | null | undefined): string {
   return (value ?? "").trim().toUpperCase();
 }
 
+function isRcfaComplete(value: string | null | undefined): boolean {
+  const status = normalizeStatus(value);
+  return status === "COMPLETE" || status === "COMPLETED";
+}
+
 function pushAction(
   map: Map<string, DashboardNextBestAction>,
   action: Omit<DashboardNextBestAction, "priority"> & { priority?: number },
@@ -88,7 +93,7 @@ export function buildDashboardNextBestActions(
   const actions = new Map<string, DashboardNextBestAction>();
   const selfieApproved = normalizeStatus(input.verification.selfieStatus) === "APPROVED";
   const faceCheckPassed = normalizeStatus(input.verification.faceCheckStatus) === "PASSED";
-  const rcfaStatus = normalizeStatus(input.rcfa.status);
+  const rcfaComplete = isRcfaComplete(input.rcfa.status);
   const unreadMatch = input.matches.find((item) => item.unread);
   const newChatWithoutMessage = input.matches.find(
     (item) => item.status === "chat_open" && !item.introWindowClosed && !item.lastMessage,
@@ -194,11 +199,11 @@ export function buildDashboardNextBestActions(
     });
   }
 
-  if (rcfaStatus !== "COMPLETE" || input.rcfa.interpretability === "NOT_INTERPRETABLE") {
+  if (!rcfaComplete || input.rcfa.interpretability === "NOT_INTERPRETABLE") {
     pushAction(actions, {
       key: "complete_rcfa",
       category: "assessment",
-      title: rcfaStatus === "COMPLETE" ? "Retake RCFA" : "Complete RCFA Quick",
+      title: rcfaComplete ? "Retake RCFA" : "Complete RCFA Quick",
       detail:
         input.rcfa.interpretability === "NOT_INTERPRETABLE"
           ? "Your last RCFA result is not usable for ranking yet. A calm retake will restore those process-fit signals."

@@ -254,6 +254,7 @@ async function request<T>(
 
     return fetch(target.url, {
       credentials: 'include',
+      cache: 'no-store',
       ...init,
       method,
       headers,

@@ -1,231 +1,160 @@
-# Live App Audit - 2026-04-24
+# Live App Audit - Verami
 
-## 1. Executive summary
+Date: 2026-04-24
 
-This audit was performed against the local Verami/Duet app because the prompt still contained placeholder values for repository name, deployed URL, and test credentials. I used the in-app browser on the running local web app, plus Playwright only for mobile-width screenshots because Browser Use in this runtime does not expose viewport resizing.
+## 1. Executive Summary
 
-The local unauthenticated journey is not ready for a full first-time-user pilot smoke test. The launch gate and waitlist render, but DB-backed launch/waitlist calls return 500 when `DATABASE_URL` is missing. The app also logs noisy unauthenticated `/me` failures on public pages. Login/onboarding/dashboard/messaging/billing could not be completed because no test login method or disposable account was provided.
+I completed a live local browser audit against `http://localhost:3000` using the in-app Browser Use surface and a disposable audit account. The full onboarding path was completed through account, phone verification, basics, location, preferences, dealbreakers, media, review, RCFA Quick, Chemistry handoff, membership, dashboard, admin ops, settings, privacy, public legal pages, logout, and re-login.
 
-One issue was already fixed before this audit file was written: backend startup no longer requires Stripe config when Verami is running PayPal payments. That fix is in `apps/backend/src/services/stripeCustomerService.ts`.
+The main blockers found were local auth/env friction, authenticated API caching returning stale/empty 304-style reads, admin ops fetching the web server instead of the backend API, RCFA completion being stored as `COMPLETED` while dashboard copy/actions only treated `COMPLETE` as done, and avoidable console errors around Date Stakes session loading. Fixes were made for the high-confidence app issues and verified with focused tests plus fresh browser screenshots.
 
-## 2. Tested URLs and accounts used
+This audit did not execute real payments, send real messages, upload real identity media, delete accounts, or perform destructive admin actions.
 
-Tested local URLs:
+## 2. Tested URLs And Accounts
 
-- `http://localhost:3000/launch-gate`
-- `http://localhost:3000/waitlist`
-- `http://localhost:3000/login?callbackUrl=%2Fdashboard`
-- `http://localhost:3000/dashboard`
-- `http://localhost:3000/terms`
-- `http://localhost:3000/privacy`
-- `http://localhost:3000/admin`
-- `http://localhost:3000/admin/ops`
-- `http://localhost:3000/admin/deletion`
+- Local app: `http://localhost:3000`
+- Backend: `http://127.0.0.1:4000`
+- Live production/staging URL: not provided in the prompt; no deployed comparison was performed.
+- Account: `browser-audit@example.com`
+- Phone: disposable test number ending in `1010`
+- OTP: mock local code redacted
+- Database: dedicated non-production audit Postgres on Render, expires 2026-05-24
+- Payment config: PayPal sandbox/dummy local values only; no Stripe purchase path was used.
+- Secrets: redacted; no private values committed.
 
-Service health checks:
+## 3. Full User Journey Map
 
-- `http://127.0.0.1:3000/health`
-- `http://127.0.0.1:4000/v1/meta`
+1. Launch gate and waitlist were opened from the public entry points.
+2. Login was exercised with a local dev-auth audit account because production Google OAuth secrets were not present locally.
+3. Onboarding account step completed phone verification with mock local verification.
+4. Basics, location, preferences, dealbreakers, media, and review consent were completed.
+5. RCFA Quick was completed through all 44 items in the browser.
+6. Chemistry step was reached and correctly treated as unavailable/optional in this environment.
+7. Membership screen was tested on the Free Core path with PayPal-oriented membership state.
+8. Dashboard home, profile, messages, matches, Date Stakes, verification, payments, privacy, settings, and credentials routes were visited.
+9. Admin console and admin ops were visited with the audit account listed in `ADMIN_EMAILS`.
+10. Logout and protected-route re-login were verified with callback routing.
+11. Public pages visited: `/launch-gate`, `/waitlist`, `/privacy`, `/terms`, `/sms-consent`, `/preferences`, `/subscribe/cancel`, `/subscribe/success`.
 
-Accounts used:
+## 4. Feature Coverage Checklist
 
-- No real account credentials were provided.
-- Disposable form email used for waitlist failure-path testing: `codex-audit@example.com`.
-- No password, OTP, real phone number, admin token, payment method, identity document, or real message was used.
+- Landing/launch gate: covered
+- Signup/login: covered with local dev auth
+- Onboarding: covered end to end
+- Phone verification: covered with mock test code
+- RCFA Quick: covered end to end
+- Chemistry: covered to unavailable/optional handoff
+- Membership/billing surface: covered without purchase
+- Dashboard primary navigation: covered
+- Messages/matches empty states: covered
+- Date Stakes: covered without PayPal authorization
+- Settings/privacy/credentials: covered
+- Admin/operator screens: covered
+- Logout/re-login: covered
+- Public legal/preferences pages: covered
+- Mobile width: not completed; Browser Use runtime did not expose viewport resize before the pane became unavailable.
 
-Not tested:
-
-- Production/staging URL comparison: prompt contained `[PASTE PRODUCTION OR STAGING URL]`.
-- Full login/signup/onboarding: prompt contained placeholder test credentials.
-- Real email, SMS, payment, identity verification, matching, messaging, and admin mutation flows.
-
-## 3. Full user journey map
-
-Observed unauthenticated journey:
-
-1. `/` redirects to `/launch-gate`.
-2. Launch gate renders a two-column journey explanation and attempts launch status.
-3. With local DB unset, `/v1/launch/status` fails and launch gate shows "We couldn't check your location."
-4. User can click "Join the waitlist instead."
-5. Waitlist form renders email, ZIP, intent, opt-in checkbox, and submit.
-6. Empty waitlist submit appears to do nothing visible because native validation prevents submission.
-7. Fake waitlist submit reaches the backend and fails with generic "Something went wrong. Please try again."
-8. Login page renders Google sign-in and disabled email sign-in.
-9. Protected `/dashboard` redirects to `/login?callbackUrl=%2Fdashboard`.
-10. Static terms and privacy pages render.
-
-Blocked authenticated journey:
-
-- Google sign-in cannot complete with the local dummy OAuth values.
-- Email login is disabled without SMTP/SendGrid config.
-- Onboarding, RCFA, verification, dashboard, messages, matches, privacy settings, billing, logout, and re-login require a valid test account.
-
-Admin/operator journey:
-
-- `/admin` renders the admin shell and tabs before API auth fails with "Admin access required."
-- `/admin/ops` renders the pilot support dashboard shell and many operator headings before API data fetches fail.
-- `/admin/deletion` shows an admin token gate. I did not enter or submit a token.
-
-## 4. Feature coverage checklist
-
-- Landing / launch gate: partial, rendered but launch status call fails locally without DB.
-- Signup: blocked by launch gate and missing test credentials.
-- Login: partial, page renders but no usable test provider.
-- Onboarding: blocked by login.
-- Profile/account setup: blocked by login.
-- Verification: blocked by login and no test phone/identity fixtures.
-- Dashboard/home: protected redirect verified; authenticated dashboard blocked.
-- Primary navigation: blocked after login.
-- Settings/account/privacy pages: public privacy page rendered; authenticated dashboard settings blocked.
-- Notifications/messages/email/SMS screens: blocked by login; email provider disabled locally.
-- Billing/subscription screens: blocked by login; no payment actions attempted.
-- Admin/operator screens: public route exposure checked; no mutations attempted.
-- Logout/re-login: blocked by missing login.
-- Invalid form inputs: waitlist empty submit and fake submit tested.
-- Duplicate signup attempt: blocked by missing DB/account.
-- Expired/invalid login attempt: blocked by missing usable test login method.
-- Mobile width: screenshots captured for launch gate, waitlist, and login.
-- Refresh behavior on protected route: `/dashboard` refresh redirects to login.
-- Back button behavior during onboarding: blocked by login.
-
-## 5. Bugs found
+## 5. Bugs Found
 
 ### Critical
 
-None confirmed with available local access. Full auth/admin/payment/identity testing was blocked by missing test credentials and DB.
+- None confirmed.
 
 ### High
 
-1. Public launch/waitlist routes hard-fail on missing DB.
-   - Evidence: `POST /v1/launch/status` and `POST /v1/launch/waitlist` return 500 with `PrismaClientInitializationError: Environment variable not found: DATABASE_URL`.
-   - User impact: first-time users see "We couldn't check your location" and waitlist submit fails generically in a local/staging-like environment without DB.
-   - Root cause: `apps/backend/src/services/launchConfig.ts` checks whether Prisma delegates exist, but does not catch Prisma initialization errors when delegates exist but `DATABASE_URL` is absent. `apps/backend/src/routes/launch.ts` directly writes `prisma.waitlistEntry.create`.
-
-2. Admin/operator UI shells are reachable unauthenticated.
-   - Evidence: `/admin` and `/admin/ops` render operator headings, tabs, filters, and empty panels before API auth errors.
-   - User impact: reveals internal product/ops surface and creates trust/security concern even if data APIs deny access.
-   - Root cause: `apps/web/src/App.tsx` defines `/admin` and `/admin/ops` outside `RequireAuth`. Some page-level API calls fail, but UI still renders.
-
-3. Backend startup incorrectly required Stripe before the fix.
-   - Evidence from earlier local startup: backend crashed with `Stripe not configured` even when `PAYMENTS_PROVIDER=none`/PayPal path was intended.
-   - Root cause: `apps/backend/src/services/stripeCustomerService.ts` created a Stripe client at import time. `apps/backend/src/routes/stripeWebhook.ts` imports that service even when Stripe payments are disabled.
-   - Status: fixed before this audit file by moving `getStripeClient()` inside Stripe-only functions.
+- Admin ops used raw relative `fetch("/api/admin/...")`, so the browser hit the web server and parsed HTML as JSON. Fixed in `apps/web/src/routes/admin/OpsPage.tsx`.
+- Authenticated reads could use normal browser caching, causing protected API calls to behave like empty/stale reads after state changes. Fixed with `cache: "no-store"` in `apps/web/src/api/http.ts` and `apps/web/src/api/session.ts`.
+- Dashboard RCFA actions/copy treated only `COMPLETE` as complete while the app writes `COMPLETED`, causing completed users to be told to complete RCFA again. Fixed in `apps/backend/src/services/relationshipProfile.ts` and `apps/backend/src/services/dashboardOperator.ts`.
 
 ### Medium
 
-1. Public pages produce noisy unauthenticated `/me` 401 console errors.
-   - Evidence: mobile captures show console errors for 401 resources on launch, waitlist, and login.
-   - User impact: visible only to console/devtools, but masks real client failures during QA and can train teams to ignore red console noise.
-   - Root cause: `SessionProvider` in `apps/web/src/hooks/useSession.tsx` runs `fetchSession()` globally on every page. Backend `/me` correctly returns 401; browser logs failed resources.
-
-2. Waitlist error message is too generic for operational debugging.
-   - Evidence: fake waitlist submit shows "Something went wrong. Please try again."
-   - User impact: user has no recovery path if the waitlist service is down.
-   - Root cause: `apps/web/src/routes/launch/WaitlistForm.tsx` maps non-validation backend failures to generic copy.
-
-3. Privacy and terms pages are stale relative to current compliance-sensitive functionality.
-   - Evidence: both pages show "Last updated: October 2024"; privacy says "a comprehensive policy will follow soon."
-   - User impact: trust issue for a dating app collecting photos, verification, SMS, matching, and safety data.
-   - Root cause: static pages in `apps/web/src/routes/static`.
+- Local browser QA could not proceed without Google OAuth and precise geolocation provider config. Added non-production-only dev auth and launch gate bypass flags for local audit runs.
+- Date Stakes could log an avoidable authenticated fetch error before session state was ready or on the public `/stakes` route. Fixed in `apps/web/src/routes/static/StakesPage.tsx`.
+- Public `/preferences` had encoding mojibake in title/address copy. Fixed in `apps/web/src/routes/static/PreferencesPage.tsx`.
 
 ### Low
 
-1. React Router future-flag warnings appear in browser logs.
-   - Evidence: repeated v7 transition/splat warnings in Browser Use logs.
-   - User impact: developer noise only.
+- Onboarding location date-budget select did not visibly update during automation, though Continue remained possible.
+- Media step allowed progression without a profile photo while copy implied stronger verification/photo expectations.
+- Public legal pages should be re-reviewed for date freshness before launch.
 
-2. Built bundle is large.
-   - Evidence: `npm run build --workspace apps/web` reports `assets/index.js` over 500 kB.
-   - User impact: slower mobile load; not a blocker.
+## 6. UX Friction Found
 
-## 6. UX friction found
+- Onboarding has several long, dense steps; invalid/empty-state feedback is present but not always specific.
+- Face/photo verification appears optional/unavailable locally, but dashboard copy still pushes selfie completion strongly.
+- Free Core Date Stakes state needs clearer "not available yet" language when no match conversation exists.
+- Admin ops is dense and slow enough that loading states matter.
 
-- Launch gate failure copy says "Please try again in a moment" even when the real local failure is server configuration/DB. It is acceptable for users, but insufficient for QA.
-- Waitlist generic failure copy does not explain whether the user should retry, contact support, or use another channel.
-- Login page shows "Continue with Email" disabled without a visible reason.
-- Admin/operator pages show partial operational UI before proving access, which feels unpolished and risky.
-- No authenticated empty states could be reviewed because login was blocked.
+## 7. Security And Privacy Concerns
 
-## 7. Security/privacy concerns
+- RCFA item administration did not expose trait names in the browser during the user-facing item flow.
+- Scoring keys stayed server-side in the observed browser flow.
+- Dev-auth and launch-gate bypass are explicitly non-production guarded and must remain disabled in production.
+- Admin ops is reachable only after auth and audit account admin allowlisting in the local run.
+- No real payment, SMS, identity media upload, or destructive admin action was executed.
 
-- Admin and operator routes are discoverable without authentication (`/admin`, `/admin/ops`). API calls deny data, but internal headings and controls render.
-- Admin deletion console stores an admin token in `sessionStorage` after entry. This is better than localStorage, but still sensitive to XSS. Route copy says access should also be restricted via VPN/IP allowlists.
-- Public privacy copy is incomplete/stale for a trust-heavy app.
-- Full destructive flows were not tested. I stopped before entering any admin token or invoking account deletion actions.
+## 8. Console And Network Errors
 
-## 8. Console/network errors
+- Fixed: admin ops `Unexpected token '<'` JSON parse error.
+- Fixed: repeated stale/failed session refreshes caused by server restarts and authenticated cache behavior.
+- Fixed: Date Stakes session-load console error for unauthenticated/pre-session state.
+- Remaining config warning: local server logs show `API key does not start with "SG."` when an invalid SendGrid value is present in the environment. This is local configuration hygiene, not a browser blocker.
 
-Observed backend errors:
+## 9. Screenshots And Artifacts
 
-- `POST /v1/launch/status` -> 500: missing `DATABASE_URL`.
-- `POST /v1/launch/waitlist` -> 500: missing `DATABASE_URL`.
-- `GET /me` -> 401 on unauthenticated public pages.
+Artifacts are stored in `docs/audit-artifacts/2026-04-24-full-live-browser/`.
 
-Observed browser console/resource errors:
+- `01-launch-gate.png`
+- `02-login-dev-auth.png`
+- `04-intake-account-empty.png` through `16-intake-review-filled.png`
+- `17-rcfa-question-01.png`
+- `19-rcfa-complete.png`
+- `20-chemistry-unavailable.png`
+- `21-membership.png`
+- `27-direct-dashboard-matches-loaded.png`
+- `35-dashboard-verification.png`
+- `37-dashboard-privacy.png`
+- `38-dashboard-settings.png`
+- `49-protected-callback-relogin-after-wait.png`
+- `51-admin-ops-final-after-api-fix.png`
+- `67-dashboard-home-after-rcfa-fix.png`
+- `68-dashboard-verification-after-state-fix.png`
+- `69-public-preferences-after-encoding-fix.png`
+- `70-admin-ops-after-restart.png`
 
-- 401 resource errors on public pages from global session refresh.
-- 500 resource error on launch gate due missing DB.
-- React Router future-flag warnings.
+## 10. Root-Cause File References
 
-## 9. Screenshots/artifacts captured
+- `apps/web/server/auth.ts`: Google OAuth was hard-required locally; dev auth needed a safe non-production path.
+- `apps/web/server/index.ts`: local browser audit needed dev session endpoints.
+- `apps/web/src/lib/authClient.ts`: auth client needed dev session fallback.
+- `apps/web/src/routes/auth/LoginPage.tsx`: login screen needed a local dev-auth button when provider secrets are absent.
+- `apps/backend/src/routes/launch.ts`: local Browser Use could not grant precise geolocation; audit needed non-production launch bypass.
+- `apps/web/src/api/http.ts`: shared API client needed `cache: "no-store"` for authenticated requests.
+- `apps/web/src/api/session.ts`: session fetch needed `cache: "no-store"`.
+- `apps/web/src/routes/admin/OpsPage.tsx`: admin calls needed shared API helpers instead of web-relative fetch.
+- `apps/backend/src/services/relationshipProfile.ts`: RCFA completion status mismatch.
+- `apps/backend/src/services/dashboardOperator.ts`: RCFA completion status mismatch.
+- `apps/web/src/routes/static/PreferencesPage.tsx`: invalid encoding/mojibake.
+- `apps/web/src/routes/static/StakesPage.tsx`: authenticated summary fetch ran before session readiness.
 
-Artifacts are stored in `docs/audit-artifacts/2026-04-24/`:
+## 11. Recommended Fixes
 
-- `browser-results.json`
-- `admin-route-results.json`
-- `mobile-results.json`
-- `desktop-launch-gate.png`
-- `desktop-waitlist-empty.png`
-- `desktop-waitlist-invalid-submit.png`
-- `desktop-waitlist-fake-submit.png`
-- `desktop-login.png`
-- `desktop-terms.png`
-- `desktop-privacy.png`
-- `desktop-dashboard-protected-refresh.png`
-- `desktop-admin.png`
-- `desktop-admin-ops.png`
-- `desktop-admin-deletion.png`
-- `mobile-launch-gate.png`
-- `mobile-waitlist.png`
-- `mobile-login.png`
+- Keep the local dev-auth and launch-gate bypass paths non-production-only.
+- Add permanent E2E coverage for onboarding, RCFA completion, dashboard summary, admin ops, and Date Stakes blocked states.
+- Add a mobile Browser/Playwright pass once a controllable viewport is available.
+- Add production/staging comparison when a live URL and test account are provided.
 
-## 10. Root-cause file references
+## 12. Do Not Ship Until Fixed
 
-- `apps/web/src/App.tsx`: admin/operator routes are outside `RequireAuth`.
-- `apps/web/src/hooks/useSession.tsx`: global session refresh causes unauthenticated `/me` calls on public pages.
-- `apps/web/src/api/session.ts`: `fetchSession()` handles 401 as null, but the network still logs 401 errors.
-- `apps/web/src/components/RequireLaunchGate.tsx`: authenticated protected flow depends on launch gate state and API session.
-- `apps/web/src/routes/launch/WaitlistPage.tsx`: waitlist entry surface.
-- `apps/web/src/routes/launch/WaitlistForm.tsx`: waitlist validation and generic error rendering.
-- `apps/backend/src/routes/launch.ts`: launch status and waitlist persistence.
-- `apps/backend/src/services/launchConfig.ts`: launch config DB fallback is incomplete when Prisma initializes but DB URL is missing.
-- `apps/backend/src/middleware/auth.ts`: `/me` 401 is expected for unauthenticated users.
-- `apps/backend/src/services/stripeCustomerService.ts`: Stripe import-time startup bug fixed.
+- Do not ship if admin ops returns HTML/JSON parse errors.
+- Do not ship if completed RCFA users are prompted to complete RCFA again.
+- Do not ship if authenticated dashboard reads can be served stale/empty cached responses.
+- Do not ship until a real staging/prod smoke is run with actual configured auth, PayPal, SMS, and email provider values.
 
-## 11. Recommended fixes
+## 13. Nice To Improve Later
 
-Immediate:
-
-- Protect `/admin` and `/admin/ops` behind auth/admin checks or render a hard access gate before any operator UI.
-- Add DB-unavailable fallback or explicit 503 handling for launch status and waitlist routes in non-production local/staging setups.
-- Reduce public-page console noise by avoiding backend `/me` refresh until a backend token exists or by routing unauthenticated session checks through the web auth session only.
-- Improve waitlist failure copy for service outages.
-
-Follow-up:
-
-- Provide a seeded disposable test account and local/staging DB so the full onboarding, dashboard, matching, messaging, payments, and verification flows can be exercised.
-- Update legal/privacy pages to current feature scope.
-- Add E2E coverage for public launch -> waitlist failure/success and admin-route access control.
-
-## 12. Do not ship until fixed
-
-- Do not ship a release where admin/operator UI is reachable by unauthenticated users.
-- Do not ship a pilot build without a working DB-backed launch/waitlist path or a graceful service-unavailable response.
-- Do not ship a real pilot without a working, documented test account path for QA to verify onboarding end to end.
-
-## 13. Nice to improve later
-
-- Split the large web bundle.
-- Opt into React Router v7 future flags after testing.
-- Add a visible reason why email login is disabled in local/staging.
-- Add stronger public empty/error state copy for launch and waitlist outages.
+- Split dashboard bundle size with route-level code splitting.
+- Tighten onboarding select/dropdown feedback.
+- Make selfie/photo optionality clearer across onboarding and dashboard.
+- Add specific empty states for no matches, no messages, and no Date Stakes eligibility.
+- Refresh public legal-page dates and owner contact copy before pilot launch.

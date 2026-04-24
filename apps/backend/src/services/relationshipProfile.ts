@@ -98,6 +98,15 @@ function normalizeFaceCheckPassed(status: string | null | undefined): boolean {
   return (status ?? "").trim().toLowerCase() === "passed";
 }
 
+function normalizeRcfaStatus(status: string | null | undefined): string {
+  return (status ?? "").trim().toUpperCase();
+}
+
+function isRcfaComplete(status: string | null | undefined): boolean {
+  const normalized = normalizeRcfaStatus(status);
+  return normalized === "COMPLETE" || normalized === "COMPLETED";
+}
+
 export function computeRelationshipOutcomeScore(input: RelationshipBehaviorSignals): number {
   const activeScore = clamp((input.activeDays30 / 8) * 30, 0, 30);
   const chatsScore = clamp((input.chatsOpened30 / 4) * 15, 0, 15);
@@ -171,7 +180,7 @@ function buildSummaryBullets(
     bullets.push(`RCFA is usable for matching and currently highlights ${input.rcfa.highlights[0]}.`);
   } else if (input.rcfa.interpretability === "CAUTION") {
     bullets.push("RCFA is available with caution, so match explanations stay more conservative.");
-  } else if (input.rcfa.status !== "COMPLETE") {
+  } else if (!isRcfaComplete(input.rcfa.status)) {
     bullets.push("RCFA is still incomplete, so your profile relies more on explicit preferences and activity.");
   }
 

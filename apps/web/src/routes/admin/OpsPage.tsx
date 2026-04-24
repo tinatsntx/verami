@@ -17,6 +17,7 @@ import { NudgeActionCard, type NudgeActionFormState } from '../../components/adm
 import { ConciergeQueueList } from '../../components/admin/ConciergeQueueList';
 import { MatchDossierCard } from '../../components/admin/MatchDossierCard';
 import { MemberDossierCard } from '../../components/admin/MemberDossierCard';
+import { getJSON, patchJSON, postJSON } from '../../api/http';
 import {
   buildConciergeDraft,
   buildConciergeActionability,
@@ -889,44 +890,15 @@ type PilotHealthSnapshot = {
 type LoadState = 'idle' | 'loading' | 'error';
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { credentials: 'include' });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return getJSON<T>(path);
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return postJSON<T>(path, body);
 }
 
 async function patchJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return patchJSON<T>(path, body);
 }
 
 function isoToLocalInput(value: string | null): string {
