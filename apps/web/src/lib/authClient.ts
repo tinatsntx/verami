@@ -39,7 +39,8 @@ export type SignInOptions = {
 
 const BACKEND_TOKEN_STORAGE_KEY = "verami:backend-token";
 const SESSION_REQUEST_TIMEOUT_MS = 10_000;
-const DEV_AUTH_ENABLED = import.meta.env.VITE_DEV_AUTH_ENABLED === "true";
+
+const isDevAuthEnabled = (): boolean => import.meta.env.VITE_DEV_AUTH_ENABLED === "true";
 
 const fetchJson = async <T>(input: RequestInfo | URL, init?: RequestInit): Promise<T> => {
   const response = await fetch(input, {
@@ -85,7 +86,7 @@ export const getProviders = async (): Promise<AuthProviders> => {
 };
 
 const getDevSession = async (): Promise<AuthSession | null> => {
-  if (!DEV_AUTH_ENABLED) {
+  if (!isDevAuthEnabled()) {
     return null;
   }
   const data = await fetchJson<AuthSession | Record<string, never>>("/api/dev-auth/session", {
@@ -194,7 +195,7 @@ export const signIn = async (
 };
 
 export const devSignIn = async (email?: string): Promise<AuthSession> => {
-  if (!DEV_AUTH_ENABLED) {
+  if (!isDevAuthEnabled()) {
     throw new Error("Dev auth is not enabled.");
   }
 
@@ -214,14 +215,11 @@ export const devSignIn = async (email?: string): Promise<AuthSession> => {
 };
 
 export const signOut = async (callbackUrl = "/login"): Promise<void> => {
-  if (DEV_AUTH_ENABLED) {
+  if (isDevAuthEnabled()) {
     await fetch("/api/dev-auth/logout", {
       method: "POST",
       credentials: "include",
     }).catch(() => undefined);
-    setBackendToken(null);
-    window.location.href = callbackUrl;
-    return;
   }
 
   const csrfToken = await getCsrfToken();
