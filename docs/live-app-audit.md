@@ -2,6 +2,8 @@
 
 Date: 2026-04-24
 
+Follow-up: A 2026-04-27 gap-closure pass added public production smoke, Render deployment metadata, mobile browser onboarding coverage, and safe provider-boundary checks. See `docs/live-app-audit-results.md` and `docs/audit-artifacts/2026-04-27-gap-closure/`.
+
 ## 1. Executive Summary
 
 I completed a live local browser audit against `http://localhost:3000` using the in-app Browser Use surface and a disposable audit account. The full onboarding path was completed through account, phone verification, basics, location, preferences, dealbreakers, media, review, RCFA Quick, Chemistry handoff, membership, dashboard, admin ops, settings, privacy, public legal pages, logout, and re-login.
@@ -52,7 +54,7 @@ This audit did not execute real payments, send real messages, upload real identi
 - Admin/operator screens: covered
 - Logout/re-login: covered
 - Public legal/preferences pages: covered
-- Mobile width: not completed; Browser Use runtime did not expose viewport resize before the pane became unavailable.
+- Mobile width: completed in the 2026-04-27 gap-closure pass with local browser automation at `390x844`.
 
 ## 5. Bugs Found
 
@@ -141,8 +143,8 @@ Artifacts are stored in `docs/audit-artifacts/2026-04-24-full-live-browser/`.
 
 - Keep the local dev-auth and launch-gate bypass paths non-production-only.
 - Add permanent E2E coverage for onboarding, RCFA completion, dashboard summary, admin ops, and Date Stakes blocked states.
-- Add a mobile Browser/Playwright pass once a controllable viewport is available.
-- Add production/staging comparison when a live URL and test account are provided.
+- Keep the mobile browser onboarding pass in the recurring QA checklist.
+- Add authenticated production/staging comparison when a staging URL and disposable test account are provided.
 
 ## 12. Do Not Ship Until Fixed
 

@@ -79,6 +79,83 @@ Key evidence:
 - Local Date Stakes session-guard fix was validated by build/typecheck after the Browser Use pane became unavailable; rerun this route in browser when the pane is reopened.
 - The local environment still emits a SendGrid API-key shape warning if an invalid `SENDGRID_API_KEY` value is inherited.
 
+## 2026-04-27 Gap-Closure Pass
+
+This pass targeted the gaps above without using real customer data, triggering payments, sending messages, uploading real identity media, or executing destructive admin actions.
+
+### Production And Deployment Comparison
+
+- Public production smoke was run against the repo defaults:
+  - API: `https://duet-concierge.onrender.com`
+  - Web: `https://verami-intake-web-node.onrender.com`
+- Render metadata was checked with `RENDER_API_KEY` present and secret values redacted:
+  - Verami API: deploy `dep-d7l82dvlk1mc73b1dqvg`, status `live`, commit `2f625e1e5498831f6f498a4774e9fa8455462aa9`
+  - Verami Intake Web: deploy `dep-d7kirs5ckfvc73btgsh0`, status `live`, commit `2f625e1e5498831f6f498a4774e9fa8455462aa9`
+  - Verami Landing: deploy `dep-d7kirrtckfvc73btgsdg`, status `live`, commit `2f625e1e5498831f6f498a4774e9fa8455462aa9`
+- A true authenticated production-vs-staging account comparison remains blocked until a staging URL and disposable test credentials are supplied. Existing Render PR preview services are branch previews, not a reliable current staging environment for this branch.
+
+### Mobile Browser Coverage
+
+- Local web was started at `http://127.0.0.1:5173`.
+- Browser automation ran the app at `390x844` through:
+  - launch gate
+  - account/phone verification with routed mock OTP responses
+  - profile basics
+  - location
+  - preferences
+  - review/consent
+  - intake submit
+  - RCFA Quick completed state
+  - Chemistry handoff
+- Final mobile URL: `http://127.0.0.1:5173/intake/chemistry`.
+- Result: no failed browser requests. Console output contained only React Router future-flag warnings.
+
+### Safe Provider And Destructive-Flow Coverage
+
+- PayPal: safe backend authorization/rate-limit coverage was run; no real PayPal approval or payment was executed.
+- SMS/email: SMS policy and Twilio keyword handling tests were run; no outbound SMS or email was sent.
+- Identity media: face-check route tests exercised disposable in-memory file uploads, nonce validation, and expired-session handling; no real identity media or third-party identity vendor flow was used.
+- Admin/operator: admin ops UI tests covered action creation/update and export/control visibility with mocked data; no destructive production admin action was executed.
+
+### Commands Run
+
+- `npm run release:smoke:live`
+- `npm run release:smoke:live-ui`
+- Render REST API checks for owners, Verami services, and latest deploy metadata
+- Browser automation against `http://127.0.0.1:5173` at `390x844`
+- `npm run test --workspace apps/backend -- src/routes/paypal.authz.test.ts src/routes/identityFaceCheck.test.ts src/routes/identitySelfieSession.test.ts src/routes/phoneVerificationGuardrails.test.ts`
+- `npm run test --workspace packages/api -- tests/smsPolicy.test.ts tests/twilioKeyword.test.ts`
+- `npm run test --workspace apps/web -- src/api/identity.test.ts src/utils/faceCheckState.test.ts src/routes/admin/OpsPage.test.tsx`
+
+### Gap-Closure Test Results
+
+- Public live smoke: passed.
+- Public live UI smoke: passed.
+- Mobile browser onboarding: passed.
+- Backend provider-boundary tests: passed for PayPal rate limiting and face-check routes; DB-backed selfie/phone suites skipped because `DATABASE_URL` is unset.
+- SMS policy/Twilio keyword tests: passed.
+- Web identity/admin tests: passed.
+
+### Gap-Closure Screenshots And Artifacts
+
+Directory: `docs/audit-artifacts/2026-04-27-gap-closure/`
+
+- `mobile-01-launch-gate.png`
+- `mobile-02-basics.png`
+- `mobile-03-review-consent.png`
+- `mobile-04-rcfa-complete.png`
+- `mobile-05-chemistry.png`
+- `prod-01-launch-gate-desktop.png`
+- `prod-02-login-desktop.png`
+- `vite-web.out.log`
+- `vite-web.err.log`
+
+### Remaining Risks After Gap Closure
+
+- Authenticated production/staging onboarding cannot be completed until a real staging URL plus disposable login/OTP method is available.
+- Real PayPal approval, SMS delivery, email delivery, third-party identity verification, and destructive admin paths still require explicit manual confirmation and a sandbox/test account. They should be tested only in sandbox or a disposable non-production environment.
+- The local Browser Use in-app pane still reported unavailable during setup; the pass used Playwright browser automation after that backend failed.
+
 ## Commit SHA
 
 Pending until commit is created.
