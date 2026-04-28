@@ -371,8 +371,26 @@ function isRequiredPilotDrillKey(value: PilotDrillKey): value is RequiredPilotDr
   return Object.prototype.hasOwnProperty.call(requiredPilotDrillDefinitions, value);
 }
 
+function emptyPilotDrillSummary(): PilotDrillSummary {
+  return {
+    totalRequired: requiredPilotDrillKeys.length,
+    completed: 0,
+    failed: 0,
+    missing: [...requiredPilotDrillKeys],
+    stale: [],
+    items: [],
+  };
+}
+
 function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length ? value.trim() : null;
+}
+
+function isMissingAdminAuditStorageError(error: unknown): boolean {
+  if (!isRecord(error)) {
+    return false;
+  }
+  return error.code === 'P2021' || error.code === 'P2022';
 }
 
 function readStringArray(value: unknown): string[] {
@@ -1283,18 +1301,26 @@ async function findLatestAuditRecord<T>(input: {
   entityId?: string;
   parse: (value: unknown) => T | null;
 }): Promise<{ parsed: T; createdAt: Date } | null> {
-  const record = await prisma.adminAudit.findFirst({
-    where: {
-      action: input.action,
-      entityType: input.entityType,
-      ...(input.entityId ? { entityId: input.entityId } : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      after: true,
-      createdAt: true,
-    },
-  });
+  let record: { after: Prisma.JsonValue; createdAt: Date } | null;
+  try {
+    record = await prisma.adminAudit.findFirst({
+      where: {
+        action: input.action,
+        entityType: input.entityType,
+        ...(input.entityId ? { entityId: input.entityId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        after: true,
+        createdAt: true,
+      },
+    });
+  } catch (error) {
+    if (isMissingAdminAuditStorageError(error)) {
+      return null;
+    }
+    throw error;
+  }
 
   const parsed = input.parse(record?.after ?? null);
   if (!record || !parsed) {
@@ -1427,18 +1453,26 @@ export async function getLatestPilotDrillSummary(
     commitSha?: string | null;
   },
 ): Promise<PilotDrillSummary> {
-  const records = await prisma.adminAudit.findMany({
-    where: {
-      action: 'release.drill.record',
-      entityType: 'pilot_drill',
-    },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      entityId: true,
-      after: true,
-      createdAt: true,
-    },
-  });
+  let records: Array<{ entityId: string; after: Prisma.JsonValue; createdAt: Date }>;
+  try {
+    records = await prisma.adminAudit.findMany({
+      where: {
+        action: 'release.drill.record',
+        entityType: 'pilot_drill',
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        entityId: true,
+        after: true,
+        createdAt: true,
+      },
+    });
+  } catch (error) {
+    if (isMissingAdminAuditStorageError(error)) {
+      return emptyPilotDrillSummary();
+    }
+    throw error;
+  }
 
   const latestByKey = new Map<PilotDrillKey, PilotDrillRecord>();
 
