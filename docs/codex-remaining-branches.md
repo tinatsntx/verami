@@ -6,7 +6,7 @@ Base branch: `origin/main`
 
 Work branch: `codex/remaining-branch-tests`
 
-Remote cleanup status: after this branch was pushed, the 23 superseded source branches listed below were deleted from `origin`. The 13 protected-area branches remain intentionally retained.
+Final status: merged into `origin/main` as `d4baee2d0df4370c94b7b8afe9795d88ad4c46c1`. The temporary work branch and the 23 superseded source branches listed below were deleted from `origin`. The 13 protected-area branches remain intentionally retained.
 
 ## Executive summary
 
@@ -95,4 +95,4 @@ Observed non-blocking warnings only:
 
 ## Recommended next action
 
-Merge `codex/remaining-branch-tests` into `main` only after reviewing this small patch. The 23 superseded source branches are already deleted from `origin`; keep the 13 retained branches isolated until someone explicitly reviews their protected-area behavior.
+No more branch-cleanup action is needed for the superseded test branches. Keep the 13 retained branches isolated until someone explicitly reviews their protected-area behavior.
