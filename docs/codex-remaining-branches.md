@@ -6,6 +6,8 @@ Base branch: `origin/main`
 
 Work branch: `codex/remaining-branch-tests`
 
+Remote cleanup status: after this branch was pushed, the 23 superseded source branches listed below were deleted from `origin`. The 13 protected-area branches remain intentionally retained.
+
 ## Executive summary
 
 Reviewed the 36 remote branches intentionally left after the first branch audit cleanup. The safe path was not another mass merge. Most remaining branches were either already superseded by `origin/main`, contained useful tests that could be extracted without old package or CI churn, or touched protected areas that should remain isolated for human review.
@@ -29,7 +31,7 @@ This branch consolidates the useful low-risk work from the remaining test branch
 
 ## Superseded branches safe to delete
 
-These branches should not be merged. Their useful files are either already identical on `origin/main`, consolidated on `codex/remaining-branch-tests`, or stale/conflicting with current CI and package layout.
+These branches should not be merged. Their useful files are either already identical on `origin/main`, consolidated on `codex/remaining-branch-tests`, or stale/conflicting with current CI and package layout. They were deleted from `origin` after the consolidation branch was pushed.
 
 - `origin/add-idv-types-tests-12554786704247347304`
 - `origin/add-matching-tests-1514123515648321719`
@@ -93,4 +95,4 @@ Observed non-blocking warnings only:
 
 ## Recommended next action
 
-Merge `codex/remaining-branch-tests` into `main` only after reviewing this small patch. After merge, the 23 superseded branches listed above can stay deleted. Keep the 13 retained branches isolated until someone explicitly reviews their protected-area behavior.
+Merge `codex/remaining-branch-tests` into `main` only after reviewing this small patch. The 23 superseded source branches are already deleted from `origin`; keep the 13 retained branches isolated until someone explicitly reviews their protected-area behavior.
