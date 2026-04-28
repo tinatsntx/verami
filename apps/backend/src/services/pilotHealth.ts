@@ -98,6 +98,17 @@ function toRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function isMissingStorageError(error: unknown): boolean {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  ) {
+    return true;
+  }
+  const record = toRecord(error);
+  return record.code === "P2021" || record.code === "P2022";
+}
+
 function readLatencyMs(value: unknown): number | null {
   const metadata = toRecord(value);
   const latencyMs = metadata.latencyMs;
@@ -296,10 +307,7 @@ async function getConciergeMetrics(): Promise<{
         : null,
     };
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      (error.code === "P2021" || error.code === "P2022")
-    ) {
+    if (isMissingStorageError(error)) {
       return {
         threads: 0,
         backlogThreads: 0,
@@ -461,18 +469,30 @@ function parseRegionFromAudit(value: unknown): Partial<RegionLaunchConfig> | nul
   };
 }
 
-async function getRecentLaunchChanges(region: RegionLaunchConfig, activeMembers: number, newMembersToday: number) {
-  const audits = await prisma.adminAudit.findMany({
-    where: {
-      entityType: "region_launch_config",
-      entityId: region.regionKey,
-      action: {
-        in: ["launch.controls.update", "launch.mode.update", "launch.region.update", "launch.promote"],
+export async function getRecentLaunchChanges(
+  region: RegionLaunchConfig,
+  activeMembers: number,
+  newMembersToday: number,
+) {
+  let audits: Awaited<ReturnType<typeof prisma.adminAudit.findMany>>;
+  try {
+    audits = await prisma.adminAudit.findMany({
+      where: {
+        entityType: "region_launch_config",
+        entityId: region.regionKey,
+        action: {
+          in: ["launch.controls.update", "launch.mode.update", "launch.region.update", "launch.promote"],
+        },
       },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+  } catch (error) {
+    if (isMissingStorageError(error)) {
+      return [];
+    }
+    throw error;
+  }
 
   return audits.map((entry) => {
     const parsedAfter = parseRegionFromAudit(entry.after);
