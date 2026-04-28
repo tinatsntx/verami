@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { HttpError, getJSON, postJSON } from "../../api/http";
+
 type AdminBase = "/api/admin" | "/admin";
 const ADMIN_BASES: AdminBase[] = ["/api/admin", "/admin"];
 
@@ -64,20 +66,28 @@ async function requestAdmin<T>(
   let lastError: Error | null = null;
 
   for (const base of ADMIN_BASES) {
-    const response = await fetch(`${base}${path}`, {
-      method: options.method ?? "GET",
-      credentials: "include",
-      headers: options.method === "POST" ? { "Content-Type": "application/json" } : undefined,
-      body: options.body == null ? undefined : JSON.stringify(options.body),
-    });
-    if (response.status === 404 && base === "/api/admin") {
+    const target = `${base}${path}`;
+    try {
+      if (options.method === "POST") {
+        return await postJSON<T>(target, options.body);
+      }
+      return await getJSON<T>(target);
+    } catch (err) {
+      if (!(err instanceof HttpError)) {
+        lastError = err instanceof Error ? err : new Error("Admin request failed");
+        continue;
+      }
+      if (err.response.status === 404 && base === "/api/admin") {
+        continue;
+      }
+      const fallbackMessage = `Request failed (${err.response.status})`;
+      try {
+        lastError = new Error((await err.response.text()) || fallbackMessage);
+      } catch {
+        lastError = new Error(fallbackMessage);
+      }
       continue;
     }
-    if (!response.ok) {
-      lastError = new Error((await response.text()) || `Request failed (${response.status})`);
-      continue;
-    }
-    return (await response.json()) as T;
   }
 
   throw lastError ?? new Error("Admin request failed");

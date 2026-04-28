@@ -1312,7 +1312,7 @@ export const AdminConsole: React.FC = () => {
   const renderFlags = useMemo(
     () => (
       <Card title="AI Flags" description="AI-flagged items that may need human review.">
-        <div className="admin-table">
+        <div className="admin-table admin-table--flags">
           <div className="admin-table__head">
             <span>ID</span>
             <span>Type</span>
@@ -2154,6 +2154,7 @@ export const AdminConsole: React.FC = () => {
     .admin-table__head { font-weight: 600; color: #4b5563; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.35rem; }
     .admin-table__row { padding: 0.3rem 0; border-bottom: 1px solid #f3f4f6; }
     .admin-table--selfies .admin-table__head, .admin-table--selfies .admin-table__row { grid-template-columns: 2fr 1fr 2fr 1fr; }
+    .admin-table--flags .admin-table__head, .admin-table--flags .admin-table__row { grid-template-columns: 0.9fr 0.9fr 1.4fr 0.7fr 0.9fr 1.4fr; }
     .admin-table--users .admin-table__head, .admin-table--users .admin-table__row { grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr; }
     .admin-table--kpi .admin-table__head, .admin-table--kpi .admin-table__row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .admin-selfie-img { max-width: 140px; max-height: 140px; border-radius: 8px; object-fit: cover; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
