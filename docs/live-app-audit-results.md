@@ -156,6 +156,65 @@ Directory: `docs/audit-artifacts/2026-04-27-gap-closure/`
 - Real PayPal approval, SMS delivery, email delivery, third-party identity verification, and destructive admin paths still require explicit manual confirmation and a sandbox/test account. They should be tested only in sandbox or a disposable non-production environment.
 - The local Browser Use in-app pane still reported unavailable during setup; the pass used Playwright browser automation after that backend failed.
 
+## 2026-04-28 Real-Pilot Signoff Prep
+
+This pass targeted the remaining "not a full real-pilot signoff yet" items without sending provider traffic, approving payments, sending SMS/email, uploading identity media, or executing destructive admin actions.
+
+### Safe Checks Completed
+
+- Public live smoke still passes for the configured API and intake web targets.
+- Public live UI smoke still passes through the launch gate to the login redirect.
+- Render environment key inventory was rechecked with values redacted.
+- Release preflight was run locally and failed closed, as expected, because protected signoff inputs were not available in this shell.
+
+### Production/Staging Auth Blockers
+
+- No stable staging URL with disposable credentials was available in-session.
+- No disposable production/staging login or OTP method was available in-session.
+- Protected admin signoff endpoints returned unauthorized without `RELEASE_SIGNOFF_ADMIN_TOKEN`.
+- The local runner has Node/npm version drift from the release contract, and the current worktree includes unrelated dirty files.
+- `DATABASE_URL`, release SHA, environment label/tag, expected launch mode, live confirmation token, and non-production database confirmation token were not exported locally.
+
+### Provider Blockers
+
+- PayPal: sandbox/live approval was not executed because no sandbox buyer credentials and no explicit action-time confirmation were available.
+- SMS: no Twilio delivery test was executed because no disposable recipient and explicit send confirmation were available.
+- Email: no SendGrid/SMTP delivery test was executed because no disposable recipient and explicit send confirmation were available.
+- Identity: no third-party identity-media flow was executed because no sandbox identity fixture/media and explicit upload confirmation were available.
+- Destructive admin flows were not executed; these still require final confirmation screens plus explicit operator approval.
+
+### PayPal Configuration Finding
+
+The backend API owns `/api/paypal`, but the redacted Render key inventory shows the PayPal keys on the intake web service and not on the API service. That is a deployment-risk finding because membership checkout and webhook handling depend on backend PayPal configuration, not only frontend configuration.
+
+Runtime safety now fails closed in production when PayPal is selected but the backend is missing PayPal client credentials, webhook ID, or a valid verified membership Billing Plan ID.
+
+### Commands Run
+
+- `npm run release:smoke:live`
+- `npm run release:smoke:live-ui`
+- `npm run release:preflight:live`
+- `npm run test --workspace apps/backend -- src/bootstrap/runtimeSafety.test.ts`
+- `npm run lint`
+- `npm run typecheck`
+- `npm run test`
+- `npm run build`
+- Render REST API environment-key inventory for Verami API and Verami Intake Web, with values redacted from the report.
+
+### Artifacts
+
+- `docs/release-signoff/2026-04-28-phase-2-10-preflight.json`
+
+### Remaining Required For Real-Pilot Signoff
+
+- Confirm target: production with a disposable test account, or provide a stable staging URL.
+- Provide disposable login/OTP credentials.
+- Provide sandbox PayPal buyer credentials and explicit confirmation before creating or approving any subscription.
+- Provide disposable SMS and email recipients plus explicit confirmation before sending.
+- Provide identity sandbox fixture/media plus explicit confirmation before upload.
+- Provide `RELEASE_SIGNOFF_ADMIN_TOKEN`, safe non-production `DATABASE_URL`, release SHA, env label/tag, expected launch mode, and required confirmation tokens.
+- Run the managed release lane or `npm run release:signoff:live` only after the protected inputs are present.
+
 ## Commit SHA
 
 Pending until commit is created.

@@ -18,6 +18,12 @@ const weakSecretValues = new Set([
   "secret",
   "test-jwt-secret",
 ]);
+const paypalVerifiedPlanEnvKeys = [
+  "PAYPAL_PLAN_ID_VERAMI_MONTHLY",
+  "PAYPAL_PLAN_ID_VERAMI_MEMBERSHIP",
+  "PAYPAL_PLAN_ID",
+  "PAYPAL_VERAMI_PLAN_ID",
+] as const;
 
 function readEnv(env: RuntimeEnv, key: string): string | null {
   const value = env[key];
@@ -72,6 +78,20 @@ function isWeakSecret(secret: string | null): boolean {
 
 function truthyFromEither(env: RuntimeEnv, keys: string[]): boolean {
   return keys.some((key) => envEnabled(env, key));
+}
+
+function configuredPayPalVerifiedPlan(env: RuntimeEnv): string | null {
+  for (const key of paypalVerifiedPlanEnvKeys) {
+    const value = readEnv(env, key);
+    if (value) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function isPayPalPlanId(value: string): boolean {
+  return /^P-[A-Z0-9]+$/i.test(value.trim());
 }
 
 export function collectRuntimeSafetyIssues(env: RuntimeEnv = process.env): RuntimeSafetyIssue[] {
@@ -129,11 +149,41 @@ export function collectRuntimeSafetyIssues(env: RuntimeEnv = process.env): Runti
   }
 
   const paymentsProvider = selectedPaymentsProvider(env);
-  if (paymentsProvider === "paypal" && !readEnv(env, "PAYPAL_WEBHOOK_ID")) {
-    issues.push({
-      code: "PAYPAL_WEBHOOK_ID_MISSING",
-      message: "PAYPAL_WEBHOOK_ID must be configured when PayPal payments are enabled in production.",
-    });
+  if (paymentsProvider === "paypal") {
+    if (!readEnv(env, "PAYPAL_CLIENT_ID")) {
+      issues.push({
+        code: "PAYPAL_CLIENT_ID_MISSING",
+        message: "PAYPAL_CLIENT_ID must be configured on the backend when PayPal payments are enabled in production.",
+      });
+    }
+
+    if (!readEnv(env, "PAYPAL_CLIENT_SECRET")) {
+      issues.push({
+        code: "PAYPAL_CLIENT_SECRET_MISSING",
+        message:
+          "PAYPAL_CLIENT_SECRET must be configured on the backend when PayPal payments are enabled in production.",
+      });
+    }
+
+    if (!readEnv(env, "PAYPAL_WEBHOOK_ID")) {
+      issues.push({
+        code: "PAYPAL_WEBHOOK_ID_MISSING",
+        message: "PAYPAL_WEBHOOK_ID must be configured when PayPal payments are enabled in production.",
+      });
+    }
+
+    const verifiedPlanId = configuredPayPalVerifiedPlan(env);
+    if (!verifiedPlanId) {
+      issues.push({
+        code: "PAYPAL_VERIFIED_PLAN_ID_MISSING",
+        message: `One PayPal verified membership plan env var must be configured in production: ${paypalVerifiedPlanEnvKeys.join(", ")}.`,
+      });
+    } else if (!isPayPalPlanId(verifiedPlanId)) {
+      issues.push({
+        code: "PAYPAL_VERIFIED_PLAN_ID_INVALID",
+        message: "PayPal verified membership plan ID must be a real PayPal Billing Plan ID starting with P-.",
+      });
+    }
   }
 
   if (paymentsProvider === "stripe" && !readEnv(env, "STRIPE_WEBHOOK_SECRET")) {
