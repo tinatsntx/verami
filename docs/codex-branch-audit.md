@@ -6,6 +6,8 @@ Base: `origin/main` at `fb5af0631cf1eb16a6219cfe46c64bc216b61dc7`
 
 Integration branch: `codex/integration-branch-audit`
 
+Post-review status: merged into `origin/main` on 2026-04-28 as `9ce3309c41ef5c4cddad7dd7aab32cf14d27c7ba`. Remote cleanup then removed all branches already merged into `origin/main` plus the audit-classified duplicate/stale rejects. The remaining unmerged remote branches are intentionally retained for human review or cherry-pick-only follow-up.
+
 ## Executive summary
 
 I audited all remote branches not merged into `origin/main` and did not touch or push `main`.
@@ -179,20 +181,6 @@ Stale/reject:
 
 ## Exact next action recommendation
 
-Review `codex/integration-branch-audit`. The branch currently contains only the safe `AGENTS.md` workflow doc update plus this audit report.
+Completed action: `codex/integration-branch-audit` was reviewed, merged into `origin/main`, validated, pushed, and then deleted from the remote as a merged branch.
 
-If approved later, the main merge can be done with:
-
-```powershell
-git fetch origin --prune
-git switch main
-git pull origin main
-git merge --no-ff origin/codex/integration-branch-audit
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-git push origin main
-```
-
-Do not run that until this report is reviewed and approved.
+Next recommended action: review only the remaining unmerged branches marked `CHERRY-PICK-ONLY` or `NEEDS-HUMAN-REVIEW`; do not mass-merge them.
