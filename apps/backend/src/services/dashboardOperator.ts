@@ -208,8 +208,8 @@ export function buildDashboardNextBestActions(
         input.rcfa.interpretability === "NOT_INTERPRETABLE"
           ? "Your last RCFA result is not usable for ranking yet. A calm retake will restore those process-fit signals."
           : "RCFA adds process-fit signals that sharpen explanations and improve match prioritization.",
-      ctaLabel: "Continue intake",
-      ctaPath: "/intake/account",
+      ctaLabel: rcfaComplete ? "Retake RCFA" : "Start RCFA",
+      ctaPath: "/intake/rcfa",
       conciergeMode: "coach",
       conciergePrompt:
         input.rcfa.interpretability === "NOT_INTERPRETABLE"
@@ -223,8 +223,8 @@ export function buildDashboardNextBestActions(
       category: "assessment",
       title: "Refresh RCFA later",
       detail: "Your RCFA is usable with caution. A cleaner retake later will make those signals more reliable.",
-      ctaLabel: "Review intake",
-      ctaPath: "/intake/account",
+      ctaLabel: "Review RCFA",
+      ctaPath: "/intake/rcfa",
       conciergeMode: "coach",
       conciergePrompt: "Help me decide whether I should refresh RCFA now or wait until later.",
       priority: 62,
