@@ -71,9 +71,9 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 ## Common workflows (from README)
 - Install workspaces: `npm install`
 - Infra up (local Postgres): `cd infra && docker compose up -d` then `psql postgresql://duet:duet@localhost:5432/duet -f migrations/001_init.sql`
-- Run services: `npm run dev:backend`, `npm run dev --workspace apps/web`, `npm run dev:mobile`, `npm run dev:api`
+- Run services: `npm run dev:backend`, `npm run dev --workspace apps/web` (or `npm run dev:web`), `npm run dev:mobile`, `npm run dev:api`
 - Formatting: `npm run fmt` / `npm run fmt:check`
-- Targeted tests: `npm run test:backend`, `npm run test:e2e`, `npm run test --workspace packages/api`
+- Targeted tests: `npm run test:backend`, `npm run test:web`, `npm run test:e2e`, `npm run test --workspace packages/api`
 - Phone verification guardrail check: `npm run test --workspace apps/backend -- src/routes/phoneVerificationGuardrails.test.ts` (skips when `DATABASE_URL` is unset)
 - Face Check regression check: `npm run test:api --workspace apps/backend -- src/services/faceCheck.test.ts src/routes/identityFaceCheck.test.ts`
 - Intake face-check gate check: `npm run test --workspace apps/backend -- src/routes/intake.faceCheck.test.ts src/routes/intake.validation.test.ts`
