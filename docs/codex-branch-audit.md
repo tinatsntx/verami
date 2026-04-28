@@ -6,7 +6,7 @@ Base: `origin/main` at `fb5af0631cf1eb16a6219cfe46c64bc216b61dc7`
 
 Integration branch: `codex/integration-branch-audit`
 
-Post-review status: merged into `origin/main` on 2026-04-28 as `9ce3309c41ef5c4cddad7dd7aab32cf14d27c7ba`. Remote cleanup then removed all branches already merged into `origin/main` plus the audit-classified duplicate/stale rejects. The remaining unmerged remote branches are intentionally retained for human review or cherry-pick-only follow-up.
+Post-review status: merged into `origin/main` on 2026-04-28 as `9ce3309c41ef5c4cddad7dd7aab32cf14d27c7ba`. Remote cleanup then removed all branches already merged into `origin/main` plus the audit-classified duplicate/stale rejects. A final unsafe-branch cleanup on 2026-04-28 removed the remaining unmerged remote branches that were not safe to merge, and closed PR #21.
 
 ## Executive summary
 
@@ -21,6 +21,13 @@ I audited all remote branches not merged into `origin/main` and did not touch or
 Only one branch met the automatic integration rules: `origin/chore/update-agents-workflows`. It is documentation-only and updates `AGENTS.md` command references for `dev:web` and `test:web`.
 
 No auth, payment, migration, Twilio, email, privacy/delete, admin permission, verification, environment, or deployment behavior branches were merged.
+
+Final cleanup status:
+
+- Open GitHub PRs after cleanup: 0
+- Remote branches not merged into `origin/main` after cleanup: 0
+- Deleted unsafe/human-review-only remote branches: 13
+- Closed stale unsafe PR: #21, `perf-rcfa-cache-batch-insert-14050362179543768515`
 
 ## Test results
 
@@ -183,4 +190,4 @@ Stale/reject:
 
 Completed action: `codex/integration-branch-audit` was reviewed, merged into `origin/main`, validated, pushed, and then deleted from the remote as a merged branch.
 
-Next recommended action: review only the remaining unmerged branches marked `CHERRY-PICK-ONLY` or `NEEDS-HUMAN-REVIEW`; do not mass-merge them.
+Next recommended action: no unmerged remote branches remain. Do not revive any deleted branch wholesale; if a rejected idea is still wanted, recreate it as a new focused branch from current `origin/main` and test it normally.
