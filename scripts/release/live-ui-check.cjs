@@ -93,8 +93,8 @@ async function main() {
     const emailButton = page.getByRole("button", { name: /send magic link/i });
     const authHeading = page.getByRole("heading", { name: /log into your account/i });
 
+    await authHeading.waitFor();
     await Promise.race([
-      authHeading.waitFor(),
       googleButton.waitFor(),
       emailButton.waitFor(),
     ]);
