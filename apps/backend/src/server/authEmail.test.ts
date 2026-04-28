@@ -15,7 +15,9 @@ vi.mock("@sendgrid/mail", () => ({
 vi.mock("../db/prisma", () => ({
   prisma: {
     user: {
+      findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn().mockResolvedValue({
+        id: "user-1",
         verified: false,
         verificationEmailSentAt: null,
       }),
@@ -36,6 +38,10 @@ describe("auth email routes", () => {
       EMAIL_JWT_SECRET: "email-secret-for-tests",
       MAIL_FROM: "no-reply@verami.app",
     };
+    delete process.env.SIGNUP_NOTIFICATION_EMAILS;
+    delete process.env.ADMIN_SIGNUP_NOTIFICATION_EMAILS;
+    delete process.env.ADMIN_EMAILS;
+    delete process.env.ADMIN_EMAIL;
   });
 
   afterEach(() => {

@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { getOptionalEnv } from "../shared/env.js";
 import { prisma } from "../db/prisma";
 import { AppError } from "./errors";
+import { notifyNewAccountSignup } from "../services/signupNotification";
 
 export type AuthUser = {
   id: string;
@@ -73,6 +74,11 @@ const resolveUserId = async (subject: string, emailClaim?: string | null): Promi
       verifiedAt: new Date(),
     },
     select: { id: true },
+  });
+  void notifyNewAccountSignup({
+    email,
+    userId: created.id,
+    source: "bearer_auth",
   });
   return created.id;
 };

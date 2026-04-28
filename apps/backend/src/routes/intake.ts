@@ -17,6 +17,7 @@ import { maybeHandleAcceptedUser } from "../services/referralProgram";
 import { getSelfieAgeGateState, isSelfieAgeGateEligible, selfieAgeGateEnabled } from "../services/selfieAgeGate";
 import { getIdAgeCheckState, idAgeCheckFallbackEnabled, isIdAgeCheckPassed } from "../services/idAgeCheck";
 import { faceCheckEnabled, getFaceCheckState } from "../services/faceCheck";
+import { notifyNewAccountSignup } from "../services/signupNotification";
 
 export const router = Router();
 export type IntakeSubmitResult = {
@@ -174,6 +175,13 @@ export async function submitIntakeSubmission(input: IntakeSubmitInput): Promise<
   });
 
   await maybeHandleAcceptedUser(updatedUser.id);
+  if (!existing) {
+    void notifyNewAccountSignup({
+      email,
+      userId: updatedUser.id,
+      source: "intake_submission",
+    });
+  }
 
   return { ok: true, submittedAt: record.submittedAt, submission };
 }

@@ -9,6 +9,7 @@ import {
 
 import { prisma } from "../db/prisma";
 import { maybeHandleAcceptedUser } from "./referralProgram";
+import { notifyNewAccountSignup } from "./signupNotification";
 
 type VerificationStatus = "pending" | "approved" | "canceled" | "denied";
 
@@ -154,6 +155,10 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
   const normalizedEmail = payload.email.trim().toLowerCase();
   const normalizedPhone = normalizePhone(payload.phone, payload.country);
 
+  const existingUser = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true },
+  });
   const user = await prisma.user.upsert({
     where: { email: normalizedEmail },
     update: {},
@@ -167,6 +172,13 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
       },
     },
   });
+  if (!existingUser) {
+    void notifyNewAccountSignup({
+      email: normalizedEmail,
+      userId: user.id,
+      source: "phone_verification_start",
+    });
+  }
 
   const nowMs = Date.now();
   const lastCodeSentAt = user.phoneVerification?.lastCodeSentAt?.getTime() ?? null;

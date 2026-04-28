@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 
 import { prisma } from "../db/prisma";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
+import { notifyNewAccountSignup } from "../services/signupNotification";
 
 sg.setApiKey(process.env.SENDGRID_API_KEY || "");
 
@@ -189,12 +190,13 @@ export function mountEmailRoutes(app: express.Express) {
     if (typeof email !== "string" || !isValidEmail(email)) {
       return res.status(400).json({ error: "valid_email_required" });
     }
+    const normalizedEmail = email.trim().toLowerCase();
 
     try {
       const now = new Date();
       const user = await prisma.user.upsert({
-        where: { email },
-        create: { email, verified: false },
+        where: { email: normalizedEmail },
+        create: { email: normalizedEmail, verified: false },
         update: {},
         select: { verified: true, verificationEmailSentAt: true },
       });
@@ -210,9 +212,9 @@ export function mountEmailRoutes(app: express.Express) {
 
       const verifyBaseUrl = resolveVerifyBaseUrl(req);
       const redirectBaseUrl = resolveRedirectBase(req);
-      await sendVerificationEmail(email, verifyBaseUrl, redirectBaseUrl);
+      await sendVerificationEmail(normalizedEmail, verifyBaseUrl, redirectBaseUrl);
       await prisma.user.update({
-        where: { email },
+        where: { email: normalizedEmail },
         data: { verificationEmailSentAt: now },
       });
 
@@ -287,17 +289,35 @@ export function mountEmailRoutes(app: express.Express) {
         throw new Error("invalid-email");
       }
 
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          verified: true,
+          createdAt: true,
+        },
+      });
+      const now = new Date();
       const updatedUser = await prisma.user.update({
         where: { email },
         data: {
           verified: true,
-          verifiedAt: new Date(),
+          verifiedAt: now,
           verificationEmailSentAt: null,
         },
         select: {
+          id: true,
           intakeComplete: true,
         },
       });
+      if (existingUser && !existingUser.verified) {
+        void notifyNewAccountSignup({
+          email,
+          userId: updatedUser.id,
+          source: "email_verification_complete",
+          createdAt: existingUser.createdAt,
+        });
+      }
 
       const destinationPath = updatedUser.intakeComplete ? "/dashboard" : "/intake/account";
       const redirectParams = new URLSearchParams({ verified: "1", email });

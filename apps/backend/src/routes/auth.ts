@@ -10,6 +10,7 @@ import {
 import { prisma } from "../db/prisma";
 import { verifyTurnstileToken } from "../services/turnstile";
 import { AppError } from "../middleware/errors";
+import { notifyNewAccountSignup } from "../services/signupNotification";
 
 export const router = Router();
 
@@ -121,9 +122,14 @@ router.post("/verify-otp", validate(verifyOtpSchema), async (req, res) => {
 
 router.post("/consent", validate(verificationConsentSchema), async (req, res) => {
   const { email, consentMatchmaking, consentVerification } = req.body;
+  const normalizedEmail = email.toLowerCase();
+  const existingUser = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true },
+  });
 
   const user = await prisma.user.upsert({
-    where: { email: email.toLowerCase() },
+    where: { email: normalizedEmail },
     update: {
       profile: {
         upsert: {
@@ -144,7 +150,7 @@ router.post("/consent", validate(verificationConsentSchema), async (req, res) =>
       },
     },
     create: {
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       profile: {
         create: {
           displayName: email.split("@")[0] ?? "Friend",
@@ -159,6 +165,13 @@ router.post("/consent", validate(verificationConsentSchema), async (req, res) =>
     },
     include: { profile: true },
   });
+  if (!existingUser) {
+    void notifyNewAccountSignup({
+      email: normalizedEmail,
+      userId: user.id,
+      source: "auth_consent",
+    });
+  }
 
   res.json({ ok: true, userId: user.id, consent: user.profile });
 });

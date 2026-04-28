@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { prisma } from "../db/prisma";
+import { notifyNewAccountSignup } from "./signupNotification";
 
 const OTP_EXPIRY_MINUTES = 10;
 const OTP_LENGTH = 6;
@@ -136,6 +137,10 @@ export async function verifyOtpForEmail(email: string, code: string, ip: string)
 
   await prisma.otpToken.deleteMany({ where: { email: identifier } });
 
+  const existingUser = await prisma.user.findUnique({
+    where: { email: identifier },
+    select: { id: true },
+  });
   const user = await prisma.user.upsert({
     where: { email: identifier },
     update: {
@@ -158,6 +163,13 @@ export async function verifyOtpForEmail(email: string, code: string, ip: string)
     },
     include: { profile: true },
   });
+  if (!existingUser) {
+    void notifyNewAccountSignup({
+      email: identifier,
+      userId: user.id,
+      source: "otp_verification",
+    });
+  }
 
   return user;
 }
