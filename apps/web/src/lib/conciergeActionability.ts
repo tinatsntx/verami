@@ -2,6 +2,8 @@ import { buildPlanReadinessModel, type PlanReadinessModel } from './planReadines
 import { buildWhyThisMatchBullets } from './suggestions';
 
 export type ConciergeQueueBucket =
+  | 'needs_action'
+  | 'waiting_on_member'
   | 'needs_opener_help'
   | 'conversation_stalled'
   | 'plan_assist_ready'
@@ -11,7 +13,9 @@ export type ConciergeQueueBucket =
   | 'second_date_follow_up'
   | 'graceful_close_follow_up'
   | 'safety_follow_up'
-  | 'resolved';
+  | 'resolved'
+  | 'closed'
+  | 'safety_review';
 export type ConciergeQueuePriority = 'light' | 'normal' | 'high';
 export type ConciergeActionTargetType = 'member' | 'match';
 export type ConciergeActionStatus =
@@ -785,6 +789,8 @@ export type AdminConciergeWorkspace = {
 };
 
 export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = {
+  needs_action: 'Needs action',
+  waiting_on_member: 'Waiting on member',
   needs_opener_help: 'Needs opener help',
   conversation_stalled: 'Conversation stalled',
   plan_assist_ready: 'Plan assist ready',
@@ -795,6 +801,8 @@ export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = 
   graceful_close_follow_up: 'Graceful close follow-up',
   safety_follow_up: 'Safety follow-up',
   resolved: 'Resolved',
+  closed: 'Closed',
+  safety_review: 'Safety / review',
 };
 
 export const conciergeActionStatusLabels: Record<ConciergeActionStatus, string> = {

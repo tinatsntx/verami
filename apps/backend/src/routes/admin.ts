@@ -235,6 +235,7 @@ const draftProvenanceSchema = z
 const warmIntroAudienceSchema = z.enum(["member_a", "member_b", "both"]);
 const warmIntroMemberContentSchema = z
   .object({
+    headline: z.string().trim().min(3).max(180),
     whyThisCouldWork: z.array(z.string().trim().min(3).max(180)).min(1).max(3),
     conversationStarter: z.string().trim().min(3).max(280),
     goodNextStep: z.string().trim().min(3).max(280),
@@ -449,6 +450,7 @@ function normalizeWarmIntroMemberContent(
     return undefined;
   }
   return {
+    headline: value.headline,
     whyThisCouldWork: value.whyThisCouldWork,
     conversationStarter: value.conversationStarter,
     goodNextStep: value.goodNextStep,

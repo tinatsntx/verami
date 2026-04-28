@@ -64,7 +64,8 @@ type WorkspaceParams = {
   viewerAdminId?: string | null;
 };
 
-type ConciergeQueueBucket = FollowThroughQueueBucket;
+type ConciergeActionQueueBucket = ConciergeAction['status'];
+type ConciergeQueueBucket = FollowThroughQueueBucket | ConciergeActionQueueBucket;
 type ConciergeQueuePriority = 'light' | 'normal' | 'high';
 
 type ConciergeQueueState = {
@@ -803,6 +804,8 @@ const COOLED_ACTIVITY_DAYS = 4;
 
 function emptyBucketCounts(): ConciergeBucketCounts {
   return {
+    needs_action: 0,
+    waiting_on_member: 0,
     needs_opener_help: 0,
     conversation_stalled: 0,
     plan_assist_ready: 0,
@@ -813,6 +816,8 @@ function emptyBucketCounts(): ConciergeBucketCounts {
     graceful_close_follow_up: 0,
     safety_follow_up: 0,
     resolved: 0,
+    closed: 0,
+    safety_review: 0,
   };
 }
 
@@ -845,14 +850,26 @@ function mapAttentionToPriority(
   return 'light';
 }
 
+function getActiveActionQueueBucket(action: ConciergeAction | null): ConciergeQueueBucket | null {
+  if (
+    action?.status === 'needs_action' ||
+    action?.status === 'waiting_on_member' ||
+    action?.status === 'safety_review'
+  ) {
+    return action.status;
+  }
+  return null;
+}
+
 function buildQueueStateFromFollowThrough(params: {
   summary: MatchFollowThroughSummary | MemberFollowThroughSummary | null;
   latestAction: ConciergeAction | null;
   actionCount: number;
 }): ConciergeQueueState {
   const { summary, latestAction, actionCount } = params;
+  const activeActionBucket = getActiveActionQueueBucket(latestAction);
   return {
-    bucket: summary?.queueBucket ?? 'resolved',
+    bucket: activeActionBucket ?? summary?.queueBucket ?? 'resolved',
     priority: mapAttentionToPriority(summary?.attentionLevel ?? 'light'),
     reasonSummary:
       latestAction?.summary ?? summary?.reasonSummary ?? 'No active concierge issue is open.',

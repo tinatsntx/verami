@@ -62,6 +62,7 @@ export type WarmIntroResolutionWaitingOn = "viewer" | "other_member" | "none";
 export type WarmIntroClosedReason = "archived" | "not_now" | "pass" | null;
 
 export type WarmIntroMemberContent = {
+  headline: string;
   whyThisCouldWork: string[];
   conversationStarter: string;
   goodNextStep: string;
@@ -414,6 +415,7 @@ function normalizeIsoTimestamp(value: unknown): string | null {
 
 function normalizeWarmIntroContent(value: unknown): WarmIntroMemberContent | null {
   const record = asRecord(value);
+  const headline = asString(record.headline);
   const whyThisCouldWork = Array.from(
     new Set(
       (Array.isArray(record.whyThisCouldWork) ? record.whyThisCouldWork : [])
@@ -429,6 +431,7 @@ function normalizeWarmIntroContent(value: unknown): WarmIntroMemberContent | nul
     return null;
   }
   return {
+    headline: headline ?? "",
     whyThisCouldWork,
     conversationStarter,
     goodNextStep,
@@ -760,6 +763,7 @@ function toMemberContentInput(value: unknown): Prisma.InputJsonValue | undefined
     return undefined;
   }
   return {
+    headline: normalized.headline,
     whyThisCouldWork: normalized.whyThisCouldWork,
     conversationStarter: normalized.conversationStarter,
     goodNextStep: normalized.goodNextStep,
@@ -816,7 +820,7 @@ export function serializeWarmIntroPacket(action: ConciergeAction): WarmIntroPack
     matchId: action.targetId,
     status,
     audience,
-    headline: action.summary,
+    headline: content.headline || action.summary,
     whyThisCouldWork: content.whyThisCouldWork,
     conversationStarter: content.conversationStarter,
     goodNextStep: content.goodNextStep,
