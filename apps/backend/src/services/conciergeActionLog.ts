@@ -607,14 +607,14 @@ export function deriveWarmIntroResolutionSnapshot(params: {
     params.packet.status === "ready";
 
   const status: WarmIntroResolutionStatus =
-    openerSentOrChatStarted
-      ? "opener_sent_or_chat_started"
-      : closedReason === "pass"
-        ? "intro_passed"
-        : closedReason
-          ? "intro_closed"
-          : helpRequestedMemberIds.length
-            ? "intro_help_requested"
+    closedReason === "pass"
+      ? "intro_passed"
+      : closedReason
+        ? "intro_closed"
+        : helpRequestedMemberIds.length
+          ? "intro_help_requested"
+          : openerSentOrChatStarted
+            ? "opener_sent_or_chat_started"
             : mutualInterest
               ? "intro_mutual_interest"
               : waitingOnMemberIds.length === states.length

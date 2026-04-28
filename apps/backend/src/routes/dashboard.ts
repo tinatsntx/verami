@@ -2450,6 +2450,7 @@ dashboardRouter.get(
         partner?.email ?? null,
       );
       const lastMessage = match.messages[0];
+      const chatOpenedAt = match.chatOpenedAt?.toISOString() ?? lastMessage?.createdAt.toISOString() ?? null;
       const messageCounts = messageCountsByMatch.get(match.id) ?? {
         total: lastMessage ? 1 : 0,
         viewer: lastMessage?.senderId === userId ? 1 : 0,
@@ -2465,7 +2466,7 @@ dashboardRouter.get(
         partnerName,
         status: match.status ?? 'unknown',
         createdAt: match.createdAt.toISOString(),
-        chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
+        chatOpenedAt,
         closesAt: match.closesAt?.toISOString() ?? null,
         introWindowClosed,
         unread,
@@ -2999,7 +3000,8 @@ dashboardRouter.get(
         matchId: match.id,
         requestId: (req as any).requestId ?? null,
         chemistryRerank,
-        chatOpenedAt: match.chatOpenedAt?.toISOString() ?? null,
+        chatOpenedAt:
+          match.chatOpenedAt?.toISOString() ?? match.messages[0]?.createdAt.toISOString() ?? null,
         messageCount: match.messages.length,
         plan: latestPlan,
         includeMatchOpened: true,
@@ -3150,6 +3152,17 @@ dashboardRouter.post(
         id: true,
       },
     });
+    const existingMatchViewAudit = await prisma.adminAudit.findFirst({
+      where: {
+        actor,
+        action: 'concierge_intro.viewed',
+        entityType: 'match',
+        entityId: match.id,
+      },
+      select: {
+        id: true,
+      },
+    });
     let nextPacketAction = packetAction;
     if (!existingState.viewedAt) {
       nextPacketAction = await prisma.conciergeAction.update({
@@ -3185,6 +3198,28 @@ dashboardRouter.post(
             memberSide,
           } as Prisma.InputJsonValue,
           notes: `member warm intro view | matchId=${match.id}`,
+        },
+      });
+    }
+    if (!existingMatchViewAudit) {
+      await prisma.adminAudit.create({
+        data: {
+          actor,
+          action: 'concierge_intro.viewed',
+          entityType: 'match',
+          entityId: match.id,
+          after: {
+            targetType: packetAction.targetType,
+            targetId: packetAction.targetId,
+            actionType: packetAction.actionType,
+            actionId: packetAction.id,
+            status: packetAction.status,
+            workflowStatus: packetAction.workflowStatus,
+            summary: packetAction.summary,
+            memberId: userId,
+            memberSide,
+          } as Prisma.InputJsonValue,
+          notes: `member warm intro view | actionId=${packetAction.id}`,
         },
       });
     }
