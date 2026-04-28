@@ -50,6 +50,7 @@ type WarmIntroLoopStatus =
   | 'intro_waiting_on_other_member'
   | 'intro_mutual_interest'
   | 'intro_help_requested'
+  | 'concierge_help_requested'
   | 'opener_ready'
   | 'opener_sent_or_chat_started'
   | 'intro_passed'
@@ -348,7 +349,9 @@ export function buildMatchFollowThroughSummary(
 
   const warmIntroLoop = context.warmIntroLoop;
   if (warmIntroLoop && !warmIntroLoop.openerSentOrChatStarted && context.messageCount === 0) {
-    const helpRequested = warmIntroLoop.status === 'intro_help_requested';
+    const helpRequested =
+      warmIntroLoop.status === 'intro_help_requested' ||
+      warmIntroLoop.status === 'concierge_help_requested';
     const mutualReady =
       warmIntroLoop.status === 'intro_mutual_interest' || warmIntroLoop.status === 'opener_ready';
     return buildBaseSummary({

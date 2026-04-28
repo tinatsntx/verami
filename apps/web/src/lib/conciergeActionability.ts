@@ -64,10 +64,15 @@ export type WarmIntroLoopStatus =
   | 'intro_waiting_on_other_member'
   | 'intro_mutual_interest'
   | 'intro_help_requested'
+  | 'concierge_help_requested'
   | 'opener_ready'
   | 'opener_sent_or_chat_started'
   | 'intro_passed'
   | 'intro_closed';
+
+function isWarmIntroHelpRequestedStatus(status: WarmIntroLoopStatus | null | undefined): boolean {
+  return status === 'intro_help_requested' || status === 'concierge_help_requested';
+}
 
 export type OperatorDraftProvenanceRecord = {
   suggestedPromptFamily: ConciergePromptFamily | null;
@@ -1443,7 +1448,7 @@ function buildOperatorPlanReadiness(match: MatchDossier): PlanReadinessModel {
       ? {
           openerReady: match.warmIntroLoop.openerReady,
           openerSentOrChatStarted: match.warmIntroLoop.openerSentOrChatStarted,
-          viewerAskedForHelp: match.warmIntroLoop.status === 'intro_help_requested',
+          viewerAskedForHelp: isWarmIntroHelpRequestedStatus(match.warmIntroLoop.status),
         }
       : null,
     plan: match.plan
@@ -2072,7 +2077,7 @@ export function buildConciergeActionability(
   }
 
   if (warmIntroLoop) {
-    if (warmIntroLoop.status === 'intro_help_requested') {
+    if (isWarmIntroHelpRequestedStatus(warmIntroLoop.status)) {
       return finish({
         state: 'opener_ready',
         reasonSummary:
@@ -2377,7 +2382,7 @@ export function buildConciergeDraft(
       };
     case 'opening_move_assist': {
       const readyLabel =
-        match.warmIntroLoop?.status === 'intro_help_requested'
+        isWarmIntroHelpRequestedStatus(match.warmIntroLoop?.status)
           ? 'One member explicitly asked for help opening this match.'
           : 'Mutual interest is already on file, so the opener is the main blocker now.';
       return {

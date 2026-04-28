@@ -86,7 +86,9 @@ const MATCH_JOURNEY_EXPERIMENT_KEYS: JourneyExperimentKey[] = [
   'chemistry_rerank_v1',
 ];
 
-type WarmIntroLoopStatus = WarmIntroResolutionStatus;
+type WarmIntroLoopStatus =
+  | Exclude<WarmIntroResolutionStatus, 'intro_help_requested'>
+  | 'concierge_help_requested';
 
 type WarmIntroLoopMemberState = {
   memberId: string;
@@ -600,8 +602,12 @@ type RichMatchRecord = Prisma.MatchGetPayload<{
   };
 }>;
 
+function toWarmIntroLoopStatus(status: WarmIntroResolutionStatus): WarmIntroLoopStatus {
+  return status === 'intro_help_requested' ? 'concierge_help_requested' : status;
+}
+
 function warmIntroLoopLabel(status: WarmIntroLoopStatus): string {
-  if (status === 'intro_help_requested') {
+  if (status === 'concierge_help_requested') {
     return 'Concierge help requested';
   }
   if (status === 'intro_mutual_interest') {
@@ -780,10 +786,12 @@ function buildWarmIntroLoopSummary(params: {
                 ? `The live blocker is still waiting on ${waitingOnNames.join(' and ')} to respond.`
                 : 'The intro is live, but member response is still incomplete.';
 
+  const status = toWarmIntroLoopStatus(resolution.status);
+
   return {
     packetId: warmIntro.id,
-    status: resolution.status,
-    label: warmIntroLoopLabel(resolution.status),
+    status,
+    label: warmIntroLoopLabel(status),
     summary,
     createdAt: warmIntro.createdAt,
     surfacedAt: warmIntro.updatedAt,
