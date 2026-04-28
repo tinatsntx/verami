@@ -75,7 +75,7 @@ export type SubmitIntakeResponse = {
 
 export async function fetchSession(): Promise<SessionResponse | null> {
   try {
-    return await getMemberJSON<SessionResponse>("/me");
+    return await getMemberJSON<SessionResponse>("/me", { cache: "no-store" });
   } catch (error) {
     if (error instanceof HttpError && error.response.status === 401) {
       return null;

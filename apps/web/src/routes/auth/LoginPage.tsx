@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
-import { getProviders, signIn, type AuthProviders } from "../../lib/authClient";
+import { devSignIn, getProviders, signIn, type AuthProviders } from "../../lib/authClient";
 import { MemberJourneyCard } from "../../components/member/MemberJourneyCard";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { fetchSession } from "../../api/session";
@@ -10,6 +10,8 @@ import { buildStaticMemberJourney, resolveMemberJourneyStepFromPath } from "../.
 
 const INTAKE_START_PATH = "/intake/account";
 const DASHBOARD_PATH = "/dashboard";
+const DEV_AUTH_ENABLED = import.meta.env.VITE_DEV_AUTH_ENABLED === "true";
+const DEV_AUTH_EMAIL = import.meta.env.VITE_DEV_AUTH_EMAIL ?? "browser-audit@example.com";
 
 const isDashboardPath = (value: string): boolean => {
   if (value === DASHBOARD_PATH) {
@@ -37,6 +39,7 @@ export function LoginPage() {
     }
     return raw.startsWith("/") ? raw : INTAKE_START_PATH;
   }, [location.search]);
+  const googleEnabled = useMemo(() => Boolean(providers?.google), [providers]);
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
   const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
   const emailCallbackUrl = useMemo(() => INTAKE_START_PATH, []);
@@ -206,6 +209,22 @@ export function LoginPage() {
     }
   };
 
+  const handleDevSignIn = async () => {
+    setError(null);
+    setBusyProvider("dev");
+    try {
+      const devSession = await devSignIn(DEV_AUTH_EMAIL);
+      await refreshSession();
+      const destination = await resolveRedirectTarget(callbackUrl, devSession.user);
+      navigate(destination, { replace: true });
+    } catch (err) {
+      console.error("Dev sign in failed", err);
+      setError("We could not start the local test sign in. Check the dev auth server settings.");
+    } finally {
+      setBusyProvider(null);
+    }
+  };
+
   const handleEmailSignIn = async (event?: FormEvent) => {
     event?.preventDefault();
     setError(null);
@@ -297,17 +316,34 @@ export function LoginPage() {
                   We&apos;re still checking your last session in the background. You can keep signing in now.
                 </div>
               )}
-              <button
-                type="button"
-                className={`${buttonBase} border-brand-200 bg-white text-slate-900 hover:border-brand-300 hover:bg-brand-50/40`}
-                onClick={() => void handleProvider("google")}
-                disabled={busyProvider !== null}
-              >
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                  G
-                </span>
-                Continue with Google
-              </button>
+              {googleEnabled && (
+                <button
+                  type="button"
+                  className={`${buttonBase} border-brand-200 bg-white text-slate-900 hover:border-brand-300 hover:bg-brand-50/40`}
+                  onClick={() => void handleProvider("google")}
+                  disabled={busyProvider !== null}
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+                    G
+                  </span>
+                  Continue with Google
+                </button>
+              )}
+
+              {DEV_AUTH_ENABLED && (
+                <button
+                  type="button"
+                  data-testid="dev-auth-login"
+                  className={`${buttonBase} border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-300 hover:bg-emerald-100`}
+                  onClick={() => void handleDevSignIn()}
+                  disabled={busyProvider !== null}
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700">
+                    D
+                  </span>
+                  Continue with local dev account
+                </button>
+              )}
 
               {appleEnabled && (
                 <button

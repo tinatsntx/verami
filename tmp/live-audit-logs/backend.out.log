@@ -1,0 +1,45 @@
+
+> duet-backend@0.1.0 dev
+> tsx watch src/server.ts
+
+[concierge-profiler] seeded in-memory candidate index: 48
+[cors] allowlist: [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://duet-concierge-web.onrender.com',
+  'https://verami.app',
+  'https://www.verami.app',
+  'https://intake.verami.app',
+  'https://verami-landing.onrender.com',
+  'https://verami-intake-web-node.onrender.com',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173'
+]
+[duet] API listening on http://localhost:4000 (bound to 0.0.0.0)
+{"level":"info","msg":"http_request","requestId":"req_13bd7b98-a231-4558-8be7-488f9e95de7e","method":"GET","path":"/v1/meta","status":200,"durationMs":3.933}
+{"level":"info","msg":"http_request","requestId":"req_67373fd0-8901-4e85-852e-dd8d8d2a93a7","method":"GET","path":"/me","status":401,"durationMs":5.956}
+{"level":"info","msg":"http_request","requestId":"req_a21de790-f9ca-4aed-8c17-dc744ed8d976","method":"GET","path":"/v1/csrf-token","status":304,"durationMs":0.702}
+{"level":"info","msg":"http_request","requestId":"req_cbbdba7c-eb1b-4347-814b-48cf792e844a","method":"POST","path":"/v1/launch/status","status":500,"durationMs":20.956}
+{"level":"info","msg":"http_request","requestId":"req_1bab02ea-0451-485e-b01e-8a164180ff23","method":"GET","path":"/me","status":401,"durationMs":2.076}
+{"level":"info","msg":"http_request","requestId":"req_4dd6cbd5-9f87-43f0-ae3f-80b351413f07","method":"GET","path":"/v1/csrf-token","status":304,"durationMs":0.648}
+{"level":"info","msg":"http_request","requestId":"req_3c557ee8-a746-4e62-b8cc-972df4f4f73d","method":"POST","path":"/v1/launch/status","status":500,"durationMs":5.523}
+{"level":"info","msg":"http_request","requestId":"req_b0ea8c81-2b91-404d-80f8-2bcadc4fe411","method":"GET","path":"/me","status":401,"durationMs":2.482}
+{"level":"info","msg":"http_request","requestId":"req_5f120315-7829-482e-9c88-5ff0b0db9c0e","method":"GET","path":"/me","status":401,"durationMs":1.836}
+{"level":"info","msg":"http_request","requestId":"req_580741af-c64b-4e2c-ba29-80ee6969f73a","method":"GET","path":"/me","status":401,"durationMs":2.294}
+{"level":"info","msg":"http_request","requestId":"req_1ffb509b-5de6-4ecd-ac8a-189ececf4b8c","method":"GET","path":"/me","status":401,"durationMs":3.938}
+{"level":"info","msg":"http_request","requestId":"req_ac971c18-5a55-46c9-96d6-6d4114fb2418","method":"GET","path":"/me","status":401,"durationMs":4.479}
+{"level":"info","msg":"http_request","requestId":"req_3060adb0-9e1f-4f89-b925-b109ddf26f25","method":"GET","path":"/me","status":401,"durationMs":2.095}
+{"level":"info","msg":"http_request","requestId":"req_af3ef10b-c18f-4950-b7b5-5eb167e6dd8a","method":"GET","path":"/me","status":401,"durationMs":3.909}
+{"level":"info","msg":"http_request","requestId":"req_5aab5c77-f8e1-457f-9bb7-228f427a393f","method":"GET","path":"/me","status":401,"durationMs":4.055}
+{"level":"info","msg":"http_request","requestId":"req_1b692229-fc16-4e1b-8737-663e32d00832","method":"GET","path":"/me","status":401,"durationMs":2.165}
+{"level":"info","msg":"http_request","requestId":"req_8d02a86e-5428-40b6-bf30-ad7386659483","method":"GET","path":"/me","status":401,"durationMs":2.055}
+{"level":"info","msg":"http_request","requestId":"req_9dafe8c6-87f5-48fa-9aa4-873f2bd70362","method":"GET","path":"/me","status":401,"durationMs":1.401}
+{"level":"info","msg":"http_request","requestId":"req_40b7ef35-f625-4ab9-804f-aece34f77168","method":"GET","path":"/v1/me/dashboard","status":401,"durationMs":3.6}
+{"level":"info","msg":"http_request","requestId":"req_b9b48ac9-f023-4c9c-818a-abae81195686","method":"GET","path":"/me","status":401,"durationMs":1.443}
+{"level":"info","msg":"http_request","requestId":"req_f436c52c-7dce-4eb0-9e83-e3bd1f4e17d5","method":"GET","path":"/me","status":401,"durationMs":3.834}
+{"level":"info","msg":"http_request","requestId":"req_24744923-34a6-42ca-b9e3-b14e572f36a4","method":"GET","path":"/me","status":401,"durationMs":3.311}
+{"level":"info","msg":"http_request","requestId":"req_d879a3de-3d56-4ac5-bb4f-126f3b2e0aeb","method":"GET","path":"/me","status":401,"durationMs":1.996}
+{"level":"info","msg":"http_request","requestId":"req_b4c6c1f0-e4b3-459b-bb82-612c6432aa2e","method":"GET","path":"/v1/csrf-token","status":304,"durationMs":0.334}
+{"level":"info","msg":"http_request","requestId":"req_ba9dffe7-b78d-447b-8036-6a5ad3b050d8","method":"POST","path":"/v1/launch/waitlist","status":500,"durationMs":4.647}

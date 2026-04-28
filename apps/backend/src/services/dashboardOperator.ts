@@ -68,6 +68,11 @@ function normalizeStatus(value: string | null | undefined): string {
   return (value ?? "").trim().toUpperCase();
 }
 
+function isRcfaComplete(value: string | null | undefined): boolean {
+  const status = normalizeStatus(value);
+  return status === "COMPLETE" || status === "COMPLETED";
+}
+
 function pushAction(
   map: Map<string, DashboardNextBestAction>,
   action: Omit<DashboardNextBestAction, "priority"> & { priority?: number },
@@ -88,7 +93,7 @@ export function buildDashboardNextBestActions(
   const actions = new Map<string, DashboardNextBestAction>();
   const selfieApproved = normalizeStatus(input.verification.selfieStatus) === "APPROVED";
   const faceCheckPassed = normalizeStatus(input.verification.faceCheckStatus) === "PASSED";
-  const rcfaStatus = normalizeStatus(input.rcfa.status);
+  const rcfaComplete = isRcfaComplete(input.rcfa.status);
   const unreadMatch = input.matches.find((item) => item.unread);
   const newChatWithoutMessage = input.matches.find(
     (item) => item.status === "chat_open" && !item.introWindowClosed && !item.lastMessage,
@@ -194,17 +199,17 @@ export function buildDashboardNextBestActions(
     });
   }
 
-  if (rcfaStatus !== "COMPLETE" || input.rcfa.interpretability === "NOT_INTERPRETABLE") {
+  if (!rcfaComplete || input.rcfa.interpretability === "NOT_INTERPRETABLE") {
     pushAction(actions, {
       key: "complete_rcfa",
       category: "assessment",
-      title: rcfaStatus === "COMPLETE" ? "Retake RCFA" : "Complete RCFA Quick",
+      title: rcfaComplete ? "Retake RCFA" : "Complete RCFA Quick",
       detail:
         input.rcfa.interpretability === "NOT_INTERPRETABLE"
           ? "Your last RCFA result is not usable for ranking yet. A calm retake will restore those process-fit signals."
           : "RCFA adds process-fit signals that sharpen explanations and improve match prioritization.",
-      ctaLabel: "Continue intake",
-      ctaPath: "/intake/account",
+      ctaLabel: rcfaComplete ? "Retake RCFA" : "Start RCFA",
+      ctaPath: "/intake/rcfa",
       conciergeMode: "coach",
       conciergePrompt:
         input.rcfa.interpretability === "NOT_INTERPRETABLE"
@@ -218,8 +223,8 @@ export function buildDashboardNextBestActions(
       category: "assessment",
       title: "Refresh RCFA later",
       detail: "Your RCFA is usable with caution. A cleaner retake later will make those signals more reliable.",
-      ctaLabel: "Review intake",
-      ctaPath: "/intake/account",
+      ctaLabel: "Review RCFA",
+      ctaPath: "/intake/rcfa",
       conciergeMode: "coach",
       conciergePrompt: "Help me decide whether I should refresh RCFA now or wait until later.",
       priority: 62,

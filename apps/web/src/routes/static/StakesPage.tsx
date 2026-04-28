@@ -98,7 +98,7 @@ function blockedMessage(reason: StakeAccessBlockReason): { text: string; ctaHref
 export function StakesPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { session } = useSession();
+  const { session, status: sessionStatus } = useSession();
   const approvalKeyRef = useRef<string | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -162,6 +162,22 @@ export function StakesPage() {
 
   useEffect(() => {
     let active = true;
+    if (sessionStatus === "initial" || sessionStatus === "loading") {
+      setSummaryLoading(true);
+      return () => {
+        active = false;
+      };
+    }
+    if (!session) {
+      setSummary(null);
+      setAccessBlockedReason("membership_required");
+      setError(null);
+      setSummaryLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     setSummaryLoading(true);
     void fetchDashboardSummary()
       .then((payload) => {
@@ -178,6 +194,11 @@ export function StakesPage() {
       })
       .catch((err) => {
         if (!active) return;
+        if (err instanceof HttpError && (err.response.status === 401 || err.response.status === 403)) {
+          setAccessBlockedReason("membership_required");
+          setError(null);
+          return;
+        }
         console.error("stakes summary load failed", err);
         setError("We couldn’t load your account status right now.");
       })
@@ -190,7 +211,7 @@ export function StakesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [session, sessionStatus]);
 
   useEffect(() => {
     if (!eligibleMatches.length) {

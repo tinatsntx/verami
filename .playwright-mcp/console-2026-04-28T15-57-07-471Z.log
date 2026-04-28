@@ -1,0 +1,18 @@
+[     560ms] [ERROR] Access to fetch at 'https://api.verami.app/me' from origin 'http://127.0.0.1:3100' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:3100/login?callbackUrl=%2Fintake%2Frcfa:0
+[     560ms] [ERROR] Failed to load resource: net::ERR_FAILED @ https://api.verami.app/me:0
+[     561ms] [ERROR] Failed to refresh session TypeError: Failed to fetch
+    at u (http://127.0.0.1:3100/assets/index.js:67:10145)
+    at async sa (http://127.0.0.1:3100/assets/index.js:67:10230)
+    at async ak (http://127.0.0.1:3100/assets/index.js:67:11119)
+    at async http://127.0.0.1:3100/assets/index.js:67:12592 @ http://127.0.0.1:3100/assets/index.js:66
+[    6612ms] [ERROR] Access to fetch at 'https://api.verami.app/v1/intake/draft?email=browser-audit%40example.com' from origin 'http://127.0.0.1:3100' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:3100/intake/rcfa:0
+[    6612ms] [ERROR] Failed to load resource: net::ERR_FAILED @ https://api.verami.app/v1/intake/draft?email=browser-audit%40example.com:0
+[    6614ms] [ERROR] Access to fetch at 'https://api.verami.app/v1/rcfa/start' from origin 'http://127.0.0.1:3100' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:3100/intake/rcfa:0
+[    6614ms] [ERROR] Failed to load resource: net::ERR_FAILED @ https://api.verami.app/v1/rcfa/start:0
+[    6688ms] [ERROR] Access to fetch at 'https://api.verami.app/me' from origin 'http://127.0.0.1:3100' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource. @ http://127.0.0.1:3100/intake/rcfa:0
+[    6688ms] [ERROR] Failed to load resource: net::ERR_FAILED @ https://api.verami.app/me:0
+[    6688ms] [ERROR] Failed to refresh session TypeError: Failed to fetch
+    at u (http://127.0.0.1:3100/assets/index.js:67:10145)
+    at async sa (http://127.0.0.1:3100/assets/index.js:67:10230)
+    at async ak (http://127.0.0.1:3100/assets/index.js:67:11119)
+    at async http://127.0.0.1:3100/assets/index.js:67:12592 @ http://127.0.0.1:3100/assets/index.js:66

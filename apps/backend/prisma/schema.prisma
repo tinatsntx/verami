@@ -1057,6 +1057,7 @@ model ConciergeAction {
   reasonTagsJson Json?                     @map("reason_tags_json")
   memberContentJson Json?                  @map("member_content_json")
   memberStateJson Json?                    @map("member_state_json")
+  draftProvenanceJson Json?                @map("draft_provenance_json")
   draftText      String?                   @map("draft_text")
   createdBy      String                    @map("created_by")
   updatedBy      String?                   @map("updated_by")

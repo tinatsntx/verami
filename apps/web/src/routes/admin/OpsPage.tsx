@@ -17,6 +17,7 @@ import { NudgeActionCard, type NudgeActionFormState } from '../../components/adm
 import { ConciergeQueueList } from '../../components/admin/ConciergeQueueList';
 import { MatchDossierCard } from '../../components/admin/MatchDossierCard';
 import { MemberDossierCard } from '../../components/admin/MemberDossierCard';
+import { getJSON, patchJSON, postJSON } from '../../api/http';
 import {
   buildConciergeDraft,
   buildConciergeActionability,
@@ -28,6 +29,7 @@ import {
   type AdminConciergeWorkspace,
   type ConciergeActionRecord,
   type ConciergePromptFamily,
+  type OperatorDraftProvenanceRecord,
   type ConciergeActionTargetType,
   type ConciergeActionType,
   type ConciergeQueueBucket,
@@ -888,44 +890,15 @@ type PilotHealthSnapshot = {
 type LoadState = 'idle' | 'loading' | 'error';
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(path, { credentials: 'include' });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return getJSON<T>(path);
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return postJSON<T>(path, body);
 }
 
 async function patchJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || `Request failed (${res.status})`);
-  }
-  return (await res.json()) as T;
+  return patchJSON<T>(path, body);
 }
 
 function isoToLocalInput(value: string | null): string {
@@ -1223,6 +1196,7 @@ function buildEmptyNudgeActionForm(promptFamily: ConciergePromptFamily): NudgeAc
   return {
     workflowStatus: 'drafted',
     promptFamily,
+    overrideReason: 'other',
     summary: '',
     draftText: '',
     internalNote: '',
@@ -1247,12 +1221,35 @@ function hydrateNudgeActionForm(
 
   return {
     workflowStatus: action.guidedNudge.status,
-    promptFamily,
+    promptFamily:
+      action.draftProvenance?.chosenPromptFamily ??
+      action.draftProvenance?.suggestedPromptFamily ??
+      promptFamily,
+    overrideReason: action.draftProvenance?.overrideReason ?? 'other',
     summary: action.summary,
     draftText: action.guidedNudge.draftText ?? action.draftText ?? '',
     internalNote: action.body ?? '',
     assignedTo: action.assignedTo ?? assignedTo ?? '',
     reasonTagsCsv: action.reasonTags.join(', '),
+  };
+}
+
+function buildDraftProvenance(
+  actionability: ReturnType<typeof buildConciergeActionability>,
+  chosenPromptFamily: ConciergePromptFamily,
+  overrideReason: NudgeActionFormState['overrideReason'],
+): OperatorDraftProvenanceRecord {
+  const suggestedPromptFamily = actionability?.suggestedPromptFamily ?? null;
+  const followedSuggestedFamily = suggestedPromptFamily
+    ? chosenPromptFamily === suggestedPromptFamily
+    : null;
+
+  return {
+    suggestedPromptFamily,
+    suggestedDraftPosture: actionability?.operatorDraftPosture ?? null,
+    chosenPromptFamily,
+    followedSuggestedFamily,
+    overrideReason: followedSuggestedFamily === false ? overrideReason || 'other' : null,
   };
 }
 
@@ -2327,6 +2324,11 @@ export function OpsPage() {
       summary: nudgeActionForm.summary.trim(),
       body: nudgeActionForm.internalNote.trim() || null,
       reasonTags: parseReasonTagsCsv(nudgeActionForm.reasonTagsCsv),
+      draftProvenance: buildDraftProvenance(
+        conciergeActionability,
+        nudgeActionForm.promptFamily,
+        nudgeActionForm.overrideReason,
+      ),
       draftText: nudgeActionForm.draftText.trim() || null,
       assignedTo: nudgeActionForm.assignedTo.trim() || null,
     };

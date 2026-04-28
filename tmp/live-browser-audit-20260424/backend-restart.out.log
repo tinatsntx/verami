@@ -1,0 +1,66 @@
+
+> duet-backend@0.1.0 dev
+> tsx watch src/server.ts
+
+[concierge-profiler] seeded in-memory candidate index: 48
+[cors] allowlist: [
+  'https://duet-concierge-web.onrender.com',
+  'https://verami.app',
+  'https://www.verami.app',
+  'https://intake.verami.app',
+  'https://verami-landing.onrender.com',
+  'https://verami-intake-web-node.onrender.com',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173',
+  'http://127.0.0.1:3000',
+  'http://localhost:3000'
+]
+[duet] API listening on http://localhost:4000 (bound to 0.0.0.0)
+{"level":"info","msg":"http_request","requestId":"req_f6b7749b-2727-4b4e-9fe2-68d0aa5d27cc","method":"GET","path":"/health","status":200,"durationMs":4.05}
+{"level":"info","msg":"http_request","requestId":"req_374997b5-ef22-4c16-a959-063d96e2b77f","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":5373.914,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_bab45cad-4472-4f45-8938-030e7a929315","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":1.675}
+{"level":"info","msg":"http_request","requestId":"req_e15e0899-c1ff-4472-982e-87fc21db38f6","method":"GET","path":"/me","status":200,"durationMs":964.126,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d2751185-77ec-49c6-b7de-5712e4a43c22","method":"GET","path":"/me","status":200,"durationMs":869.885,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a30fc896-c83a-4e73-950c-6d2dd34a322b","method":"GET","path":"/me","status":200,"durationMs":883.121,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_2fea25b1-ffab-4b70-998b-293b4d88dcf6","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":3044.945,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c466ee27-0b9d-4978-b9e3-d7b005e1c2d6","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":1.097}
+{"level":"info","msg":"http_request","requestId":"req_5e669c5f-6ce4-468c-aefa-732ab8a17502","method":"GET","path":"/me","status":200,"durationMs":712.764,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a5a10255-aaac-46b6-baaf-7b334a0f9dfa","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.9}
+{"level":"info","msg":"http_request","requestId":"req_911a2c31-71e2-447e-9e78-fcc5f1f75d55","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.856}
+{"level":"info","msg":"http_request","requestId":"req_adc27f3c-ad5b-474e-8da3-27cef5794cf3","method":"GET","path":"/api/admin/memberships/past-due","status":200,"durationMs":381.785,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c004a95e-a996-4085-86fc-6874a67518a1","method":"GET","path":"/api/admin/stakes/active","status":200,"durationMs":467.257,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_9e0092af-8f74-4c89-af78-72c05fc193dc","method":"GET","path":"/api/admin/experiments/journey/readout","status":200,"durationMs":433.627,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_8d5cd7da-de5f-4b49-87e7-ff67988f16ad","method":"GET","path":"/api/admin/experiments/chemistry-rerank/evaluation","status":200,"durationMs":612.225,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4d7e5f25-30fe-4c64-a1e3-134e1d13d989","method":"GET","path":"/api/admin/identity?state=pending","status":200,"durationMs":1278.302,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f08f0512-198f-4d5a-aeb0-1fbebab35cd2","method":"GET","path":"/api/admin/experiments/match-ranking/rollout","status":200,"durationMs":1286.218,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_225bba36-0972-4e53-acd1-84a9545b8184","method":"GET","path":"/api/admin/concierge/workspace","status":200,"durationMs":350.303,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6be10b47-ddf4-4269-831b-dad9e16d4210","method":"GET","path":"/me","status":200,"durationMs":1989.129,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b8a0874a-3d6d-4a19-81bb-402f734ad7dd","method":"GET","path":"/api/admin/release/evidence","status":200,"durationMs":1432.737,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_2ad13148-46df-4bf2-a8e5-cc84a179c17a","method":"GET","path":"/api/admin/match-ops/metrics?limit=7","status":200,"durationMs":3807.151,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_2e878619-eb90-489e-81ed-623073a50225","method":"GET","path":"/api/admin/pilot/health","status":200,"durationMs":4284.151,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6be1cf4e-b11d-4a13-8683-4d294331416f","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.814}
+{"level":"info","msg":"http_request","requestId":"req_bbf1bfdb-f967-4599-81cc-a29871b210b3","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.946}
+{"level":"info","msg":"http_request","requestId":"req_03353425-1264-4ddc-8bd3-50b48457717e","method":"GET","path":"/me","status":200,"durationMs":630.662,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_8bd91f3b-6165-4546-9428-2db70465d222","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":1.07}
+{"level":"info","msg":"http_request","requestId":"req_a37ce46e-1dd8-43ff-aa0d-6e897fc2a52e","method":"GET","path":"/me","status":200,"durationMs":661.589,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f5e5a1e6-0b0f-49bb-af7d-4718210e85ac","method":"GET","path":"/api/identity/status?userId=me","status":200,"durationMs":750.515,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_8281d8e0-4038-40d0-8544-d87dfbb65801","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":2660.71,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_dbcfd001-8f9c-4e8a-ac1b-48476ce5e2fc","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.497}
+{"level":"info","msg":"http_request","requestId":"req_cd180a0e-c4e6-49e3-8ae5-4134b29c2762","method":"GET","path":"/me","status":200,"durationMs":663.557,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_762f678c-1a9b-4533-b61d-324806a4bf6c","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":2197.098,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_e20929a3-666c-4924-89b4-32a21d4da3d5","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.453}
+{"level":"info","msg":"http_request","requestId":"req_7d98d532-85ef-4ec8-b1b1-f3173a490d52","method":"GET","path":"/me","status":200,"durationMs":793.078,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b9656d05-e94d-46d8-a312-ea1316bf4bc7","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.586}
+{"level":"info","msg":"http_request","requestId":"req_c925f846-4b25-40f2-8963-ef5d47708a32","method":"GET","path":"/api/admin/memberships/past-due","status":200,"durationMs":305.267,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_17758b1e-f53f-4a61-b0e5-416a53e744fe","method":"GET","path":"/api/admin/stakes/active","status":200,"durationMs":312.914,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4ef7975e-2a13-45f3-b05a-802d876078b0","method":"GET","path":"/api/admin/identity?state=pending","status":200,"durationMs":381.517,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f3ca16a9-a6a2-46bf-9759-6c0d326b2033","method":"GET","path":"/api/admin/experiments/match-ranking/rollout","status":200,"durationMs":393.265,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4c8eb405-3e32-4734-9054-665eaf24856a","method":"GET","path":"/me","status":200,"durationMs":521.889,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_8e2f7559-0d6d-4cf8-a99b-48a860e29e6b","method":"GET","path":"/api/admin/experiments/chemistry-rerank/evaluation","status":200,"durationMs":457.77,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_56aab097-5e5b-4dbe-9035-117b38753a8c","method":"GET","path":"/api/admin/experiments/journey/readout","status":200,"durationMs":504.23,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0d67491a-070e-4e63-9f36-1df12da5a86e","method":"GET","path":"/api/admin/concierge/workspace","status":200,"durationMs":499.299,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a09b0bd2-e99c-4c54-930f-de09ba2cd517","method":"GET","path":"/api/admin/release/evidence","status":200,"durationMs":1080.942,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_1f493958-e75b-48a1-b5d8-d13fabb04e9f","method":"GET","path":"/api/admin/match-ops/metrics?limit=7","status":200,"durationMs":3340.486,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_5773654f-725e-4e8a-a5f0-e85465b0ddd9","method":"GET","path":"/api/admin/pilot/health","status":200,"durationMs":4399.816,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}

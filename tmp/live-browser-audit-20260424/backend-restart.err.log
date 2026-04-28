@@ -1,0 +1,10 @@
+API key does not start with "SG.".
+[match-operating-metrics] projection table unavailable: match_system_kpi_daily
+[match-operating-metrics] projection table unavailable: user_match_metrics
+npm error Lifecycle script `dev` failed with error:
+npm error code 4294967295
+npm error path C:\Users\mstin\code\duet-concierge\apps\backend
+npm error workspace duet-backend@0.1.0
+npm error location C:\Users\mstin\code\duet-concierge\apps\backend
+npm error command failed
+npm error command C:\windows\system32\cmd.exe /d /s /c tsx watch src/server.ts

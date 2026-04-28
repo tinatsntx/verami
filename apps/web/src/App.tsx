@@ -114,8 +114,10 @@ export function App() {
             <Route path="/mobile/chemistry-scan" element={<ChemistryMobileRedirectPage />} />
             <Route path="/verify/selfie" element={<SelfieCapturePage />} />
             <Route path="/verify/id-age-check" element={<IdAgeCheckPage />} />
-            <Route path="/admin" element={<AdminConsole />} />
-            <Route path="/admin/ops" element={<OpsPage />} />
+            <Route element={<RequireAuth />}>
+              <Route path="/admin" element={<AdminConsole />} />
+              <Route path="/admin/ops" element={<OpsPage />} />
+            </Route>
             <Route path="/admin/deletion" element={<AdminDeletionConsole />} />
             <Route path="*" element={<Navigate to="/intake/account" replace />} />
           </Routes>

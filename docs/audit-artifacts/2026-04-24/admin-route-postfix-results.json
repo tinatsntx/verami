@@ -1,0 +1,318 @@
+[
+  {
+    "name": "desktop-admin-postfix",
+    "url": "http://localhost:3000/admin",
+    "screenshot": "C:\\Users\\mstin\\code\\duet-concierge\\docs\\audit-artifacts\\2026-04-24\\desktop-admin-postfix.png",
+    "snapshot": "- main:\n  - generic: Verami\n  - heading \"Log into your account\" [level=1]\n  - paragraph: Continue with a trusted provider to pick up at the right member step instead of guessing where Verami will send you next.\n  - article:\n    - heading \"What happens after sign-in\" [level=2]\n    - paragraph: Verami checks whether you should land in verification, profile setup, curated matches, planning, or safety tools instead of forcing you back to the start.\n    - paragraph: Join\n    - generic: Current\n    - generic: Coming up\n    - paragraph: Join Verami\n    - paragraph: Verify\n    - generic: Coming up\n    - paragraph: Verify trust basics\n    - paragraph: Profile\n    - generic: Coming up\n    - paragraph: Build your profile\n    - paragraph: Matches\n    - generic: Coming up\n    - paragraph: Receive curated matches\n    - paragraph: Plans\n    - generic: Coming up\n    - paragraph: Move toward real plans\n    - paragraph: Safety\n    - generic: Coming up\n    - paragraph: Keep safety tools close\n  - button \"G Continue with Google\":\n    - generic: G\n    - text: Continue with Google\n  - button \"Continue with Email\" [disabled]\n  - text: By continuing you agree to Verami's\n  - link \"terms\":\n    - /url: /terms\n  - text: and\n  - link \"privacy policy\":\n    - /url: /privacy\n  - text: .\n  - paragraph: Members\n  - heading \"Make every introduction feel intentional.\" [level=2]\n  - paragraph: Verami pairs you with a concierge and a tailored journey. Sign in to pick up right where you left off.\n  - generic: Secure OAuth sessions. Your account details never leave the Verami platform.",
+    "logs": [
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:37:22.699Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:37:22.701Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:37:22.702Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:37:22.760Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:37:23.331Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:37:23.519Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:38:54.215Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:38:54.216Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:38:54.270Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:38:54.281Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:38:54.600Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:38:54.879Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:40:04.771Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:40:04.772Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:04.793Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:04.799Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:40:05.012Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:05.190Z",
+        "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:05.196Z",
+        "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:40:05.284Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+        "timestamp": "2026-04-24T14:41:04.018Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+        "timestamp": "2026-04-24T14:41:10.903Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+        "timestamp": "2026-04-24T16:59:37.070Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+        "timestamp": "2026-04-24T16:59:37.080Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T16:59:37.470Z",
+        "url": "http://localhost:3000/assets/index.js"
+      }
+    ]
+  },
+  {
+    "name": "desktop-admin-ops-postfix",
+    "url": "http://localhost:3000/login?callbackUrl=%2Fadmin%2Fops",
+    "screenshot": "C:\\Users\\mstin\\code\\duet-concierge\\docs\\audit-artifacts\\2026-04-24\\desktop-admin-ops-postfix.png",
+    "snapshot": "- main:\n  - generic: Verami\n  - heading \"Log into your account\" [level=1]\n  - paragraph: Continue with a trusted provider to pick up at the right member step instead of guessing where Verami will send you next.\n  - article:\n    - heading \"What happens after sign-in\" [level=2]\n    - paragraph: Verami checks whether you should land in verification, profile setup, curated matches, planning, or safety tools instead of forcing you back to the start.\n    - paragraph: Join\n    - generic: Current\n    - generic: Coming up\n    - paragraph: Join Verami\n    - paragraph: Verify\n    - generic: Coming up\n    - paragraph: Verify trust basics\n    - paragraph: Profile\n    - generic: Coming up\n    - paragraph: Build your profile\n    - paragraph: Matches\n    - generic: Coming up\n    - paragraph: Receive curated matches\n    - paragraph: Plans\n    - generic: Coming up\n    - paragraph: Move toward real plans\n    - paragraph: Safety\n    - generic: Coming up\n    - paragraph: Keep safety tools close\n  - button \"G Continue with Google\":\n    - generic: G\n    - text: Continue with Google\n  - button \"Continue with Email\" [disabled]\n  - text: By continuing you agree to Verami's\n  - link \"terms\":\n    - /url: /terms\n  - text: and\n  - link \"privacy policy\":\n    - /url: /privacy\n  - text: .\n  - paragraph: Members\n  - heading \"Make every introduction feel intentional.\" [level=2]\n  - paragraph: Verami pairs you with a concierge and a tailored journey. Sign in to pick up right where you left off.\n  - generic: Secure OAuth sessions. Your account details never leave the Verami platform.",
+    "logs": [
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:37:22.699Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:37:22.701Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:37:22.702Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:37:22.760Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:37:23.331Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:37:23.519Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:38:54.215Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:38:54.216Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:38:54.270Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:38:54.281Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:38:54.600Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:38:54.879Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+        "timestamp": "2026-04-24T14:40:04.771Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+        "timestamp": "2026-04-24T14:40:04.772Z",
+        "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:04.793Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:04.799Z",
+        "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:40:05.012Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:05.190Z",
+        "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+      },
+      {
+        "level": "warn",
+        "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T14:40:05.196Z",
+        "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+        "timestamp": "2026-04-24T14:40:05.284Z",
+        "url": "http://localhost:5173/src/hooks/useSession.tsx"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+        "timestamp": "2026-04-24T14:41:04.018Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+        "timestamp": "2026-04-24T14:41:10.903Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+        "timestamp": "2026-04-24T16:59:37.070Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+        "timestamp": "2026-04-24T16:59:37.080Z",
+        "url": "http://localhost:3000/assets/index.js"
+      },
+      {
+        "level": "error",
+        "message": "SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+        "timestamp": "2026-04-24T16:59:37.470Z",
+        "url": "http://localhost:3000/assets/index.js"
+      }
+    ]
+  }
+]

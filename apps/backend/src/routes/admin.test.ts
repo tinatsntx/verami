@@ -383,11 +383,26 @@ describeDb("admin match ops metrics", () => {
         status: "waiting_on_member",
         summary: "Waiting on Jordan to confirm the final time window.",
         draftText: "Quick check-in: does Thursday at 6 still work for both of you?",
+        draftProvenance: {
+          suggestedPromptFamily: "light_plan_ask",
+          suggestedDraftPosture: "direct_reversible",
+          chosenPromptFamily: "specific_plan_proposal",
+          followedSuggestedFamily: false,
+          overrideReason: "needed_more_direct_tone",
+        },
       })
       .expect(200);
 
     expect(updateResponse.body?.item?.status).toBe("waiting_on_member");
     expect(updateResponse.body?.item?.draftText).toContain("Thursday at 6");
+    expect(updateResponse.body?.item?.draftProvenance).toEqual(
+      expect.objectContaining({
+        suggestedPromptFamily: "light_plan_ask",
+        chosenPromptFamily: "specific_plan_proposal",
+        followedSuggestedFamily: false,
+        overrideReason: "needed_more_direct_tone",
+      }),
+    );
 
     const workspaceResponse = await request(app)
       .get(`/api/admin/concierge/workspace?matchId=${matchId}&memberId=${userAId}`)
@@ -422,13 +437,23 @@ describeDb("admin match ops metrics", () => {
         expect.objectContaining({
           id: conciergeActionId,
           actionType: "match_plan_support",
+          draftProvenance: expect.objectContaining({
+            followedSuggestedFamily: false,
+            overrideReason: "needed_more_direct_tone",
+          }),
         }),
       ]),
     );
     expect(workspaceResponse.body?.workspace?.actions?.match?.timeline).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ eventType: "concierge_action.create" }),
-        expect.objectContaining({ eventType: "concierge_action.update", status: "waiting_on_member" }),
+        expect.objectContaining({
+          eventType: "concierge_action.update",
+          status: "waiting_on_member",
+          draftProvenance: expect.objectContaining({
+            followedSuggestedFamily: false,
+          }),
+        }),
       ]),
     );
   });
@@ -513,6 +538,12 @@ describeDb("admin match ops metrics", () => {
         body: "Only use if the thread stays one-sided through tomorrow.",
         reasonTags: ["needs_warm_nudge", "quiet_thread"],
         assignedTo: "ops-owner-1",
+        draftProvenance: {
+          suggestedPromptFamily: "momentum_nudge",
+          suggestedDraftPosture: "soft_scaffold",
+          chosenPromptFamily: "momentum_nudge",
+          followedSuggestedFamily: true,
+        },
         draftText:
           "Hi Jordan - if you are still open to this match, one simple reply is enough to keep it moving.",
       })
@@ -522,6 +553,14 @@ describeDb("admin match ops metrics", () => {
     expect(guidedNudgeCreateResponse.body?.item?.guidedNudge).toEqual(
       expect.objectContaining({
         status: "drafted",
+      }),
+    );
+    expect(guidedNudgeCreateResponse.body?.item?.draftProvenance).toEqual(
+      expect.objectContaining({
+        suggestedPromptFamily: "momentum_nudge",
+        chosenPromptFamily: "momentum_nudge",
+        followedSuggestedFamily: true,
+        overrideReason: null,
       }),
     );
 
@@ -633,6 +672,44 @@ describeDb("admin match ops metrics", () => {
           expect.stringContaining("asked for help opening"),
         ]),
       }),
+    );
+  });
+
+  it("rejects invalid guided nudge workflow updates even when actionType is omitted", async () => {
+    const createResponse = await request(app)
+      .post("/api/admin/concierge/actions")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        targetType: "match",
+        targetId: matchId,
+        actionType: "guided_nudge",
+        status: "needs_action",
+        workflowStatus: "drafted",
+        summary: "Draft a gentle follow-up for the quieter side.",
+        draftText:
+          "Hi Jordan - if you're still open to this, one simple reply is enough to keep it moving.",
+      })
+      .expect(201);
+
+    const actionId = createResponse.body?.item?.id ?? "";
+    expect(actionId).toBeTruthy();
+
+    const response = await request(app)
+      .patch(`/api/admin/concierge/actions/${actionId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        workflowStatus: "ready",
+      })
+      .expect(400);
+
+    expect(response.body?.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: ["workflowStatus"],
+          message:
+            "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+        }),
+      ]),
     );
   });
 });

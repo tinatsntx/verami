@@ -33,7 +33,7 @@ describe("relationshipProfile", () => {
         tagCount: 4,
       },
       rcfa: {
-        status: "COMPLETE",
+        status: "COMPLETED",
         interpretability: "INTERPRETABLE",
         dataQualityScore: 94,
         highlights: ["conflict repair: tends to repair quickly after stress"],
@@ -53,6 +53,7 @@ describe("relationshipProfile", () => {
     expect(summary.trustScore).toBeGreaterThanOrEqual(90);
     expect(summary.outcomeScore).toBeGreaterThanOrEqual(80);
     expect(summary.summaryBullets.length).toBeGreaterThan(1);
+    expect(summary.summaryBullets.join(" ")).not.toContain("RCFA is still incomplete");
   });
 
   it("reduces outcome score when reports and failed dates stack up", () => {

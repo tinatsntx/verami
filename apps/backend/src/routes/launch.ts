@@ -24,8 +24,29 @@ import { haversineMiles, type LaunchGateDecision, type LaunchGateInput } from ".
 
 export const router = Router();
 const RECENT_LAUNCH_STATE_TTL_MS = 24 * 60 * 60 * 1000;
+const truthyValues = new Set(["1", "true", "yes", "on"]);
 
 router.use(optionalAuthMiddleware());
+
+const devLaunchGateBypassEnabled = (): boolean => {
+  if ((process.env.NODE_ENV ?? "development").toLowerCase() === "production") {
+    return false;
+  }
+  return truthyValues.has(String(process.env.DEV_LAUNCH_GATE_BYPASS ?? "").trim().toLowerCase());
+};
+
+const buildDevLaunchGateResponse = () => ({
+  allowed: true,
+  mode: "IN_PILOT" as const,
+  pilotRegionName: "Dallas-Fort Worth",
+  pilotRegionKey: "dfw",
+  reasonCodes: ["DEV_LAUNCH_GATE_BYPASS"],
+  riskFlags: [] as string[],
+  vpnLikely: false,
+  riskScore: 0,
+  recommendedAction: "ALLOW" as const,
+  recommendedNextStep: "CONTINUE" as const,
+});
 
 const geoCheckSchema = z
   .object({
@@ -299,6 +320,15 @@ const readStoredLaunchLocation = async (userId: string | null | undefined): Prom
 
 router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req, res) => {
   const parsed = req.body as z.infer<typeof geoCheckSchema>;
+
+  if (devLaunchGateBypassEnabled()) {
+    res.json({
+      ok: true,
+      ...buildDevLaunchGateResponse(),
+    });
+    return;
+  }
+
   const storedLocation = await readStoredLaunchLocation(req.user?.id);
 
   const regionKey = parseRegionKeyFromQuery(req.query);
@@ -410,6 +440,18 @@ router.post(
   validateBody(statusPostSchema),
   asyncHandler(async (req, res) => {
     const parsed = req.body as z.infer<typeof statusPostSchema>;
+
+    if (devLaunchGateBypassEnabled()) {
+      res.json({
+        ...buildDevLaunchGateResponse(),
+        reason: "DEV_LAUNCH_GATE_BYPASS",
+        needsWaitlist: false,
+        inviteAccepted: Boolean(normalizeInviteCode(parsed.inviteCode ?? null)),
+        fallbackMessage: null,
+      });
+      return;
+    }
+
     const storedLocation = await readStoredLaunchLocation(req.user?.id);
     const regionKey = parseRegionKeyFromQuery(req.query);
     const ip = getRequestIp(req);

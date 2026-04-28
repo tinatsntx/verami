@@ -3,12 +3,11 @@ import type { User } from "../prismaClient";
 import { prisma } from "../db/prisma";
 import { getStripeClient } from "../shared/stripe";
 
-const stripe = getStripeClient();
-
 export async function ensureStripeCustomer(user: User): Promise<string> {
   if (user.stripeCustomerId) {
     return user.stripeCustomerId;
   }
+  const stripe = getStripeClient();
   const customer = await stripe.customers.create({
     email: user.email,
     metadata: { userId: user.id },
@@ -21,6 +20,7 @@ export async function ensureStripeCustomer(user: User): Promise<string> {
 }
 
 export async function setDefaultPaymentMethod(user: User, paymentMethodId: string): Promise<void> {
+  const stripe = getStripeClient();
   const customerId = user.stripeCustomerId ?? (await ensureStripeCustomer(user));
   await stripe.customers.update(customerId, {
     invoice_settings: { default_payment_method: paymentMethodId },

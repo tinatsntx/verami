@@ -1,0 +1,229 @@
+{
+  "ok": true,
+  "user": {
+    "id": "57f3e783-d7cc-4fdf-b247-db15ac7749e5",
+    "name": "Jamie Audit",
+    "email": "browser-audit@example.com"
+  },
+  "launchGate": {
+    "mode": null,
+    "checkedAt": null
+  },
+  "intake": {
+    "status": "submitted",
+    "lastUpdatedAt": "2026-04-24T17:38:17.041Z"
+  },
+  "nextBestActions": [
+    {
+      "key": "complete_selfie",
+      "category": "verification",
+      "title": "Finish selfie verification",
+      "detail": "Selfie approval strengthens your trust score and improves the quality of who can see you in match drops.",
+      "ctaLabel": "Finish verification",
+      "ctaPath": "/dashboard/verification",
+      "conciergeMode": "coach",
+      "conciergePrompt": "Explain what selfie verification unlocks for my profile and help me finish it cleanly.",
+      "priority": 22
+    },
+    {
+      "key": "finish_face_check",
+      "category": "verification",
+      "title": "Complete Face Check",
+      "detail": "A passed Face Check raises trust quality and reduces friction when you move into higher-trust lanes.",
+      "ctaLabel": "Open verification",
+      "ctaPath": "/dashboard/verification",
+      "conciergeMode": "coach",
+      "conciergePrompt": "Help me understand the Face Check step and the fastest way to complete it.",
+      "priority": 24
+    },
+    {
+      "key": "complete_rcfa",
+      "category": "assessment",
+      "title": "Complete RCFA Quick",
+      "detail": "RCFA adds process-fit signals that sharpen explanations and improve match prioritization.",
+      "ctaLabel": "Continue intake",
+      "ctaPath": "/intake/account",
+      "conciergeMode": "coach",
+      "conciergePrompt": "Explain how RCFA improves my matching and what to focus on before I complete it.",
+      "priority": 28
+    },
+    {
+      "key": "improve_profile",
+      "category": "profile",
+      "title": "Improve your profile signal",
+      "detail": "Tighten your profile before the next drop: add at least 3 more profile photos, write a clearer bio.",
+      "ctaLabel": "Edit profile",
+      "ctaPath": "/dashboard/profile",
+      "conciergeMode": "profile",
+      "conciergePrompt": "Help me tighten my profile so it feels more intentional, specific, and attractive to the right matches.",
+      "priority": 36
+    },
+    {
+      "key": "enable_chemistry",
+      "category": "profile",
+      "title": "Add Chemistry signals",
+      "detail": "Chemistry insights are still missing, so your profile is leaning more heavily on text and behavior signals.",
+      "ctaLabel": "Open profile",
+      "ctaPath": "/dashboard/profile",
+      "conciergeMode": "coach",
+      "conciergePrompt": "Explain what Chemistry adds to matching and whether it is worth turning on for me now.",
+      "priority": 58
+    }
+  ],
+  "profileReadinessPercent": 80,
+  "relationshipProfile": {
+    "band": "GROWING",
+    "overallScore": 61,
+    "trustScore": 35,
+    "outcomeScore": 4,
+    "explicitSignals": {
+      "relationshipIntent": "long_term",
+      "valuesCount": 2,
+      "interestsCount": 2,
+      "dealbreakerCount": 1,
+      "politicsConsent": false
+    },
+    "verification": {
+      "phoneVerified": true,
+      "selfieApproved": false,
+      "faceCheckPassed": false
+    },
+    "chemistry": {
+      "status": "off",
+      "hasInsights": false,
+      "tagCount": 0
+    },
+    "rcfa": {
+      "status": "COMPLETED",
+      "interpretability": "INTERPRETABLE",
+      "dataQualityScore": 85,
+      "highlights": []
+    },
+    "behavior": {
+      "userId": "57f3e783-d7cc-4fdf-b247-db15ac7749e5",
+      "activeDays30": 1,
+      "chatsOpened30": 0,
+      "messagesSent30": 0,
+      "successfulDates90": 0,
+      "noShowOrFailedDates90": 0,
+      "reportsAgainst90": 0,
+      "outcomeScore": 4
+    },
+    "summaryBullets": [
+      "Intent is set to long term.",
+      "Verification and profile completion are the fastest ways to increase match quality.",
+      "RCFA is still incomplete, so your profile relies more on explicit preferences and activity.",
+      "More recent replies and date follow-through will sharpen your next match drop."
+    ]
+  },
+  "profile": {
+    "snapshotSummary": {
+      "relationshipIntent": "long_term",
+      "ageRange": {
+        "min": 30,
+        "max": 45
+      },
+      "distanceKm": 24,
+      "values": [
+        "Family-centered",
+        "Adventure"
+      ],
+      "interests": [
+        "Live music",
+        "Weekend trips"
+      ],
+      "dealbreakers": [
+        "Non-communicator"
+      ],
+      "politicsConsent": false,
+      "politics": null
+    },
+    "photos": [],
+    "photoCount": 0,
+    "photoLimit": 3
+  },
+  "verification": {
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-04-24T17:38:42.502Z",
+    "selfieStatus": "none",
+    "selfieReviewReason": null,
+    "faceCheck": {
+      "enabled": false,
+      "mode": "off",
+      "status": "not_started",
+      "lastReason": null,
+      "passedAt": null,
+      "duplicateRiskScore": null,
+      "latestAttemptId": null,
+      "nextAction": "complete"
+    }
+  },
+  "chemistry": {
+    "enabled": false,
+    "v2Enabled": true,
+    "status": "off",
+    "updatedAt": null,
+    "photoCount": 0,
+    "maxPhotos": 12,
+    "consentAt": null,
+    "hasInsights": false,
+    "consentVersion": null,
+    "modules": {
+      "visualAttraction": true,
+      "styleTrendFit": true,
+      "premiumPolishCues": true,
+      "bodyPresentation": false
+    },
+    "selectedPhotoIds": [],
+    "bodyConsentAt": null,
+    "insightsVersion": null
+  },
+  "membership": {
+    "status": "inactive",
+    "tier": "FREE_CORE",
+    "membershipSource": null,
+    "membershipActiveUntil": null,
+    "paypalSubscriptionId": null
+  },
+  "dateStakes": {
+    "pendingCount": 0,
+    "activeCount": 0
+  },
+  "counts": {
+    "unreadMessages": 0,
+    "newMatches": 0
+  },
+  "messages": {
+    "concierge": null,
+    "matches": []
+  },
+  "operatingMetrics": {
+    "personal": {
+      "userId": "57f3e783-d7cc-4fdf-b247-db15ac7749e5",
+      "activeDays30": 1,
+      "chatsOpened30": 0,
+      "messagesSent30": 0,
+      "successfulDates90": 0,
+      "noShowOrFailedDates90": 0,
+      "reportsAgainst90": 0,
+      "outcomeScore": 4
+    },
+    "system": {
+      "windowDays": 28,
+      "verifiedActiveUsers": 0,
+      "chatsOpened": 0,
+      "matchesWithFirstMessage": 0,
+      "dateStakeAuthorizations": 0,
+      "successfulDates": 0,
+      "noShowOrFailedDates": 0,
+      "positiveFeedbackCount": 0,
+      "hardNoFeedbackCount": 0,
+      "successfulDatesPer100VerifiedActiveUsers": null
+    }
+  },
+  "matchDrop": {
+    "generatedAt": "2026-04-24T17:53:26.933Z",
+    "nextDropAt": "2026-04-27T17:53:26.933Z",
+    "tier": "FREE_CORE"
+  }
+}

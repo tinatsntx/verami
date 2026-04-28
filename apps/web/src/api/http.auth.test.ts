@@ -15,7 +15,7 @@ const inviteMocks = vi.hoisted(() => ({
 vi.mock("../lib/authClient", () => authMocks);
 vi.mock("../lib/inviteStorage", () => inviteMocks);
 
-import { postMemberFormData } from "./http";
+import { getMemberJSON, postMemberFormData } from "./http";
 
 describe("postMemberFormData auth + csrf behavior", () => {
   beforeEach(() => {
@@ -58,6 +58,25 @@ describe("postMemberFormData auth + csrf behavior", () => {
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe("Bearer fresh-backend-token");
     expect(headers["X-CSRF-Token"]).toBeUndefined();
+    expect(init.credentials).toBe("include");
+  });
+
+  it("bypasses browser cache for authenticated member reads", async () => {
+    authMocks.ensureBackendToken.mockResolvedValue("fresh-backend-token");
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getMemberJSON("/me");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.cache).toBe("no-store");
     expect(init.credentials).toBe("include");
   });
 

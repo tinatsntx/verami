@@ -236,7 +236,7 @@ test.describe("Pilot intake smoke", () => {
     await page.getByRole("button", { name: "Confirm code" }).click();
     await expect(page.getByRole("button", { name: "Verifying..." })).toHaveCount(0);
 
-    const continueBasics = page.getByRole("button", { name: "Continue to Basics" });
+    const continueBasics = page.getByRole("button", { name: "Save and continue" });
     await expect(continueBasics).toBeEnabled();
     await continueBasics.click();
 
@@ -251,22 +251,22 @@ test.describe("Pilot intake smoke", () => {
     await page.getByLabel("City or neighborhood").fill("Dallas");
     await page.getByLabel("Postal or ZIP code").fill("75201");
     await page.getByLabel("Preferred timezone").selectOption("America/Chicago");
-    await page.getByRole("button", { name: "Continue to Preferences" }).click();
+    await page.getByRole("button", { name: "Save and continue" }).click();
 
     await page.locator('input[name="ageMin"]').fill("28");
     await page.locator('input[name="ageMax"]').fill("35");
-    await page.getByRole("button", { name: "Continue to Deal-breakers" }).click();
+    await page.getByRole("button", { name: "Save and continue" }).click();
 
     await page.getByLabel("Smoking").selectOption("no");
     await page.getByLabel("Drinking").selectOption("no");
     await page.getByLabel("Kids").selectOption("open");
-    await page.getByRole("button", { name: "Continue to Media" }).click();
+    await page.getByRole("button", { name: "Save and continue" }).click();
 
-    await page.getByRole("button", { name: "Continue to Review & Consent" }).click();
+    await page.getByRole("button", { name: "Save and continue" }).click();
 
     await page.getByLabel("I consent to Duet using this information to surface matches and share a short intro with prospects.").check();
     await page.getByLabel("I consent to optional identity checks (selfie/video) through Duet's verification partners.").check();
-    await page.getByRole("button", { name: "Submit intake" }).click();
+    await page.getByRole("button", { name: "Finish profile setup" }).click();
 
     await expect(page.getByText("Intake submitted.")).toBeVisible();
     await page.getByRole("link", { name: "Start RCFA Quick check-in" }).click();

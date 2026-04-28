@@ -1,16 +1,20 @@
 import {
   guidedNudgeWorkflowStatusLabels,
+  operatorDraftOverrideReasonLabels,
+  operatorDraftOverrideReasonOptions,
   operatorPromptFamilyOptions,
   promptFamilyLabels,
   type ConciergeActionRecord,
   type ConciergeActionability,
   type ConciergeDraft,
+  type OperatorDraftOverrideReason,
   type ConciergePromptFamily,
 } from '../../lib/conciergeActionability';
 
 export type NudgeActionFormState = {
   workflowStatus: 'drafted' | 'copied' | 'sent_via_existing_channel' | 'dismissed';
   promptFamily: ConciergePromptFamily;
+  overrideReason: OperatorDraftOverrideReason;
   summary: string;
   draftText: string;
   internalNote: string;
@@ -42,6 +46,9 @@ export function NudgeActionCard({
   onReset,
 }: NudgeActionCardProps) {
   const editingSavedAction = Boolean(currentAction);
+  const hasPromptFamilyOverride = Boolean(
+    actionability && form.promptFamily !== actionability.suggestedPromptFamily,
+  );
 
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -104,6 +111,33 @@ export function NudgeActionCard({
             ))}
           </select>
         </label>
+        {hasPromptFamilyOverride ? (
+          <label className="text-sm text-slate-700">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+              Override reason
+            </span>
+            <select
+              value={form.overrideReason}
+              onChange={(event) =>
+                onChange({ overrideReason: event.target.value as OperatorDraftOverrideReason })
+              }
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800"
+            >
+              {operatorDraftOverrideReasonOptions.map((reason) => (
+                <option key={reason} value={reason}>
+                  {operatorDraftOverrideReasonLabels[reason]}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : actionability ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
+              Draft provenance
+            </span>
+            <p className="mt-1 text-sm">Using the recommended draft family.</p>
+          </div>
+        ) : null}
         <label className="text-sm text-slate-700">
           <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             Assigned to

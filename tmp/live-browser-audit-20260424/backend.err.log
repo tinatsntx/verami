@@ -1,0 +1,50 @@
+API key does not start with "SG.".
+{
+  requestId: 'req_a167beb3-a9bd-4f42-bb90-efdd5275905c',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+^Cnpm error Lifecycle script `dev` failed with error:
+npm error code 3221225786
+npm error path C:\Users\mstin\code\duet-concierge\apps\backend
+npm error workspace duet-backend@0.1.0
+npm error location C:\Users\mstin\code\duet-concierge\apps\backend
+npm error command failed
+npm error command C:\windows\system32\cmd.exe /d /s /c tsx watch src/server.ts
+^CC:\Users\mstin\code\duet-concierge\apps\backend\src\config\payments.ts:86
+    throw new Error(`Missing env var: ${name}`);
+          ^
+
+Error: Missing env var: PAYPAL_CLIENT_ID
+    at requireEnv (C:\Users\mstin\code\duet-concierge\apps\backend\src\config\payments.ts:86:11)
+    at resolvePaypalConfig (C:\Users\mstin\code\duet-concierge\apps\backend\src\config\payments.ts:58:17)
+    at <anonymous> (C:\Users\mstin\code\duet-concierge\apps\backend\src\config\payments.ts:77:11)
+    at Object.<anonymous> (C:\Users\mstin\code\duet-concierge\apps\backend\src\config\payments.ts:80:10)
+    at Module._compile (node:internal/modules/cjs/loader:1761:14)
+    at Object.transformer (C:\Users\mstin\code\duet-concierge\node_modules\tsx\dist\register-D46fvsV_.cjs:3:1104)
+    at Module.load (node:internal/modules/cjs/loader:1481:32)
+    at Module._load (node:internal/modules/cjs/loader:1300:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)
+
+Node.js v24.12.0
+npm error Lifecycle script `dev` failed with error:
+npm error code 4294967295
+npm error path C:\Users\mstin\code\duet-concierge\apps\backend
+npm error workspace duet-backend@0.1.0
+npm error location C:\Users\mstin\code\duet-concierge\apps\backend
+npm error command failed
+npm error command C:\windows\system32\cmd.exe /d /s /c tsx watch src/server.ts

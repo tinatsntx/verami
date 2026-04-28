@@ -1,0 +1,10 @@
+
+> duet-web@0.1.0 start
+> node dist-server/index.js
+
+[web] server listening on 3000
+
+> duet-web@0.1.0 start
+> node dist-server/index.js
+
+[web] server listening on 3000

@@ -13,6 +13,22 @@ const GUIDED_NUDGE_WORKFLOW_STATUSES = [
   "dismissed",
 ] as const;
 const WARM_INTRO_AUDIENCES = ["member_a", "member_b", "both"] as const;
+const OPERATOR_DRAFT_OVERRIDE_REASONS = [
+  "member_signal_changed",
+  "safety_context",
+  "too_early",
+  "too_pushy",
+  "needed_softer_tone",
+  "needed_more_direct_tone",
+  "other",
+] as const;
+const OPERATOR_DRAFT_POSTURES = [
+  "direct_reversible",
+  "clarify_or_hold",
+  "fresh_intent_check",
+  "support_first",
+  "soft_scaffold",
+] as const;
 const WARM_INTRO_MEMBER_LIFECYCLE_STATUSES = [
   "intro_pending_view",
   "intro_response_needed",
@@ -27,6 +43,8 @@ const WARM_INTRO_RESPONSE_INTENTS = ["interested", "need_help", "not_now", "pass
 export type WarmIntroWorkflowStatus = (typeof WARM_INTRO_WORKFLOW_STATUSES)[number];
 export type GuidedNudgeWorkflowStatus = (typeof GUIDED_NUDGE_WORKFLOW_STATUSES)[number];
 export type WarmIntroAudience = (typeof WARM_INTRO_AUDIENCES)[number];
+export type OperatorDraftOverrideReason = (typeof OPERATOR_DRAFT_OVERRIDE_REASONS)[number];
+export type OperatorDraftPosture = (typeof OPERATOR_DRAFT_POSTURES)[number];
 export type WarmIntroMemberLifecycleStatus =
   (typeof WARM_INTRO_MEMBER_LIFECYCLE_STATUSES)[number];
 export type WarmIntroResponseIntent = (typeof WARM_INTRO_RESPONSE_INTENTS)[number];
@@ -48,6 +66,14 @@ export type WarmIntroMemberContent = {
   conversationStarter: string;
   goodNextStep: string;
   safetyNote: string | null;
+};
+
+export type OperatorDraftProvenanceRecord = {
+  suggestedPromptFamily: string | null;
+  suggestedDraftPosture: OperatorDraftPosture | null;
+  chosenPromptFamily: string | null;
+  followedSuggestedFamily: boolean | null;
+  overrideReason: OperatorDraftOverrideReason | null;
 };
 
 export type WarmIntroMemberStateRecord = {
@@ -142,6 +168,7 @@ export type ConciergeActionRecord = {
   summary: string;
   body: string | null;
   reasonTags: string[];
+  draftProvenance: OperatorDraftProvenanceRecord | null;
   memberContent: WarmIntroMemberContent | null;
   memberStates: WarmIntroMemberStateRecord[];
   draftText: string | null;
@@ -180,6 +207,7 @@ export type ConciergeActionTimelineEvent = {
   status: ConciergeActionStatus | null;
   workflowStatus: string | null;
   summary: string | null;
+  draftProvenance: OperatorDraftProvenanceRecord | null;
   notes: string | null;
   createdAt: string;
 };
@@ -192,6 +220,7 @@ type ConciergeActionWriteInput = {
   summary: string;
   body?: string | null;
   reasonTags?: string[];
+  draftProvenance?: unknown;
   workflowStatus?: string | null;
   audience?: WarmIntroAudience | null;
   memberContent?: WarmIntroMemberContent | null;
@@ -207,6 +236,7 @@ type ConciergeActionPatchInput = {
   summary?: string;
   body?: string | null;
   reasonTags?: string[];
+  draftProvenance?: unknown;
   workflowStatus?: string | null;
   audience?: WarmIntroAudience | null;
   memberContent?: WarmIntroMemberContent | null;
@@ -244,8 +274,71 @@ function normalizeReasonTags(value: unknown): string[] {
   );
 }
 
+function normalizePromptFamily(value: unknown): string | null {
+  const normalized = asString(value);
+  if (!normalized || normalized.length > 80 || !/^[a-z0-9_]+$/i.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
+function normalizeOperatorDraftPosture(value: unknown): OperatorDraftPosture | null {
+  const normalized = asString(value);
+  if (OPERATOR_DRAFT_POSTURES.some((entry) => entry === normalized)) {
+    return normalized as OperatorDraftPosture;
+  }
+  return null;
+}
+
+function normalizeOperatorDraftOverrideReason(value: unknown): OperatorDraftOverrideReason | null {
+  const normalized = asString(value);
+  if (OPERATOR_DRAFT_OVERRIDE_REASONS.some((entry) => entry === normalized)) {
+    return normalized as OperatorDraftOverrideReason;
+  }
+  return null;
+}
+
+export function normalizeOperatorDraftProvenance(
+  value: unknown,
+): OperatorDraftProvenanceRecord | null {
+  const record = asRecord(value);
+  const suggestedPromptFamily = normalizePromptFamily(record.suggestedPromptFamily);
+  const suggestedDraftPosture = normalizeOperatorDraftPosture(record.suggestedDraftPosture);
+  const chosenPromptFamily = normalizePromptFamily(record.chosenPromptFamily);
+  const followedSuggestedFamily =
+    typeof record.followedSuggestedFamily === "boolean"
+      ? record.followedSuggestedFamily
+      : suggestedPromptFamily && chosenPromptFamily
+        ? suggestedPromptFamily === chosenPromptFamily
+        : null;
+  const overrideReason =
+    followedSuggestedFamily === false
+      ? normalizeOperatorDraftOverrideReason(record.overrideReason) ?? "other"
+      : null;
+
+  if (!suggestedPromptFamily && !suggestedDraftPosture && !chosenPromptFamily) {
+    return null;
+  }
+
+  return {
+    suggestedPromptFamily,
+    suggestedDraftPosture,
+    chosenPromptFamily,
+    followedSuggestedFamily,
+    overrideReason,
+  };
+}
+
 function toReasonTagsInput(value: unknown): Prisma.InputJsonValue {
   return normalizeReasonTags(value);
+}
+
+function toDraftProvenanceInput(value: unknown): Prisma.InputJsonValue | undefined {
+  const normalized = normalizeOperatorDraftProvenance(value);
+  if (!normalized) {
+    return undefined;
+  }
+  return normalized;
 }
 
 function normalizeWorkflowStatus(value: unknown): string | null {
@@ -771,6 +864,7 @@ export function serializeConciergeAction(action: ConciergeAction): ConciergeActi
     summary: action.summary,
     body: action.body ?? null,
     reasonTags: normalizeReasonTags(action.reasonTagsJson),
+    draftProvenance: normalizeOperatorDraftProvenance(action.draftProvenanceJson),
     memberContent: normalizeWarmIntroContent(action.memberContentJson),
     memberStates: normalizeWarmIntroMemberStates(
       action.memberStateJson,
@@ -861,6 +955,7 @@ export function buildConciergeActionCreateData(input: ConciergeActionWriteInput)
     summary: input.summary,
     body: input.body ?? null,
     reasonTagsJson: toReasonTagsInput(input.reasonTags),
+    draftProvenanceJson: toDraftProvenanceInput(input.draftProvenance),
     memberContentJson: toMemberContentInput(input.memberContent),
     draftText: input.draftText ?? null,
     createdBy: input.createdBy,
@@ -886,6 +981,10 @@ export function buildConciergeActionUpdateData(current: ConciergeAction, patch: 
     summary: patch.summary ?? current.summary,
     body: patch.body === undefined ? current.body : patch.body,
     reasonTagsJson: patch.reasonTags === undefined ? toReasonTagsInput(current.reasonTagsJson) : toReasonTagsInput(patch.reasonTags),
+    draftProvenanceJson:
+      patch.draftProvenance === undefined
+        ? toDraftProvenanceInput(current.draftProvenanceJson)
+        : toDraftProvenanceInput(patch.draftProvenance),
     memberContentJson:
       patch.memberContent === undefined
         ? toMemberContentInput(current.memberContentJson)
@@ -916,6 +1015,7 @@ export function serializeConciergeActionTimeline(audits: AdminAudit[]): Concierg
       status: coerceAuditStatus(payload.status),
       workflowStatus: asString(payload.workflowStatus),
       summary: asString(payload.summary),
+      draftProvenance: normalizeOperatorDraftProvenance(payload.draftProvenanceJson),
       notes: audit.notes ?? null,
       createdAt: audit.createdAt.toISOString(),
     };

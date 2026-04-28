@@ -8,14 +8,14 @@ import { createMemoryAdapter } from "./memoryAdapter.js";
 
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const devAuthEnabled = process.env.NODE_ENV !== "production" && process.env.DEV_AUTH_ENABLED === "true";
 
-if (!googleClientId || !googleClientSecret) {
+if ((!googleClientId || !googleClientSecret) && !devAuthEnabled) {
   throw new Error("Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET.");
 }
 
-const providers: ExpressAuthConfig["providers"] = [
-  Google({ clientId: googleClientId, clientSecret: googleClientSecret }),
-];
+const providers: ExpressAuthConfig["providers"] =
+  googleClientId && googleClientSecret ? [Google({ clientId: googleClientId, clientSecret: googleClientSecret })] : [];
 
 const sendgridApiKey = process.env.SENDGRID_API_KEY;
 const mailFromName = process.env.MAIL_FROM_NAME ?? "Verami";
@@ -67,7 +67,7 @@ if (appleClientId && appleClientSecret) {
 const authSecret = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
 const backendJwtSecret = process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET;
 
-const createBackendToken = (email?: string | null): string | null => {
+export const createBackendToken = (email?: string | null): string | null => {
   if (!backendJwtSecret) {
     return null;
   }

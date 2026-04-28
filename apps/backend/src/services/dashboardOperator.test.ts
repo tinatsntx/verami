@@ -103,8 +103,190 @@ describe("buildDashboardNextBestActions", () => {
     });
 
     expect(actions[0]?.key).toBe("reply_to_match");
-    expect(actions.some((action) => action.key === "complete_rcfa")).toBe(true);
+    expect(actions.find((action) => action.key === "complete_rcfa")).toMatchObject({
+      ctaLabel: "Start RCFA",
+      ctaPath: "/intake/rcfa",
+    });
     expect(actions.some((action) => action.key === "plan_first_date")).toBe(true);
+  });
+
+  it("does not ask members to complete RCFA after a completed RCFA result", () => {
+    const actions = buildDashboardNextBestActions({
+      intakeStatus: "submitted",
+      profileReadinessPercent: 82,
+      membershipTier: "FREE_CORE",
+      profile: {
+        displayName: "Casey",
+        hasBio: true,
+        photoCount: 3,
+        photoLimit: 9,
+      },
+      snapshotSummary: {
+        relationshipIntent: "long_term",
+        ageRange: { min: 28, max: 37 },
+        distanceKm: 25,
+        values: ["kindness"],
+        interests: ["music"],
+        dealbreakers: [],
+        politicsConsent: false,
+        politics: null,
+      },
+      verification: {
+        phoneVerified: true,
+        selfieStatus: "none",
+        faceCheckStatus: "off",
+      },
+      rcfa: {
+        status: "COMPLETED",
+        interpretability: "INTERPRETABLE",
+        dataQualityScore: 85,
+      },
+      chemistry: {
+        status: "off",
+        hasInsights: false,
+      },
+      counts: {
+        unreadMessages: 0,
+        newMatches: 0,
+      },
+      matches: [],
+      dateStakes: {
+        pendingCount: 0,
+        activeCount: 0,
+      },
+      relationshipProfile: {
+        band: "GROWING",
+        overallScore: 61,
+        trustScore: 35,
+        outcomeScore: 4,
+        explicitSignals: {
+          relationshipIntent: "long_term",
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 0,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: false,
+          faceCheckPassed: false,
+        },
+        chemistry: {
+          status: "off",
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: "COMPLETED",
+          interpretability: "INTERPRETABLE",
+          dataQualityScore: 85,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 1,
+          chatsOpened30: 0,
+          messagesSent30: 0,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 4,
+        },
+        summaryBullets: ["Intent is set to long term."],
+      },
+    });
+
+    expect(actions.some((action) => action.key === "complete_rcfa")).toBe(false);
+  });
+
+  it("routes low-quality RCFA retakes back to the RCFA step", () => {
+    const actions = buildDashboardNextBestActions({
+      intakeStatus: "submitted",
+      profileReadinessPercent: 82,
+      membershipTier: "FREE_CORE",
+      profile: {
+        displayName: "Casey",
+        hasBio: true,
+        photoCount: 3,
+        photoLimit: 9,
+      },
+      snapshotSummary: {
+        relationshipIntent: "long_term",
+        ageRange: { min: 28, max: 37 },
+        distanceKm: 25,
+        values: ["kindness"],
+        interests: ["music"],
+        dealbreakers: [],
+        politicsConsent: false,
+        politics: null,
+      },
+      verification: {
+        phoneVerified: true,
+        selfieStatus: "approved",
+        faceCheckStatus: "passed",
+      },
+      rcfa: {
+        status: "COMPLETED",
+        interpretability: "NOT_INTERPRETABLE",
+        dataQualityScore: 20,
+      },
+      chemistry: {
+        status: "off",
+        hasInsights: false,
+      },
+      counts: {
+        unreadMessages: 0,
+        newMatches: 0,
+      },
+      matches: [],
+      dateStakes: {
+        pendingCount: 0,
+        activeCount: 0,
+      },
+      relationshipProfile: {
+        band: "GROWING",
+        overallScore: 61,
+        trustScore: 80,
+        outcomeScore: 4,
+        explicitSignals: {
+          relationshipIntent: "long_term",
+          valuesCount: 1,
+          interestsCount: 1,
+          dealbreakerCount: 0,
+          politicsConsent: false,
+        },
+        verification: {
+          phoneVerified: true,
+          selfieApproved: true,
+          faceCheckPassed: true,
+        },
+        chemistry: {
+          status: "off",
+          hasInsights: false,
+          tagCount: 0,
+        },
+        rcfa: {
+          status: "COMPLETED",
+          interpretability: "NOT_INTERPRETABLE",
+          dataQualityScore: 20,
+          highlights: [],
+        },
+        behavior: {
+          activeDays30: 1,
+          chatsOpened30: 0,
+          messagesSent30: 0,
+          successfulDates90: 0,
+          noShowOrFailedDates90: 0,
+          reportsAgainst90: 0,
+          outcomeScore: 4,
+        },
+        summaryBullets: ["Intent is set to long term."],
+      },
+    });
+
+    expect(actions.find((action) => action.key === "complete_rcfa")).toMatchObject({
+      ctaLabel: "Retake RCFA",
+      ctaPath: "/intake/rcfa",
+    });
   });
 
   it("falls back to trust and profile actions for low-signal users", () => {

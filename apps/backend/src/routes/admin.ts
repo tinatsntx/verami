@@ -169,6 +169,69 @@ const guidedNudgeWorkflowStatusSchema = z.enum([
   "sent_via_existing_channel",
   "dismissed",
 ]);
+const conciergePromptFamilySchema = z.enum([
+  "warm_intro",
+  "opening_move_assist",
+  "proposal_bridge",
+  "light_plan_ask",
+  "specific_plan_proposal",
+  "day_of_reassurance",
+  "running_late_recovery",
+  "day_of_help",
+  "no_show_support",
+  "bridge_to_reconfirm",
+  "different_time_suggestion",
+  "more_chat_before_plan",
+  "concierge_help_offer",
+  "reply_assist",
+  "momentum_nudge",
+  "reengagement_assist",
+  "plan_confirmation_nudge",
+  "reflection_follow_up",
+  "outcome_resolution_check_in",
+  "outcome_recovery_support",
+  "second_date_follow_up",
+  "second_date_bridge",
+  "second_date_gentle_opener",
+  "second_date_specific_proposal",
+  "keep_light_bridge",
+  "soft_hold_follow_up",
+  "graceful_close_note",
+  "graceful_close_message",
+  "graceful_close_support",
+  "next_step_concierge_follow_up",
+  "safety_support_check_in",
+  "safety_follow_up_support",
+]);
+const operatorDraftPostureSchema = z.enum([
+  "direct_reversible",
+  "clarify_or_hold",
+  "fresh_intent_check",
+  "support_first",
+  "soft_scaffold",
+]);
+const operatorDraftOverrideReasonSchema = z.enum([
+  "member_signal_changed",
+  "safety_context",
+  "too_early",
+  "too_pushy",
+  "needed_softer_tone",
+  "needed_more_direct_tone",
+  "other",
+]);
+const draftProvenanceSchema = z
+  .object({
+    suggestedPromptFamily: conciergePromptFamilySchema.nullable().optional(),
+    suggestedDraftPosture: operatorDraftPostureSchema.nullable().optional(),
+    chosenPromptFamily: conciergePromptFamilySchema.nullable().optional(),
+    followedSuggestedFamily: z.boolean().nullable().optional(),
+    overrideReason: operatorDraftOverrideReasonSchema.nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (payload) => Boolean(payload.suggestedPromptFamily || payload.suggestedDraftPosture || payload.chosenPromptFamily),
+    { message: "Draft provenance requires a suggested or chosen draft family." },
+  );
 const warmIntroAudienceSchema = z.enum(["member_a", "member_b", "both"]);
 const warmIntroMemberContentSchema = z
   .object({
@@ -209,6 +272,7 @@ const conciergeActionCreateSchema = z
       .nullable()
       .optional(),
     reasonTags: conciergeReasonTagsSchema,
+    draftProvenance: draftProvenanceSchema.optional(),
     draftText: z
       .string()
       .trim()
@@ -315,6 +379,7 @@ const conciergeActionPatchSchema = z
       .nullable()
       .optional(),
     reasonTags: conciergeReasonTagsSchema,
+    draftProvenance: draftProvenanceSchema.optional(),
     draftText: z
       .string()
       .trim()
@@ -399,6 +464,73 @@ function resolveCreateWorkflowStatus(actionType: string, workflowStatus: string 
     return workflowStatus ?? "drafted";
   }
   return workflowStatus ?? null;
+}
+
+function getConciergeActionPatchIssues(
+  actionType: string,
+  payload: z.infer<typeof conciergeActionPatchSchema>,
+): Array<{ path: string; message: string }> {
+  const issues: Array<{ path: string; message: string }> = [];
+
+  if (actionType === WARM_INTRO_ACTION_TYPE) {
+    if (
+      payload.workflowStatus !== undefined &&
+      !warmIntroWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+    ) {
+      issues.push({
+        path: "workflowStatus",
+        message: "Warm intro packet status must be draft, ready, superseded, or archived.",
+      });
+    }
+    return issues;
+  }
+
+  if (actionType === GUIDED_NUDGE_ACTION_TYPE) {
+    if (payload.audience !== undefined) {
+      issues.push({
+        path: "audience",
+        message: "Guided nudges do not use audience targeting.",
+      });
+    }
+    if (payload.memberContent !== undefined) {
+      issues.push({
+        path: "memberContent",
+        message: "Guided nudges do not use warm intro member content.",
+      });
+    }
+    if (
+      payload.workflowStatus !== undefined &&
+      !guidedNudgeWorkflowStatusSchema.safeParse(payload.workflowStatus).success
+    ) {
+      issues.push({
+        path: "workflowStatus",
+        message:
+          "Guided nudge status must be drafted, copied, sent_via_existing_channel, or dismissed.",
+      });
+    }
+    return issues;
+  }
+
+  if (payload.workflowStatus !== undefined) {
+    issues.push({
+      path: "workflowStatus",
+      message: "Workflow status is only supported for warm intro packets and guided nudges.",
+    });
+  }
+  if (payload.audience !== undefined) {
+    issues.push({
+      path: "audience",
+      message: "Audience targeting is only supported for warm intro packets.",
+    });
+  }
+  if (payload.memberContent !== undefined) {
+    issues.push({
+      path: "memberContent",
+      message: "Member-visible packet content is only supported for warm intro packets.",
+    });
+  }
+
+  return issues;
 }
 
 function shouldSupersedeWarmIntroPacket(params: {
@@ -2344,6 +2476,7 @@ router.post(
           summary: payload.summary.trim(),
           body: payload.body ?? null,
           reasonTags: payload.reasonTags ?? [],
+          draftProvenance: payload.draftProvenance ?? null,
           memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
           draftText: payload.draftText ?? null,
           createdBy: actor,
@@ -2381,6 +2514,7 @@ router.post(
         workflowStatus: created.workflowStatus,
         audience: created.audience,
         assignedTo: created.assignedTo,
+        draftProvenance: created.draftProvenanceJson,
         summary: created.summary,
       },
     });
@@ -2466,6 +2600,16 @@ router.patch(
     }
 
     const nextActionType = payload.actionType ?? current.actionType;
+    const patchIssues = getConciergeActionPatchIssues(nextActionType, payload);
+    if (patchIssues.length) {
+      return res.status(400).json({
+        error: "invalid_request",
+        details: patchIssues.map((issue) => ({
+          path: [issue.path],
+          message: issue.message,
+        })),
+      });
+    }
     const nextWorkflowStatus =
       payload.workflowStatus === undefined
         ? current.workflowStatus ?? null
@@ -2481,6 +2625,7 @@ router.patch(
           summary: payload.summary?.trim(),
           body: payload.body,
           reasonTags: payload.reasonTags,
+          draftProvenance: payload.draftProvenance ?? undefined,
           memberContent: normalizeWarmIntroMemberContent(payload.memberContent),
           draftText: payload.draftText,
           updatedBy: actor,
@@ -2518,6 +2663,7 @@ router.patch(
         workflowStatus: updated.workflowStatus,
         audience: updated.audience,
         assignedTo: updated.assignedTo,
+        draftProvenance: updated.draftProvenanceJson,
         summary: updated.summary,
       },
     });

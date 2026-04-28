@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildPlanReadinessModel } from './planReadiness';
 
-const now = new Date('2026-04-19T20:00:00.000Z');
+const now = new Date();
 
 function isoOffset(hours: number) {
   return new Date(now.getTime() + hours * 60 * 60 * 1000).toISOString();

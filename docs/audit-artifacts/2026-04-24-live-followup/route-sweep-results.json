@@ -1,0 +1,1380 @@
+{
+  "generatedAt": "2026-04-24T17:18:21.663Z",
+  "routes": [
+    {
+      "route": "/",
+      "finalUrl": "http://localhost:3000/launch-gate",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "How the member journey hands off",
+          "level": 2
+        },
+        {
+          "text": "Checking availability…",
+          "level": 1
+        }
+      ],
+      "buttons": [
+        "Log in to existing account"
+      ],
+      "links": [
+        "Join the waitlist if access is paused"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "root.png"
+    },
+    {
+      "route": "/launch-gate",
+      "finalUrl": "http://localhost:3000/launch-gate",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "How the member journey hands off",
+          "level": 2
+        },
+        {
+          "text": "Checking availability…",
+          "level": 1
+        }
+      ],
+      "buttons": [
+        "Log in to existing account"
+      ],
+      "links": [
+        "Join the waitlist if access is paused"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "launch-gate.png"
+    },
+    {
+      "route": "/waitlist",
+      "finalUrl": "http://localhost:3000/waitlist",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Join the waitlist",
+          "level": 1
+        },
+        {
+          "text": "Where the waitlist fits",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "Re-check eligibility",
+        "Join the waitlist"
+      ],
+      "links": [
+        "Return to launch gate"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "waitlist.png"
+    },
+    {
+      "route": "/login",
+      "finalUrl": "http://localhost:3000/login",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "login.png"
+    },
+    {
+      "route": "/privacy",
+      "finalUrl": "http://localhost:3000/privacy",
+      "title": "Verami Privacy Policy",
+      "headings": [
+        {
+          "text": "Verami Privacy Policy",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "hello@verami.app",
+        "hello@verami.app"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "privacy.png"
+    },
+    {
+      "route": "/terms",
+      "finalUrl": "http://localhost:3000/terms",
+      "title": "Verami Terms of Service",
+      "headings": [
+        {
+          "text": "Verami Terms of Service",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Privacy Policy",
+        "hello@verami.app"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "terms.png"
+    },
+    {
+      "route": "/sms-consent",
+      "finalUrl": "http://localhost:3000/sms-consent",
+      "title": "Verami SMS Notifications (Opt-In)",
+      "headings": [
+        {
+          "text": "Verami SMS Notifications (Opt-In)",
+          "level": 1
+        },
+        {
+          "text": "How to opt in",
+          "level": 3
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Terms",
+        "Privacy Policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "sms-consent.png"
+    },
+    {
+      "route": "/unsubscribe",
+      "finalUrl": "http://localhost:3000/unsubscribe",
+      "title": "Unsubscribed � Verami",
+      "headings": [
+        {
+          "text": "You�re unsubscribed",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Manage preferences",
+        "Resubscribe",
+        "Contact support",
+        "Privacy Policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "unsubscribe.png"
+    },
+    {
+      "route": "/preferences",
+      "finalUrl": "http://localhost:3000/preferences",
+      "title": "Email Preferences � Verami",
+      "headings": [
+        {
+          "text": "Manage Your Email Preferences",
+          "level": 1
+        }
+      ],
+      "buttons": [
+        "Save preferences"
+      ],
+      "links": [
+        "Privacy Policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "preferences.png"
+    },
+    {
+      "route": "/stakes",
+      "finalUrl": "http://localhost:3000/stakes",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Move warm conversations toward a real plan",
+          "level": 1
+        },
+        {
+          "text": "Member journey",
+          "level": 2
+        },
+        {
+          "text": "Status",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "$5",
+        "$10",
+        "$20",
+        "2h",
+        "4h",
+        "6h",
+        "Start $5 refundable hold",
+        "Cancel with grace"
+      ],
+      "links": [
+        "Back to matches"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "stakes.png"
+    },
+    {
+      "route": "/membership",
+      "finalUrl": "http://localhost:3000/membership",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Membership and planning lanes",
+          "level": 1
+        },
+        {
+          "text": "Member journey",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "Choose Free Core"
+      ],
+      "links": [
+        "support@verami.app",
+        "Return to dashboard",
+        "paypal.com/myaccount/autopay",
+        "Go to dashboard"
+      ],
+      "blocked": true,
+      "errorish": false,
+      "screenshot": "membership.png"
+    },
+    {
+      "route": "/subscribe/success",
+      "finalUrl": "http://localhost:3000/subscribe/success",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "PayPal approval complete",
+          "level": 1
+        },
+        {
+          "text": "Member journey",
+          "level": 2
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Check payment lane",
+        "Open payment status",
+        "See curated matches"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "subscribe__success.png"
+    },
+    {
+      "route": "/subscribe/cancel",
+      "finalUrl": "http://localhost:3000/subscribe/cancel",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Checkout canceled",
+          "level": 1
+        },
+        {
+          "text": "Member journey",
+          "level": 2
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Return to membership",
+        "Restart checkout",
+        "Continue to matches"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "subscribe__cancel.png"
+    },
+    {
+      "route": "/verify/selfie",
+      "finalUrl": "http://localhost:3000/verify/selfie",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Quick safety check",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "verify__selfie.png"
+    },
+    {
+      "route": "/verify/id-age-check",
+      "finalUrl": "http://localhost:3000/verify/id-age-check",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "One more quick step",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "verify__id-age-check.png"
+    },
+    {
+      "route": "/mobile/chemistry-scan",
+      "finalUrl": "http://localhost:3000/mobile/chemistry-scan",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Chemistry web scan",
+          "level": 1
+        }
+      ],
+      "buttons": [],
+      "links": [
+        "Back to profile"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "mobile__chemistry-scan.png"
+    },
+    {
+      "route": "/dashboard",
+      "finalUrl": "http://localhost:3000/dashboard",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard.png"
+    },
+    {
+      "route": "/dashboard/profile",
+      "finalUrl": "http://localhost:3000/dashboard/profile",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__profile.png"
+    },
+    {
+      "route": "/dashboard/messages",
+      "finalUrl": "http://localhost:3000/login?callbackUrl=%2Fdashboard%2Fmessages",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": true,
+      "errorish": false,
+      "screenshot": "dashboard__messages.png"
+    },
+    {
+      "route": "/dashboard/matches",
+      "finalUrl": "http://localhost:3000/dashboard/matches",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__matches.png"
+    },
+    {
+      "route": "/dashboard/stakes",
+      "finalUrl": "http://localhost:3000/dashboard/stakes",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__stakes.png"
+    },
+    {
+      "route": "/dashboard/verification",
+      "finalUrl": "http://localhost:3000/dashboard/verification",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__verification.png"
+    },
+    {
+      "route": "/dashboard/payments",
+      "finalUrl": "http://localhost:3000/dashboard/payments",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__payments.png"
+    },
+    {
+      "route": "/dashboard/privacy",
+      "finalUrl": "http://localhost:3000/dashboard/privacy",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__privacy.png"
+    },
+    {
+      "route": "/dashboard/settings",
+      "finalUrl": "http://localhost:3000/dashboard/settings",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__settings.png"
+    },
+    {
+      "route": "/dashboard/settings/credentials",
+      "finalUrl": "http://localhost:3000/dashboard/settings/credentials",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "dashboard__settings__credentials.png"
+    },
+    {
+      "route": "/intake/account",
+      "finalUrl": "http://localhost:3000/intake/account",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__account.png"
+    },
+    {
+      "route": "/intake/basics",
+      "finalUrl": "http://localhost:3000/intake/basics",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__basics.png"
+    },
+    {
+      "route": "/intake/location",
+      "finalUrl": "http://localhost:3000/intake/location",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__location.png"
+    },
+    {
+      "route": "/intake/preferences",
+      "finalUrl": "http://localhost:3000/intake/preferences",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__preferences.png"
+    },
+    {
+      "route": "/intake/dealbreakers",
+      "finalUrl": "http://localhost:3000/intake/dealbreakers",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__dealbreakers.png"
+    },
+    {
+      "route": "/intake/media",
+      "finalUrl": "http://localhost:3000/intake/media",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__media.png"
+    },
+    {
+      "route": "/intake/review",
+      "finalUrl": "http://localhost:3000/intake/review",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__review.png"
+    },
+    {
+      "route": "/intake/rcfa",
+      "finalUrl": "http://localhost:3000/intake/rcfa",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__rcfa.png"
+    },
+    {
+      "route": "/intake/chemistry",
+      "finalUrl": "http://localhost:3000/intake/chemistry",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__chemistry.png"
+    },
+    {
+      "route": "/intake/conversational",
+      "finalUrl": "http://localhost:3000/intake/account",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "intake__conversational.png"
+    },
+    {
+      "route": "/concierge",
+      "finalUrl": "http://localhost:3000/concierge",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "concierge.png"
+    },
+    {
+      "route": "/results",
+      "finalUrl": "http://localhost:3000/login?callbackUrl=%2Fresults",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": true,
+      "errorish": false,
+      "screenshot": "results.png"
+    },
+    {
+      "route": "/admin",
+      "finalUrl": "http://localhost:3000/admin",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "admin.png"
+    },
+    {
+      "route": "/admin/ops",
+      "finalUrl": "http://localhost:3000/admin/ops",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Log into your account",
+          "level": 1
+        },
+        {
+          "text": "What happens after sign-in",
+          "level": 2
+        },
+        {
+          "text": "Make every introduction feel intentional.",
+          "level": 2
+        }
+      ],
+      "buttons": [
+        "G Continue with Google",
+        "Continue with Email"
+      ],
+      "links": [
+        "terms",
+        "privacy policy"
+      ],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "admin__ops.png"
+    },
+    {
+      "route": "/admin/deletion",
+      "finalUrl": "http://localhost:3000/admin/deletion",
+      "title": "Verami Concierge Intake",
+      "headings": [
+        {
+          "text": "Admin console access",
+          "level": 1
+        }
+      ],
+      "buttons": [
+        "Continue"
+      ],
+      "links": [],
+      "blocked": false,
+      "errorish": false,
+      "screenshot": "admin__deletion.png"
+    }
+  ],
+  "logs": [
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+      "timestamp": "2026-04-24T14:37:22.699Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+      "timestamp": "2026-04-24T14:37:22.701Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:37:22.702Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:37:22.760Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:37:23.331Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:37:23.519Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+      "timestamp": "2026-04-24T14:38:54.215Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+      "timestamp": "2026-04-24T14:38:54.216Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:38:54.270Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:38:54.281Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:38:54.600Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:38:54.879Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.",
+      "timestamp": "2026-04-24T14:40:04.771Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.",
+      "timestamp": "2026-04-24T14:40:04.772Z",
+      "url": "http://localhost:5173/node_modules/.vite/deps/react-router-dom.js?v=d59fb121"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:40:04.793Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth session SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:40:04.799Z",
+      "url": "http://localhost:5173/src/hooks/useAuthSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:40:05.012Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:40:05.190Z",
+      "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+    },
+    {
+      "level": "warn",
+      "message": "Failed to load auth providers SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T14:40:05.196Z",
+      "url": "http://localhost:5173/src/routes/auth/LoginPage.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at execute (http://localhost:5173/src/api/http.ts:182:12)\n    at async request (http://localhost:5173/src/api/http.ts:189:18)\n    at async fetchSession (http://localhost:5173/src/api/session.ts:4:12)\n    at async http://localhost:5173/src/hooks/useSession.tsx:57:27",
+      "timestamp": "2026-04-24T14:40:05.284Z",
+      "url": "http://localhost:5173/src/hooks/useSession.tsx"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T14:41:04.018Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async sk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T14:41:10.903Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+      "timestamp": "2026-04-24T16:59:37.070Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Ve: HTTP 401\n    at sa (http://localhost:3000/assets/index.js:67:9849)\n    at async pn (http://localhost:3000/assets/index.js:80:372261)\n    at async http://localhost:3000/assets/index.js:80:374834",
+      "timestamp": "2026-04-24T16:59:37.080Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "SyntaxError: Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON",
+      "timestamp": "2026-04-24T16:59:37.470Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:09.066Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:09.414Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:10.392Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:11.056Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:12.072Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:12.396Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:13.665Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:14.332Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:14.993Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:15.317Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:16.343Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:17.334Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:17.677Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:18.357Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.010Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.343Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:19.684Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:20.366Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:20.684Z",
+      "url": "http://localhost:3000/assets/index.js"
+    },
+    {
+      "level": "error",
+      "message": "Failed to refresh session TypeError: Failed to fetch\n    at u (http://localhost:3000/assets/index.js:67:9599)\n    at async sa (http://localhost:3000/assets/index.js:67:9667)\n    at async rk (http://localhost:3000/assets/index.js:67:10556)\n    at async http://localhost:3000/assets/index.js:67:12010",
+      "timestamp": "2026-04-24T17:18:21.026Z",
+      "url": "http://localhost:3000/assets/index.js"
+    }
+  ]
+}
