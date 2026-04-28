@@ -736,8 +736,8 @@ function buildWarmIntroLoopSummary(params: {
       : resolution.status === 'intro_help_requested'
         ? helpRequestedNames.map((name) =>
             guidedNudge
-              ? `${name} asked for opener help, and a guided draft is already on file.`
-              : `${name} asked for opener help, and concierge still owes an assistive draft.`,
+              ? `${name} asked for help opening, and a guided draft is already on file.`
+              : `${name} asked for help opening, and concierge still owes an assistive draft.`,
           )
         : resolution.status === 'intro_mutual_interest' || resolution.status === 'opener_ready'
           ? [
