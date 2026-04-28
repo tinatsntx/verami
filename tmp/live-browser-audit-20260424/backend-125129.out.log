@@ -1,0 +1,141 @@
+
+> duet-backend@0.1.0 dev
+> tsx watch src/server.ts
+
+[concierge-profiler] seeded in-memory candidate index: 48
+[cors] allowlist: [
+  'https://duet-concierge-web.onrender.com',
+  'https://verami.app',
+  'https://www.verami.app',
+  'https://intake.verami.app',
+  'https://verami-landing.onrender.com',
+  'https://verami-intake-web-node.onrender.com',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173',
+  'http://127.0.0.1:3000',
+  'http://localhost:3000'
+]
+[duet] API listening on http://localhost:4000 (bound to 0.0.0.0)
+{"level":"info","msg":"http_request","requestId":"req_60a872ee-f176-40b0-8ba3-8e3875661464","method":"GET","path":"/health","status":200,"durationMs":3.224}
+{"level":"info","msg":"http_request","requestId":"req_a4455e8a-1b9c-44a4-a98c-a088e405040a","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":2.095}
+{"level":"info","msg":"http_request","requestId":"req_8554ba5f-e702-4ced-8ad3-0b089fe8718c","method":"GET","path":"/me","status":401,"durationMs":7.011}
+{"level":"info","msg":"http_request","requestId":"req_efc2d1e6-f72c-449e-82bf-c69208d5906c","method":"GET","path":"/me","status":401,"durationMs":1.594}
+{"level":"info","msg":"http_request","requestId":"req_806ef4c0-cbc9-47f3-bcf8-48999f0755f7","method":"GET","path":"/me","status":200,"durationMs":2332.641,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a0cf5be5-2443-48b8-bc3f-916acc1b3108","method":"GET","path":"/me","status":200,"durationMs":2904.317,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_fa2ae9f3-c28e-486c-8064-5e96ea52a2b2","method":"GET","path":"/me","status":200,"durationMs":1052.592,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_919f147b-e155-4e0b-b9d2-003bda2d904c","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":1.135}
+{"level":"info","msg":"http_request","requestId":"req_e20a6a72-63ad-4490-9ce0-8eef589bf3e0","method":"GET","path":"/me","status":200,"durationMs":715.886,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_82146a50-254f-463f-a8d4-84a99655766d","method":"GET","path":"/v1/me/god-mode","status":200,"durationMs":184.642,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_9178a9af-69a0-48bc-ae79-49cdecf5744a","method":"GET","path":"/v1/rcfa/status","status":200,"durationMs":547.828,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_ca00eded-3264-452b-8a2c-a345f62c26e5","method":"GET","path":"/v1/verification/status","status":200,"durationMs":792.624,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_9e54eb9d-c8bf-41cc-b403-4252a21a09af","method":"GET","path":"/v1/matches?email=browser-audit%40example.com","status":200,"durationMs":2075.508,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a18f50e4-2668-4343-9d26-dc2bede047a6","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":4120.105,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_89514cc7-445f-437f-96a5-975e33cb2172","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.963}
+{"level":"info","msg":"http_request","requestId":"req_7a9ab5e9-3fa7-4cd7-9116-34406f3b8758","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.526}
+{"level":"info","msg":"http_request","requestId":"req_3d6aee37-6e63-42bb-9e25-6b2665cbfe66","method":"GET","path":"/v1/rcfa/status","status":200,"durationMs":705.908,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b76f1772-9172-4853-9114-f1ae8ce86c07","method":"GET","path":"/me","status":200,"durationMs":735.1,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_89a563c6-8961-4ed6-877b-cbf2f32e87fe","method":"GET","path":"/api/paypal/plans","status":200,"durationMs":103.642,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_3a311923-b521-4c87-9eea-ff0dce293347","method":"GET","path":"/api/paypal/subscriptions/user/57f3e783-d7cc-4fdf-b247-db15ac7749e5","status":200,"durationMs":371.357,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_937bf8f9-4d91-4c9d-b7b1-f8ce0a5357dd","method":"GET","path":"/v1/me/god-mode","status":304,"durationMs":229.712,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_319d04b5-8adb-4957-ae0f-73e75e0c4a07","method":"GET","path":"/v1/rcfa/status","status":200,"durationMs":466.054,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6938aaeb-1cc2-4d3c-a79b-a9be6a13ed1c","method":"GET","path":"/v1/verification/status","status":304,"durationMs":753.689,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_139d0fa9-2d17-4848-bea9-f8610b0da098","method":"GET","path":"/v1/matches?email=browser-audit%40example.com","status":200,"durationMs":1472.125,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f8701a36-431d-4eaa-a744-e5eca22c4f1c","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":3148.774,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d0992edb-647a-4b4f-8691-1c872d0186e6","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.494}
+{"level":"info","msg":"http_request","requestId":"req_747f0361-d314-48e7-a8ab-a14f77bb1576","method":"GET","path":"/me","status":200,"durationMs":668.691,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_bcc4f75c-8f96-428a-ab6e-df21a2a9b833","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.388}
+{"level":"info","msg":"http_request","requestId":"req_a5ac4128-c855-49e9-a276-ec09a0fbfdb6","method":"GET","path":"/me","status":200,"durationMs":588.91,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a4f4e910-6d94-4d90-bc0b-2ec8df3369e5","method":"GET","path":"/v1/me/chemistry","status":304,"durationMs":86.628,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_59655f2d-d4da-4fe9-87f4-1f0410fa8c33","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.883}
+{"level":"info","msg":"http_request","requestId":"req_e4d2dfd0-17a4-41d1-89a6-a5e9b0e0bd03","method":"GET","path":"/me","status":200,"durationMs":557.602,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b35607ca-a822-4ce4-85f1-e58c73b583b9","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":1.102}
+{"level":"info","msg":"http_request","requestId":"req_bb164c98-7e83-423f-9cd8-db6d81770316","method":"GET","path":"/me","status":200,"durationMs":374.849,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6618b816-28b3-4af9-b87a-338088986e7d","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.818}
+{"level":"info","msg":"http_request","requestId":"req_26aecff0-baab-4f60-a8e6-d7d2b38cd137","method":"GET","path":"/me","status":200,"durationMs":710.739,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_70e45aa3-b969-4d10-9818-c546ff283293","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.8}
+{"level":"info","msg":"http_request","requestId":"req_48a9663a-8153-433c-a178-ae5068fac744","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.606}
+{"level":"info","msg":"http_request","requestId":"req_b883064a-e585-402f-8e19-dfc17416cdb5","method":"GET","path":"/me","status":200,"durationMs":598.398,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b34433a1-7304-4549-87e3-e5c5bdc6f156","method":"GET","path":"/v1/me/god-mode","status":304,"durationMs":187.251,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4fa328d5-4467-4cda-9165-b28a7a85836b","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.34}
+{"level":"info","msg":"http_request","requestId":"req_54d3f067-995a-4fd3-a89e-5f04b4b07cbd","method":"GET","path":"/me","status":200,"durationMs":465.913,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_1afdeea2-e9fb-4efe-a746-fd673c2ef980","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.748}
+{"level":"info","msg":"http_request","requestId":"req_9c71d0de-4db2-4ad0-aa24-296ff864ba9b","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.36}
+{"level":"info","msg":"http_request","requestId":"req_aa63ef2f-c324-49eb-a298-cd4394d718ac","method":"GET","path":"/me","status":200,"durationMs":441.3,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_59052531-cd46-4627-b176-e624befb095a","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.514}
+{"level":"info","msg":"http_request","requestId":"req_e649fa1b-81dc-4452-bbb8-601004ba3050","method":"GET","path":"/me","status":200,"durationMs":365.884,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_74db4dc9-b8b2-4004-8802-5b6dac9470f7","method":"GET","path":"/v1/credentials","status":404,"durationMs":124.883,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_5435df70-1eb3-4002-828e-33067c261208","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.994}
+{"level":"info","msg":"http_request","requestId":"req_85645d3b-a857-4a17-a57e-1f8b3e1a7248","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.714}
+{"level":"info","msg":"http_request","requestId":"req_3f50b7a6-38fc-4101-a914-d6444a7fcc9b","method":"GET","path":"/me","status":200,"durationMs":455.373,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6dfacf9b-e769-4fec-8592-3a8500e4964d","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.467}
+{"level":"info","msg":"http_request","requestId":"req_fc42032d-9d69-458d-98ec-9f6b9142e961","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.645}
+{"level":"info","msg":"http_request","requestId":"req_52b34af1-e3f3-4769-8f09-bdec9e8a8cdd","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.731}
+{"level":"info","msg":"http_request","requestId":"req_c35fe465-5c65-44fd-a2b9-e8185cb1babe","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.334}
+{"level":"info","msg":"http_request","requestId":"req_f90c604e-4325-496a-bc2b-3339f696b886","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.534}
+{"level":"info","msg":"http_request","requestId":"req_1b76d815-98ec-4a8b-b247-790dbc6bb11f","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.949}
+{"level":"info","msg":"http_request","requestId":"req_3b33e426-44d5-4537-b710-8d79cba2f179","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.548}
+{"level":"info","msg":"http_request","requestId":"req_973d6ac3-fc31-4047-9ad1-734ee4c57e47","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.336}
+{"level":"info","msg":"http_request","requestId":"req_425f23bf-0a9a-4683-b03f-c45f9421e1a1","method":"GET","path":"/me","status":200,"durationMs":424.479,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_ad0447e9-9ff5-447d-bf92-6414f6e525d5","method":"GET","path":"/v1/credentials","status":404,"durationMs":104.902,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6b924836-b1af-46ba-88fc-8fd2e8c9dd70","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.357}
+{"level":"info","msg":"http_request","requestId":"req_cd56abf5-08d2-44a6-beb6-5fc95f4bbdb7","method":"GET","path":"/me","status":200,"durationMs":678.964,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_bbddcfbf-4da6-4954-be16-2af63b57315f","method":"GET","path":"/me","status":401,"durationMs":0.929}
+{"level":"info","msg":"http_request","requestId":"req_654c9d36-e317-4cd3-9267-b8b5074dd62b","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":304,"durationMs":0.876}
+{"level":"info","msg":"http_request","requestId":"req_00221ba2-7c37-44e6-8ac4-59f8035323a0","method":"GET","path":"/me","status":200,"durationMs":540.269,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_1658ee7d-dceb-4b75-8ecb-1f4650a200f3","method":"GET","path":"/me","status":200,"durationMs":580.004,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_9404d849-7fd4-4b89-acb9-208278377835","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.887}
+{"level":"info","msg":"http_request","requestId":"req_1d2fe866-4fa0-42b3-ac91-29e03ed7b601","method":"GET","path":"/me","status":200,"durationMs":655.078,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_38103391-41e0-47e1-b92a-6bb153e70b11","method":"GET","path":"/me","status":200,"durationMs":558.111,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_fe2c230c-171a-434c-b596-7cf050f0bd12","method":"GET","path":"/me","status":200,"durationMs":591.988,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_864113b0-583d-4d79-8c3b-6d50ed75f293","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.374}
+{"level":"info","msg":"http_request","requestId":"req_846b0930-ec96-49e2-928a-bb373d913c5d","method":"GET","path":"/me","status":200,"durationMs":2435.479,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0d3620c6-b3f6-409d-8b0d-73ed08c7a050","method":"GET","path":"/me","status":200,"durationMs":2485.954,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c45ab532-a36a-4b64-bcd9-8cc7119c56e7","method":"GET","path":"/me","status":200,"durationMs":2709.792,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4341ffbc-0057-442f-accc-b5a9d0892d1f","method":"GET","path":"/api/admin/stakes/active","status":200,"durationMs":533.536,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f1e31993-9b47-46f2-a8b2-48ddc33d5256","method":"GET","path":"/api/admin/identity?state=pending","status":200,"durationMs":614.419,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0411e8cd-dbfb-4d4f-935a-301aa62203e6","method":"GET","path":"/api/admin/memberships/past-due","status":200,"durationMs":834.53,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d05cec5d-40b0-4f4e-8f2b-6eedd7d83154","method":"GET","path":"/api/admin/experiments/journey/readout","status":200,"durationMs":1278.496,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_429b1996-8f6e-49c1-a446-4be56d3053a0","method":"GET","path":"/api/admin/experiments/chemistry-rerank/evaluation","status":200,"durationMs":1911.917,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_16a044f2-78fd-4dba-a70a-a46622bbf4c2","method":"GET","path":"/api/admin/experiments/match-ranking/rollout","status":200,"durationMs":2068.677,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_ddab9acd-3e1d-4a39-9db0-b22a201a5b01","method":"GET","path":"/api/admin/concierge/workspace","status":200,"durationMs":615.546,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c0d52850-0b00-4799-aee1-b5408af89ca3","method":"GET","path":"/api/admin/release/evidence","status":200,"durationMs":1780.671,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_1cec0cb3-e668-4984-b295-e7c9e758e735","method":"GET","path":"/api/admin/match-ops/metrics?limit=7","status":200,"durationMs":5014.502,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6eeffb7b-bd1f-460a-8e07-0f72e741f3d2","method":"GET","path":"/api/admin/pilot/health","status":200,"durationMs":5756.025,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_22487ced-2ef4-484d-981a-86b32414b27e","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.321}
+{"level":"info","msg":"http_request","requestId":"req_e4232e75-736c-408d-9c8e-bd473f68f899","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.745}
+{"level":"info","msg":"http_request","requestId":"req_ea1d7c11-071c-4cfe-bedb-577a4884335f","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.351}
+{"level":"info","msg":"http_request","requestId":"req_3bdc5486-b3f1-4f91-a2c0-d05ff23aa78b","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.749}
+{"level":"info","msg":"http_request","requestId":"req_024f96e7-73cc-4349-ac17-9c305d15b0aa","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.746}
+{"level":"info","msg":"http_request","requestId":"req_ae4a1cd3-fbec-4b30-9255-89433df65c85","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.391}
+{"level":"info","msg":"http_request","requestId":"req_07e9e82d-a6c9-47fe-b39a-9c8de6cfabaa","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.429}
+{"level":"info","msg":"http_request","requestId":"req_a7d8fb8a-367f-4d27-9ca4-a96310454f40","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.343}
+{"level":"info","msg":"http_request","requestId":"req_73b0c72e-1471-4a4e-aa40-eef2bf0b678f","method":"GET","path":"/me","status":200,"durationMs":881.094,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b7ec0c62-c569-4afb-b3d3-33bae38acfde","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.753}
+{"level":"info","msg":"http_request","requestId":"req_9cde68ae-d9a9-4c24-97c9-354b7d44d88c","method":"POST","path":"/v1/launch/status","status":200,"durationMs":221.05,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_123fbded-b7fd-4bdc-a439-27394a644139","method":"POST","path":"/v1/launch/status","status":200,"durationMs":203.889,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_ee119e80-f06d-4f63-bb08-ed6c8684f9d3","method":"GET","path":"/me","status":200,"durationMs":662.137,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_132ea059-1a16-4acc-a7f9-a3c8552b5092","method":"POST","path":"/v1/launch/status","status":200,"durationMs":106.425,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_12c456db-957b-4c6b-b8b2-d64af45dda08","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.725}
+{"level":"info","msg":"http_request","requestId":"req_4030182d-e320-433b-8172-e209e349247f","method":"GET","path":"/me","status":200,"durationMs":601.277,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0b83625f-01e3-47b1-ae79-d727d02b9ca0","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.931}
+{"level":"info","msg":"http_request","requestId":"req_68f1b612-cd2b-4bb0-a58b-8ff6c9219cc9","method":"GET","path":"/me","status":200,"durationMs":564.506,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_35b29e12-a8ac-40c9-b4fe-e564982e3fd7","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":1.136}
+{"level":"info","msg":"http_request","requestId":"req_aa88814a-824a-4059-9755-8830da35b877","method":"GET","path":"/me","status":200,"durationMs":722.633,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_7c20044b-9f90-4068-9328-a63fd1aab963","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.711}
+{"level":"info","msg":"http_request","requestId":"req_87460db8-7c59-416e-919e-2b76fa2018e7","method":"GET","path":"/me","status":200,"durationMs":1178.25,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0ca3347d-2c77-4782-a503-af7af0f272a3","method":"GET","path":"/api/identity/status?userId=me","status":200,"durationMs":1024.411,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0703daa0-4ebc-440a-9514-2be3188e0f7f","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.921}
+{"level":"info","msg":"http_request","requestId":"req_3c886792-9330-400e-b65d-6c610b9a88c5","method":"GET","path":"/me","status":200,"durationMs":769.427,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_e2ef2923-2ec6-4ef1-b4ad-8ead22579fc8","method":"GET","path":"/v1/me/god-mode","status":200,"durationMs":136.595,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_fd640044-9b5d-40bf-8701-b33f83d44f17","method":"GET","path":"/api/paypal/subscriptions/user/57f3e783-d7cc-4fdf-b247-db15ac7749e5","status":200,"durationMs":231.707,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a7e51da1-29f5-412f-95c0-04fdf2630f47","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.481}
+{"level":"info","msg":"http_request","requestId":"req_77af0230-cdba-44fc-adf3-17d15dd473d0","method":"GET","path":"/me","status":200,"durationMs":777.071,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f9465389-2288-4292-84e5-71fba8ec87f5","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.866}
+{"level":"info","msg":"http_request","requestId":"req_bf7a65a4-0bf8-417d-8076-4cacb3c63b68","method":"GET","path":"/me","status":200,"durationMs":791.532,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_34036acc-7658-49ca-924a-48fa9f1fb7f1","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":2729.793,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_8cff9fe2-c818-406a-bdfa-229a2519d27b","method":"GET","path":"/v1/verification/status","status":200,"durationMs":765.819,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_683200d1-a699-48c1-9d01-70a7f9f09f06","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":3007.853,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d2b2307e-b79f-4831-928a-524938fb14b8","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":1930.265,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_01ef7846-61db-400c-ab71-05503834ead3","method":"GET","path":"/v1/me/dashboard","status":200,"durationMs":5454.848,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}

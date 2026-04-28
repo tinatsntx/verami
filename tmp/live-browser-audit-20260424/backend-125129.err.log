@@ -1,0 +1,93 @@
+API key does not start with "SG.".
+[auth] token verification failed invalid signature
+{
+  requestId: 'req_8554ba5f-e702-4ced-8ad3-0b089fe8718c',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:157:19)\n' +
+    '    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)'
+} request_error
+{
+  requestId: 'req_efc2d1e6-f72c-449e-82bf-c69208d5906c',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+[match-operating-metrics] projection table unavailable: match_system_kpi_daily
+[match-operating-metrics] projection table unavailable: user_match_metrics
+{
+  requestId: 'req_2c8c4d9d-9ddd-4b8e-a647-226a7feadacb',
+  path: '/v1/concierge/thread',
+  method: 'GET',
+  status: 403,
+  code: 'FORBIDDEN',
+  err: 'Error: Membership required\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\requireMembership.ts:80:13)'
+} request_error
+{
+  requestId: 'req_74db4dc9-b8b2-4004-8802-5b6dac9470f7',
+  path: '/v1/credentials',
+  method: 'GET',
+  status: 404,
+  code: 'NOT_FOUND',
+  err: 'Error: Not found\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\credentials.ts:35:19)'
+} request_error
+{
+  requestId: 'req_ad0447e9-9ff5-447d-bf92-6414f6e525d5',
+  path: '/v1/credentials',
+  method: 'GET',
+  status: 404,
+  code: 'NOT_FOUND',
+  err: 'Error: Not found\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\credentials.ts:35:19)'
+} request_error
+{
+  requestId: 'req_bbddcfbf-4da6-4954-be16-2af63b57315f',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_8f5cef19-aba2-42be-85c2-066a033f4f3c',
+  path: '/v1/concierge/thread',
+  method: 'GET',
+  status: 403,
+  code: 'FORBIDDEN',
+  err: 'Error: Membership required\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\requireMembership.ts:80:13)'
+} request_error
+npm error Lifecycle script `dev` failed with error:
+npm error code 4294967295
+npm error path C:\Users\mstin\code\duet-concierge\apps\backend
+npm error workspace duet-backend@0.1.0
+npm error location C:\Users\mstin\code\duet-concierge\apps\backend
+npm error command failed
+npm error command C:\windows\system32\cmd.exe /d /s /c tsx watch src/server.ts

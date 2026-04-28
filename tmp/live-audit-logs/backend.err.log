@@ -1,0 +1,420 @@
+API key does not start with "SG.".
+{
+  requestId: 'req_67373fd0-8901-4e85-852e-dd8d8d2a93a7',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_cbbdba7c-eb1b-4347-814b-48cf792e844a',
+  path: '/v1/launch/status',
+  method: 'POST',
+  status: 500,
+  code: 'INTERNAL_ERROR',
+  err: 'PrismaClientInitializationError: \n' +
+    'Invalid `delegate.findMany()` invocation in\n' +
+    'C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\services\\launchConfig.ts:190:34\n' +
+    '\n' +
+    '  187   return [buildDefaultRegionRecord(launchGateConfig.pilotRegionKey)];\n' +
+    '  188 }\n' +
+    '  189 \n' +
+    '→ 190 const regions = await delegate.findMany(\n' +
+    'error: Environment variable not found: DATABASE_URL.\n' +
+    '  -->  schema.prisma:9\n' +
+    '   | \n' +
+    ' 8 |   provider = "postgresql"\n' +
+    ' 9 |   url      = env("DATABASE_URL")\n' +
+    '   | \n' +
+    '\n' +
+    'Validation Error Count: 1\n' +
+    '    at $n.handleRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:7615)\n' +
+    '    at $n.handleAndLogRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async listRegionLaunchConfigs (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\services\\launchConfig.ts:190:19)\n' +
+    '    at async resolveLaunchRegionDecision (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:103:74)\n' +
+    '    at async <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:451:26)'
+} request_error
+{
+  requestId: 'req_1bab02ea-0451-485e-b01e-8a164180ff23',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_3c557ee8-a746-4e62-b8cc-972df4f4f73d',
+  path: '/v1/launch/status',
+  method: 'POST',
+  status: 500,
+  code: 'INTERNAL_ERROR',
+  err: 'PrismaClientInitializationError: \n' +
+    'Invalid `delegate.findMany()` invocation in\n' +
+    'C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\services\\launchConfig.ts:190:34\n' +
+    '\n' +
+    '  187   return [buildDefaultRegionRecord(launchGateConfig.pilotRegionKey)];\n' +
+    '  188 }\n' +
+    '  189 \n' +
+    '→ 190 const regions = await delegate.findMany(\n' +
+    'error: Environment variable not found: DATABASE_URL.\n' +
+    '  -->  schema.prisma:9\n' +
+    '   | \n' +
+    ' 8 |   provider = "postgresql"\n' +
+    ' 9 |   url      = env("DATABASE_URL")\n' +
+    '   | \n' +
+    '\n' +
+    'Validation Error Count: 1\n' +
+    '    at $n.handleRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:7615)\n' +
+    '    at $n.handleAndLogRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async listRegionLaunchConfigs (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\services\\launchConfig.ts:190:19)\n' +
+    '    at async resolveLaunchRegionDecision (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:103:74)\n' +
+    '    at async <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:451:26)'
+} request_error
+{
+  requestId: 'req_b0ea8c81-2b91-404d-80f8-2bcadc4fe411',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_5f120315-7829-482e-9c88-5ff0b0db9c0e',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_580741af-c64b-4e2c-ba29-80ee6969f73a',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_1ffb509b-5de6-4ecd-ac8a-189ececf4b8c',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_ac971c18-5a55-46c9-96d6-6d4114fb2418',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_3060adb0-9e1f-4f89-b925-b109ddf26f25',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_af3ef10b-c18f-4950-b7b5-5eb167e6dd8a',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_5aab5c77-f8e1-457f-9bb7-228f427a393f',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_1b692229-fc16-4e1b-8737-663e32d00832',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_8d02a86e-5428-40b6-bf30-ad7386659483',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_9dafe8c6-87f5-48fa-9aa4-873f2bd70362',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_40b7ef35-f625-4ab9-804f-aece34f77168',
+  path: '/v1/me/dashboard',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_b9b48ac9-f023-4c9c-818a-abae81195686',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_f436c52c-7dce-4eb0-9e83-e3bd1f4e17d5',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_24744923-34a6-42ca-b9e3-b14e572f36a4',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_d879a3de-3d56-4ac5-bb4f-126f3b2e0aeb',
+  path: '/me',
+  method: 'GET',
+  status: 401,
+  code: 'UNAUTHORIZED',
+  err: 'Error: Unauthorized\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\middleware\\auth.ts:145:19)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9\n' +
+    '    at router.process_params (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:346:12)\n' +
+    '    at next (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:280:10)\n' +
+    '    at <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\app.ts:157:5)\n' +
+    '    at Layer.handle [as handle_request] (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\layer.js:95:5)\n' +
+    '    at trim_prefix (C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:328:13)\n' +
+    '    at C:\\Users\\mstin\\code\\duet-concierge\\node_modules\\express\\lib\\router\\index.js:286:9'
+} request_error
+{
+  requestId: 'req_ba9dffe7-b78d-447b-8036-6a5ad3b050d8',
+  path: '/v1/launch/waitlist',
+  method: 'POST',
+  status: 500,
+  code: 'INTERNAL_ERROR',
+  err: 'PrismaClientInitializationError: \n' +
+    'Invalid `prisma.waitlistEntry.create()` invocation in\n' +
+    'C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:660:30\n' +
+    '\n' +
+    '  657 const latTrunc = truncateCoord(parsed.lat ?? null);\n' +
+    '  658 const lngTrunc = truncateCoord(parsed.lng ?? null);\n' +
+    '  659 \n' +
+    '→ 660 await prisma.waitlistEntry.create(\n' +
+    'error: Environment variable not found: DATABASE_URL.\n' +
+    '  -->  schema.prisma:9\n' +
+    '   | \n' +
+    ' 8 |   provider = "postgresql"\n' +
+    ' 9 |   url      = env("DATABASE_URL")\n' +
+    '   | \n' +
+    '\n' +
+    'Validation Error Count: 1\n' +
+    '    at $n.handleRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:7615)\n' +
+    '    at $n.handleAndLogRequestError (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6623)\n' +
+    '    at $n.request (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:121:6307)\n' +
+    '    at async l (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\prisma\\generated\\client\\runtime\\library.js:130:9633)\n' +
+    '    at async <anonymous> (C:\\Users\\mstin\\code\\duet-concierge\\apps\\backend\\src\\routes\\launch.ts:660:3)'
+} request_error
+npm error Lifecycle script `dev` failed with error:
+npm error code 4294967295
+npm error path C:\Users\mstin\code\duet-concierge\apps\backend
+npm error workspace duet-backend@0.1.0
+npm error location C:\Users\mstin\code\duet-concierge\apps\backend
+npm error command failed
+npm error command C:\windows\system32\cmd.exe /d /s /c tsx watch src/server.ts

@@ -1,0 +1,95 @@
+
+> duet-backend@0.1.0 dev
+> tsx watch src/server.ts
+[concierge-profiler] seeded in-memory candidate index: 48
+[cors] allowlist: [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'https://duet-concierge-web.onrender.com',
+  'https://verami.app',
+  'https://www.verami.app',
+  'https://intake.verami.app',
+  'https://verami-landing.onrender.com',
+  'https://verami-intake-web-node.onrender.com',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+  'http://127.0.0.1:4173',
+  'http://localhost:4173'
+]
+[duet] API listening on http://localhost:4000 (bound to 0.0.0.0)
+{"level":"info","msg":"http_request","requestId":"req_9271c19e-f9d3-4bcf-9155-c7d291884551","method":"GET","path":"/health","status":200,"durationMs":4.064}
+{"level":"info","msg":"http_request","requestId":"req_a167beb3-a9bd-4f42-bb90-efdd5275905c","method":"GET","path":"/me","status":401,"durationMs":3.405}
+{"level":"info","msg":"http_request","requestId":"req_6ebda214-f95a-4ca8-8d85-605ba4991593","method":"GET","path":"/v1/csrf-token","status":304,"durationMs":0.616}
+{"level":"info","msg":"http_request","requestId":"req_441f46c0-ed46-4235-8083-a03a3f500e1c","method":"POST","path":"/v1/launch/status","status":200,"durationMs":16.16}
+{"level":"info","msg":"http_request","requestId":"req_68a2079b-c4ff-48fd-a847-f323288abcb9","method":"GET","path":"/v1/intake/draft?email=browser-audit%40example.com","status":200,"durationMs":0.929}
+{"level":"info","msg":"http_request","requestId":"req_cb123b91-ea5b-496f-a8db-1375937ff0ea","method":"GET","path":"/me","status":200,"durationMs":2331.153,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_6ba41510-b253-4163-a657-f8996aed620f","method":"POST","path":"/v1/launch/status","status":200,"durationMs":158.184,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b7fc9932-c4c0-4d9b-911f-ca39e277f8f7","method":"POST","path":"/v1/launch/geo-check","status":200,"durationMs":276.355,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_e58e96a9-386f-4730-96da-757a656ed278","method":"GET","path":"/me","status":304,"durationMs":1513.095,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_cd3aa1c4-282d-46cf-971c-fdeacebd7a8f","method":"GET","path":"/v1/intake/status","status":404,"durationMs":211.716,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_2b9f3e9d-175a-4c94-afda-03bc96492e79","method":"POST","path":"/api/identity/phone/start","status":200,"durationMs":760.839,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+[identity] phone verified {
+  userId: '57f3e783-d7cc-4fdf-b247-db15ac7749e5',
+  phoneNumber: '+12125551010'
+}
+{"level":"info","msg":"http_request","requestId":"req_9fcf499c-d750-4295-a3c2-a0e8212a6399","method":"POST","path":"/api/identity/phone/check","status":200,"durationMs":1747.728,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_3db80ad0-df90-41e4-b74e-58bf64b8393a","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":2.622}
+{"level":"info","msg":"http_request","requestId":"req_f322d605-4495-43fe-95f8-8dfbe74ce92d","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":2.029}
+{"level":"info","msg":"http_request","requestId":"req_67e94ec0-8ce4-47c6-9e6b-74c2fa54c987","method":"GET","path":"/v1/geo/geocode?query=75201&limit=1&country=US","status":200,"durationMs":402.698}
+{"level":"info","msg":"http_request","requestId":"req_c32ac993-1d86-41fe-8b2b-666cba3530eb","method":"GET","path":"/v1/geo/geocode?query=75201+Dallas&limit=5","status":200,"durationMs":514.246}
+{"level":"info","msg":"http_request","requestId":"req_19126eeb-8879-4552-a481-e526fb357018","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":0.75}
+{"level":"info","msg":"http_request","requestId":"req_dacb9816-8aa2-4434-b18d-34a1ae9bbcc4","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":1.189}
+{"level":"info","msg":"http_request","requestId":"req_17baa27f-5c8b-4335-8a04-3703fe271a2e","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":0.836}
+{"level":"info","msg":"http_request","requestId":"req_d77277e8-3527-4e20-95bd-4f3e3d8c1256","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":0.854}
+{"level":"info","msg":"http_request","requestId":"req_f56a8384-fa85-4347-a06b-1ba42cc8ffaf","method":"POST","path":"/v1/intake/save-draft","status":200,"durationMs":0.883}
+{"level":"info","msg":"http_request","requestId":"req_8d8a4ff9-ddfe-492f-b58c-6c290ef6b7bd","method":"POST","path":"/v1/intake/submit","status":200,"durationMs":2812.028}
+{"level":"info","msg":"http_request","requestId":"req_62b151bd-26da-41ef-acfd-4db15dd12370","method":"POST","path":"/v1/rcfa/start","status":200,"durationMs":1880.717,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c7861861-8b35-4f08-9212-537ef5a76691","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1619.121,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a93226d5-354e-4e15-a62c-e6c92b653ad3","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1224.789,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_b0562963-73a2-460f-b6e7-7ede0bb8292a","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1434.302,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d3f4e1f6-97e5-402c-ab4d-fc5a7abe797b","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":868.814,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_89baca87-5b37-4d7a-b02c-71ff08f8d1f6","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":906.823,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f8c7c150-0f11-44f8-9e9e-0549f7322e83","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":996.049,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_ed7636dd-7f43-4e0a-ace0-009c0da91dbf","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":907.248,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d0fa5819-00e2-4eb6-bc31-0fb7259de54c","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":851.174,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_e8a8e6d3-e18a-4ff7-8829-c1d98c325d25","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":908.727,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_148e8d75-608f-4b11-a590-97cc20155a3a","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":842.769,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0ed49735-79ff-4618-af2d-b046acd55e0c","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1034.158,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d7b80e98-58cd-443f-8f4f-4991a57f5b4d","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1331.945,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0de5a904-8191-474b-9ca7-6264cd5a0ef5","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":946.127,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_08b569f6-2019-4998-afd9-4c331923c584","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1061.237,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_37cfbb44-9084-426c-89ec-2cafc3c6ba35","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1075.342,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_934d889e-46c2-4f98-88cd-d4707da36897","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":894.089,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_7efbf0d6-5d4e-4d63-add5-7ec08e0286f4","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":774.441,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_71b7cb7b-2f3b-4e62-bc39-e5bcf6dacdbb","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":813.968,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_2ef90434-49db-4540-b07c-281ed4d86ef4","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":939.197,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c4569925-b3b5-40bb-85f7-082f45b883b8","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":860.172,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c926c6af-ee74-4d04-84ac-72061a1d9aba","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":822.35,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0dc400bd-6115-4ebd-a25b-3ba8f2ef6602","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":877.466,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0dcc0c92-fc0f-480c-9afe-00c6a63b9836","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":882.372,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_0aab1645-c5e3-43c4-a67f-2b992583c1a1","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":864.069,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_013fa7d4-31e9-49e3-b0c7-9508e8b13705","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":844.999,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_c87a4ca7-9fbb-437c-b866-b4fe73562a43","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":913.042,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_fa18567b-d692-4b52-817f-0de0835d8a39","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":889.814,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_72979692-8407-4d83-99dc-99feec3fae45","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":963.328,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_5e46bc0a-0aea-41eb-89a1-69ad43c28857","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":828.168,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_99061987-8198-4a9d-990b-53b2b28fcbdc","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1013.212,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a31c1d8e-e08b-4f0f-8a4c-b9e6311663e8","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":1121.638,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_bbb2302c-c1a5-4cab-ac0a-ca312b2327ef","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":767.392,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_99bfbc52-70da-4a30-88c9-9562a06203a6","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":795.664,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a354ba46-ac6c-4ca2-98cc-d7de107729cd","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":895.966,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_958f1eb6-69be-446a-8caa-5475ac0eb0b0","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":853.785,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_f5d8569b-fe98-4ff0-83bf-30dd009cf43e","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":846.955,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_d9a996b7-7455-4b50-9986-de5201c6826f","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":908.129,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a7ba18cf-7523-46e2-9897-472dd9b08312","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":828.314,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_63e41ce8-014a-40f8-bb42-b54e2c8a286e","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":801.963,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_5f63b6a2-ae9e-4a24-b957-bce9a6562d74","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":890.775,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_45ea70a5-d16c-42c2-9979-c3466e2815f8","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":962.777,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_cc42b474-33a8-4006-969b-96280f99b0ac","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":902.009,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_4b59cc36-4e5a-455a-b5ee-9781b3dfb8f3","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":977.833,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_a4037148-4828-45e4-b180-4a746b5cf9bf","method":"POST","path":"/v1/rcfa/submit","status":200,"durationMs":2128.611,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_e3d6ac08-2659-45e0-be12-15388898fb91","method":"GET","path":"/v1/me/chemistry","status":200,"durationMs":1013.616,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+{"level":"info","msg":"http_request","requestId":"req_eadfb288-9a31-4161-9657-ab237d3867d3","method":"GET","path":"/v1/rcfa/status","status":200,"durationMs":1335.802,"userId":"57f3e783-d7cc-4fdf-b247-db15ac7749e5"}
+
+> duet-backend@0.1.0 dev
+> tsx watch src/server.ts
