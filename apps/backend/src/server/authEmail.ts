@@ -193,12 +193,16 @@ export function mountEmailRoutes(app: express.Express) {
     const normalizedEmail = email.trim().toLowerCase();
 
     try {
+      const existingUser = await prisma.user.findUnique({
+        where: { email: normalizedEmail },
+        select: { id: true },
+      });
       const now = new Date();
       const user = await prisma.user.upsert({
         where: { email: normalizedEmail },
         create: { email: normalizedEmail, verified: false },
         update: {},
-        select: { verified: true, verificationEmailSentAt: true },
+        select: { id: true, verified: true, verificationEmailSentAt: true },
       });
 
       if (user.verified) {
@@ -217,6 +221,13 @@ export function mountEmailRoutes(app: express.Express) {
         where: { email: normalizedEmail },
         data: { verificationEmailSentAt: now },
       });
+      if (!existingUser) {
+        void notifyNewAccountSignup({
+          email: normalizedEmail,
+          userId: user.id ?? null,
+          source: "email_verification_request",
+        });
+      }
 
       return res.json({ ok: true });
     } catch (err) {
@@ -289,14 +300,6 @@ export function mountEmailRoutes(app: express.Express) {
         throw new Error("invalid-email");
       }
 
-      const existingUser = await prisma.user.findUnique({
-        where: { email },
-        select: {
-          id: true,
-          verified: true,
-          createdAt: true,
-        },
-      });
       const now = new Date();
       const updatedUser = await prisma.user.update({
         where: { email },
@@ -306,18 +309,9 @@ export function mountEmailRoutes(app: express.Express) {
           verificationEmailSentAt: null,
         },
         select: {
-          id: true,
           intakeComplete: true,
         },
       });
-      if (existingUser && !existingUser.verified) {
-        void notifyNewAccountSignup({
-          email,
-          userId: updatedUser.id,
-          source: "email_verification_complete",
-          createdAt: existingUser.createdAt,
-        });
-      }
 
       const destinationPath = updatedUser.intakeComplete ? "/dashboard" : "/intake/account";
       const redirectParams = new URLSearchParams({ verified: "1", email });

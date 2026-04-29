@@ -2,8 +2,15 @@ import express from "express";
 import request from "supertest";
 import type { Request } from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import jwt from "jsonwebtoken";
 
 const sendMock = vi.fn();
+const notifyNewAccountSignupMock = vi.fn();
+const prismaMocks = vi.hoisted(() => ({
+  findUnique: vi.fn(),
+  upsert: vi.fn(),
+  update: vi.fn(),
+}));
 
 vi.mock("@sendgrid/mail", () => ({
   default: {
@@ -12,16 +19,16 @@ vi.mock("@sendgrid/mail", () => ({
   },
 }));
 
+vi.mock("../services/signupNotification", () => ({
+  notifyNewAccountSignup: notifyNewAccountSignupMock,
+}));
+
 vi.mock("../db/prisma", () => ({
   prisma: {
     user: {
-      findUnique: vi.fn().mockResolvedValue(null),
-      upsert: vi.fn().mockResolvedValue({
-        id: "user-1",
-        verified: false,
-        verificationEmailSentAt: null,
-      }),
-      update: vi.fn().mockResolvedValue({}),
+      findUnique: prismaMocks.findUnique,
+      upsert: prismaMocks.upsert,
+      update: prismaMocks.update,
     },
   },
 }));
@@ -33,6 +40,18 @@ describe("auth email routes", () => {
     vi.resetModules();
     sendMock.mockReset();
     sendMock.mockResolvedValue(undefined);
+    notifyNewAccountSignupMock.mockReset();
+    notifyNewAccountSignupMock.mockResolvedValue(false);
+    prismaMocks.findUnique.mockReset();
+    prismaMocks.findUnique.mockResolvedValue(null);
+    prismaMocks.upsert.mockReset();
+    prismaMocks.upsert.mockResolvedValue({
+        id: "user-1",
+        verified: false,
+        verificationEmailSentAt: null,
+      });
+    prismaMocks.update.mockReset();
+    prismaMocks.update.mockResolvedValue({});
     process.env = {
       ...ORIGINAL_ENV,
       EMAIL_JWT_SECRET: "email-secret-for-tests",
@@ -79,5 +98,40 @@ describe("auth email routes", () => {
     const html = sendMock.mock.calls[0]?.[0]?.html as string;
     expect(html).toContain("https://www.verami.app/api/auth/verify");
     expect(html).not.toContain("evil.example");
+  });
+
+  it("notifies admins once when request-email creates the account", async () => {
+    process.env.NODE_ENV = "test";
+
+    const { mountEmailRoutes } = await import("./authEmail.js");
+    const app = express();
+    mountEmailRoutes(app);
+
+    await request(app).post("/api/auth/request-email").send({ email: "NewUser@Example.com" }).expect(200);
+
+    expect(notifyNewAccountSignupMock).toHaveBeenCalledWith({
+      email: "newuser@example.com",
+      userId: "user-1",
+      source: "email_verification_request",
+    });
+  });
+
+  it("does not send a second signup notice after email verification completes", async () => {
+    process.env.NODE_ENV = "test";
+    prismaMocks.findUnique.mockResolvedValueOnce({ id: "user-1" });
+    prismaMocks.update.mockResolvedValueOnce({
+      intakeComplete: false,
+    });
+
+    const { mountEmailRoutes } = await import("./authEmail.js");
+    const app = express();
+    mountEmailRoutes(app);
+    const token = jwt.sign({ sub: "newuser@example.com", purpose: "email-verify" }, process.env.EMAIL_JWT_SECRET!, {
+      expiresIn: "15m",
+    });
+
+    await request(app).get("/api/auth/verify").query({ token }).expect(302);
+
+    expect(notifyNewAccountSignupMock).not.toHaveBeenCalled();
   });
 });
