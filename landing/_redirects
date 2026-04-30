@@ -1,0 +1,23 @@
+http://verami.app/* https://www.verami.app/:splat 301!
+https://verami.app/* https://www.verami.app/:splat 301!
+
+/index.html / 301
+/how-it-works.html /how-it-works 301
+/how-it-works_v4.html /how-it-works 301
+/safety.html /safety 301
+/safety_v4.html /safety 301
+/faq.html /faq 301
+/faq_v4.html /faq 301
+/privacy.html /privacy 301
+/terms.html /terms 301
+/articles/index.html /articles/ 301
+/articles /articles/ 301
+/articles/a-fake-profile-can-go-viral-trust-still-cant-be-faked/index.html /articles/a-fake-profile-can-go-viral-trust-still-cant-be-faked/ 301
+/articles/clear-is-the-new-chemistry/index.html /articles/clear-is-the-new-chemistry/ 301
+/articles/why-your-next-serious-match-might-start-in-the-group-chat/index.html /articles/why-your-next-serious-match-might-start-in-the-group-chat/ 301
+
+/how-it-works /how-it-works.html 200
+/safety /safety.html 200
+/faq /faq.html 200
+/privacy /privacy.html 200
+/terms /terms.html 200

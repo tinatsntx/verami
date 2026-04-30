@@ -1,156 +1,353 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Verami | Serious dating, with a concierge</title>
-  <meta name="description" content="Verami is serious dating, with a concierge. Public beta live in Dallas–Fort Worth. Waitlist open nationwide." />
-  <link rel="icon" type="image/png" sizes="32x32" href="../favicon_32.png" />
-  <link rel="stylesheet" href="./styles.css" />
-</head>
-<body>
-  <div class="announce">Public Beta: Live in Dallas–Fort Worth · Waitlist open nationwide</div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verami | Serious dating, with a concierge</title>
+    <meta
+      name="description"
+      content="Verami is serious dating, with a concierge. Public beta live in Dallas–Fort Worth. Waitlist open nationwide."
+    />
+    <link rel="canonical" href="https://www.verami.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Verami" />
+    <meta property="og:title" content="Verami | Serious dating, with a concierge" />
+    <meta
+      property="og:description"
+      content="Verami is serious dating, with a concierge. Public beta live in Dallas-Fort Worth. Waitlist open nationwide."
+    />
+    <meta property="og:url" content="https://www.verami.app/" />
+    <meta property="og:image" content="https://www.verami.app/verami_og_1200x630.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Verami | Serious dating, with a concierge" />
+    <meta
+      name="twitter:description"
+      content="Verami is serious dating, with a concierge. Public beta live in Dallas-Fort Worth."
+    />
+    <meta name="twitter:image" content="https://www.verami.app/verami_og_1200x630.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon_32.png" />
+    <link rel="stylesheet" href="/styles.20260430.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://www.verami.app/#organization",
+            "name": "Verami",
+            "url": "https://www.verami.app/",
+            "logo": "https://www.verami.app/verami_app_icon_1024.png",
+            "description": "Verami is a serious dating app with guided intake, phone and selfie verification, curated introductions, and concierge support.",
+            "areaServed": {
+              "@type": "Place",
+              "name": "Dallas-Fort Worth"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.verami.app/#website",
+            "name": "Verami",
+            "url": "https://www.verami.app/",
+            "publisher": {
+              "@id": "https://www.verami.app/#organization"
+            }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://www.verami.app/#app",
+            "name": "Verami",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web",
+            "url": "https://www.verami.app/",
+            "description": "Serious dating with guided intake, verification, curated introductions, and concierge support from intro to first date.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "description": "Public beta access with optional paid features shown before any charge."
+            },
+            "areaServed": [
+              {
+                "@type": "Place",
+                "name": "Dallas"
+              },
+              {
+                "@type": "Place",
+                "name": "Fort Worth"
+              },
+              {
+                "@type": "Place",
+                "name": "Dallas-Fort Worth"
+              }
+            ],
+            "featureList": [
+              "Guided intake for values and compatibility signal",
+              "Phone and selfie verification",
+              "Curated introductions",
+              "Concierge support from intro to first date",
+              "Dallas-Fort Worth public beta and nationwide waitlist"
+            ],
+            "publisher": {
+              "@id": "https://www.verami.app/#organization"
+            }
+          },
+          {
+            "@type": "Service",
+            "@id": "https://www.verami.app/#service",
+            "name": "Verami concierge dating service",
+            "serviceType": "Dating app with concierge support",
+            "provider": {
+              "@id": "https://www.verami.app/#organization"
+            },
+            "areaServed": {
+              "@type": "Place",
+              "name": "Dallas-Fort Worth"
+            },
+            "description": "Verami combines guided intake, verification, curated introductions, and concierge support for adults seeking serious dating."
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div class="announce">Public Beta: Live in Dallas–Fort Worth · Waitlist open nationwide</div>
 
-  <nav class="nav">
-    <div class="shell nav-inner">
-      <a class="brand" href="./index.html" aria-label="Verami home">
-        <img class="mark" src="../verami_mark_primary_500.png" alt="Verami" />
-        <img class="word" src="../verami_logo_horizontal.svg" alt="" onerror="this.style.display='none';" />
-      </a>
-      <div class="nav-links">
-        <a href="./how-it-works.html">How it works</a>
-        <a href="./safety.html">Safety</a>
-        <a href="./faq.html">FAQ</a>
-        <a href="./articles/">Articles</a>
-      </div>
-      <a class="nav-cta" data-cta="login" href="#">Log in</a>
-    </div>
-  </nav>
-
-  <main>
-    <section class="hero">
-      <div class="shell hero-grid">
-        <div class="card">
-          <h1>Intentional dating, finally built for adults.</h1>
-          <p class="lead">Verami is serious dating, with a concierge. We help the right people meet faster, with less emotional noise and better real-world momentum.</p>
-          <ul class="bullets">
-            <li>Guided intake for values + compatibility signal</li>
-            <li>Phone + selfie verification to reduce fake profiles</li>
-            <li>Concierge support from intro to first date</li>
-          </ul>
-          <div class="ctas">
-            <a class="btn primary" data-cta="launch" href="#">Start sign-up</a>
-            <a class="btn coral" data-cta="waitlist" href="#">Join waitlist</a>
-            <a class="btn ghost" data-cta="login" href="#">I already have an account</a>
-          </div>
-          <div class="kpis">
-            <div class="kpi"><strong>DFW live now</strong><span>City-by-city quality rollout</span></div>
-            <div class="kpi"><strong>Safety-first</strong><span>Verification at onboarding</span></div>
-            <div class="kpi"><strong>Nationwide waitlist</strong><span>Early access by city</span></div>
-          </div>
+    <nav class="nav">
+      <div class="shell nav-inner">
+        <a class="brand" href="/" aria-label="Verami home">
+          <img class="mark" src="/verami_logo_mark.svg" alt="Verami" width="36" height="36" />
+          <span class="brand-wordmark">Verami</span>
+        </a>
+        <div class="nav-links">
+          <a href="/how-it-works">How it works</a>
+          <a href="/safety">Safety</a>
+          <a href="/faq">FAQ</a>
+          <a href="/articles/">Articles</a>
         </div>
+        <a
+          class="nav-cta"
+          data-cta="login"
+          href="https://intake.verami.app/login?callbackUrl=%2Fdashboard"
+          >Log in</a
+        >
+      </div>
+    </nav>
 
-        <div class="card">
-          <div class="mock">
-            <div class="mock-head"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-            <div class="mock-body">
-              <span class="pill">Higher-signal introductions</span>
-              <h2 style="margin:0">Built for quality, not endless swiping</h2>
-              <p class="top" style="margin:0">Mainstream apps optimize for engagement loops. Verami optimizes for compatible dates and follow-through.</p>
-              <div class="quote">“I got fewer intros, but they were actually aligned. That’s exactly what I wanted.” — Early beta tester</div>
-              <div class="quote">“The concierge nudges moved us from chat to real plans way faster.” — Early beta tester</div>
+    <main>
+      <section class="hero">
+        <div class="shell hero-grid">
+          <div class="card">
+            <h1>Intentional dating, finally built for adults.</h1>
+            <p class="lead">
+              Verami is serious dating, with a concierge. We help the right people meet faster, with
+              less emotional noise and better real-world momentum.
+            </p>
+            <ul class="bullets">
+              <li>Guided intake for values + compatibility signal</li>
+              <li>Phone + selfie verification to reduce fake profiles</li>
+              <li>Concierge support from intro to first date</li>
+            </ul>
+            <div class="ctas">
+              <a class="btn primary" data-cta="launch" href="https://intake.verami.app/launch-gate"
+                >Start sign-up</a
+              >
+              <a class="btn coral" data-cta="waitlist" href="https://intake.verami.app/waitlist"
+                >Join waitlist</a
+              >
+              <a
+                class="btn ghost"
+                data-cta="login"
+                href="https://intake.verami.app/login?callbackUrl=%2Fdashboard"
+                >I already have an account</a
+              >
+            </div>
+            <div class="kpis">
+              <div class="kpi">
+                <strong>DFW live now</strong><span>City-by-city quality rollout</span>
+              </div>
+              <div class="kpi">
+                <strong>Safety-first</strong><span>Verification at onboarding</span>
+              </div>
+              <div class="kpi">
+                <strong>Nationwide waitlist</strong><span>Early access by city</span>
+              </div>
             </div>
           </div>
-          <div class="ribbon"><strong>Who Verami is for:</strong> people done with low-effort swiping and ready for intentional connection.</div>
+
+          <div class="card">
+            <div class="mock">
+              <div class="mock-head">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+              </div>
+              <div class="mock-body">
+                <span class="pill">Higher-signal introductions</span>
+                <h2 style="margin: 0">Built for quality, not endless swiping</h2>
+                <p class="top" style="margin: 0">
+                  Mainstream apps optimize for engagement loops. Verami optimizes for compatible
+                  dates and follow-through.
+                </p>
+                <div class="quote">
+                  “I got fewer intros, but they were actually aligned. That’s exactly what I
+                  wanted.” — Early beta tester
+                </div>
+                <div class="quote">
+                  “The concierge nudges moved us from chat to real plans way faster.” — Early beta
+                  tester
+                </div>
+              </div>
+            </div>
+            <div class="ribbon">
+              <strong>Who Verami is for:</strong> people done with low-effort swiping and ready for
+              intentional connection.
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="section">
-      <div class="shell">
-        <div class="trust-strip">
-          <div class="trust-item"><strong>Trust baseline</strong><br/>Phone + selfie verification</div>
-          <div class="trust-item"><strong>Intent filter</strong><br/>Guided intake before matching</div>
-          <div class="trust-item"><strong>Concierge support</strong><br/>From intro to date planning</div>
-          <div class="trust-item"><strong>Measured rollout</strong><br/>City-by-city quality control</div>
+      <section class="section">
+        <div class="shell">
+          <div class="trust-strip">
+            <div class="trust-item">
+              <strong>Trust baseline</strong><br />Phone + selfie verification
+            </div>
+            <div class="trust-item">
+              <strong>Intent filter</strong><br />Guided intake before matching
+            </div>
+            <div class="trust-item">
+              <strong>Concierge support</strong><br />From intro to date planning
+            </div>
+            <div class="trust-item">
+              <strong>Measured rollout</strong><br />City-by-city quality control
+            </div>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="section">
-      <div class="shell">
-        <h2>How Verami works</h2>
-        <p class="top">A higher-signal system inspired by what works in modern dating products — but built around intentional outcomes.</p>
-        <div class="grid-3">
-          <article class="step">
-            <h3>1) Guided intake</h3>
-            <p>We capture relationship goals, values, and communication style so compatibility starts earlier.</p>
-          </article>
-          <article class="step">
-            <h3>2) Safety baseline</h3>
-            <p>Phone + selfie verification helps improve trust and reduce fake-account friction.</p>
-          </article>
-          <article class="step">
-            <h3>3) Curated introductions</h3>
-            <p>You get fewer, better-aligned intros instead of high-volume swipe noise.</p>
-          </article>
+      <section class="section">
+        <div class="shell">
+          <h2>How Verami works</h2>
+          <p class="top">
+            A higher-signal system inspired by what works in modern dating products — but built
+            around intentional outcomes.
+          </p>
+          <div class="grid-3">
+            <article class="step">
+              <h3>1) Guided intake</h3>
+              <p>
+                We capture relationship goals, values, and communication style so compatibility
+                starts earlier.
+              </p>
+            </article>
+            <article class="step">
+              <h3>2) Safety baseline</h3>
+              <p>
+                Phone + selfie verification helps improve trust and reduce fake-account friction.
+              </p>
+            </article>
+            <article class="step">
+              <h3>3) Curated introductions</h3>
+              <p>You get fewer, better-aligned intros instead of high-volume swipe noise.</p>
+            </article>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="section">
-      <div class="shell card">
-        <h2>Where Verami fits in the market</h2>
-        <p class="top">Bumble, Hinge, and Match set user expectations for onboarding and brand polish. Verami’s edge is trust + intent + concierge execution.</p>
-        <table class="compare">
-          <thead><tr><th>Dimension</th><th>Mainstream apps</th><th>Verami</th></tr></thead>
-          <tbody>
-            <tr><td>Primary optimization</td><td>Engagement and volume</td><td>Date quality and follow-through</td></tr>
-            <tr><td>Onboarding signal depth</td><td>Light to medium</td><td>Guided intake with values-level context</td></tr>
-            <tr><td>Trust posture</td><td>Varies by platform</td><td>Verification-first baseline</td></tr>
-            <tr><td>Post-match support</td><td>Mostly self-serve</td><td>Concierge-style progression support</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="section faq">
-      <div class="shell">
-        <h2>Questions people ask before joining</h2>
-        <details>
-          <summary>Is Verami invite-only?</summary>
-          <p>No. Verami is public beta in Dallas–Fort Worth. Outside DFW, you can join the waitlist today.</p>
-        </details>
-        <details>
-          <summary>Why city-by-city rollout?</summary>
-          <p>To protect quality and safety while we scale. We expand when support and match quality stay strong.</p>
-        </details>
-        <details>
-          <summary>Will I get spammed with low-quality matches?</summary>
-          <p>No. Verami prioritizes fit and intent over volume. Fewer intros, better alignment.</p>
-        </details>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="shell card">
-        <h2>Ready to try Verami?</h2>
-        <p class="top">Start in DFW now, or lock your spot on the nationwide waitlist.</p>
-        <div class="ctas">
-          <a class="btn primary" data-cta="launch" href="#">Start sign-up</a>
-          <a class="btn coral" data-cta="waitlist" href="#">Join waitlist</a>
+      <section class="section">
+        <div class="shell card">
+          <h2>Where Verami fits in the market</h2>
+          <p class="top">
+            Bumble, Hinge, and Match set user expectations for onboarding and brand polish. Verami’s
+            edge is trust + intent + concierge execution.
+          </p>
+          <table class="compare">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Mainstream apps</th>
+                <th>Verami</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Primary optimization</td>
+                <td>Engagement and volume</td>
+                <td>Date quality and follow-through</td>
+              </tr>
+              <tr>
+                <td>Onboarding signal depth</td>
+                <td>Light to medium</td>
+                <td>Guided intake with values-level context</td>
+              </tr>
+              <tr>
+                <td>Trust posture</td>
+                <td>Varies by platform</td>
+                <td>Verification-first baseline</td>
+              </tr>
+              <tr>
+                <td>Post-match support</td>
+                <td>Mostly self-serve</td>
+                <td>Concierge-style progression support</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="section-link-list" aria-label="Verami topic pages">
+            <a href="/dallas-dating-app/">Serious dating app Dallas</a>
+            <a href="/dating-app-with-verification/">Dating app with verification</a>
+            <a href="/dating-app-concierge/">Dating app concierge</a>
+          </div>
         </div>
+      </section>
+
+      <section class="section faq">
+        <div class="shell">
+          <h2>Questions people ask before joining</h2>
+          <details>
+            <summary>Is Verami invite-only?</summary>
+            <p>
+              No. Verami is public beta in Dallas–Fort Worth. Outside DFW, you can join the waitlist
+              today.
+            </p>
+          </details>
+          <details>
+            <summary>Why city-by-city rollout?</summary>
+            <p>
+              To protect quality and safety while we scale. We expand when support and match quality
+              stay strong.
+            </p>
+          </details>
+          <details>
+            <summary>Will I get spammed with low-quality matches?</summary>
+            <p>
+              No. Verami prioritizes fit and intent over volume. Fewer intros, better alignment.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="shell card">
+          <h2>Ready to try Verami?</h2>
+          <p class="top">Start in DFW now, or lock your spot on the nationwide waitlist.</p>
+          <div class="ctas">
+            <a class="btn primary" data-cta="launch" href="https://intake.verami.app/launch-gate"
+              >Start sign-up</a
+            >
+            <a class="btn coral" data-cta="waitlist" href="https://intake.verami.app/waitlist"
+              >Join waitlist</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="shell footer-inner">
+        <div>© <span id="year"></span> Verami</div>
+        <div class="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div>
+        <div class="badge-ok">● Serious dating, with a concierge.</div>
       </div>
-    </section>
-  </main>
+    </footer>
 
-  <footer class="footer">
-    <div class="shell footer-inner">
-      <div>© <span id="year"></span> Verami</div>
-      <div class="badge-ok">● Serious dating, with a concierge.</div>
-    </div>
-  </footer>
-
-  <script src="./app.js"></script>
-</body>
+    <script src="/app.20260430.js"></script>
+  </body>
 </html>

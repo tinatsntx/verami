@@ -1,6 +1,6 @@
-@import url("../styles.css");
-
-main { padding-bottom: 2.2rem; }
+main {
+  padding-bottom: 2.2rem;
+}
 
 .articles-main {
   padding-top: 1.4rem;
@@ -95,6 +95,10 @@ main { padding-bottom: 2.2rem; }
   margin: 0 0 0.8rem;
   color: #7077a2;
   font-size: 0.82rem;
+}
+
+.article-tags {
+  margin-top: -0.35rem;
 }
 
 .content p,

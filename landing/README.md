@@ -9,12 +9,16 @@ This folder contains the polished v3 marketing package for `verami.app` and is i
 - `safety.html`
 - `faq.html`
 - `styles.css`
+- `styles.20260430.css` / `app.20260430.js` – versioned production assets for long-lived cache headers
 - `app.js` – CTA routing to intake
+- `robots.txt`, `sitemap.xml`, `_redirects`, `_headers` – crawl, canonical URL, security, and cache controls
+- `dallas-dating-app/`, `dating-app-with-verification/`, `dating-app-concierge/` – SEO/GEO topic pages
 - `DECISION.md` – domain strategy
 
 ## Pilot-safe guarantee
 
 All primary CTAs route to `https://intake.verami.app` only:
+
 - `/launch-gate`
 - `/waitlist`
 - `/login?callbackUrl=%2Fdashboard`
@@ -33,6 +37,7 @@ No pilot backend or intake route logic is modified in this folder.
 - [ ] Homepage loads and all nav links work
 - [ ] All CTA buttons resolve to `https://intake.verami.app/...`
 - [ ] `/articles/` plus each `/articles/<slug>/` route returns HTTP 200 with working logos/CSS/nav
+- [ ] `/robots.txt`, `/sitemap.xml`, and clean URL redirects return expected responses
 - [ ] Mobile checks at ~390px, tablet at ~760px, desktop at ~1024px+
 - [ ] Verify no mixed-content or missing asset errors
 - [ ] Confirm pilot app behavior unchanged after deploy

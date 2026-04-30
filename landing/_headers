@@ -1,0 +1,38 @@
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.verami.app https://intake.verami.app; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://intake.verami.app
+
+/app.20260430.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/styles.20260430.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/articles/styles.20260430.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/verami_og_1200x630.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/verami_app_icon_1024.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/verami_logo_horizontal.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/verami_logo_mark.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/verami_logo_mark_coral_spark.svg
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon_32.png
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon_48.png
+  Cache-Control: public, max-age=31536000, immutable
