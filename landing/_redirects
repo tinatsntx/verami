@@ -21,3 +21,11 @@ https://verami.app/* https://www.verami.app/:splat 301!
 /faq /faq.html 200
 /privacy /privacy.html 200
 /terms /terms.html 200
+
+/verified-dating-app /verified-dating-app/index.html 200
+/safe-dating-app /safe-dating-app/index.html 200
+/dating-app-dallas /dating-app-dallas/index.html 200
+/dating-app-for-real-connections /dating-app-for-real-connections/index.html 200
+/dating-safety /dating-safety/index.html 200
+/community-guidelines /community-guidelines/index.html 200
+/how-verification-works /how-verification-works/index.html 200
