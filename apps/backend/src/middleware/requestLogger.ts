@@ -22,7 +22,7 @@ export function requestLogger() {
         msg: "http_request",
         requestId,
         method: req.method,
-        path: req.originalUrl || req.url,
+        path: req.path || req.url.split("?")[0] || "/",
         status: res.statusCode,
         durationMs: Number(durationMs.toFixed(3)),
         userId: user?.id || user?.sub,
