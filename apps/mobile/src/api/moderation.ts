@@ -1,8 +1,5 @@
 import { API_URL } from "../services/config";
-
-const AUTH_HEADERS = {
-  Authorization: "Bearer demo-token"
-};
+import { authHeaders } from "./authHeaders";
 
 export type ModerationDecision = {
   action: "allow" | "nudge" | "throttle" | "restrict";
@@ -16,10 +13,7 @@ export type ModerationDecision = {
 export async function moderateText(text: string, acknowledged = false): Promise<ModerationDecision> {
   const response = await fetch(`${API_URL}/moderation/events`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       type: "text",
       text,
@@ -36,7 +30,7 @@ export async function moderateText(text: string, acknowledged = false): Promise<
 
 export async function fetchRiskSummary(userId: string): Promise<{ score: number; status: string }> {
   const response = await fetch(`${API_URL}/risk/${userId}`, {
-    headers: AUTH_HEADERS
+    headers: authHeaders()
   });
   if (!response.ok) {
     throw new Error(`Unable to load risk summary (${response.status})`);
@@ -48,10 +42,7 @@ export async function fetchRiskSummary(userId: string): Promise<{ score: number;
 export async function blockProfile(targetUserId: string, reason?: string) {
   const response = await fetch(`${API_URL}/moderation/block`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ targetUserId, reason })
   });
   if (!response.ok) {
@@ -63,7 +54,7 @@ export async function blockProfile(targetUserId: string, reason?: string) {
 export async function unblockProfile(targetUserId: string) {
   const response = await fetch(`${API_URL}/moderation/block/${targetUserId}`, {
     method: "DELETE",
-    headers: AUTH_HEADERS
+    headers: authHeaders()
   });
   if (!response.ok) {
     throw new Error(`Unable to unblock profile (${response.status})`);
@@ -74,10 +65,7 @@ export async function unblockProfile(targetUserId: string) {
 export async function submitReport(subjectUserId: string, reason: string, notes?: string) {
   const response = await fetch(`${API_URL}/reports`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ subjectUserId, reason, notes })
   });
   if (!response.ok) {

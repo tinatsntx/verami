@@ -1,5 +1,5 @@
 import { Prisma } from "../prismaClient";
-import { randomBytes } from "crypto";
+import { randomBytes, randomInt } from "crypto";
 
 import { prisma } from "../db/prisma";
 import { verifySelfie } from "./selfieVerification";
@@ -296,7 +296,7 @@ function parseAttemptTtlMs(): number {
 function shuffleSteps(input: FaceCheckStep[]): FaceCheckStep[] {
   const steps = [...input];
   for (let index = steps.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
+    const swapIndex = randomInt(index + 1);
     const current = steps[index]!;
     steps[index] = steps[swapIndex]!;
     steps[swapIndex] = current;
@@ -305,9 +305,9 @@ function shuffleSteps(input: FaceCheckStep[]): FaceCheckStep[] {
 }
 
 function buildLiveCaptureSteps(): FaceCheckStep[] {
-  const horizontal = HORIZONTAL_STEPS[Math.floor(Math.random() * HORIZONTAL_STEPS.length)] ?? "left";
+  const horizontal = HORIZONTAL_STEPS[randomInt(HORIZONTAL_STEPS.length)] ?? "left";
   const remainingPool = LIVE_CAPTURE_STEP_POOL.filter((step) => step !== horizontal);
-  const thirdStep = remainingPool[Math.floor(Math.random() * remainingPool.length)] ?? "smile";
+  const thirdStep = remainingPool[randomInt(remainingPool.length)] ?? "smile";
   return shuffleSteps(["front", horizontal, thirdStep]);
 }
 

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { Prisma, VerificationStatus } from "@prisma/client";
 import { MockIdvProvider, CaptureBundle } from "@verami/idv";
 import { prisma } from "../lib/prisma";
@@ -31,7 +32,7 @@ function createUploadUrls(sessionId: string) {
 }
 
 function pickChallenge() {
-  return CHALLENGE_SCRIPTS[Math.floor(Math.random() * CHALLENGE_SCRIPTS.length)];
+  return CHALLENGE_SCRIPTS[randomInt(CHALLENGE_SCRIPTS.length)];
 }
 
 function humanReviewRequired(regionCode?: string) {

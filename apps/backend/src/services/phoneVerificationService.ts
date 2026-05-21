@@ -91,6 +91,13 @@ function buildPhoneError(code: string, extras?: Record<string, unknown>) {
   return error;
 }
 
+function maskPhoneForLog(phone: string): string {
+  if (phone.length <= 4) {
+    return "redacted";
+  }
+  return `${phone.slice(0, 2)}***${phone.slice(-2)}`;
+}
+
 function checkAttemptKey(email: string, phone: string): string {
   return `${email}:${phone}`;
 }
@@ -230,7 +237,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     carrierName = lookup.carrierName;
   } catch (error: any) {
     console.warn("[verify][phone] carrier lookup failed; proceeding without carrier classification", {
-      phone: normalizedPhone,
+      phone: maskPhoneForLog(normalizedPhone),
       error: error?.message || error,
     });
   }
@@ -238,15 +245,15 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
     typeof carrierType === "string" && carrierType.trim().length ? carrierType.trim().toLowerCase() : "";
   const normalizedType = normalizedTypeRaw || "unknown";
   const isMobileLike = normalizedType === "mobile" || normalizedType === "wireless";
-  console.log("[verify][phone] lookup", {
-    phone: normalizedPhone,
+  console.info("[verify][phone] lookup", {
+    phone: maskPhoneForLog(normalizedPhone),
     carrierType,
     normalizedType,
     carrierName,
   });
   if (!isMobileLike && normalizedType !== "unknown") {
     console.warn("[verify][phone] rejected non-mobile line", {
-      phone: normalizedPhone,
+      phone: maskPhoneForLog(normalizedPhone),
       carrierType,
       normalizedType,
       carrierName,
@@ -258,7 +265,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
 
   if (normalizedType === "unknown") {
     console.warn("[verify][phone] proceeding with phone that lacks carrier classification", {
-      phone: normalizedPhone,
+      phone: maskPhoneForLog(normalizedPhone),
       carrierName,
     });
   }

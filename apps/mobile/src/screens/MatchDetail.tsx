@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Button, StyleSheet, Text, View } from "react-native";
+import { authHeaders } from "../api/authHeaders";
+import { API_URL } from "../services/config";
 
 type MatchResponse = {
   id: string;
@@ -21,8 +23,8 @@ export function MatchDetail({ matchId }: { matchId: string }) {
   const [remainingMinutes, setRemainingMinutes] = useState(0);
 
   const load = useCallback(async () => {
-    const response = await fetch(`http://localhost:4000/matches/${matchId}`, {
-      headers: { Authorization: "Bearer demo-token" }
+    const response = await fetch(`${API_URL}/matches/${matchId}`, {
+      headers: authHeaders()
     });
     const json = await response.json();
     setMatch(json.data);
@@ -50,9 +52,9 @@ export function MatchDetail({ matchId }: { matchId: string }) {
   const handleExtend = async () => {
     if (!match || !match.canExtend) return;
     try {
-      const response = await fetch(`http://localhost:4000/matches/${match.id}/extend`, {
+      const response = await fetch(`${API_URL}/matches/${match.id}/extend`, {
         method: "POST",
-        headers: { Authorization: "Bearer demo-token" }
+        headers: authHeaders()
       });
       if (!response.ok) {
         const error = await response.json();

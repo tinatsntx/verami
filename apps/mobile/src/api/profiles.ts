@@ -1,8 +1,5 @@
 import { API_URL } from "../services/config";
-
-const AUTH_HEADERS = {
-  Authorization: "Bearer demo-token"
-};
+import { authHeaders } from "./authHeaders";
 
 export type ProfileView = {
   id: string;
@@ -15,7 +12,7 @@ export type ProfileView = {
 
 export async function getIncognitoStatus(): Promise<boolean> {
   const response = await fetch(`${API_URL}/profiles/me`, {
-    headers: AUTH_HEADERS
+    headers: authHeaders()
   });
   if (!response.ok) {
     throw new Error(`Failed to load incognito status (${response.status})`);
@@ -27,10 +24,7 @@ export async function getIncognitoStatus(): Promise<boolean> {
 export async function setIncognito(enabled: boolean): Promise<boolean> {
   const response = await fetch(`${API_URL}/profiles/me/incognito`, {
     method: "PATCH",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ enabled })
   });
   if (!response.ok) {
@@ -42,7 +36,7 @@ export async function setIncognito(enabled: boolean): Promise<boolean> {
 
 export async function fetchFeed(limit = 10): Promise<ProfileView[]> {
   const response = await fetch(`${API_URL}/profiles/feed?limit=${limit}`, {
-    headers: AUTH_HEADERS
+    headers: authHeaders()
   });
   if (!response.ok) {
     throw new Error(`Failed to load feed (${response.status})`);

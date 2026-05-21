@@ -1,8 +1,5 @@
 import { API_URL } from "../services/config";
-
-const AUTH_HEADERS = {
-  Authorization: "Bearer demo-token"
-};
+import { authHeaders } from "./authHeaders";
 
 async function handle(response: Response) {
   if (!response.ok) {
@@ -16,10 +13,7 @@ async function handle(response: Response) {
 export async function createProxySession(matchId: string) {
   const response = await fetch(`${API_URL}/proxy/sessions`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ matchId })
   });
   return handle(response);
@@ -28,7 +22,7 @@ export async function createProxySession(matchId: string) {
 export async function deleteProxySession(id: string) {
   const response = await fetch(`${API_URL}/proxy/sessions/${id}`, {
     method: "DELETE",
-    headers: AUTH_HEADERS
+    headers: authHeaders()
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));

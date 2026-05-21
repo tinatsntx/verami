@@ -1,8 +1,5 @@
 import { API_URL } from "../services/config";
-
-const AUTH_HEADERS = {
-  Authorization: "Bearer demo-token"
-};
+import { authHeaders } from "./authHeaders";
 
 async function handle(response: Response) {
   if (!response.ok) {
@@ -20,10 +17,7 @@ export function fetchBiometricNotice() {
 export async function startVerificationSession(regionCode: string, consentVersion: string) {
   const response = await fetch(`${API_URL}/verification/sessions`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ regionCode, consentVersion })
   });
   return handle(response);
@@ -32,10 +26,7 @@ export async function startVerificationSession(regionCode: string, consentVersio
 export async function completeVerificationSession(sessionId: string, payload: any) {
   const response = await fetch(`${API_URL}/verification/sessions/${sessionId}/complete`, {
     method: "POST",
-    headers: {
-      ...AUTH_HEADERS,
-      "Content-Type": "application/json"
-    },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   return handle(response);

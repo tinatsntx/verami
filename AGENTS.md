@@ -85,3 +85,11 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 - Compatibility evals: `npx tsx scripts/compat_eval.ts` (CI writes `runs.compat.jsonl` / `runs.compat.log`)
 - Selfie verifier fallback: `npm run selfie:verify --workspace apps/backend`
 - Release/QA helpers: `npm run release:doctor`, `npm run release:repo-proof`, `npm run release:preflight:live`, `npm run release:live:required`, `npm run release:go-no-go`, `npm run release:smoke:live`, `npm run release:smoke:live-ui`, `npm run release:signoff`, `npm run release:signoff:live`, `npm run release:signoff:staging`, `npm run release:activate:first-cohort`, `npm run release:watch:first-cohort`, `npm run qa:seed:match-chat`, `npm run sim`
+
+## Review guidelines
+- Focus review comments on correctness, security, data handling, deployment, migration, and test risks.
+- Flag missing tests when a changed behavior lacks targeted validation.
+- Flag secrets, tokens, credentials, PII/PHI exposure, or unsafe logging as high priority.
+- Flag risky changes to auth, permissions, payments, webhooks, background jobs, scheduling, email/SMS, database migrations, and dependency versions.
+- Avoid style-only comments unless they hide a real correctness or maintainability risk.
+- Prefer minimal, local fixes over broad refactors.

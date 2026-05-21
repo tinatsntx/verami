@@ -346,7 +346,7 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
       return;
     }
 
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = crypto.randomInt(100000, 1_000_000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await prisma.verificationToken.create({
@@ -362,8 +362,7 @@ router.post('/start-sms', authenticate, requireAuth, async (req, res, next) => {
     const response = await smsProvider.sendOtp(normalized, code);
     logger.info('Generated SMS verification code', {
       userId: req.user.id,
-      phone: normalized,
-      code
+      phone: normalized.length > 4 ? `${normalized.slice(0, 2)}***${normalized.slice(-2)}` : 'redacted'
     });
     res.status(200).json({
       ok: true,

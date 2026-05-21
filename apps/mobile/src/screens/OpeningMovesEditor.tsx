@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, FlatList, Text, TextInput, View, StyleSheet } from "react-native";
+import { authHeaders } from "../api/authHeaders";
+import { API_URL } from "../services/config";
 
 type OpeningMove = {
   id: string;
@@ -14,8 +16,8 @@ export function OpeningMovesEditor() {
 
   const loadMoves = useCallback(async () => {
     try {
-      const response = await fetch("http://localhost:4000/opening-moves", {
-        headers: { Authorization: "Bearer demo-token" }
+      const response = await fetch(`${API_URL}/opening-moves`, {
+        headers: authHeaders()
       });
       const json = await response.json();
       setMoves(json.data ?? []);
@@ -32,12 +34,9 @@ export function OpeningMovesEditor() {
     if (!promptText.trim()) return;
     setLoading(true);
     try {
-      await fetch("http://localhost:4000/opening-moves", {
+      await fetch(`${API_URL}/opening-moves`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer demo-token"
-        },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ promptText })
       });
       setPromptText("");

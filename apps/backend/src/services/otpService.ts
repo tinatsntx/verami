@@ -17,7 +17,7 @@ const verifyBuckets = new Map<string, Bucket>();
 const lockouts = new Map<string, number>();
 
 function generateOtpCode(): string {
-  return Array.from({ length: OTP_LENGTH }, () => Math.floor(Math.random() * 10)).join("");
+  return Array.from({ length: OTP_LENGTH }, () => crypto.randomInt(0, 10)).join("");
 }
 
 function hashCode(code: string): string {

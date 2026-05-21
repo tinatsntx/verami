@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
+import { authHeaders } from "../api/authHeaders";
+import { API_URL } from "../services/config";
 
 export function PromptAnswerSheet({ conversationId }: { conversationId: string }) {
   const [promptId, setPromptId] = useState("");
@@ -7,12 +9,9 @@ export function PromptAnswerSheet({ conversationId }: { conversationId: string }
 
   const handleSend = async () => {
     try {
-      const response = await fetch(`http://localhost:4000/conversations/${conversationId}/opening-move`, {
+      const response = await fetch(`${API_URL}/conversations/${conversationId}/opening-move`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer demo-token"
-        },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ promptId: promptId || undefined })
       });
       if (!response.ok) {

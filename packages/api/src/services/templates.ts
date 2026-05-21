@@ -8,7 +8,7 @@ export async function renderTemplate(key: string, params: Record<string, string>
   let body = template.body;
   for (const [paramKey, value] of Object.entries(params)) {
     const safeValue = String(value);
-    body = body.replace(new RegExp(`{${paramKey}}`, "g"), safeValue);
+    body = body.split(`{${paramKey}}`).join(safeValue);
   }
   return body;
 }
