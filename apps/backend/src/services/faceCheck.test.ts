@@ -40,6 +40,7 @@ describe("faceCheck processing", () => {
   const computeFaceEmbeddingMock = vi.spyOn(shared, "computeFaceEmbedding");
   const maybeHandleAcceptedUserMock = vi.spyOn(referralProgram, "maybeHandleAcceptedUser");
   const emitUserVerificationUpdatedMock = vi.spyOn(domainEvents, "emitUserVerificationUpdated");
+  const recordDomainEventMock = vi.spyOn(domainEvents, "recordDomainEvent");
 
   beforeAll(() => {
     process.env.NODE_ENV = "test";
@@ -62,10 +63,12 @@ describe("faceCheck processing", () => {
     computeFaceEmbeddingMock.mockReset();
     maybeHandleAcceptedUserMock.mockReset();
     emitUserVerificationUpdatedMock.mockReset();
+    recordDomainEventMock.mockReset();
 
     userFindManyMock.mockResolvedValue([]);
     maybeHandleAcceptedUserMock.mockResolvedValue(undefined as never);
     emitUserVerificationUpdatedMock.mockResolvedValue(undefined as never);
+    recordDomainEventMock.mockResolvedValue(undefined as never);
   });
 
   it("does not enforce the daily retry cap for first-time users without reference photos", async () => {

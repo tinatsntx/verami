@@ -26,6 +26,226 @@ paths:
                     type: boolean
                   where:
                     type: string
+  /agent/concierge/suggestions:
+    post:
+      summary: Generate preview-only Vera suggestions for an authenticated member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [surface]
+              properties:
+                surface:
+                  type: string
+                  enum: [discovery, inbox, post_match]
+                matchId:
+                  type: string
+                  format: uuid
+                partnerName:
+                  type: string
+                  maxLength: 120
+                lastMessage:
+                  type: string
+                  maxLength: 1000
+                types:
+                  type: array
+                  maxItems: 4
+                  items:
+                    type: string
+                    enum: [why_match, opener, nudge, date_plan]
+      responses:
+        '200':
+          description: Suggestions generated or feature disabled by flag
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, enabled, mode, requiresConfirm, suggestions]
+                properties:
+                  ok:
+                    type: boolean
+                  enabled:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [off, discovery, inbox, post_match, all]
+                  requiresConfirm:
+                    type: boolean
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, type, text, rationales, trackingId, requiresConfirm, createdAt]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                          enum: [why_match, opener, nudge, date_plan]
+                        text:
+                          type: string
+                        rationales:
+                          type: array
+                          items:
+                            type: string
+                        trackingId:
+                          type: string
+                        requiresConfirm:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+  /agent/concierge/feedback:
+    post:
+      summary: Persist Vera suggestion feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trackingId, outcome]
+              properties:
+                trackingId:
+                  type: string
+                suggestionId:
+                  type: string
+                  format: uuid
+                outcome:
+                  type: string
+                  enum: [accepted, edited, rejected, ignored, sent]
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '201':
+          description: Feedback persisted
+  /agent/sentinel/facecheck/init:
+    post:
+      summary: Start a Sentinel Face Check attempt
+      responses:
+        '201':
+          description: Face Check capture challenge
+        '503':
+          description: Face Check disabled by safe production configuration
+  /agent/sentinel/facecheck/submit:
+    post:
+      summary: Submit a Sentinel Face Check attempt for decision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [attemptId]
+              properties:
+                attemptId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Face Check decision without exposing member risk scores
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, attemptId, status, reasons]
+                properties:
+                  ok:
+                    type: boolean
+                  attemptId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [approved, rejected]
+                  reasons:
+                    type: array
+                    items:
+                      type: string
+                  reviewToken:
+                    type:
+                      - string
+                      - 'null'
+  /agent/sentinel/risk/evaluate:
+    post:
+      summary: Evaluate Sentinel risk for a member action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [message, photo, account_change, link, profile]
+                text:
+                  type: string
+                  maxLength: 5000
+                urls:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: string
+                context:
+                  type: object
+                interstitialAction:
+                  type: string
+                  enum: [shown, bypassed]
+                riskDecisionId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Risk decision with categorical output only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  recorded:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [off, observe, enforce]
+                  action:
+                    type: string
+                    enum: [message, photo, account_change, link, profile]
+                  decision:
+                    type: string
+                    enum: [allow, challenge, block]
+                  enforced:
+                    type: boolean
+                  reasons:
+                    type: array
+                    items:
+                      type: string
+                  remediations:
+                    type: array
+                    items:
+                      type: string
+                  cooldownSeconds:
+                    type:
+                      - integer
+                      - 'null'
+                  riskDecisionId:
+                    type: string
+                    format: uuid
+                  createdAt:
+                    type: string
+                    format: date-time
   /v1/auth/request-otp:
     post:
       summary: Request a one-time passcode for email verification

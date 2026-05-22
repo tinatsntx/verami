@@ -6,7 +6,8 @@ import { verifySelfie } from "./selfieVerification";
 import { downloadSelfieBytes } from "./selfieStorage";
 import { downloadProfilePhotoBytes, normalizeProfilePhotoStorageKey } from "./profilePhotoStorage";
 import { deleteTrustMedia, downloadTrustMedia } from "./trustMediaStorage";
-import { emitUserVerificationUpdated } from "./domainEvents";
+import { getFaceCheckThresholdsVersion } from "../config/flags";
+import { DOMAIN_EVENT_TYPES, emitUserVerificationUpdated, recordDomainEvent } from "./domainEvents";
 import {
   computeFaceEmbedding,
   cosineSimilarity,
@@ -503,6 +504,20 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
     },
   });
 
+  await recordDomainEvent(prisma, {
+    type: DOMAIN_EVENT_TYPES.agentSentinelFaceCheckStarted,
+    aggregateType: "face_check_attempt",
+    aggregateId: attempt.id,
+    payload: {
+      memberId: userId,
+      attemptId: attempt.id,
+      actor: "system",
+      timestamp: new Date().toISOString(),
+      thresholdVersion: getFaceCheckThresholdsVersion(),
+      challengeSteps,
+    },
+  });
+
   return {
     attemptId: attempt.id,
     challengeSteps,
@@ -721,6 +736,8 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
     where: { id: attemptId },
     data: {
       status: "needs_retry",
+      score: 0,
+      reasonCodes,
       processingError: errorMessage,
       resultJson: {
         reasonCodes,
@@ -730,14 +747,38 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
   });
   const attempt = await prisma.faceCheckAttempt.findUnique({
     where: { id: attemptId },
-    select: { userId: true },
+    select: { userId: true, selfieKeys: true },
   });
   if (attempt) {
+    const stepMap = parseAttemptStepMap(attempt.selfieKeys);
+    if (Object.keys(stepMap).length) {
+      await cleanupAttemptImages(stepMap);
+      await prisma.faceCheckAttempt.update({
+        where: { id: attemptId },
+        data: {
+          selfieKeys: Prisma.JsonNull,
+          mediaDeletedAt: new Date(),
+        },
+      });
+    }
     await prisma.user.update({
       where: { id: attempt.userId },
       data: {
         faceCheckStatus: "needs_retry",
         faceCheckLastReason: reason,
+      },
+    });
+    await recordDomainEvent(prisma, {
+      type: DOMAIN_EVENT_TYPES.agentSentinelFaceCheckRejected,
+      aggregateType: "face_check_attempt",
+      aggregateId: attemptId,
+      payload: {
+        memberId: attempt.userId,
+        attemptId,
+        actor: "system",
+        timestamp: new Date().toISOString(),
+        thresholdVersion: getFaceCheckThresholdsVersion(),
+        reasons: reasonCodes,
       },
     });
   }
@@ -853,6 +894,8 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
         where: { id: attempt.id },
         data: {
           status: nextStatus,
+          score: profileMatchScore,
+          reasonCodes,
           processingError: null,
           resultJson: {
             reasonCodes,
@@ -906,6 +949,22 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
           source: "facecheck",
         });
       }
+
+      await recordDomainEvent(tx, {
+        type: passed
+          ? DOMAIN_EVENT_TYPES.agentSentinelFaceCheckApproved
+          : DOMAIN_EVENT_TYPES.agentSentinelFaceCheckRejected,
+        aggregateType: "face_check_attempt",
+        aggregateId: attempt.id,
+        payload: {
+          memberId: attempt.userId,
+          attemptId: attempt.id,
+          actor: "system",
+          timestamp: checkedAt.toISOString(),
+          thresholdVersion: getFaceCheckThresholdsVersion(),
+          reasons: reasonCodes,
+        },
+      });
     });
 
     if (!shouldStoreRawFaceCheckImages()) {
@@ -914,6 +973,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
         where: { id: attempt.id },
         data: {
           selfieKeys: Prisma.JsonNull,
+          mediaDeletedAt: new Date(),
         },
       });
     }

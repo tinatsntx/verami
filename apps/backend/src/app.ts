@@ -47,6 +47,7 @@ import { router as rcfa } from "./routes/rcfa";
 import { accountDeletionRouter } from "./routes/accountDeletion";
 import { router as photos } from "./routes/photos";
 import { router as calendar } from "./routes/calendar";
+import { agentRouter } from "./routes/agent";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
@@ -201,6 +202,8 @@ export function createApp(): Express {
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", intake);
   app.use("/v1/geo", geo);
+  app.use("/agent", authGuard, trackActivity, agentRouter);
+  app.use("/v1/agent", authGuard, trackActivity, agentRouter);
   app.use(
     "/v1/concierge",
     authGuard,

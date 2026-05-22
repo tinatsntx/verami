@@ -360,6 +360,7 @@ export async function createFaceCheckAttempt(): Promise<{
     instruction: string;
   }>;
   uploadUrls: Record<string, string>;
+  thresholdsVersion?: string;
 }> {
   return postJSON<{
     ok: true;
@@ -375,7 +376,8 @@ export async function createFaceCheckAttempt(): Promise<{
       instruction: string;
     }>;
     uploadUrls: Record<string, string>;
-  }>('/api/identity/facecheck/attempt', {});
+    thresholdsVersion?: string;
+  }>('/agent/sentinel/facecheck/init', {});
 }
 
 export async function uploadFaceCheckStep(payload: {

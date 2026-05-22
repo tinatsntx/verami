@@ -851,6 +851,9 @@ async function deleteUserAssociations(client: any, userId: string, normalizedEma
   await safeDeleteMany("stakeIntent", () => client.stakeIntent.deleteMany({ where: { userId } }));
   await safeDeleteMany("match", () => client.match.deleteMany({ where: { OR: [{ a: userId }, { b: userId }] } }));
   await safeDeleteMany("paypalSubscription", () => client.paypalSubscription.deleteMany({ where: { userId } }));
+  await safeDeleteMany("agentFeedback", () => client.agentFeedback.deleteMany({ where: { memberId: userId } }));
+  await safeDeleteMany("agentSuggestion", () => client.agentSuggestion.deleteMany({ where: { memberId: userId } }));
+  await safeDeleteMany("riskDecision", () => client.riskDecision.deleteMany({ where: { memberId: userId } }));
   await safeDeleteMany("selfieVerificationSession", () =>
     client.selfieVerificationSession.deleteMany({ where: { userId } }),
   );

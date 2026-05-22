@@ -36,6 +36,7 @@ import {
   type ChemistrySessionCreateInput,
 } from '../services/chemistry';
 import { getFaceCheckState } from '../services/faceCheck';
+import { getAgentClientFlags } from '../services/agentPersonas';
 import { buildMatchOperatingMetricsForUser } from '../services/matchOperatingMetrics';
 import { buildMemberActionPlan } from '../services/memberActionPlan';
 import {
@@ -2783,6 +2784,7 @@ dashboardRouter.get(
         matches: matchItems.slice(0, 5),
       },
       operatingMetrics,
+      agentFlags: getAgentClientFlags(),
       matchDrop: matchSlate
         ? {
             generatedAt: matchSlate.generatedAt.toISOString(),

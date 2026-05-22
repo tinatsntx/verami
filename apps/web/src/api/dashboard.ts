@@ -182,6 +182,22 @@ export type DashboardSummary = {
       successfulDatesPer100VerifiedActiveUsers: number | null;
     };
   };
+  agentFlags?: {
+    concierge: {
+      mode: 'off' | 'discovery' | 'inbox' | 'post_match' | 'all';
+      enabled: boolean;
+      maxSuggestions: number;
+      requireTapToSend: boolean;
+      copyVariantsVersion: string;
+    };
+    sentinel: {
+      faceCheckMode: 'off' | 'optional' | 'required_for_matching' | 'required_for_messaging';
+      faceCheckThresholdsVersion: string;
+      riskEngineMode: 'off' | 'observe' | 'enforce';
+      riskCooldownSecondsDefault: number;
+      linkInterstitialAllowlistVersion: string;
+    };
+  };
   matchDrop: {
     generatedAt: string;
     nextDropAt: string;

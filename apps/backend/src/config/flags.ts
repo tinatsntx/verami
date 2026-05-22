@@ -82,3 +82,53 @@ export function chemistryV2Enabled(): boolean {
 export function chemistryV2MatchRankingEnabled(): boolean {
   return getBool("FEATURE_CHEMISTRY_V2_MATCH_RERANKING_ENABLED", false);
 }
+
+export type ConciergeMode = "off" | "discovery" | "inbox" | "post_match" | "all";
+export type RiskEngineMode = "off" | "observe" | "enforce";
+
+export function getConciergeMode(): ConciergeMode {
+  const value = getStr("CONCIERGE_MODE", "off").toLowerCase();
+  if (
+    value === "discovery" ||
+    value === "inbox" ||
+    value === "post_match" ||
+    value === "all"
+  ) {
+    return value;
+  }
+  return "off";
+}
+
+export function getConciergeMaxSuggestions(): number {
+  const value = getInt("CONCIERGE_MAX_SUGGESTIONS", 3);
+  return Math.min(Math.max(value, 1), 10);
+}
+
+export function conciergeRequiresTapToSend(): boolean {
+  return getBool("CONCIERGE_REQUIRE_TAP_TO_SEND", true);
+}
+
+export function getConciergeCopyVariantsVersion(): string {
+  return getStr("CONCIERGE_COPY_VARIANTS_VERSION", "v1");
+}
+
+export function getFaceCheckThresholdsVersion(): string {
+  return getStr("FACE_CHECK_THRESHOLDS_VERSION", "v1");
+}
+
+export function getRiskEngineMode(): RiskEngineMode {
+  const value = getStr("RISK_ENGINE_MODE", "observe").toLowerCase();
+  if (value === "off" || value === "enforce") {
+    return value;
+  }
+  return "observe";
+}
+
+export function getRiskCooldownSecondsDefault(): number {
+  const value = getInt("RISK_COOLDOWN_SECONDS_DEFAULT", 300);
+  return Math.min(Math.max(value, 30), 86400);
+}
+
+export function getLinkInterstitialAllowlistVersion(): string {
+  return getStr("LINK_INTERSTITIAL_ALLOWLIST_VERSION", "v1");
+}

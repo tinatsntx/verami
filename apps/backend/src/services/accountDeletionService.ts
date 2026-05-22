@@ -643,6 +643,48 @@ function buildExportPayload(input: {
     chemistryUpdatedAt: Date | null;
     chemistryConsentJson: unknown;
     chemistryInsightsJson: unknown;
+    agentSuggestions: Array<{
+      id: string;
+      type: string;
+      text: string;
+      rationales: string[];
+      trackingId: string;
+      requiresConfirm: boolean;
+      contextJson: unknown;
+      copyVariantsVersion: string;
+      createdAt: Date;
+    }>;
+    agentFeedback: Array<{
+      id: string;
+      suggestionId: string | null;
+      trackingId: string;
+      outcome: string;
+      reason: string | null;
+      createdAt: Date;
+    }>;
+    faceCheckAttempts: Array<{
+      id: string;
+      status: string;
+      score: number | null;
+      reasonCodes: string[];
+      reviewToken: string | null;
+      resultJson: unknown;
+      mediaDeletedAt: Date | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }>;
+    riskDecisions: Array<{
+      id: string;
+      action: string;
+      decision: string;
+      enforced: boolean;
+      reasons: string[];
+      remediationsJson: unknown;
+      contextJson: unknown;
+      thresholdVersion: string;
+      cooldownSeconds: number | null;
+      createdAt: Date;
+    }>;
   };
   profile: {
     displayName: string;
@@ -682,6 +724,54 @@ function buildExportPayload(input: {
       : null,
     valuesMap: input.valuesMap ?? null,
     preferences: input.preferences ?? null,
+    agents: {
+      concierge: {
+        suggestions: input.user.agentSuggestions.map((suggestion) => ({
+          id: suggestion.id,
+          type: suggestion.type,
+          text: suggestion.text,
+          rationales: suggestion.rationales,
+          trackingId: suggestion.trackingId,
+          requiresConfirm: suggestion.requiresConfirm,
+          context: suggestion.contextJson ?? null,
+          copyVariantsVersion: suggestion.copyVariantsVersion,
+          createdAt: suggestion.createdAt.toISOString(),
+        })),
+        feedback: input.user.agentFeedback.map((feedback) => ({
+          id: feedback.id,
+          suggestionId: feedback.suggestionId,
+          trackingId: feedback.trackingId,
+          outcome: feedback.outcome,
+          reason: feedback.reason,
+          createdAt: feedback.createdAt.toISOString(),
+        })),
+      },
+      sentinel: {
+        faceCheckAttempts: input.user.faceCheckAttempts.map((attempt) => ({
+          id: attempt.id,
+          status: attempt.status,
+          score: attempt.score,
+          reasonCodes: attempt.reasonCodes,
+          reviewToken: attempt.reviewToken,
+          result: attempt.resultJson ?? null,
+          mediaDeletedAt: attempt.mediaDeletedAt?.toISOString() ?? null,
+          createdAt: attempt.createdAt.toISOString(),
+          updatedAt: attempt.updatedAt.toISOString(),
+        })),
+        riskDecisions: input.user.riskDecisions.map((decision) => ({
+          id: decision.id,
+          action: decision.action,
+          decision: decision.decision,
+          enforced: decision.enforced,
+          reasons: decision.reasons,
+          remediations: decision.remediationsJson ?? null,
+          context: decision.contextJson ?? null,
+          thresholdVersion: decision.thresholdVersion,
+          cooldownSeconds: decision.cooldownSeconds,
+          createdAt: decision.createdAt.toISOString(),
+        })),
+      },
+    },
   };
 }
 
@@ -704,6 +794,60 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
       chemistryUpdatedAt: true,
       chemistryConsentJson: true,
       chemistryInsightsJson: true,
+      agentSuggestions: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          type: true,
+          text: true,
+          rationales: true,
+          trackingId: true,
+          requiresConfirm: true,
+          contextJson: true,
+          copyVariantsVersion: true,
+          createdAt: true,
+        },
+      },
+      agentFeedback: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          suggestionId: true,
+          trackingId: true,
+          outcome: true,
+          reason: true,
+          createdAt: true,
+        },
+      },
+      faceCheckAttempts: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          status: true,
+          score: true,
+          reasonCodes: true,
+          reviewToken: true,
+          resultJson: true,
+          mediaDeletedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
+      riskDecisions: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          action: true,
+          decision: true,
+          enforced: true,
+          reasons: true,
+          remediationsJson: true,
+          contextJson: true,
+          thresholdVersion: true,
+          cooldownSeconds: true,
+          createdAt: true,
+        },
+      },
       profile: {
         select: {
           displayName: true,

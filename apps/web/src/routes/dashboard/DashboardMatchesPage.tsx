@@ -33,6 +33,12 @@ import {
 import { HttpError } from '../../api/http';
 import { readErrorEnvelope } from '../../api/errorEnvelope';
 import { submitReport } from '../../api/reports';
+import {
+  fetchAgentSuggestions,
+  sendAgentFeedback,
+  type AgentSuggestion,
+  type AgentSuggestionType,
+} from '../../api/agents';
 import { SafetyToolsCard } from '../../components/SafetyToolsCard';
 import { ConversationMomentumCard } from '../../components/member/ConversationMomentumCard';
 import { DateDayCard } from '../../components/member/DateDayCard';
@@ -237,6 +243,11 @@ export function DashboardMatchesPage() {
   const [nextStepError, setNextStepError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [agentSuggestionsByMatch, setAgentSuggestionsByMatch] = useState<
+    Record<string, AgentSuggestion[]>
+  >({});
+  const [agentLoadingMatchId, setAgentLoadingMatchId] = useState<string | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
     'interested' | 'need_help' | 'not_now' | 'pass' | null
   >(null);
@@ -475,6 +486,12 @@ export function DashboardMatchesPage() {
     ],
   );
 
+  const conciergeMode = summary?.agentFlags?.concierge.mode ?? 'off';
+  const conciergeDiscoveryEnabled = conciergeMode === 'discovery' || conciergeMode === 'all';
+  const selectedAgentSuggestions = selectedThread
+    ? agentSuggestionsByMatch[selectedThread.matchId] ?? []
+    : [];
+
   const openChat = (matchId: string) => {
     navigate(`/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}`);
   };
@@ -494,6 +511,62 @@ export function DashboardMatchesPage() {
     navigate(
       `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}&prefill=${encodeURIComponent(opener)}`,
     );
+  };
+
+  const requestAgentSuggestions = async (
+    matchId: string,
+    types: AgentSuggestionType[] = ['why_match', 'opener'],
+  ) => {
+    const thread = matchedThreads.find((candidate) => candidate.matchId === matchId);
+    if (!thread || agentLoadingMatchId) {
+      return;
+    }
+    setAgentLoadingMatchId(matchId);
+    setAgentError(null);
+    try {
+      const profile = profileCache[matchId];
+      const response = await fetchAgentSuggestions({
+        surface: 'discovery',
+        matchId,
+        partnerName: thread.partnerName,
+        lastMessage: thread.lastMessage?.text ?? null,
+        profile: {
+          interests: profile?.snapshotSummary.interests ?? [],
+          values: profile?.snapshotSummary.values ?? [],
+          chemistryTags: [],
+        },
+        types,
+      });
+      if (!response.enabled) {
+        setAgentError(null);
+        setAgentSuggestionsByMatch((current) => ({ ...current, [matchId]: [] }));
+        return;
+      }
+      setAgentSuggestionsByMatch((current) => ({
+        ...current,
+        [matchId]: response.suggestions,
+      }));
+    } catch (error) {
+      console.error('agent match suggestion failed', error);
+      setAgentError('Vera could not draft suggestions right now.');
+    } finally {
+      setAgentLoadingMatchId(null);
+    }
+  };
+
+  const applyAgentSuggestion = (matchId: string, suggestion: AgentSuggestion) => {
+    void sendAgentFeedback({
+      trackingId: suggestion.trackingId,
+      suggestionId: suggestion.id,
+      outcome: suggestion.type === 'opener' ? 'accepted' : 'ignored',
+    }).catch((error) => {
+      console.error('agent suggestion feedback failed', error);
+    });
+    if (suggestion.type === 'opener' || suggestion.type === 'nudge') {
+      navigate(
+        `/dashboard/messages?tab=matches&matchId=${encodeURIComponent(matchId)}&prefill=${encodeURIComponent(suggestion.text)}`,
+      );
+    }
   };
 
   const selectedThreadEligibleForStake = Boolean(
@@ -1533,6 +1606,59 @@ export function DashboardMatchesPage() {
                   <p className="mt-2 text-xs text-slate-500">
                     Treat this as a conversation starter, not a deterministic score.
                   </p>
+                  {conciergeDiscoveryEnabled ? (
+                    <div className="mt-3 border-t border-slate-200 pt-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void requestAgentSuggestions(selectedThread.matchId, ['why_match'])}
+                          disabled={agentLoadingMatchId === selectedThread.matchId}
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-wait disabled:opacity-60"
+                        >
+                          Why this match
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void requestAgentSuggestions(selectedThread.matchId, ['opener'])}
+                          disabled={agentLoadingMatchId === selectedThread.matchId}
+                          className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-wait disabled:opacity-60"
+                        >
+                          Suggest opener
+                        </button>
+                      </div>
+                      {agentError ? (
+                        <p className="mt-2 text-xs text-rose-600">{agentError}</p>
+                      ) : null}
+                      {selectedAgentSuggestions.length ? (
+                        <div className="mt-3 space-y-3">
+                          {selectedAgentSuggestions.map((suggestion) => (
+                            <div key={suggestion.id} className="border-l-2 border-slate-200 pl-3">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                {suggestion.type === 'why_match' ? 'Why this match' : 'Draft preview'}
+                              </p>
+                              <p className="mt-1 text-sm text-slate-700">{suggestion.text}</p>
+                              {suggestion.rationales.length ? (
+                                <ul className="mt-2 space-y-1 text-xs text-slate-500">
+                                  {suggestion.rationales.slice(0, 3).map((rationale) => (
+                                    <li key={rationale}>{rationale}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                              {suggestion.type === 'opener' || suggestion.type === 'nudge' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => applyAgentSuggestion(selectedThread.matchId, suggestion)}
+                                  className="mt-2 rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+                                >
+                                  Use draft
+                                </button>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {selectedJourneyModel ? (
                     <MatchJourneyCard model={selectedJourneyModel} className="mt-3" />
                   ) : null}

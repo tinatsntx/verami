@@ -9,6 +9,16 @@ export const DOMAIN_EVENT_TYPES = {
   matchFeedbackRecorded: "match.feedback.recorded",
   messageReceived: "message.received",
   stakeStatusChanged: "stake.status.changed",
+  agentConciergeSuggested: "agent.concierge.suggested",
+  agentConciergeFeedback: "agent.concierge.feedback",
+  agentSentinelFaceCheckStarted: "agent.sentinel.facecheck.started",
+  agentSentinelFaceCheckApproved: "agent.sentinel.facecheck.approved",
+  agentSentinelFaceCheckRejected: "agent.sentinel.facecheck.rejected",
+  agentSentinelRiskAllow: "agent.sentinel.risk.allow",
+  agentSentinelRiskChallenge: "agent.sentinel.risk.challenge",
+  agentSentinelRiskBlock: "agent.sentinel.risk.block",
+  memberMessagingInterstitialShown: "member.messaging.interstitial.shown",
+  memberMessagingInterstitialBypassed: "member.messaging.interstitial.bypassed",
 } as const;
 
 export type DomainEventType = (typeof DOMAIN_EVENT_TYPES)[keyof typeof DOMAIN_EVENT_TYPES];

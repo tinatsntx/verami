@@ -7,6 +7,7 @@ import { DEFAULTS } from "../config/defaults";
 import {
   getMatchRankingExperimentKey,
   chemistryV2MatchRankingEnabled,
+  getRiskEngineMode,
   rcfaEnabled,
   rcfaExplanationsEnabled,
   rcfaMatchRankingEnabled
@@ -61,6 +62,7 @@ import {
   recordJourneyExperimentOutcome,
   resolveJourneyExperiment,
 } from "../services/journeyExperimentService";
+import { evaluateAgentRisk, recordMessagingInterstitial } from "../services/agentPersonas";
 
 export const router = Router();
 
@@ -85,6 +87,8 @@ const chatMessageSendSchema = z
     email: z.string().trim().min(1).email(),
     matchId: z.string().trim().min(1),
     body: z.string().trim().min(1).max(1000),
+    riskAcknowledged: z.boolean().optional(),
+    riskDecisionId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -1668,6 +1672,65 @@ router.post(
           });
           return;
         }
+      }
+    }
+
+    if (getRiskEngineMode() !== "off") {
+      const sentinelDecision = await evaluateAgentRisk({
+        memberId: viewer.id,
+        action: "message",
+        text: trimmedBody,
+        context: {
+          matchId: match.id,
+          source: "match_chat_send",
+          riskAcknowledged: Boolean(payload.riskAcknowledged),
+        },
+        requestId: (req as any).requestId ?? null,
+      });
+      if (sentinelDecision.decision === "challenge" || sentinelDecision.decision === "block") {
+        await recordMessagingInterstitial({
+          memberId: viewer.id,
+          riskDecisionId: sentinelDecision.id,
+          action: "shown",
+          requestId: (req as any).requestId ?? null,
+        });
+      }
+      if (sentinelDecision.decision === "block" && sentinelDecision.enforced) {
+        res.status(422).json({
+          ok: false,
+          error: "message_blocked_safety",
+          code: "MESSAGE_BLOCKED_SAFETY",
+          userMessage:
+            "This message needs to stay off Verami. Please remove risky links, payment requests, or unsafe instructions.",
+          reasons: sentinelDecision.reasons,
+          remediations: sentinelDecision.remediations,
+          riskDecisionId: sentinelDecision.id,
+        });
+        return;
+      }
+      if (
+        sentinelDecision.decision === "challenge" &&
+        sentinelDecision.enforced &&
+        !payload.riskAcknowledged
+      ) {
+        res.status(409).json({
+          ok: false,
+          error: "message_requires_safety_confirmation",
+          code: "MESSAGE_REQUIRES_SAFETY_CONFIRMATION",
+          userMessage: "Review this safety note before sending.",
+          reasons: sentinelDecision.reasons,
+          remediations: sentinelDecision.remediations,
+          riskDecisionId: sentinelDecision.id,
+        });
+        return;
+      }
+      if (payload.riskAcknowledged && payload.riskDecisionId) {
+        await recordMessagingInterstitial({
+          memberId: viewer.id,
+          riskDecisionId: payload.riskDecisionId,
+          action: "bypassed",
+          requestId: (req as any).requestId ?? null,
+        });
       }
     }
 

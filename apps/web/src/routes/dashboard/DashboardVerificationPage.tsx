@@ -513,7 +513,7 @@ export function DashboardVerificationPage() {
       {faceCheckEnabled ? (
         <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-slate-900">Selfie verification (live camera)</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Sentinel Face Check</h2>
             <p className="text-sm text-slate-700">
               Quick Safety Check is integrated into selfie verification. Capture each live step and submit.
             </p>

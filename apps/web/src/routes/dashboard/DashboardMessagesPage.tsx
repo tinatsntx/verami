@@ -11,6 +11,13 @@ import {
   type MatchChatState,
 } from '../../api/matches';
 import {
+  evaluateSentinelRisk,
+  fetchAgentSuggestions,
+  recordRiskInterstitial,
+  sendAgentFeedback,
+  type AgentSuggestion,
+} from '../../api/agents';
+import {
   confirmDashboardMatchPlan,
   fetchConciergeThread,
   fetchDashboardMatchProfile,
@@ -94,6 +101,15 @@ type ThreadMessage = {
 
 type ConversationKey = 'concierge' | string;
 
+type PendingRiskInterstitial = {
+  text: string;
+  decision: 'challenge' | 'block';
+  enforced: boolean;
+  reasons: string[];
+  remediations: string[];
+  riskDecisionId: string;
+};
+
 function formatConversationTimestamp(value: string | null): string {
   if (!value) {
     return '';
@@ -150,6 +166,21 @@ function threadCanMoveToPlanning(
   }
   const diffDays = (Date.now() - lastMessageAt.getTime()) / (1000 * 60 * 60 * 24);
   return thread.status === 'chat_open' && !thread.introWindowClosed && diffDays < 4;
+}
+
+function threadIsStalled(thread: DashboardSummary['messages']['matches'][number] | null): boolean {
+  if (!thread || thread.status !== 'chat_open' || thread.introWindowClosed) {
+    return false;
+  }
+  if (!thread.lastMessage) {
+    return true;
+  }
+  const lastMessageAt = new Date(thread.lastMessage.createdAt);
+  if (Number.isNaN(lastMessageAt.getTime())) {
+    return true;
+  }
+  const diffDays = (Date.now() - lastMessageAt.getTime()) / (1000 * 60 * 60 * 24);
+  return diffDays >= 4;
 }
 
 function replaceWarmIntroInSummary(
@@ -233,6 +264,10 @@ export function DashboardMessagesPage() {
   const [nextStepError, setNextStepError] = useState<string | null>(null);
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [pendingRisk, setPendingRisk] = useState<PendingRiskInterstitial | null>(null);
+  const [agentNudge, setAgentNudge] = useState<AgentSuggestion | null>(null);
+  const [agentNudgeLoading, setAgentNudgeLoading] = useState(false);
+  const [agentNudgeError, setAgentNudgeError] = useState<string | null>(null);
   const [respondingIntent, setRespondingIntent] = useState<
     'interested' | 'need_help' | 'not_now' | 'pass' | null
   >(null);
@@ -323,6 +358,9 @@ export function DashboardMessagesPage() {
   useEffect(() => {
     keepPinnedToBottomRef.current = true;
     setShowJumpToLatest(false);
+    setPendingRisk(null);
+    setAgentNudge(null);
+    setAgentNudgeError(null);
   }, [selectedConversation]);
 
   useEffect(() => {
@@ -411,6 +449,9 @@ export function DashboardMessagesPage() {
           partnerName: selectedMatchThread.partnerName,
         })
       : null;
+  const conciergeAgentMode = summary?.agentFlags?.concierge.mode ?? 'off';
+  const conciergeInboxEnabled = conciergeAgentMode === 'inbox' || conciergeAgentMode === 'all';
+  const sentinelRiskMode = summary?.agentFlags?.sentinel.riskEngineMode ?? 'observe';
 
   useEffect(() => {
     const viewerEmail = summary?.user.email?.trim() ?? '';
@@ -518,20 +559,63 @@ export function DashboardMessagesPage() {
     }
   };
 
-  const sendMatchMessage = async () => {
+  const sendMatchMessage = async (
+    options: {
+      skipRiskCheck?: boolean;
+      riskAcknowledged?: boolean;
+      riskDecisionId?: string;
+      bodyOverride?: string;
+    } = {},
+  ) => {
     const viewerEmail = summary?.user.email?.trim() ?? '';
     if (!selectedMatchId || !viewerEmail.length) {
       setMatchError('We couldn’t identify your account email for messaging.');
       return;
     }
-    const trimmed = selectedMatchInput.trim();
+    const trimmed = (options.bodyOverride ?? selectedMatchInput).trim();
     if (!trimmed.length) return;
 
     setSelectedMatchSending(true);
     setMatchError(null);
     try {
-      const result = await sendMatchChatMessage(viewerEmail, selectedMatchId, trimmed);
+      if (!options.skipRiskCheck && sentinelRiskMode !== 'off') {
+        const risk = await evaluateSentinelRisk({
+          action: 'message',
+          text: trimmed,
+          context: {
+            matchId: selectedMatchId,
+            source: 'dashboard_messages_send',
+          },
+        });
+        if (risk.decision === 'challenge' || risk.decision === 'block') {
+          setPendingRisk({
+            text: trimmed,
+            decision: risk.decision,
+            enforced: risk.enforced,
+            reasons: risk.reasons,
+            remediations: risk.remediations,
+            riskDecisionId: risk.riskDecisionId,
+          });
+          return;
+        }
+      }
+
+      const result = await sendMatchChatMessage(viewerEmail, selectedMatchId, trimmed, {
+        riskAcknowledged: options.riskAcknowledged,
+        riskDecisionId: options.riskDecisionId,
+      });
       if (!result.ok) {
+        if (result.riskDecisionId && (result.code === 'MESSAGE_REQUIRES_SAFETY_CONFIRMATION' || result.code === 'message_requires_safety_confirmation')) {
+          setPendingRisk({
+            text: trimmed,
+            decision: 'challenge',
+            enforced: true,
+            reasons: result.reasons ?? [],
+            remediations: result.remediations ?? [],
+            riskDecisionId: result.riskDecisionId,
+          });
+          return;
+        }
         if (result.userMessage?.trim().length) {
           setMatchError(result.userMessage.trim());
         } else if (result.code === 'chat_not_ready') {
@@ -590,6 +674,30 @@ export function DashboardMessagesPage() {
     }
   };
 
+  const continueAfterRiskInterstitial = async () => {
+    if (!pendingRisk) {
+      return;
+    }
+    if (pendingRisk.decision === 'block' && pendingRisk.enforced) {
+      setPendingRisk(null);
+      return;
+    }
+    const current = pendingRisk;
+    setPendingRisk(null);
+    await recordRiskInterstitial({
+      action: 'bypassed',
+      riskDecisionId: current.riskDecisionId,
+    }).catch((error) => {
+      console.error('risk interstitial bypass record failed', error);
+    });
+    await sendMatchMessage({
+      skipRiskCheck: true,
+      riskAcknowledged: true,
+      riskDecisionId: current.riskDecisionId,
+      bodyOverride: current.text,
+    });
+  };
+
   const convoStarters = useMemo(() => {
     if (!selectedMatchThread) {
       return [];
@@ -609,6 +717,48 @@ export function DashboardMessagesPage() {
     selectedMatchProfile?.snapshotSummary.values,
     selectedMatchThread,
   ]);
+
+  const requestAgentNudge = async () => {
+    if (!selectedMatchThread || agentNudgeLoading) {
+      return;
+    }
+    setAgentNudgeLoading(true);
+    setAgentNudgeError(null);
+    try {
+      const response = await fetchAgentSuggestions({
+        surface: 'inbox',
+        matchId: selectedMatchThread.matchId,
+        partnerName: selectedMatchThread.partnerName,
+        lastMessage:
+          selectedMatchMessages[selectedMatchMessages.length - 1]?.body ??
+          selectedMatchThread.lastMessage?.text ??
+          null,
+        profile: {
+          interests: selectedMatchProfile?.snapshotSummary.interests ?? [],
+          values: selectedMatchProfile?.snapshotSummary.values ?? [],
+        },
+        types: ['nudge'],
+      });
+      const suggestion = response.suggestions.find((item) => item.type === 'nudge') ?? null;
+      setAgentNudge(response.enabled ? suggestion : null);
+    } catch (error) {
+      console.error('agent stalled-chat nudge failed', error);
+      setAgentNudgeError('Vera could not draft a nudge right now.');
+    } finally {
+      setAgentNudgeLoading(false);
+    }
+  };
+
+  const insertAgentNudge = (suggestion: AgentSuggestion) => {
+    setSelectedMatchInput(suggestion.text);
+    void sendAgentFeedback({
+      trackingId: suggestion.trackingId,
+      suggestionId: suggestion.id,
+      outcome: 'accepted',
+    }).catch((error) => {
+      console.error('agent nudge feedback failed', error);
+    });
+  };
 
   const whyThisMatchBullets = useMemo(
     () => {
@@ -2157,6 +2307,34 @@ export function DashboardMessagesPage() {
             showPrimaryAction={false}
           />
         ) : null}
+        {selectedMatchThread && conciergeInboxEnabled && threadIsStalled(selectedMatchThread) ? (
+          <article className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Stalled chat nudge</h2>
+              <button
+                type="button"
+                onClick={() => void requestAgentNudge()}
+                disabled={agentNudgeLoading}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[var(--verami-color-primary)] hover:text-[var(--verami-color-primary)] disabled:cursor-wait disabled:opacity-60"
+              >
+                Suggest nudge
+              </button>
+            </div>
+            {agentNudgeError ? <p className="mt-2 text-xs text-rose-600">{agentNudgeError}</p> : null}
+            {agentNudge ? (
+              <div className="mt-3 border-l-2 border-slate-200 pl-3">
+                <p className="text-sm text-slate-700">{agentNudge.text}</p>
+                <button
+                  type="button"
+                  onClick={() => insertAgentNudge(agentNudge)}
+                  className="mt-2 rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  Use draft
+                </button>
+              </div>
+            ) : null}
+          </article>
+        ) : null}
         <ConvoStarters
           starters={convoStarters}
           onSelect={(value) => setSelectedMatchInput(value)}
@@ -2190,6 +2368,48 @@ export function DashboardMessagesPage() {
       </p>
 
       {memberJourney ? <MemberJourneyCard model={memberJourney} compact /> : null}
+
+      {pendingRisk ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-semibold text-amber-950">
+            {pendingRisk.decision === 'block' && pendingRisk.enforced
+              ? 'Sentinel blocked this send'
+              : 'Sentinel safety pause'}
+          </p>
+          {pendingRisk.reasons.length ? (
+            <ul className="mt-2 space-y-1 text-sm text-amber-900">
+              {pendingRisk.reasons.map((reason) => (
+                <li key={reason}>{reason.replaceAll('_', ' ')}</li>
+              ))}
+            </ul>
+          ) : null}
+          {pendingRisk.remediations.length ? (
+            <ul className="mt-2 space-y-1 text-xs text-amber-800">
+              {pendingRisk.remediations.map((remediation) => (
+                <li key={remediation}>{remediation}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPendingRisk(null)}
+              className="rounded-md border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900"
+            >
+              Cancel
+            </button>
+            {!(pendingRisk.decision === 'block' && pendingRisk.enforced) ? (
+              <button
+                type="button"
+                onClick={() => void continueAfterRiskInterstitial()}
+                className="rounded-md bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                Continue
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       <ConversationLayout
         conversationList={conversationList}

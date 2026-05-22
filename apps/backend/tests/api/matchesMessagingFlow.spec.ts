@@ -118,6 +118,7 @@ describe("matches + messaging flow", () => {
     matchState = null;
 
     process.env.ABUSE_GUARDRAILS_ENABLED = "0";
+    process.env.RISK_ENGINE_MODE = "off";
 
     const userA: TestUser = {
       id: USER_A_ID,

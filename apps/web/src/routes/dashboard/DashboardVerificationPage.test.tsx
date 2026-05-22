@@ -198,7 +198,7 @@ describe("DashboardVerificationPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Member journey")).toBeInTheDocument();
     expect(await screen.findByText("Verification checklist")).toBeInTheDocument();
-    expect(await screen.findByText("Selfie verification (live camera)")).toBeInTheDocument();
+    expect(await screen.findByText("Sentinel Face Check")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start live selfie check/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy & support" })).toBeInTheDocument();
     expect(

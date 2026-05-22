@@ -145,6 +145,8 @@ export type ChatMessageSendResult =
       code: string;
       userMessage?: string;
       reasons?: string[];
+      remediations?: string[];
+      riskDecisionId?: string;
       retryAfterSeconds?: number;
       signalId?: string;
     };
@@ -153,12 +155,18 @@ export async function sendMatchChatMessage(
   email: string,
   matchId: string,
   body: string,
+  options?: {
+    riskAcknowledged?: boolean;
+    riskDecisionId?: string;
+  },
 ): Promise<ChatMessageSendResult> {
   try {
     const payload = await postJSON<ChatMessageSendResponse>("/v1/matches/chat/messages", {
       email,
       matchId,
       body,
+      riskAcknowledged: options?.riskAcknowledged,
+      riskDecisionId: options?.riskDecisionId,
     });
     if (!payload.ok) {
       return { ok: false, code: "unknown_error" };
@@ -173,6 +181,13 @@ export async function sendMatchChatMessage(
           code: envelope.code,
           userMessage: typeof envelope.message === "string" ? envelope.message : undefined,
           reasons: Array.isArray(envelope.details?.reasons) ? (envelope.details?.reasons as string[]) : undefined,
+          remediations: Array.isArray(envelope.details?.remediations)
+            ? (envelope.details?.remediations as string[])
+            : undefined,
+          riskDecisionId:
+            typeof envelope.details?.riskDecisionId === "string"
+              ? (envelope.details?.riskDecisionId as string)
+              : undefined,
           retryAfterSeconds:
             typeof envelope.details?.retryAfterSeconds === "number"
               ? (envelope.details?.retryAfterSeconds as number)
@@ -193,6 +208,8 @@ export async function sendMatchChatMessage(
             code: String(code),
             userMessage: typeof data.userMessage === "string" ? data.userMessage : undefined,
             reasons: Array.isArray(data.reasons) ? data.reasons : undefined,
+            remediations: Array.isArray(data.remediations) ? data.remediations : undefined,
+            riskDecisionId: typeof data.riskDecisionId === "string" ? data.riskDecisionId : undefined,
             retryAfterSeconds:
               typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined,
             signalId: typeof data.signalId === "string" ? data.signalId : undefined

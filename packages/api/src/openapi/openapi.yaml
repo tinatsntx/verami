@@ -25,6 +25,158 @@ paths:
                     format: date-time
                   flagsSeeded:
                     type: boolean
+  /agent/concierge/suggestions:
+    post:
+      summary: Generate preview-only Vera suggestions
+      operationId: createAgentConciergeSuggestions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [surface]
+              properties:
+                surface:
+                  type: string
+                  enum: [discovery, inbox, post_match]
+                matchId:
+                  type: string
+                  format: uuid
+                partnerName:
+                  type: string
+                lastMessage:
+                  type: string
+                types:
+                  type: array
+                  items:
+                    type: string
+                    enum: [why_match, opener, nudge, date_plan]
+      responses:
+        "200":
+          description: Suggestions generated or feature disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, enabled, mode, suggestions]
+                properties:
+                  ok:
+                    type: boolean
+                  enabled:
+                    type: boolean
+                  mode:
+                    type: string
+                    enum: [off, discovery, inbox, post_match, all]
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, type, text, rationales, trackingId, requiresConfirm, createdAt]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                          enum: [why_match, opener, nudge, date_plan]
+                        text:
+                          type: string
+                        rationales:
+                          type: array
+                          items:
+                            type: string
+                        trackingId:
+                          type: string
+                        requiresConfirm:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+  /agent/concierge/feedback:
+    post:
+      summary: Persist Vera suggestion feedback
+      operationId: createAgentConciergeFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [trackingId, outcome]
+              properties:
+                trackingId:
+                  type: string
+                suggestionId:
+                  type: string
+                  format: uuid
+                outcome:
+                  type: string
+                  enum: [accepted, edited, rejected, ignored, sent]
+                reason:
+                  type: string
+      responses:
+        "201":
+          description: Feedback persisted
+  /agent/sentinel/facecheck/init:
+    post:
+      summary: Start a Sentinel Face Check attempt
+      operationId: createAgentSentinelFacecheck
+      responses:
+        "201":
+          description: Face Check challenge
+        "503":
+          description: Face Check disabled
+  /agent/sentinel/facecheck/submit:
+    post:
+      summary: Submit a Sentinel Face Check attempt
+      operationId: submitAgentSentinelFacecheck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attemptId]
+              properties:
+                attemptId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Face Check decision
+  /agent/sentinel/risk/evaluate:
+    post:
+      summary: Evaluate Sentinel action risk
+      operationId: evaluateAgentSentinelRisk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [message, photo, account_change, link, profile]
+                text:
+                  type: string
+                urls:
+                  type: array
+                  items:
+                    type: string
+                context:
+                  type: object
+                interstitialAction:
+                  type: string
+                  enum: [shown, bypassed]
+                riskDecisionId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Categorical risk decision
   /flags:
     get:
       summary: Get feature flags
