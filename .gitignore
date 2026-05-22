@@ -7,6 +7,10 @@ dist
 dist-server
 build
 test-results
+.playwright-mcp/
+admin-*.log
+admin-*.json
+verami-admin-*.png
 apps/backend/prisma/generated
 !**/.env.example
 temp_base_ConciergeChatPage.tsx

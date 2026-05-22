@@ -16,8 +16,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 438,
-      "audited_at": "2026-04-27T13:01:22.060Z"
+      "keyword_hit_files": 463,
+      "audited_at": "2026-05-06T12:49:21.144Z"
     }
   },
   {
@@ -37,8 +37,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 73,
-      "audited_at": "2026-04-27T13:01:22.103Z"
+      "keyword_hit_files": 77,
+      "audited_at": "2026-05-06T12:49:21.191Z"
     }
   },
   {
@@ -58,8 +58,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 379,
-      "audited_at": "2026-04-27T13:01:22.165Z"
+      "keyword_hit_files": 399,
+      "audited_at": "2026-05-06T12:49:21.258Z"
     }
   },
   {
@@ -79,8 +79,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 137,
-      "audited_at": "2026-04-27T13:01:22.205Z"
+      "keyword_hit_files": 145,
+      "audited_at": "2026-05-06T12:49:21.301Z"
     }
   },
   {
@@ -100,8 +100,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 541,
-      "audited_at": "2026-04-27T13:01:22.253Z"
+      "keyword_hit_files": 583,
+      "audited_at": "2026-05-06T12:49:21.353Z"
     }
   },
   {
@@ -121,8 +121,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 44,
-      "audited_at": "2026-04-27T13:01:22.288Z"
+      "keyword_hit_files": 51,
+      "audited_at": "2026-05-06T12:49:21.390Z"
     }
   },
   {
@@ -143,7 +143,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 19,
-      "audited_at": "2026-04-27T13:01:22.425Z"
+      "audited_at": "2026-05-06T12:49:21.536Z"
     }
   },
   {
@@ -163,8 +163,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 785,
-      "audited_at": "2026-04-27T13:01:22.489Z"
+      "keyword_hit_files": 840,
+      "audited_at": "2026-05-06T12:49:21.601Z"
     }
   },
   {
@@ -185,7 +185,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 6,
-      "audited_at": "2026-04-27T13:01:22.505Z"
+      "audited_at": "2026-05-06T12:49:21.620Z"
     }
   },
   {
@@ -205,8 +205,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 210,
-      "audited_at": "2026-04-27T13:01:22.573Z"
+      "keyword_hit_files": 232,
+      "audited_at": "2026-05-06T12:49:21.692Z"
     }
   },
   {
@@ -226,8 +226,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 90,
-      "audited_at": "2026-04-27T13:01:22.658Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:49:21.784Z"
     }
   },
   {
@@ -247,8 +247,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 241,
-      "audited_at": "2026-04-27T13:01:22.687Z"
+      "keyword_hit_files": 260,
+      "audited_at": "2026-05-06T12:49:21.814Z"
     }
   },
   {
@@ -268,8 +268,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 181,
-      "audited_at": "2026-04-27T13:01:22.807Z"
+      "keyword_hit_files": 191,
+      "audited_at": "2026-05-06T12:49:21.943Z"
     }
   },
   {
@@ -289,8 +289,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 233,
-      "audited_at": "2026-04-27T13:01:22.840Z"
+      "keyword_hit_files": 245,
+      "audited_at": "2026-05-06T12:49:21.979Z"
     }
   },
   {
@@ -310,8 +310,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 118,
-      "audited_at": "2026-04-27T13:01:22.914Z"
+      "keyword_hit_files": 123,
+      "audited_at": "2026-05-06T12:49:22.059Z"
     }
   },
   {
@@ -331,8 +331,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 100,
-      "audited_at": "2026-04-27T13:01:22.957Z"
+      "keyword_hit_files": 106,
+      "audited_at": "2026-05-06T12:49:22.104Z"
     }
   },
   {
@@ -352,8 +352,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 156,
-      "audited_at": "2026-04-27T13:01:23.048Z"
+      "keyword_hit_files": 162,
+      "audited_at": "2026-05-06T12:49:22.203Z"
     }
   },
   {
@@ -373,8 +373,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 168,
-      "audited_at": "2026-04-27T13:01:23.062Z"
+      "keyword_hit_files": 186,
+      "audited_at": "2026-05-06T12:49:22.217Z"
     }
   },
   {
@@ -394,8 +394,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 311,
-      "audited_at": "2026-04-27T13:01:23.139Z"
+      "keyword_hit_files": 335,
+      "audited_at": "2026-05-06T12:49:22.410Z"
     }
   },
   {
@@ -415,8 +415,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 38,
-      "audited_at": "2026-04-27T13:01:23.227Z"
+      "keyword_hit_files": 40,
+      "audited_at": "2026-05-06T12:49:22.634Z"
     }
   },
   {
@@ -437,7 +437,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:23.321Z"
+      "audited_at": "2026-05-06T12:49:22.882Z"
     }
   },
   {
@@ -457,8 +457,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 60,
-      "audited_at": "2026-04-27T13:01:23.448Z"
+      "keyword_hit_files": 88,
+      "audited_at": "2026-05-06T12:49:23.208Z"
     }
   },
   {
@@ -478,8 +478,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 7,
-      "audited_at": "2026-04-27T13:01:23.567Z"
+      "keyword_hit_files": 10,
+      "audited_at": "2026-05-06T12:49:23.515Z"
     }
   },
   {
@@ -499,8 +499,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:01:23.668Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:49:23.772Z"
     }
   },
   {
@@ -520,8 +520,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:23.722Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:23.916Z"
     }
   },
   {
@@ -541,8 +541,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:23.775Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:24.067Z"
     }
   },
   {
@@ -562,8 +562,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:23.812Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:24.161Z"
     }
   },
   {
@@ -583,8 +583,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:01:23.916Z"
+      "keyword_hit_files": 61,
+      "audited_at": "2026-05-06T12:49:24.427Z"
     }
   },
   {
@@ -604,8 +604,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 40,
-      "audited_at": "2026-04-27T13:01:24.056Z"
+      "keyword_hit_files": 45,
+      "audited_at": "2026-05-06T12:49:24.746Z"
     }
   },
   {
@@ -626,7 +626,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:01:24.202Z"
+      "audited_at": "2026-05-06T12:49:25.040Z"
     }
   },
   {
@@ -646,8 +646,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 216,
-      "audited_at": "2026-04-27T13:01:24.325Z"
+      "keyword_hit_files": 232,
+      "audited_at": "2026-05-06T12:49:25.334Z"
     }
   },
   {
@@ -667,8 +667,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 485,
-      "audited_at": "2026-04-27T13:01:24.447Z"
+      "keyword_hit_files": 512,
+      "audited_at": "2026-05-06T12:49:25.570Z"
     }
   },
   {
@@ -688,8 +688,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:24.607Z"
+      "keyword_hit_files": 42,
+      "audited_at": "2026-05-06T12:49:25.879Z"
     }
   },
   {
@@ -709,8 +709,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 60,
-      "audited_at": "2026-04-27T13:01:24.774Z"
+      "keyword_hit_files": 88,
+      "audited_at": "2026-05-06T12:49:26.204Z"
     }
   },
   {
@@ -730,8 +730,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 7,
-      "audited_at": "2026-04-27T13:01:24.930Z"
+      "keyword_hit_files": 10,
+      "audited_at": "2026-05-06T12:49:26.507Z"
     }
   },
   {
@@ -751,8 +751,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:01:25.063Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:49:26.765Z"
     }
   },
   {
@@ -772,8 +772,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:25.134Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:26.907Z"
     }
   },
   {
@@ -793,8 +793,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:25.204Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:27.052Z"
     }
   },
   {
@@ -814,8 +814,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:25.252Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:27.144Z"
     }
   },
   {
@@ -835,8 +835,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:01:25.392Z"
+      "keyword_hit_files": 61,
+      "audited_at": "2026-05-06T12:49:27.411Z"
     }
   },
   {
@@ -857,7 +857,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:01:25.539Z"
+      "audited_at": "2026-05-06T12:49:27.702Z"
     }
   },
   {
@@ -877,8 +877,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 216,
-      "audited_at": "2026-04-27T13:01:25.681Z"
+      "keyword_hit_files": 232,
+      "audited_at": "2026-05-06T12:49:27.950Z"
     }
   },
   {
@@ -898,8 +898,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:25.954Z"
+      "keyword_hit_files": 42,
+      "audited_at": "2026-05-06T12:49:28.262Z"
     }
   },
   {
@@ -920,7 +920,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 27,
-      "audited_at": "2026-04-27T13:01:26.200Z"
+      "audited_at": "2026-05-06T12:49:28.520Z"
     }
   },
   {
@@ -940,8 +940,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 57,
-      "audited_at": "2026-04-27T13:01:26.538Z"
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:49:28.912Z"
     }
   },
   {
@@ -961,8 +961,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 59,
-      "audited_at": "2026-04-27T13:01:26.854Z"
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:49:29.238Z"
     }
   },
   {
@@ -982,8 +982,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:26.974Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:29.374Z"
     }
   },
   {
@@ -1003,8 +1003,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:27.095Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:29.512Z"
     }
   },
   {
@@ -1024,8 +1024,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:27.175Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:29.610Z"
     }
   },
   {
@@ -1045,8 +1045,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:27.401Z"
+      "keyword_hit_files": 39,
+      "audited_at": "2026-05-06T12:49:29.856Z"
     }
   },
   {
@@ -1066,8 +1066,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 50,
-      "audited_at": "2026-04-27T13:01:27.748Z"
+      "keyword_hit_files": 63,
+      "audited_at": "2026-05-06T12:49:30.245Z"
     }
   },
   {
@@ -1087,8 +1087,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 208,
-      "audited_at": "2026-04-27T13:01:28.060Z"
+      "keyword_hit_files": 234,
+      "audited_at": "2026-05-06T12:49:30.608Z"
     }
   },
   {
@@ -1108,8 +1108,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 24,
-      "audited_at": "2026-04-27T13:01:28.342Z"
+      "keyword_hit_files": 25,
+      "audited_at": "2026-05-06T12:49:30.933Z"
     }
   },
   {
@@ -1129,8 +1129,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 137,
-      "audited_at": "2026-04-27T13:01:28.640Z"
+      "keyword_hit_files": 155,
+      "audited_at": "2026-05-06T12:49:31.267Z"
     }
   },
   {
@@ -1150,8 +1150,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 22,
-      "audited_at": "2026-04-27T13:01:28.879Z"
+      "keyword_hit_files": 29,
+      "audited_at": "2026-05-06T12:49:31.548Z"
     }
   },
   {
@@ -1171,8 +1171,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 57,
-      "audited_at": "2026-04-27T13:01:29.246Z"
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:49:31.943Z"
     }
   },
   {
@@ -1192,8 +1192,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:29.364Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:32.084Z"
     }
   },
   {
@@ -1213,8 +1213,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:29.498Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:32.219Z"
     }
   },
   {
@@ -1234,8 +1234,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:29.584Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:32.312Z"
     }
   },
   {
@@ -1255,8 +1255,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 27,
-      "audited_at": "2026-04-27T13:01:29.824Z"
+      "keyword_hit_files": 48,
+      "audited_at": "2026-05-06T12:49:32.575Z"
     }
   },
   {
@@ -1276,8 +1276,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 77,
-      "audited_at": "2026-04-27T13:01:30.075Z"
+      "keyword_hit_files": 76,
+      "audited_at": "2026-05-06T12:49:32.869Z"
     }
   },
   {
@@ -1297,8 +1297,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 201,
-      "audited_at": "2026-04-27T13:01:30.354Z"
+      "keyword_hit_files": 216,
+      "audited_at": "2026-05-06T12:49:33.187Z"
     }
   },
   {
@@ -1319,7 +1319,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:01:30.574Z"
+      "audited_at": "2026-05-06T12:49:33.432Z"
     }
   },
   {
@@ -1339,8 +1339,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 48,
-      "audited_at": "2026-04-27T13:01:30.793Z"
+      "keyword_hit_files": 59,
+      "audited_at": "2026-05-06T12:49:33.684Z"
     }
   },
   {
@@ -1360,8 +1360,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 68,
-      "audited_at": "2026-04-27T13:01:31.058Z"
+      "keyword_hit_files": 80,
+      "audited_at": "2026-05-06T12:49:33.988Z"
     }
   },
   {
@@ -1381,8 +1381,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 83,
-      "audited_at": "2026-04-27T13:01:31.357Z"
+      "keyword_hit_files": 89,
+      "audited_at": "2026-05-06T12:49:34.313Z"
     }
   },
   {
@@ -1403,7 +1403,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 14,
-      "audited_at": "2026-04-27T13:01:31.600Z"
+      "audited_at": "2026-05-06T12:49:34.579Z"
     }
   },
   {
@@ -1423,8 +1423,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:01:31.901Z"
+      "keyword_hit_files": 24,
+      "audited_at": "2026-05-06T12:49:34.924Z"
     }
   },
   {
@@ -1444,8 +1444,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 42,
-      "audited_at": "2026-04-27T13:01:32.160Z"
+      "keyword_hit_files": 55,
+      "audited_at": "2026-05-06T12:49:35.205Z"
     }
   },
   {
@@ -1465,8 +1465,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 25,
-      "audited_at": "2026-04-27T13:01:32.376Z"
+      "keyword_hit_files": 39,
+      "audited_at": "2026-05-06T12:49:35.448Z"
     }
   },
   {
@@ -1486,8 +1486,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:32.677Z"
+      "keyword_hit_files": 11,
+      "audited_at": "2026-05-06T12:49:35.770Z"
     }
   },
   {
@@ -1508,7 +1508,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-04-27T13:01:32.977Z"
+      "audited_at": "2026-05-06T12:49:36.102Z"
     }
   },
   {
@@ -1529,7 +1529,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 44,
-      "audited_at": "2026-04-27T13:01:33.264Z"
+      "audited_at": "2026-05-06T12:49:36.415Z"
     }
   },
   {
@@ -1549,8 +1549,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:33.392Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:36.555Z"
     }
   },
   {
@@ -1570,8 +1570,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:33.514Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:36.692Z"
     }
   },
   {
@@ -1591,8 +1591,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:33.599Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:36.788Z"
     }
   },
   {
@@ -1612,8 +1612,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 95,
-      "audited_at": "2026-04-27T13:01:33.827Z"
+      "keyword_hit_files": 107,
+      "audited_at": "2026-05-06T12:49:37.055Z"
     }
   },
   {
@@ -1633,8 +1633,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 53,
-      "audited_at": "2026-04-27T13:01:34.119Z"
+      "keyword_hit_files": 56,
+      "audited_at": "2026-05-06T12:49:37.381Z"
     }
   },
   {
@@ -1655,7 +1655,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:01:34.334Z"
+      "audited_at": "2026-05-06T12:49:37.616Z"
     }
   },
   {
@@ -1675,8 +1675,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:01:34.650Z"
+      "keyword_hit_files": 48,
+      "audited_at": "2026-05-06T12:49:37.972Z"
     }
   },
   {
@@ -1696,8 +1696,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 190,
-      "audited_at": "2026-04-27T13:01:34.935Z"
+      "keyword_hit_files": 207,
+      "audited_at": "2026-05-06T12:49:38.291Z"
     }
   },
   {
@@ -1717,8 +1717,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 65,
-      "audited_at": "2026-04-27T13:01:35.225Z"
+      "keyword_hit_files": 76,
+      "audited_at": "2026-05-06T12:49:38.628Z"
     }
   },
   {
@@ -1736,10 +1736,10 @@
     "created_at": "2026-03-22T20:46:39.961Z",
     "updated_at": "2026-03-22T20:46:39.961Z",
     "audit": {
-      "status": "not_implemented",
+      "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:01:35.462Z"
+      "keyword_hit_files": 5,
+      "audited_at": "2026-05-06T12:49:38.890Z"
     }
   },
   {
@@ -1759,8 +1759,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:35.722Z"
+      "keyword_hit_files": 11,
+      "audited_at": "2026-05-06T12:49:39.174Z"
     }
   },
   {
@@ -1781,7 +1781,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 7,
-      "audited_at": "2026-04-27T13:01:35.990Z"
+      "audited_at": "2026-05-06T12:49:39.472Z"
     }
   },
   {
@@ -1801,8 +1801,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 18,
-      "audited_at": "2026-04-27T13:01:36.224Z"
+      "keyword_hit_files": 19,
+      "audited_at": "2026-05-06T12:49:39.748Z"
     }
   },
   {
@@ -1823,7 +1823,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 14,
-      "audited_at": "2026-04-27T13:01:36.462Z"
+      "audited_at": "2026-05-06T12:49:40.021Z"
     }
   },
   {
@@ -1843,8 +1843,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 55,
-      "audited_at": "2026-04-27T13:01:36.704Z"
+      "keyword_hit_files": 61,
+      "audited_at": "2026-05-06T12:49:40.284Z"
     }
   },
   {
@@ -1864,8 +1864,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:01:37.002Z"
+      "keyword_hit_files": 24,
+      "audited_at": "2026-05-06T12:49:40.640Z"
     }
   },
   {
@@ -1885,8 +1885,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 42,
-      "audited_at": "2026-04-27T13:01:37.258Z"
+      "keyword_hit_files": 55,
+      "audited_at": "2026-05-06T12:49:40.927Z"
     }
   },
   {
@@ -1906,8 +1906,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 120,
-      "audited_at": "2026-04-27T13:01:37.443Z"
+      "keyword_hit_files": 124,
+      "audited_at": "2026-05-06T12:49:41.137Z"
     }
   },
   {
@@ -1927,8 +1927,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 25,
-      "audited_at": "2026-04-27T13:01:37.662Z"
+      "keyword_hit_files": 39,
+      "audited_at": "2026-05-06T12:49:41.376Z"
     }
   },
   {
@@ -1948,8 +1948,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:37.946Z"
+      "keyword_hit_files": 11,
+      "audited_at": "2026-05-06T12:49:41.696Z"
     }
   },
   {
@@ -1969,8 +1969,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:38.066Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:41.837Z"
     }
   },
   {
@@ -1990,8 +1990,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:38.191Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:41.978Z"
     }
   },
   {
@@ -2011,8 +2011,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:38.273Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:42.072Z"
     }
   },
   {
@@ -2032,8 +2032,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 95,
-      "audited_at": "2026-04-27T13:01:38.509Z"
+      "keyword_hit_files": 107,
+      "audited_at": "2026-05-06T12:49:42.326Z"
     }
   },
   {
@@ -2053,8 +2053,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 53,
-      "audited_at": "2026-04-27T13:01:38.806Z"
+      "keyword_hit_files": 56,
+      "audited_at": "2026-05-06T12:49:42.654Z"
     }
   },
   {
@@ -2074,8 +2074,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:01:39.078Z"
+      "keyword_hit_files": 106,
+      "audited_at": "2026-05-06T12:49:42.957Z"
     }
   },
   {
@@ -2095,8 +2095,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 48,
-      "audited_at": "2026-04-27T13:01:39.309Z"
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:49:43.216Z"
     }
   },
   {
@@ -2116,8 +2116,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:01:39.649Z"
+      "keyword_hit_files": 48,
+      "audited_at": "2026-05-06T12:49:43.581Z"
     }
   },
   {
@@ -2137,8 +2137,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 65,
-      "audited_at": "2026-04-27T13:01:39.953Z"
+      "keyword_hit_files": 76,
+      "audited_at": "2026-05-06T12:49:43.921Z"
     }
   },
   {
@@ -2158,8 +2158,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 176,
-      "audited_at": "2026-04-27T13:01:40.265Z"
+      "keyword_hit_files": 188,
+      "audited_at": "2026-05-06T12:49:44.273Z"
     }
   },
   {
@@ -2180,7 +2180,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:40.588Z"
+      "audited_at": "2026-05-06T12:49:44.636Z"
     }
   },
   {
@@ -2200,8 +2200,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 216,
-      "audited_at": "2026-04-27T13:01:40.873Z"
+      "keyword_hit_files": 239,
+      "audited_at": "2026-05-06T12:49:44.970Z"
     }
   },
   {
@@ -2221,8 +2221,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 30,
-      "audited_at": "2026-04-27T13:01:41.159Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:49:45.287Z"
     }
   },
   {
@@ -2242,8 +2242,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 29,
-      "audited_at": "2026-04-27T13:01:41.403Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:49:45.563Z"
     }
   },
   {
@@ -2263,8 +2263,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:01:41.705Z"
+      "keyword_hit_files": 22,
+      "audited_at": "2026-05-06T12:49:45.900Z"
     }
   },
   {
@@ -2284,8 +2284,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 55,
-      "audited_at": "2026-04-27T13:01:41.948Z"
+      "keyword_hit_files": 61,
+      "audited_at": "2026-05-06T12:49:46.171Z"
     }
   },
   {
@@ -2305,8 +2305,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 120,
-      "audited_at": "2026-04-27T13:01:42.140Z"
+      "keyword_hit_files": 124,
+      "audited_at": "2026-05-06T12:49:46.381Z"
     }
   },
   {
@@ -2326,8 +2326,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:42.263Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:46.522Z"
     }
   },
   {
@@ -2347,8 +2347,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:42.383Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:46.667Z"
     }
   },
   {
@@ -2368,8 +2368,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:42.465Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:46.761Z"
     }
   },
   {
@@ -2389,8 +2389,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 131,
-      "audited_at": "2026-04-27T13:01:42.741Z"
+      "keyword_hit_files": 155,
+      "audited_at": "2026-05-06T12:49:47.068Z"
     }
   },
   {
@@ -2410,8 +2410,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:01:42.943Z"
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:49:47.288Z"
     }
   },
   {
@@ -2431,8 +2431,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 127,
-      "audited_at": "2026-04-27T13:01:43.184Z"
+      "keyword_hit_files": 139,
+      "audited_at": "2026-05-06T12:49:47.552Z"
     }
   },
   {
@@ -2453,7 +2453,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:01:43.407Z"
+      "audited_at": "2026-05-06T12:49:47.794Z"
     }
   },
   {
@@ -2473,8 +2473,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 25,
-      "audited_at": "2026-04-27T13:01:43.655Z"
+      "keyword_hit_files": 29,
+      "audited_at": "2026-05-06T12:49:48.076Z"
     }
   },
   {
@@ -2494,8 +2494,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 32,
-      "audited_at": "2026-04-27T13:01:43.874Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:49:48.305Z"
     }
   },
   {
@@ -2515,8 +2515,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 78,
-      "audited_at": "2026-04-27T13:01:44.120Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-05-06T12:49:48.592Z"
     }
   },
   {
@@ -2536,8 +2536,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:01:44.315Z"
+      "keyword_hit_files": 78,
+      "audited_at": "2026-05-06T12:49:48.818Z"
     }
   },
   {
@@ -2557,8 +2557,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 227,
-      "audited_at": "2026-04-27T13:01:44.545Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:49.094Z"
     }
   },
   {
@@ -2578,8 +2578,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 6,
-      "audited_at": "2026-04-27T13:01:44.782Z"
+      "keyword_hit_files": 7,
+      "audited_at": "2026-05-06T12:49:49.360Z"
     }
   },
   {
@@ -2600,7 +2600,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:45.100Z"
+      "audited_at": "2026-05-06T12:49:49.726Z"
     }
   },
   {
@@ -2620,8 +2620,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 30,
-      "audited_at": "2026-04-27T13:01:45.381Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:49:50.048Z"
     }
   },
   {
@@ -2641,8 +2641,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 29,
-      "audited_at": "2026-04-27T13:01:45.627Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:49:50.317Z"
     }
   },
   {
@@ -2662,8 +2662,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:01:45.919Z"
+      "keyword_hit_files": 22,
+      "audited_at": "2026-05-06T12:49:50.652Z"
     }
   },
   {
@@ -2683,8 +2683,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:46.037Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:50.796Z"
     }
   },
   {
@@ -2704,8 +2704,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:46.163Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:50.934Z"
     }
   },
   {
@@ -2725,8 +2725,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:46.265Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:51.030Z"
     }
   },
   {
@@ -2746,8 +2746,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:01:46.461Z"
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:49:51.253Z"
     }
   },
   {
@@ -2767,8 +2767,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 127,
-      "audited_at": "2026-04-27T13:01:46.697Z"
+      "keyword_hit_files": 139,
+      "audited_at": "2026-05-06T12:49:51.516Z"
     }
   },
   {
@@ -2789,7 +2789,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:01:46.909Z"
+      "audited_at": "2026-05-06T12:49:51.769Z"
     }
   },
   {
@@ -2809,8 +2809,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 32,
-      "audited_at": "2026-04-27T13:01:47.230Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:49:52.004Z"
     }
   },
   {
@@ -2830,8 +2830,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 78,
-      "audited_at": "2026-04-27T13:01:47.476Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-05-06T12:49:52.278Z"
     }
   },
   {
@@ -2851,8 +2851,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:01:47.670Z"
+      "keyword_hit_files": 78,
+      "audited_at": "2026-05-06T12:49:52.505Z"
     }
   },
   {
@@ -2872,8 +2872,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:01:47.913Z"
+      "keyword_hit_files": 68,
+      "audited_at": "2026-05-06T12:49:52.746Z"
     }
   },
   {
@@ -2893,8 +2893,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 31,
-      "audited_at": "2026-04-27T13:01:48.234Z"
+      "keyword_hit_files": 41,
+      "audited_at": "2026-05-06T12:49:53.060Z"
     }
   },
   {
@@ -2914,8 +2914,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:48.538Z"
+      "keyword_hit_files": 38,
+      "audited_at": "2026-05-06T12:49:53.385Z"
     }
   },
   {
@@ -2935,8 +2935,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 30,
-      "audited_at": "2026-04-27T13:01:48.834Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:49:53.709Z"
     }
   },
   {
@@ -2956,8 +2956,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:01:49.136Z"
+      "keyword_hit_files": 22,
+      "audited_at": "2026-05-06T12:49:54.050Z"
     }
   },
   {
@@ -2977,8 +2977,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 29,
-      "audited_at": "2026-04-27T13:01:49.372Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:49:54.318Z"
     }
   },
   {
@@ -2998,8 +2998,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 63,
-      "audited_at": "2026-04-27T13:01:49.650Z"
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:49:54.643Z"
     }
   },
   {
@@ -3019,8 +3019,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:49.781Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:54.789Z"
     }
   },
   {
@@ -3040,8 +3040,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:49.901Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:54.935Z"
     }
   },
   {
@@ -3061,8 +3061,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:49.983Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:55.028Z"
     }
   },
   {
@@ -3082,8 +3082,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 13,
-      "audited_at": "2026-04-27T13:01:50.296Z"
+      "keyword_hit_files": 15,
+      "audited_at": "2026-05-06T12:49:55.364Z"
     }
   },
   {
@@ -3103,8 +3103,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 271,
-      "audited_at": "2026-04-27T13:01:50.499Z"
+      "keyword_hit_files": 296,
+      "audited_at": "2026-05-06T12:49:55.587Z"
     }
   },
   {
@@ -3124,8 +3124,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 14,
-      "audited_at": "2026-04-27T13:01:50.873Z"
+      "keyword_hit_files": 17,
+      "audited_at": "2026-05-06T12:49:56.012Z"
     }
   },
   {
@@ -3145,8 +3145,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:01:51.123Z"
+      "keyword_hit_files": 68,
+      "audited_at": "2026-05-06T12:49:56.280Z"
     }
   },
   {
@@ -3166,8 +3166,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 31,
-      "audited_at": "2026-04-27T13:01:51.459Z"
+      "keyword_hit_files": 41,
+      "audited_at": "2026-05-06T12:49:56.643Z"
     }
   },
   {
@@ -3187,8 +3187,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 37,
-      "audited_at": "2026-04-27T13:01:51.770Z"
+      "keyword_hit_files": 38,
+      "audited_at": "2026-05-06T12:49:56.992Z"
     }
   },
   {
@@ -3206,10 +3206,10 @@
     "created_at": "2026-03-27T13:05:46.833Z",
     "updated_at": "2026-03-27T13:05:46.833Z",
     "audit": {
-      "status": "partial",
+      "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 10,
-      "audited_at": "2026-04-27T13:01:52.065Z"
+      "keyword_hit_files": 12,
+      "audited_at": "2026-05-06T12:49:57.313Z"
     }
   },
   {
@@ -3229,8 +3229,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 53,
-      "audited_at": "2026-04-27T13:01:52.321Z"
+      "keyword_hit_files": 65,
+      "audited_at": "2026-05-06T12:49:57.595Z"
     }
   },
   {
@@ -3251,7 +3251,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 6,
-      "audited_at": "2026-04-27T13:01:52.580Z"
+      "audited_at": "2026-05-06T12:49:57.870Z"
     }
   },
   {
@@ -3271,8 +3271,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 23,
-      "audited_at": "2026-04-27T13:01:52.795Z"
+      "keyword_hit_files": 26,
+      "audited_at": "2026-05-06T12:49:58.100Z"
     }
   },
   {
@@ -3292,8 +3292,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:52.916Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:49:58.243Z"
     }
   },
   {
@@ -3313,8 +3313,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:53.043Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:49:58.376Z"
     }
   },
   {
@@ -3334,8 +3334,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:53.132Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:49:58.471Z"
     }
   },
   {
@@ -3356,7 +3356,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 9,
-      "audited_at": "2026-04-27T13:01:53.435Z"
+      "audited_at": "2026-05-06T12:49:58.800Z"
     }
   },
   {
@@ -3376,8 +3376,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 212,
-      "audited_at": "2026-04-27T13:01:53.640Z"
+      "keyword_hit_files": 231,
+      "audited_at": "2026-05-06T12:49:59.033Z"
     }
   },
   {
@@ -3397,8 +3397,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 474,
-      "audited_at": "2026-04-27T13:01:53.808Z"
+      "keyword_hit_files": 506,
+      "audited_at": "2026-05-06T12:49:59.241Z"
     }
   },
   {
@@ -3418,8 +3418,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 23,
-      "audited_at": "2026-04-27T13:01:54.012Z"
+      "keyword_hit_files": 26,
+      "audited_at": "2026-05-06T12:49:59.467Z"
     }
   },
   {
@@ -3439,8 +3439,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 49,
-      "audited_at": "2026-04-27T13:01:54.271Z"
+      "keyword_hit_files": 54,
+      "audited_at": "2026-05-06T12:49:59.769Z"
     }
   },
   {
@@ -3460,8 +3460,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 87,
-      "audited_at": "2026-04-27T13:01:54.448Z"
+      "keyword_hit_files": 101,
+      "audited_at": "2026-05-06T12:49:59.965Z"
     }
   },
   {
@@ -3482,7 +3482,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-04-27T13:01:54.739Z"
+      "audited_at": "2026-05-06T12:50:00.280Z"
     }
   },
   {
@@ -3502,8 +3502,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 52,
-      "audited_at": "2026-04-27T13:01:54.885Z"
+      "keyword_hit_files": 56,
+      "audited_at": "2026-05-06T12:50:00.536Z"
     }
   },
   {
@@ -3523,8 +3523,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:54.989Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:00.678Z"
     }
   },
   {
@@ -3544,8 +3544,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:55.082Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:00.817Z"
     }
   },
   {
@@ -3565,8 +3565,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:55.144Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:00.913Z"
     }
   },
   {
@@ -3586,8 +3586,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 167,
-      "audited_at": "2026-04-27T13:01:55.375Z"
+      "keyword_hit_files": 195,
+      "audited_at": "2026-05-06T12:50:01.174Z"
     }
   },
   {
@@ -3607,8 +3607,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 230,
-      "audited_at": "2026-04-27T13:01:55.626Z"
+      "keyword_hit_files": 244,
+      "audited_at": "2026-05-06T12:50:01.446Z"
     }
   },
   {
@@ -3628,8 +3628,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 158,
-      "audited_at": "2026-04-27T13:01:55.887Z"
+      "keyword_hit_files": 178,
+      "audited_at": "2026-05-06T12:50:01.740Z"
     }
   },
   {
@@ -3649,8 +3649,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 75,
-      "audited_at": "2026-04-27T13:01:56.138Z"
+      "keyword_hit_files": 78,
+      "audited_at": "2026-05-06T12:50:02.025Z"
     }
   },
   {
@@ -3670,8 +3670,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 106,
-      "audited_at": "2026-04-27T13:01:56.574Z"
+      "keyword_hit_files": 126,
+      "audited_at": "2026-05-06T12:50:02.325Z"
     }
   },
   {
@@ -3691,8 +3691,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 27,
-      "audited_at": "2026-04-27T13:01:56.766Z"
+      "keyword_hit_files": 38,
+      "audited_at": "2026-05-06T12:50:02.562Z"
     }
   },
   {
@@ -3712,8 +3712,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 13,
-      "audited_at": "2026-04-27T13:01:57.040Z"
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:50:02.843Z"
     }
   },
   {
@@ -3734,7 +3734,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 18,
-      "audited_at": "2026-04-27T13:01:57.286Z"
+      "audited_at": "2026-05-06T12:50:03.104Z"
     }
   },
   {
@@ -3754,8 +3754,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 53,
-      "audited_at": "2026-04-27T13:01:57.613Z"
+      "keyword_hit_files": 55,
+      "audited_at": "2026-05-06T12:50:03.448Z"
     }
   },
   {
@@ -3775,8 +3775,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 73,
-      "audited_at": "2026-04-27T13:01:57.936Z"
+      "keyword_hit_files": 87,
+      "audited_at": "2026-05-06T12:50:03.750Z"
     }
   },
   {
@@ -3797,7 +3797,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 2,
-      "audited_at": "2026-04-27T13:01:58.283Z"
+      "audited_at": "2026-05-06T12:50:04.127Z"
     }
   },
   {
@@ -3818,7 +3818,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:01:58.571Z"
+      "audited_at": "2026-05-06T12:50:04.452Z"
     }
   },
   {
@@ -3838,8 +3838,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 49,
-      "audited_at": "2026-04-27T13:01:58.818Z"
+      "keyword_hit_files": 54,
+      "audited_at": "2026-05-06T12:50:04.738Z"
     }
   },
   {
@@ -3860,7 +3860,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 14,
-      "audited_at": "2026-04-27T13:01:59.107Z"
+      "audited_at": "2026-05-06T12:50:05.061Z"
     }
   },
   {
@@ -3878,10 +3878,10 @@
     "created_at": "2026-03-31T12:38:52.282Z",
     "updated_at": "2026-03-31T12:38:52.282Z",
     "audit": {
-      "status": "partial",
+      "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 9,
-      "audited_at": "2026-04-27T13:01:59.386Z"
+      "keyword_hit_files": 14,
+      "audited_at": "2026-05-06T12:50:05.376Z"
     }
   },
   {
@@ -3901,8 +3901,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:01:59.507Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:05.516Z"
     }
   },
   {
@@ -3922,8 +3922,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:01:59.626Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:05.653Z"
     }
   },
   {
@@ -3943,8 +3943,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:01:59.714Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:05.748Z"
     }
   },
   {
@@ -3964,8 +3964,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 78,
-      "audited_at": "2026-04-27T13:02:00.050Z"
+      "keyword_hit_files": 95,
+      "audited_at": "2026-05-06T12:50:06.098Z"
     }
   },
   {
@@ -3985,8 +3985,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 284,
-      "audited_at": "2026-04-27T13:02:00.297Z"
+      "keyword_hit_files": 312,
+      "audited_at": "2026-05-06T12:50:06.322Z"
     }
   },
   {
@@ -4006,8 +4006,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:00.574Z"
+      "keyword_hit_files": 112,
+      "audited_at": "2026-05-06T12:50:06.630Z"
     }
   },
   {
@@ -4027,8 +4027,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 39,
-      "audited_at": "2026-04-27T13:02:00.905Z"
+      "keyword_hit_files": 51,
+      "audited_at": "2026-05-06T12:50:06.983Z"
     }
   },
   {
@@ -4048,8 +4048,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 23,
-      "audited_at": "2026-04-27T13:02:01.115Z"
+      "keyword_hit_files": 26,
+      "audited_at": "2026-05-06T12:50:07.194Z"
     }
   },
   {
@@ -4070,7 +4070,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:02:01.430Z"
+      "audited_at": "2026-05-06T12:50:07.521Z"
     }
   },
   {
@@ -4090,8 +4090,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 33,
-      "audited_at": "2026-04-27T13:02:01.749Z"
+      "keyword_hit_files": 63,
+      "audited_at": "2026-05-06T12:50:07.863Z"
     }
   },
   {
@@ -4111,8 +4111,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 30,
-      "audited_at": "2026-04-27T13:02:02.037Z"
+      "keyword_hit_files": 51,
+      "audited_at": "2026-05-06T12:50:08.164Z"
     }
   },
   {
@@ -4132,8 +4132,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 44,
-      "audited_at": "2026-04-27T13:02:02.363Z"
+      "keyword_hit_files": 54,
+      "audited_at": "2026-05-06T12:50:08.517Z"
     }
   },
   {
@@ -4153,8 +4153,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:02:02.613Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:08.786Z"
     }
   },
   {
@@ -4174,8 +4174,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:02.741Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:08.929Z"
     }
   },
   {
@@ -4195,8 +4195,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:02.878Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:09.066Z"
     }
   },
   {
@@ -4216,8 +4216,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:02.962Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:09.161Z"
     }
   },
   {
@@ -4237,8 +4237,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 63,
-      "audited_at": "2026-04-27T13:02:03.278Z"
+      "keyword_hit_files": 70,
+      "audited_at": "2026-05-06T12:50:09.494Z"
     }
   },
   {
@@ -4258,8 +4258,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 67,
-      "audited_at": "2026-04-27T13:02:03.572Z"
+      "keyword_hit_files": 68,
+      "audited_at": "2026-05-06T12:50:09.812Z"
     }
   },
   {
@@ -4279,8 +4279,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 71,
-      "audited_at": "2026-04-27T13:02:03.923Z"
+      "keyword_hit_files": 74,
+      "audited_at": "2026-05-06T12:50:10.201Z"
     }
   },
   {
@@ -4300,8 +4300,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 51,
-      "audited_at": "2026-04-27T13:02:04.199Z"
+      "keyword_hit_files": 55,
+      "audited_at": "2026-05-06T12:50:10.496Z"
     }
   },
   {
@@ -4321,8 +4321,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 196,
-      "audited_at": "2026-04-27T13:02:04.493Z"
+      "keyword_hit_files": 202,
+      "audited_at": "2026-05-06T12:50:10.815Z"
     }
   },
   {
@@ -4342,8 +4342,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 234,
-      "audited_at": "2026-04-27T13:02:04.788Z"
+      "keyword_hit_files": 257,
+      "audited_at": "2026-05-06T12:50:11.138Z"
     }
   },
   {
@@ -4363,8 +4363,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 261,
-      "audited_at": "2026-04-27T13:02:05.024Z"
+      "keyword_hit_files": 270,
+      "audited_at": "2026-05-06T12:50:11.375Z"
     }
   },
   {
@@ -4384,8 +4384,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 192,
-      "audited_at": "2026-04-27T13:02:05.256Z"
+      "keyword_hit_files": 207,
+      "audited_at": "2026-05-06T12:50:11.618Z"
     }
   },
   {
@@ -4405,8 +4405,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 77,
-      "audited_at": "2026-04-27T13:02:05.548Z"
+      "keyword_hit_files": 83,
+      "audited_at": "2026-05-06T12:50:11.921Z"
     }
   },
   {
@@ -4426,8 +4426,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 20,
-      "audited_at": "2026-04-27T13:02:05.820Z"
+      "keyword_hit_files": 21,
+      "audited_at": "2026-05-06T12:50:12.211Z"
     }
   },
   {
@@ -4448,7 +4448,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:02:06.087Z"
+      "audited_at": "2026-05-06T12:50:12.497Z"
     }
   },
   {
@@ -4468,8 +4468,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:06.355Z"
+      "keyword_hit_files": 110,
+      "audited_at": "2026-05-06T12:50:12.851Z"
     }
   },
   {
@@ -4489,8 +4489,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 302,
-      "audited_at": "2026-04-27T13:02:06.575Z"
+      "keyword_hit_files": 332,
+      "audited_at": "2026-05-06T12:50:13.086Z"
     }
   },
   {
@@ -4510,8 +4510,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 120,
-      "audited_at": "2026-04-27T13:02:06.874Z"
+      "keyword_hit_files": 137,
+      "audited_at": "2026-05-06T12:50:13.402Z"
     }
   },
   {
@@ -4531,8 +4531,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:07.120Z"
+      "keyword_hit_files": 115,
+      "audited_at": "2026-05-06T12:50:13.668Z"
     }
   },
   {
@@ -4552,8 +4552,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 88,
-      "audited_at": "2026-04-27T13:02:07.319Z"
+      "keyword_hit_files": 101,
+      "audited_at": "2026-05-06T12:50:13.890Z"
     }
   },
   {
@@ -4573,8 +4573,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 46,
-      "audited_at": "2026-04-27T13:02:07.572Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:14.162Z"
     }
   },
   {
@@ -4594,8 +4594,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 216,
-      "audited_at": "2026-04-27T13:02:07.741Z"
+      "keyword_hit_files": 235,
+      "audited_at": "2026-05-06T12:50:14.347Z"
     }
   },
   {
@@ -4615,8 +4615,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:07.864Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:14.490Z"
     }
   },
   {
@@ -4636,8 +4636,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:07.993Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:14.629Z"
     }
   },
   {
@@ -4657,8 +4657,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:08.079Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:14.725Z"
     }
   },
   {
@@ -4678,8 +4678,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 40,
-      "audited_at": "2026-04-27T13:02:08.323Z"
+      "keyword_hit_files": 62,
+      "audited_at": "2026-05-06T12:50:14.982Z"
     }
   },
   {
@@ -4699,8 +4699,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 214,
-      "audited_at": "2026-04-27T13:02:08.555Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:15.231Z"
     }
   },
   {
@@ -4720,8 +4720,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 185,
-      "audited_at": "2026-04-27T13:02:08.853Z"
+      "keyword_hit_files": 196,
+      "audited_at": "2026-05-06T12:50:15.560Z"
     }
   },
   {
@@ -4741,8 +4741,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 50,
-      "audited_at": "2026-04-27T13:02:09.144Z"
+      "keyword_hit_files": 54,
+      "audited_at": "2026-05-06T12:50:15.869Z"
     }
   },
   {
@@ -4762,8 +4762,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 66,
-      "audited_at": "2026-04-27T13:02:09.386Z"
+      "keyword_hit_files": 69,
+      "audited_at": "2026-05-06T12:50:16.137Z"
     }
   },
   {
@@ -4783,8 +4783,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 96,
-      "audited_at": "2026-04-27T13:02:09.666Z"
+      "keyword_hit_files": 102,
+      "audited_at": "2026-05-06T12:50:16.429Z"
     }
   },
   {
@@ -4804,8 +4804,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 57,
-      "audited_at": "2026-04-27T13:02:09.984Z"
+      "keyword_hit_files": 62,
+      "audited_at": "2026-05-06T12:50:16.770Z"
     }
   },
   {
@@ -4825,8 +4825,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 22,
-      "audited_at": "2026-04-27T13:02:10.196Z"
+      "keyword_hit_files": 24,
+      "audited_at": "2026-05-06T12:50:17.003Z"
     }
   },
   {
@@ -4846,8 +4846,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 73,
-      "audited_at": "2026-04-27T13:02:10.423Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-05-06T12:50:17.248Z"
     }
   },
   {
@@ -4867,8 +4867,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 75,
-      "audited_at": "2026-04-27T13:02:10.650Z"
+      "keyword_hit_files": 88,
+      "audited_at": "2026-05-06T12:50:17.490Z"
     }
   },
   {
@@ -4888,8 +4888,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:02:10.943Z"
+      "keyword_hit_files": 64,
+      "audited_at": "2026-05-06T12:50:17.811Z"
     }
   },
   {
@@ -4909,8 +4909,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 105,
-      "audited_at": "2026-04-27T13:02:11.220Z"
+      "keyword_hit_files": 118,
+      "audited_at": "2026-05-06T12:50:18.107Z"
     }
   },
   {
@@ -4930,8 +4930,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 47,
-      "audited_at": "2026-04-27T13:02:11.421Z"
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:50:18.321Z"
     }
   },
   {
@@ -4952,7 +4952,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:02:11.771Z"
+      "audited_at": "2026-05-06T12:50:18.706Z"
     }
   },
   {
@@ -4972,8 +4972,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 120,
-      "audited_at": "2026-04-27T13:02:12.089Z"
+      "keyword_hit_files": 137,
+      "audited_at": "2026-05-06T12:50:19.030Z"
     }
   },
   {
@@ -4993,8 +4993,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:12.335Z"
+      "keyword_hit_files": 115,
+      "audited_at": "2026-05-06T12:50:19.287Z"
     }
   },
   {
@@ -5014,8 +5014,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 216,
-      "audited_at": "2026-04-27T13:02:12.507Z"
+      "keyword_hit_files": 235,
+      "audited_at": "2026-05-06T12:50:19.477Z"
     }
   },
   {
@@ -5035,8 +5035,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:12.638Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:19.618Z"
     }
   },
   {
@@ -5056,8 +5056,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:12.765Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:19.758Z"
     }
   },
   {
@@ -5077,8 +5077,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:12.850Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:19.852Z"
     }
   },
   {
@@ -5098,8 +5098,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:02:13.067Z"
+      "keyword_hit_files": 10,
+      "audited_at": "2026-05-06T12:50:20.085Z"
     }
   },
   {
@@ -5119,8 +5119,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 201,
-      "audited_at": "2026-04-27T13:02:13.397Z"
+      "keyword_hit_files": 231,
+      "audited_at": "2026-05-06T12:50:20.441Z"
     }
   },
   {
@@ -5141,7 +5141,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 36,
-      "audited_at": "2026-04-27T13:02:13.719Z"
+      "audited_at": "2026-05-06T12:50:20.791Z"
     }
   },
   {
@@ -5161,8 +5161,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 86,
-      "audited_at": "2026-04-27T13:02:13.907Z"
+      "keyword_hit_files": 107,
+      "audited_at": "2026-05-06T12:50:20.999Z"
     }
   },
   {
@@ -5183,7 +5183,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:02:14.228Z"
+      "audited_at": "2026-05-06T12:50:21.334Z"
     }
   },
   {
@@ -5203,8 +5203,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 58,
-      "audited_at": "2026-04-27T13:02:14.521Z"
+      "keyword_hit_files": 63,
+      "audited_at": "2026-05-06T12:50:21.655Z"
     }
   },
   {
@@ -5224,8 +5224,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:02:14.751Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:21.902Z"
     }
   },
   {
@@ -5245,8 +5245,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 134,
-      "audited_at": "2026-04-27T13:02:14.969Z"
+      "keyword_hit_files": 157,
+      "audited_at": "2026-05-06T12:50:22.148Z"
     }
   },
   {
@@ -5266,8 +5266,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 136,
-      "audited_at": "2026-04-27T13:02:15.250Z"
+      "keyword_hit_files": 148,
+      "audited_at": "2026-05-06T12:50:22.443Z"
     }
   },
   {
@@ -5287,8 +5287,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 35,
-      "audited_at": "2026-04-27T13:02:15.596Z"
+      "keyword_hit_files": 43,
+      "audited_at": "2026-05-06T12:50:22.806Z"
     }
   },
   {
@@ -5308,8 +5308,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 38,
-      "audited_at": "2026-04-27T13:02:15.799Z"
+      "keyword_hit_files": 59,
+      "audited_at": "2026-05-06T12:50:23.023Z"
     }
   },
   {
@@ -5329,8 +5329,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:15.932Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:23.161Z"
     }
   },
   {
@@ -5350,8 +5350,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:16.061Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:23.292Z"
     }
   },
   {
@@ -5371,8 +5371,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:16.148Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:23.387Z"
     }
   },
   {
@@ -5392,8 +5392,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 27,
-      "audited_at": "2026-04-27T13:02:16.404Z"
+      "keyword_hit_files": 31,
+      "audited_at": "2026-05-06T12:50:23.663Z"
     }
   },
   {
@@ -5413,8 +5413,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 123,
-      "audited_at": "2026-04-27T13:02:16.630Z"
+      "keyword_hit_files": 144,
+      "audited_at": "2026-05-06T12:50:23.907Z"
     }
   },
   {
@@ -5434,8 +5434,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 36,
-      "audited_at": "2026-04-27T13:02:16.924Z"
+      "keyword_hit_files": 41,
+      "audited_at": "2026-05-06T12:50:24.227Z"
     }
   },
   {
@@ -5455,8 +5455,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 113,
-      "audited_at": "2026-04-27T13:02:17.303Z"
+      "keyword_hit_files": 126,
+      "audited_at": "2026-05-06T12:50:24.635Z"
     }
   },
   {
@@ -5477,7 +5477,7 @@
       "status": "not_implemented",
       "file_match_count": 0,
       "keyword_hit_files": 4,
-      "audited_at": "2026-04-27T13:02:17.584Z"
+      "audited_at": "2026-05-06T12:50:24.936Z"
     }
   },
   {
@@ -5497,8 +5497,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 38,
-      "audited_at": "2026-04-27T13:02:17.787Z"
+      "keyword_hit_files": 59,
+      "audited_at": "2026-05-06T12:50:25.152Z"
     }
   },
   {
@@ -5518,8 +5518,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 51,
-      "audited_at": "2026-04-27T13:02:18.031Z"
+      "keyword_hit_files": 58,
+      "audited_at": "2026-05-06T12:50:25.414Z"
     }
   },
   {
@@ -5539,8 +5539,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 27,
-      "audited_at": "2026-04-27T13:02:18.306Z"
+      "keyword_hit_files": 38,
+      "audited_at": "2026-05-06T12:50:25.731Z"
     }
   },
   {
@@ -5560,8 +5560,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 132,
-      "audited_at": "2026-04-27T13:02:18.589Z"
+      "keyword_hit_files": 148,
+      "audited_at": "2026-05-06T12:50:26.032Z"
     }
   },
   {
@@ -5581,8 +5581,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:02:18.828Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:26.273Z"
     }
   },
   {
@@ -5602,8 +5602,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 41,
-      "audited_at": "2026-04-27T13:02:19.094Z"
+      "keyword_hit_files": 52,
+      "audited_at": "2026-05-06T12:50:26.553Z"
     }
   },
   {
@@ -5624,7 +5624,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 39,
-      "audited_at": "2026-04-27T13:02:19.390Z"
+      "audited_at": "2026-05-06T12:50:26.873Z"
     }
   },
   {
@@ -5644,8 +5644,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:19.647Z"
+      "keyword_hit_files": 102,
+      "audited_at": "2026-05-06T12:50:27.155Z"
     }
   },
   {
@@ -5665,8 +5665,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:02:19.870Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:27.395Z"
     }
   },
   {
@@ -5686,8 +5686,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 35,
-      "audited_at": "2026-04-27T13:02:20.204Z"
+      "keyword_hit_files": 43,
+      "audited_at": "2026-05-06T12:50:27.763Z"
     }
   },
   {
@@ -5707,8 +5707,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 99,
-      "audited_at": "2026-04-27T13:02:20.538Z"
+      "keyword_hit_files": 106,
+      "audited_at": "2026-05-06T12:50:28.135Z"
     }
   },
   {
@@ -5728,8 +5728,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:20.665Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:28.272Z"
     }
   },
   {
@@ -5749,8 +5749,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:20.792Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:28.406Z"
     }
   },
   {
@@ -5770,8 +5770,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:20.878Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:28.502Z"
     }
   },
   {
@@ -5791,8 +5791,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 193,
-      "audited_at": "2026-04-27T13:02:21.088Z"
+      "keyword_hit_files": 220,
+      "audited_at": "2026-05-06T12:50:28.731Z"
     }
   },
   {
@@ -5812,8 +5812,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 92,
-      "audited_at": "2026-04-27T13:02:21.262Z"
+      "keyword_hit_files": 95,
+      "audited_at": "2026-05-06T12:50:28.917Z"
     }
   },
   {
@@ -5833,8 +5833,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 267,
-      "audited_at": "2026-04-27T13:02:21.502Z"
+      "keyword_hit_files": 288,
+      "audited_at": "2026-05-06T12:50:29.174Z"
     }
   },
   {
@@ -5854,8 +5854,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 158,
-      "audited_at": "2026-04-27T13:02:21.710Z"
+      "keyword_hit_files": 162,
+      "audited_at": "2026-05-06T12:50:29.399Z"
     }
   },
   {
@@ -5875,8 +5875,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 262,
-      "audited_at": "2026-04-27T13:02:21.908Z"
+      "keyword_hit_files": 284,
+      "audited_at": "2026-05-06T12:50:29.614Z"
     }
   },
   {
@@ -5896,8 +5896,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:02:22.238Z"
+      "keyword_hit_files": 39,
+      "audited_at": "2026-05-06T12:50:29.873Z"
     }
   },
   {
@@ -5917,8 +5917,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 69,
-      "audited_at": "2026-04-27T13:02:22.542Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-05-06T12:50:30.209Z"
     }
   },
   {
@@ -5938,8 +5938,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 58,
-      "audited_at": "2026-04-27T13:02:22.817Z"
+      "keyword_hit_files": 63,
+      "audited_at": "2026-05-06T12:50:30.502Z"
     }
   },
   {
@@ -5960,7 +5960,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 25,
-      "audited_at": "2026-04-27T13:02:23.136Z"
+      "audited_at": "2026-05-06T12:50:30.848Z"
     }
   },
   {
@@ -5981,7 +5981,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 39,
-      "audited_at": "2026-04-27T13:02:23.418Z"
+      "audited_at": "2026-05-06T12:50:31.160Z"
     }
   },
   {
@@ -6001,8 +6001,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 98,
-      "audited_at": "2026-04-27T13:02:23.723Z"
+      "keyword_hit_files": 102,
+      "audited_at": "2026-05-06T12:50:31.434Z"
     }
   },
   {
@@ -6022,8 +6022,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 45,
-      "audited_at": "2026-04-27T13:02:23.971Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:31.677Z"
     }
   },
   {
@@ -6043,8 +6043,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 35,
-      "audited_at": "2026-04-27T13:02:24.311Z"
+      "keyword_hit_files": 43,
+      "audited_at": "2026-05-06T12:50:32.043Z"
     }
   },
   {
@@ -6064,8 +6064,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 99,
-      "audited_at": "2026-04-27T13:02:24.651Z"
+      "keyword_hit_files": 106,
+      "audited_at": "2026-05-06T12:50:32.403Z"
     }
   },
   {
@@ -6085,8 +6085,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:24.788Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:32.538Z"
     }
   },
   {
@@ -6106,8 +6106,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:24.919Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:32.675Z"
     }
   },
   {
@@ -6127,8 +6127,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:25.007Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:32.771Z"
     }
   },
   {
@@ -6148,8 +6148,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 193,
-      "audited_at": "2026-04-27T13:02:25.218Z"
+      "keyword_hit_files": 220,
+      "audited_at": "2026-05-06T12:50:32.995Z"
     }
   },
   {
@@ -6169,8 +6169,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 267,
-      "audited_at": "2026-04-27T13:02:25.459Z"
+      "keyword_hit_files": 288,
+      "audited_at": "2026-05-06T12:50:33.256Z"
     }
   },
   {
@@ -6190,8 +6190,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 92,
-      "audited_at": "2026-04-27T13:02:25.633Z"
+      "keyword_hit_files": 95,
+      "audited_at": "2026-05-06T12:50:33.439Z"
     }
   },
   {
@@ -6211,8 +6211,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 158,
-      "audited_at": "2026-04-27T13:02:25.847Z"
+      "keyword_hit_files": 162,
+      "audited_at": "2026-05-06T12:50:33.667Z"
     }
   },
   {
@@ -6232,8 +6232,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 262,
-      "audited_at": "2026-04-27T13:02:26.045Z"
+      "keyword_hit_files": 284,
+      "audited_at": "2026-05-06T12:50:33.880Z"
     }
   },
   {
@@ -6253,8 +6253,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:02:26.316Z"
+      "keyword_hit_files": 39,
+      "audited_at": "2026-05-06T12:50:34.147Z"
     }
   },
   {
@@ -6274,8 +6274,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 69,
-      "audited_at": "2026-04-27T13:02:26.630Z"
+      "keyword_hit_files": 82,
+      "audited_at": "2026-05-06T12:50:34.470Z"
     }
   },
   {
@@ -6295,8 +6295,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 58,
-      "audited_at": "2026-04-27T13:02:26.902Z"
+      "keyword_hit_files": 63,
+      "audited_at": "2026-05-06T12:50:34.769Z"
     }
   },
   {
@@ -6317,7 +6317,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 25,
-      "audited_at": "2026-04-27T13:02:27.239Z"
+      "audited_at": "2026-05-06T12:50:35.113Z"
     }
   },
   {
@@ -6337,8 +6337,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 310,
-      "audited_at": "2026-04-27T13:02:27.457Z"
+      "keyword_hit_files": 346,
+      "audited_at": "2026-05-06T12:50:35.345Z"
     }
   },
   {
@@ -6358,8 +6358,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 51,
-      "audited_at": "2026-04-27T13:02:27.745Z"
+      "keyword_hit_files": 52,
+      "audited_at": "2026-05-06T12:50:35.661Z"
     }
   },
   {
@@ -6379,8 +6379,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 59,
-      "audited_at": "2026-04-27T13:02:28.000Z"
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:35.934Z"
     }
   },
   {
@@ -6400,8 +6400,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:28.129Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:36.077Z"
     }
   },
   {
@@ -6421,8 +6421,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:28.256Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:36.216Z"
     }
   },
   {
@@ -6442,8 +6442,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:28.354Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:36.314Z"
     }
   },
   {
@@ -6463,8 +6463,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 107,
-      "audited_at": "2026-04-27T13:02:28.569Z"
+      "keyword_hit_files": 126,
+      "audited_at": "2026-05-06T12:50:36.549Z"
     }
   },
   {
@@ -6484,8 +6484,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 7,
-      "audited_at": "2026-04-27T13:02:28.811Z"
+      "keyword_hit_files": 8,
+      "audited_at": "2026-05-06T12:50:36.812Z"
     }
   },
   {
@@ -6505,8 +6505,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 48,
-      "audited_at": "2026-04-27T13:02:29.064Z"
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:50:37.088Z"
     }
   },
   {
@@ -6526,8 +6526,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 66,
-      "audited_at": "2026-04-27T13:02:29.287Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:50:37.332Z"
     }
   },
   {
@@ -6547,8 +6547,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 42,
-      "audited_at": "2026-04-27T13:02:29.521Z"
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:50:37.586Z"
     }
   },
   {
@@ -6568,8 +6568,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 219,
-      "audited_at": "2026-04-27T13:02:29.733Z"
+      "keyword_hit_files": 246,
+      "audited_at": "2026-05-06T12:50:37.814Z"
     }
   },
   {
@@ -6589,8 +6589,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 85,
-      "audited_at": "2026-04-27T13:02:30.038Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:50:38.139Z"
     }
   },
   {
@@ -6610,8 +6610,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 51,
-      "audited_at": "2026-04-27T13:02:30.330Z"
+      "keyword_hit_files": 52,
+      "audited_at": "2026-05-06T12:50:38.455Z"
     }
   },
   {
@@ -6631,8 +6631,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 59,
-      "audited_at": "2026-04-27T13:02:30.584Z"
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:38.729Z"
     }
   },
   {
@@ -6653,7 +6653,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:02:30.853Z"
+      "audited_at": "2026-05-06T12:50:39.027Z"
     }
   },
   {
@@ -6673,8 +6673,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:30.977Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:39.167Z"
     }
   },
   {
@@ -6694,8 +6694,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:31.107Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:39.302Z"
     }
   },
   {
@@ -6715,8 +6715,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:31.196Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:39.397Z"
     }
   },
   {
@@ -6736,8 +6736,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 8,
-      "audited_at": "2026-04-27T13:02:31.483Z"
+      "keyword_hit_files": 11,
+      "audited_at": "2026-05-06T12:50:39.707Z"
     }
   },
   {
@@ -6757,8 +6757,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 73,
-      "audited_at": "2026-04-27T13:02:31.714Z"
+      "keyword_hit_files": 74,
+      "audited_at": "2026-05-06T12:50:39.957Z"
     }
   },
   {
@@ -6778,8 +6778,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 62,
-      "audited_at": "2026-04-27T13:02:32.034Z"
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:40.310Z"
     }
   },
   {
@@ -6800,7 +6800,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 28,
-      "audited_at": "2026-04-27T13:02:32.316Z"
+      "audited_at": "2026-05-06T12:50:40.604Z"
     }
   },
   {
@@ -6821,7 +6821,7 @@
       "status": "partial",
       "file_match_count": 0,
       "keyword_hit_files": 5,
-      "audited_at": "2026-04-27T13:02:32.618Z"
+      "audited_at": "2026-05-06T12:50:40.942Z"
     }
   },
   {
@@ -6841,8 +6841,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 160,
-      "audited_at": "2026-04-27T13:02:32.904Z"
+      "keyword_hit_files": 170,
+      "audited_at": "2026-05-06T12:50:41.256Z"
     }
   },
   {
@@ -6862,8 +6862,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 186,
-      "audited_at": "2026-04-27T13:02:33.147Z"
+      "keyword_hit_files": 205,
+      "audited_at": "2026-05-06T12:50:41.518Z"
     }
   },
   {
@@ -6883,8 +6883,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 66,
-      "audited_at": "2026-04-27T13:02:33.371Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:50:41.769Z"
     }
   },
   {
@@ -6904,8 +6904,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 219,
-      "audited_at": "2026-04-27T13:02:33.588Z"
+      "keyword_hit_files": 246,
+      "audited_at": "2026-05-06T12:50:42.004Z"
     }
   },
   {
@@ -6925,8 +6925,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 95,
-      "audited_at": "2026-04-27T13:02:33.864Z"
+      "keyword_hit_files": 113,
+      "audited_at": "2026-05-06T12:50:42.304Z"
     }
   },
   {
@@ -6946,8 +6946,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 43,
-      "audited_at": "2026-04-27T13:02:34.115Z"
+      "keyword_hit_files": 48,
+      "audited_at": "2026-05-06T12:50:42.569Z"
     }
   },
   {
@@ -6967,8 +6967,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 148,
-      "audited_at": "2026-04-27T13:02:34.341Z"
+      "keyword_hit_files": 156,
+      "audited_at": "2026-05-06T12:50:42.814Z"
     }
   },
   {
@@ -6988,8 +6988,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 85,
-      "audited_at": "2026-04-27T13:02:34.639Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:50:43.137Z"
     }
   },
   {
@@ -7009,8 +7009,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 59,
-      "audited_at": "2026-04-27T13:02:34.895Z"
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:43.404Z"
     }
   },
   {
@@ -7030,8 +7030,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:35.020Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:43.545Z"
     }
   },
   {
@@ -7051,8 +7051,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:35.153Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:43.685Z"
     }
   },
   {
@@ -7072,8 +7072,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:35.239Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:43.780Z"
     }
   },
   {
@@ -7093,8 +7093,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 49,
-      "audited_at": "2026-04-27T13:02:35.492Z"
+      "keyword_hit_files": 69,
+      "audited_at": "2026-05-06T12:50:44.052Z"
     }
   },
   {
@@ -7114,8 +7114,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 55,
-      "audited_at": "2026-04-27T13:02:35.714Z"
+      "keyword_hit_files": 57,
+      "audited_at": "2026-05-06T12:50:44.292Z"
     }
   },
   {
@@ -7135,8 +7135,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 31,
-      "audited_at": "2026-04-27T13:02:35.956Z"
+      "keyword_hit_files": 35,
+      "audited_at": "2026-05-06T12:50:44.562Z"
     }
   },
   {
@@ -7156,8 +7156,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 88,
-      "audited_at": "2026-04-27T13:02:36.200Z"
+      "keyword_hit_files": 104,
+      "audited_at": "2026-05-06T12:50:44.815Z"
     }
   },
   {
@@ -7177,8 +7177,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 43,
-      "audited_at": "2026-04-27T13:02:36.439Z"
+      "keyword_hit_files": 48,
+      "audited_at": "2026-05-06T12:50:45.078Z"
     }
   },
   {
@@ -7199,7 +7199,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 56,
-      "audited_at": "2026-04-27T13:02:36.680Z"
+      "audited_at": "2026-05-06T12:50:45.331Z"
     }
   },
   {
@@ -7219,8 +7219,8 @@
     "audit": {
       "status": "partial",
       "file_match_count": 0,
-      "keyword_hit_files": 7,
-      "audited_at": "2026-04-27T13:02:36.929Z"
+      "keyword_hit_files": 8,
+      "audited_at": "2026-05-06T12:50:45.592Z"
     }
   },
   {
@@ -7240,8 +7240,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 72,
-      "audited_at": "2026-04-27T13:02:37.230Z"
+      "keyword_hit_files": 79,
+      "audited_at": "2026-05-06T12:50:45.919Z"
     }
   },
   {
@@ -7261,8 +7261,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 85,
-      "audited_at": "2026-04-27T13:02:37.529Z"
+      "keyword_hit_files": 92,
+      "audited_at": "2026-05-06T12:50:46.245Z"
     }
   },
   {
@@ -7282,8 +7282,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 213,
-      "audited_at": "2026-04-27T13:02:37.655Z"
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:46.380Z"
     }
   },
   {
@@ -7303,8 +7303,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 327,
-      "audited_at": "2026-04-27T13:02:37.783Z"
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:46.517Z"
     }
   },
   {
@@ -7324,8 +7324,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 242,
-      "audited_at": "2026-04-27T13:02:37.870Z"
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:46.611Z"
     }
   },
   {
@@ -7345,8 +7345,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 181,
-      "audited_at": "2026-04-27T13:02:38.162Z"
+      "keyword_hit_files": 191,
+      "audited_at": "2026-05-06T12:50:46.928Z"
     }
   },
   {
@@ -7366,8 +7366,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 157,
-      "audited_at": "2026-04-27T13:02:38.480Z"
+      "keyword_hit_files": 181,
+      "audited_at": "2026-05-06T12:50:47.266Z"
     }
   },
   {
@@ -7388,7 +7388,7 @@
       "status": "implemented",
       "file_match_count": 0,
       "keyword_hit_files": 12,
-      "audited_at": "2026-04-27T13:02:38.717Z"
+      "audited_at": "2026-05-06T12:50:47.520Z"
     }
   },
   {
@@ -7408,8 +7408,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 162,
-      "audited_at": "2026-04-27T13:02:39.031Z"
+      "keyword_hit_files": 171,
+      "audited_at": "2026-05-06T12:50:47.862Z"
     }
   },
   {
@@ -7429,8 +7429,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 21,
-      "audited_at": "2026-04-27T13:02:39.339Z"
+      "keyword_hit_files": 23,
+      "audited_at": "2026-05-06T12:50:48.203Z"
     }
   },
   {
@@ -7450,8 +7450,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 88,
-      "audited_at": "2026-04-27T13:02:39.614Z"
+      "keyword_hit_files": 100,
+      "audited_at": "2026-05-06T12:50:48.509Z"
     }
   },
   {
@@ -7471,8 +7471,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 170,
-      "audited_at": "2026-04-27T13:02:39.938Z"
+      "keyword_hit_files": 188,
+      "audited_at": "2026-05-06T12:50:48.850Z"
     }
   },
   {
@@ -7492,8 +7492,8 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
-      "keyword_hit_files": 108,
-      "audited_at": "2026-04-27T13:02:40.326Z"
+      "keyword_hit_files": 123,
+      "audited_at": "2026-05-06T12:50:49.268Z"
     }
   },
   {
@@ -7513,8 +7513,2276 @@
     "audit": {
       "status": "implemented",
       "file_match_count": 0,
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:50:49.527Z"
+    }
+  },
+  {
+    "id": "11558126763c930bf900",
+    "feature": "[Which vibe coding tool subscription is best and worth a money?](https://reddit.com/r/vibecoding/com",
+    "description": "[Which vibe coding tool subscription is best and worth a money?](https://reddit.com/r/vibecoding/comments/1syt5re/which_vibe_coding_tool_subscription_is_best_and/) — r/vibecoding (score 8, comments 34)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 54,
+      "audited_at": "2026-05-06T12:50:49.795Z"
+    }
+  },
+  {
+    "id": "a1360cba55afbd265627",
+    "feature": "[My project just crossed $3k in revenue, 6 weeks after launch 🚀](https://reddit.com/r/vibecoding/co",
+    "description": "[My project just crossed $3k in revenue, 6 weeks after launch 🚀](https://reddit.com/r/vibecoding/comments/1syenf0/my_project_just_crossed_3k_in_revenue_6_weeks/) — r/vibecoding (score 57, comments 33)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 64,
+      "audited_at": "2026-05-06T12:50:50.111Z"
+    }
+  },
+  {
+    "id": "12ff6fe63fae88c6cd9d",
+    "feature": "[I vibe-coded a marketplace with Lovable. 6 Weeks in, 10,000 active users, 96 articles, $0 on ads. T",
+    "description": "[I vibe-coded a marketplace with Lovable. 6 Weeks in, 10,000 active users, 96 articles, $0 on ads. The SEO layer is what most vibe coders skip.](https://reddit.com/r/vibecoding/comments/1syztge/i_vibecoded_a_marketplace_with_lovable_6_weeks_in/) — r/vibecoding (score 1, comments 0)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 95,
+      "audited_at": "2026-05-06T12:50:50.350Z"
+    }
+  },
+  {
+    "id": "8b0119aff0e2c5611208",
+    "feature": "[I have built a note-taking app to be FOSS, but now I'm considering monetization. I will not promote",
+    "description": "[I have built a note-taking app to be FOSS, but now I'm considering monetization. I will not promote.](https://reddit.com/r/startups/comments/1syrxkp/i_have_built_a_notetaking_app_to_be_foss_but_now/) — r/startups (score 1, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 28,
+      "audited_at": "2026-05-06T12:50:50.590Z"
+    }
+  },
+  {
+    "id": "850d8114128f2ba0da44",
+    "feature": "[Where to find first users and testers? (I will not promote)](https://reddit.com/r/startups/comments",
+    "description": "[Where to find first users and testers? (I will not promote)](https://reddit.com/r/startups/comments/1sxt83a/where_to_find_first_users_and_testers_i_will_not/) — r/startups (score 11, comments 39)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 140,
+      "audited_at": "2026-05-06T12:50:50.911Z"
+    }
+  },
+  {
+    "id": "50000b4bf8fa053dbc6c",
+    "feature": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrep",
+    "description": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrepreneur/comments/1sywg0h/whats_a_growth_hack_that_turned_out_to_be_a/) — r/entrepreneur (score 6, comments 23)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 87,
+      "audited_at": "2026-05-06T12:50:51.181Z"
+    }
+  },
+  {
+    "id": "b148d253b2a387545a1a",
+    "feature": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r",
+    "description": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r/Entrepreneur/comments/1syvryu/what_actually_improved_your_conversion_rate_in_a/) — r/entrepreneur (score 3, comments 18)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 72,
+      "audited_at": "2026-05-06T12:50:51.514Z"
+    }
+  },
+  {
+    "id": "2f2e832923592a78bff8",
+    "feature": "[What’s the best dating app for non-experienced users?](https://reddit.com/r/OnlineDating/comments/1",
+    "description": "[What’s the best dating app for non-experienced users?](https://reddit.com/r/OnlineDating/comments/1swp6ya/whats_the_best_dating_app_for_nonexperienced_users/) — r/OnlineDating (score 3, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:50:51.758Z"
+    }
+  },
+  {
+    "id": "7fd8c09abe3e85144747",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:51.899Z"
+    }
+  },
+  {
+    "id": "0d29b6af814cbd8775bd",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:52.037Z"
+    }
+  },
+  {
+    "id": "fa6a7b864e7e19bda251",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-growth-radar.md",
+    "source_thread_id": "f0bf16d26f1bea88",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.860Z",
+    "updated_at": "2026-04-29T14:06:21.860Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:52.131Z"
+    }
+  },
+  {
+    "id": "353e3e1dce643706d5b9",
+    "feature": "[How can I improve my profile I only have 26 likes don’t really get many matches](https://reddit.com",
+    "description": "[How can I improve my profile I only have 26 likes don’t really get many matches](https://reddit.com/r/Tinder/comments/1syhdlg/how_can_i_improve_my_profile_i_only_have_26_likes/) — r/Tinder (score 7, comments 41)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.861Z",
+    "updated_at": "2026-04-29T14:06:21.861Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 152,
+      "audited_at": "2026-05-06T12:50:52.423Z"
+    }
+  },
+  {
+    "id": "10eb22d07e64f9421946",
+    "feature": "[Ladies, give me some advice! I barely get any matches](https://reddit.com/r/Tinder/comments/1syu5cj",
+    "description": "[Ladies, give me some advice! I barely get any matches](https://reddit.com/r/Tinder/comments/1syu5cj/ladies_give_me_some_advice_i_barely_get_any/) — r/Tinder (score 0, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.861Z",
+    "updated_at": "2026-04-29T14:06:21.861Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 34,
+      "audited_at": "2026-05-06T12:50:52.753Z"
+    }
+  },
+  {
+    "id": "2ad84472eb9507175022",
+    "feature": "[It's been close to a month and about zero matches either there is something super wrong about my pr",
+    "description": "[It's been close to a month and about zero matches either there is something super wrong about my profile or I'm just not the best looking. Any advice?](https://reddit.com/r/Tinder/comments/1syfie4/its_been_close_to_a_month_and_about_zero_matches/) — r/Tinder (score 0, comments 25)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.861Z",
+    "updated_at": "2026-04-29T14:06:21.861Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 115,
+      "audited_at": "2026-05-06T12:50:53.062Z"
+    }
+  },
+  {
+    "id": "88b7f4cb70407d7c1753",
+    "feature": "[No matches for a long time, dunno what's wrong](https://reddit.com/r/Tinder/comments/1sy4wga/no_mat",
+    "description": "[No matches for a long time, dunno what's wrong](https://reddit.com/r/Tinder/comments/1sy4wga/no_matches_for_a_long_time_dunno_whats_wrong/) — r/Tinder (score 0, comments 16)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.861Z",
+    "updated_at": "2026-04-29T14:06:21.861Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 121,
+      "audited_at": "2026-05-06T12:50:53.406Z"
+    }
+  },
+  {
+    "id": "4bbc14f2cdd1931835d8",
+    "feature": "[Why am I not getting any matches?](https://reddit.com/r/Tinder/comments/1synqic/why_am_i_not_gettin",
+    "description": "[Why am I not getting any matches?](https://reddit.com/r/Tinder/comments/1synqic/why_am_i_not_getting_any_matches/) — r/Tinder (score 0, comments 16)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:53.679Z"
+    }
+  },
+  {
+    "id": "17405606381d60ba4643",
+    "feature": "[I'm so tired of all the ghosting after dates](https://reddit.com/r/Bumble/comments/1sy6s63/im_so_ti",
+    "description": "[I'm so tired of all the ghosting after dates](https://reddit.com/r/Bumble/comments/1sy6s63/im_so_tired_of_all_the_ghosting_after_dates/) — r/Bumble (score 44, comments 45)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 30,
+      "audited_at": "2026-05-06T12:50:54.000Z"
+    }
+  },
+  {
+    "id": "94c26eefe1e377107ba8",
+    "feature": "[so tired of matches always asking for my ig/socials](https://reddit.com/r/Bumble/comments/1syn67u/s",
+    "description": "[so tired of matches always asking for my ig/socials](https://reddit.com/r/Bumble/comments/1syn67u/so_tired_of_matches_always_asking_for_my_igsocials/) — r/Bumble (score 4, comments 25)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 10,
+      "audited_at": "2026-05-06T12:50:54.340Z"
+    }
+  },
+  {
+    "id": "fd62d3bc857d88c289dd",
+    "feature": "[Get a lot of matches but no replies (26F)](https://reddit.com/r/Bumble/comments/1sy3j04/get_a_lot_o",
+    "description": "[Get a lot of matches but no replies (26F)](https://reddit.com/r/Bumble/comments/1sy3j04/get_a_lot_of_matches_but_no_replies_26f/) — r/Bumble (score 1, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 64,
+      "audited_at": "2026-05-06T12:50:54.624Z"
+    }
+  },
+  {
+    "id": "d01cfdb5fb6fecb971bd",
+    "feature": "[Why do i get matches with women i never liked ?](https://reddit.com/r/Bumble/comments/1sys041/why_d",
+    "description": "[Why do i get matches with women i never liked ?](https://reddit.com/r/Bumble/comments/1sys041/why_do_i_get_matches_with_women_i_never_liked/) — r/Bumble (score 0, comments 8)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 27,
+      "audited_at": "2026-05-06T12:50:54.926Z"
+    }
+  },
+  {
+    "id": "53680de18c866eb615e7",
+    "feature": "[Why am I not getting any matches](https://reddit.com/r/hingeapp/comments/1sy2ld5/why_am_i_not_getti",
+    "description": "[Why am I not getting any matches](https://reddit.com/r/hingeapp/comments/1sy2ld5/why_am_i_not_getting_any_matches/) — r/HingeApp (score 34, comments 31)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 66,
+      "audited_at": "2026-05-06T12:50:55.210Z"
+    }
+  },
+  {
+    "id": "d3e9f27100362fc13ca6",
+    "feature": "[Hinge have a ghosting problem or am I doing something wrong?](https://reddit.com/r/hingeapp/comment",
+    "description": "[Hinge have a ghosting problem or am I doing something wrong?](https://reddit.com/r/hingeapp/comments/1sylsuf/hinge_have_a_ghosting_problem_or_am_i_doing/) — r/HingeApp (score 26, comments 67)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-05-06T12:50:55.551Z"
+    }
+  },
+  {
+    "id": "df98563c3457633c8bc8",
+    "feature": "[matched with my ex on hinge and we both swiped right?](https://reddit.com/r/OnlineDating/comments/1",
+    "description": "[matched with my ex on hinge and we both swiped right?](https://reddit.com/r/OnlineDating/comments/1sya89i/matched_with_my_ex_on_hinge_and_we_both_swiped/) — r/OnlineDating (score 15, comments 13)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-29-idea-radar.md",
+    "source_thread_id": "e1061351d61c6dad",
+    "github_issue_url": null,
+    "created_at": "2026-04-29T14:06:21.862Z",
+    "updated_at": "2026-04-29T14:06:21.862Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 25,
+      "audited_at": "2026-05-06T12:50:55.825Z"
+    }
+  },
+  {
+    "id": "7f6f3c97974b67e91376",
+    "feature": "[Building a dialer to compete with Convoso/five9, 200 businesses on the waitlist need devs.](https:/",
+    "description": "[Building a dialer to compete with Convoso/five9, 200 businesses on the waitlist need devs.](https://reddit.com/r/vibecoding/comments/1szt87a/building_a_dialer_to_compete_with_convosofive9/) — r/vibecoding (score 2, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 26,
+      "audited_at": "2026-05-06T12:50:56.173Z"
+    }
+  },
+  {
+    "id": "68d5952d27e6a9298da0",
+    "feature": "[I spent 3 months convinced I knew why users were leaving. I was completely wrong. (I will not promo",
+    "description": "[I spent 3 months convinced I knew why users were leaving. I was completely wrong. (I will not promote)](https://reddit.com/r/startups/comments/1sz8y3i/i_spent_3_months_convinced_i_knew_why_users_were/) — r/startups (score 11, comments 16)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-05-06T12:50:56.445Z"
+    }
+  },
+  {
+    "id": "8048cbe29b4b8a56aba2",
+    "feature": "[I have built a note-taking app to be FOSS, but now I'm considering monetization. I will not promote",
+    "description": "[I have built a note-taking app to be FOSS, but now I'm considering monetization. I will not promote.](https://reddit.com/r/startups/comments/1syrxkp/i_have_built_a_notetaking_app_to_be_foss_but_now/) — r/startups (score 6, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 28,
+      "audited_at": "2026-05-06T12:50:56.691Z"
+    }
+  },
+  {
+    "id": "3ccbca3cd031e68f7c21",
+    "feature": "[I've started building what is effectively a client acquisition agency, but I'm turned off by bro Ma",
+    "description": "[I've started building what is effectively a client acquisition agency, but I'm turned off by bro Marketers on Reels. Here's what I'd like to do differently.](https://reddit.com/r/Entrepreneur/comments/1sz6nk8/ive_started_building_what_is_effectively_a_client/) — r/entrepreneur (score 10, comments 25)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 96,
+      "audited_at": "2026-05-06T12:50:56.967Z"
+    }
+  },
+  {
+    "id": "073e71952490b417d6f1",
+    "feature": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrep",
+    "description": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrepreneur/comments/1sywg0h/whats_a_growth_hack_that_turned_out_to_be_a/) — r/entrepreneur (score 12, comments 46)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 87,
+      "audited_at": "2026-05-06T12:50:57.216Z"
+    }
+  },
+  {
+    "id": "9416a6e0c864b751f2cf",
+    "feature": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r",
+    "description": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r/Entrepreneur/comments/1syvryu/what_actually_improved_your_conversion_rate_in_a/) — r/entrepreneur (score 14, comments 37)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 72,
+      "audited_at": "2026-05-06T12:50:57.551Z"
+    }
+  },
+  {
+    "id": "330fa8fe5a0d22af75c2",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:50:57.698Z"
+    }
+  },
+  {
+    "id": "19c4c9fa5128cb67d247",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:50:57.837Z"
+    }
+  },
+  {
+    "id": "72e6209b0f7a06500a24",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-growth-radar.md",
+    "source_thread_id": "9d746fbe91e30548",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.120Z",
+    "updated_at": "2026-04-30T12:13:51.120Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:50:57.936Z"
+    }
+  },
+  {
+    "id": "1bc2feab59f4a0183abc",
+    "feature": "[Honest profile review? Not getting any consistent matches](https://reddit.com/r/Tinder/comments/1sz",
+    "description": "[Honest profile review? Not getting any consistent matches](https://reddit.com/r/Tinder/comments/1szqwrz/honest_profile_review_not_getting_any_consistent/) — r/Tinder (score 5, comments 15)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 134,
+      "audited_at": "2026-05-06T12:50:58.291Z"
+    }
+  },
+  {
+    "id": "c62651d8f3f8836df88a",
+    "feature": "[A few likes and matches after some weeks, but I feel like it could be better](https://reddit.com/r/",
+    "description": "[A few likes and matches after some weeks, but I feel like it could be better](https://reddit.com/r/Tinder/comments/1szph2o/a_few_likes_and_matches_after_some_weeks_but_i/) — r/Tinder (score 1, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 153,
+      "audited_at": "2026-05-06T12:50:58.545Z"
+    }
+  },
+  {
+    "id": "8aa9c0e4798bba22ad7d",
+    "feature": "[Getting no matches :( anything I could work on?](https://reddit.com/r/Tinder/comments/1szdp2q/getti",
+    "description": "[Getting no matches :( anything I could work on?](https://reddit.com/r/Tinder/comments/1szdp2q/getting_no_matches_anything_i_could_work_on/) — r/Tinder (score 0, comments 67)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 111,
+      "audited_at": "2026-05-06T12:50:58.904Z"
+    }
+  },
+  {
+    "id": "756d0332d344d32f1d44",
+    "feature": "[few matches in a week.I don’t have much photos/selfies to use.What can i do?](https://reddit.com/r/",
+    "description": "[few matches in a week.I don’t have much photos/selfies to use.What can i do?](https://reddit.com/r/Tinder/comments/1szpk8t/few_matches_in_a_weeki_dont_have_much/) — r/Tinder (score 0, comments 11)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 206,
+      "audited_at": "2026-05-06T12:50:59.117Z"
+    }
+  },
+  {
+    "id": "9de41e4b02cc4a0e8136",
+    "feature": "[Thoughts on profile? Been getting a few matches here and there but everyone seems so quiet or unmat",
+    "description": "[Thoughts on profile? Been getting a few matches here and there but everyone seems so quiet or unmatched. 😭 Is it too many pictures? x](https://reddit.com/r/Tinder/comments/1szn7bk/thoughts_on_profile_been_getting_a_few_matches/) — r/Tinder (score 0, comments 30)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 103,
+      "audited_at": "2026-05-06T12:50:59.431Z"
+    }
+  },
+  {
+    "id": "205f3166f6abb3a1ea15",
+    "feature": "[Never matched a bigger POS. We barely spoke about her favorite movie, then she hits me with this.](",
+    "description": "[Never matched a bigger POS. We barely spoke about her favorite movie, then she hits me with this.](https://reddit.com/r/Bumble/comments/1szl5xa/never_matched_a_bigger_pos_we_barely_spoke_about/) — r/Bumble (score 84, comments 53)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 12,
+      "audited_at": "2026-05-06T12:50:59.675Z"
+    }
+  },
+  {
+    "id": "421b98bcbe804d5960cc",
+    "feature": "[I don’t think I’ve ever hit the unmatch button so quickly. 😂](https://reddit.com/r/Bumble/comments",
+    "description": "[I don’t think I’ve ever hit the unmatch button so quickly. 😂](https://reddit.com/r/Bumble/comments/1szj7mz/i_dont_think_ive_ever_hit_the_unmatch_button_so/) — r/Bumble (score 19, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 33,
+      "audited_at": "2026-05-06T12:50:59.966Z"
+    }
+  },
+  {
+    "id": "7241a5abca6ffbdd4eaf",
+    "feature": "[Trying to breathe new life into an old match left in limbo. wish me luck!](https://reddit.com/r/Bum",
+    "description": "[Trying to breathe new life into an old match left in limbo. wish me luck!](https://reddit.com/r/Bumble/comments/1szj4yh/trying_to_breathe_new_life_into_an_old_match_left/) — r/Bumble (score 1, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 50,
+      "audited_at": "2026-05-06T12:51:00.238Z"
+    }
+  },
+  {
+    "id": "372d2404c66902c6bab3",
+    "feature": "[25 M very few matches](https://reddit.com/r/hingeapp/comments/1sz1kgv/25_m_very_few_matches/) — r/H",
+    "description": "[25 M very few matches](https://reddit.com/r/hingeapp/comments/1sz1kgv/25_m_very_few_matches/) — r/HingeApp (score 2, comments 17)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 123,
+      "audited_at": "2026-05-06T12:51:00.491Z"
+    }
+  },
+  {
+    "id": "ab9aab12e656d6ea4f7e",
+    "feature": "[33 M I barely get any matches](https://reddit.com/r/hingeapp/comments/1szfz9c/33_m_i_barely_get_any",
+    "description": "[33 M I barely get any matches](https://reddit.com/r/hingeapp/comments/1szfz9c/33_m_i_barely_get_any_matches/) — r/HingeApp (score 0, comments 47)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 60,
+      "audited_at": "2026-05-06T12:51:00.749Z"
+    }
+  },
+  {
+    "id": "1fbd61cc5951963d3841",
+    "feature": "[Why aren’t I getting ANY matches on Hinge?!? Can anyone explain the algorithm?](https://reddit.com/",
+    "description": "[Why aren’t I getting ANY matches on Hinge?!? Can anyone explain the algorithm?](https://reddit.com/r/OnlineDating/comments/1syy06w/why_arent_i_getting_any_matches_on_hinge_can/) — r/OnlineDating (score 32, comments 43)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 15,
+      "audited_at": "2026-05-06T12:51:01.071Z"
+    }
+  },
+  {
+    "id": "178d648f8b407a11aaf1",
+    "feature": "[Matches with no response.](https://reddit.com/r/OnlineDating/comments/1szl1pw/matches_with_no_respo",
+    "description": "[Matches with no response.](https://reddit.com/r/OnlineDating/comments/1szl1pw/matches_with_no_response/) — r/OnlineDating (score 2, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 171,
+      "audited_at": "2026-05-06T12:51:01.331Z"
+    }
+  },
+  {
+    "id": "911815c4591de520aabf",
+    "feature": "[What are some features you wish existed in social media platforms? i will not promote](https://redd",
+    "description": "[What are some features you wish existed in social media platforms? i will not promote](https://reddit.com/r/startups/comments/1sztw5v/what_are_some_features_you_wish_existed_in_social/) — r/startups (score 1, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-04-30-idea-radar.md",
+    "source_thread_id": "3c83a096a379b019",
+    "github_issue_url": null,
+    "created_at": "2026-04-30T12:13:51.121Z",
+    "updated_at": "2026-04-30T12:13:51.121Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 75,
+      "audited_at": "2026-05-06T12:51:01.683Z"
+    }
+  },
+  {
+    "id": "45e501a2284987cb9e50",
+    "feature": "[Opus deleted all my users, what to do now?](https://reddit.com/r/vibecoding/comments/1t07l7m/opus_d",
+    "description": "[Opus deleted all my users, what to do now?](https://reddit.com/r/vibecoding/comments/1t07l7m/opus_deleted_all_my_users_what_to_do_now/) — r/vibecoding (score 454, comments 672)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 18,
+      "audited_at": "2026-05-06T12:51:02.002Z"
+    }
+  },
+  {
+    "id": "08538b64f511577f3665",
+    "feature": "[Today I onboard 17 users (builders)manually. All in the same room. It was intense but we learnt. I",
+    "description": "[Today I onboard 17 users (builders)manually. All in the same room. It was intense but we learnt. I will not promote.](https://reddit.com/r/startups/comments/1t05qms/today_i_onboard_17_users_buildersmanually_all_in/) — r/startups (score 8, comments 10)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 14,
+      "audited_at": "2026-05-06T12:51:02.342Z"
+    }
+  },
+  {
+    "id": "265b9b36686b2dc457ab",
+    "feature": "[I spent 3 months convinced I knew why users were leaving. I was completely wrong. (I will not promo",
+    "description": "[I spent 3 months convinced I knew why users were leaving. I was completely wrong. (I will not promote)](https://reddit.com/r/startups/comments/1sz8y3i/i_spent_3_months_convinced_i_knew_why_users_were/) — r/startups (score 16, comments 16)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 13,
+      "audited_at": "2026-05-06T12:51:02.615Z"
+    }
+  },
+  {
+    "id": "84f9331f9cd7f84809dc",
+    "feature": "[I've started building what is effectively a client acquisition agency, but I'm turned off by bro Ma",
+    "description": "[I've started building what is effectively a client acquisition agency, but I'm turned off by bro Marketers on Reels. Here's what I'd like to do differently.](https://reddit.com/r/Entrepreneur/comments/1sz6nk8/ive_started_building_what_is_effectively_a_client/) — r/entrepreneur (score 14, comments 39)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 96,
+      "audited_at": "2026-05-06T12:51:02.884Z"
+    }
+  },
+  {
+    "id": "f0e072107cd4dfb00ea0",
+    "feature": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrep",
+    "description": "[what's a \"growth hack\" that turned out to be a complete waste of time?](https://reddit.com/r/Entrepreneur/comments/1sywg0h/whats_a_growth_hack_that_turned_out_to_be_a/) — r/entrepreneur (score 14, comments 59)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 87,
+      "audited_at": "2026-05-06T12:51:03.146Z"
+    }
+  },
+  {
+    "id": "99aad224a2071773de33",
+    "feature": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r",
+    "description": "[What actually improved your conversion rate in a service business, not leads?](https://reddit.com/r/Entrepreneur/comments/1syvryu/what_actually_improved_your_conversion_rate_in_a/) — r/entrepreneur (score 15, comments 45)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 72,
+      "audited_at": "2026-05-06T12:51:03.480Z"
+    }
+  },
+  {
+    "id": "2088dc924045beedc4ef",
+    "feature": "[I had no more than 3 likes for an entire month of having a paid Bumble subscription as a test, and",
+    "description": "[I had no more than 3 likes for an entire month of having a paid Bumble subscription as a test, and the first day after it expired all of a sudden I have 7 likes that I have to renew to be able to see.](https://reddit.com/r/Bumble/comments/1t00tvr/i_had_no_more_than_3_likes_for_an_entire_month_of/) — r/Bumble (score 4, comments 5)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 89,
+      "audited_at": "2026-05-06T12:51:03.728Z"
+    }
+  },
+  {
+    "id": "1cc1e2336ade8a125e7e",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:51:03.870Z"
+    }
+  },
+  {
+    "id": "6a4272e19ae724fef8f0",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:51:04.008Z"
+    }
+  },
+  {
+    "id": "08c8b95bbfddcda1fe44",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-growth-radar.md",
+    "source_thread_id": "a30ef5151082cf41",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.310Z",
+    "updated_at": "2026-05-01T12:48:49.310Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:51:04.106Z"
+    }
+  },
+  {
+    "id": "0d613e732b5e9bc1159a",
+    "feature": "[I had no more than 3 likes for an entire month of having a paid Bumble subscription as a test, and",
+    "description": "[I had no more than 3 likes for an entire month of having a paid Bumble subscription as a test, and the first day after it expired all of a sudden I have 7 likes that I have to renew to be able to see.](https://reddit.com/r/Bumble/comments/1t00tvr/i_had_no_more_than_3_likes_for_an_entire_month_of/) — r/Bumble (score 4, comments 5)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-idea-radar.md",
+    "source_thread_id": "77d491a71d50b1a1",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.312Z",
+    "updated_at": "2026-05-01T12:48:49.312Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 89,
+      "audited_at": "2026-05-06T12:51:04.351Z"
+    }
+  },
+  {
+    "id": "a9567e4cfb391c7e90b0",
+    "feature": "[M19, I have only gotten 1 like in the past 1 month, and 1 match.](https://reddit.com/r/Bumble/comme",
+    "description": "[M19, I have only gotten 1 like in the past 1 month, and 1 match.](https://reddit.com/r/Bumble/comments/1t03rx1/m19_i_have_only_gotten_1_like_in_the_past_1_month/) — r/Bumble (score 2, comments 30)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-idea-radar.md",
+    "source_thread_id": "77d491a71d50b1a1",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.312Z",
+    "updated_at": "2026-05-01T12:48:49.312Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 181,
+      "audited_at": "2026-05-06T12:51:04.566Z"
+    }
+  },
+  {
+    "id": "0759c1e8bd4321e0a0f4",
+    "feature": "[Breadcrumbed or ghosted?](https://reddit.com/r/Bumble/comments/1t07ay0/breadcrumbed_or_ghosted/) —",
+    "description": "[Breadcrumbed or ghosted?](https://reddit.com/r/Bumble/comments/1t07ay0/breadcrumbed_or_ghosted/) — r/Bumble (score 0, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-idea-radar.md",
+    "source_thread_id": "77d491a71d50b1a1",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.312Z",
+    "updated_at": "2026-05-01T12:48:49.312Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 8,
+      "audited_at": "2026-05-06T12:51:04.815Z"
+    }
+  },
+  {
+    "id": "abeb6c3cf4398e4627de",
+    "feature": "[0 likes and matches this year so far. What am I (31M) doing wrong?](https://reddit.com/r/hingeapp/c",
+    "description": "[0 likes and matches this year so far. What am I (31M) doing wrong?](https://reddit.com/r/hingeapp/comments/1t064g8/0_likes_and_matches_this_year_so_far_what_am_i/) — r/HingeApp (score 15, comments 24)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-idea-radar.md",
+    "source_thread_id": "77d491a71d50b1a1",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.312Z",
+    "updated_at": "2026-05-01T12:48:49.312Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 42,
+      "audited_at": "2026-05-06T12:51:05.059Z"
+    }
+  },
+  {
+    "id": "d54b8556cbb6a23d8dbb",
+    "feature": "[Is an AI SDR replacing “entry-level jobs” a feature or a bug?](https://reddit.com/r/artificial/comm",
+    "description": "[Is an AI SDR replacing “entry-level jobs” a feature or a bug?](https://reddit.com/r/artificial/comments/1t0oucl/is_an_ai_sdr_replacing_entrylevel_jobs_a_feature/) — r/Artificial (score 2, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-01-idea-radar.md",
+    "source_thread_id": "77d491a71d50b1a1",
+    "github_issue_url": null,
+    "created_at": "2026-05-01T12:48:49.312Z",
+    "updated_at": "2026-05-01T12:48:49.312Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 91,
+      "audited_at": "2026-05-06T12:51:05.302Z"
+    }
+  },
+  {
+    "id": "d9ca230b01c67d8b3bb1",
+    "feature": "[What guardrail saved your vibe-coded project after it got real users?](https://reddit.com/r/vibecod",
+    "description": "[What guardrail saved your vibe-coded project after it got real users?](https://reddit.com/r/vibecoding/comments/1t3gjgd/what_guardrail_saved_your_vibecoded_project_after/) — r/vibecoding (score 2, comments 0)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.595Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 117,
+      "audited_at": "2026-05-06T12:51:05.647Z"
+    }
+  },
+  {
+    "id": "45f311c2246ab1a7ff13",
+    "feature": "[🚀 Just launched my app “Anify” on Google Play!](https://reddit.com/r/vibecoding/comments/1t3a7zc/j",
+    "description": "[🚀 Just launched my app “Anify” on Google Play!](https://reddit.com/r/vibecoding/comments/1t3a7zc/just_launched_my_app_anify_on_google_play/) — r/vibecoding (score 5, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 25,
+      "audited_at": "2026-05-06T12:51:05.950Z"
+    }
+  },
+  {
+    "id": "f96c7fc9794a13d59053",
+    "feature": "[What stops you from talking to your users? (I will not promote)](https://reddit.com/r/startups/comm",
+    "description": "[What stops you from talking to your users? (I will not promote)](https://reddit.com/r/startups/comments/1t2uw4z/what_stops_you_from_talking_to_your_users_i_will/) — r/startups (score 12, comments 16)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 65,
+      "audited_at": "2026-05-06T12:51:06.249Z"
+    }
+  },
+  {
+    "id": "de95892b323e43bb5ac3",
+    "feature": "[How are you interviewing your first users [I will not promote]](https://reddit.com/r/startups/comme",
+    "description": "[How are you interviewing your first users [I will not promote]](https://reddit.com/r/startups/comments/1t2w9aw/how_are_you_interviewing_your_first_users_i_will/) — r/startups (score 5, comments 10)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 198,
+      "audited_at": "2026-05-06T12:51:06.488Z"
+    }
+  },
+  {
+    "id": "72746667defd742b4c8c",
+    "feature": "[How do you get the first real users for a paid community when you have zero social proof to show th",
+    "description": "[How do you get the first real users for a paid community when you have zero social proof to show them? i will not promote!](https://reddit.com/r/startups/comments/1t2cqlo/how_do_you_get_the_first_real_users_for_a_paid/) — r/startups (score 12, comments 32)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 169,
+      "audited_at": "2026-05-06T12:51:06.724Z"
+    }
+  },
+  {
+    "id": "006e8b0b90553c950d20",
+    "feature": "[what are the best places to promote your startup, incl paid options? (i will not promote)](https://",
+    "description": "[what are the best places to promote your startup, incl paid options? (i will not promote)](https://reddit.com/r/startups/comments/1t2ctmw/what_are_the_best_places_to_promote_your_startup/) — r/startups (score 4, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 91,
+      "audited_at": "2026-05-06T12:51:06.993Z"
+    }
+  },
+  {
+    "id": "79c898068e2cff692f7c",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:51:07.141Z"
+    }
+  },
+  {
+    "id": "bb0dd7037e4b2ad56103",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:51:07.277Z"
+    }
+  },
+  {
+    "id": "72978f9a9e28f604bbf4",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-growth-radar.md",
+    "source_thread_id": "fd71830445b4a13d",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.596Z",
+    "updated_at": "2026-05-04T12:53:59.596Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:51:07.370Z"
+    }
+  },
+  {
+    "id": "042bb1aa13ad0bea1c04",
+    "feature": "[Connection without Compatibility](https://reddit.com/r/dating/comments/1t36xmt/connection_without_c",
+    "description": "[Connection without Compatibility](https://reddit.com/r/dating/comments/1t36xmt/connection_without_compatibility/) — r/dating (score 17, comments 15)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 51,
+      "audited_at": "2026-05-06T12:51:07.647Z"
+    }
+  },
+  {
+    "id": "e2f667520402e21554cf",
+    "feature": "[Wish me luck, maybe just maybe a little humour will get some attention.](https://reddit.com/r/Tinde",
+    "description": "[Wish me luck, maybe just maybe a little humour will get some attention.](https://reddit.com/r/Tinder/comments/1t30kg4/wish_me_luck_maybe_just_maybe_a_little_humour/) — r/Tinder (score 25, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 46,
+      "audited_at": "2026-05-06T12:51:07.921Z"
+    }
+  },
+  {
+    "id": "a7ba7ee1671d8942db00",
+    "feature": "[Tinder acting strangely. Messages are “sent” on my end, but disappear next day. Through text, I fou",
+    "description": "[Tinder acting strangely. Messages are “sent” on my end, but disappear next day. Through text, I found out from matches that my profile no longer appears to them. I can’t update profile w/out redirecting me to the pay page. New profiles to swipe aren’t showing up-stays in loading mode.](https://reddit.com/r/Tinder/comments/1t39ysl/tinder_acting_strangely_messages_are_sent_on_my/) — r/Tinder (score 5, comments 1)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 155,
+      "audited_at": "2026-05-06T12:51:08.239Z"
+    }
+  },
+  {
+    "id": "2ce51026ef68d21efaaf",
+    "feature": "[Missed connections…. Why is tinder pushing old matches to me…..](https://reddit.com/r/Tinder/commen",
+    "description": "[Missed connections…. Why is tinder pushing old matches to me…..](https://reddit.com/r/Tinder/comments/1t2lt86/missed_connections_why_is_tinder_pushing_old/) — r/Tinder (score 0, comments 3)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 130,
+      "audited_at": "2026-05-06T12:51:08.505Z"
+    }
+  },
+  {
+    "id": "2d0430be6895dd826cc8",
+    "feature": "[Two of two female friends say I should unmatch](https://reddit.com/r/Tinder/comments/1t2xiif/two_of",
+    "description": "[Two of two female friends say I should unmatch](https://reddit.com/r/Tinder/comments/1t2xiif/two_of_two_female_friends_say_i_should_unmatch/) — r/Tinder (score 0, comments 21)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "not_implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 4,
+      "audited_at": "2026-05-06T12:51:08.826Z"
+    }
+  },
+  {
+    "id": "89ea809edaab41fbd48e",
+    "feature": "[After one stupid message, what are the chances I get ghosted after a planned date?](https://reddit.",
+    "description": "[After one stupid message, what are the chances I get ghosted after a planned date?](https://reddit.com/r/Bumble/comments/1t37fxl/after_one_stupid_message_what_are_the_chances_i/) — r/Bumble (score 2, comments 19)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 195,
+      "audited_at": "2026-05-06T12:51:09.159Z"
+    }
+  },
+  {
+    "id": "50d37f64f62b98972f9b",
+    "feature": "[I was messaging someone then blanked them after an incident should I message to apologise?](https:/",
+    "description": "[I was messaging someone then blanked them after an incident should I message to apologise?](https://reddit.com/r/Bumble/comments/1t30bsb/i_was_messaging_someone_then_blanked_them_after/) — r/Bumble (score 1, comments 4)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 77,
+      "audited_at": "2026-05-06T12:51:09.507Z"
+    }
+  },
+  {
+    "id": "7b0d314d8ea4709c0a69",
+    "feature": "[21M not a lot of matches or likes](https://reddit.com/r/hingeapp/comments/1t2wnkd/21m_not_a_lot_of_",
+    "description": "[21M not a lot of matches or likes](https://reddit.com/r/hingeapp/comments/1t2wnkd/21m_not_a_lot_of_matches_or_likes/) — r/HingeApp (score 1, comments 12)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-04-idea-radar.md",
+    "source_thread_id": "1eca73e6152ef262",
+    "github_issue_url": null,
+    "created_at": "2026-05-04T12:53:59.597Z",
+    "updated_at": "2026-05-04T12:53:59.597Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 67,
+      "audited_at": "2026-05-06T12:51:09.771Z"
+    }
+  },
+  {
+    "id": "c5c3efea6698d6982645",
+    "feature": "[Anytime some guy launches his app, the comment section](https://reddit.com/r/vibecoding/comments/1t",
+    "description": "[Anytime some guy launches his app, the comment section](https://reddit.com/r/vibecoding/comments/1t40lvh/anytime_some_guy_launches_his_app_the_comment/) — r/vibecoding (score 450, comments 213)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.990Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 31,
+      "audited_at": "2026-05-06T12:51:10.136Z"
+    }
+  },
+  {
+    "id": "3ec0c50539893fe920b4",
+    "feature": "[6 users, finally vibe coded app 🥹](https://reddit.com/r/vibecoding/comments/1t3ts4m/6_users_finall",
+    "description": "[6 users, finally vibe coded app 🥹](https://reddit.com/r/vibecoding/comments/1t3ts4m/6_users_finally_vibe_coded_app/) — r/vibecoding (score 87, comments 63)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 12,
+      "audited_at": "2026-05-06T12:51:10.447Z"
+    }
+  },
+  {
+    "id": "93d62437c473f8b582f8",
+    "feature": "[I built a kids safe generative coloring book app for my daughter &amp; decided to launch it on iOS!",
+    "description": "[I built a kids safe generative coloring book app for my daughter &amp; decided to launch it on iOS!](https://reddit.com/r/vibecoding/comments/1t3uewx/i_built_a_kids_safe_generative_coloring_book_app/) — r/vibecoding (score 23, comments 26)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 32,
+      "audited_at": "2026-05-06T12:51:10.729Z"
+    }
+  },
+  {
+    "id": "396bf83e830f9d6c34d6",
+    "feature": "[I built a job application SaaS with 20 users and 1 paying customer - I think I need help scaling di",
+    "description": "[I built a job application SaaS with 20 users and 1 paying customer - I think I need help scaling distribution (I will not promote)](https://reddit.com/r/startups/comments/1t3xw90/i_built_a_job_application_saas_with_20_users_and/) — r/startups (score 6, comments 6)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 74,
+      "audited_at": "2026-05-06T12:51:11.034Z"
+    }
+  },
+  {
+    "id": "1ff562b6e361d2692675",
+    "feature": "[turst your $20 ai subscription is actually making you poorer ( i will not promote )](https://reddit",
+    "description": "[turst your $20 ai subscription is actually making you poorer ( i will not promote )](https://reddit.com/r/startups/comments/1t4d55y/turst_your_20_ai_subscription_is_actually_making/) — r/startups (score 0, comments 2)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 46,
+      "audited_at": "2026-05-06T12:51:11.308Z"
+    }
+  },
+  {
+    "id": "f88f913a4b909be741e1",
+    "feature": "[Just launched a mobile app studio and have no idea how to get clients. What actually worked for you",
+    "description": "[Just launched a mobile app studio and have no idea how to get clients. What actually worked for you? I will not promote](https://reddit.com/r/startups/comments/1t41p6n/just_launched_a_mobile_app_studio_and_have_no/) — r/startups (score 0, comments 11)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 28,
+      "audited_at": "2026-05-06T12:51:11.588Z"
+    }
+  },
+  {
+    "id": "1a58ee98746f48a7eaaf",
+    "feature": "[How I'm generating 6 - 13 b2b calls per day with paid ads](https://reddit.com/r/Entrepreneur/commen",
+    "description": "[How I'm generating 6 - 13 b2b calls per day with paid ads](https://reddit.com/r/Entrepreneur/comments/1t4auwa/how_im_generating_6_13_b2b_calls_per_day_with/) — r/entrepreneur (score 5, comments 10)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 70,
+      "audited_at": "2026-05-06T12:51:11.824Z"
+    }
+  },
+  {
+    "id": "b9b283591b06a8d2ccdd",
+    "feature": "[I've had Tinder for 4 years, wasted over €200 on subscriptions, and never had a date or serious con",
+    "description": "[I've had Tinder for 4 years, wasted over €200 on subscriptions, and never had a date or serious conversation. I discovered that two of my friends, in a very short time and with VERY questionable profiles, had a lot of dates and a few \"affairs.\" Should I delete my profile and redesign it?](https://reddit.com/r/Tinder/comments/1t4cauy/ive_had_tinder_for_4_years_wasted_over_200_on/) — r/Tinder (score 0, comments 54)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 360,
+      "audited_at": "2026-05-06T12:51:12.035Z"
+    }
+  },
+  {
+    "id": "7807cdc09bae04544eba",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:51:12.173Z"
+    }
+  },
+  {
+    "id": "204b5210d83064ef2dc8",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:51:12.307Z"
+    }
+  },
+  {
+    "id": "b2cdb3f58c6b0b59e667",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-growth-radar.md",
+    "source_thread_id": "4415d194ab63185b",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.991Z",
+    "updated_at": "2026-05-05T12:36:34.991Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:51:12.406Z"
+    }
+  },
+  {
+    "id": "d9665892508deffc941b",
+    "feature": "[Date ideas](https://reddit.com/r/dating/comments/1t3m3ep/date_ideas/) — r/dating (score 1, comments",
+    "description": "[Date ideas](https://reddit.com/r/dating/comments/1t3m3ep/date_ideas/) — r/dating (score 1, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 73,
+      "audited_at": "2026-05-06T12:51:12.665Z"
+    }
+  },
+  {
+    "id": "abaeb1626a15391884ea",
+    "feature": "[Another ghost; maybe I moved too quick. Such is app life. 🤷‍♂️](https://reddit.com/r/Tinder/commen",
+    "description": "[Another ghost; maybe I moved too quick. Such is app life. 🤷‍♂️](https://reddit.com/r/Tinder/comments/1t3o4ey/another_ghost_maybe_i_moved_too_quick_such_is_app/) — r/Tinder (score 32, comments 35)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
       "keyword_hit_files": 55,
-      "audited_at": "2026-04-27T13:02:40.572Z"
+      "audited_at": "2026-05-06T12:51:12.959Z"
+    }
+  },
+  {
+    "id": "da80083fe6002d7eab26",
+    "feature": "[I've had Tinder for 4 years, wasted over €200 on subscriptions, and never had a date or serious con",
+    "description": "[I've had Tinder for 4 years, wasted over €200 on subscriptions, and never had a date or serious conversation. I discovered that two of my friends, in a very short time and with VERY questionable profiles, had a lot of dates and a few \"affairs.\" Should I delete my profile and redesign it?](https://reddit.com/r/Tinder/comments/1t4cauy/ive_had_tinder_for_4_years_wasted_over_200_on/) — r/Tinder (score 0, comments 54)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 360,
+      "audited_at": "2026-05-06T12:51:13.168Z"
+    }
+  },
+  {
+    "id": "bf4b1cbe1f825a22ddd4",
+    "feature": "[I got an accidental like from a very attractive woman and she immediately unmatched me when she rea",
+    "description": "[I got an accidental like from a very attractive woman and she immediately unmatched me when she realized](https://reddit.com/r/Bumble/comments/1t46vki/i_got_an_accidental_like_from_a_very_attractive/) — r/Bumble (score 74, comments 31)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 138,
+      "audited_at": "2026-05-06T12:51:13.396Z"
+    }
+  },
+  {
+    "id": "b318e1b59c724995dfd3",
+    "feature": "[[26m Profile Review] Match Rate Suffering](https://reddit.com/r/hingeapp/comments/1t449we/26m_profi",
+    "description": "[[26m Profile Review] Match Rate Suffering](https://reddit.com/r/hingeapp/comments/1t449we/26m_profile_review_match_rate_suffering/) — r/HingeApp (score 3, comments 7)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 240,
+      "audited_at": "2026-05-06T12:51:13.775Z"
+    }
+  },
+  {
+    "id": "1a60fc05c8566232dd82",
+    "feature": "[Any pointers for more matches?](https://reddit.com/r/hingeapp/comments/1t3mdob/any_pointers_for_mor",
+    "description": "[Any pointers for more matches?](https://reddit.com/r/hingeapp/comments/1t3mdob/any_pointers_for_more_matches/) — r/HingeApp (score 2, comments 39)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 29,
+      "audited_at": "2026-05-06T12:51:14.085Z"
+    }
+  },
+  {
+    "id": "52708edd53ddb5ed9926",
+    "feature": "[24M - Few matches in a big city](https://reddit.com/r/hingeapp/comments/1t3leo4/24m_few_matches_in_",
+    "description": "[24M - Few matches in a big city](https://reddit.com/r/hingeapp/comments/1t3leo4/24m_few_matches_in_a_big_city/) — r/HingeApp (score 2, comments 26)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 130,
+      "audited_at": "2026-05-06T12:51:14.410Z"
+    }
+  },
+  {
+    "id": "adecf4e29c76d2c8837c",
+    "feature": "[What is the etiquette on bumping old matches?](https://reddit.com/r/OnlineDating/comments/1t3lci0/w",
+    "description": "[What is the etiquette on bumping old matches?](https://reddit.com/r/OnlineDating/comments/1t3lci0/what_is_the_etiquette_on_bumping_old_matches/) — r/OnlineDating (score 7, comments 14)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 32,
+      "audited_at": "2026-05-06T12:51:14.735Z"
+    }
+  },
+  {
+    "id": "ddb9014e35c2699fc2df",
+    "feature": "[I spent 3 months turning YC's 2026 funding wishlist into 120 startup blueprints. Here are the 5 tha",
+    "description": "[I spent 3 months turning YC's 2026 funding wishlist into 120 startup blueprints. Here are the 5 that surprised me most - I will not promote](https://reddit.com/r/startups/comments/1t3gl7n/i_spent_3_months_turning_ycs_2026_funding/) — r/startups (score 11, comments 14)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-05-idea-radar.md",
+    "source_thread_id": "b84a17c17591b117",
+    "github_issue_url": null,
+    "created_at": "2026-05-05T12:36:34.992Z",
+    "updated_at": "2026-05-05T12:36:34.992Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 42,
+      "audited_at": "2026-05-06T12:51:15.036Z"
+    }
+  },
+  {
+    "id": "c670d483fe14bfb78e42",
+    "feature": "[How I'm generating 6 - 13 b2b calls per day with paid ads](https://reddit.com/r/Entrepreneur/commen",
+    "description": "[How I'm generating 6 - 13 b2b calls per day with paid ads](https://reddit.com/r/Entrepreneur/comments/1t4auwa/how_im_generating_6_13_b2b_calls_per_day_with/) — r/entrepreneur (score 27, comments 62)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-growth-radar.md",
+    "source_thread_id": "41c6641dbfbb8f46",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.197Z",
+    "updated_at": "2026-05-06T12:49:19.198Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 70,
+      "audited_at": "2026-05-06T12:51:15.264Z"
+    }
+  },
+  {
+    "id": "6caab94bc02d86c9d903",
+    "feature": "Mark top 3 as potential marketing experiments",
+    "description": "Mark top 3 as potential marketing experiments",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-growth-radar.md",
+    "source_thread_id": "41c6641dbfbb8f46",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.198Z",
+    "updated_at": "2026-05-06T12:49:19.198Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 236,
+      "audited_at": "2026-05-06T12:51:15.400Z"
+    }
+  },
+  {
+    "id": "1f266c6ff2ad719e1db1",
+    "feature": "Convert top 2 to GitHub issues with label `growth`",
+    "description": "Convert top 2 to GitHub issues with label `growth`",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-growth-radar.md",
+    "source_thread_id": "41c6641dbfbb8f46",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.198Z",
+    "updated_at": "2026-05-06T12:49:19.198Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 353,
+      "audited_at": "2026-05-06T12:51:15.542Z"
+    }
+  },
+  {
+    "id": "67d8dacc57d102461aa4",
+    "feature": "Add to weekly roadmap review",
+    "description": "Add to weekly roadmap review",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-growth-radar.md",
+    "source_thread_id": "41c6641dbfbb8f46",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.198Z",
+    "updated_at": "2026-05-06T12:49:19.198Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 266,
+      "audited_at": "2026-05-06T12:51:15.638Z"
+    }
+  },
+  {
+    "id": "474fa8afa98c281812c2",
+    "feature": "[How to improve it to get more matches (Chandigarh India)](https://reddit.com/r/Tinder/comments/1t4o",
+    "description": "[How to improve it to get more matches (Chandigarh India)](https://reddit.com/r/Tinder/comments/1t4o8h1/how_to_improve_it_to_get_more_matches_chandigarh/) — r/Tinder (score 0, comments 8)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 42,
+      "audited_at": "2026-05-06T12:51:15.956Z"
+    }
+  },
+  {
+    "id": "ede2e13a212c432a0508",
+    "feature": "[Don't know if it's standards being too high nowadays or if it's my profile but I've gone 3 months w",
+    "description": "[Don't know if it's standards being too high nowadays or if it's my profile but I've gone 3 months without a match and no one has messaged me after I message them.](https://reddit.com/r/Tinder/comments/1t597qj/dont_know_if_its_standards_being_too_high/) — r/Tinder (score 0, comments 65)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 213,
+      "audited_at": "2026-05-06T12:51:16.181Z"
+    }
+  },
+  {
+    "id": "ceeaacd7f463427eec68",
+    "feature": "[27M — Do I actually look worse now or are my photos just bad? Used to get 99+ matches, now stuck ar",
+    "description": "[27M — Do I actually look worse now or are my photos just bad? Used to get 99+ matches, now stuck around 28. Advice?](https://reddit.com/r/Tinder/comments/1t4hciw/27m_do_i_actually_look_worse_now_or_are_my_photos/) — r/Tinder (score 0, comments 11)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 180,
+      "audited_at": "2026-05-06T12:51:16.397Z"
+    }
+  },
+  {
+    "id": "b3bc61dd2d7459f71588",
+    "feature": "[Looking for feedback on my profile pictures. I think I’m a 4-6 in terms of looks and I haven’t gott",
+    "description": "[Looking for feedback on my profile pictures. I think I’m a 4-6 in terms of looks and I haven’t gotten a match in months](https://reddit.com/r/Bumble/comments/1t505g6/looking_for_feedback_on_my_profile_pictures_i/) — r/Bumble (score 24, comments 89)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 27,
+      "audited_at": "2026-05-06T12:51:16.733Z"
+    }
+  },
+  {
+    "id": "0439bdeb41ed29bea9d4",
+    "feature": "[A bit insecure with the lack of matches](https://reddit.com/r/Bumble/comments/1t4ura6/a_bit_insecur",
+    "description": "[A bit insecure with the lack of matches](https://reddit.com/r/Bumble/comments/1t4ura6/a_bit_insecure_with_the_lack_of_matches/) — r/Bumble (score 8, comments 11)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "partial",
+      "file_match_count": 0,
+      "keyword_hit_files": 7,
+      "audited_at": "2026-05-06T12:51:17.027Z"
+    }
+  },
+  {
+    "id": "4a5bdcaee87df71d1746",
+    "feature": "[Struggling to talk to multiple matches at once](https://reddit.com/r/hingeapp/comments/1t4en8u/stru",
+    "description": "[Struggling to talk to multiple matches at once](https://reddit.com/r/hingeapp/comments/1t4en8u/struggling_to_talk_to_multiple_matches_at_once/) — r/HingeApp (score 41, comments 45)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 61,
+      "audited_at": "2026-05-06T12:51:17.413Z"
+    }
+  },
+  {
+    "id": "6cb19341ff70ce601b66",
+    "feature": "[M20 - haven't got any matches for a week now](https://reddit.com/r/hingeapp/comments/1t4s991/m20_ha",
+    "description": "[M20 - haven't got any matches for a week now](https://reddit.com/r/hingeapp/comments/1t4s991/m20_havent_got_any_matches_for_a_week_now/) — r/HingeApp (score 2, comments 9)",
+    "priority": "medium",
+    "category": "engineering",
+    "affected_systems": [],
+    "files_likely_needed": [],
+    "status": "planned",
+    "source_thread_file": "2026-05-06-idea-radar.md",
+    "source_thread_id": "32050a60b533bd25",
+    "github_issue_url": null,
+    "created_at": "2026-05-06T12:49:19.199Z",
+    "updated_at": "2026-05-06T12:49:19.199Z",
+    "audit": {
+      "status": "implemented",
+      "file_match_count": 0,
+      "keyword_hit_files": 12,
+      "audited_at": "2026-05-06T12:51:17.701Z"
     }
   }
 ]

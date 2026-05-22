@@ -13,6 +13,7 @@ This folder contains the polished v3 marketing package for `verami.app` and is i
 - `app.js` – CTA routing to intake
 - `robots.txt`, `sitemap.xml`, `_redirects`, `_headers` – crawl, canonical URL, security, and cache controls
 - `dallas-dating-app/`, `dating-app-with-verification/`, `dating-app-concierge/` – SEO/GEO topic pages
+- `operator-brief/` – Operator Brief public subscribe/archive route with manual opt-in while the mailing-list provider is finalized
 - `DECISION.md` – domain strategy
 
 ## Pilot-safe guarantee

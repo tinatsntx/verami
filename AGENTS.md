@@ -67,6 +67,7 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 - If local Postgres is unavailable, create or use a dedicated non-production Render Postgres instance for DB-backed verification before running mutating route tests.
 - Do not use destructive git operations (`git reset --hard`, force-push, or history rewriting).
 - Do not commit secrets or private environment values; only update examples/docs.
+- Request logging must record route paths without query strings in both `apps/backend` and `packages/api`; query parameters can contain emails, tokens, or other sensitive values.
 
 ## Common workflows (from README)
 - Install workspaces: `npm install`

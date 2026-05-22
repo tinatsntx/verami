@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Operator Brief — Weekly execution briefings for builders</title>
+  <meta name="description" content="A short weekly briefing for ambitious builders on what to execute now in AI, product, growth, and automation." />
+  <link rel="canonical" href="https://www.verami.app/operator-brief/" />
+  <link rel="icon" href="/favicon_32.png" sizes="32x32" />
+  <style>
+    :root { color-scheme: dark; --bg: #0f172a; --panel: #ffffff; --ink: #f8fafc; --muted: #cbd5e1; --card: #111827; --line: rgba(255,255,255,.14); --accent: #93c5fd; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: radial-gradient(circle at top left, rgba(59,130,246,.25), transparent 34rem), linear-gradient(135deg, #0f172a 0%, #111827 54%, #020617 100%); color: var(--ink); line-height: 1.55; }
+    a { color: inherit; }
+    .wrap { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 52px 0 72px; }
+    .eyebrow { color: var(--accent); font-size: .82rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { max-width: 760px; margin: 12px 0 18px; font-size: clamp(2.6rem, 7vw, 5.4rem); line-height: .94; letter-spacing: -.06em; }
+    .lede { max-width: 720px; color: var(--muted); font-size: clamp(1.15rem, 2vw, 1.45rem); }
+    .grid { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 38px 0; }
+    .tile, .subscribe, .issue { border: 1px solid var(--line); border-radius: 24px; background: rgba(255,255,255,.06); box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+    .tile { padding: 22px; }
+    .tile strong { display: block; margin-bottom: 8px; font-size: 1rem; }
+    .tile span { color: var(--muted); font-size: .98rem; }
+    .subscribe { display: grid; gap: 28px; grid-template-columns: 1.15fr .85fr; align-items: center; padding: clamp(24px, 5vw, 38px); margin-top: 32px; }
+    .subscribe h2, .issue h2 { margin: 0 0 10px; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.05; }
+    .subscribe p, .issue p { color: var(--muted); margin: 0; }
+    .button { display: inline-flex; justify-content: center; align-items: center; width: 100%; border-radius: 999px; background: #f8fafc; color: #0f172a; padding: 14px 20px; font-weight: 900; text-decoration: none; box-shadow: 0 12px 36px rgba(147,197,253,.22); }
+    .button.secondary { margin-top: 12px; border: 1px solid var(--line); background: transparent; color: var(--ink); box-shadow: none; }
+    .note { margin-top: 12px; color: #94a3b8; font-size: .86rem; }
+    .issue { padding: 28px; margin-top: 20px; }
+    .issue a { color: var(--accent); font-weight: 800; }
+    footer { margin-top: 48px; color: #94a3b8; font-size: .92rem; }
+    @media (max-width: 760px) { .grid, .subscribe { grid-template-columns: 1fr; } .wrap { padding-top: 34px; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p class="eyebrow">Operator Brief</p>
+    <h1>Execution-first signals for ambitious builders.</h1>
+    <p class="lede">A short weekly briefing on what to execute now in AI, product, growth, and automation. No giant recap. No AI slop. One thesis, three signals, one execution move.</p>
+
+    <section class="grid" aria-label="Newsletter format">
+      <div class="tile"><strong>1 thesis</strong><span>The useful pattern hiding inside the week’s noise.</span></div>
+      <div class="tile"><strong>3 signals</strong><span>Only the shifts with practical execution value.</span></div>
+      <div class="tile"><strong>1 move</strong><span>A concrete action a builder can test this week.</span></div>
+    </section>
+
+    <section class="subscribe" aria-labelledby="subscribe-title">
+      <div>
+        <h2 id="subscribe-title">Subscribe</h2>
+        <p>Until the permanent newsletter platform is selected, this route keeps opt-ins manual and auditable. No one is added without explicitly asking to join.</p>
+      </div>
+      <div>
+        <a class="button" href="mailto:hello@verami.app?subject=Subscribe%20to%20Operator%20Brief&body=Subscribe%20me%20to%20Operator%20Brief.%20I%20understand%20this%20is%20a%20manual%20opt-in%20while%20the%20publication%20stack%20is%20being%20set%20up.">Email to subscribe</a>
+        <a class="button secondary" href="/operator-brief/issues/1/">Read Issue №1</a>
+        <p class="note">Subject: Subscribe to Operator Brief</p>
+      </div>
+    </section>
+
+    <section class="issue" aria-labelledby="latest-title">
+      <p class="eyebrow">Latest issue</p>
+      <h2 id="latest-title">№1 — Build the capture path before you buy the attention</h2>
+      <p>Attention is easy to buy. Trust is expensive to repair. <a href="/operator-brief/issues/1/">Read the archive →</a></p>
+    </section>
+
+    <footer>
+      Operator Brief is an experiment in useful, consent-first publishing. The send platform is intentionally not faked; this page is the public archive and opt-in route while the mailing-list provider is finalized.
+    </footer>
+  </main>
+</body>
+</html>

@@ -29,3 +29,9 @@ https://verami.app/* https://www.verami.app/:splat 301!
 /dating-safety /dating-safety/index.html 200
 /community-guidelines /community-guidelines/index.html 200
 /how-verification-works /how-verification-works/index.html 200
+
+/operator-brief /operator-brief/index.html 200
+/operator-brief/ /operator-brief/index.html 200
+/operator-brief/latest /operator-brief/issues/1/index.html 200
+/operator-brief/issues/1 /operator-brief/issues/1/index.html 200
+/operator-brief/issues/1/ /operator-brief/issues/1/index.html 200
