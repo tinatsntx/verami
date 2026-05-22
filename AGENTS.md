@@ -90,6 +90,7 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 - Focus review comments on correctness, security, data handling, deployment, migration, and test risks.
 - Flag missing tests when a changed behavior lacks targeted validation.
 - Flag secrets, tokens, credentials, PII/PHI exposure, or unsafe logging as high priority.
+- Request logging must store sanitized paths only; do not log query strings because emails, tokens, and other sensitive values can appear there.
 - Flag risky changes to auth, permissions, payments, webhooks, background jobs, scheduling, email/SMS, database migrations, and dependency versions.
 - Avoid style-only comments unless they hide a real correctness or maintainability risk.
 - Prefer minimal, local fixes over broad refactors.
