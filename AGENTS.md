@@ -67,7 +67,7 @@ Why this works: Codex reads and follows AGENTS.md automatically during runs, so 
 - If local Postgres is unavailable, create or use a dedicated non-production Render Postgres instance for DB-backed verification before running mutating route tests.
 - Do not use destructive git operations (`git reset --hard`, force-push, or history rewriting).
 - Do not commit secrets or private environment values; only update examples/docs.
-- Request logging must record route paths without query strings in both `apps/backend` and `packages/api`; query parameters can contain emails, tokens, or other sensitive values.
+- Request logging must record route paths without query strings in both `apps/backend` and `packages/api`, including route-local webhook/auth failure logs; query parameters can contain emails, tokens, or other sensitive values.
 - Vera/Sentinel agent-persona changes must keep feature-flag behavior, persisted domain-audit events, and privacy export/delete coverage in sync for agent suggestions, feedback, and risk decisions.
 
 ## Common workflows (from README)
