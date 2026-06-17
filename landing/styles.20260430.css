@@ -138,9 +138,9 @@ main {
 
 h1 {
   margin: 0 0 0.7rem;
-  font-size: clamp(2rem, 4.1vw, 3.4rem);
+  font-size: 3.15rem;
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
 }
 
 .lead {
@@ -163,6 +163,13 @@ h1 {
   gap: 0.62rem;
   flex-wrap: wrap;
   margin-top: 1rem;
+}
+
+.cta-note {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0.72rem 0 0;
+  max-width: 58ch;
 }
 
 .btn {
@@ -275,8 +282,8 @@ h1 {
 }
 .section h2 {
   margin: 0 0 0.6rem;
-  font-size: clamp(1.4rem, 2.5vw, 2.15rem);
-  letter-spacing: -0.01em;
+  font-size: 2rem;
+  letter-spacing: 0;
 }
 .section p.top {
   color: var(--muted);
@@ -286,6 +293,12 @@ h1 {
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.72rem;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.72rem;
 }
 
@@ -303,6 +316,37 @@ h1 {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.shift-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.shift-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(25, 32, 80, 0.06);
+  padding: 1.05rem;
+}
+
+.shift-card.after {
+  border-color: #cfd5ff;
+  background: #fafbff;
+}
+
+.shift-card h3 {
+  margin: 0 0 0.62rem;
+}
+
+.clean-list {
+  margin: 0;
+  padding-left: 1.05rem;
+  color: #3a416e;
+  display: grid;
+  gap: 0.34rem;
 }
 
 .trust-strip {
@@ -412,9 +456,17 @@ h1 {
 @media (max-width: 900px) {
   .hero-grid,
   .grid-3,
+  .grid-4,
+  .shift-grid,
   .trust-strip,
   .kpis {
     grid-template-columns: 1fr;
+  }
+  h1 {
+    font-size: 2.35rem;
+  }
+  .section h2 {
+    font-size: 1.55rem;
   }
   .nav-links {
     display: none;
