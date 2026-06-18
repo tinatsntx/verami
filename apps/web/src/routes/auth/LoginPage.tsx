@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { SESSION_STALL_TIMEOUT_MS } from "../../constants/sessionUi";
@@ -29,8 +29,6 @@ export function LoginPage() {
   const [providers, setProviders] = useState<AuthProviders | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
-  const [emailValue, setEmailValue] = useState("");
-  const [emailStatus, setEmailStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const callbackUrl = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const raw = params.get("callbackUrl");
@@ -41,15 +39,7 @@ export function LoginPage() {
   }, [location.search]);
   const googleEnabled = useMemo(() => Boolean(providers?.google), [providers]);
   const appleEnabled = useMemo(() => Boolean(providers?.apple), [providers]);
-  const emailEnabled = useMemo(() => Boolean(providers?.email), [providers]);
-  const emailCallbackUrl = useMemo(() => INTAKE_START_PATH, []);
   const loginStep = useMemo(() => resolveMemberJourneyStepFromPath(callbackUrl), [callbackUrl]);
-  const sentFromQuery = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get("sent") === "1";
-  }, [location.search]);
-  const isEmailFlow = emailEnabled && (emailStatus === "sent" || sentFromQuery);
-  const redirectTarget = isEmailFlow ? INTAKE_START_PATH : callbackUrl;
   const loginJourney = useMemo(() => {
     const completedStepIds: Array<"join"> = loginStep === "join" ? [] : ["join"];
 
@@ -105,7 +95,7 @@ export function LoginPage() {
     }
     let active = true;
     const navigateToTarget = async () => {
-      const destination = await resolveRedirectTarget(redirectTarget, session.user ?? null);
+      const destination = await resolveRedirectTarget(callbackUrl, session.user ?? null);
       if (!active) {
         return;
       }
@@ -115,7 +105,7 @@ export function LoginPage() {
     return () => {
       active = false;
     };
-  }, [navigate, redirectTarget, session]);
+  }, [callbackUrl, navigate, session]);
 
   useEffect(() => {
     if (!sessionLoading) {
@@ -154,48 +144,6 @@ export function LoginPage() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!emailEnabled) {
-      return;
-    }
-    if (!sentFromQuery && emailStatus !== "sent") {
-      return;
-    }
-
-    let cancelled = false;
-    let attempts = 0;
-    const maxAttempts = 40;
-    let timeoutId: number | null = null;
-
-    const poll = async () => {
-      attempts += 1;
-      const next = await refreshSession();
-      if (cancelled) {
-        return;
-      }
-      if (next?.user) {
-        const destination = await resolveRedirectTarget(redirectTarget, next.user);
-        if (cancelled) {
-          return;
-        }
-        navigate(destination, { replace: true });
-        return;
-      }
-      if (attempts < maxAttempts) {
-        timeoutId = window.setTimeout(poll, 3000);
-      }
-    };
-
-    timeoutId = window.setTimeout(poll, 1500);
-
-    return () => {
-      cancelled = true;
-      if (timeoutId !== null) {
-        window.clearTimeout(timeoutId);
-      }
-    };
-  }, [emailEnabled, emailStatus, navigate, redirectTarget, refreshSession, sentFromQuery]);
-
   const handleProvider = async (providerId: string) => {
     setError(null);
     setBusyProvider(providerId);
@@ -222,26 +170,6 @@ export function LoginPage() {
       setError("We could not start the local test sign in. Check the dev auth server settings.");
     } finally {
       setBusyProvider(null);
-    }
-  };
-
-  const handleEmailSignIn = async (event?: FormEvent) => {
-    event?.preventDefault();
-    setError(null);
-    const trimmed = emailValue.trim();
-    if (!trimmed || !/^\S+@\S+\.\S+$/.test(trimmed)) {
-      setEmailStatus("error");
-      setError("Enter a valid email to continue.");
-      return;
-    }
-    try {
-      setEmailStatus("sending");
-      await signIn("email", emailCallbackUrl, { email: trimmed, redirect: false });
-      setEmailStatus("sent");
-    } catch (err) {
-      console.error("Email sign in failed", err);
-      setEmailStatus("error");
-      setError("We could not send the link. Please try again.");
     }
   };
 
@@ -304,7 +232,7 @@ export function LoginPage() {
               </span>
               <h1 className="text-3xl font-semibold text-slate-900 sm:text-4xl">Log into your account</h1>
               <p className="text-sm text-slate-600 sm:text-base">
-                Continue with a trusted provider to pick up at the right member step instead of guessing where Verami will send you next.
+                Continue with Google or Apple to pick up at the right member step instead of guessing where Verami will send you next.
               </p>
             </div>
 
@@ -330,6 +258,20 @@ export function LoginPage() {
                 </button>
               )}
 
+              {appleEnabled && (
+                <button
+                  type="button"
+                  className={`${buttonBase} border-transparent bg-slate-900 text-white hover:bg-black`}
+                  onClick={() => void handleProvider("apple")}
+                  disabled={busyProvider !== null}
+                >
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
+                    A
+                  </span>
+                  Continue with Apple
+                </button>
+              )}
+
               {DEV_AUTH_ENABLED && (
                 <button
                   type="button"
@@ -345,57 +287,10 @@ export function LoginPage() {
                 </button>
               )}
 
-              {appleEnabled && (
-                <button
-                  type="button"
-                  className={`${buttonBase} border-transparent bg-slate-900 text-white hover:bg-black`}
-                  onClick={() => void handleProvider("apple")}
-                  disabled={busyProvider !== null}
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-semibold text-white">
-                    A
-                  </span>
-                  Continue with Apple
-                </button>
-              )}
-
-              {emailEnabled ? (
-                <form className="space-y-3" onSubmit={handleEmailSignIn}>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Continue with Email
-                  </label>
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      placeholder="you@verami.app"
-                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
-                      value={emailValue}
-                      onChange={(event) => setEmailValue(event.target.value)}
-                      disabled={emailStatus === "sending"}
-                    />
-                    <button
-                      type="submit"
-                      className={`${buttonBase} border-transparent bg-brand-600 text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60`}
-                      disabled={emailStatus === "sending"}
-                    >
-                      {emailStatus === "sending" ? "Sending..." : "Send magic link"}
-                    </button>
-                  </div>
-                  {(emailStatus === "sent" || sentFromQuery) && (
-                    <p className="text-sm text-brand-600">
-                      Check your inbox for the sign-in link. It expires in 15 minutes.
-                    </p>
-                  )}
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className={`${buttonBase} cursor-not-allowed border-brand-100 bg-brand-50 text-brand-300`}
-                  disabled
-                >
-                  Continue with Email
-                </button>
+              {providers && !googleEnabled && !appleEnabled && !DEV_AUTH_ENABLED && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                  Sign in is temporarily unavailable. Please try again shortly.
+                </div>
               )}
 
               {error && (

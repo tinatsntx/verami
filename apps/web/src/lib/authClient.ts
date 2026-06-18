@@ -33,7 +33,6 @@ type SignOutResponse = {
 };
 
 export type SignInOptions = {
-  email?: string;
   redirect?: boolean;
 };
 
@@ -164,9 +163,6 @@ export const signIn = async (
     callbackUrl,
     json: "true",
   });
-  if (options?.email) {
-    body.set("email", options.email);
-  }
 
   const response = await fetch(`/api/auth/signin/${providerId}`, {
     method: "POST",

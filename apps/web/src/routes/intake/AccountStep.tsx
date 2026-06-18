@@ -19,7 +19,6 @@ import {
 import { checkPhoneVerification, fetchIdentityStatus, fetchPhoneVerificationStatus, startPhoneVerification } from "../../api/identity";
 import { intakeSteps } from "../../config/intakeSteps";
 
-const EMAIL_COOLDOWN_MS = 2 * 60 * 1000;
 const PHONE_COOLDOWN_MS = 60 * 1000;
 const COOLDOWN_POLL_INTERVAL = 1000;
 const PHONE_DEFAULT_COUNTRY = import.meta.env.VITE_PHONE_DEFAULT_COUNTRY ?? "US";
@@ -96,8 +95,6 @@ export function AccountStep() {
   const {
     session,
     status: sessionStatus,
-    startEmail,
-    logout,
     loading: sessionLoading,
     error: sessionError,
     refresh,
@@ -107,11 +104,6 @@ export function AccountStep() {
   const [oauthProviders, setOauthProviders] = useState<AuthProviders | null>(null);
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [oauthBusyProvider, setOauthBusyProvider] = useState<string | null>(null);
-
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const [emailCooldownExpiresAt, setEmailCooldownExpiresAt] = useState<number | null>(null);
-  const [emailCooldownRemainingMs, setEmailCooldownRemainingMs] = useState(0);
-  const [hasRequestedEmail, setHasRequestedEmail] = useState(false);
 
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountryCode>(() => {
     const normalized = PHONE_DEFAULT_COUNTRY.trim().toUpperCase();
@@ -124,7 +116,6 @@ export function AccountStep() {
   const [phoneCooldownRemainingMs, setPhoneCooldownRemainingMs] = useState(0);
   const [phoneCode, setPhoneCode] = useState("");
   const [phoneSendError, setPhoneSendError] = useState<string | null>(null);
-  const [useDifferentEmail, setUseDifferentEmail] = useState(false);
   const [phoneVerifiedOverrideAt, setPhoneVerifiedOverrideAt] = useState<string | null>(null);
   const phoneStatusKeyRef = useRef<string | null>(null);
   const phoneAutofillKeyRef = useRef<string | null>(null);
@@ -138,6 +129,7 @@ export function AccountStep() {
     [location.pathname, location.search],
   );
   const isAuthenticated = Boolean(authSession?.user);
+  const googleEnabled = useMemo(() => Boolean(oauthProviders?.google), [oauthProviders]);
   const appleEnabled = useMemo(() => Boolean(oauthProviders?.apple), [oauthProviders]);
 
   const emailValue = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
@@ -146,19 +138,18 @@ export function AccountStep() {
   const normalizedPhone = useMemo(() => toE164(phoneValue, selectedDial), [phoneValue, selectedDial]);
 
   const backendEmail = session?.user?.email ?? null;
+  const providerEmail = authSession?.user?.email ?? backendEmail;
   const emailMatchesBackend =
     backendEmail && emailValue ? backendEmail.toLowerCase() === emailValue.toLowerCase() : false;
-  const emailVerified =
-    (isAuthenticated && !useDifferentEmail) || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
+  const emailVerified = isAuthenticated || (emailMatchesBackend && Boolean(session?.user?.emailVerifiedAt));
   const phoneVerifiedAt = session?.user.phoneVerifiedAt ?? phoneVerifiedOverrideAt;
   const phoneVerified = Boolean(phoneVerifiedAt);
   const phoneLocked = phoneVerified && Boolean(session?.user.phone || phoneVerifiedOverrideAt);
-  const emailLocked = emailVerified && !useDifferentEmail;
-  const verificationPending = Boolean(emailValue) && !emailVerified;
+  const emailLocked = Boolean(providerEmail);
   const phoneVerificationPending = Boolean(phoneValue) && !phoneVerified;
   const otpConsent = Boolean(draft.account.otpConsent) || phoneVerified;
 
-  const canContinue = Boolean(emailVerified && phoneValue && phoneVerified && otpConsent);
+  const canContinue = Boolean(emailVerified && emailValue && phoneValue && phoneVerified && otpConsent);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -246,15 +237,6 @@ export function AccountStep() {
       }
     }
   }, [session?.user?.id, session?.user.phone, phoneValue, updateDraft]);
-
-  useEffect(() => {
-    if (emailVerified) {
-      setHasRequestedEmail(true);
-      setEmailCooldownExpiresAt(null);
-      setEmailCooldownRemainingMs(0);
-      setSendingEmail(false);
-    }
-  }, [emailVerified]);
 
   useEffect(() => {
     if (phoneVerified) {
@@ -346,21 +328,6 @@ export function AccountStep() {
   ]);
 
   useEffect(() => {
-    if (!emailCooldownExpiresAt) {
-      setEmailCooldownRemainingMs(0);
-      return;
-    }
-    const tick = () => {
-      setEmailCooldownRemainingMs(Math.max(0, emailCooldownExpiresAt - Date.now()));
-    };
-    tick();
-    const intervalId = window.setInterval(tick, COOLDOWN_POLL_INTERVAL);
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [emailCooldownExpiresAt]);
-
-  useEffect(() => {
     if (!phoneCooldownExpiresAt) {
       setPhoneCooldownRemainingMs(0);
       return;
@@ -375,18 +342,8 @@ export function AccountStep() {
     };
   }, [phoneCooldownExpiresAt]);
 
-  const cooldownActive = emailCooldownRemainingMs > 0;
-  const cooldownSeconds = Math.ceil(emailCooldownRemainingMs / 1000);
   const phoneCooldownActive = phoneCooldownRemainingMs > 0;
   const phoneCooldownSeconds = Math.ceil(phoneCooldownRemainingMs / 1000);
-
-  const handleEmailChange = useCallback(
-    (value: string) => {
-      if (emailLocked) return;
-      updateDraft("account", { email: value });
-    },
-    [emailLocked, updateDraft],
-  );
 
   const handleOAuthSignIn = useCallback(
     async (providerId: string) => {
@@ -421,53 +378,6 @@ export function AccountStep() {
     },
     [selectedDial, updateDraft],
   );
-
-  const handleUnlockEmail = useCallback(async () => {
-    setUseDifferentEmail(true);
-    setHasRequestedEmail(false);
-    setEmailCooldownExpiresAt(null);
-    setEmailCooldownRemainingMs(0);
-    setPhoneCooldownExpiresAt(null);
-    setPhoneCooldownRemainingMs(0);
-    updateDraft("account", { otpConsent: false });
-    if (!isAuthenticated) {
-      await logout();
-    }
-  }, [isAuthenticated, logout, updateDraft]);
-
-  const handleSendVerification = useCallback(async () => {
-    if (!emailValue) {
-      showError("Enter your email before requesting verification.");
-      return;
-    }
-    try {
-      setSendingEmail(true);
-      setHasRequestedEmail(true);
-      let turnstileToken: string | null = null;
-      try {
-        turnstileToken = await getTurnstileToken("email_start");
-      } catch (error) {
-        console.warn("Turnstile token unavailable for email_start; continuing without token", error);
-      }
-      await startEmail(emailValue, turnstileToken);
-      const cooldownMs = EMAIL_COOLDOWN_MS;
-      setEmailCooldownExpiresAt(Date.now() + cooldownMs);
-      setEmailCooldownRemainingMs(cooldownMs);
-      showInfo("We sent a magic link to your email. Open it to continue.");
-    } catch (error) {
-      const turnstileMessage = readTurnstileClientError(error);
-      if (turnstileMessage) {
-        showError(turnstileMessage);
-        return;
-      }
-      const cooldownMs = (error as { cooldownMs?: number }).cooldownMs ?? EMAIL_COOLDOWN_MS;
-      setEmailCooldownExpiresAt(Date.now() + cooldownMs);
-      setEmailCooldownRemainingMs(cooldownMs);
-      showError("We could not send that email yet. Please try again in a moment.");
-    } finally {
-      setSendingEmail(false);
-    }
-  }, [emailValue, showError, showInfo, startEmail]);
 
   const handleSendPhoneCode = useCallback(async () => {
     setPhoneSendError(null);
@@ -643,19 +553,21 @@ export function AccountStep() {
       <div className="space-y-8">
         {!isAuthenticated && (
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-semibold text-slate-900">Sign in with Google</h2>
+            <h2 className="text-xl font-semibold text-slate-900">Sign in to continue</h2>
             <p className="mt-2 text-sm text-slate-600">
-              Use a trusted provider to sign in before continuing your intake.
+              Continue with Google or Apple before continuing your intake.
             </p>
             <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={() => void handleOAuthSignIn("google")}
-                disabled={oauthBusyProvider !== null}
-              >
-                Continue with Google
-              </button>
+              {googleEnabled && (
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  onClick={() => void handleOAuthSignIn("google")}
+                  disabled={oauthBusyProvider !== null}
+                >
+                  Continue with Google
+                </button>
+              )}
               {appleEnabled && (
                 <button
                   type="button"
@@ -667,6 +579,11 @@ export function AccountStep() {
                 </button>
               )}
             </div>
+            {oauthProviders && !googleEnabled && !appleEnabled && (
+              <p className="mt-3 text-sm text-amber-700">
+                Sign in is temporarily unavailable. Please try again shortly.
+              </p>
+            )}
             {oauthError && <p className="mt-3 text-sm text-rose-600">{oauthError}</p>}
           </div>
         )}
@@ -691,15 +608,8 @@ export function AccountStep() {
                 Email
               </label>
               {emailLocked ? (
-                <div className="mt-2 flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                   <span className="font-medium text-slate-900">{emailValue}</span>
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-brand-600 underline-offset-2 hover:underline"
-                    onClick={handleUnlockEmail}
-                  >
-                    Use a different email
-                  </button>
                 </div>
               ) : (
                 <input
@@ -711,7 +621,8 @@ export function AccountStep() {
                     fieldErrors["account.email"] ? "border-red-500" : "border-slate-300"
                   }`}
                   value={emailValue}
-                  onChange={(event) => handleEmailChange(event.target.value)}
+                  onChange={(event) => updateDraft("account", { email: event.target.value })}
+                  disabled={!isAuthenticated}
                 />
               )}
               {fieldErrors["account.email"] && (
@@ -719,46 +630,15 @@ export function AccountStep() {
                   {fieldErrors["account.email"]}
                 </p>
               )}
-              {!isAuthenticated || useDifferentEmail ? (
-                <>
-                  <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleSendVerification}
-                      disabled={emailLocked || sendingEmail || cooldownActive || sessionStatus === "loading"}
-                      className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed ${
-                        emailLocked
-                          ? "bg-emerald-100 text-emerald-700"
-                          : sendingEmail
-                            ? "bg-brand-300 text-white"
-                            : cooldownActive
-                              ? "bg-slate-200 text-slate-600"
-                              : "bg-brand-600 text-white hover:bg-brand-700"
-                      }`}
-                    >
-                      {emailLocked
-                        ? "Email verified"
-                        : sendingEmail
-                          ? "Sending..."
-                          : hasRequestedEmail
-                            ? "Resend link"
-                            : "Send link"}
-                    </button>
-                    {cooldownActive && (
-                      <span className="text-xs text-slate-500">
-                        You can resend in {formatSeconds(cooldownSeconds)}.
-                      </span>
-                    )}
-                    {sessionLoading && <span className="text-xs text-slate-500">Checking your session...</span>}
-                  </div>
-                  {verificationPending && (
-                    <p className="mt-2 text-xs font-semibold text-amber-600">
-                      Check your inbox for the verification link. Once you click it, this page will refresh automatically.
-                    </p>
-                  )}
-                </>
+              {!isAuthenticated ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  Continue with Google or Apple above to verify your account email.
+                </p>
               ) : (
-                <p className="mt-3 text-xs text-slate-500">You are signed in, so your email is already verified.</p>
+                <p className="mt-3 text-xs text-slate-500">
+                  Your signed-in provider verifies this email for account access.
+                  {sessionLoading ? " Checking your session..." : ""}
+                </p>
               )}
             </div>
           </fieldset>

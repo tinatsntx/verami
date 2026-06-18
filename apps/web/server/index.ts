@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { ExpressAuth } from "@auth/express";
 
-import { authConfig, createBackendToken } from "./auth.js";
+import { createAuthConfig, createBackendToken } from "./auth.js";
 
 const app = express();
 
@@ -110,7 +110,7 @@ if (devAuthEnabled) {
   });
 }
 
-app.use("/api/auth/*", ExpressAuth(authConfig));
+app.use("/api/auth/*", (req, res, next) => ExpressAuth(createAuthConfig())(req, res, next));
 
 app.get("/health", (_req, res) => {
   res.status(200).json({

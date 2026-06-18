@@ -126,3 +126,23 @@ services:
         value: https://duet-api.onrender.com
       - key: VITE_STRIPE_PUBLISHABLE_KEY
         value: pk_test_51ExamplePublishableKey00000000000000
+      - key: AUTH_URL
+        value: https://verami.app
+      - key: AUTH_SECRET
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: APPLE_CLIENT_ID
+        value: app.verami.web
+      - key: APPLE_SERVICE_ID
+        value: app.verami.web
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
