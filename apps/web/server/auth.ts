@@ -19,18 +19,21 @@ const backendJwtSecret = process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET
 const createProviders = (): ExpressAuthConfig["providers"] => {
   const providers: ExpressAuthConfig["providers"] =
     googleClientId && googleClientSecret ? [Google({ clientId: googleClientId, clientSecret: googleClientSecret })] : [];
-  const appleCredentials = resolveAppleProviderCredentials();
+  let appleCredentials: ReturnType<typeof resolveAppleProviderCredentials> = null;
+
+  try {
+    appleCredentials = resolveAppleProviderCredentials();
+  } catch (error) {
+    console.warn("[auth] Apple provider disabled due to incomplete server configuration", {
+      reason: error instanceof Error ? error.message : "unknown_error",
+    });
+  }
 
   if (appleCredentials) {
     providers.push(
       Apple({
         clientId: appleCredentials.clientId,
         clientSecret: appleCredentials.clientSecret,
-        authorization: {
-          params: {
-            scope: "name email",
-          },
-        },
       }),
     );
   }

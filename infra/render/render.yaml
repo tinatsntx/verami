@@ -127,7 +127,7 @@ services:
       - key: VITE_STRIPE_PUBLISHABLE_KEY
         value: pk_test_51ExamplePublishableKey00000000000000
       - key: AUTH_URL
-        value: https://verami.app
+        value: https://verami-intake-web-node.onrender.com
       - key: AUTH_SECRET
         sync: false
       - key: JWT_ACCESS_SECRET

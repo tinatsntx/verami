@@ -52,16 +52,22 @@ describe("Apple client secret generation", () => {
     });
   });
 
-  it("fails closed on partial Apple key material without leaking private values", () => {
+  it("throws a sanitized error on partial Apple key material", () => {
     const { privateKey } = createTestKeyPair();
+    const message = "APPLE_TEAM_ID, APPLE_KEY_ID, and APPLE_PRIVATE_KEY are all required";
 
-    expect(() =>
+    try {
       resolveAppleProviderCredentials({
         APPLE_CLIENT_ID: "app.verami.web",
         APPLE_TEAM_ID: "TEAMID1234",
         APPLE_PRIVATE_KEY: privateKey,
-      } as NodeJS.ProcessEnv),
-    ).toThrow("APPLE_TEAM_ID, APPLE_KEY_ID, and APPLE_PRIVATE_KEY are all required");
+      } as NodeJS.ProcessEnv);
+      throw new Error("Expected partial Apple key material to throw.");
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toContain(message);
+      expect((error as Error).message).not.toContain("BEGIN PRIVATE KEY");
+    }
   });
 
   it("generates a signed ES256 client secret with Apple-required claims", () => {
