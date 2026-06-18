@@ -13,7 +13,11 @@ if ((!googleClientId || !googleClientSecret) && !devAuthEnabled) {
   throw new Error("Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET.");
 }
 
-const authSecret = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
+const authSecret =
+  process.env.NEXTAUTH_SECRET ??
+  process.env.AUTH_SECRET ??
+  process.env.JWT_ACCESS_SECRET ??
+  process.env.JWT_SECRET;
 const backendJwtSecret = process.env.JWT_ACCESS_SECRET ?? process.env.JWT_SECRET;
 
 const createProviders = (): ExpressAuthConfig["providers"] => {

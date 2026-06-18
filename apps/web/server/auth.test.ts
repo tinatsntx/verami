@@ -29,4 +29,15 @@ describe("Auth.js provider configuration", () => {
       }),
     );
   });
+
+  it("uses the existing backend JWT secret as an Auth.js fallback", async () => {
+    vi.resetModules();
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-client-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-client-secret");
+    vi.stubEnv("JWT_ACCESS_SECRET", "shared-existing-secret-at-least-32-characters");
+
+    const { createAuthConfig } = await import("./auth");
+
+    expect(createAuthConfig().secret).toBe("shared-existing-secret-at-least-32-characters");
+  });
 });
