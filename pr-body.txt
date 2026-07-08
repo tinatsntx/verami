@@ -1,5 +1,0 @@
-🎯 **What:** Adds unit tests for the missing `verifyRecentReauth` and `issueReauthProof` functions in `packages/api/src/lib/reauth.ts`.
-
-📊 **Coverage:** Covered missing inputs, invalid timestamps, expired timestamps, valid signatures, tampered signatures, signatures valid for a different user, and error handling in `crypto.timingSafeEqual` by mocking `Date.now` and the `crypto` module gracefully.
-
-✨ **Result:** Provides 100% test coverage for the pure cryptographic reauth verification logic, ensuring that we detect missing params and properly calculate time and cryptographic logic.
