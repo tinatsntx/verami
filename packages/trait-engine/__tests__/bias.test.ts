@@ -69,14 +69,6 @@ describe("dampenConfidence", () => {
       traitOver: { value: "O", confidence: 1.5 },
     };
     const result = dampenConfidence(weirdTraits, { score: 0.9, level: "high" }, 0.5);
-    // factor = 0.5. nextConfidence = confidence * 0.5
-    // -0.5 * 0.5 = -0.25 -> clamped to 0
-    // 1.5 * 0.5 = 0.75 -> inside 0-1, so 0.75? Wait, clampConfidence code:
-    // next = value * (1 - reduction)
-    // if next < 0 return 0
-    // if next > 1 return 1
-    // for confidence 1.5, reduction 0.5 => next = 1.5 * (1 - 0.5) = 0.75
-    // Actually, wait, let's see what the original function does.
     expect(result.traitUnder.confidence).toBe(0);
     expect(result.traitOver.confidence).toBe(0.75);
   });
