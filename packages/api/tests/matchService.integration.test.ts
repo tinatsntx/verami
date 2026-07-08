@@ -57,16 +57,21 @@ describe("match service integration", () => {
       }
     ];
     vi.spyOn(prisma.match, "findMany").mockResolvedValueOnce(matchRecords as any);
-    const update = vi.spyOn(prisma.match, "update").mockResolvedValueOnce({
-      ...matchRecords[0],
-      status: "expired"
-    } as any);
+    const updateManyMatch = vi.spyOn(prisma.match, "updateMany").mockResolvedValueOnce({ count: 1 } as any);
+    const updateManyConversation = vi.spyOn(prisma.conversation, "updateMany").mockResolvedValueOnce({ count: 1 } as any);
 
     await expireDueMatches(new Date("2025-01-02T00:00:00Z"));
-    expect(update).toHaveBeenCalledWith(
+
+    expect(updateManyMatch).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: "match_1" },
+        where: { id: { in: ["match_1"] } },
         data: expect.objectContaining({ status: "expired" })
+      })
+    );
+    expect(updateManyConversation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["convo"] } },
+        data: expect.objectContaining({ state: "expired" })
       })
     );
   });

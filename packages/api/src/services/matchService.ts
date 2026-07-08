@@ -222,23 +222,28 @@ export async function expireDueMatches(reference = new Date()) {
     }
   });
 
+  const matchIds = matches.map((m) => m.id);
+  const conversationIds = matches
+    .map((m) => m.conversation?.id)
+    .filter((id): id is string => Boolean(id));
+
+  if (matchIds.length > 0) {
+    await prisma.match.updateMany({
+      where: { id: { in: matchIds } },
+      data: { status: MatchStatus.expired }
+    });
+  }
+
+  if (conversationIds.length > 0) {
+    await prisma.conversation.updateMany({
+      where: { id: { in: conversationIds } },
+      data: { state: ConversationState.expired }
+    });
+  }
+
   await Promise.all(
     matches.map(async (match) => {
-      await prisma.match.update({
-        where: { id: match.id },
-        data: {
-          status: MatchStatus.expired,
-          conversation: match.conversation
-            ? {
-                update: {
-                  state: ConversationState.expired
-                }
-              }
-            : undefined
-        }
-      });
       await closeProxySessionsForMatch(match.id);
-
       matchExpiredCounter.add(1);
       publishEvent("match.expired", { matchId: match.id });
       publishEvent("match_expired", { matchId: match.id });
