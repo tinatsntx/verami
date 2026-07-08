@@ -1,0 +1,9 @@
+🎯 **What:** The `issueReauthProof` function in `packages/api/src/lib/reauth.ts` lacked direct test coverage.
+
+📊 **Coverage:** The tests now verify that:
+- The structure returned contains the original `timestamp` and a `signature`.
+- The generated signature is a correctly formatted 64-character SHA-256 hex string.
+- Determinism is guaranteed (identical inputs produce the same signature).
+- Uniqueness is guaranteed (different user IDs or different timestamps produce different signatures).
+
+✨ **Result:** Test coverage for the security guards module has increased, giving greater confidence in the determinism and uniqueness of the reauth proofs generated.
