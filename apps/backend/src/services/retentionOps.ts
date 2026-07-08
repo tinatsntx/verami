@@ -360,13 +360,14 @@ async function purgeChemistryPhotos(now = new Date(), dryRun = false): Promise<n
     take: 500,
   });
 
-  if (!dryRun) {
-    for (const photo of due) {
-      await deleteTrustMedia("chemistry", photo.storageKey).catch(() => undefined);
-      await prisma.chemistryPhoto.delete({
-        where: { id: photo.id },
-      });
-    }
+  if (!dryRun && due.length > 0) {
+    const uniqueKeys = Array.from(new Set(due.map((p) => p.storageKey)));
+    await Promise.all(uniqueKeys.map((key) => deleteTrustMedia("chemistry", key).catch(() => undefined)));
+
+    const ids = due.map((p) => p.id);
+    await prisma.chemistryPhoto.deleteMany({
+      where: { id: { in: ids } },
+    });
   }
 
   return due.length;
