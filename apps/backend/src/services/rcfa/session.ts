@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma, type RcfaForm } from "../../prismaClient";
 import { prisma } from "../../db/prisma";
 import { loadParticipantView, loadScoringKey } from "./config";
@@ -217,9 +218,7 @@ function inProgressKey(userId: string, form: RcfaFormName): string {
 }
 
 function makeMemorySessionId(userId: string, form: RcfaFormName): string {
-  return `${MEMORY_SESSION_PREFIX}${form.toLowerCase()}_${userId}_${Date.now()}_${Math.random()
-    .toString(36)
-    .slice(2, 8)}`;
+  return `${MEMORY_SESSION_PREFIX}${form.toLowerCase()}_${userId}_${Date.now()}_${randomUUID()}`;
 }
 
 function mapUseStatusFromInterpretability(

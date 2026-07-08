@@ -3,7 +3,7 @@ import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { z } from "zod";
 import type { Prisma } from "../prismaClient";
 import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/openai";
-import { randomUUID } from "crypto";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
 import { AppError } from "../middleware/errors";
@@ -62,9 +62,7 @@ const conciergeDraftSaveSchema = z
   })
   .strict();
 
-const generateSessionId = () =>
-  globalThis.crypto?.randomUUID?.() ??
-  (typeof randomUUID === "function" ? randomUUID() : Math.random().toString(36).slice(2));
+const generateSessionId = () => randomUUID();
 
 const normalizeEmail = (value?: string) => {
   if (typeof value !== "string") return undefined;
