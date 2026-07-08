@@ -142,6 +142,38 @@ describe("match flow e2e", () => {
         conversation: conversations.get(match.conversationId)!
       })) as any;
     });
+
+    vi.spyOn(prisma.match, "updateMany").mockImplementation(async ({ where, data }: any) => {
+      let count = 0;
+      const ids = where.id?.in || [];
+      for (const id of ids) {
+        const found = matches.get(id);
+        if (found) {
+          matches.set(id, {
+            ...found,
+            ...data
+          });
+          count++;
+        }
+      }
+      return { count } as any;
+    });
+
+    vi.spyOn(prisma.conversation, "updateMany").mockImplementation(async ({ where, data }: any) => {
+      let count = 0;
+      const ids = where.id?.in || [];
+      for (const id of ids) {
+        const convo = conversations.get(id);
+        if (convo) {
+          conversations.set(id, {
+            ...convo,
+            ...data
+          });
+          count++;
+        }
+      }
+      return { count } as any;
+    });
     vi.spyOn(prisma.conversation, "findUnique").mockImplementation(async ({ where }: any) => {
       const convo = conversations.get(where.id);
       if (!convo) return null;
