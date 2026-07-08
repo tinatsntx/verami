@@ -26,8 +26,6 @@ describe("openaiClient", () => {
 
   describe("getOpenAIClient", () => {
     beforeEach(() => {
-      // Need a way to clear the cachedClient if possible, but it's a let at module scope.
-      // We can reset module to clear module-level let cache.
       jest.resetModules();
     });
 
