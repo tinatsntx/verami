@@ -241,7 +241,7 @@ function extractInsightsFromTags(tags: string[], photoCount: number, blurryCount
 }
 
 async function inferPhotoQuality(image: Buffer): Promise<{ blurry: boolean; lowLight: boolean }> {
-  const stats = await sharp(image, { failOnError: false }).stats();
+  const stats = await sharp(image, { failOn: 'none' }).stats();
   const channelMeans = stats.channels.map((channel) => channel.mean);
   const channelStdev = stats.channels.map((channel) => channel.stdev);
   const brightness = channelMeans.length

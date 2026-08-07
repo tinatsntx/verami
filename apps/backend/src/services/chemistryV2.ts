@@ -589,7 +589,7 @@ export async function analyzeChemistryV2Photo(input: {
   image: Buffer;
   tags: string[];
 }): Promise<ChemistryV2PhotoAnalysis> {
-  const stats = await sharp(input.image, { failOnError: false }).stats();
+  const stats = await sharp(input.image, { failOn: 'none' }).stats();
   const redMean = stats.channels[0]?.mean ?? 0;
   const greenMean = stats.channels[1]?.mean ?? redMean;
   const blueMean = stats.channels[2]?.mean ?? redMean;
@@ -628,7 +628,7 @@ export async function analyzeChemistryV2Photo(input: {
 }
 
 export async function buildChemistryProviderImageDataUrl(image: Buffer): Promise<string> {
-  const optimized = await sharp(image, { failOnError: false })
+  const optimized = await sharp(image, { failOn: 'none' })
     .rotate()
     .resize(PROVIDER_IMAGE_MAX_DIMENSION, PROVIDER_IMAGE_MAX_DIMENSION, {
       fit: "inside",

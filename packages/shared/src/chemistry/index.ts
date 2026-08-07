@@ -131,7 +131,7 @@ export async function extractTagsFromImage(
   const mappedFromName = mapModelLabelsToTags(labels);
 
   try {
-    const image = sharp(imageBuffer, { failOnError: false });
+    const image = sharp(imageBuffer, { failOn: 'none' });
     const stats = await image.stats();
     const redMean = stats.channels[0]?.mean ?? 0;
     const greenMean = stats.channels[1]?.mean ?? redMean;

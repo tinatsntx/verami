@@ -30,6 +30,26 @@ describeDb("GET /me", () => {
         planStatus: "active_paid"
       }
     });
+    await prisma.intakeDraft.upsert({
+      where: { userId },
+      create: {
+        userId,
+        status: "DRAFT",
+        currentStep: "preferences",
+        payload: {
+          account: { email: "me@example.com" },
+          review: { notesForMatchmaker: "must not leave the draft endpoint" },
+        },
+      },
+      update: {
+        status: "DRAFT",
+        currentStep: "preferences",
+        payload: {
+          account: { email: "me@example.com" },
+          review: { notesForMatchmaker: "must not leave the draft endpoint" },
+        },
+      },
+    });
   });
 
   afterAll(async () => {
@@ -44,6 +64,13 @@ describeDb("GET /me", () => {
     const res = await request(app).get("/me").set("Authorization", `Bearer ${token}`).expect(200);
     expect(res.body?.user?.id).toBe(userId);
     expect(res.body?.user?.email).toBe("me@example.com");
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.body?.intake).toMatchObject({
+      id: `${userId}:intake-draft`,
+      status: "DRAFT",
+      currentStep: "preferences",
+    });
+    expect(res.body?.intake).not.toHaveProperty("payload");
   });
 });
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { collectTrustRegistryIssues, getTrustFeatureStatuses } from "./trustRegistry";
+import {
+  collectTrustRegistryIssues,
+  getBaselineSelfieIntakePolicy,
+  getTrustFeatureStatuses,
+} from "./trustRegistry";
 
 describe("trustRegistry", () => {
   it("fails closed in production when trust modes are not explicit", () => {
@@ -69,4 +73,20 @@ describe("trustRegistry", () => {
       ]),
     );
   });
+
+  it.each([
+    ["manual_review_only", true],
+    ["disabled", false],
+    ["internal_eval_only", false],
+  ] as const)(
+    "sets baseline selfie intake requirement for production mode %s to %s",
+    (mode, requiredForIntake) => {
+      const policy = getBaselineSelfieIntakePolicy({
+        NODE_ENV: "production",
+        TRUST_MODE_SELFIE_REVIEW: mode,
+      });
+
+      expect(policy).toMatchObject({ mode, requiredForIntake });
+    },
+  );
 });

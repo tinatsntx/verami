@@ -22,6 +22,7 @@ import {
   mergeIdentityStatusForActiveFaceCheck,
   withPendingFaceCheckAttempt,
 } from "../../utils/faceCheckState";
+import { evaluateIntakeVerificationGate } from "../../utils/intakeVerificationGate";
 
 type FaceCheckStep = "front" | "left" | "right" | "look_up" | "look_down" | "smile";
 
@@ -293,10 +294,16 @@ export function MediaStep() {
   const faceCheck = identityStatus?.faceCheck;
   const faceCheckEnabled = Boolean(faceCheck?.enabled);
   const faceCheckStatus = faceCheck?.status ?? "not_started";
-  const faceCheckRequiredInIntake = faceCheckEnabled;
-  const faceCheckReady = !faceCheckRequiredInIntake || faceCheckStatus === "passed";
+  const faceCheckRequired =
+    faceCheck?.mode === "required_for_matching" || faceCheck?.mode === "required_for_messaging";
+  const baselineSelfieRequired = identityStatus?.selfieReview?.requiredForIntake ?? true;
+  const baselineSelfieCaptureEnabled = baselineSelfieRequired || ageGateEnabled;
+  const verificationGate = useMemo(
+    () => evaluateIntakeVerificationGate(identityStatus),
+    [identityStatus],
+  );
   const ageGateReady = !ageGateEnabled || ageGateBucket === "likely_adult" || idAgeCheckPassed;
-  const canContinue = ageGateReady && faceCheckReady;
+  const canContinue = verificationGate.ready && ageGateReady;
   const faceCheckCompletedCount = faceCheckSession?.completedSteps.length ?? 0;
   const faceCheckTotalCount = faceCheckSession?.steps.length ?? 0;
   const currentFaceCheckStep = useMemo(() => {
@@ -587,8 +594,8 @@ export function MediaStep() {
     if (!validateSection("media")) return;
     if (!canContinue) {
       setSelfieError(
-        faceCheckEnabled && faceCheckStatus !== "passed"
-          ? "Please finish the live selfie verification to continue."
+        !verificationGate.ready
+          ? verificationGate.message
           : requiresIdAgeCheck
           ? "Please complete the ID age check before continuing."
           : ageGateBucket === "likely_minor"
@@ -680,26 +687,33 @@ export function MediaStep() {
           <div>
             <h3 className="text-lg font-semibold text-slate-900">Quick safety check</h3>
             <p className="text-sm text-slate-600">
-              To help keep Verami 18+ and reduce fake profiles, we ask for a quick selfie.
+              When member photo review is enabled, we ask for one baseline selfie before intake is complete.
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-600">
               <li>Takes ~10 seconds</li>
-              <li>Used only to verify eligibility (18+) and authenticity</li>
+              <li>Used for photo review and, where enabled, an 18+ follow-up</li>
               <li>Not used for matching</li>
               <li>Not shown on your profile</li>
             </ul>
           </div>
           <span
-            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-              faceCheckEnabled ? faceCheckStatusClass : selfieStatusClass
-            }`}
+            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${selfieStatusClass}`}
           >
-            {faceCheckEnabled ? faceCheckStatusLabel : selfieStatusLabel}
+            {selfieStatusLabel}
           </span>
         </div>
         <p className="text-xs text-slate-500">Good lighting, no sunglasses, face centered.</p>
-        {faceCheckEnabled && faceCheckStatus !== "passed" ? (
-          <p className="text-xs font-medium text-slate-600">This step is required before you can continue to Review &amp; Consent.</p>
+        {!verificationGate.ready && verificationGate.reason !== "status_loading" ? (
+          <p
+            className={`rounded-md border px-3 py-2 text-sm ${
+              verificationGate.reason === "selfie_verification_retry_required"
+                ? "border-amber-200 bg-amber-50 text-amber-800"
+                : "border-slate-200 bg-white text-slate-700"
+            }`}
+            role="status"
+          >
+            {verificationGate.message}
+          </p>
         ) : null}
         {statusError && <p className="text-sm text-amber-600">{statusError}</p>}
         {ageGateEnabled && ageGateBucket === "unsure" && !requiresIdAgeCheck && (
@@ -712,11 +726,11 @@ export function MediaStep() {
             </ul>
             <button
               type="button"
-              onClick={() => void (faceCheckEnabled ? beginLiveFaceCheck() : handleCreateSelfieSession())}
-              disabled={faceCheckEnabled ? submittingFaceCheck || capturingFaceCheckStep : !userId || creatingSession}
+              onClick={() => void handleCreateSelfieSession()}
+              disabled={!userId || creatingSession}
               className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {faceCheckEnabled ? "Retake live selfie" : creatingSession ? "Generating..." : "Retake selfie"}
+              {creatingSession ? "Generating..." : "Retake selfie"}
             </button>
           </div>
         )}
@@ -733,11 +747,11 @@ export function MediaStep() {
               {!ageGateBlocked && (
                 <button
                   type="button"
-                  onClick={() => void (faceCheckEnabled ? beginLiveFaceCheck() : handleCreateSelfieSession())}
-                  disabled={faceCheckEnabled ? submittingFaceCheck || capturingFaceCheckStep : !userId || creatingSession}
+                  onClick={() => void handleCreateSelfieSession()}
+                  disabled={!userId || creatingSession}
                   className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {faceCheckEnabled ? "Try live check again" : creatingSession ? "Generating..." : "Try again"}
+                  {creatingSession ? "Generating..." : "Try again"}
                 </button>
               )}
               <button
@@ -805,12 +819,83 @@ export function MediaStep() {
             Last live check: {formattedFaceCheckReason}
           </p>
         )}
+        {!identityStatus ? (
+          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            Checking your photo-review status…
+          </p>
+        ) : !baselineSelfieCaptureEnabled ? (
+          <p className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+            Baseline photo review is not required before you continue.
+          </p>
+        ) : selfieStatus === "approved" ? (
+          <p className="text-sm text-emerald-700">
+            Thanks! Your baseline selfie is approved and this intake step is ready.
+          </p>
+        ) : selfieStatus === "pending" ||
+          selfieStatus === "uploading" ||
+          selfieStatus === "needs_manual_review" ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Thanks — your photo is in review. Save and return later; this page will update when it is ready.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleCreateSelfieSession}
+                disabled={!userId || creatingSession}
+                className="inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {creatingSession
+                  ? "Generating..."
+                  : selfieStatus === "rejected"
+                    ? "Retake selfie"
+                    : "Generate QR code"}
+              </button>
+              <p className="text-xs text-slate-500">
+                QR codes expire after 15 minutes. You can generate a new one anytime.
+              </p>
+            </div>
+            {selfieSession && (
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-white bg-white p-4 text-center shadow-sm">
+                <QRCodeSVG value={selfieSession.captureUrl} size={180} />
+                <p className="text-sm text-slate-600">Open your phone camera and scan the QR to launch the capture page.</p>
+                <a
+                  href={selfieSession.captureUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+                >
+                  Open capture link
+                </a>
+              </div>
+            )}
+            <p className="text-xs text-slate-500">
+              Leave this page open. We'll refresh the status automatically once your selfie is uploaded and reviewed.
+            </p>
+          </div>
+        )}
         {faceCheckEnabled ? (
           <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">Live Face Check</h4>
+                <p className="text-xs text-slate-600">
+                  {faceCheckRequired
+                    ? faceCheck?.mode === "required_for_matching"
+                      ? "Required before matching unlocks; you can finish intake first."
+                      : "Required before messaging unlocks; you can finish intake first."
+                    : "Optional. It does not block intake."}
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${faceCheckStatusClass}`}
+              >
+                {faceCheckStatusLabel}
+              </span>
+            </div>
             {faceCheckStatus === "passed" ? (
-              <p className="text-sm text-emerald-700">
-                Selfie verification passed. You're ready to continue.
-              </p>
+              <p className="text-sm text-emerald-700">Your live Face Check has passed.</p>
             ) : !faceCheckSession ? (
               <div className="flex flex-wrap items-center gap-3">
                 <button
@@ -875,42 +960,7 @@ export function MediaStep() {
               </div>
             )}
           </div>
-        ) : selfieStatus === "approved" ? (
-          <p className="text-sm text-emerald-700">Thanks! Your selfie is approved - you're ready for concierge invitations.</p>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handleCreateSelfieSession}
-                disabled={!userId || creatingSession}
-                className="inline-flex items-center rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {creatingSession ? "Generating..." : "Generate QR code"}
-              </button>
-              <p className="text-xs text-slate-500">
-                QR codes expire after 15 minutes. You can generate a new one anytime.
-              </p>
-            </div>
-            {selfieSession && (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-white bg-white p-4 text-center shadow-sm">
-                <QRCodeSVG value={selfieSession.captureUrl} size={180} />
-                <p className="text-sm text-slate-600">Open your phone camera and scan the QR to launch the capture page.</p>
-                <a
-                  href={selfieSession.captureUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-semibold text-brand-600 hover:text-brand-700"
-                >
-                  Open capture link
-                </a>
-              </div>
-            )}
-            <p className="text-xs text-slate-500">
-              Leave this page open. We'll refresh the status automatically once your selfie is uploaded and reviewed.
-            </p>
-          </div>
-        )}
+        ) : null}
         {faceCheckNotice ? <p className="text-sm text-emerald-700">{faceCheckNotice}</p> : null}
         {faceCheckError ? <p className="text-sm text-red-600">{faceCheckError}</p> : null}
         {cameraError ? <p className="text-sm text-red-600">{cameraError}</p> : null}

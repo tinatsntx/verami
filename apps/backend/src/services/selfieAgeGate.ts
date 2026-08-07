@@ -193,7 +193,7 @@ export async function evaluateSelfieAgeGate(input: { image: Buffer }): Promise<S
   }
 
   try {
-    const image = sharp(input.image, { failOnError: false });
+    const image = sharp(input.image, { failOn: 'none' });
     const metadata = await image.metadata();
     const width = metadata.width ?? 0;
     const height = metadata.height ?? 0;

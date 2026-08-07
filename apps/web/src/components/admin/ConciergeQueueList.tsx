@@ -8,7 +8,7 @@ import {
 } from '../../lib/conciergeActionability';
 
 type ConciergeQueueListProps = {
-  coverage: ConciergeQueueCoverage;
+  coverage?: ConciergeQueueCoverage | null;
   bucketCounts: Record<ConciergeQueueBucket, number>;
   members: QueueMember[];
   matches: QueueMatch[];
@@ -104,31 +104,44 @@ export function ConciergeQueueList({
             </p>
           </div>
         ) : null}
-        <div
-          className={`mt-3 rounded-xl border p-3 ${
-            coverage.scanTruncated
-              ? 'border-amber-200 bg-amber-50'
-              : 'border-emerald-200 bg-emerald-50'
-          }`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-600">
-            Queue coverage
-          </p>
-          <p className="mt-1 text-xs text-slate-700">
-            Showing {coverage.returnedMatches} prioritized{' '}
-            {coverage.returnedMatches === 1 ? 'match' : 'matches'} and {coverage.returnedMembers}{' '}
-            {coverage.returnedMembers === 1 ? 'member' : 'members'} from {coverage.scannedMatches}{' '}
-            scanned of {coverage.totalCandidateMatches} candidate matches.
-          </p>
-          <p className="mt-1 text-[11px] text-slate-600">
-            Bucket counts reflect returned items only.
-            {coverage.scanTruncated
-              ? ` Candidate scanning reached its ${coverage.scanLimit}-match cap.`
-              : coverage.returnTruncated
-                ? ` Results are prioritized to ${coverage.matchReturnLimit} matches and ${coverage.memberReturnLimit} members.`
-                : ' The full candidate set is visible.'}
-          </p>
-        </div>
+        {coverage ? (
+          <div
+            className={`mt-3 rounded-xl border p-3 ${
+              coverage.scanTruncated
+                ? 'border-amber-200 bg-amber-50'
+                : 'border-emerald-200 bg-emerald-50'
+            }`}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+              Queue coverage
+            </p>
+            <p className="mt-1 text-xs text-slate-700">
+              Showing {coverage.returnedMatches} prioritized{' '}
+              {coverage.returnedMatches === 1 ? 'match' : 'matches'} and{' '}
+              {coverage.returnedMembers} {coverage.returnedMembers === 1 ? 'member' : 'members'} from{' '}
+              {coverage.scannedMatches} scanned of {coverage.totalCandidateMatches} candidate matches.
+            </p>
+            <p className="mt-1 text-[11px] text-slate-600">
+              Bucket counts reflect returned items only.
+              {coverage.scanTruncated
+                ? ` Candidate scanning reached its ${coverage.scanLimit}-match cap.`
+                : coverage.returnTruncated
+                  ? ` Results are prioritized to ${coverage.matchReturnLimit} matches and ${coverage.memberReturnLimit} members.`
+                  : ' The full candidate set is visible.'}
+            </p>
+          </div>
+        ) : (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-600">
+              Queue coverage unavailable
+            </p>
+            <p className="mt-1 text-xs text-slate-700">
+              This backend response predates coverage reporting. Showing {matches.length} returned{' '}
+              {matches.length === 1 ? 'match' : 'matches'} and {members.length} returned{' '}
+              {members.length === 1 ? 'member' : 'members'}; bucket counts reflect returned items only.
+            </p>
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           {(Object.keys(conciergeQueueBucketLabels) as ConciergeQueueBucket[]).map((bucket) => (
             <button

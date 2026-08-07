@@ -40,7 +40,7 @@ type SessionContextValue = {
   verifyEmail: (token: string) => Promise<void>;
   startSms: (phone: string) => Promise<StartSmsResponse>;
   verifySms: (phone: string, code: string) => Promise<void>;
-  saveDraft: (payload: unknown) => Promise<void>;
+  saveDraft: (payload: unknown, currentStep?: string) => Promise<void>;
   submitDraft: (payload?: unknown) => Promise<SubmitIntakeResponse>;
   logout: () => Promise<void>;
   setSession: (next: SessionResponse | null) => void;
@@ -56,8 +56,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [, forceTick] = useState(0);
 
   const loading = loadingRef.current;
-  const sessionEmail = session?.user.email ?? null;
-
   const refresh = useCallback(async () => {
     loadingRef.current = true;
     forceTick((count) => count + 1);
@@ -200,10 +198,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const saveDraft = useCallback(
-    async (payload: unknown) => {
+    async (payload: unknown, currentStep?: string) => {
       const attempt = async () => {
         setError(null);
-        await saveIntakeDraft(payload, sessionEmail);
+        await saveIntakeDraft(payload, currentStep);
       };
 
       const handleHttpError = (httpError: HttpError) => {
@@ -244,7 +242,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     },
-    [refresh, sessionEmail],
+    [refresh],
   );
 
   const submitDraft = useCallback(

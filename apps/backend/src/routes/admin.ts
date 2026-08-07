@@ -27,7 +27,6 @@ import { voidPaypalAuthorization } from "../services/paypalClient.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
 import { asyncHandler } from "../middleware/errors";
 import { validateResource } from "../middleware/validateResource";
-import { intakeDraftStore } from "../services/intakeDraftStore";
 import {
   buildLaunchGateConfigForRegion,
   getRegionLaunchConfig,
@@ -150,6 +149,9 @@ const experimentOverrideSchema = z.object({
 const conciergeWorkspaceQuerySchema = z.object({
   memberId: z.string().uuid().optional(),
   matchId: z.string().uuid().optional(),
+});
+const waitlistContactListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(1000).default(500),
 });
 const conciergeActionTypeValues = [
   "member_follow_up",
@@ -716,6 +718,15 @@ const isForeignKeyConstraintError = (error: unknown): boolean => {
 const SELFIE_PENDING_STATUSES = ["pending", "needs_manual_review", "PENDING", "NEEDS_MANUAL_REVIEW"] as const;
 const SELFIE_REVIEWED_STATUSES = ["approved", "rejected", "APPROVED", "REJECTED"] as const;
 
+const SELFIE_VERIFICATION_TRANSITION_SELECT = {
+  phoneVerified: true,
+  selfieStatus: true,
+} satisfies Prisma.UserSelect;
+
+const buildSelfieVerificationAuditSnapshot = (user: { selfieStatus: string }) => ({
+  selfieStatus: user.selfieStatus,
+});
+
 const ADMIN_MUTATION_USER_SELECT = {
   id: true,
   email: true,
@@ -839,6 +850,7 @@ async function safeDeleteMany(label: string, op: () => Promise<unknown>): Promis
 }
 
 async function deleteUserAssociations(client: any, userId: string, normalizedEmail: string | null) {
+  await safeDeleteMany("intakeDraft", () => client.intakeDraft.deleteMany({ where: { userId } }));
   await safeDeleteMany("matchMessage", () => client.matchMessage.deleteMany({ where: { senderId: userId } }));
   await safeDeleteMany("report", () =>
     client.report.deleteMany({ where: { OR: [{ reporter: userId }, { reported: userId }] } }),
@@ -941,7 +953,6 @@ async function purgeUserAssociations(params: { userId: string; email?: string | 
   const normalizedEmail = normalizeEmail(params.email);
 
   await deleteUserAssociations(prisma, userId, normalizedEmail);
-  if (normalizedEmail) intakeDraftStore.clear(normalizedEmail);
 }
 
 async function resetUserData(params: { userId: string; email?: string | null }) {
@@ -1006,9 +1017,6 @@ async function resetUserData(params: { userId: string; email?: string | null }) 
     });
   });
 
-  if (normalizedEmail) {
-    intakeDraftStore.clear(normalizedEmail);
-  }
 }
 
 router.use(adminLimiter as unknown as express.RequestHandler);
@@ -1563,7 +1571,10 @@ router.post("/selfies/:userId/approve", validateResource({ params: z.object({ us
   const notes = (req.body?.notes as string | undefined)?.trim();
 
   const result = await prisma.$transaction(async (tx) => {
-    const before = await tx.user.findUnique({ where: { id: userId } });
+    const before = await tx.user.findUnique({
+      where: { id: userId },
+      select: SELFIE_VERIFICATION_TRANSITION_SELECT,
+    });
     if (!before) {
       return { before: null, updated: null };
     }
@@ -1575,6 +1586,7 @@ router.post("/selfies/:userId/approve", validateResource({ params: z.object({ us
         selfieReviewReason: notes ?? "manual_approved",
         selfieLastCheckedAt: new Date(),
       },
+      select: SELFIE_VERIFICATION_TRANSITION_SELECT,
     });
 
     if (before.selfieStatus !== updated.selfieStatus) {
@@ -1604,8 +1616,8 @@ router.post("/selfies/:userId/approve", validateResource({ params: z.object({ us
       action: "selfie.approve",
       entityType: "user",
       entityId: userId,
-      before: result.before,
-      after: result.updated,
+      before: buildSelfieVerificationAuditSnapshot(result.before),
+      after: buildSelfieVerificationAuditSnapshot(result.updated),
       notes,
       requestId: (req as any).requestId,
       payloadSummary: { userId, status: "approved" }
@@ -1620,7 +1632,10 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
   const reason = (req.body?.reason as string | undefined)?.trim() || "manual_rejected";
 
   const result = await prisma.$transaction(async (tx) => {
-    const before = await tx.user.findUnique({ where: { id: userId } });
+    const before = await tx.user.findUnique({
+      where: { id: userId },
+      select: SELFIE_VERIFICATION_TRANSITION_SELECT,
+    });
     if (!before) {
       return { before: null, updated: null };
     }
@@ -1632,6 +1647,7 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
         selfieReviewReason: reason,
         selfieLastCheckedAt: new Date(),
       },
+      select: SELFIE_VERIFICATION_TRANSITION_SELECT,
     });
 
     if (before.selfieStatus !== updated.selfieStatus) {
@@ -1659,8 +1675,8 @@ router.post("/selfies/:userId/reject", validateResource({ params: z.object({ use
       action: "selfie.reject",
       entityType: "user",
       entityId: userId,
-      before: result.before,
-      after: result.updated,
+      before: buildSelfieVerificationAuditSnapshot(result.before),
+      after: buildSelfieVerificationAuditSnapshot(result.updated),
       notes: reason,
       requestId: (req as any).requestId,
       payloadSummary: { userId, status: "rejected" }
@@ -2763,6 +2779,47 @@ router.get(
         derivedRates: alerts.derivedRates,
         alerts: alerts.alerts,
       },
+    });
+  }),
+);
+
+router.get(
+  "/waitlist/contacts",
+  validateResource({ query: waitlistContactListQuerySchema }),
+  asyncHandler(async (req, res) => {
+    const limit = (req.query as unknown as z.infer<typeof waitlistContactListQuerySchema>).limit;
+    const rows = await prisma.waitlistEntry.findMany({
+      where: {
+        email: { not: null },
+        emailConsentAt: { not: null },
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: limit + 1,
+      select: {
+        createdAt: true,
+        email: true,
+        intent: true,
+        emailConsentAt: true,
+        source: true,
+        zip: true,
+      },
+    });
+    const truncated = rows.length > limit;
+    const items = rows.slice(0, limit).map((row) => ({
+      email: row.email,
+      intent: row.intent,
+      zip: row.zip,
+      source: row.source,
+      joinedAt: row.createdAt.toISOString(),
+      consentedAt: row.emailConsentAt?.toISOString() ?? null,
+    }));
+
+    res.json({
+      ok: true,
+      generatedAt: new Date().toISOString(),
+      count: items.length,
+      truncated,
+      items,
     });
   }),
 );

@@ -39,7 +39,7 @@ function parseForcedOutcome(raw: string | undefined): StubIdAgeCheckOutcome | nu
 
 async function hasSufficientImageQuality(image: Buffer): Promise<boolean> {
   try {
-    const metadata = await sharp(image, { failOnError: false }).metadata();
+    const metadata = await sharp(image, { failOn: 'none' }).metadata();
     const width = metadata.width ?? 0;
     const height = metadata.height ?? 0;
     return Math.min(width, height) >= 480;

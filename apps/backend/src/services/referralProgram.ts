@@ -102,8 +102,9 @@ export async function applyMembershipCredit(params: {
   source: MembershipSource;
   type: CreditType;
   metadata?: Prisma.InputJsonValue | null;
+  dedupeKey?: string | null;
 }): Promise<Date | null> {
-  const { userId, months, source, type, metadata } = params;
+  const { userId, months, source, type, metadata, dedupeKey } = params;
   const now = new Date();
   if (!hasDelegateMethod(prisma.creditLedger, "create")) {
     if (isProduction) {
@@ -113,47 +114,68 @@ export async function applyMembershipCredit(params: {
     return null;
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({
-      where: { id: userId },
-      select: { membershipActiveUntil: true, membershipStatus: true, planStatus: true },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { membershipActiveUntil: true, membershipStatus: true, planStatus: true },
+      });
+      if (!user) {
+        throw new Error("user_not_found");
+      }
+
+      const updatedUntil = resolveActiveUntil(user.membershipActiveUntil, months, now);
+      const active = isMembershipActive({
+        planStatus: user.planStatus,
+        membershipActiveUntil: updatedUntil,
+      });
+
+      const data: Prisma.UserUpdateInput = {
+        membershipActiveUntil: updatedUntil,
+        membershipStatus: active ? "ACTIVE" : "INACTIVE",
+      };
+      if (months > 0) {
+        data.membershipSource = source;
+      }
+
+      await tx.user.update({
+        where: { id: userId },
+        data,
+      });
+
+      await tx.creditLedger.create({
+        data: {
+          userId,
+          type,
+          months,
+          metadata: metadata ?? undefined,
+          dedupeKey: dedupeKey ?? undefined,
+        },
+      });
+
+      return updatedUntil;
     });
-    if (!user) {
-      throw new Error("user_not_found");
+  } catch (error) {
+    if (dedupeKey && isDedupeKeyConflict(error)) {
+      const existingUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { membershipActiveUntil: true },
+      });
+      return existingUser?.membershipActiveUntil ?? null;
     }
+    throw error;
+  }
+}
 
-    const updatedUntil = resolveActiveUntil(user.membershipActiveUntil, months, now);
-    const active = isMembershipActive({
-      planStatus: user.planStatus,
-      membershipActiveUntil: updatedUntil,
-    });
-
-    const data: Prisma.UserUpdateInput = {
-      membershipActiveUntil: updatedUntil,
-      membershipStatus: active ? "ACTIVE" : "INACTIVE",
-    };
-    if (months > 0) {
-      data.membershipSource = source;
-    }
-
-    await tx.user.update({
-      where: { id: userId },
-      data,
-    });
-
-    await tx.creditLedger.create({
-      data: {
-        userId,
-        type,
-        months,
-        metadata: metadata ?? undefined,
-      },
-    });
-
-    return updatedUntil;
-  });
-
-  return result;
+function isDedupeKeyConflict(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") {
+    return false;
+  }
+  const target = error.meta?.target;
+  if (Array.isArray(target)) {
+    return target.some((value) => String(value).includes("dedupe_key"));
+  }
+  return typeof target === "string" && target.includes("dedupe_key");
 }
 
 export async function maybeHandleAcceptedUser(userId: string, regionKey?: string | null): Promise<void> {
@@ -164,7 +186,7 @@ export async function maybeHandleAcceptedUser(userId: string, regionKey?: string
     return;
   }
 
-  if (REFERRAL_CREDITS_ENABLED && !hasDelegateMethod(prisma.creditLedger, "findFirst")) {
+  if (REFERRAL_CREDITS_ENABLED && !hasDelegateMethod(prisma.creditLedger, "create")) {
     if (isProduction) {
       throw new Error("Referral models are unavailable in Prisma client.");
     }
@@ -191,19 +213,14 @@ export async function maybeHandleAcceptedUser(userId: string, regionKey?: string
   const config = await getReferralConfig(regionKey);
 
   if (REFERRAL_CREDITS_ENABLED && config.foundingMonths > 0) {
-    const existing = await prisma.creditLedger.findFirst({
-      where: { userId, type: "FOUNDING" },
-      select: { id: true },
+    await applyMembershipCredit({
+      userId,
+      months: config.foundingMonths,
+      source: "FOUNDING",
+      type: "FOUNDING",
+      metadata: { reason: "accepted_user" },
+      dedupeKey: `founding:${userId}`,
     });
-    if (!existing) {
-      await applyMembershipCredit({
-        userId,
-        months: config.foundingMonths,
-        source: "FOUNDING",
-        type: "FOUNDING",
-        metadata: { reason: "accepted_user" },
-      });
-    }
   }
 
   await prisma.referral.updateMany({

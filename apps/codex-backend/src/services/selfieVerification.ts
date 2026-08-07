@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 
 export type SelfieVerificationDecision = 'approve' | 'reject' | 'needs_manual_review';
 
@@ -25,7 +25,7 @@ const MIN_CONTRAST = 20;
 const MIN_LAPLACIAN_STDEV = 10;
 
 export async function verifySelfie(input: VerifySelfieInput): Promise<SelfieVerificationResult> {
-  const image = sharp(input.image, { failOnError: false });
+  const image = sharp(input.image, { failOn: 'none' });
   const metadata = await image.metadata();
   const width = metadata.width ?? undefined;
   const height = metadata.height ?? undefined;
@@ -79,7 +79,7 @@ function round3(value: number): number {
   return Number(value.toFixed(3));
 }
 
-async function computeLaplacianStdev(image: sharp.Sharp): Promise<number | null> {
+async function computeLaplacianStdev(image: Sharp): Promise<number | null> {
   try {
     const resized = image
       .clone()

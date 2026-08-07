@@ -31,6 +31,9 @@ test('redirects unauthenticated admin and ops routes to login', async ({ page })
 
 test.describe('Admin ops health', () => {
   test('renders the read-only pilot health and trust registry surfaces', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.stack ?? error.message));
+
     await mockAuthenticatedUser(page, {
       userId: 'admin-user-1',
       email: 'admin@example.com',
@@ -2127,6 +2130,8 @@ test.describe('Admin ops health', () => {
     await page.goto('/admin/ops');
 
     await expect(page.getByRole('heading', { name: 'Pilot support dashboard' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(pageErrors).toEqual([]);
     await expect(page.getByRole('heading', { name: 'Release evidence controls' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Launch readiness' })).toBeVisible();
     await expect(
@@ -2136,6 +2141,7 @@ test.describe('Admin ops health', () => {
     await expect(page.getByRole('heading', { name: '72-hour watch mode' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Pilot KPIs' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Trust registry' })).toBeVisible();
+    await expect(page.getByText('Queue coverage unavailable')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Verification, moderation, and concierge' }),
     ).toBeVisible();

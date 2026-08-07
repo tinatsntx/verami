@@ -49,9 +49,12 @@ const resolveReadKeys = (prefix: string, userId?: string | null, email?: string 
   if (rawEmail && rawEmail !== normalizedEmail) {
     keys.push(buildKey(prefix, rawEmail));
   }
-  // Keep the anonymous fallback key in the read path so drafts started before
-  // authentication can be migrated once we know user/email identifiers.
-  keys.push(buildKey(prefix, "unknown"));
+  // Anonymous storage is intentionally isolated. Once an account identifier is
+  // known, adopting the shared fallback could attach another person's answers
+  // to the signed-in account on a shared browser.
+  if (!userId && !normalizedEmail && !rawEmail) {
+    keys.push(buildKey(prefix, "unknown"));
+  }
   return Array.from(new Set(keys));
 };
 
@@ -171,6 +174,20 @@ export function clearLocalIntakeDraft(userId?: string | null, email?: string | n
     resolveReadKeys(DRAFT_KEY_PREFIX, userId, email).forEach((key) => {
       window.localStorage.removeItem(key);
     });
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function clearAllLocalIntakeDrafts(): void {
+  if (typeof window === "undefined") return;
+  try {
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.localStorage.key(index);
+      if (key?.startsWith(`${DRAFT_KEY_PREFIX}:`)) {
+        window.localStorage.removeItem(key);
+      }
+    }
   } catch {
     // ignore storage failures
   }

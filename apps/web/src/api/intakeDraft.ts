@@ -1,10 +1,16 @@
 import { getJSON, postJSON, HttpError } from './http';
-import { readLocalIntakeDraft, writeLocalIntakeDraft } from './intakeStorage';
+import {
+  clearAllLocalIntakeDrafts,
+  readLocalIntakeDraft,
+  writeLocalIntakeDraft,
+} from './intakeStorage';
 import type { IntakeDraft, IntakeSubmitInput } from '../schemas/intake';
 
 type IntakeDraftResponse = {
   ok?: boolean;
   draft?: IntakeDraft | null;
+  currentStep?: string | null;
+  status?: string | null;
   updatedAt?: string | null;
 };
 
@@ -96,7 +102,18 @@ function pickPreferredDraft(
 export async function fetchIntakeDraft(params: {
   userId?: string | null;
   email?: string | null;
+  authenticated?: boolean;
 }): Promise<IntakeDraft | null> {
+  const authenticated = params.authenticated || Boolean(params.userId);
+  if (authenticated) {
+    // Durable account-owned drafts are the only source of truth after sign-in.
+    // Purge legacy browser copies so sensitive intake answers are not retained
+    // on a shared device or revived after a server-side delete.
+    clearAllLocalIntakeDrafts();
+    const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft`);
+    return data?.draft ?? null;
+  }
+
   const normalizedEmail = normalizeEmail(params.email);
   const local = readLocalIntakeDraft(params.userId, normalizedEmail ?? params.email ?? null);
   const localCandidate: DraftCandidate | null = local?.draft
@@ -107,13 +124,12 @@ export async function fetchIntakeDraft(params: {
       }
     : null;
 
-  if (!normalizedEmail) {
+  if (!params.userId && !normalizedEmail) {
     return localCandidate?.draft ?? null;
   }
 
   try {
-    const query = encodeURIComponent(normalizedEmail);
-    const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft?email=${query}`);
+    const data = await getJSON<IntakeDraftResponse>(`/v1/intake/draft`);
     const primaryCandidate: DraftCandidate | null = data?.draft
       ? {
           draft: data.draft,
@@ -121,6 +137,8 @@ export async function fetchIntakeDraft(params: {
           source: 'primary',
         }
       : null;
+    // A reachable authenticated account owns the durable server record. Local
+    // storage remains a recovery fallback only when no server draft exists.
     const selected = pickPreferredDraft(localCandidate, primaryCandidate);
     if (selected) {
       if (selected.source !== 'local') {
@@ -145,20 +163,21 @@ export async function saveIntakeDraft(params: {
   userId?: string | null;
   email?: string | null;
   draft: IntakeDraft;
+  currentStep?: string;
+  authenticated?: boolean;
 }): Promise<void> {
   const normalizedEmail = normalizeEmail(params.email);
-  writeLocalIntakeDraft(params.draft, params.userId, normalizedEmail ?? params.email ?? null);
-  if (!normalizedEmail) {
+  const authenticated = params.authenticated || Boolean(params.userId);
+  if (!authenticated) {
+    writeLocalIntakeDraft(params.draft, undefined, normalizedEmail ?? params.email ?? null);
     return;
   }
-  try {
-    await postJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
-      email: normalizedEmail,
-      draft: params.draft,
-    });
-  } catch {
-    // Local draft already persisted.
-  }
+
+  clearAllLocalIntakeDrafts();
+  await postJSON<{ ok?: boolean }>(`/v1/intake/save-draft`, {
+    draft: params.draft,
+    currentStep: params.currentStep,
+  });
 }
 
 type IntakeSubmitResponse = {

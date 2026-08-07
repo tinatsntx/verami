@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { readLocalIntakeDraft, writeLocalIntakeDraft } from "./intakeStorage";
+import {
+  clearAllLocalIntakeDrafts,
+  readLocalIntakeDraft,
+  writeLocalIntakeDraft,
+} from "./intakeStorage";
 import { createEmptyDraft } from "../schemas/intake";
 
 const DRAFT_PREFIX = "verami:intake-draft";
@@ -41,8 +45,9 @@ describe("intakeStorage", () => {
     expect(window.localStorage.getItem(migratedKey)).toBeTruthy();
   });
 
-  it("reads drafts from anonymous key and migrates once user identity exists", () => {
+  it("does not adopt an anonymous draft once user identity exists", () => {
     const draft = createEmptyDraft();
+    draft.basics.displayName = "Someone else";
     const unknownKey = `${DRAFT_PREFIX}:unknown`;
     const payload = {
       version: 1,
@@ -52,9 +57,38 @@ describe("intakeStorage", () => {
     window.localStorage.setItem(unknownKey, JSON.stringify(payload));
 
     const result = readLocalIntakeDraft("user-2", "known@example.com");
-    expect(result?.draft).toEqual(draft);
+    expect(result).toBeNull();
 
     const migratedKey = `${DRAFT_PREFIX}:user-2`;
-    expect(window.localStorage.getItem(migratedKey)).toBeTruthy();
+    expect(window.localStorage.getItem(migratedKey)).toBeNull();
+    expect(window.localStorage.getItem(unknownKey)).toBeTruthy();
+  });
+
+  it("keeps anonymous drafts available only before identity is known", () => {
+    const draft = createEmptyDraft();
+    draft.basics.displayName = "Anonymous";
+    const unknownKey = `${DRAFT_PREFIX}:unknown`;
+    window.localStorage.setItem(
+      unknownKey,
+      JSON.stringify({
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        draft,
+      }),
+    );
+
+    expect(readLocalIntakeDraft(null, null)?.draft.basics.displayName).toBe("Anonymous");
+  });
+
+  it("purges every legacy browser draft without removing status records", () => {
+    window.localStorage.setItem(`${DRAFT_PREFIX}:first@example.com`, "first");
+    window.localStorage.setItem(`${DRAFT_PREFIX}:second@example.com`, "second");
+    window.localStorage.setItem("verami:intake-status:first@example.com", "status");
+
+    clearAllLocalIntakeDrafts();
+
+    expect(window.localStorage.getItem(`${DRAFT_PREFIX}:first@example.com`)).toBeNull();
+    expect(window.localStorage.getItem(`${DRAFT_PREFIX}:second@example.com`)).toBeNull();
+    expect(window.localStorage.getItem("verami:intake-status:first@example.com")).toBe("status");
   });
 });

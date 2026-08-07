@@ -249,6 +249,7 @@ model User {
   rcfaUpdatedAt           DateTime?   @map("rcfa_updated_at")
 
   profile                 Profile?
+  intakeDraft             IntakeDraft?
   valuesMap               ValuesMap?
   preferences             Preferences?
   matchSlate              MatchSlate?
@@ -301,6 +302,20 @@ model User {
   moderationCasesReporter ModerationCase[] @relation("ModerationCaseReporter")
 
   @@map("users")
+}
+
+model IntakeDraft {
+  userId      String   @id @db.Uuid @map("user_id")
+  payload     Json
+  currentStep String   @default("account") @map("current_step")
+  status      String   @default("DRAFT")
+  submittedAt DateTime? @map("submitted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("intake_drafts")
 }
 
 model Profile {
@@ -1271,6 +1286,7 @@ model CreditLedger {
   type      CreditType
   months    Int      @map("months_int")
   metadata  Json?    @map("metadata_json")
+  dedupeKey String?  @unique @map("dedupe_key")
   createdAt DateTime @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1400,19 +1416,23 @@ model PilotKpiDaily {
 }
 
 model WaitlistEntry {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now()) @map("created_at")
-  email     String?
-  phone     String?
-  source    String?
-  ip        String?
-  userAgent String?  @map("user_agent")
-  ipCountry String?  @map("ip_country")
-  ipRegion  String?  @map("ip_region")
-  ipCity    String?  @map("ip_city")
-  latTrunc  Float?   @map("lat_trunc")
-  lngTrunc  Float?   @map("lng_trunc")
-  zip       String?
+  id             String   @id @default(cuid())
+  createdAt      DateTime @default(now()) @map("created_at")
+  email          String?
+  emailKey       String?  @unique @map("email_key")
+  phone          String?
+  phoneKey       String?  @unique @map("phone_key")
+  intent         String?
+  emailConsentAt DateTime? @map("email_consent_at")
+  source         String?
+  ip             String?
+  userAgent      String?  @map("user_agent")
+  ipCountry      String?  @map("ip_country")
+  ipRegion       String?  @map("ip_region")
+  ipCity         String?  @map("ip_city")
+  latTrunc       Float?   @map("lat_trunc")
+  lngTrunc       Float?   @map("lng_trunc")
+  zip            String?
 
   @@map("waitlist_entries")
 }

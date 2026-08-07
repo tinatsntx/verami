@@ -9,6 +9,7 @@ const app = createApp();
 
 const userUpdateMock = vi.spyOn(prisma.user, "update");
 const waitlistCreateMock = vi.spyOn(prisma.waitlistEntry, "create");
+const waitlistFindFirstMock = vi.spyOn(prisma.waitlistEntry, "findFirst");
 const regionFindManyMock = vi.spyOn(prisma.regionLaunchConfig, "findMany");
 const regionFindUniqueMock = vi.spyOn(prisma.regionLaunchConfig, "findUnique");
 const regionCreateMock = vi.spyOn(prisma.regionLaunchConfig, "create");
@@ -19,6 +20,7 @@ describe("launch gate API", () => {
     lookupIpGeoMock.mockReset();
     userUpdateMock.mockReset();
     waitlistCreateMock.mockReset();
+    waitlistFindFirstMock.mockReset();
     regionFindManyMock.mockReset();
     regionFindUniqueMock.mockReset();
     regionCreateMock.mockReset();
@@ -40,6 +42,7 @@ describe("launch gate API", () => {
 
     regionFindManyMock.mockResolvedValue([defaultRegion]);
     regionFindUniqueMock.mockResolvedValue(defaultRegion);
+    waitlistFindFirstMock.mockResolvedValue(null);
   });
 
   it("returns IN_PILOT for GPS in pilot radius", async () => {
@@ -87,6 +90,8 @@ describe("launch gate API", () => {
         lng: -96.79765,
         zip: "75001",
         source: "app",
+        intent: "serious_partnership",
+        emailConsent: true,
       })
       .expect(200);
 

@@ -2,6 +2,14 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../src/services/userActivity", () => ({
+  recordUserActivity: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../../src/services/referralProgram", () => ({
+  maybeHandleAcceptedUser: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
 import * as candidateRepository from "../../src/match/candidateRepository";
@@ -101,7 +109,26 @@ describe("matches API", () => {
       },
     };
 
-    const submitRes = await request(app).post("/v1/intake/submit").send(intakePayload).expect(200);
+    userFindUniqueMock.mockResolvedValueOnce({
+      id: "seeker-1",
+      email,
+      intakeComplete: false,
+      valuesMap: { map: {} },
+      phoneVerified: true,
+      phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
+      phoneVerification: null,
+      selfieStatus: "approved",
+    } as any);
+    const transactionMock = vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (callback: any) => callback({
+      user: { update: vi.fn().mockResolvedValue({ id: "seeker-1" }) },
+      intakeDraft: { upsert: vi.fn().mockResolvedValue({}) },
+    }));
+    const submitRes = await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${token}`)
+      .send(intakePayload)
+      .expect(200);
+    transactionMock.mockRestore();
     const sanitized = submitRes.body.submission;
 
     expect(sanitized.preferences).not.toHaveProperty("interests");

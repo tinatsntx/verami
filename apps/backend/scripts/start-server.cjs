@@ -1,24 +1,23 @@
 #!/usr/bin/env node
 
-const { spawnSync } = require("node:child_process");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const {
+  baselineEmptyDatabase,
+  inspectDatabaseState,
+  listMigrationNames,
+} = require('./database-bootstrap.cjs');
 
-const projectRoot = path.resolve(__dirname, "..");
-const DEFAULT_AUTO_RESOLVE_MIGRATION = "20260104194500_invite_launch_mode";
-const MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION = {
-  "20260104194500_invite_launch_mode": "prisma/bootstrap_mark_invite_launch_mode_applied.sql",
-  "20260105120000_add_referral_credits": "prisma/bootstrap_mark_referral_credits_applied.sql",
-  "20260115120000_add_moderation_signals":
-    "prisma/bootstrap_mark_moderation_signals_applied.sql",
-};
+const projectRoot = path.resolve(__dirname, '..');
+const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 function run(command, args) {
-  const result = spawnSync(command, args, {
+  const executable = process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : command;
+  const executableArgs = process.platform === 'win32' ? ['/d', '/s', '/c', command, ...args] : args;
+  const result = spawnSync(executable, executableArgs, {
     cwd: projectRoot,
-    stdio: "pipe",
-    encoding: "utf8",
+    stdio: 'pipe',
+    encoding: 'utf8',
     env: process.env,
   });
 
@@ -32,266 +31,81 @@ function run(command, args) {
   return result;
 }
 
-function isKnownMigrateBlockingError(result) {
-  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.toLowerCase();
-  return (
-    combined.includes("error: p3009") ||
-    combined.includes("error: p3018") ||
-    combined.includes("a migration failed to apply") ||
-    combined.includes("failed migrations in the target database") ||
-    isMigrationNameUniqueConstraintError(result)
-  );
-}
-
-function parseFailedMigrationName(result) {
-  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-  const fromMessage =
-    combined.match(/Migration name:\s*([a-z0-9_]+)/i) ??
-    combined.match(/The `([^`]+)` migration started at/i) ??
-    combined.match(/with migration_name="([^"]+)"/i);
-  return fromMessage ? fromMessage[1] : null;
-}
-
-function isMigrationNameUniqueConstraintError(result) {
-  const combined = `${result.stdout ?? ""}\n${result.stderr ?? ""}`.toLowerCase();
-  return combined.includes("error: p2002") && combined.includes("migration_name");
-}
-
-function autoResolveMigrationName() {
-  const raw = process.env.PRISMA_AUTO_RESOLVE_FAILED_MIGRATION;
-  if (raw && raw.trim()) {
-    return raw.trim();
-  }
-  return DEFAULT_AUTO_RESOLVE_MIGRATION;
-}
-
-function migrationHistoryHealSqlFile(migrationName) {
-  if (!migrationName) {
-    return null;
-  }
-  return MIGRATION_HISTORY_HEAL_SQL_FILE_BY_MIGRATION[migrationName] ?? null;
-}
-
-function isSafeMigrationName(migrationName) {
-  return /^[a-z0-9_]+$/i.test(migrationName);
-}
-
-function buildGenericMigrationHistoryHealSql(migrationName) {
-  return `UPDATE "_prisma_migrations"
-SET
-  "finished_at" = COALESCE("finished_at", CURRENT_TIMESTAMP),
-  "rolled_back_at" = NULL,
-  "logs" = NULL,
-  "applied_steps_count" = CASE
-    WHEN "applied_steps_count" > 0 THEN "applied_steps_count"
-    ELSE 1
-  END
-WHERE "migration_name" = '${migrationName}'
-  AND "finished_at" IS NULL;
-`;
-}
-
-function writeTempMigrationHistoryHealSql(migrationName) {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "prisma-heal-"));
-  const tempFile = path.join(tempDir, "migration-heal.sql");
-  fs.writeFileSync(tempFile, buildGenericMigrationHistoryHealSql(migrationName), "utf8");
-  return { tempDir, tempFile };
-}
-
-function runDirectMigrationHistoryHeal(migrationName) {
-  let healSqlFile = migrationHistoryHealSqlFile(migrationName);
-  let tempSqlFileContext = null;
-  if (!healSqlFile) {
-    if (!isSafeMigrationName(migrationName)) {
-      console.warn(
-        `[startup] skipping generic migration history heal because migration name '${migrationName}' is not safe.`,
-      );
-      return false;
-    }
-    tempSqlFileContext = writeTempMigrationHistoryHealSql(migrationName);
-    healSqlFile = tempSqlFileContext.tempFile;
-    console.warn(
-      `[startup] no dedicated migration history heal SQL for '${migrationName}'; using generic heal.`,
-    );
-  }
-
-  if (!healSqlFile) {
-    return false;
-  }
-
-  console.warn(
-    `[startup] attempting direct migration history heal for '${migrationName}' using '${healSqlFile}'.`,
-  );
-
-  const healResult = run(npxCommand, [
-    "prisma",
-    "db",
-    "execute",
-    "--schema",
-    "prisma/schema.prisma",
-    "--file",
-    healSqlFile,
-  ]);
-
-  if (tempSqlFileContext) {
-    try {
-      fs.rmSync(tempSqlFileContext.tempDir, { recursive: true, force: true });
-    } catch (cleanupError) {
-      console.warn(
-        `[startup] failed to clean up temporary migration heal SQL: ${cleanupError?.message ?? cleanupError}`,
-      );
-    }
-  }
-
-  if (healResult.status === 0) {
-    console.warn("[startup] direct migration history heal succeeded.");
-    return true;
-  }
-
-  console.warn("[startup] direct migration history heal failed.");
-  return false;
-}
-
-function dbPushEnabled() {
-  const raw = process.env.PRISMA_DB_PUSH_ON_P3009;
-  if (!raw) return false;
-  return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
-}
-
-function migrateRecoveryAttemptLimit() {
-  const raw = Number.parseInt(process.env.PRISMA_MIGRATE_RECOVERY_ATTEMPTS ?? "12", 10);
-  if (Number.isNaN(raw) || raw < 1) {
-    return 12;
-  }
-  return raw;
-}
-
-function rcfaBootstrapEnabled() {
-  const raw = process.env.PRISMA_RCFA_BOOTSTRAP_ON_P3009;
-  if (!raw) return true;
-  return !["0", "false", "no", "off"].includes(String(raw).toLowerCase());
-}
-
 function startServer() {
-  const nodeProcess = spawnSync(process.execPath, ["dist/server.js"], {
+  const nodeProcess = spawnSync(process.execPath, ['dist/server.js'], {
     cwd: projectRoot,
-    stdio: "inherit",
+    stdio: 'inherit',
     env: process.env,
   });
 
   process.exit(nodeProcess.status ?? 1);
 }
 
-const npxCommand = process.platform === "win32" ? "npx.cmd" : "npx";
-function runMigrateDeployWithRecovery() {
-  const configuredAutoResolveMigration = autoResolveMigrationName();
-  const maxAttempts = migrateRecoveryAttemptLimit();
-  const attemptedDirectHeals = new Set();
-  let attemptedConfiguredResolve = false;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const migrateResult = run(npxCommand, ["prisma", "migrate", "deploy"]);
-    if (migrateResult.status === 0) {
-      return { status: "success", result: migrateResult };
-    }
-    if (!isKnownMigrateBlockingError(migrateResult)) {
-      return { status: "fatal", result: migrateResult };
-    }
-
-    const detectedFailedMigration = parseFailedMigrationName(migrateResult);
-    if (
-      detectedFailedMigration &&
-      !attemptedDirectHeals.has(detectedFailedMigration) &&
-      runDirectMigrationHistoryHeal(detectedFailedMigration)
-    ) {
-      attemptedDirectHeals.add(detectedFailedMigration);
-      console.warn(
-        `[startup] retrying prisma migrate deploy after healing '${detectedFailedMigration}' (${attempt}/${maxAttempts}).`,
-      );
-      continue;
-    }
-    if (detectedFailedMigration) {
-      attemptedDirectHeals.add(detectedFailedMigration);
-    }
-
-    if (
-      configuredAutoResolveMigration &&
-      !attemptedConfiguredResolve &&
-      (!detectedFailedMigration || detectedFailedMigration === configuredAutoResolveMigration)
-    ) {
-      attemptedConfiguredResolve = true;
-      console.warn(
-        `[startup] attempting to resolve failed migration '${configuredAutoResolveMigration}' as applied before retrying deploy.`,
-      );
-      const resolveResult = run(npxCommand, [
-        "prisma",
-        "migrate",
-        "resolve",
-        "--applied",
-        configuredAutoResolveMigration,
-      ]);
-      if (resolveResult.status === 0) {
-        console.warn("[startup] prisma migrate resolve succeeded; retrying prisma migrate deploy.");
-        continue;
-      }
-      if (
-        isMigrationNameUniqueConstraintError(resolveResult) &&
-        runDirectMigrationHistoryHeal(configuredAutoResolveMigration)
-      ) {
-        attemptedDirectHeals.add(configuredAutoResolveMigration);
-        console.warn("[startup] retrying prisma migrate deploy after direct migration history heal.");
-        continue;
-      }
-      console.warn("[startup] prisma migrate resolve failed; continuing with fallback startup path.");
-    } else if (configuredAutoResolveMigration && detectedFailedMigration) {
-      console.warn(
-        `[startup] detected failed migration '${detectedFailedMigration}' does not match configured auto-resolve migration '${configuredAutoResolveMigration}'.`,
-      );
-    }
-
-    return { status: "blocked", result: migrateResult };
-  }
-
-  console.warn(
-    `[startup] reached prisma migrate recovery limit (${maxAttempts}) without success; continuing with fallback startup path.`,
-  );
-  return { status: "blocked", result: null };
+function normalizeFailureCode(status) {
+  return Number.isInteger(status) && status > 0 ? status : 1;
 }
 
-const migrateOutcome = runMigrateDeployWithRecovery();
+function describeUnmanagedState(state) {
+  const objects = (state.applicationObjects ?? [])
+    .slice(0, 5)
+    .map((entry) => `${entry.objectKind}:${entry.objectName}`)
+    .join(', ');
+  return objects ? ` Detected: ${objects}.` : '';
+}
 
-if (migrateOutcome.status !== "success") {
-  if (migrateOutcome.status === "fatal") {
-    process.exit(migrateOutcome.result?.status ?? 1);
-  }
+async function runStartup({
+  runCommand = run,
+  startServerCommand = startServer,
+  exitProcess = process.exit,
+  inspectState = inspectDatabaseState,
+  baselineDatabase = baselineEmptyDatabase,
+  migrationNames,
+} = {}) {
+  try {
+    const resolvedMigrationNames = migrationNames ?? listMigrationNames();
+    const state = await inspectState();
+    if (state.kind === 'unmanaged') {
+      throw new Error(
+        `Public schema is nonempty but has no _prisma_migrations table; refusing to infer or overwrite migration history.${describeUnmanagedState(state)}`,
+      );
+    }
+    if (state.kind === 'empty') {
+      console.warn(
+        '[startup] public application schema is empty; creating the current schema and baselining migration history.',
+      );
+      await baselineDatabase({
+        inspectState,
+        migrationNames: resolvedMigrationNames,
+        runCommand,
+      });
+    }
 
-  console.warn(
-    "[startup] prisma migrate deploy was blocked by a pre-existing failed migration record (P3009). Continuing startup without applying migrations.",
-  );
-  if (rcfaBootstrapEnabled()) {
-    console.warn("[startup] attempting additive RCFA schema bootstrap via prisma db execute.");
-    const bootstrapResult = run(npxCommand, [
-      "prisma",
-      "db",
-      "execute",
-      "--schema",
-      "prisma/schema.prisma",
-      "--file",
-      "prisma/bootstrap_rcfa.sql",
-    ]);
-    if (bootstrapResult.status === 0) {
-      console.warn("[startup] RCFA schema bootstrap succeeded.");
-    } else {
-      console.warn("[startup] RCFA schema bootstrap failed; continuing startup with current schema.");
+    const migrateResult = runCommand(npxCommand, ['prisma', 'migrate', 'deploy']);
+    if (migrateResult.status !== 0) {
+      const failureCode = normalizeFailureCode(migrateResult.status);
+      console.error(
+        `[startup] prisma migrate deploy failed (exit ${failureCode}); refusing to start against an unapplied or failed schema.`,
+      );
+      exitProcess(failureCode);
+      return false;
     }
-  }
-  if (dbPushEnabled()) {
-    console.warn("[startup] attempting full 'prisma db push --skip-generate' (opt-in).");
-    const pushResult = run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
-    if (pushResult.status !== 0) {
-      console.warn("[startup] prisma db push failed; continuing startup with current schema.");
-    }
+
+    startServerCommand();
+    return true;
+  } catch (error) {
+    console.error(
+      `[startup] database migration gate failed; refusing to start. ${error?.message ?? error}`,
+    );
+    exitProcess(1);
+    return false;
   }
 }
 
-startServer();
+if (require.main === module) {
+  void runStartup();
+}
+
+module.exports = {
+  normalizeFailureCode,
+  runStartup,
+};

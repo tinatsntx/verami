@@ -31,12 +31,20 @@ type SessionIntake = {
   id: string;
   status: "DRAFT" | "SUBMITTED";
   updatedAt: string;
-  payload: {
-    location?: {
-      city?: string | null;
-      state?: string | null;
-      postalCode?: string | null;
-    };
+  currentStep: string | null;
+};
+
+const serializeDurableIntake = (
+  record: { userId: string; status: string; currentStep: string; updatedAt: Date } | null | undefined,
+): SessionIntake | null => {
+  if (!record) {
+    return null;
+  }
+  return {
+    id: `${record.userId}:intake-draft`,
+    status: record.status === "SUBMITTED" ? "SUBMITTED" : "DRAFT",
+    updatedAt: record.updatedAt.toISOString(),
+    currentStep: record.currentStep,
   };
 };
 
@@ -80,13 +88,7 @@ const extractIntakeFromValuesMap = (
     id: `${userId}:values-map`,
     status: intakeComplete ? "SUBMITTED" : "DRAFT",
     updatedAt: new Date().toISOString(),
-    payload: {
-      location: {
-        ...(matchedCity ? { city: matchedCity } : {}),
-        ...(matchedState ? { state: matchedState } : {}),
-        ...(matchedPostalCode ? { postalCode: matchedPostalCode } : {}),
-      },
-    },
+    currentStep: null,
   };
 };
 
@@ -171,6 +173,7 @@ function deriveState(user: {
 router.get(
   "/me",
   asyncHandler(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
     const userId = req.user?.id;
     if (!userId) {
       throw new AppError(401, "unauthorized");
@@ -180,7 +183,18 @@ router.get(
     try {
       const full = await prisma.user.findUnique({
         where: { id: userId },
-        include: { profile: true, valuesMap: true }
+        include: {
+          profile: true,
+          valuesMap: true,
+          intakeDraft: {
+            select: {
+              userId: true,
+              status: true,
+              currentStep: true,
+              updatedAt: true,
+            },
+          },
+        }
       });
       if (!full) {
         throw new AppError(401, "unauthorized");
@@ -188,13 +202,14 @@ router.get(
       user = full;
       profileRecord = full.profile ?? null;
     } catch (err: any) {
-      if (err?.code === "P2022") {
+      if (err?.code === "P2021" || err?.code === "P2022") {
         const minimal = await prisma.user.findUnique({
           where: { id: userId },
           select: {
             id: true,
             email: true,
             verifiedAt: true,
+            intakeComplete: true,
             phoneNumber: true,
             phone: true,
             phoneVerifiedAt: true,
@@ -247,7 +262,9 @@ router.get(
       updatedAt: user.verificationRefreshedAt?.toISOString() ?? user.createdAt.toISOString()
     };
 
-    const intake = extractIntakeFromValuesMap(user.valuesMap?.map ?? null, user.id, user.intakeComplete);
+    const intake =
+      serializeDurableIntake(user.intakeDraft) ??
+      extractIntakeFromValuesMap(user.valuesMap?.map ?? null, user.id, user.intakeComplete);
     const profile = profileRecord
       ? {
           userId: user.id,

@@ -9,6 +9,12 @@ import { useIntakeWizard } from "../../hooks/useIntakeWizard";
 
 type Primitive = string | number | boolean | null | undefined | string[];
 
+export function resolveDurableIntakeStep(stepId: string): string {
+  if (stepId === "intro-account") return "account";
+  if (stepId === "consent") return "review";
+  return stepId;
+}
+
 function getValueByPath(draft: IntakeDraft, path: IntakeQuestionId): Primitive {
   const segments = path.split(".");
   let current: any = draft;
@@ -204,6 +210,12 @@ export function ConversationalIntakePage() {
     trackEvent("intake_conversational_step_view", { stepId: step.id, stepIndex });
   }, [step.id, stepIndex]);
 
+  useEffect(() => {
+    if (submitStatus === "success" || submitStatus === "error") {
+      trackEvent("intake_conversational_submit_complete", { status: submitStatus });
+    }
+  }, [submitStatus]);
+
   const handleChange = (question: IntakeQuestion, nextValue: Primitive) => {
     const updates = setValueByPath(draft, question.id, nextValue);
     const section = question.id.split(".")[0] as keyof IntakeDraft;
@@ -213,7 +225,7 @@ export function ConversationalIntakePage() {
   const goToStep = (nextId?: string) => {
     if (!nextId) return;
     setStepId(nextId);
-    setCurrentStep(nextId);
+    setCurrentStep(resolveDurableIntakeStep(nextId));
   };
 
   const validateStepSections = () => {
@@ -266,7 +278,6 @@ export function ConversationalIntakePage() {
   const handleSubmit = async () => {
     trackEvent("intake_conversational_submit_attempt");
     await submitDraft();
-    trackEvent("intake_conversational_submit_complete", { status: submitStatus });
   };
 
   return (

@@ -5,6 +5,12 @@ export type IdentityStatusResponse = {
   phoneVerifiedAt?: string | null;
   selfieStatus: 'none' | 'uploading' | 'pending' | 'needs_manual_review' | 'approved' | 'rejected';
   selfieReviewReason?: string | null;
+  selfieReview?: {
+    enabled: boolean;
+    mode: 'vendor_backed' | 'manual_review_only' | 'disabled' | 'internal_eval_only';
+    requiredForIntake: boolean;
+    memberClaim: string;
+  };
   ageGate?: {
     enabled: boolean;
     bucket: 'likely_adult' | 'unsure' | 'likely_minor' | null;
@@ -521,15 +527,43 @@ function normalizeIdentityStatus(input: IdentityStatusResponse): IdentityStatusR
           latestAttemptId: null,
           nextAction: 'complete' as const,
         };
+  const selfieReview = normalizeSelfieReviewPolicy(input.selfieReview);
 
   return {
     phoneVerified: Boolean(input.phoneVerified),
     phoneVerifiedAt: input.phoneVerifiedAt ?? null,
     selfieStatus,
     selfieReviewReason: reviewReason || null,
+    selfieReview,
     ageGate,
     idAgeCheck,
     faceCheck,
+  };
+}
+
+function normalizeSelfieReviewPolicy(
+  input: IdentityStatusResponse['selfieReview'],
+): IdentityStatusResponse['selfieReview'] {
+  if (!input) {
+    return undefined;
+  }
+  const mode = (() => {
+    switch (input.mode) {
+      case 'vendor_backed':
+      case 'manual_review_only':
+      case 'disabled':
+      case 'internal_eval_only':
+        return input.mode;
+      default:
+        return 'disabled' as const;
+    }
+  })();
+
+  return {
+    enabled: Boolean(input.enabled),
+    mode,
+    requiredForIntake: Boolean(input.requiredForIntake),
+    memberClaim: typeof input.memberClaim === 'string' ? input.memberClaim.trim() : '',
   };
 }
 

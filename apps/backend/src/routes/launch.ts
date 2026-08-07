@@ -25,6 +25,7 @@ import { haversineMiles, type LaunchGateDecision, type LaunchGateInput } from ".
 export const router = Router();
 const RECENT_LAUNCH_STATE_TTL_MS = 24 * 60 * 60 * 1000;
 const truthyValues = new Set(["1", "true", "yes", "on"]);
+const WAITLIST_INTENTS = ["serious_partnership", "intentional_dating", "not_sure_yet"] as const;
 
 router.use(optionalAuthMiddleware());
 
@@ -67,6 +68,8 @@ const waitlistSchema = z
     lng: z.number().finite().nullable().optional(),
     zip: z.string().trim().nullable().optional(),
     source: z.enum(["landing", "app", "unknown"]).optional(),
+    intent: z.enum(WAITLIST_INTENTS),
+    emailConsent: z.boolean(),
   })
   .strict();
 
@@ -176,9 +179,21 @@ const normalizeEmail = (value: string | null | undefined): string | null => {
 
 const normalizePhone = (value: string | null | undefined): string | null => {
   if (!value) return null;
-  const trimmed = value.trim();
-  return trimmed.length ? trimmed : null;
+  const normalized = value.trim().replace(/[^0-9+]/g, "");
+  return normalized.length && /\d/.test(normalized) ? normalized : null;
 };
+
+const buildWaitlistEmailKey = (email: string | null): string | null =>
+  email ? `email:${email}` : null;
+
+const buildWaitlistPhoneKey = (phone: string | null): string | null =>
+  phone ? `phone:${phone}` : null;
+
+const isUniqueConstraintError = (error: unknown): boolean =>
+  Boolean(error && typeof error === "object" && "code" in error && error.code === "P2002");
+
+const duplicateWaitlistError = () =>
+  new AppError(409, "DUPLICATE_WAITLIST_ENTRY", "Already on the waitlist");
 
 const normalizeInviteCode = (value: string | null | undefined): string | null => {
   if (!value) return null;
@@ -693,27 +708,65 @@ router.post("/waitlist", waitlistLimiter, validateBody(waitlistSchema), asyncHan
       },
     });
   }
+  if (email && !parsed.emailConsent) {
+    throw new AppError(400, "VALIDATION_ERROR", "Email consent required", {
+      fields: {
+        emailConsent: ["Consent is required before Verami can contact this email."],
+      },
+    });
+  }
+
+  const emailKey = buildWaitlistEmailKey(email);
+  const phoneKey = buildWaitlistPhoneKey(phone);
+  const duplicateFilters = [
+    ...(emailKey ? [{ emailKey }] : []),
+    ...(phoneKey ? [{ phoneKey }] : []),
+  ];
 
   const ip = getRequestIp(req);
   const ipGeo = lookupIpGeo(ip);
   const latTrunc = truncateCoord(parsed.lat ?? null);
   const lngTrunc = truncateCoord(parsed.lng ?? null);
 
-  await prisma.waitlistEntry.create({
-    data: {
-      email,
-      phone,
-      source: parsed.source ?? "unknown",
-      ip: ipGeo?.ip ?? ip ?? null,
-      userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null,
-      ipCountry: ipGeo?.country ?? null,
-      ipRegion: ipGeo?.region ?? null,
-      ipCity: ipGeo?.city ?? null,
-      latTrunc,
-      lngTrunc,
-      zip: parsed.zip ?? null,
-    },
-  });
+  try {
+    const existing = await prisma.waitlistEntry.findFirst({
+      where: { OR: duplicateFilters },
+      select: { id: true },
+    });
+    if (existing) {
+      throw duplicateWaitlistError();
+    }
+
+    await prisma.waitlistEntry.create({
+      data: {
+        email,
+        emailKey,
+        phone,
+        phoneKey,
+        intent: parsed.intent,
+        emailConsentAt: email && parsed.emailConsent ? new Date() : null,
+        source: parsed.source ?? "unknown",
+        ip: ipGeo?.ip ?? ip ?? null,
+        userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null,
+        ipCountry: ipGeo?.country ?? null,
+        ipRegion: ipGeo?.region ?? null,
+        ipCity: ipGeo?.city ?? null,
+        latTrunc,
+        lngTrunc,
+        zip: parsed.zip ?? null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    if (isUniqueConstraintError(error)) {
+      throw duplicateWaitlistError();
+    }
+    throw new AppError(503, "WAITLIST_UNAVAILABLE", "Waitlist is temporarily unavailable", {
+      retryable: true,
+    });
+  }
 
   res.json({ ok: true });
 }));

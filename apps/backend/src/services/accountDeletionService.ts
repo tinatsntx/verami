@@ -692,6 +692,14 @@ function buildExportPayload(input: {
     birthdate: Date;
     photos: unknown;
   } | null;
+  intakeDraft: {
+    payload: unknown;
+    currentStep: string;
+    status: string;
+    submittedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+  } | null;
   valuesMap: unknown;
   preferences: unknown;
 }) {
@@ -720,6 +728,16 @@ function buildExportPayload(input: {
           bio: input.profile.bio,
           birthdate: input.profile.birthdate.toISOString().slice(0, 10),
           photos: Array.isArray(input.profile.photos) ? input.profile.photos : [],
+        }
+      : null,
+    intakeDraft: input.intakeDraft
+      ? {
+          payload: input.intakeDraft.payload,
+          currentStep: input.intakeDraft.currentStep,
+          status: input.intakeDraft.status,
+          submittedAt: input.intakeDraft.submittedAt?.toISOString() ?? null,
+          createdAt: input.intakeDraft.createdAt.toISOString(),
+          updatedAt: input.intakeDraft.updatedAt.toISOString(),
         }
       : null,
     valuesMap: input.valuesMap ?? null,
@@ -856,6 +874,16 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
           photos: true,
         },
       },
+      intakeDraft: {
+        select: {
+          payload: true,
+          currentStep: true,
+          status: true,
+          submittedAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      },
       valuesMap: {
         select: {
           map: true,
@@ -881,6 +909,7 @@ export async function requestDataExport(userId: string): Promise<DataExportSumma
   const payload = buildExportPayload({
     user,
     profile: user.profile,
+    intakeDraft: user.intakeDraft,
     valuesMap: user.valuesMap?.map ?? null,
     preferences: user.preferences
       ? {

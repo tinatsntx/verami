@@ -18,7 +18,8 @@ import {
   validateLivenessSteps,
 } from "@duet/shared";
 
-type FaceCheckMode = "off" | "optional" | "required_for_matching" | "required_for_messaging";
+export type FaceCheckMode = "off" | "optional" | "required_for_matching" | "required_for_messaging";
+export type FaceCheckGateScope = "matching" | "messaging";
 type FaceCheckStatus = "not_started" | "pending" | "passed" | "failed" | "needs_retry";
 
 type FaceCheckState = {
@@ -343,14 +344,14 @@ export function duplicateScanEnabled(): boolean {
   return parseBoolean(process.env.FACE_CHECK_ENABLE_DUPLICATE_SCAN, true);
 }
 
-export function isFaceCheckRequiredFor(scope: "matching" | "messaging", mode: FaceCheckMode): boolean {
+export function isFaceCheckRequiredFor(scope: FaceCheckGateScope, mode: FaceCheckMode): boolean {
   if (mode === "off" || mode === "optional") {
     return false;
   }
-  if (scope === "matching") {
-    return mode === "required_for_matching" || mode === "required_for_messaging";
-  }
-  return mode === "required_for_messaging";
+  return (
+    (scope === "matching" && mode === "required_for_matching") ||
+    (scope === "messaging" && mode === "required_for_messaging")
+  );
 }
 
 async function userHasFaceCheckReferenceImages(userId: string): Promise<boolean> {

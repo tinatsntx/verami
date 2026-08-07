@@ -45,6 +45,8 @@ export type LaunchStatusInput = LaunchGeoInput & {
   inviteCode?: string | null;
 };
 
+export type WaitlistIntent = "serious_partnership" | "intentional_dating" | "not_sure_yet";
+
 export type WaitlistInput = {
   email?: string | null;
   phone?: string | null;
@@ -52,6 +54,8 @@ export type WaitlistInput = {
   lng?: number | null;
   zip?: string | null;
   source?: "landing" | "app" | "unknown";
+  intent: WaitlistIntent;
+  emailConsent: boolean;
 };
 
 export type InviteValidationResponse = {

@@ -28,8 +28,8 @@
         "prebuild": "npm --prefix ../../packages/config run build && npm --prefix ../../packages/shared run build && npm --prefix ../../packages/anti-abuse run build && npm --prefix ../../packages/reciprocal-matcher run build && npm --prefix ../../packages/trait-engine run build && npm --prefix ../../packages/conversational-profiler run build && npm --prefix ../../packages/idv run build && npm run prisma:generate"
     },
     "dependencies": {
-        "@aws-sdk/client-s3": "^3.943.0",
-        "@aws-sdk/s3-request-presigner": "^3.943.0",
+        "@aws-sdk/client-s3": "3.1105.0",
+        "@aws-sdk/s3-request-presigner": "3.1105.0",
         "@duet/anti-abuse": "file:../../packages/anti-abuse",
         "@duet/config": "file:../../packages/config",
         "@duet/conversational-profiler": "file:../../packages/conversational-profiler",
@@ -51,7 +51,7 @@
         "libphonenumber-js": "^1.12.28",
         "multer": "^1.4.5-lts.1",
         "openai": "^4.55.0",
-        "sharp": "^0.33.5",
+        "sharp": "0.35.3",
         "stripe": "^14.23.0",
         "twilio": "^4.21.0"
     },

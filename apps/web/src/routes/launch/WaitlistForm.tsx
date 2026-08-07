@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { joinWaitlist } from "../../api/launch";
+import { joinWaitlist, type WaitlistIntent } from "../../api/launch";
 import { normalizeFieldErrors, readErrorEnvelope } from "../../api/errorEnvelope";
 import { HttpError } from "../../api/http";
 import { launchCopy } from "../../content/launchCopy";
@@ -24,6 +24,12 @@ function isValidZip(value: string): boolean {
   return /^[0-9]{5}$/.test(value);
 }
 
+const waitlistIntentOptions: Array<{ value: WaitlistIntent; label: string }> = [
+  { value: "serious_partnership", label: launchCopy.waitlist.fields.intent.options[0] },
+  { value: "intentional_dating", label: launchCopy.waitlist.fields.intent.options[1] },
+  { value: "not_sure_yet", label: launchCopy.waitlist.fields.intent.options[2] },
+];
+
 export function WaitlistForm({
   initialEmail = "",
   zip = null,
@@ -36,7 +42,7 @@ export function WaitlistForm({
   const navigate = useNavigate();
   const [email, setEmail] = useState(initialEmail);
   const [zipCode, setZipCode] = useState(zip ?? "");
-  const [intent, setIntent] = useState<string>("");
+  const [intent, setIntent] = useState<WaitlistIntent | "">("");
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +72,12 @@ export function WaitlistForm({
     if (!isValidZip(trimmedZip)) {
       nextFieldErrors.zip = launchCopy.waitlist.fields.zip.error;
     }
+    if (!intent) {
+      nextFieldErrors.intent = launchCopy.waitlist.fields.intent.error;
+    }
+    if (!consent) {
+      nextFieldErrors.emailConsent = launchCopy.waitlist.fields.consent.error;
+    }
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
@@ -73,8 +85,7 @@ export function WaitlistForm({
       return;
     }
 
-    if (!consent) {
-      setStatus("error");
+    if (!intent || !consent) {
       return;
     }
 
@@ -87,6 +98,8 @@ export function WaitlistForm({
         lat,
         lng,
         source,
+        intent,
+        emailConsent: consent,
       });
       setStatus("success");
       onSuccess?.();
@@ -217,16 +230,31 @@ export function WaitlistForm({
         <select
           className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
           value={intent}
-          onChange={(event) => setIntent(event.target.value)}
+          onChange={(event) => {
+            setIntent(event.target.value as WaitlistIntent | "");
+            if (fieldErrors.intent) {
+              setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.intent;
+                return next;
+              });
+            }
+          }}
+          required
         >
           <option value=""></option>
-          {launchCopy.waitlist.fields.intent.options.map((option) => (
-            <option key={option} value={option}>
-              {option}
+          {waitlistIntentOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
             </option>
           ))}
         </select>
         <span className="text-xs text-slate-500">{launchCopy.waitlist.fields.intent.helper}</span>
+        {fieldErrors.intent && (
+          <span className="text-xs text-rose-600" role="alert">
+            {launchCopy.waitlist.fields.intent.error}
+          </span>
+        )}
       </label>
 
       <label className="flex items-start gap-2 text-sm text-slate-700">
@@ -234,12 +262,26 @@ export function WaitlistForm({
           type="checkbox"
           className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-400"
           checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
+          onChange={(event) => {
+            setConsent(event.target.checked);
+            if (fieldErrors.emailConsent) {
+              setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.emailConsent;
+                return next;
+              });
+            }
+          }}
           required
         />
         <span>{launchCopy.waitlist.fields.consent.label}</span>
       </label>
       <p className="text-xs text-slate-500">{launchCopy.waitlist.fields.consent.helper}</p>
+      {fieldErrors.emailConsent && (
+        <p className="text-xs text-rose-600" role="alert">
+          {launchCopy.waitlist.fields.consent.error}
+        </p>
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-600">{error}</div>

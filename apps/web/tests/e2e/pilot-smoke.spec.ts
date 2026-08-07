@@ -229,7 +229,7 @@ test.describe("Pilot intake smoke", () => {
     await expect(page.getByRole("heading", { name: "Verify your contact info" })).toBeVisible();
 
     await page.getByRole("textbox", { name: /Phone number/i }).fill("2125551010");
-    await page.getByLabel("I consent to Duet sending one-time passcodes to verify this phone number.").check();
+    await page.getByLabel("I consent to Verami sending one-time passcodes to verify this phone number.").check();
     await page.getByRole("button", { name: "Send code" }).click();
 
     await page.getByLabel("Enter the 6-digit code").fill("123456");
@@ -264,8 +264,8 @@ test.describe("Pilot intake smoke", () => {
 
     await page.getByRole("button", { name: "Save and continue" }).click();
 
-    await page.getByLabel("I consent to Duet using this information to surface matches and share a short intro with prospects.").check();
-    await page.getByLabel("I consent to optional identity checks (selfie/video) through Duet's verification partners.").check();
+    await page.getByLabel("I consent to Verami using this information to surface matches and share a short intro with prospects.").check();
+    await page.getByLabel("I consent to phone verification and, when member photo review is enabled, baseline selfie review. Any live Face Check is separate and follows the requirement shown for matching or messaging.").check();
     await page.getByRole("button", { name: "Finish profile setup" }).click();
 
     await expect(page.getByText("Intake submitted.")).toBeVisible();

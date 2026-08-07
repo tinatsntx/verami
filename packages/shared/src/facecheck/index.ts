@@ -73,7 +73,7 @@ async function toGreyscaleRaw(
   width: number,
   height: number,
 ): Promise<{ width: number; height: number; pixels: Uint8Array }> {
-  const { data, info } = await sharp(imageBuffer, { failOnError: false })
+  const { data, info } = await sharp(imageBuffer, { failOn: 'none' })
     .rotate()
     .resize({ width, height, fit: "cover" })
     .greyscale()
@@ -126,7 +126,7 @@ function approximateContrast(pixels: Uint8Array): number {
 }
 
 export async function detectFaceAndLandmarks(imageBuffer: Buffer): Promise<FaceDetectionResult | null> {
-  const metadata = await sharp(imageBuffer, { failOnError: false }).metadata();
+  const metadata = await sharp(imageBuffer, { failOn: 'none' }).metadata();
   const width = metadata.width ?? 0;
   const height = metadata.height ?? 0;
   if (Math.min(width, height) < MIN_DIMENSION) {

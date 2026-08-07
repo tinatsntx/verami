@@ -26,7 +26,7 @@ const MIN_CONTRAST = 20;
 const MIN_LAPLACIAN_STDEV = 10;
 
 export async function verifySelfie(input: VerifySelfieInput): Promise<SelfieVerificationResult> {
-  const image = sharp(input.image, { failOnError: false });
+  const image = sharp(input.image, { failOn: 'none' });
   const metadata = await image.metadata();
   const width = metadata.width ?? undefined;
   const height = metadata.height ?? undefined;

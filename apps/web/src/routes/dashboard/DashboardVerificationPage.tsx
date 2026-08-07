@@ -176,7 +176,8 @@ export function DashboardVerificationPage() {
   const allowDevFilePicker =
     import.meta.env.DEV && String(import.meta.env.VITE_ALLOW_FILE_PICKER_DEV ?? "").trim() === "1";
 
-  const phoneVerified = dashboardPhoneVerified ?? status?.phoneVerified ?? false;
+  const phoneVerified = status?.phoneVerified ?? dashboardPhoneVerified ?? false;
+  const baselineSelfieRequired = status?.selfieReview?.requiredForIntake ?? true;
   const faceCheckState = status?.faceCheck;
   const faceCheckEnabled = Boolean(faceCheckState?.enabled);
   const faceCheckRequired = faceCheckState?.mode === "required_for_matching" || faceCheckState?.mode === "required_for_messaging";
@@ -194,17 +195,25 @@ export function DashboardVerificationPage() {
         label: "Phone verification",
         complete: phoneVerified,
         detail: phoneVerified ? "Ready" : "Required before trust-gated features unlock.",
+        path: "/intake/account",
       },
       {
         key: "selfie",
         label: "Selfie review",
-        complete: status?.selfieStatus === "approved",
+        complete: !baselineSelfieRequired || status?.selfieStatus === "approved",
         detail:
-          status?.selfieStatus === "approved"
+          !baselineSelfieRequired
+            ? "Not required before intake completion in the current trust mode."
+            : status?.selfieStatus === "approved"
             ? "Approved"
-            : status?.selfieStatus === "pending"
-              ? "Review in progress"
-              : "Needed for a stronger trust profile.",
+            : status?.selfieStatus === "pending" ||
+                status?.selfieStatus === "uploading" ||
+                status?.selfieStatus === "needs_manual_review"
+              ? "Review in progress. Save and return when it is ready."
+              : status?.selfieStatus === "rejected"
+                ? "Please take a fresh selfie in good lighting."
+                : "Required before intake can be completed.",
+        path: "/intake/media",
       },
       {
         key: "facecheck",
@@ -213,22 +222,37 @@ export function DashboardVerificationPage() {
         detail:
           !faceCheckEnabled
             ? "Not required in this environment"
-            : faceCheckStatus === "passed"
+          : faceCheckStatus === "passed"
               ? "Passed"
               : faceCheckRequired
-                ? "Needed before some matching or messaging features unlock."
+                ? faceCheckState?.mode === "required_for_matching"
+                  ? "Required before matching features unlock."
+                  : "Required before messaging features unlock."
                 : "Available if we need a stronger trust signal later.",
+        path: "/dashboard/verification#face-check",
       },
     ],
-    [faceCheckEnabled, faceCheckRequired, faceCheckStatus, phoneVerified, status?.selfieStatus],
+    [
+      baselineSelfieRequired,
+      faceCheckEnabled,
+      faceCheckRequired,
+      faceCheckState?.mode,
+      faceCheckStatus,
+      phoneVerified,
+      status?.selfieStatus,
+    ],
+  );
+  const nextVerificationStep = useMemo(
+    () => verificationChecklist.find((item) => !item.complete) ?? null,
+    [verificationChecklist],
   );
   const nextStepMessage = useMemo(() => {
-    const incomplete = verificationChecklist.find((item) => !item.complete);
-    if (!incomplete) {
+    if (!nextVerificationStep) {
       return "Your trust basics are in place. You can move back into matches and messages with fewer blockers.";
     }
-    return `Next best move: ${incomplete.label}. ${incomplete.detail}`;
-  }, [verificationChecklist]);
+    return `Next best move: ${nextVerificationStep.label}. ${nextVerificationStep.detail}`;
+  }, [nextVerificationStep]);
+  const nextVerificationPath = nextVerificationStep?.path ?? "/dashboard";
   const dashboardJourney = useMemo(
     () =>
       dashboardSummary ? <MemberJourneyCard model={buildDashboardMemberJourney(dashboardSummary, "verify")} /> : null,
@@ -434,8 +458,8 @@ export function DashboardVerificationPage() {
       <header className="rounded-3xl border border-white/70 bg-gradient-to-br from-[rgba(79,70,229,0.1)] via-white to-[rgba(255,107,87,0.12)] p-6 shadow-[0_20px_50px_rgba(15,23,42,0.09)]">
         <h1 className="text-2xl font-semibold text-slate-900">Verification &amp; Safety</h1>
         <p className="text-sm text-slate-600">
-          Phone verification is required. Photo review or a live selfie check can be required before some trust
-          features unlock.
+          Phone verification is required. When member photo review is enabled, baseline selfie approval is required
+          for intake. Live Face Check requirements apply only at the matching or messaging boundary shown below.
         </p>
       </header>
 
@@ -490,7 +514,7 @@ export function DashboardVerificationPage() {
 
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
-            to="/intake/media"
+            to={nextVerificationPath}
             className="rounded-md bg-[var(--verami-color-primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-95"
           >
             Open verification flow
@@ -511,7 +535,10 @@ export function DashboardVerificationPage() {
       </article>
 
       {faceCheckEnabled ? (
-        <article className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]">
+        <article
+          id="face-check"
+          className="rounded-3xl border border-white/70 bg-white/90 p-5 shadow-[0_16px_40px_rgba(15,23,42,0.08)]"
+        >
           <div className="space-y-1">
             <h2 className="text-lg font-semibold text-slate-900">Sentinel Face Check</h2>
             <p className="text-sm text-slate-700">
@@ -535,7 +562,9 @@ export function DashboardVerificationPage() {
               </button>
               <p className="text-xs text-slate-500">
                 {faceCheckRequired
-                  ? "Required before some matching or messaging features unlock."
+                  ? faceCheckState?.mode === "required_for_matching"
+                    ? "Required before matching features unlock."
+                    : "Required before messaging features unlock."
                   : "Optional trust upgrade."}
               </p>
             </div>

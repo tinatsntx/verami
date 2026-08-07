@@ -1,25 +1,33 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardVerificationPage } from "./DashboardVerificationPage";
 import * as identityApi from "../../api/identity";
+import type { IdentityStatusResponse } from "../../api/identity";
 import * as dashboardApi from "../../api/dashboard";
 
 const fetchIdentityStatusMock = vi.spyOn(identityApi, "fetchIdentityStatus");
 const fetchDashboardSummaryMock = vi.spyOn(dashboardApi, "fetchDashboardSummary");
+let identityStatusFixture: IdentityStatusResponse;
 
 describe("DashboardVerificationPage", () => {
   beforeEach(() => {
     fetchIdentityStatusMock.mockReset();
     fetchDashboardSummaryMock.mockReset();
 
-    fetchIdentityStatusMock.mockResolvedValue({
+    identityStatusFixture = {
       phoneVerified: true,
       phoneVerifiedAt: new Date().toISOString(),
       selfieStatus: "none",
       selfieReviewReason: null,
+      selfieReview: {
+        enabled: true,
+        mode: "manual_review_only",
+        requiredForIntake: true,
+        memberClaim: "Photo review may include a human check before trust features unlock.",
+      },
       ageGate: {
         enabled: false,
         bucket: null,
@@ -49,7 +57,8 @@ describe("DashboardVerificationPage", () => {
         latestAttemptId: null,
         nextAction: "start",
       },
-    });
+    };
+    fetchIdentityStatusMock.mockResolvedValue(identityStatusFixture);
 
     fetchDashboardSummaryMock.mockResolvedValue({
       ok: true,
@@ -193,7 +202,7 @@ describe("DashboardVerificationPage", () => {
 
     expect(
       await screen.findByText(
-        /Phone verification is required\. Photo review or a live selfie check can be required/i,
+        /Phone verification is required\. When member photo review is enabled/i,
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Member journey")).toBeInTheDocument();
@@ -201,8 +210,89 @@ describe("DashboardVerificationPage", () => {
     expect(await screen.findByText("Sentinel Face Check")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start live selfie check/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy & support" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Required before some matching or messaging features unlock."),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText("Required before matching features unlock.")).toHaveLength(2);
+  });
+
+  it("routes an unverified phone to the account step first", async () => {
+    fetchIdentityStatusMock.mockResolvedValue({
+      ...identityStatusFixture,
+      phoneVerified: false,
+      phoneVerifiedAt: null,
+      selfieStatus: "approved",
+      faceCheck: {
+        ...identityStatusFixture.faceCheck!,
+        mode: "optional",
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardVerificationPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("link", { name: "Open verification flow" })).toHaveAttribute(
+      "href",
+      "/intake/account",
+    );
+  });
+
+  it("routes a required incomplete baseline selfie to the media step", async () => {
+    render(
+      <MemoryRouter>
+        <DashboardVerificationPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Open verification flow" })).toHaveAttribute(
+        "href",
+        "/intake/media",
+      );
+    });
+  });
+
+  it("routes a required incomplete Face Check to its dashboard section", async () => {
+    fetchIdentityStatusMock.mockResolvedValue({
+      ...identityStatusFixture,
+      selfieStatus: "approved",
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardVerificationPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Open verification flow" })).toHaveAttribute(
+        "href",
+        "/dashboard/verification#face-check",
+      );
+    });
+  });
+
+  it("does not treat an optional Face Check as incomplete", async () => {
+    fetchIdentityStatusMock.mockResolvedValue({
+      ...identityStatusFixture,
+      selfieStatus: "approved",
+      faceCheck: {
+        ...identityStatusFixture.faceCheck!,
+        mode: "optional",
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <DashboardVerificationPage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Open verification flow" })).toHaveAttribute(
+        "href",
+        "/dashboard",
+      );
+    });
   });
 });

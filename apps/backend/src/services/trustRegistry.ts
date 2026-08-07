@@ -35,6 +35,13 @@ export type TrustFeatureStatus = {
   lastHealthCheckAt: string;
 };
 
+export type BaselineSelfieIntakePolicy = {
+  enabled: boolean;
+  mode: TrustFeatureMode;
+  requiredForIntake: boolean;
+  memberClaim: string;
+};
+
 export type TrustRegistryIssue = {
   code: string;
   message: string;
@@ -423,6 +430,23 @@ export function trustFeatureStatusByKey(
     },
     {} as Record<TrustFeatureKey, TrustFeatureStatus>,
   );
+}
+
+export function getBaselineSelfieIntakePolicy(
+  env: RuntimeEnv = process.env,
+  now = new Date(),
+): BaselineSelfieIntakePolicy {
+  const status = trustFeatureStatusByKey(env, now).selfie_review;
+  const enabled = status.serviceActive && status.mode !== "disabled";
+  const requiredForIntake =
+    enabled && (status.mode === "manual_review_only" || status.mode === "vendor_backed");
+
+  return {
+    enabled,
+    mode: status.mode,
+    requiredForIntake,
+    memberClaim: status.memberClaim,
+  };
 }
 
 export const trustFeatureRegistrySnapshot = () => getTrustFeatureStatuses(process.env);

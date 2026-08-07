@@ -56,6 +56,7 @@ import {
   consumePhoneCheckRateLimit,
   consumePhoneStartRateLimit,
 } from "../services/phoneVerificationGuard";
+import { getBaselineSelfieIntakePolicy } from "../services/trustRegistry";
 
 const router = Router();
 const publicRouter = Router();
@@ -193,7 +194,7 @@ async function normalizeChemistryUploadFile(file: Express.Multer.File): Promise<
     return file;
   }
   try {
-    const convertedBuffer = await sharp(file.buffer, { failOnError: true }).jpeg({ quality: 86 }).toBuffer();
+    const convertedBuffer = await sharp(file.buffer, { failOn: 'warning' }).jpeg({ quality: 86 }).toBuffer();
     const originalName = file.originalname ?? "chemistry-upload.heic";
     const safeName = originalName.replace(/\.[^.]+$/, "") || "chemistry-upload";
     return {
@@ -1893,6 +1894,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     required: Boolean(ageGate.requiresIdAgeCheck),
   });
   const faceCheck = await getFaceCheckState(userId);
+  const selfieReview = getBaselineSelfieIntakePolicy();
   const phoneVerified = isPhoneVerified({
     phoneVerified: user.phoneVerified,
     phoneVerifiedAt: user.phoneVerifiedAt,
@@ -1908,6 +1910,7 @@ router.get("/status", asyncHandler(async (req, res) => {
     phoneVerifiedAt,
     selfieStatus,
     selfieReviewReason,
+    selfieReview,
     ageGate,
     idAgeCheck,
     faceCheck,

@@ -53,6 +53,8 @@ export type SessionIntake = {
   id: string;
   status: IntakeStatus;
   updatedAt: string;
+  currentStep: string | null;
+  /** Legacy clients may still supply this; `/me` no longer returns draft answers. */
   payload?: unknown;
 } | null;
 
@@ -121,30 +123,10 @@ export async function logout(): Promise<void> {
   await postJSON<void>("/auth/logout");
 }
 
-const resolveDraftEmail = (payload: unknown, explicitEmail?: string | null): string | null => {
-  if (explicitEmail && explicitEmail.trim()) {
-    return explicitEmail.trim().toLowerCase();
-  }
-  if (!payload || typeof payload !== "object") {
-    return null;
-  }
-  const record = payload as { account?: { email?: string | null } };
-  const candidate = record.account?.email;
-  if (typeof candidate !== "string") {
-    return null;
-  }
-  const trimmed = candidate.trim();
-  return trimmed ? trimmed.toLowerCase() : null;
-};
-
-export async function saveIntakeDraft(payload: unknown, email?: string | null): Promise<void> {
-  const resolvedEmail = resolveDraftEmail(payload, email);
-  if (!resolvedEmail) {
-    throw new Error("Missing intake email for draft save.");
-  }
+export async function saveIntakeDraft(payload: unknown, currentStep?: string): Promise<void> {
   await postJSON<void>("/v1/intake/save-draft", {
-    email: resolvedEmail,
     draft: payload,
+    currentStep,
   });
 }
 

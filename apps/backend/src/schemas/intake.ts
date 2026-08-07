@@ -355,18 +355,25 @@ export const intakeSubmitSchema = z
   })
   .strict();
 
+export const intakeStepIdSchema = z.enum([
+  "account",
+  "basics",
+  "location",
+  "preferences",
+  "dealbreakers",
+  "media",
+  "review",
+  "rcfa",
+  "chemistry",
+]);
+
 export const intakeSaveDraftSchema = z
   .object({
-    email: emailSchema,
     draft: intakeDraftSchema,
-  })
-  .strict();
-
-export const intakeDraftQuerySchema = z
-  .object({
-    email: emailSchema,
+    currentStep: intakeStepIdSchema.optional(),
   })
   .strict();
 
 export type IntakeDraftInput = z.infer<typeof intakeDraftSchema>;
 export type IntakeSubmitInput = z.infer<typeof intakeSubmitSchema>;
+export type IntakeStepId = z.infer<typeof intakeStepIdSchema>;

@@ -4,33 +4,46 @@ import { Router } from "express";
 
 import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody } from "../middleware/validate";
-import { intakeDraftSchema, intakeSubmitSchema, type IntakeDraftInput, type IntakeSubmitInput } from "../schemas/intake";
-import { intakeDraftStore } from "../services/intakeDraftStore";
-import { submitIntakeSubmission } from "./intake";
+import {
+  intakeDraftSchema,
+  intakeStepIdSchema,
+  intakeSubmitSchema,
+  type IntakeDraftInput,
+  type IntakeStepId,
+  type IntakeSubmitInput,
+} from "../schemas/intake";
+import { saveIntakeDraftForUser, submitIntakeSubmission } from "./intake";
 
 export const router = Router();
 
 const patchIntakeDraftSchema = z.object({
   payload: intakeDraftSchema,
+  currentStep: intakeStepIdSchema.optional(),
 });
 
+function requireUserId(req: Request): string {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  return userId;
+}
+
 const submitHandler = asyncHandler(async (req: Request, res) => {
-  const result = await submitIntakeSubmission(req.body as IntakeSubmitInput);
+  const result = await submitIntakeSubmission(requireUserId(req), req.body as IntakeSubmitInput);
   res.json(result);
 });
 
 const patchHandler = asyncHandler(async (req: Request, res) => {
-  const { payload } = req.body as { payload: IntakeDraftInput };
-  const email = (payload.account?.email ?? "").trim().toLowerCase();
-  if (!email) {
-    throw new AppError(400, "VALIDATION_ERROR", "Email is required for draft save.", {
-      fields: {
-        account: ["Email is required for draft save."],
-      },
-    });
-  }
-  const record = intakeDraftStore.saveDraft(email, payload);
-  res.json({ ok: true, draft: record.draft, updatedAt: record.updatedAt });
+  const { payload, currentStep } = req.body as { payload: IntakeDraftInput; currentStep?: IntakeStepId };
+  const record = await saveIntakeDraftForUser(requireUserId(req), payload, currentStep);
+  res.json({
+    ok: true,
+    draft: record.payload,
+    currentStep: record.currentStep,
+    status: record.status,
+    updatedAt: record.updatedAt.toISOString(),
+  });
 });
 
 router.post("/intake", validateBody(intakeSubmitSchema), submitHandler);

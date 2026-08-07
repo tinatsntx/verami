@@ -149,7 +149,10 @@ export function ReviewConsentStep() {
             checked={Boolean(draft.review.verificationConsent)}
             onChange={(event) => updateDraft("review", { verificationConsent: event.target.checked })}
           />
-          <span>I consent to optional identity checks (selfie/video) through Verami's verification partners.</span>
+          <span>
+            I consent to phone verification and, when member photo review is enabled, baseline selfie review. Any
+            live Face Check is separate and follows the requirement shown for matching or messaging.
+          </span>
         </label>
         {fieldErrors["review.verificationConsent"] && (
           <p className="text-sm text-red-600" role="alert">

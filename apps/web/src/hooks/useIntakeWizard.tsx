@@ -66,14 +66,7 @@ type IssueLike = { path: (string | number)[]; message: string };
 const IntakeWizardContext = createContext<IntakeWizardContextValue | undefined>(undefined);
 
 export function IntakeWizardProvider({ children }: { children: ReactNode }) {
-  const [draft, setDraft] = useState<IntakeDraft>(() => {
-    const base = createEmptyDraft();
-    const storedEmail = readStoredEmail();
-    if (storedEmail) {
-      base.account.email = storedEmail;
-    }
-    return base;
-  });
+  const [draft, setDraft] = useState<IntakeDraft>(() => createEmptyDraft());
   const [saving, setSaving] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [currentStep, setCurrentStep] = useState("account");
@@ -96,30 +89,32 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     error: sessionError,
     startEmail: resendSignInLink,
   } = useSession();
-  const { session: authSession } = useAuthSession();
+  const { session: authSession, loading: authSessionLoading } = useAuthSession();
 
-  const lastSyncedIntakeRef = useRef<string | null>(null);
   const lastLocalPrefillRef = useRef<string | null>(null);
+  const authenticatedDraftReadyKeyRef = useRef<string | null>(null);
+  const previousAuthenticatedDraftKeyRef = useRef<string | null>(null);
   const accountEmail = useMemo(() => (draft.account.email ?? "").trim(), [draft.account.email]);
   const authUserId = authSession?.user?.id ?? null;
   const authEmail = authSession?.user?.email ?? null;
+  const authenticatedUserId = authUserId ?? session?.user.id ?? null;
+  const authenticatedDraftEmail = (authEmail ?? session?.user.email ?? "").trim().toLowerCase();
+  const hasAuthenticatedDraftSession =
+    sessionStatus === "authenticated" || Boolean(authUserId || authEmail);
+  const authResolutionPending =
+    authSessionLoading ||
+    sessionStatus === "loading" ||
+    sessionStatus === "initial" ||
+    sessionLoading;
+  const authenticatedDraftKey =
+    hasAuthenticatedDraftSession && (authenticatedUserId || authenticatedDraftEmail)
+      ? `${authenticatedUserId ?? "user"}:${authenticatedDraftEmail || "email"}`
+      : null;
   const hasMeaningfulAnswers = useMemo(() => hasMeaningfulDraftData(draft), [draft]);
-  const sessionHasMeaningfulDraft = useMemo(() => {
-    const payload = session?.intake?.payload;
-    if (!payload || typeof payload !== "object") {
-      return false;
-    }
-    try {
-      const parsed = intakeDraftSchema.parse(payload);
-      return hasMeaningfulDraftData(parsed);
-    } catch {
-      return false;
-    }
-  }, [session?.intake?.payload]);
 
   useEffect(() => {
-    setLoadingDraft(sessionStatus === "loading" || sessionStatus === "initial" || sessionLoading);
-  }, [sessionStatus, sessionLoading]);
+    setLoadingDraft(authResolutionPending);
+  }, [authResolutionPending]);
 
   useEffect(() => {
     if (sessionStatus === "authenticated") {
@@ -145,39 +140,125 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }));
     }
 
-    const intake = session.intake;
-    if (!intake || intake.status !== "DRAFT" || !intake.payload || typeof intake.payload !== "object") {
-      return;
-    }
-
-    const syncKey = `${intake.id}:${intake.updatedAt}`;
-    if (lastSyncedIntakeRef.current === syncKey) {
-      return;
-    }
-
-    try {
-      const parsed = intakeDraftSchema.parse(intake.payload);
-      const merged = mergeWithDefaults(parsed);
-      if (hasMeaningfulDraftData(merged)) {
-        setDraft((prev) => mergeDraftForHydration(merged, prev));
-        lastSyncedIntakeRef.current = syncKey;
-      }
-    } catch (error) {
-      console.warn("Failed to parse intake payload from session", error);
-    }
   }, [session, sessionStatus, draft.account.email]);
 
   useEffect(() => {
-    if (sessionHasMeaningfulDraft) {
+    if (!authenticatedDraftKey) {
       return;
     }
-    const resolvedEmail = (authEmail ?? accountEmail).trim();
-    const normalizedEmail = resolvedEmail ? resolvedEmail.toLowerCase() : null;
-    const resolvedUserId = authUserId ?? null;
-    if (!resolvedUserId && !normalizedEmail) {
+
+    previousAuthenticatedDraftKeyRef.current = authenticatedDraftKey;
+    authenticatedDraftReadyKeyRef.current = null;
+    lastLocalPrefillRef.current = null;
+    let active = true;
+    const emptyAccountDraft = createEmptyDraft();
+    if (authenticatedDraftEmail) {
+      emptyAccountDraft.account.email = authenticatedDraftEmail;
+    }
+    setDraft(emptyAccountDraft);
+    setCurrentStep("account");
+    setSubmitStatus("idle");
+    setSubmitResult(null);
+    setSubmitError(null);
+    setSubmitRetryable(false);
+    setLoadingDraft(true);
+    setValidationErrors((prev) => {
+      const next = { ...prev };
+      delete next.account;
+      delete next.network;
+      return next;
+    });
+
+    const loadAuthenticatedDraft = async () => {
+      try {
+        const saved = await fetchIntakeDraft({
+          userId: authenticatedUserId,
+          email: authenticatedDraftEmail || null,
+          authenticated: true,
+        });
+        if (!active) {
+          return;
+        }
+
+        if (!saved) {
+          setDraft(emptyAccountDraft);
+          authenticatedDraftReadyKeyRef.current = authenticatedDraftKey;
+          return;
+        }
+
+        const parsed = intakeDraftSchema.parse(saved);
+        const accountDraft = mergeWithDefaults(parsed);
+        if (authenticatedDraftEmail) {
+          accountDraft.account.email = authenticatedDraftEmail;
+        }
+        setDraft(accountDraft);
+        authenticatedDraftReadyKeyRef.current = authenticatedDraftKey;
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+        console.error("authenticated draft load error", error);
+        setValidationErrors((prev) => ({
+          ...prev,
+          account:
+            "We couldn't load your saved details, so saving is paused to protect them. Reload to try again.",
+        }));
+      } finally {
+        if (active) {
+          setLoadingDraft(false);
+        }
+      }
+    };
+
+    void loadAuthenticatedDraft();
+    return () => {
+      active = false;
+    };
+  }, [authenticatedDraftEmail, authenticatedDraftKey, authenticatedUserId]);
+
+  useEffect(() => {
+    if (authenticatedDraftKey) {
       return;
     }
-    const key = `${resolvedUserId ?? "user"}:${normalizedEmail ?? "email"}`;
+    if (!previousAuthenticatedDraftKeyRef.current) {
+      return;
+    }
+
+    previousAuthenticatedDraftKeyRef.current = null;
+    authenticatedDraftReadyKeyRef.current = null;
+    lastLocalPrefillRef.current = null;
+    setDraft(createEmptyDraft());
+    setCurrentStep("account");
+    setValidationErrors({});
+    setFieldErrors({});
+  }, [authenticatedDraftKey]);
+
+  useEffect(() => {
+    if (authResolutionPending || hasAuthenticatedDraftSession || authenticatedDraftKey) {
+      return;
+    }
+    const storedEmail = readStoredEmail();
+    if (!storedEmail || accountEmail) {
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      account: {
+        ...prev.account,
+        email: storedEmail,
+      },
+    }));
+  }, [accountEmail, authResolutionPending, authenticatedDraftKey, hasAuthenticatedDraftSession]);
+
+  useEffect(() => {
+    if (authResolutionPending || hasAuthenticatedDraftSession || authenticatedDraftKey) {
+      return;
+    }
+    const normalizedEmail = accountEmail ? accountEmail.toLowerCase() : null;
+    if (!normalizedEmail) {
+      return;
+    }
+    const key = `anonymous:${normalizedEmail}`;
     if (lastLocalPrefillRef.current === key) {
       return;
     }
@@ -186,8 +267,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
-    const loadDraft = async () => {
-      const saved = await fetchIntakeDraft({ userId: resolvedUserId, email: normalizedEmail });
+    const loadAnonymousDraft = async () => {
+      const saved = await fetchIntakeDraft({
+        userId: null,
+        email: normalizedEmail,
+        authenticated: false,
+      });
       if (!active) {
         return;
       }
@@ -204,11 +289,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
         lastLocalPrefillRef.current = key;
       }
     };
-    void loadDraft();
+    void loadAnonymousDraft();
     return () => {
       active = false;
     };
-  }, [accountEmail, authEmail, authUserId, hasMeaningfulAnswers, sessionHasMeaningfulDraft]);
+  }, [
+    accountEmail,
+    authResolutionPending,
+    authenticatedDraftKey,
+    hasAuthenticatedDraftSession,
+    hasMeaningfulAnswers,
+  ]);
 
   const updateDraft = <K extends keyof IntakeDraft>(section: K, updates: Partial<IntakeDraft[K]>) => {
     if (section === "account" && Object.prototype.hasOwnProperty.call(updates, "email")) {
@@ -225,7 +316,9 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
           ...updates,
         },
       };
-      writeLocalIntakeDraft(next, authUserId, authEmail ?? next.account.email ?? accountEmail ?? null);
+      if (!authenticatedDraftKey) {
+        writeLocalIntakeDraft(next, undefined, next.account.email ?? accountEmail ?? null);
+      }
       return next;
     });
 
@@ -256,15 +349,34 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (
+      authenticatedDraftKey &&
+      authenticatedDraftReadyKeyRef.current !== authenticatedDraftKey
+    ) {
+      const message =
+        "We couldn't verify your saved details, so saving is paused to protect them. Reload to try again.";
+      setValidationErrors((prev) => ({ ...prev, account: message }));
+      if (background) {
+        throw new Error("AUTHENTICATED_DRAFT_NOT_READY");
+      }
+      return;
+    }
+
     if (!background) {
       setSaving(true);
     }
     try {
       const payload = pruneDraftForSave(draft);
-      if (sessionStatus === "authenticated") {
-        await saveDraftToServer(payload);
+      if (authenticatedDraftKey) {
+        await saveDraftToServer(payload, currentStep);
+      } else {
+        await saveIntakeDraftRecord({
+          email: accountEmail ?? null,
+          draft,
+          currentStep,
+          authenticated: false,
+        });
       }
-      void saveIntakeDraftRecord({ userId: authUserId, email: authEmail ?? accountEmail ?? null, draft });
 
       clearIssues(["account"]);
       setValidationErrors((prev) => {
@@ -275,7 +387,14 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("save draft error", error);
       setValidationErrors((prev) => ({ ...prev, network: "Could not save draft right now." }));
-      void saveIntakeDraftRecord({ userId: authUserId, email: authEmail ?? accountEmail ?? null, draft });
+      if (!authenticatedDraftKey) {
+        void saveIntakeDraftRecord({
+          email: accountEmail ?? null,
+          draft,
+          currentStep,
+          authenticated: false,
+        });
+      }
     } finally {
       if (!background) {
         setSaving(false);
@@ -286,11 +405,31 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
   const loadDraft = async (_email: string) => {
     setLoadingDraft(true);
     try {
-      if (sessionStatus === "authenticated") {
+      if (authenticatedDraftKey) {
+        authenticatedDraftReadyKeyRef.current = null;
         await refreshSession();
       }
-      const saved = await fetchIntakeDraft({ userId: authUserId, email: authEmail ?? accountEmail ?? null });
-      if (saved) {
+      const saved = await fetchIntakeDraft({
+        userId: authenticatedUserId,
+        email: authenticatedDraftEmail || accountEmail || null,
+        authenticated: Boolean(authenticatedDraftKey),
+      });
+      if (authenticatedDraftKey) {
+        const accountDraft = saved
+          ? mergeWithDefaults(intakeDraftSchema.parse(saved))
+          : createEmptyDraft();
+        if (authenticatedDraftEmail) {
+          accountDraft.account.email = authenticatedDraftEmail;
+        }
+        setDraft(accountDraft);
+        authenticatedDraftReadyKeyRef.current = authenticatedDraftKey;
+        setValidationErrors((prev) => {
+          const next = { ...prev };
+          delete next.account;
+          delete next.network;
+          return next;
+        });
+      } else if (saved) {
         try {
           const parsed = intakeDraftSchema.parse(saved);
           setDraft((prev) => mergeDraftForHydration(mergeWithDefaults(parsed), prev));
@@ -300,6 +439,13 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("load draft error", error);
+      if (authenticatedDraftKey) {
+        setValidationErrors((prev) => ({
+          ...prev,
+          account:
+            "We couldn't load your saved details, so saving is paused to protect them. Reload to try again.",
+        }));
+      }
     } finally {
       setLoadingDraft(false);
     }
@@ -312,7 +458,7 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     try {
       await saveDraft({ background: true });
       const payload = buildSubmitPayload(draft);
-      if (sessionStatus === "authenticated") {
+      if (authenticatedDraftKey) {
         await submitDraftToServer(payload);
       } else {
         await submitIntakeDraftLegacy(payload);
@@ -416,8 +562,17 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     }
   }, [accountEmail, resendSignInLink]);
 
+  const accountDataMasked =
+    authResolutionPending ||
+    (authenticatedDraftKey !== null &&
+      authenticatedDraftReadyKeyRef.current !== authenticatedDraftKey) ||
+    (authenticatedDraftKey === null && previousAuthenticatedDraftKeyRef.current !== null);
+  const visibleDraft = accountDataMasked
+    ? createAccountOwnedEmptyDraft(authenticatedDraftEmail)
+    : draft;
+
   const value: IntakeWizardContextValue = {
-    draft,
+    draft: visibleDraft,
     updateDraft,
     resetDraft: () => {
       persistSubmittedEmail(null);
@@ -431,12 +586,12 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
       setSessionReauthStatus("idle");
     },
     saving,
-    loadingDraft,
+    loadingDraft: loadingDraft || accountDataMasked,
     saveDraft,
     loadDraft,
     submitDraft,
     submitStatus,
-    submitResult,
+    submitResult: accountDataMasked ? null : submitResult,
     submitError,
     submitRetryable,
     currentStep,
@@ -444,8 +599,8 @@ export function IntakeWizardProvider({ children }: { children: ReactNode }) {
     validationErrors,
     fieldErrors,
     validateSection,
-    sessionErrorMessage: sessionBannerMessage,
-    sessionReauthStatus,
+    sessionErrorMessage: accountDataMasked ? null : sessionBannerMessage,
+    sessionReauthStatus: accountDataMasked ? "idle" : sessionReauthStatus,
     resendSessionLink,
   };
 
@@ -691,6 +846,14 @@ function hasMeaningfulValue(value: unknown): boolean {
     return Object.values(value as Record<string, unknown>).some((entry) => hasMeaningfulValue(entry));
   }
   return false;
+}
+
+function createAccountOwnedEmptyDraft(email: string): IntakeDraft {
+  const empty = createEmptyDraft();
+  if (email) {
+    empty.account.email = email;
+  }
+  return empty;
 }
 
 export function useIntakeWizard() {

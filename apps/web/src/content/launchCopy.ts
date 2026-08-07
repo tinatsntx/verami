@@ -47,10 +47,12 @@ export const launchCopy = {
         label: "What are you looking for?",
         options: ["Serious partnership", "Dating intentionally", "Not sure yet"] as const,
         helper: "This helps us prioritize cities and improve matchmaking.",
+        error: "Choose the option that fits best.",
       },
       consent: {
         label: "Email me when Verami launches near me.",
         helper: "Unsubscribe anytime.",
+        error: "Please agree before joining the email waitlist.",
       },
     },
     submit: {

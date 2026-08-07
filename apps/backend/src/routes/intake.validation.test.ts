@@ -1,5 +1,10 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import jwt from "jsonwebtoken";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../services/userActivity", () => ({
+  recordUserActivity: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { createApp } from "../app";
 
@@ -41,12 +46,17 @@ function buildValidPayload() {
 
 describe("POST /v1/intake/submit validation", () => {
   const app = createApp();
+  const token = jwt.sign({ sub: "11111111-1111-4111-8111-111111111111" }, "test-jwt-secret");
 
   it("rejects underage birthdates", async () => {
     const payload = buildValidPayload();
     payload.basics.birthdate = "2010-01-01";
 
-    const res = await request(app).post("/v1/intake/submit").send(payload).expect(400);
+    const res = await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${token}`)
+      .send(payload)
+      .expect(400);
     expect(res.body?.error?.code).toBe("VALIDATION_ERROR");
     expect(res.body?.error?.details?.fields?.["basics.birthdate"]?.[0]).toContain("18+");
   });
@@ -55,7 +65,11 @@ describe("POST /v1/intake/submit validation", () => {
     const payload = buildValidPayload();
     payload.preferences = { politicsConsent: true };
 
-    const res = await request(app).post("/v1/intake/submit").send(payload).expect(400);
+    const res = await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${token}`)
+      .send(payload)
+      .expect(400);
     expect(res.body?.error?.code).toBe("VALIDATION_ERROR");
     expect(res.body?.error?.details?.fields?.["preferences.politicalLeaning"]?.[0]).toContain("Choose");
   });

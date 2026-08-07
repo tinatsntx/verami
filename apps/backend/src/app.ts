@@ -51,6 +51,11 @@ import { agentRouter } from "./routes/agent";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
 
+const disableAdminResponseCaching: express.RequestHandler = (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  next();
+};
+
 function hasBearerAuthorization(req: Request): boolean {
   const authorization = req.headers.authorization;
   return typeof authorization === "string" && /^Bearer\s+\S+/i.test(authorization);
@@ -193,14 +198,14 @@ export function createApp(): Express {
   app.use("/healthz", health);
   app.use("/v1/auth", auth);
   app.use("/v1/launch", launch);
-  app.use("/onboarding", onboarding);
-  app.use("/v1/onboarding", onboarding);
+  app.use("/onboarding", authGuard, trackActivity, launchGate, onboarding);
+  app.use("/v1/onboarding", authGuard, trackActivity, launchGate, onboarding);
   app.use("/v1/invites", invites);
   app.use("/v1/verify", verify);
   app.use("/v1/photos", photos);
   app.use("/v1/calendar", calendar);
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
-  app.use("/v1/intake", intake);
+  app.use("/v1/intake", authGuard, trackActivity, launchGate, intake);
   app.use("/v1/geo", geo);
   app.use("/agent", authGuard, trackActivity, agentRouter);
   app.use("/v1/agent", authGuard, trackActivity, agentRouter);
@@ -242,8 +247,8 @@ export function createApp(): Express {
   app.use("/api/date-stakes", authGuard, trackActivity, launchGate, requireMembership(), highTrust, dateStakes);
   app.use("/api/identity", identityPublic);
   app.use("/api/identity", authGuard, trackActivity, identity);
-  app.use("/api/admin", authGuard, trackActivity, adminRouter);
-  app.use("/admin", authGuard, trackActivity, adminRouter);
+  app.use("/api/admin", disableAdminResponseCaching, authGuard, trackActivity, adminRouter);
+  app.use("/admin", disableAdminResponseCaching, authGuard, trackActivity, adminRouter);
   app.use("/", authGuard, trackActivity, meRouter);
 
   app.use(errorHandler(console));

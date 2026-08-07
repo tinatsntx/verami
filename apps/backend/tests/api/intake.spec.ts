@@ -2,6 +2,14 @@ import request from "supertest";
 import jwt from "jsonwebtoken";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../src/services/userActivity", () => ({
+  recordUserActivity: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("../../src/services/referralProgram", () => ({
+  maybeHandleAcceptedUser: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/db/prisma";
 import * as verifyModule from "../../src/verify";
@@ -13,8 +21,10 @@ const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
-const userUpsertMock = vi.spyOn(prisma.user, "upsert");
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const transactionMock = vi.spyOn(prisma, "$transaction");
+const txUserUpdateMock = vi.fn();
+const txDraftUpsertMock = vi.fn();
 const startDocumentCheckMock = vi.spyOn(verifyModule, "startDocumentCheck");
 const selfieAgeGateEnabledMock = vi.spyOn(selfieAgeGateService, "selfieAgeGateEnabled");
 const getSelfieAgeGateStateMock = vi.spyOn(selfieAgeGateService, "getSelfieAgeGateState");
@@ -25,8 +35,10 @@ const isIdAgeCheckPassedMock = vi.spyOn(idAgeCheckService, "isIdAgeCheckPassed")
 
 describe("intake submission", () => {
   beforeEach(() => {
-    userUpsertMock.mockReset();
     userFindUniqueMock.mockReset();
+    transactionMock.mockReset();
+    txUserUpdateMock.mockReset();
+    txDraftUpsertMock.mockReset();
     selfieAgeGateEnabledMock.mockReset();
     getSelfieAgeGateStateMock.mockReset();
     isSelfieAgeGateEligibleMock.mockReset();
@@ -34,8 +46,12 @@ describe("intake submission", () => {
     getIdAgeCheckStateMock.mockReset();
     isIdAgeCheckPassedMock.mockReset();
 
-    userUpsertMock.mockResolvedValue({ id: "user-1" } as any);
-    userFindUniqueMock.mockResolvedValue(null);
+    txUserUpdateMock.mockResolvedValue({ id: "user-1" });
+    txDraftUpsertMock.mockResolvedValue({});
+    transactionMock.mockImplementation(async (callback: any) => callback({
+      user: { update: txUserUpdateMock },
+      intakeDraft: { upsert: txDraftUpsertMock },
+    }));
     selfieAgeGateEnabledMock.mockReturnValue(false);
     idAgeCheckFallbackEnabledMock.mockReturnValue(false);
   });
@@ -87,7 +103,22 @@ describe("intake submission", () => {
       },
     };
 
-    const res = await request(app).post("/v1/intake/submit").send(payload).expect(200);
+    userFindUniqueMock.mockResolvedValue({
+      id: "user-1",
+      email,
+      intakeComplete: false,
+      valuesMap: { map: {} },
+      phoneVerified: true,
+      phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
+      phoneVerification: null,
+      selfieStatus: "approved",
+    } as any);
+
+    const res = await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${tokenFor("user-1")}`)
+      .send(payload)
+      .expect(200);
 
     expect(res.body.ok).toBe(true);
     expect(res.body.submission.location.availability).toEqual({ timezone: "America/Chicago" });
@@ -100,7 +131,13 @@ describe("intake submission", () => {
     idAgeCheckFallbackEnabledMock.mockReturnValue(true);
     userFindUniqueMock.mockResolvedValue({
       id: "user-id-fallback",
+      email,
+      intakeComplete: false,
       valuesMap: { map: {} },
+      phoneVerified: true,
+      phoneVerifiedAt: new Date("2026-08-07T12:00:00.000Z"),
+      phoneVerification: null,
+      selfieStatus: "approved",
     } as any);
     getSelfieAgeGateStateMock.mockResolvedValue({
       enabled: true,
@@ -169,10 +206,14 @@ describe("intake submission", () => {
       },
     };
 
-    const res = await request(app).post("/v1/intake/submit").send(payload).expect(403);
+    const res = await request(app)
+      .post("/v1/intake/submit")
+      .set("Authorization", `Bearer ${tokenFor("user-id-fallback")}`)
+      .send(payload)
+      .expect(403);
     expect(res.body.error.code).toBe("FORBIDDEN");
     expect(res.body.error.details?.reason).toBe("id_age_check_required");
-    expect(userUpsertMock).not.toHaveBeenCalled();
+    expect(txUserUpdateMock).not.toHaveBeenCalled();
   });
 });
 
