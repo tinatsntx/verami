@@ -88,8 +88,9 @@ export function IntakeLayout() {
           </div>
           <h1 className="text-3xl font-bold text-neutral-900">Tell us what partnership looks like for you</h1>
           <p className="max-w-3xl text-neutral-700">
-            This guided intake takes about 7 minutes. You can save at any time and pick up later. We only use this
-            information to surface values-aligned matches and keep both sides safe.
+            Your core profile is saved as you go, so you can leave and pick up where you stopped. RCFA Quick follows
+            with 44 short, neutral items to improve matching context. We use your answers for matching, verification,
+            and member support as described in our Privacy Policy.
           </p>
         </header>
         <div className="mb-4">

@@ -328,7 +328,7 @@ export function LoginPage() {
                 </p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/10 p-4 text-xs text-white/80">
-                Secure OAuth sessions. Your account details never leave the Verami platform.
+                Secure OAuth sign-in. Your provider may share account details as described in our Privacy Policy.
               </div>
             </div>
           </section>

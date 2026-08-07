@@ -703,7 +703,7 @@ export function AccountStep() {
                       onChange={(event) => updateDraft("account", { otpConsent: event.target.checked })}
                     />
                     <span>
-                      I consent to Duet sending one-time passcodes to verify this phone number.
+                      I consent to Verami sending one-time passcodes to verify this phone number.
                     </span>
                   </label>
                   {fieldErrors["account.otpConsent"] && (

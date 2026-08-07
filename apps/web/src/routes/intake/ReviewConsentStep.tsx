@@ -132,7 +132,7 @@ export function ReviewConsentStep() {
             checked={Boolean(draft.review.matchmakingConsent)}
             onChange={(event) => updateDraft("review", { matchmakingConsent: event.target.checked })}
           />
-          <span>I consent to Duet using this information to surface matches and share a short intro with prospects.</span>
+          <span>I consent to Verami using this information to surface matches and share a short intro with prospects.</span>
         </label>
         {fieldErrors["review.matchmakingConsent"] && (
           <p className="text-sm text-red-600" role="alert">
@@ -149,7 +149,7 @@ export function ReviewConsentStep() {
             checked={Boolean(draft.review.verificationConsent)}
             onChange={(event) => updateDraft("review", { verificationConsent: event.target.checked })}
           />
-          <span>I consent to optional identity checks (selfie/video) through Duet's verification partners.</span>
+          <span>I consent to optional identity checks (selfie/video) through Verami's verification partners.</span>
         </label>
         {fieldErrors["review.verificationConsent"] && (
           <p className="text-sm text-red-600" role="alert">
