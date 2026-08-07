@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -893,6 +893,27 @@ async function fetchJson<T>(path: string): Promise<T> {
   return getJSON<T>(path);
 }
 
+function buildConciergeWorkspacePath(memberId: string | null, matchId: string | null): string {
+  const params = new URLSearchParams();
+  if (memberId) {
+    params.set('memberId', memberId);
+  }
+  if (matchId) {
+    params.set('matchId', matchId);
+  }
+  const query = params.toString();
+  return `/api/admin/concierge/workspace${query ? `?${query}` : ''}`;
+}
+
+function buildPartialDataWarning(failedPanels: string[]): string | null {
+  if (!failedPanels.length) {
+    return null;
+  }
+  const failedSummary =
+    failedPanels.length === 1 ? failedPanels[0] : `${failedPanels.length} dashboard sources`;
+  return `Partial data: ${failedSummary} could not be refreshed. Showing successful and previously loaded panels.`;
+}
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   return postJSON<T>(path, body);
 }
@@ -1306,6 +1327,9 @@ export function OpsPage() {
   );
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [partialDataWarning, setPartialDataWarning] = useState<string | null>(null);
+  const [conciergeLoadState, setConciergeLoadState] = useState<LoadState>('idle');
+  const [conciergeLoadWarning, setConciergeLoadWarning] = useState<string | null>(null);
   const [actionState, setActionState] = useState<'idle' | 'working' | 'error' | 'success'>('idle');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [conciergeQueueBucket, setConciergeQueueBucket] =
@@ -1394,9 +1418,10 @@ export function OpsPage() {
     setSearchParams(params, { replace: true });
   };
 
-  const load = async () => {
+  const loadAdminPanels = useCallback(async () => {
     setState('loading');
     setError(null);
+    setPartialDataWarning(null);
     try {
       const [
         stakesResp,
@@ -1408,8 +1433,7 @@ export function OpsPage() {
         journeyExperimentReadoutResp,
         pilotHealthResp,
         releaseEvidenceResp,
-        conciergeWorkspaceResp,
-      ] = await Promise.all([
+      ] = await Promise.allSettled([
         fetchJson<{ items: StakeItem[] }>('/api/admin/stakes/active'),
         fetchJson<{ items: MembershipItem[] }>('/api/admin/memberships/past-due'),
         fetchJson<{ items: IdentityItem[] }>(`/api/admin/identity?state=${identityFilter}`),
@@ -1425,43 +1449,77 @@ export function OpsPage() {
         ),
         fetchJson<{ item: PilotHealthSnapshot }>('/api/admin/pilot/health'),
         fetchJson<{ item: ReleaseEvidenceBundle }>('/api/admin/release/evidence'),
-        fetchJson<{ ok: true; workspace: AdminConciergeWorkspace }>(
-          `/api/admin/concierge/workspace${
-            selectedMemberId || selectedMatchId
-              ? `?${new URLSearchParams(
-                  Object.fromEntries(
-                    Object.entries({
-                      ...(selectedMemberId ? { memberId: selectedMemberId } : {}),
-                      ...(selectedMatchId ? { matchId: selectedMatchId } : {}),
-                    }).filter(([, value]) => Boolean(value)),
-                  ),
-                ).toString()}`
-              : ''
-          }`,
-        ),
       ]);
-      setStakes(stakesResp.items);
-      setMemberships(membershipResp.items);
-      setIdentity(identityResp.items);
-      setMatchOps(matchOpsResp.metrics);
-      setRankingRollout(rolloutResp);
-      setChemistryEvaluation(chemistryEvaluationResp.item);
-      setJourneyExperimentReadout(journeyExperimentReadoutResp.item);
-      setPilotHealth(pilotHealthResp.item);
-      setReleaseEvidence(releaseEvidenceResp.item);
-      setConciergeWorkspace(conciergeWorkspaceResp.workspace);
-      setState('idle');
+      const failedPanels: string[] = [];
+      const applyResult = <T,>(
+        result: PromiseSettledResult<T>,
+        label: string,
+        apply: (value: T) => void,
+      ) => {
+        if (result.status === 'fulfilled') {
+          apply(result.value);
+        } else {
+          failedPanels.push(label);
+        }
+      };
+
+      applyResult(stakesResp, 'Active stakes', (response) => setStakes(response.items));
+      applyResult(membershipResp, 'Past-due memberships', (response) =>
+        setMemberships(response.items),
+      );
+      applyResult(identityResp, 'Identity queue', (response) => setIdentity(response.items));
+      applyResult(matchOpsResp, 'Match operations', (response) => setMatchOps(response.metrics));
+      applyResult(rolloutResp, 'Ranking rollout', setRankingRollout);
+      applyResult(chemistryEvaluationResp, 'Chemistry evaluation', (response) =>
+        setChemistryEvaluation(response.item),
+      );
+      applyResult(journeyExperimentReadoutResp, 'Journey experiments', (response) =>
+        setJourneyExperimentReadout(response.item),
+      );
+      applyResult(pilotHealthResp, 'Pilot health', (response) => setPilotHealth(response.item));
+      applyResult(releaseEvidenceResp, 'Release evidence', (response) =>
+        setReleaseEvidence(response.item),
+      );
+
+      if (failedPanels.length === 9) {
+        setError('Dashboard data could not be refreshed. Previously loaded panels remain available.');
+        setState('error');
+      } else {
+        setPartialDataWarning(buildPartialDataWarning(failedPanels));
+        setState('idle');
+      }
     } catch (err) {
       console.error(err);
       setError((err as Error).message);
       setState('error');
     }
-  };
+  }, [identityFilter]);
+
+  const loadConciergeWorkspace = useCallback(async () => {
+    setConciergeLoadState('loading');
+    setConciergeLoadWarning(null);
+    try {
+      const response = await fetchJson<{ ok: true; workspace: AdminConciergeWorkspace }>(
+        buildConciergeWorkspacePath(selectedMemberId, selectedMatchId),
+      );
+      setConciergeWorkspace(response.workspace);
+      setConciergeLoadState('idle');
+    } catch (err) {
+      console.error(err);
+      setConciergeLoadWarning(
+        'Concierge workspace could not be refreshed. The last successful workspace remains available.',
+      );
+      setConciergeLoadState('error');
+    }
+  }, [selectedMatchId, selectedMemberId]);
 
   useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identityFilter, selectedMemberId, selectedMatchId]);
+    void loadAdminPanels();
+  }, [loadAdminPanels]);
+
+  useEffect(() => {
+    void loadConciergeWorkspace();
+  }, [loadConciergeWorkspace]);
 
   useEffect(() => {
     if (!pilotHealth) {
@@ -2075,7 +2133,7 @@ export function OpsPage() {
     setActionMessage(null);
     try {
       await work();
-      await load();
+      await loadAdminPanels();
       setActionState('success');
       setActionMessage(successMessage);
     } catch (err) {
@@ -2090,7 +2148,7 @@ export function OpsPage() {
     setConciergeActionMessage(null);
     try {
       await work();
-      await load();
+      await loadConciergeWorkspace();
       setConciergeActionState('success');
       setConciergeActionMessage(successMessage);
     } catch (err) {
@@ -2522,13 +2580,24 @@ export function OpsPage() {
               <option value="rejected">Rejected</option>
             </select>
           </label>
-          <button onClick={() => void load()} disabled={state === 'loading'}>
+          <button
+            onClick={() => {
+              void loadAdminPanels();
+              void loadConciergeWorkspace();
+            }}
+            disabled={state === 'loading' || conciergeLoadState === 'loading'}
+          >
             Refresh
           </button>
         </div>
       </header>
 
       {error ? <div className="ops-error">Error: {error}</div> : null}
+      {partialDataWarning ? (
+        <div className="ops-note ops-note--watch" role="status">
+          {partialDataWarning}
+        </div>
+      ) : null}
 
       <section className="ops-grid">
         <div className="ops-card ops-card--wide">
@@ -2539,6 +2608,11 @@ export function OpsPage() {
               assistive draft.
             </p>
           </div>
+          {conciergeLoadWarning ? (
+            <div className="ops-note ops-note--watch" role="status">
+              {conciergeLoadWarning}
+            </div>
+          ) : null}
           {conciergeWorkspace ? (
             <div className="space-y-4">
               <div className="ops-note">
@@ -2571,6 +2645,7 @@ export function OpsPage() {
               <div className="grid gap-4 xl:grid-cols-[22rem,minmax(0,1fr)]">
                 <aside className="space-y-4">
                   <ConciergeQueueList
+                    coverage={conciergeWorkspace.queue.coverage}
                     bucketCounts={conciergeWorkspace.queue.bucketCounts}
                     members={conciergeWorkspace.queue.members}
                     matches={conciergeWorkspace.queue.matches}

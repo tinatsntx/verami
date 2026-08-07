@@ -765,6 +765,7 @@ export type AdminConciergeWorkspace = {
     queueStrategy: AdminJourneyExperimentSummary | null;
   };
   queue: {
+    coverage: ConciergeQueueCoverage;
     bucketCounts: Record<ConciergeQueueBucket, number>;
     members: QueueMember[];
     matches: QueueMatch[];
@@ -791,6 +792,18 @@ export type AdminConciergeWorkspace = {
       timeline: ConciergeActionTimelineEvent[];
     };
   };
+};
+
+export type ConciergeQueueCoverage = {
+  totalCandidateMatches: number;
+  scannedMatches: number;
+  returnedMatches: number;
+  returnedMembers: number;
+  scanLimit: number;
+  matchReturnLimit: number;
+  memberReturnLimit: number;
+  scanTruncated: boolean;
+  returnTruncated: boolean;
 };
 
 export const conciergeQueueBucketLabels: Record<ConciergeQueueBucket, string> = {

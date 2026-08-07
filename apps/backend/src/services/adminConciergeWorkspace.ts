@@ -79,6 +79,18 @@ type ConciergeQueueState = {
 
 type ConciergeBucketCounts = Record<ConciergeQueueBucket, number>;
 
+type ConciergeQueueCoverage = {
+  totalCandidateMatches: number;
+  scannedMatches: number;
+  returnedMatches: number;
+  returnedMembers: number;
+  scanLimit: number;
+  matchReturnLimit: number;
+  memberReturnLimit: number;
+  scanTruncated: boolean;
+  returnTruncated: boolean;
+};
+
 const MATCH_JOURNEY_EXPERIMENT_KEYS: JourneyExperimentKey[] = [
   'warm_intro_guidance_v1',
   'conversation_reengagement_v1',
@@ -407,6 +419,7 @@ export type AdminConciergeWorkspace = {
     queueStrategy: AdminJourneyExperimentSummary | null;
   };
   queue: {
+    coverage: ConciergeQueueCoverage;
     bucketCounts: ConciergeBucketCounts;
     members: QueueMember[];
     matches: QueueMatch[];
@@ -806,9 +819,84 @@ function buildWarmIntroLoopSummary(params: {
   };
 }
 
-const QUEUE_MATCH_LIMIT = 8;
+const QUEUE_MATCH_RETURN_LIMIT = 8;
+const QUEUE_MEMBER_RETURN_LIMIT = 16;
+const QUEUE_MATCH_SCAN_LIMIT = 80;
 const MEMBER_MATCH_LIMIT = 8;
 const COOLED_ACTIVITY_DAYS = 4;
+const ACTIVE_CONCIERGE_ACTION_STATUSES: ConciergeAction['status'][] = [
+  'needs_action',
+  'waiting_on_member',
+  'safety_review',
+];
+
+const QUEUE_RECOVERY_MATCH_WHERE = {
+  dates: {
+    some: {
+      OR: [
+        {
+          responses: {
+            some: {
+              intent: { in: ['need_different_time', 'ask_concierge_for_help'] },
+            },
+          },
+        },
+        {
+          dayOfSignals: {
+            some: {
+              kind: { in: ['running_late', 'need_new_time', 'help_me', 'report_no_show'] },
+            },
+          },
+        },
+        {
+          outcomeResolutions: {
+            some: {
+              intent: {
+                in: [
+                  'did_not_happen_need_recovery',
+                  'need_concierge_help',
+                  'felt_unsafe',
+                ],
+              },
+            },
+          },
+        },
+        {
+          nextStepDecisions: {
+            some: {
+              intent: {
+                in: [
+                  'help_me_plan_second_date',
+                  'help_me_close_kindly',
+                  'i_need_concierge_help',
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+  },
+} satisfies Prisma.MatchWhereInput;
+
+const QUEUE_SAFETY_MATCH_WHERE = {
+  OR: [
+    { userA: { moderationState: { not: 'CLEAR' } } },
+    { userB: { moderationState: { not: 'CLEAR' } } },
+    { userA: { moderationCasesSubject: { some: { resolvedAt: null } } } },
+    { userB: { moderationCasesSubject: { some: { resolvedAt: null } } } },
+    {
+      dates: {
+        some: {
+          OR: [
+            { dayOfSignals: { some: { kind: 'report_no_show' } } },
+            { outcomeResolutions: { some: { intent: 'felt_unsafe' } } },
+          ],
+        },
+      },
+    },
+  ],
+} satisfies Prisma.MatchWhereInput;
 
 function emptyBucketCounts(): ConciergeBucketCounts {
   return {
@@ -878,7 +966,10 @@ function buildQueueStateFromFollowThrough(params: {
   const activeActionBucket = getActiveActionQueueBucket(latestAction);
   return {
     bucket: activeActionBucket ?? summary?.queueBucket ?? 'resolved',
-    priority: mapAttentionToPriority(summary?.attentionLevel ?? 'light'),
+    priority:
+      activeActionBucket === 'safety_review'
+        ? 'high'
+        : mapAttentionToPriority(summary?.attentionLevel ?? 'light'),
     reasonSummary:
       latestAction?.summary ?? summary?.reasonSummary ?? 'No active concierge issue is open.',
     lastTouchedAt: latestAction?.updatedAt.toISOString() ?? summary?.lastMeaningfulAt ?? null,
@@ -1578,6 +1669,7 @@ function buildQueueMatches(matches: RichMatchRecord[]): BaseQueueMatch[] {
 async function loadMatchRecords(params: {
   userId?: string;
   matchId?: string;
+  matchIds?: string[];
   take?: number;
 }): Promise<RichMatchRecord[]> {
   const where: Prisma.MatchWhereInput[] = [];
@@ -1587,10 +1679,13 @@ async function loadMatchRecords(params: {
   if (params.matchId) {
     where.push({ id: params.matchId });
   }
+  if (params.matchIds) {
+    where.push({ id: { in: params.matchIds } });
+  }
 
   return prisma.match.findMany({
     where: where.length ? { AND: where } : undefined,
-    take: params.take ?? QUEUE_MATCH_LIMIT,
+    take: params.take ?? QUEUE_MATCH_RETURN_LIMIT,
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -1755,6 +1850,144 @@ async function loadMatchRecords(params: {
       },
     },
   });
+}
+
+type QueueMatchCandidateScan = {
+  matches: RichMatchRecord[];
+  totalCandidateMatches: number;
+};
+
+function appendUniqueMatchIds(target: string[], seen: Set<string>, ids: string[]): void {
+  for (const id of ids) {
+    if (target.length >= QUEUE_MATCH_SCAN_LIMIT) {
+      return;
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      target.push(id);
+    }
+  }
+}
+
+async function loadQueueMatchCandidateScan(now = new Date()): Promise<QueueMatchCandidateScan> {
+  const staleBefore = new Date(now.getTime() - COOLED_ACTIVITY_DAYS * 24 * 60 * 60 * 1000);
+  const [
+    totalCandidateMatches,
+    openActions,
+    safetyMatches,
+    recoveryMatches,
+    staleMatches,
+    recentMatches,
+  ] = await Promise.all([
+    prisma.match.count(),
+    prisma.conciergeAction.findMany({
+      where: {
+        status: { in: ACTIVE_CONCIERGE_ACTION_STATUSES },
+      },
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }],
+      take: QUEUE_MATCH_SCAN_LIMIT,
+      select: {
+        targetType: true,
+        targetId: true,
+        status: true,
+      },
+    }),
+    prisma.match.findMany({
+      where: QUEUE_SAFETY_MATCH_WHERE,
+      orderBy: { createdAt: 'desc' },
+      take: QUEUE_MATCH_SCAN_LIMIT,
+      select: { id: true },
+    }),
+    prisma.match.findMany({
+      where: QUEUE_RECOVERY_MATCH_WHERE,
+      orderBy: { createdAt: 'desc' },
+      take: QUEUE_MATCH_SCAN_LIMIT,
+      select: { id: true },
+    }),
+    prisma.match.findMany({
+      where: {
+        status: 'chat_open',
+        createdAt: { lt: staleBefore },
+        messages: {
+          none: {
+            createdAt: { gte: staleBefore },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: QUEUE_MATCH_SCAN_LIMIT,
+      select: { id: true },
+    }),
+    prisma.match.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: QUEUE_MATCH_SCAN_LIMIT,
+      select: { id: true },
+    }),
+  ]);
+
+  const openActionMemberIds = Array.from(
+    new Set(
+      openActions
+        .filter((action) => action.targetType === 'member')
+        .map((action) => action.targetId),
+    ),
+  );
+  const openActionMemberMatches = openActionMemberIds.length
+    ? await prisma.match.findMany({
+        where: {
+          OR: [{ a: { in: openActionMemberIds } }, { b: { in: openActionMemberIds } }],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: QUEUE_MATCH_SCAN_LIMIT,
+        select: { id: true },
+      })
+    : [];
+
+  const safetyActionMatchIds = openActions
+    .filter((action) => action.targetType === 'match' && action.status === 'safety_review')
+    .map((action) => action.targetId);
+  const otherOpenActionMatchIds = openActions
+    .filter((action) => action.targetType === 'match' && action.status !== 'safety_review')
+    .map((action) => action.targetId);
+  const candidateIds: string[] = [];
+  const seenCandidateIds = new Set<string>();
+
+  appendUniqueMatchIds(candidateIds, seenCandidateIds, safetyActionMatchIds);
+  appendUniqueMatchIds(
+    candidateIds,
+    seenCandidateIds,
+    safetyMatches.map((match) => match.id),
+  );
+  appendUniqueMatchIds(candidateIds, seenCandidateIds, otherOpenActionMatchIds);
+  appendUniqueMatchIds(
+    candidateIds,
+    seenCandidateIds,
+    openActionMemberMatches.map((match) => match.id),
+  );
+  appendUniqueMatchIds(
+    candidateIds,
+    seenCandidateIds,
+    recoveryMatches.map((match) => match.id),
+  );
+  appendUniqueMatchIds(
+    candidateIds,
+    seenCandidateIds,
+    staleMatches.map((match) => match.id),
+  );
+  appendUniqueMatchIds(
+    candidateIds,
+    seenCandidateIds,
+    recentMatches.map((match) => match.id),
+  );
+
+  const matches = candidateIds.length
+    ? await loadMatchRecords({ matchIds: candidateIds, take: QUEUE_MATCH_SCAN_LIMIT })
+    : [];
+
+  return {
+    matches,
+    totalCandidateMatches,
+  };
 }
 
 async function loadOpenModerationCounts(userIds: string[]): Promise<Map<string, number>> {
@@ -2060,7 +2293,8 @@ async function buildMatchDossier(matchId: string): Promise<BaseMatchDossier | nu
 export async function buildAdminConciergeWorkspace(
   params: WorkspaceParams,
 ): Promise<AdminConciergeWorkspace> {
-  const queueMatches = await loadMatchRecords({ take: QUEUE_MATCH_LIMIT });
+  const queueCandidateScan = await loadQueueMatchCandidateScan();
+  const queueMatches = queueCandidateScan.matches;
   const baseQueueMembers = buildQueueMembers(queueMatches);
   const baseQueueMatches = buildQueueMatches(queueMatches);
   const queueMatchIds = new Set(baseQueueMatches.map((item) => item.matchId));
@@ -2571,10 +2805,25 @@ export async function buildAdminConciergeWorkspace(
     .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime())
     .slice(0, 60);
 
+  const returnedQueueMembers = queueMembers.slice(0, QUEUE_MEMBER_RETURN_LIMIT);
+  const returnedQueueMatches = queueMatchesWithState.slice(0, QUEUE_MATCH_RETURN_LIMIT);
   const queue = {
-    bucketCounts: buildBucketCounts(queueMembers, queueMatchesWithState),
-    members: queueMembers,
-    matches: queueMatchesWithState,
+    coverage: {
+      totalCandidateMatches: queueCandidateScan.totalCandidateMatches,
+      scannedMatches: queueMatches.length,
+      returnedMatches: returnedQueueMatches.length,
+      returnedMembers: returnedQueueMembers.length,
+      scanLimit: QUEUE_MATCH_SCAN_LIMIT,
+      matchReturnLimit: QUEUE_MATCH_RETURN_LIMIT,
+      memberReturnLimit: QUEUE_MEMBER_RETURN_LIMIT,
+      scanTruncated: queueCandidateScan.totalCandidateMatches > queueMatches.length,
+      returnTruncated:
+        queueMatchesWithState.length > returnedQueueMatches.length ||
+        queueMembers.length > returnedQueueMembers.length,
+    },
+    bucketCounts: buildBucketCounts(returnedQueueMembers, returnedQueueMatches),
+    members: returnedQueueMembers,
+    matches: returnedQueueMatches,
   };
 
   return {

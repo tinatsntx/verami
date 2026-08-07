@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -637,6 +637,17 @@ describe('OpsPage', () => {
         selectedMemberId: 'member-1',
         selectedMatchId: 'match-1',
         queue: {
+          coverage: {
+            totalCandidateMatches: 24,
+            scannedMatches: 24,
+            returnedMatches: 1,
+            returnedMembers: 1,
+            scanLimit: 80,
+            matchReturnLimit: 8,
+            memberReturnLimit: 16,
+            scanTruncated: false,
+            returnTruncated: true,
+          },
           bucketCounts: {
             needs_opener_help: 0,
             conversation_stalled: 0,
@@ -2492,6 +2503,10 @@ describe('OpsPage', () => {
     expect(await screen.findByText('Member dossier')).toBeInTheDocument();
     expect(screen.getByText('Match dossier')).toBeInTheDocument();
     expect(screen.getByText('Active queue strategy')).toBeInTheDocument();
+    expect(screen.getByText('Queue coverage')).toBeInTheDocument();
+    expect(
+      screen.getByText('Showing 1 prioritized match and 1 member from 24 scanned of 24 candidate matches.'),
+    ).toBeInTheDocument();
     expect(
       screen.getAllByText('Concierge queue strategy · Follow Through Priority (Follow Through)')
         .length,
@@ -2558,6 +2573,95 @@ describe('OpsPage', () => {
         /you do not need to force today’s plan as written/i,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('reloads only the concierge workspace when the operator changes selection', async () => {
+    renderOpsPage();
+
+    await screen.findByText('Member dossier');
+    await screen.findByText('Dallas-Fort Worth');
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: /Avery \+ Jordan/ }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const adminCalls = fetchMock.mock.calls.filter(([input]) =>
+      String(input).includes('/api/admin/'),
+    );
+    expect(adminCalls).toHaveLength(1);
+    expect(String(adminCalls[0]?.[0])).toContain(
+      '/api/admin/concierge/workspace?matchId=match-1',
+    );
+  });
+
+  it('reloads only the concierge workspace after a concierge mutation', async () => {
+    renderOpsPage();
+
+    await screen.findByText('Action editor');
+    fireEvent.click(screen.getByRole('button', { name: 'Claim to me' }));
+    fireEvent.change(screen.getByLabelText('Action summary'), {
+      target: { value: 'Confirm the coffee plan before day-of reminders.' },
+    });
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create action' }));
+
+    expect(await screen.findByText('Concierge action created.')).toBeInTheDocument();
+    const adminGetCalls = fetchMock.mock.calls.filter(
+      ([input, init]) =>
+        String(input).includes('/api/admin/') && String(init?.method ?? 'GET') === 'GET',
+    );
+    expect(adminGetCalls).toHaveLength(1);
+    expect(String(adminGetCalls[0]?.[0])).toContain('/api/admin/concierge/workspace');
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) =>
+          String(input).includes('/api/admin/concierge/actions') && init?.method === 'POST',
+      ),
+    ).toBe(true);
+  });
+
+  it('retains successful panels and warns when one admin source fails to refresh', async () => {
+    renderOpsPage();
+
+    await screen.findByText('stability_rcfa');
+    await screen.findByText('Member dossier');
+    const fetchMock = vi.mocked(fetch);
+    const defaultFetch = fetchMock.getMockImplementation();
+    expect(defaultFetch).toBeDefined();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation((input, init) => {
+      if (String(input).includes('/api/admin/experiments/match-ranking/rollout')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ error: 'forced_test_failure' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }
+      return defaultFetch!(input, init);
+    });
+
+    fireEvent.change(screen.getByLabelText('Identity filter'), {
+      target: { value: 'rejected' },
+    });
+
+    expect(
+      await screen.findByText(
+        'Partial data: Ranking rollout could not be refreshed. Showing successful and previously loaded panels.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('stability_rcfa')).toBeInTheDocument();
+    expect(screen.getByText('Dallas-Fort Worth')).toBeInTheDocument();
+    expect(screen.getByText('Member dossier')).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes('/api/admin/concierge/workspace'),
+      ),
+    ).toBe(false);
   });
 
   it('creates and updates concierge actions with queue and timeline visibility', async () => {

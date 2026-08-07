@@ -24,6 +24,18 @@ const MATCH_MIXED_ID = '53000000-0000-0000-0000-000000000101';
 const MATCH_CLEAR_ID = '53000000-0000-0000-0000-000000000102';
 const MATCH_STALE_ID = '53000000-0000-0000-0000-000000000103';
 const MATCH_SAFETY_ID = '53000000-0000-0000-0000-000000000104';
+const MATCH_OLDER_URGENT_ID = '53000000-0000-0000-0000-000000000105';
+const FILLER_MATCHES = [
+  { id: '53000000-0000-0000-0000-000000000106', a: MEMBER_A_ID, b: MEMBER_D_ID },
+  { id: '53000000-0000-0000-0000-000000000107', a: MEMBER_A_ID, b: MEMBER_F_ID },
+  { id: '53000000-0000-0000-0000-000000000108', a: MEMBER_B_ID, b: MEMBER_C_ID },
+  { id: '53000000-0000-0000-0000-000000000109', a: MEMBER_B_ID, b: MEMBER_D_ID },
+  { id: '53000000-0000-0000-0000-000000000110', a: MEMBER_B_ID, b: MEMBER_E_ID },
+  { id: '53000000-0000-0000-0000-000000000111', a: MEMBER_B_ID, b: MEMBER_F_ID },
+  { id: '53000000-0000-0000-0000-000000000112', a: MEMBER_C_ID, b: MEMBER_E_ID },
+  { id: '53000000-0000-0000-0000-000000000113', a: MEMBER_C_ID, b: MEMBER_F_ID },
+] as const;
+const OLDER_URGENT_ACTION_ID = '53000000-0000-0000-0000-000000000601';
 
 const PLAN_MIXED_ID = '53000000-0000-0000-0000-000000000201';
 const PLAN_SAFETY_ID = '53000000-0000-0000-0000-000000000202';
@@ -40,7 +52,14 @@ const TEST_USER_IDS = [
   MEMBER_E_ID,
   MEMBER_F_ID,
 ];
-const TEST_MATCH_IDS = [MATCH_MIXED_ID, MATCH_CLEAR_ID, MATCH_STALE_ID, MATCH_SAFETY_ID];
+const TEST_MATCH_IDS = [
+  MATCH_MIXED_ID,
+  MATCH_CLEAR_ID,
+  MATCH_STALE_ID,
+  MATCH_SAFETY_ID,
+  MATCH_OLDER_URGENT_ID,
+  ...FILLER_MATCHES.map((match) => match.id),
+];
 const TEST_PLAN_IDS = [PLAN_MIXED_ID, PLAN_SAFETY_ID];
 const WORKSPACE_EXPERIMENT_KEYS = [
   'warm_intro_guidance_v1',
@@ -373,6 +392,22 @@ async function seedMatches() {
         chatOpenedAt: minutesAgo(35),
         closesAt: daysFromNow(2),
       },
+      {
+        id: MATCH_OLDER_URGENT_ID,
+        a: MEMBER_A_ID,
+        b: MEMBER_C_ID,
+        status: 'chat_open',
+        createdAt: daysAgo(12),
+        chatOpenedAt: daysAgo(12),
+        closesAt: daysFromNow(2),
+      },
+      ...FILLER_MATCHES.map((match, index) => ({
+        ...match,
+        status: 'chat_open',
+        createdAt: minutesAgo(index + 1),
+        chatOpenedAt: minutesAgo(index + 1),
+        closesAt: daysFromNow(2),
+      })),
     ],
   });
 
@@ -415,6 +450,21 @@ async function seedMatches() {
         createdAt: minutesAgo(19),
       },
     ],
+  });
+}
+
+async function seedOlderUrgentAction() {
+  await prisma.conciergeAction.create({
+    data: {
+      id: OLDER_URGENT_ACTION_ID,
+      targetType: 'match',
+      targetId: MATCH_OLDER_URGENT_ID,
+      actionType: 'safety_review',
+      status: 'safety_review',
+      summary: 'Older match requires an active safety follow-up.',
+      createdBy: ADMIN_ID,
+      assignedTo: null,
+    },
   });
 }
 
@@ -606,6 +656,7 @@ describeDb('admin concierge workspace db integration', () => {
     await seedUsers();
     await seedExperiments();
     await seedMatches();
+    await seedOlderUrgentAction();
     await seedPlanLoops();
     await seedChemistryAndSafety();
   });
@@ -627,6 +678,51 @@ describeDb('admin concierge workspace db integration', () => {
       .expect(403);
 
     expect(response.body?.error).toBe('admin_forbidden');
+  });
+
+  it('includes an older open-action match and reports truthful bounded queue coverage', async () => {
+    const totalCandidateMatches = await prisma.match.count();
+    const workspace = await workspaceFor(app, MATCH_MIXED_ID, MEMBER_A_ID);
+    const queueMatch = workspace.queue.matches.find(
+      (match: { matchId: string }) => match.matchId === MATCH_OLDER_URGENT_ID,
+    );
+
+    expect(queueMatch).toEqual(
+      expect.objectContaining({
+        matchId: MATCH_OLDER_URGENT_ID,
+        queueState: expect.objectContaining({
+          bucket: 'safety_review',
+          priority: 'high',
+          latestAction: expect.objectContaining({ id: OLDER_URGENT_ACTION_ID }),
+        }),
+      }),
+    );
+    expect(workspace.queue.coverage).toEqual(
+      expect.objectContaining({
+        totalCandidateMatches,
+        scannedMatches: Math.min(totalCandidateMatches, workspace.queue.coverage.scanLimit),
+        returnedMatches: workspace.queue.matches.length,
+        returnedMembers: workspace.queue.members.length,
+        matchReturnLimit: 8,
+        memberReturnLimit: 16,
+      }),
+    );
+    expect(workspace.queue.coverage.scannedMatches).toBeGreaterThan(
+      workspace.queue.coverage.returnedMatches,
+    );
+    expect(workspace.queue.coverage.scanTruncated).toBe(
+      totalCandidateMatches > workspace.queue.coverage.scannedMatches,
+    );
+    expect(workspace.queue.coverage.returnTruncated).toBe(true);
+
+    const countedQueueItems = Object.values(workspace.queue.bucketCounts).reduce(
+      (sum: number, count) => sum + Number(count),
+      0,
+    );
+    expect(countedQueueItems).toBe(
+      workspace.queue.coverage.returnedMatches + workspace.queue.coverage.returnedMembers,
+    );
+    expectNoRawInternals(workspace);
   });
 
   it('returns seeded payload ingredients for the mixed chemistry and recovery case', async () => {
