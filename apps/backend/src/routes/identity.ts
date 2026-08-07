@@ -8,7 +8,7 @@ import { prisma } from "../db/prisma";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateParams } from "../middleware/validate";
 import { requireAdmin } from "../middleware/adminAuth";
-import { normalizePhoneNumber, sendVerificationCode, checkVerificationCode } from "../services/twilioVerify.js";
+import { normalizePhoneNumber } from "../services/twilioVerify.js";
 import { uploadSelfie } from "../services/selfieStorage.js";
 import { enqueueSelfieAutoReview } from "../services/selfieAutoReview.js";
 import { emitUserVerificationUpdated } from "../services/domainEvents";
@@ -48,6 +48,14 @@ import {
   resolveProfilePhotoDisplayUrl,
 } from "../services/profilePhotoStorage";
 import { uploadFaceCheckMedia } from "../services/trustMediaStorage";
+import {
+  checkPhoneVerification,
+  startPhoneVerification,
+} from "../services/phoneVerificationService";
+import {
+  consumePhoneCheckRateLimit,
+  consumePhoneStartRateLimit,
+} from "../services/phoneVerificationGuard";
 
 const router = Router();
 const publicRouter = Router();
@@ -630,25 +638,6 @@ function buildPhoneAlreadyInUseError(): AppError {
   });
 }
 
-async function ensurePhoneNotOwnedByAnotherUser(userId: string, phone: string): Promise<void> {
-  const existingUser = await prisma.user.findFirst({
-    where: {
-      id: { not: userId },
-      OR: [
-        { phone },
-        {
-          AND: [{ phoneNumber: phone }, { phoneVerified: true }],
-        },
-      ],
-    },
-    select: { id: true },
-  });
-
-  if (existingUser) {
-    throw buildPhoneAlreadyInUseError();
-  }
-}
-
 function isPhoneUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false;
@@ -660,11 +649,153 @@ function isPhoneUniqueConstraintError(error: unknown): boolean {
   return Array.isArray(record.meta?.target) && record.meta.target.includes("phone");
 }
 
+function readPhoneDeviceId(req: Request): string {
+  const candidates = [
+    req.get("x-device-id"),
+    req.get("x-client-fingerprint"),
+    req.get("x-client-id"),
+    req.get("user-agent"),
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      return candidate.trim().slice(0, 160);
+    }
+  }
+  return "unknown-device";
+}
+
+function resolvePhoneServiceErrorCode(error: unknown): string {
+  if (isPhoneUniqueConstraintError(error)) {
+    return "phone_already_in_use";
+  }
+  if (!error || typeof error !== "object") {
+    return "phone_verification_failed";
+  }
+  const record = error as { code?: unknown; message?: unknown };
+  if (typeof record.code === "string" && record.code.trim().length > 0) {
+    return record.code.trim();
+  }
+  if (typeof record.message === "string" && record.message.trim().length > 0) {
+    return record.message.trim();
+  }
+  return "phone_verification_failed";
+}
+
+function readPhoneRetryAfterSeconds(error: unknown): number | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+  const retryAfterSeconds = (error as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+  if (typeof retryAfterSeconds !== "number" || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
+    return null;
+  }
+  return Math.ceil(retryAfterSeconds);
+}
+
+function mapIdentityPhoneError(error: unknown): AppError {
+  const code = resolvePhoneServiceErrorCode(error);
+
+  if (code === "phone_already_in_use") {
+    return buildPhoneAlreadyInUseError();
+  }
+  if (code === "invalid_phone" || code === "phone_not_mobile") {
+    const message =
+      code === "phone_not_mobile"
+        ? "Use a mobile number for verification."
+        : "Enter a valid phone number.";
+    return new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
+      reason: code,
+      fields: { phoneNumber: [message] },
+    });
+  }
+  if (code === "phone_verification_not_started" || code === "phone_mismatch") {
+    const message =
+      code === "phone_verification_not_started"
+        ? "Start phone verification before checking a code."
+        : "That phone number does not match the one being verified.";
+    return new AppError(400, "VALIDATION_ERROR", message, {
+      reason: code,
+      fields: { phoneNumber: [message] },
+    });
+  }
+  if (code === "verification_code_invalid") {
+    return new AppError(400, "VALIDATION_ERROR", "Invalid verification code", {
+      reason: "invalid_code",
+      fields: { code: ["Enter the 6-digit code we sent you."] },
+    });
+  }
+  if (
+    code === "phone_send_cooldown" ||
+    code === "phone_rate_limited" ||
+    code === "verification_code_locked" ||
+    code === "verification_attempts_exceeded"
+  ) {
+    const message =
+      code === "phone_send_cooldown"
+        ? "Please wait a bit before requesting another code."
+        : code === "phone_rate_limited"
+          ? "Too many verification attempts. Please try again soon."
+          : "Too many incorrect codes. Please wait and try again.";
+    return new AppError(429, "TOO_MANY_REQUESTS", message, {
+      reason: code,
+      retryAfterSeconds: readPhoneRetryAfterSeconds(error) ?? undefined,
+    });
+  }
+
+  return new AppError(
+    503,
+    "UPSTREAM_UNAVAILABLE",
+    "Phone verification is temporarily unavailable. Please try again.",
+    {
+      reason: code.startsWith("twilio") ? code : "phone_verification_failed",
+      service: "twilio",
+      retryable: true,
+    },
+  );
+}
+
+async function requireIdentityPhoneUser(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      email: true,
+      phoneNumber: true,
+      phoneVerified: true,
+      selfieStatus: true,
+    },
+  });
+  if (!user) {
+    throw new AppError(404, "NOT_FOUND", "User not found", { reason: "user_not_found" });
+  }
+  return user;
+}
+
 router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (req, res) => {
   const { phoneNumber } = req.body as z.infer<typeof phoneStartSchema>;
   const userId = req.user?.id;
   if (!userId) {
     throw new AppError(401, "UNAUTHORIZED", "Unauthorized");
+  }
+  const normalized = normalizePhoneNumber(phoneNumber);
+  if (!normalized) {
+    throw new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
+      reason: "invalid_phone",
+      fields: { phoneNumber: ["Enter a valid phone number."] },
+    });
+  }
+  const user = await requireIdentityPhoneUser(userId);
+  const rateLimit = consumePhoneStartRateLimit({
+    ip: req.ip ?? "unknown",
+    device: readPhoneDeviceId(req),
+    email: user.email,
+    phone: normalized,
+  });
+  if (rateLimit.violation) {
+    throw new AppError(429, "TOO_MANY_REQUESTS", "Too many verification attempts. Please try again soon.", {
+      reason: "phone_rate_limited",
+      dimension: rateLimit.violation.dimension,
+      retryAfterSeconds: rateLimit.violation.retryAfterSeconds,
+    });
   }
   const turnstile = await verifyTurnstileToken(readTurnstileToken(req), req.ip ?? undefined);
   if (!turnstile.success) {
@@ -674,28 +805,25 @@ router.post("/phone/start", validateBody(phoneStartSchema), asyncHandler(async (
       retryable: turnstile.reason === "service_unavailable",
     });
   }
-  const normalized = normalizePhoneNumber(phoneNumber);
-  if (!normalized) {
-    throw new AppError(400, "VALIDATION_ERROR", "Invalid phone number", {
-      reason: "invalid_phone",
-      fields: { phoneNumber: ["Enter a valid phone number."] },
+  let startedPhone: string;
+  try {
+    const result = await startPhoneVerification({
+      email: user.email,
+      phone: normalized,
+      country: "US",
     });
+    startedPhone = result.phone;
+  } catch (error) {
+    throw mapIdentityPhoneError(error);
   }
-  await ensurePhoneNotOwnedByAnotherUser(userId, normalized);
   await prisma.user.update({
     where: { id: userId },
-    data: { phoneNumber: normalized, phoneVerified: false },
+    data: {
+      phoneNumber: startedPhone,
+      phoneVerified: false,
+      phoneVerifiedAt: null,
+    },
   });
-  try {
-    await sendVerificationCode(normalized);
-  } catch (error: any) {
-    console.error("[identity] phone start error:", error?.message || error);
-    throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
-      reason: error?.code ?? error?.message ?? "phone_verification_failed",
-      service: "twilio",
-      retryable: true,
-    });
-  }
   res.json({ ok: true });
 }));
 
@@ -712,81 +840,62 @@ router.post("/phone/check", validateBody(phoneCheckSchema), asyncHandler(async (
       fields: { phoneNumber: ["Enter a valid phone number."] },
     });
   }
-  let valid = false;
-  try {
-    valid = await checkVerificationCode(normalized, code);
-  } catch (error: any) {
-    console.error("[identity] phone check error:", error?.message || error);
-    throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Phone verification is temporarily unavailable. Please try again.", {
-      reason: error?.code ?? error?.message ?? "phone_verification_failed",
-      service: "twilio",
-      retryable: true,
+  const user = await requireIdentityPhoneUser(userId);
+  const rateLimit = consumePhoneCheckRateLimit({
+    ip: req.ip ?? "unknown",
+    device: readPhoneDeviceId(req),
+    email: user.email,
+    phone: normalized,
+  });
+  if (rateLimit.violation) {
+    throw new AppError(429, "TOO_MANY_REQUESTS", "Too many verification checks. Please try again soon.", {
+      reason: "phone_rate_limited",
+      dimension: rateLimit.violation.dimension,
+      retryAfterSeconds: rateLimit.violation.retryAfterSeconds,
     });
   }
-  if (!valid) {
-    throw new AppError(400, "VALIDATION_ERROR", "Invalid verification code", {
-      reason: "invalid_code",
-      fields: { code: ["Enter the 6-digit code we sent you."] },
-    });
+  if (!user.phoneNumber) {
+    throw mapIdentityPhoneError(
+      Object.assign(new Error("phone_verification_not_started"), {
+        code: "phone_verification_not_started",
+      }),
+    );
   }
-  const verifiedAt = new Date();
-  try {
-    await prisma.$transaction(async (tx) => {
-      const existingUser = await tx.user.findFirst({
-        where: {
-          id: { not: userId },
-          OR: [
-            { phone: normalized },
-            {
-              AND: [{ phoneNumber: normalized }, { phoneVerified: true }],
-            },
-          ],
-        },
-        select: { id: true },
-      });
-      if (existingUser) {
-        throw buildPhoneAlreadyInUseError();
-      }
+  if (user.phoneNumber !== normalized) {
+    throw mapIdentityPhoneError(Object.assign(new Error("phone_mismatch"), { code: "phone_mismatch" }));
+  }
 
-      const previous = await tx.user.findUnique({
+  try {
+    await checkPhoneVerification({
+      email: user.email,
+      phone: normalized,
+      code,
+      country: "US",
+    });
+  } catch (error) {
+    throw mapIdentityPhoneError(error);
+  }
+  if (!user.phoneVerified) {
+    await prisma.$transaction(async (tx) => {
+      const next = await tx.user.findUnique({
         where: { id: userId },
         select: { phoneVerified: true, selfieStatus: true },
       });
-
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          phone: normalized,
-          phoneNumber: normalized,
-          phoneVerified: true,
-          phoneVerifiedAt: verifiedAt,
-        },
-      });
-
-      if (previous && !previous.phoneVerified) {
-        await emitUserVerificationUpdated(tx, {
-          userId,
-          phoneVerified: true,
-          selfieStatus: previous.selfieStatus ?? null,
-          previous: {
-            phoneVerified: previous.phoneVerified,
-            selfieStatus: previous.selfieStatus ?? null,
-          },
-          source: "phone_check",
-        });
+      if (!next?.phoneVerified) {
+        return;
       }
+      await emitUserVerificationUpdated(tx, {
+        userId,
+        phoneVerified: true,
+        selfieStatus: next.selfieStatus ?? null,
+        previous: {
+          phoneVerified: false,
+          selfieStatus: user.selfieStatus ?? null,
+        },
+        source: "phone_check",
+      });
     });
-  } catch (error) {
-    if (error instanceof AppError && error.details?.reason === "phone_already_in_use") {
-      throw error;
-    }
-    if (isPhoneUniqueConstraintError(error)) {
-      throw buildPhoneAlreadyInUseError();
-    }
-    throw error;
   }
-  console.info("[identity] phone verified", { userId, phoneNumber: normalized });
-  await maybeHandleAcceptedUser(userId);
   res.json({ ok: true, phoneVerified: true });
 }));
 
@@ -1464,7 +1573,7 @@ publicRouter.post(
         throw error;
       }
     }
-    console.info("[identity] selfie uploaded", { userId: session.userId, token, selfieUrl: storagePath });
+    console.info("[identity] selfie uploaded", { userId: session.userId });
 
     let ageGate = await getSelfieAgeGateState(session.userId);
     if (selfieAgeGateEnabled()) {

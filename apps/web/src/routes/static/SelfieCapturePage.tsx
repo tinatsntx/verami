@@ -23,6 +23,22 @@ const stopMediaStream = (stream: MediaStream | null) => {
   stream.getTracks().forEach((track) => track.stop());
 };
 
+export function resolveSelfieReturnUrl(candidate: string | null, origin: string): string {
+  const fallback = `${origin}/intake/media`;
+  if (!candidate || !candidate.startsWith("/") || candidate.startsWith("//")) {
+    return fallback;
+  }
+  try {
+    const resolved = new URL(candidate, origin);
+    if (resolved.origin !== origin) {
+      return fallback;
+    }
+    return resolved.toString();
+  } catch {
+    return fallback;
+  }
+}
+
 export function SelfieCapturePage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token")?.trim() ?? "";
@@ -48,13 +64,7 @@ export function SelfieCapturePage() {
         url.searchParams.get("return") ??
         url.searchParams.get("continue") ??
         url.searchParams.get("returnTo");
-      if (param && /^https?:/i.test(param)) {
-        return param;
-      }
-      if (param && param.startsWith("/")) {
-        return `${window.location.origin}${param}`;
-      }
-      return `${window.location.origin}/intake/media`;
+      return resolveSelfieReturnUrl(param, window.location.origin);
     } catch {
       return "/intake/media";
     }
