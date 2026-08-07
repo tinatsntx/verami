@@ -6,7 +6,7 @@ import { useAuthSession } from "../hooks/useAuthSession";
 import { useSession } from "../hooks/useSession";
 import { isLaunchGateFresh, readLaunchGateState, writeLaunchGateState } from "../lib/launchGateStorage";
 import { readInviteToken } from "../lib/inviteStorage";
-import { geoCheck } from "../api/launch";
+import { checkLaunchStatus } from "../api/launch";
 import { launchCopy } from "../content/launchCopy";
 
 type RequireLaunchGateProps = {
@@ -87,8 +87,9 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
         allowed: stored?.allowed ?? null,
         userIdStored: stored?.userId ?? null,
         intakeLocation,
+        inviteTokenPresent: Boolean(inviteToken),
       }),
-    [stored?.allowed, stored?.mode, stored?.userId, userId, intakeLocation],
+    [stored?.allowed, stored?.mode, stored?.userId, userId, intakeLocation, inviteToken],
   );
 
   useEffect(() => {
@@ -104,17 +105,23 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     setIsRechecking(true);
     void (async () => {
       try {
-        const decision = await geoCheck(intakeLocation);
+        // Authenticated authorization must include the operator-controlled launch
+        // mode, pause/cap state, and any invite. A geography-only check is not an
+        // admission decision and could otherwise reopen a paused funnel.
+        const decision = await checkLaunchStatus({
+          ...intakeLocation,
+          inviteCode: inviteToken,
+        });
         const refreshed = {
           mode: decision.mode,
-          allowed: decision.allowed && decision.mode === "IN_PILOT",
+          allowed: decision.allowed,
           checkedAt: Date.now(),
           userId,
-          reasonCodes: decision.reasonCodes,
+          reasonCodes: decision.reasonCodes ?? [],
           riskFlags: decision.riskFlags,
-          vpnLikely: decision.vpnLikely,
-          riskScore: decision.riskScore,
-          recommendedAction: decision.recommendedAction,
+          recommendedAction: decision.allowed ? ("ALLOW" as const) : ("WAITLIST" as const),
+          inviteRequired: decision.reason === "INVITE_REQUIRED",
+          inviteTokenPresent: Boolean(inviteToken),
         };
         if (!cancelled) {
           setStored(refreshed);
@@ -134,7 +141,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     return () => {
       cancelled = true;
     };
-  }, [attemptedRecheck, recheckSignature, shouldRecheck, userId, intakeLocation]);
+  }, [attemptedRecheck, recheckSignature, shouldRecheck, userId, intakeLocation, inviteToken]);
 
   if (isRechecking) {
     return (
