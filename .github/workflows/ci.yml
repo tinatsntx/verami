@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
@@ -64,6 +68,13 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
         run: npm run test --workspace apps/backend
+
+      - name: Operator stack DB proof
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duet
+          TEST_DB_CONNECT_RETRIES: "30"
+          TEST_DB_CONNECT_DELAY_MS: "1000"
+        run: npm run test:operator-stack-db
 
       - name: Unit tests (apps/web)
         run: npm run test --workspace apps/web

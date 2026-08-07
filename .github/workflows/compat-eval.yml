@@ -7,9 +7,11 @@ on:
       - "scripts/**"
       - "tools/evals/**"
       - ".github/workflows/compat-eval.yml"
-  schedule:
-    - cron: "0 9 * * *"
   workflow_dispatch: {}
+
+concurrency:
+  group: compat-eval-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   run-compat-evals:
@@ -34,6 +36,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: compat-traces
+          retention-days: 7
           path: |
             runs.compat.jsonl
             runs.compat.log
