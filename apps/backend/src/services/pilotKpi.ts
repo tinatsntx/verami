@@ -1,10 +1,13 @@
 import crypto from "crypto";
-import { Prisma, type PilotKpiDaily, type RegionLaunchConfig } from "../prismaClient";
+import { type PilotKpiDaily, type RegionLaunchConfig } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";
 
 export type PilotKpiMetrics = {
+  metricScopeVersion: typeof PILOT_KPI_SCOPE_VERSION;
+  regionKey: string;
+  activityWindowDays: 7;
   totalSignupsInPilot: number;
   verifiedWAUInPilot: number;
   reportsPer100WAU: number | null;
@@ -18,6 +21,7 @@ type PromoteCriteria = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const PILOT_KPI_SCOPE_VERSION = "region_activity_v1" as const;
 
 const startOfDayUtc = (value: Date): Date => {
   return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()));
@@ -60,6 +64,7 @@ export async function computePilotKpiDaily(
   const totalSignupsInPilot = await prisma.user.count({
     where: {
       launchMode: "IN_PILOT",
+      launchRegionKey: region.regionKey,
       createdAt: {
         gte: dayStart,
         lt: dayEnd,
@@ -70,13 +75,17 @@ export async function computePilotKpiDaily(
   const verifiedWAUInPilot = await prisma.user.count({
     where: {
       launchMode: "IN_PILOT",
+      launchRegionKey: region.regionKey,
       phoneVerified: true,
       selfieStatus: "approved",
-      OR: [
-        { verificationRefreshedAt: { gte: wauStart } },
-        { verifiedAt: { gte: wauStart } },
-        { createdAt: { gte: wauStart } },
-      ],
+      activityDays: {
+        some: {
+          day: {
+            gte: wauStart,
+            lt: dayEnd,
+          },
+        },
+      },
     },
   });
 
@@ -86,6 +95,10 @@ export async function computePilotKpiDaily(
         gte: wauStart,
         lt: dayEnd,
       },
+      OR: [
+        { reporterUser: { is: { launchRegionKey: region.regionKey } } },
+        { reportedUser: { is: { launchRegionKey: region.regionKey } } },
+      ],
     },
   });
 
@@ -93,6 +106,9 @@ export async function computePilotKpiDaily(
     verifiedWAUInPilot > 0 ? Number(((reportsInWindow / verifiedWAUInPilot) * 100).toFixed(2)) : null;
 
   const metrics: PilotKpiMetrics = {
+    metricScopeVersion: PILOT_KPI_SCOPE_VERSION,
+    regionKey: region.regionKey,
+    activityWindowDays: 7,
     totalSignupsInPilot,
     verifiedWAUInPilot,
     reportsPer100WAU,
@@ -146,13 +162,26 @@ export function evaluatePromotionEligibility(
   const sorted = [...records].sort((a, b) => b.date.getTime() - a.date.getTime());
 
   let consecutiveDays = 0;
+  let expectedDate: Date | null = null;
   for (const record of sorted) {
-    const metrics = record.metrics as PilotKpiMetrics;
-    const passesWau = metrics.verifiedWAUInPilot >= criteria.verifiedWauThreshold;
+    const metrics = record.metrics as unknown as Partial<PilotKpiMetrics>;
+    const recordDay = startOfDayUtc(record.date);
+    const isConsecutiveDate = expectedDate === null || recordDay.getTime() === expectedDate.getTime();
+    const hasCurrentRegionalScope =
+      record.regionKey === region.regionKey &&
+      metrics.metricScopeVersion === PILOT_KPI_SCOPE_VERSION &&
+      metrics.regionKey === region.regionKey &&
+      metrics.activityWindowDays === 7;
+    const passesWau =
+      typeof metrics.verifiedWAUInPilot === "number" &&
+      metrics.verifiedWAUInPilot >= criteria.verifiedWauThreshold;
     const passesReports =
-      metrics.reportsPer100WAU == null || metrics.reportsPer100WAU <= criteria.maxReportsPer100Wau;
-    if (passesWau && passesReports) {
+      metrics.reportsPer100WAU == null ||
+      (typeof metrics.reportsPer100WAU === "number" &&
+        metrics.reportsPer100WAU <= criteria.maxReportsPer100Wau);
+    if (isConsecutiveDate && hasCurrentRegionalScope && passesWau && passesReports) {
       consecutiveDays += 1;
+      expectedDate = addDays(recordDay, -1);
       continue;
     }
     break;
@@ -168,29 +197,24 @@ export function evaluatePromotionEligibility(
 export async function maybeAutoPromoteRegion(
   region: RegionLaunchConfig,
   records: PilotKpiDaily[],
-  actor = "system",
-): Promise<{ promoted: boolean; eligibility: { eligibleForPublic: boolean; consecutiveDays: number } }> {
+  _actor = "system",
+): Promise<{
+  promoted: boolean;
+  eligibility: { eligibleForPublic: boolean; consecutiveDays: number };
+  blockedReason?: "manual_activation_required";
+}> {
   const eligibility = evaluatePromotionEligibility(region, records);
   if (!region.autoPromoteEnabled || region.mode === "PUBLIC" || !eligibility.eligibleForPublic) {
     return { promoted: false, eligibility };
   }
 
-  const updated = await prisma.regionLaunchConfig.update({
-    where: { regionKey: region.regionKey },
-    data: { mode: "PUBLIC", updatedByAdminId: actor },
-  });
-
-  await prisma.adminAudit.create({
-    data: {
-      actor,
-      action: "launch.promote",
-      entityType: "region_launch_config",
-      entityId: region.regionKey,
-      before: region as Prisma.InputJsonValue,
-      after: updated as Prisma.InputJsonValue,
-      notes: "auto_promote",
-    },
-  });
-
-  return { promoted: true, eligibility };
+  // Opening a region to the public is an owner-gated release action. KPI jobs
+  // may recommend promotion, but must never mutate launch mode automatically.
+  // Operators can use the authenticated launch controls after reviewing the
+  // release evidence and explicit approval.
+  return {
+    promoted: false,
+    eligibility,
+    blockedReason: "manual_activation_required",
+  };
 }
