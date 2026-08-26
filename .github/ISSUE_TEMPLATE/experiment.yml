@@ -33,7 +33,7 @@ body:
     attributes:
       label: Sample size guess
       description: Rough estimate or reasoning.
-      placeholder: "500 users per variant or 2 weeks of DFW pilot traffic"
+      placeholder: "500 users per variant or 2 weeks of statewide Texas public beta traffic"
     validations:
       required: false
   - type: textarea

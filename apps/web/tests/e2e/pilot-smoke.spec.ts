@@ -223,7 +223,7 @@ test.describe("Pilot intake smoke", () => {
 
     await page.goto("/launch-gate");
     await page.waitForResponse("**/api/auth/session");
-    await expect(page.getByRole("heading", { name: "You’re in the Dallas–Fort Worth beta." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You’re in the Texas beta." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
     await page.goto("/intake/account");
     await expect(page.getByRole("heading", { name: "Verify your contact info" })).toBeVisible();
@@ -248,8 +248,8 @@ test.describe("Pilot intake smoke", () => {
     await page.getByRole("radio", { name: "Long-term partnership" }).check();
     await page.getByRole("button", { name: "Continue" }).click();
 
-    await page.getByLabel("City or neighborhood").fill("Dallas");
-    await page.getByLabel("Postal or ZIP code").fill("75201");
+    await page.getByLabel("City or neighborhood").fill("Austin");
+    await page.getByLabel("Postal or ZIP code").fill("78701");
     await page.getByLabel("Preferred timezone").selectOption("America/Chicago");
     await page.getByRole("button", { name: "Save and continue" }).click();
 

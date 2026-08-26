@@ -19,6 +19,11 @@ import {
   rcfaExplanationsEnabled,
   rcfaMatchRankingEnabled,
 } from "../config/flags";
+import {
+  normalizeLaunchRegionKey,
+  TEXAS_LAUNCH_REGION_KEY,
+  TEXAS_LAUNCH_REGION_NAME,
+} from "../config/launchGate";
 import { prisma } from "../db/prisma";
 import { requireAdmin } from "../middleware/adminAuth";
 import { downloadSelfieBytes } from "../services/selfieStorage.js";
@@ -640,12 +645,52 @@ const serializeMatchSystemKpi = (
 });
 
 const normalizeRegionKey = (value: string): string => {
-  return value
+  const normalized = value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
+  return normalized ? normalizeLaunchRegionKey(normalized) : "";
+};
+
+const isTexasLaunchRegion = (regionKey?: string | null): boolean =>
+  normalizeLaunchRegionKey(regionKey) === TEXAS_LAUNCH_REGION_KEY;
+
+const texasAdminControlsLockedResponse = (regionKey: string) => ({
+  error: "TEXAS_PUBLIC_BETA_CONTROLS_LOCKED",
+  regionKey: TEXAS_LAUNCH_REGION_KEY,
+  requestedRegionKey: regionKey,
+  message: "Texas is a statewide public beta; launch controls are always enabled, unpaused, and uncapped.",
+});
+
+const normalizeTexasAdminRegion = <T extends {
+  regionKey: string;
+  name: string;
+  mode: LaunchAccessMode;
+  regionEnabled: boolean;
+  admitsPaused: boolean;
+  invitesPaused: boolean;
+  newMemberDailyCap: number | null;
+  activeMemberCap: number | null;
+  fallbackMessage: string | null;
+}>(region: T): T => {
+  if (!isTexasLaunchRegion(region.regionKey)) {
+    return region;
+  }
+
+  return {
+    ...region,
+    regionKey: TEXAS_LAUNCH_REGION_KEY,
+    name: TEXAS_LAUNCH_REGION_NAME,
+    mode: "PUBLIC" as LaunchAccessMode,
+    regionEnabled: true,
+    admitsPaused: false,
+    invitesPaused: false,
+    newMemberDailyCap: null,
+    activeMemberCap: null,
+    fallbackMessage: null,
+  };
 };
 
 const resolveAppUrl = (): string => {
@@ -1977,19 +2022,26 @@ router.get(
   asyncHandler(async (_req, res) => {
     const regions = await listRegionLaunchConfigs();
     const items = regions.map((region) => {
-      const gateConfig = buildLaunchGateConfigForRegion(region);
+      const adminRegion = normalizeTexasAdminRegion(region);
+      const gateConfig = buildLaunchGateConfigForRegion(adminRegion);
       return {
-        regionKey: region.regionKey,
-        name: region.name,
-        centerLat: region.centerLat,
-        centerLng: region.centerLng,
-        radiusMiles: region.radiusMiles,
-        mode: region.mode,
-        autoPromoteEnabled: region.autoPromoteEnabled,
-        promoteCriteria: region.promoteCriteriaJson ?? null,
+        regionKey: adminRegion.regionKey,
+        name: adminRegion.name,
+        centerLat: adminRegion.centerLat,
+        centerLng: adminRegion.centerLng,
+        radiusMiles: adminRegion.radiusMiles,
+        mode: adminRegion.mode,
+        regionEnabled: adminRegion.regionEnabled,
+        admitsPaused: adminRegion.admitsPaused,
+        invitesPaused: adminRegion.invitesPaused,
+        newMemberDailyCap: adminRegion.newMemberDailyCap,
+        activeMemberCap: adminRegion.activeMemberCap,
+        fallbackMessage: adminRegion.fallbackMessage,
+        autoPromoteEnabled: adminRegion.autoPromoteEnabled,
+        promoteCriteria: adminRegion.promoteCriteriaJson ?? null,
         pilotCities: gateConfig.pilotCities,
         zipPrefixes: gateConfig.zipPrefixesInPilot,
-        updatedAt: region.updatedAt,
+        updatedAt: adminRegion.updatedAt,
       };
     });
     res.json({ items });
@@ -2007,11 +2059,16 @@ router.post(
       return res.status(400).json({ error: "invalid_region_key" });
     }
 
+    const isTexas = isTexasLaunchRegion(regionKey);
+    if (isTexas && payload.mode && payload.mode !== "PUBLIC") {
+      return res.status(409).json(texasAdminControlsLockedResponse(regionKey));
+    }
+
     const pilotCities = sanitizePilotCities(payload.pilotCities ?? []);
     const zipPrefixes = sanitizeZipPrefixes(payload.zipPrefixes ?? []);
     const existing = await prisma.regionLaunchConfig.findUnique({ where: { regionKey } });
     const update: Prisma.RegionLaunchConfigUpdateInput = {
-      name: payload.name,
+      name: isTexas ? TEXAS_LAUNCH_REGION_NAME : payload.name,
       centerLat: payload.centerLat,
       centerLng: payload.centerLng,
       radiusMiles: payload.radiusMiles,
@@ -2020,7 +2077,17 @@ router.post(
       zipPrefixesJson: zipPrefixes,
     };
     if (payload.mode) {
-      update.mode = payload.mode as LaunchAccessMode;
+      update.mode = (isTexas ? "PUBLIC" : payload.mode) as LaunchAccessMode;
+    } else if (isTexas) {
+      update.mode = "PUBLIC";
+    }
+    if (isTexas) {
+      update.regionEnabled = true;
+      update.admitsPaused = false;
+      update.invitesPaused = false;
+      update.newMemberDailyCap = null;
+      update.activeMemberCap = null;
+      update.fallbackMessage = null;
     }
     if (typeof payload.autoPromoteEnabled === "boolean") {
       update.autoPromoteEnabled = payload.autoPromoteEnabled;
@@ -2033,11 +2100,17 @@ router.post(
       where: { regionKey },
       create: {
         regionKey,
-        name: payload.name,
+        name: isTexas ? TEXAS_LAUNCH_REGION_NAME : payload.name,
         centerLat: payload.centerLat,
         centerLng: payload.centerLng,
         radiusMiles: payload.radiusMiles,
-        mode: (payload.mode ?? "INVITE_ONLY") as LaunchAccessMode,
+        mode: (isTexas ? "PUBLIC" : payload.mode ?? "INVITE_ONLY") as LaunchAccessMode,
+        regionEnabled: isTexas ? true : undefined,
+        admitsPaused: isTexas ? false : undefined,
+        invitesPaused: isTexas ? false : undefined,
+        newMemberDailyCap: isTexas ? null : undefined,
+        activeMemberCap: isTexas ? null : undefined,
+        fallbackMessage: isTexas ? null : undefined,
         autoPromoteEnabled: payload.autoPromoteEnabled ?? false,
         promoteCriteriaJson: payload.promoteCriteria ?? Prisma.DbNull,
         updatedByAdminId: actor,
@@ -2046,6 +2119,7 @@ router.post(
       },
       update,
     });
+    const adminRegion = normalizeTexasAdminRegion(createdOrUpdated);
 
     await writeAudit({
       actor,
@@ -2057,28 +2131,34 @@ router.post(
       requestId: (req as any).requestId,
       payloadSummary: {
         regionKey,
-        mode: createdOrUpdated.mode,
+        mode: adminRegion.mode,
         radiusMiles: createdOrUpdated.radiusMiles,
         pilotCitiesCount: pilotCities.length,
         zipPrefixesCount: zipPrefixes.length,
       },
     });
 
-    const gateConfig = buildLaunchGateConfigForRegion(createdOrUpdated);
+    const gateConfig = buildLaunchGateConfigForRegion(adminRegion);
     res.json({
       ok: true,
       item: {
-        regionKey: createdOrUpdated.regionKey,
-        name: createdOrUpdated.name,
-        centerLat: createdOrUpdated.centerLat,
-        centerLng: createdOrUpdated.centerLng,
-        radiusMiles: createdOrUpdated.radiusMiles,
-        mode: createdOrUpdated.mode,
-        autoPromoteEnabled: createdOrUpdated.autoPromoteEnabled,
-        promoteCriteria: createdOrUpdated.promoteCriteriaJson ?? null,
+        regionKey: adminRegion.regionKey,
+        name: adminRegion.name,
+        centerLat: adminRegion.centerLat,
+        centerLng: adminRegion.centerLng,
+        radiusMiles: adminRegion.radiusMiles,
+        mode: adminRegion.mode,
+        regionEnabled: adminRegion.regionEnabled,
+        admitsPaused: adminRegion.admitsPaused,
+        invitesPaused: adminRegion.invitesPaused,
+        newMemberDailyCap: adminRegion.newMemberDailyCap,
+        activeMemberCap: adminRegion.activeMemberCap,
+        fallbackMessage: adminRegion.fallbackMessage,
+        autoPromoteEnabled: adminRegion.autoPromoteEnabled,
+        promoteCriteria: adminRegion.promoteCriteriaJson ?? null,
         pilotCities: gateConfig.pilotCities,
         zipPrefixes: gateConfig.zipPrefixesInPilot,
-        updatedAt: createdOrUpdated.updatedAt,
+        updatedAt: adminRegion.updatedAt,
       },
     });
   }),
@@ -2090,21 +2170,28 @@ router.get(
   asyncHandler(async (req, res) => {
     const { regionKey } = regionParamSchema.parse(req.params);
     const region = await getRegionLaunchConfig(regionKey);
-    const { records } = await refreshPilotKpis(region, 7);
-    const eligibility = evaluatePromotionEligibility(region, records);
+    const adminRegion = normalizeTexasAdminRegion(region);
+    const { records } = await refreshPilotKpis(adminRegion, 7);
+    const eligibility = evaluatePromotionEligibility(adminRegion, records);
 
     res.json({
-      regionKey: region.regionKey,
-      name: region.name,
-      mode: region.mode,
-      inviteRequired: region.mode === "INVITE_ONLY",
-      radiusMiles: region.radiusMiles,
-      centerLat: region.centerLat,
-      centerLng: region.centerLng,
-      autoPromoteEnabled: region.autoPromoteEnabled,
-      promoteCriteria: region.promoteCriteriaJson ?? null,
-      pilotCities: buildLaunchGateConfigForRegion(region).pilotCities,
-      zipPrefixes: buildLaunchGateConfigForRegion(region).zipPrefixesInPilot,
+      regionKey: adminRegion.regionKey,
+      name: adminRegion.name,
+      mode: adminRegion.mode,
+      inviteRequired: adminRegion.mode === "INVITE_ONLY",
+      regionEnabled: adminRegion.regionEnabled,
+      admitsPaused: adminRegion.admitsPaused,
+      invitesPaused: adminRegion.invitesPaused,
+      newMemberDailyCap: adminRegion.newMemberDailyCap,
+      activeMemberCap: adminRegion.activeMemberCap,
+      fallbackMessage: adminRegion.fallbackMessage,
+      radiusMiles: adminRegion.radiusMiles,
+      centerLat: adminRegion.centerLat,
+      centerLng: adminRegion.centerLng,
+      autoPromoteEnabled: adminRegion.autoPromoteEnabled,
+      promoteCriteria: adminRegion.promoteCriteriaJson ?? null,
+      pilotCities: buildLaunchGateConfigForRegion(adminRegion).pilotCities,
+      zipPrefixes: buildLaunchGateConfigForRegion(adminRegion).zipPrefixesInPilot,
       kpis: {
         daily: records,
         latest: records.length ? records[records.length - 1] : null,
@@ -2124,11 +2211,24 @@ router.post(
     const { mode, autoPromoteEnabled, promoteCriteria } = launchModeSchema.parse(req.body ?? {});
     const actor = (req as any).adminUser as string;
 
+    if (isTexasLaunchRegion(regionKey) && mode !== "PUBLIC") {
+      return res.status(409).json(texasAdminControlsLockedResponse(regionKey));
+    }
+
     const region = await getRegionLaunchConfig(regionKey);
     const update: Prisma.RegionLaunchConfigUpdateInput = {
       mode: mode as LaunchAccessMode,
       updatedByAdminId: actor,
     };
+    if (isTexasLaunchRegion(region.regionKey)) {
+      update.mode = "PUBLIC";
+      update.regionEnabled = true;
+      update.admitsPaused = false;
+      update.invitesPaused = false;
+      update.newMemberDailyCap = null;
+      update.activeMemberCap = null;
+      update.fallbackMessage = null;
+    }
 
     if (typeof autoPromoteEnabled === "boolean") {
       update.autoPromoteEnabled = autoPromoteEnabled;
@@ -2141,6 +2241,7 @@ router.post(
       where: { regionKey: region.regionKey },
       data: update,
     });
+    const adminUpdated = normalizeTexasAdminRegion(updated);
 
     await writeAudit({
       actor,
@@ -2148,12 +2249,12 @@ router.post(
       entityType: "region_launch_config",
       entityId: region.regionKey,
       before: region,
-      after: updated,
+      after: adminUpdated,
       requestId: (req as any).requestId,
       payloadSummary: { mode, autoPromoteEnabled, promoteCriteria },
     });
 
-    res.json({ ok: true, item: updated });
+    res.json({ ok: true, item: adminUpdated });
   }),
 );
 

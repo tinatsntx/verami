@@ -8,6 +8,13 @@ import { launchCopy } from "../../content/launchCopy";
 import { useAuthSession } from "../../hooks/useAuthSession";
 import { useSession } from "../../hooks/useSession";
 import { readInviteToken, writeInviteToken } from "../../lib/inviteStorage";
+import {
+  hasConfirmedOutsideTexasSignal,
+  hasTexasAdmissionSignal,
+  isTexasLocation,
+  isTexasState,
+  isTexasZip,
+} from "../../lib/launchRegion";
 import { writeLaunchGateState } from "../../lib/launchGateStorage";
 import { buildStaticMemberJourney } from "../../lib/memberJourney";
 
@@ -21,8 +28,8 @@ const CITY_STATE_SEPARATOR = /,/;
 const GEO_REASON_COPY: Partial<Record<string, string>> = {
   NO_GEO_PERMISSION: "Location permission is currently blocked or unavailable in your browser.",
   LOW_ACCURACY_GPS: "We received location data but accuracy was too low to confirm pilot eligibility.",
-  IP_OUT_OF_PILOT_COARSE: "Network location looks outside DFW, but this can be wrong without precise GPS.",
-  COARSE_SIGNAL_NEEDS_GEO_CONFIRMATION: "We still need a precise location check to confirm Dallas access.",
+  IP_OUT_OF_PILOT_COARSE: "Network location looks outside Texas, but this can be wrong without precise GPS.",
+  COARSE_SIGNAL_NEEDS_GEO_CONFIRMATION: "We still need a precise location check to confirm Texas access.",
   IP_OUTSIDE_US_COARSE: "Your network appears outside the U.S., which can happen with relay/VPN routing.",
 };
 
@@ -102,6 +109,7 @@ export function LaunchGatePage() {
   const { session: apiSession } = useSession();
   const sessionUserId = session?.user?.id ?? null;
   const sessionUserEmail = session?.user?.email ?? null;
+  const intakeLocation = useMemo(() => pickIntakeLocation(apiSession?.intake?.payload), [apiSession?.intake?.payload]);
   const [view, setView] = useState<GateView>("loading");
   const [geoPermission, setGeoPermission] = useState<GeoPermissionState>("unavailable");
   const [zipInput, setZipInput] = useState("");
@@ -132,11 +140,88 @@ export function LaunchGatePage() {
     const trimmed = invite.trim();
     return trimmed.length ? trimmed : null;
   }, [location.search]);
+  const zipFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const callback = params.get("callbackUrl");
+    const callbackQueryIndex = callback?.indexOf("?") ?? -1;
+    const callbackParams =
+      callback && callbackQueryIndex >= 0 ? new URLSearchParams(callback.slice(callbackQueryIndex + 1)) : null;
+    const zip = [params.get("zip"), callbackParams?.get("zip")]
+      .map((value) => value?.trim() ?? "")
+      .find((value) => /^\d{5}$/.test(value));
+    return zip ?? null;
+  }, [location.search]);
+  const stateFromQuery = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    const callback = params.get("callbackUrl");
+    const callbackQueryIndex = callback?.indexOf("?") ?? -1;
+    const callbackParams =
+      callback && callbackQueryIndex >= 0 ? new URLSearchParams(callback.slice(callbackQueryIndex + 1)) : null;
+    const state = [params.get("state"), callbackParams?.get("state")]
+      .map((value) => value?.trim() ?? "")
+      .find((value) => isTexasState(value));
+    return state ? "TX" : null;
+  }, [location.search]);
+  const callbackUrlWithLocation = useMemo(() => {
+    let next = callbackUrl;
+    if (zipFromQuery && !/(?:[?&])zip=/.test(next)) {
+      const separator = next.includes("?") ? "&" : "?";
+      next = `${next}${separator}zip=${encodeURIComponent(zipFromQuery)}`;
+    }
+    if (stateFromQuery && !/(?:[?&])state=/.test(next)) {
+      const separator = next.includes("?") ? "&" : "?";
+      next = `${next}${separator}state=${encodeURIComponent(stateFromQuery)}`;
+    }
+    return next;
+  }, [callbackUrl, stateFromQuery, zipFromQuery]);
+  const existingAccountCallbackUrlWithLocation = useMemo(() => {
+    let next = existingAccountCallbackUrl;
+    if (zipFromQuery && !/(?:[?&])zip=/.test(next)) {
+      const separator = next.includes("?") ? "&" : "?";
+      next = `${next}${separator}zip=${encodeURIComponent(zipFromQuery)}`;
+    }
+    if (stateFromQuery && !/(?:[?&])state=/.test(next)) {
+      const separator = next.includes("?") ? "&" : "?";
+      next = `${next}${separator}state=${encodeURIComponent(stateFromQuery)}`;
+    }
+    return next;
+  }, [existingAccountCallbackUrl, stateFromQuery, zipFromQuery]);
+  const waitlistPath = useMemo(() => {
+    const params = new URLSearchParams();
+    if (zipFromQuery) {
+      params.set("zip", zipFromQuery);
+    }
+    if (stateFromQuery) {
+      params.set("state", stateFromQuery);
+    }
+    const query = params.toString();
+    return query ? `/waitlist?${query}` : "/waitlist";
+  }, [stateFromQuery, zipFromQuery]);
+
+  // A waitlist is a safe destination only after the server has made a hard
+  // outside-Texas decision. Positive coarse Texas evidence (including the
+  // privacy-safe state handoff) suppresses it even if a stale or transient
+  // response says the user cannot continue yet.
+  const hasCoarseTexasEvidence =
+    isTexasState(stateFromQuery) ||
+    isTexasZip(zipFromQuery) ||
+    isTexasLocation(intakeLocation);
+  const hasServerTexasEvidence = hasTexasAdmissionSignal(lastDecision?.reasonCodes);
+  const canOfferWaitlist =
+    hasConfirmedOutsideTexasSignal(lastDecision?.mode, lastDecision?.reasonCodes) &&
+    !hasCoarseTexasEvidence &&
+    !hasServerTexasEvidence;
 
   useEffect(() => {
     if (!inviteCodeFromQuery) return;
     writeInviteToken(inviteCodeFromQuery);
   }, [inviteCodeFromQuery]);
+
+  useEffect(() => {
+    if (zipFromQuery) {
+      setZipInput(zipFromQuery);
+    }
+  }, [zipFromQuery]);
 
   useEffect(() => {
     const permissionsApi = (typeof navigator !== "undefined" ? navigator.permissions : undefined) as
@@ -165,10 +250,11 @@ export function LaunchGatePage() {
     setView("loading");
     setLastDecision(null);
     try {
-      const intakeLocation = pickIntakeLocation(apiSession?.intake?.payload);
       const normalizedZip = options.zip?.trim() ?? "";
       const shouldRequestPreciseLocation = options.requestPreciseLocation !== false;
-      let geoInput: LaunchGeoInput = normalizedZip ? { zip: normalizedZip } : intakeLocation;
+      let geoInput: LaunchGeoInput = normalizedZip
+        ? { zip: normalizedZip, ...(stateFromQuery ? { state: stateFromQuery } : {}) }
+        : { ...intakeLocation, ...(stateFromQuery ? { state: stateFromQuery } : {}) };
 
       if (shouldRequestPreciseLocation) {
         const preciseLocation = await requestPreciseLocation();
@@ -176,14 +262,16 @@ export function LaunchGatePage() {
           geoInput = { ...geoInput, ...preciseLocation };
         }
       }
-      if (!geoInput.zip) {
-        geoInput.zip = intakeLocation.zip;
-      }
-      if (!geoInput.city) {
-        geoInput.city = intakeLocation.city;
-      }
-      if (!geoInput.state) {
-        geoInput.state = intakeLocation.state;
+      if (!normalizedZip) {
+        if (!geoInput.zip) {
+          geoInput.zip = intakeLocation.zip;
+        }
+        if (!geoInput.city) {
+          geoInput.city = intakeLocation.city;
+        }
+        if (!geoInput.state) {
+          geoInput.state = intakeLocation.state;
+        }
       }
 
       const inviteCode = inviteCodeFromQuery ?? readInviteToken();
@@ -197,6 +285,7 @@ export function LaunchGatePage() {
         allowed: decision.allowed,
         checkedAt: Date.now(),
         userId: sessionUserId,
+        verifiedState: hasTexasAdmissionSignal(decision.reasonCodes) ? "TX" : undefined,
         reasonCodes: decision.reasonCodes ?? [],
         riskFlags: decision.riskFlags,
         inviteTokenPresent: Boolean(inviteCode),
@@ -215,7 +304,7 @@ export function LaunchGatePage() {
     } catch {
       setView("error");
     }
-  }, [inviteCodeFromQuery, sessionUserId, apiSession?.intake?.payload]);
+  }, [intakeLocation, inviteCodeFromQuery, sessionUserId, stateFromQuery]);
 
   const resolveContinueTarget = useCallback(async (target: string) => {
     if (!sessionUserId) {
@@ -233,26 +322,35 @@ export function LaunchGatePage() {
         return "/dashboard";
       }
       if (intakeStatus.nextStepPath.startsWith("/intake")) {
-        return intakeStatus.nextStepPath;
+        let next = intakeStatus.nextStepPath;
+        if (zipFromQuery && !/(?:[?&])zip=/.test(next)) {
+          const separator = next.includes("?") ? "&" : "?";
+          next = `${next}${separator}zip=${encodeURIComponent(zipFromQuery)}`;
+        }
+        if (stateFromQuery && !/(?:[?&])state=/.test(next)) {
+          const separator = next.includes("?") ? "&" : "?";
+          next = `${next}${separator}state=${encodeURIComponent(stateFromQuery)}`;
+        }
+        return next;
       }
     } catch {
       // Fall through to the passed target.
     }
     return target;
-  }, [sessionUserEmail, sessionUserId]);
+  }, [sessionUserEmail, sessionUserId, stateFromQuery, zipFromQuery]);
 
   useEffect(() => {
-    void runCheck({ requestPreciseLocation: true });
-  }, [runCheck]);
+    void runCheck({ requestPreciseLocation: true, zip: zipFromQuery });
+  }, [runCheck, zipFromQuery]);
 
   const handleContinue = useCallback(async () => {
     if (sessionUserId) {
-      const destination = await resolveContinueTarget(callbackUrl);
+      const destination = await resolveContinueTarget(callbackUrlWithLocation);
       navigate(destination, { replace: true });
       return;
     }
-    navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`, { replace: true });
-  }, [callbackUrl, navigate, resolveContinueTarget, sessionUserId]);
+    navigate(`/login?callbackUrl=${encodeURIComponent(callbackUrlWithLocation)}`, { replace: true });
+  }, [callbackUrlWithLocation, navigate, resolveContinueTarget, sessionUserId]);
 
   const handleZipCheck = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -285,8 +383,12 @@ export function LaunchGatePage() {
     return buildStaticMemberJourney({
       title: "How the member journey hands off",
       summary: sessionUserId
-        ? "You are still at the access checkpoint. Once Dallas access is confirmed, Verami sends you back to the right member step automatically."
-        : "Access comes first. Once Dallas access is confirmed, account creation hands off into verification, profile setup, curated matches, planning, and safety support.",
+        ? canOfferWaitlist
+          ? "This location is outside Texas. Join the waitlist for a future regional opening."
+          : "You are still at the access checkpoint. Once Texas access is confirmed, Verami sends you back to the right member step automatically."
+        : canOfferWaitlist
+          ? "This location is outside Texas. Join the waitlist for a future regional opening."
+          : "Access comes first. Once Texas access is confirmed, account creation hands off into verification, profile setup, curated matches, planning, and safety support.",
       currentStepId: "join",
       completedStepIds: sessionUserId ? ["join"] : [],
       attentionStepIds,
@@ -299,21 +401,25 @@ export function LaunchGatePage() {
                 : "Once access is confirmed, the next handoff is account creation and trust setup.",
               href: null,
             }
-          : {
-              label: "Join the waitlist if access is paused",
-              detail: "Waitlist keeps your place in line while the Dallas launch gate stays closed.",
-              href: "/waitlist",
-            },
+          : canOfferWaitlist
+            ? {
+                label: "Join the waitlist",
+                detail: "This location is outside Texas, so the waitlist is the next available path.",
+                href: waitlistPath,
+              }
+            : null,
       customSummaries: {
         join:
           view === "eligible"
-            ? "Dallas access is available, so you can keep moving without guessing where to go next."
-            : "Dallas access still has to clear before the rest of the member flow opens.",
+            ? "Texas access is available, so you can keep moving without guessing where to go next."
+            : canOfferWaitlist
+              ? "This location is outside Texas and can use the waitlist for a future opening."
+              : "We are still confirming location access. Retry precise location or use the ZIP check before taking the next step.",
         verify: "After access, trust checks unlock chat and reduce avoidable friction later.",
         profile: "Once access is live, your next focus is building enough profile signal for curated intros.",
       },
     });
-  }, [sessionUserId, view]);
+  }, [canOfferWaitlist, sessionUserId, view, waitlistPath]);
 
   return (
     <main className="min-h-screen bg-[var(--verami-color-neutral-light)] px-4 py-10 sm:px-8">
@@ -323,7 +429,7 @@ export function LaunchGatePage() {
           <button
             type="button"
             className="text-sm font-semibold text-brand-700 underline underline-offset-2"
-            onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrl)}`)}
+            onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrlWithLocation)}`)}
           >
             Log in to existing account
           </button>
@@ -357,24 +463,26 @@ export function LaunchGatePage() {
               <button
                 type="button"
                 className="w-fit text-sm font-semibold text-slate-600 underline"
-                onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrl)}`)}
+                onClick={() => navigate(`/login?callbackUrl=${encodeURIComponent(existingAccountCallbackUrlWithLocation)}`)}
               >
                 Already have an account? Log in instead
               </button>
             )}
-            <button
-              type="button"
-              className="w-fit text-sm font-semibold text-slate-600 underline"
-              onClick={() => navigate("/waitlist")}
-            >
-              {launchCopy.launchGate.eligible.secondaryLink}
-            </button>
+            {canOfferWaitlist && (
+              <button
+                type="button"
+                className="w-fit text-sm font-semibold text-slate-600 underline"
+                onClick={() => navigate(waitlistPath)}
+              >
+                {launchCopy.launchGate.eligible.secondaryLink}
+              </button>
+            )}
           </>
         )}
 
         {view === "needs_geo" && (
           <>
-            <h1 className="text-3xl font-semibold text-slate-900">We need your precise location to confirm Dallas access.</h1>
+            <h1 className="text-3xl font-semibold text-slate-900">We need your precise location to confirm Texas access.</h1>
             <p className="text-sm text-slate-600 sm:text-base">
               We could not verify pilot eligibility from network data alone. This does not mean you are out of area.
             </p>
@@ -398,13 +506,6 @@ export function LaunchGatePage() {
             >
               Enable location and retry
             </button>
-            <button
-              type="button"
-              className="w-fit text-sm font-semibold text-slate-600 underline"
-              onClick={() => navigate("/waitlist")}
-            >
-              Join waitlist instead
-            </button>
             {showZipFallback && (
               <form className="grid gap-2 rounded-xl border border-slate-200 p-4" onSubmit={handleZipCheck}>
                 <label className="text-sm font-medium text-slate-700" htmlFor="launch-gate-zip">
@@ -422,7 +523,7 @@ export function LaunchGatePage() {
                     value={zipInput}
                     onChange={(event) => setZipInput(event.target.value.replace(/\D/g, "").slice(0, 5))}
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none ring-brand-300 focus:ring"
-                    placeholder="75201"
+                    placeholder="78701"
                   />
                   <button
                     type="submit"
@@ -441,26 +542,34 @@ export function LaunchGatePage() {
 
         {view === "ineligible" && (
           <>
-            <h1 className="text-3xl font-semibold text-slate-900">{launchCopy.launchGate.ineligible.title}</h1>
-            <p className="text-sm text-slate-600 sm:text-base">{launchCopy.launchGate.ineligible.body}</p>
+            <h1 className="text-3xl font-semibold text-slate-900">
+              {canOfferWaitlist ? launchCopy.launchGate.ineligible.title : launchCopy.launchGate.ineligible.uncertainTitle}
+            </h1>
+            <p className="text-sm text-slate-600 sm:text-base">
+              {canOfferWaitlist ? launchCopy.launchGate.ineligible.body : launchCopy.launchGate.ineligible.uncertainBody}
+            </p>
             <p className="text-xs text-slate-500">
               If this looks wrong, retry with precise location enabled on your browser/device.
             </p>
+            {canOfferWaitlist ? (
+              <button
+                type="button"
+                className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
+                onClick={() => navigate(waitlistPath)}
+              >
+                {launchCopy.launchGate.ineligible.primaryCta}
+              </button>
+            ) : null}
             <button
               type="button"
-              className="w-full rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
-              onClick={() => navigate("/waitlist")}
-            >
-              {launchCopy.launchGate.ineligible.primaryCta}
-            </button>
-            <button
-              type="button"
-              className="w-fit text-sm font-semibold text-slate-600 underline"
+              className="w-full rounded-xl border border-brand-600 px-4 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
               onClick={() => void runCheck({ requestPreciseLocation: true })}
             >
               {launchCopy.launchGate.ineligible.secondaryCta}
             </button>
-            <p className="text-xs text-slate-500">{launchCopy.launchGate.ineligible.reassurance}</p>
+            {canOfferWaitlist ? (
+              <p className="text-xs text-slate-500">{launchCopy.launchGate.ineligible.reassurance}</p>
+            ) : null}
           </>
         )}
 
@@ -475,13 +584,7 @@ export function LaunchGatePage() {
             >
               {launchCopy.launchGate.error.primaryCta}
             </button>
-            <button
-              type="button"
-              className="w-fit text-sm font-semibold text-slate-600 underline"
-              onClick={() => navigate("/waitlist")}
-            >
-              {launchCopy.launchGate.error.secondaryCta}
-            </button>
+            <p className="text-xs text-slate-500">If you already have an account, use the login link above.</p>
           </>
         )}
       </div>

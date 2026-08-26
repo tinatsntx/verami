@@ -1,16 +1,25 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { joinWaitlist, type WaitlistIntent } from "../../api/launch";
+import {
+  joinWaitlist,
+  type WaitlistInput,
+  type WaitlistIntent,
+  type WaitlistResponse,
+} from "../../api/launch";
 import { normalizeFieldErrors, readErrorEnvelope } from "../../api/errorEnvelope";
 import { HttpError } from "../../api/http";
 import { launchCopy } from "../../content/launchCopy";
+import { hasTexasAdmissionSignal, isTexasLocation, isTexasState } from "../../lib/launchRegion";
 
 type WaitlistFormProps = {
   initialEmail?: string;
   zip?: string | null;
+  city?: string | null;
+  state?: string | null;
   lat?: number | null;
   lng?: number | null;
+  accuracyMeters?: number | null;
   source?: "landing" | "app" | "unknown";
   onSubmit?: () => void;
   onSuccess?: () => void;
@@ -24,6 +33,29 @@ function isValidZip(value: string): boolean {
   return /^[0-9]{5}$/.test(value);
 }
 
+const isServerLaunchEligible = (response: WaitlistResponse): boolean => {
+  const reason = response.reason?.trim().toUpperCase() ?? "";
+  return Boolean(response.allowed) ||
+    response.mode === "IN_PILOT" ||
+    response.recommendedNextStep === "CONTINUE" ||
+    reason === "TEXAS_ELIGIBLE" ||
+    reason === "TEXAS_ALREADY_LIVE" ||
+    hasTexasAdmissionSignal(response.reasonCodes);
+};
+
+const buildLaunchGatePath = (zip: string, state?: string | null): string => {
+  const locationParams = new URLSearchParams();
+  if (zip) {
+    locationParams.set("zip", zip);
+  }
+  if (isTexasState(state)) {
+    locationParams.set("state", "TX");
+  }
+  const locationQuery = locationParams.toString();
+  const querySuffix = locationQuery ? `&${locationQuery}` : "";
+  return `/launch-gate?callbackUrl=${encodeURIComponent("/intake/account")}${querySuffix}`;
+};
+
 const waitlistIntentOptions: Array<{ value: WaitlistIntent; label: string }> = [
   { value: "serious_partnership", label: launchCopy.waitlist.fields.intent.options[0] },
   { value: "intentional_dating", label: launchCopy.waitlist.fields.intent.options[1] },
@@ -33,8 +65,11 @@ const waitlistIntentOptions: Array<{ value: WaitlistIntent; label: string }> = [
 export function WaitlistForm({
   initialEmail = "",
   zip = null,
+  city = null,
+  state = null,
   lat = null,
   lng = null,
+  accuracyMeters = null,
   source = "app",
   onSubmit,
   onSuccess,
@@ -55,6 +90,8 @@ export function WaitlistForm({
     }
     return `${window.location.origin}/waitlist`;
   }, []);
+  const hasTexasEvidence = isTexasLocation({ state, zip: zipCode, city });
+  const texasLaunchGatePath = buildLaunchGatePath(zipCode.trim(), state);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -89,10 +126,20 @@ export function WaitlistForm({
       return;
     }
 
+    // Texas is part of the live beta now. Never create a waitlist record for a
+    // Texas ZIP, even if an older launch page or backend still presents the
+    // waitlist form. Send the person through the normal launch/registration
+    // handoff instead.
+    if (isTexasLocation({ state, zip: trimmedZip, city })) {
+      setError(launchCopy.waitlist.errors.texasAvailable);
+      navigate(buildLaunchGatePath(trimmedZip, state));
+      return;
+    }
+
     onSubmit?.();
     setStatus("submitting");
     try {
-      await joinWaitlist({
+      const waitlistInput: WaitlistInput = {
         email: trimmedEmail,
         zip: trimmedZip,
         lat,
@@ -100,7 +147,23 @@ export function WaitlistForm({
         source,
         intent,
         emailConsent: consent,
-      });
+      };
+      if (typeof accuracyMeters === "number" && Number.isFinite(accuracyMeters)) {
+        waitlistInput.accuracyMeters = accuracyMeters;
+      }
+      if (typeof city === "string" && city.trim()) {
+        waitlistInput.city = city.trim();
+      }
+      if (typeof state === "string" && state.trim()) {
+        waitlistInput.state = isTexasState(state) ? "TX" : state.trim();
+      }
+      const response = await joinWaitlist(waitlistInput);
+      if (isServerLaunchEligible(response)) {
+        setStatus("error");
+        setError(launchCopy.waitlist.errors.texasAvailable);
+        navigate(buildLaunchGatePath(trimmedZip, state));
+        return;
+      }
       setStatus("success");
       onSuccess?.();
     } catch (err) {
@@ -112,6 +175,16 @@ export function WaitlistForm({
       setFieldErrors(normalizedFields);
       setStatus("error");
 
+      if (
+        normalizedCode === "TEXAS_ALREADY_LIVE" ||
+        normalizedCode === "TEXAS_ACCESS_AVAILABLE" ||
+        normalizedCode === "WAITLIST_NOT_REQUIRED" ||
+        normalizedMessage.includes("texas access is open")
+      ) {
+        setError(launchCopy.waitlist.errors.texasAvailable);
+        navigate(buildLaunchGatePath(trimmedZip, state));
+        return;
+      }
       if (err instanceof HttpError && err.response.status === 429) {
         setError(launchCopy.waitlist.errors.rateLimited);
         return;
@@ -166,6 +239,24 @@ export function WaitlistForm({
           onClick={() => navigate("/launch-gate")}
         >
           {launchCopy.waitlist.success.secondaryCta}
+        </button>
+      </div>
+    );
+  }
+
+  if (hasTexasEvidence) {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-brand-200 bg-brand-50 px-4 py-4 text-brand-800">
+          <h2 className="text-base font-semibold">Texas access is open statewide.</h2>
+          <p className="mt-1 text-sm">Continue through the launch gate to register or sign in.</p>
+        </div>
+        <button
+          type="button"
+          className="w-full rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700"
+          onClick={() => navigate(texasLaunchGatePath)}
+        >
+          Continue to Texas access
         </button>
       </div>
     );

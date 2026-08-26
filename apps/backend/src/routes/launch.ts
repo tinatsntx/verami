@@ -3,6 +3,11 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 
 import { prisma } from "../db/prisma";
+import {
+  TEXAS_LAUNCH_REGION_KEY,
+  TEXAS_LAUNCH_REGION_NAME,
+  normalizeLaunchRegionKey,
+} from "../config/launchGate";
 import { optionalAuthMiddleware } from "../middleware/auth";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { validateBody, validateQuery } from "../middleware/validate";
@@ -15,6 +20,7 @@ import {
   isInviteRequired,
   isWaitlistOnly,
   listRegionLaunchConfigs,
+  projectEffectiveRegionLaunchConfig,
 } from "../services/launchConfig";
 import { consumeInviteToken, validateInviteToken } from "../services/inviteService";
 import { evaluateAdmissionControls } from "../services/launchControls";
@@ -39,15 +45,19 @@ const devLaunchGateBypassEnabled = (): boolean => {
 const buildDevLaunchGateResponse = () => ({
   allowed: true,
   mode: "IN_PILOT" as const,
-  pilotRegionName: "Dallas-Fort Worth",
-  pilotRegionKey: "dfw",
+  pilotRegionName: TEXAS_LAUNCH_REGION_NAME,
+  pilotRegionKey: TEXAS_LAUNCH_REGION_KEY,
   reasonCodes: ["DEV_LAUNCH_GATE_BYPASS"],
   riskFlags: [] as string[],
   vpnLikely: false,
   riskScore: 0,
   recommendedAction: "ALLOW" as const,
   recommendedNextStep: "CONTINUE" as const,
+  coverage: "STATEWIDE" as const,
 });
+
+const coverageForRegion = (regionKey: string): "STATEWIDE" | "RADIUS" =>
+  normalizeLaunchRegionKey(regionKey) === TEXAS_LAUNCH_REGION_KEY ? "STATEWIDE" : "RADIUS";
 
 const geoCheckSchema = z
   .object({
@@ -66,7 +76,10 @@ const waitlistSchema = z
     phone: z.string().trim().min(5).nullable().optional(),
     lat: z.number().finite().nullable().optional(),
     lng: z.number().finite().nullable().optional(),
+    accuracyMeters: z.number().finite().nullable().optional(),
     zip: z.string().trim().nullable().optional(),
+    city: z.string().trim().nullable().optional(),
+    state: z.string().trim().nullable().optional(),
     source: z.enum(["landing", "app", "unknown"]).optional(),
     intent: z.enum(WAITLIST_INTENTS),
     emailConsent: z.boolean(),
@@ -126,11 +139,12 @@ const resolveLaunchRegionDecision = async (
 ): Promise<{ selected: RegionLaunchDecision; evaluated: RegionLaunchDecision[] }> => {
   const regions = regionKey ? [await getRegionLaunchConfig(regionKey)] : await listRegionLaunchConfigs();
   const evaluated = regions.map((region) => {
-    const decision = evaluateLaunchGate(input, buildLaunchGateConfigForRegion(region));
+    const effectiveRegion = projectEffectiveRegionLaunchConfig(region);
+    const decision = evaluateLaunchGate(input, buildLaunchGateConfigForRegion(effectiveRegion));
     return {
-      region,
+      region: effectiveRegion,
       decision,
-      distanceMiles: computeDistanceMiles(input.lat ?? null, input.lng ?? null, region),
+      distanceMiles: computeDistanceMiles(input.lat ?? null, input.lng ?? null, effectiveRegion),
     };
   });
   evaluated.sort(compareRegionDecisions);
@@ -357,8 +371,12 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
 
   const { selected } = await resolveLaunchRegionDecision(
     {
-      lat: truncateCoord(resolvedLat),
-      lng: truncateCoord(resolvedLng),
+      // Evaluate the browser's full-precision fix. Truncating to three decimal
+      // places here can move a legitimate boundary coordinate outside the
+      // official Texas outline; truncation remains limited to persistence-only
+      // telemetry in the waitlist path below.
+      lat: resolvedLat,
+      lng: resolvedLng,
       accuracyMeters: parsed.accuracyMeters ?? null,
       zip: resolvedZip,
       city: resolvedCity,
@@ -374,10 +392,18 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
 
   if (req.user?.id) {
     try {
+      const priorState = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { launchMode: true },
+      });
+      const existingPilotAdmission = priorState?.launchMode === "IN_PILOT";
       await prisma.user.update({
         where: { id: req.user.id },
         data: {
-          launchMode: decision.mode,
+          // A fresh geo check must not revoke a previously admitted member.
+          // Admission controls apply to new registrations; returning-member
+          // access remains durable even when the new location is unavailable.
+          launchMode: existingPilotAdmission ? "IN_PILOT" : decision.mode,
           launchRegionKey: region.regionKey,
           launchCheckedAt: checkedAt,
           launchRiskFlags: riskFlagRecords,
@@ -427,12 +453,13 @@ router.post("/geo-check", validateBody(geoCheckSchema), asyncHandler(async (req,
     riskScore: decision.riskScore,
     recommendedAction: decision.recommendedAction,
     recommendedNextStep: decision.recommendedNextStep,
+    coverage: coverageForRegion(region.regionKey),
   });
 }));
 
 router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req, res) => {
   const regionKey = parseRegionKeyFromQuery(req.query);
-  const region = await getRegionLaunchConfig(regionKey ?? undefined);
+  const region = projectEffectiveRegionLaunchConfig(await getRegionLaunchConfig(regionKey ?? undefined));
   res.json({
     regionKey: region.regionKey,
     name: region.name,
@@ -445,6 +472,7 @@ router.get("/status", validateQuery(statusQuerySchema), asyncHandler(async (req,
     fallbackMessage: region.fallbackMessage ?? null,
     inviteRequired: isInviteRequired(region.mode),
     radiusMiles: region.radiusMiles,
+    coverage: coverageForRegion(region.regionKey),
   });
 }));
 
@@ -474,14 +502,21 @@ router.post(
     const hasGeoInput = Boolean(
       (typeof parsed.lat === "number" && Number.isFinite(parsed.lat)) ||
         (typeof parsed.lng === "number" && Number.isFinite(parsed.lng)) ||
-        (parsed.zip && parsed.zip.trim().length > 0),
+        (parsed.zip && parsed.zip.trim().length > 0) ||
+        (parsed.city && parsed.city.trim().length > 0) ||
+        (parsed.state && parsed.state.trim().length > 0),
     );
     const hasStoredLocation =
       !hasGeoInput &&
-      (storedLocation.lat !== null || storedLocation.lng !== null || storedLocation.zip !== null || storedLocation.city !== null);
+      (storedLocation.lat !== null ||
+        storedLocation.lng !== null ||
+        storedLocation.zip !== null ||
+        storedLocation.city !== null ||
+        storedLocation.state !== null);
 
+    let hasExistingPilotAdmission = false;
     let hasRecentVerifiedPilot = false;
-    if (req.user?.id && !hasGeoInput) {
+    if (req.user?.id) {
       try {
         const priorState = await prisma.user.findUnique({
           where: { id: req.user.id },
@@ -490,12 +525,14 @@ router.post(
             launchCheckedAt: true,
           },
         });
-        if (
-          priorState?.launchMode === "IN_PILOT" &&
-          priorState.launchCheckedAt &&
-          Date.now() - priorState.launchCheckedAt.getTime() <= RECENT_LAUNCH_STATE_TTL_MS
-        ) {
-          hasRecentVerifiedPilot = true;
+        if (priorState?.launchMode === "IN_PILOT") {
+          hasExistingPilotAdmission = true;
+          // An existing admission is durable. The 24-hour timestamp is useful
+          // for telemetry only; pause/cap controls apply to new admissions.
+          hasRecentVerifiedPilot = Boolean(
+            priorState.launchCheckedAt &&
+              Date.now() - priorState.launchCheckedAt.getTime() <= RECENT_LAUNCH_STATE_TTL_MS,
+          );
         }
       } catch (error) {
         console.warn("[launch] failed to load prior launch status", {
@@ -507,8 +544,11 @@ router.post(
 
     const { selected } = await resolveLaunchRegionDecision(
       {
-        lat: truncateCoord(hasGeoInput ? parsed.lat ?? null : storedLocation.lat ?? parsed.lat ?? null),
-        lng: truncateCoord(hasGeoInput ? parsed.lng ?? null : storedLocation.lng ?? parsed.lng ?? null),
+        // Use raw request coordinates for admission. Persisted launch-state
+        // telemetry may be rounded separately, but admission must evaluate the
+        // exact GPS fix the browser supplied.
+        lat: hasGeoInput ? parsed.lat ?? null : storedLocation.lat ?? parsed.lat ?? null,
+        lng: hasGeoInput ? parsed.lng ?? null : storedLocation.lng ?? parsed.lng ?? null,
         accuracyMeters: parsed.accuracyMeters ?? null,
         zip: hasGeoInput ? parsed.zip ?? null : storedLocation.zip ?? parsed.zip ?? null,
         city: hasGeoInput ? parsed.city ?? null : storedLocation.city ?? parsed.city ?? null,
@@ -519,7 +559,7 @@ router.post(
     );
     const region = selected.region;
     const decision = selected.decision;
-    const decisionMode = hasRecentVerifiedPilot ? "IN_PILOT" : decision.mode;
+    const decisionMode = hasExistingPilotAdmission ? "IN_PILOT" : decision.mode;
 
     const inviteCode = normalizeInviteCode(parsed.inviteCode ?? null);
     let inviteAccepted = false;
@@ -540,7 +580,7 @@ router.post(
         inviteId = userInvite?.inviteId ?? null;
       }
     }
-    const existingAdmission = hasRecentVerifiedPilot || hasConsumedInvite;
+    const existingAdmission = hasExistingPilotAdmission || hasConsumedInvite;
 
     if (inviteCode && !hasConsumedInvite) {
       const inviteControls = await evaluateAdmissionControls({
@@ -589,7 +629,14 @@ router.post(
       needsWaitlist = true;
       reason = "WAITLIST_ONLY";
     } else if (decisionMode === "IN_PILOT") {
-      if (inviteRequired && !inviteAccepted) {
+      if (existingAdmission) {
+        allowed = true;
+        reason = hasExistingPilotAdmission
+          ? hasRecentVerifiedPilot
+            ? "RECENT_VERIFIED_PILOT"
+            : "EXISTING_PILOT"
+          : "IN_PILOT";
+      } else if (inviteRequired && !inviteAccepted) {
         if (launchControlReason) {
           allowed = false;
           needsWaitlist = true;
@@ -611,11 +658,11 @@ router.post(
           fallbackMessage = admitControls.fallbackMessage;
         } else {
           allowed = true;
-          reason = hasRecentVerifiedPilot ? "RECENT_VERIFIED_PILOT" : "IN_PILOT";
+          reason = "IN_PILOT";
         }
       } else {
         allowed = true;
-        reason = hasRecentVerifiedPilot ? "RECENT_VERIFIED_PILOT" : "IN_PILOT";
+        reason = "IN_PILOT";
       }
     } else if (decisionMode === "OUT_OF_PILOT") {
       if (inviteAccepted) {
@@ -640,6 +687,7 @@ router.post(
     const reasonCodes = Array.from(
       new Set([
         ...decision.reasonCodes,
+        ...(hasExistingPilotAdmission ? ["EXISTING_PILOT"] : []),
         ...(hasRecentVerifiedPilot ? ["RECENT_VERIFIED_PILOT"] : []),
         ...(inviteCode ? [inviteAccepted ? "INVITE_ACCEPTED" : "INVITE_REJECTED"] : []),
         ...(launchControlReason ? [launchControlReason] : []),
@@ -668,7 +716,7 @@ router.post(
         await prisma.user.update({
           where: { id: req.user.id },
           data: {
-            launchMode: decision.mode,
+            launchMode: hasExistingPilotAdmission ? "IN_PILOT" : decision.mode,
             launchRegionKey: region.regionKey,
             launchCheckedAt: new Date(),
             launchRiskFlags: decision.riskFlags,
@@ -691,6 +739,7 @@ router.post(
       recommendedNextStep,
       pilotRegionName: region.name,
       fallbackMessage,
+      coverage: coverageForRegion(region.regionKey),
     });
   }),
 );
@@ -727,6 +776,35 @@ router.post("/waitlist", waitlistLimiter, validateBody(waitlistSchema), asyncHan
   const ipGeo = lookupIpGeo(ip);
   const latTrunc = truncateCoord(parsed.lat ?? null);
   const lngTrunc = truncateCoord(parsed.lng ?? null);
+  const waitlistDecision = evaluateLaunchGate({
+    lat: parsed.lat ?? null,
+    lng: parsed.lng ?? null,
+    accuracyMeters: parsed.accuracyMeters ?? null,
+    zip: parsed.zip ?? null,
+    city: parsed.city ?? null,
+    state: parsed.state ?? null,
+    ipGeo,
+  });
+
+  // The waitlist form is also reachable through stale links and older clients.
+  // A definitive Texas signal must never create a waitlist row simply because
+  // the user reached that page; hand the client back to the registration flow.
+  if (waitlistDecision.allowed) {
+    throw new AppError(409, "TEXAS_ALREADY_LIVE", "Texas access is open; continue to registration.", {
+      reason: "TEXAS_ELIGIBLE",
+      eligible: true,
+      allowed: true,
+      mode: waitlistDecision.mode,
+      needsWaitlist: false,
+      continueUrl: "/launch-gate?callbackUrl=%2Fintake%2Faccount",
+      pilotRegionName: waitlistDecision.pilotRegionName,
+      reasonCodes: waitlistDecision.reasonCodes,
+      riskFlags: waitlistDecision.riskFlags,
+      recommendedAction: waitlistDecision.recommendedAction,
+      recommendedNextStep: "CONTINUE",
+      coverage: "STATEWIDE",
+    });
+  }
 
   try {
     const existing = await prisma.waitlistEntry.findFirst({

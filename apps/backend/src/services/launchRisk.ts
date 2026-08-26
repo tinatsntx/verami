@@ -11,6 +11,7 @@ const RISK_SCORE_WEIGHTS: Record<string, number> = {
   "GPS_IP_MISMATCH": 40,
   "IP_NON_US": 30,
   "LOW_ACCURACY_GPS": 10,
+  "GPS_BOUNDARY_UNCERTAINTY": 60,
 };
 
 const normalizeFlagValue = (value: unknown): string | null => {

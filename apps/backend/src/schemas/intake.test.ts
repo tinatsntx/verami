@@ -56,6 +56,17 @@ describe("intake birthdate validation", () => {
   });
 });
 
+describe("intake location state", () => {
+  it("accepts an optional state alongside legacy city and postal fields", () => {
+    const payload = buildValidPayload();
+    (payload.location as Record<string, unknown>).state = "TX";
+
+    const parsed = intakeSubmitSchema.parse(payload);
+
+    expect(parsed.location.state).toBe("TX");
+  });
+});
+
 describe("intake politics consent gating", () => {
   it("allows skipped politics answers", () => {
     const payload = buildValidPayload();

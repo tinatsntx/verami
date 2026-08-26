@@ -149,7 +149,7 @@ function buildFallbackOpeners(name: string): string[] {
   return [
     `Hey ${target}, what local spot always resets your week?`,
     `I'm curious ${target}, what makes a first meetup feel relaxed for you?`,
-    `Want to swap favorite Dallas coffee stops sometime soon, ${target}?`,
+    `Want to swap favorite local coffee stops sometime soon, ${target}?`,
   ];
 }
 

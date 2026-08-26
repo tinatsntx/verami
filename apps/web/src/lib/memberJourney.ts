@@ -94,7 +94,7 @@ const DEFAULT_STEP_SUMMARIES: Record<MemberJourneyStepId, string> = {
 const FALLBACK_ACTIONS: Record<MemberJourneyStepId, MemberJourneyAction> = {
   join: {
     label: "Return to launch gate",
-    detail: "Check access and keep your place in line for Dallas.",
+    detail: "Check access and keep your place in line for your area.",
     href: "/launch-gate",
   },
   verify: {

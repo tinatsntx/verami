@@ -10,7 +10,7 @@ function readString(value) {
 async function main() {
   const apiUrl = (process.env.VERAMI_API_URL || DEFAULT_API_URL).replace(/\/+$/, "");
   const adminToken = readString(process.env.RELEASE_SIGNOFF_ADMIN_TOKEN);
-  const regionKey = readString(process.env.RELEASE_SIGNOFF_REGION_KEY) || "dfw";
+  const regionKey = readString(process.env.RELEASE_SIGNOFF_REGION_KEY) || "texas";
   const confirmationAck = readString(process.env.RELEASE_ACTIVATE_CONFIRM);
   const reason = readString(process.env.RELEASE_ACTIVATE_REASON) || "Activated from release:activate:first-cohort";
   const confirmationText = `ACTIVATE FIRST COHORT ${regionKey.toUpperCase()}`;

@@ -76,7 +76,7 @@ async function main() {
       "PAYPAL_PLAN_ID_FOUNDING_MONTHLY",
     ],
     productName: "Verami Founding Verified",
-    productDescription: "Seat-capped Founding Verified plan for Dallas pilot",
+    productDescription: "Seat-capped Founding Verified plan for the Texas statewide beta",
     planName: "Verami Founding Verified",
     planDescription: `Founding Verified with ${TRIAL_DAYS}-day trial`,
     priceUsd: "7",

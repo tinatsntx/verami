@@ -10,6 +10,15 @@ function normalizeEmail(e?: string) {
   return (e || "").trim().toLowerCase();
 }
 
+const firstNonEmptyText = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value !== "string") continue;
+    const normalized = value.trim();
+    if (normalized) return normalized;
+  }
+  return "";
+};
+
 async function withSnapshot(email: string, mut: (data: any) => any) {
   const row = await prisma.conciergeSnapshot.findUnique({ where: { email } }).catch(() => null);
   const base: any = row?.data || {};
@@ -376,13 +385,13 @@ router.post("/suggest", async (req, res) => {
 
     const yourWins: string[] = Array.isArray(cons.yourWindows) ? cons.yourWindows.filter(Boolean) : [];
     const theirWins: string[] = Array.isArray(cons.theirWindows) ? cons.theirWindows.filter(Boolean) : [];
-    const area = (cons.area || base.area || "").toString();
+    const area = firstNonEmptyText(cons.area, base.area);
 
     // Build a small candidate set around the base
     const Bday = (base.day as string|undefined) || weekendFallback();
     const Bwin = (base.window as string|undefined) || "6-8 pm";
     const Bvibe = (base.vibe as string|undefined) || "casual";
-    const Barea = area || (base.area as string|undefined) || "";
+    const Barea = area || firstNonEmptyText(base.city, cons.city, req.body?.city, DEFAULTS.pilotCity);
 
     const cands = [
       { day: Bday, window: shiftWindow(Bwin,-1), vibe: Bvibe, area: Barea, why: "Slightly earlier slot for easier logistics." },
@@ -494,7 +503,13 @@ router.get("/ics", async (req, res) => {
 
     const { dtStartUtc, dtEndUtc } = computeEventTimes(ev.day, ev.window);
     const summary = ev.title || `Plan with ${ev.withName}`;
-    const city = DEFAULTS.pilotCity || "";
+    const city = firstNonEmptyText(
+      ev.city,
+      ev.locationCity,
+      ev.cityName,
+      ev.profileCity,
+      DEFAULTS.pilotCity,
+    );
     const location = [ev.vibe, ev.area, city].filter(Boolean).join(" • ");
     const descParts = [
       `Organizer: ${email}`,

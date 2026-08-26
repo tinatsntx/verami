@@ -1,4 +1,5 @@
 import { getJSON, postJSON } from "./http";
+import { TEXAS_LAUNCH_REGION_KEY } from "../lib/launchRegion";
 
 export type LaunchGateResponse = {
   allowed: boolean;
@@ -52,10 +53,26 @@ export type WaitlistInput = {
   phone?: string | null;
   lat?: number | null;
   lng?: number | null;
+  accuracyMeters?: number | null;
   zip?: string | null;
+  city?: string | null;
+  state?: string | null;
   source?: "landing" | "app" | "unknown";
   intent: WaitlistIntent;
   emailConsent: boolean;
+};
+
+export type WaitlistResponse = {
+  ok: true;
+  /** Set by the server when a stale waitlist form reaches a live region. */
+  allowed?: boolean;
+  mode?: "IN_PILOT" | "OUT_OF_PILOT" | "UNKNOWN";
+  reason?: string;
+  needsWaitlist?: boolean;
+  recommendedNextStep?: "CONTINUE" | "REQUEST_GEO" | "JOIN_WAITLIST";
+  reasonCodes?: string[];
+  riskFlags?: string[];
+  pilotRegionName?: string;
 };
 
 export type InviteValidationResponse = {
@@ -79,12 +96,12 @@ export async function checkLaunchStatus(input: LaunchStatusInput): Promise<Launc
   return postJSON<LaunchStatusDecision>("/v1/launch/status", input);
 }
 
-export async function fetchLaunchStatus(regionKey = "dfw"): Promise<LaunchStatus> {
+export async function fetchLaunchStatus(regionKey = TEXAS_LAUNCH_REGION_KEY): Promise<LaunchStatus> {
   return getJSON<LaunchStatus>(`/v1/launch/status?region=${encodeURIComponent(regionKey)}`);
 }
 
-export async function joinWaitlist(input: WaitlistInput): Promise<{ ok: true }> {
-  return postJSON<{ ok: true }>("/v1/launch/waitlist", input);
+export async function joinWaitlist(input: WaitlistInput): Promise<WaitlistResponse> {
+  return postJSON<WaitlistResponse>("/v1/launch/waitlist", input);
 }
 
 export async function validateInviteToken(token: string): Promise<InviteValidationResponse> {

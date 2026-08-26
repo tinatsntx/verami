@@ -166,6 +166,15 @@ const formatResultLabel = (result: GeoResult) => {
 
 const normalizeRegionKey = (value?: string | null) => (value ?? "").trim().toLowerCase();
 
+/** Persist a compact state code when geocoding provides one. */
+export const normalizeStateFromGeo = (value?: string | null): string | null => {
+  const normalized = normalizeRegionKey(value).replace(/\./g, "");
+  if (!normalized) return null;
+  if (normalized === "tx" || normalized === "texas") return "TX";
+  if (/^[a-z]{2}$/.test(normalized)) return normalized.toUpperCase();
+  return value?.trim() || null;
+};
+
 const resolveTimezoneFromGeo = (result: GeoResult): TimezoneLabel | null => {
   const regionKey = normalizeRegionKey(result.region);
   if (regionKey && TIMEZONE_BY_REGION[regionKey]) {
@@ -272,6 +281,7 @@ export function LocationAvailabilityStep() {
           return;
         }
         const nextCity = result.city ?? draft.location.city ?? "";
+        const nextState = normalizeStateFromGeo(result.region) ?? draft.location.state ?? "";
         const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
         const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
         const nextTimezone = resolveTimezoneFromGeo(result);
@@ -287,6 +297,7 @@ export function LocationAvailabilityStep() {
             : {};
         updateDraft("location", {
           city: nextCity || draft.location.city,
+          state: nextState || draft.location.state,
           postalCode: nextPostal || draft.location.postalCode,
           ...timezonePatch,
         });
@@ -297,7 +308,7 @@ export function LocationAvailabilityStep() {
         }
       }
     },
-    [draft.location.availability, draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
+    [draft.location.availability, draft.location.city, draft.location.postalCode, draft.location.state, setMapPoint, updateDraft],
   );
 
   useEffect(() => {
@@ -310,6 +321,7 @@ export function LocationAvailabilityStep() {
     (result: GeoResult, index: number) => {
       const nextPoint = { latitude: result.latitude, longitude: result.longitude };
       const nextCity = result.city ?? draft.location.city ?? "";
+      const nextState = normalizeStateFromGeo(result.region) ?? draft.location.state ?? "";
       const nextPostal = result.postalCode ?? draft.location.postalCode ?? "";
       const currentTimezone = (draft.location.availability?.timezone ?? "").trim();
       const nextTimezone = resolveTimezoneFromGeo(result);
@@ -325,6 +337,7 @@ export function LocationAvailabilityStep() {
           : {};
       updateDraft("location", {
         city: nextCity || draft.location.city,
+        state: nextState || draft.location.state,
         postalCode: nextPostal || draft.location.postalCode,
         coordinates: nextPoint,
         ...timezonePatch,
@@ -334,7 +347,7 @@ export function LocationAvailabilityStep() {
       setGeoMessage(`Pinned ${formatResultLabel(result)}`);
       setGeoError(null);
     },
-    [draft.location.availability, draft.location.city, draft.location.postalCode, setMapPoint, updateDraft],
+    [draft.location.availability, draft.location.city, draft.location.postalCode, draft.location.state, setMapPoint, updateDraft],
   );
 
   const handleFindOnMap = useCallback(async () => {
@@ -534,7 +547,7 @@ export function LocationAvailabilityStep() {
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
       <fieldset className="space-y-4">
         <legend className="text-lg font-semibold text-slate-900">Where are you based and when are you free?</legend>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1">
             <label htmlFor="city" className="block text-sm font-medium text-slate-700">
               City or neighborhood
@@ -551,6 +564,25 @@ export function LocationAvailabilityStep() {
             {fieldErrors["location.city"] && (
               <p className="text-sm text-red-600" role="alert">
                 {fieldErrors["location.city"]}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="state" className="block text-sm font-medium text-slate-700">
+              State or region
+            </label>
+            <input
+              id="state"
+              name="state"
+              autoComplete="address-level1"
+              aria-invalid={fieldErrors["location.state"] ? "true" : undefined}
+              className={`w-full rounded-md border px-3 py-2 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200 ${fieldErrors["location.state"] ? "border-red-500" : "border-slate-300"}`}
+              value={draft.location.state ?? ""}
+              onChange={(event) => updateDraft("location", { state: event.target.value })}
+            />
+            {fieldErrors["location.state"] && (
+              <p className="text-sm text-red-600" role="alert">
+                {fieldErrors["location.state"]}
               </p>
             )}
           </div>

@@ -14,8 +14,12 @@ const mocks = vi.hoisted(() => ({
   apiState: {
     session: {
       intake: {
-        payload: {
-          location: { postalCode: "75201", city: "Dallas", state: "TX" },
+        payload: null as null | {
+          location: {
+            postalCode: string;
+            city: string;
+            state: string;
+          };
         },
       },
     },
@@ -25,6 +29,7 @@ const mocks = vi.hoisted(() => ({
     allowed: boolean;
     checkedAt: number;
     userId?: string | null;
+    verifiedState?: "TX";
   },
   fresh: false,
 }));
@@ -58,6 +63,9 @@ describe("RequireLaunchGate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.fresh = false;
+    mocks.apiState.session.intake.payload = {
+      location: { postalCode: "78701", city: "Austin", state: "TX" },
+    };
     mocks.storedState = {
       mode: "IN_PILOT",
       allowed: false,
@@ -87,8 +95,8 @@ describe("RequireLaunchGate", () => {
 
     await waitFor(() => {
       expect(mocks.checkLaunchStatus).toHaveBeenCalledWith({
-        zip: "75201",
-        city: "Dallas",
+        zip: "78701",
+        city: "Austin",
         state: "TX",
         inviteCode: "invite-123456",
       });
@@ -133,5 +141,75 @@ describe("RequireLaunchGate", () => {
         inviteRequired: false,
       }),
     );
+  });
+
+  it("carries a Texas ZIP through the authenticated callback when intake is not loaded yet", async () => {
+    mocks.apiState.session.intake.payload = null;
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: true,
+      mode: "IN_PILOT",
+      reason: "IN_PILOT",
+      needsWaitlist: false,
+      inviteAccepted: false,
+      reasonCodes: ["TEXAS_STATEWIDE"],
+      riskFlags: [],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/intake/account?zip=78701"]}>
+        <RequireLaunchGate>
+          <div>Member area</div>
+        </RequireLaunchGate>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.checkLaunchStatus).toHaveBeenCalledWith({
+        zip: "78701",
+        city: null,
+        state: null,
+        inviteCode: "invite-123456",
+      });
+    });
+    expect(await screen.findByText("Member area")).toBeInTheDocument();
+  });
+
+  it("carries a server-issued Texas state signal through the first auth recheck", async () => {
+    mocks.apiState.session.intake.payload = null;
+    mocks.storedState = {
+      mode: "IN_PILOT",
+      allowed: true,
+      checkedAt: Date.now(),
+      userId: null,
+      verifiedState: "TX",
+    };
+    mocks.fresh = true;
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: true,
+      mode: "IN_PILOT",
+      reason: "IN_PILOT",
+      needsWaitlist: false,
+      inviteAccepted: false,
+      reasonCodes: ["STATE_IN_TEXAS"],
+      riskFlags: [],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/intake/account"]}>
+        <RequireLaunchGate>
+          <div>Member area</div>
+        </RequireLaunchGate>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.checkLaunchStatus).toHaveBeenCalledWith({
+        zip: null,
+        city: null,
+        state: "TX",
+        inviteCode: "invite-123456",
+      });
+    });
+    expect(await screen.findByText("Member area")).toBeInTheDocument();
   });
 });

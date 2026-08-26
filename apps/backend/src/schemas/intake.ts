@@ -123,6 +123,13 @@ const postalCodeSchema = z
   .min(3, "Postal code must be at least 3 characters")
   .max(16, "Postal code must be 16 characters or fewer");
 
+// State is optional so existing drafts and non-US locations remain valid. The
+// bounded value is persisted with the submitted location for launch checks.
+const stateSchema = z
+  .string()
+  .trim()
+  .max(64, "State or region must be 64 characters or fewer");
+
 const urlSchema = z
   .string()
   .trim()
@@ -226,6 +233,7 @@ const basicsSubmitSchema = basicsDraftSchema.extend({
 const locationDraftSchema = z
   .object({
     city: z.string().trim().min(1, "City is required").optional(),
+    state: stateSchema.optional(),
     postalCode: postalCodeSchema.optional(),
     coordinates: coordinatesSchema.optional(),
     willingToTravelKm: z.number().int().min(0).max(500).nullable().optional(),

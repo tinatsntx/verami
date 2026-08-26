@@ -5,6 +5,7 @@ import {
   evaluateAdmissionControls,
   summarizePilotLaunchState,
 } from "./launchControls";
+import { projectEffectiveRegionLaunchConfig } from "./launchConfig";
 import { getPilotActiveMemberCount, getPilotNewMemberCountToday } from "./pilotHealth";
 
 vi.mock("./pilotHealth", () => ({
@@ -16,7 +17,7 @@ const activeMemberCountMock = vi.mocked(getPilotActiveMemberCount);
 const newMemberCountMock = vi.mocked(getPilotNewMemberCountToday);
 
 const baseRegion = {
-  regionKey: "dfw",
+  regionKey: "other-region",
   regionEnabled: true,
   admitsPaused: false,
   invitesPaused: false,
@@ -87,6 +88,93 @@ describe("evaluateAdmissionControls", () => {
       blocked: true,
       reason: "ACTIVE_MEMBER_CAP_REACHED",
       fallbackMessage: "This pilot cohort is full right now.",
+    });
+  });
+
+  it.each([
+    ["WAITLIST_ONLY", { mode: "WAITLIST_ONLY" }],
+    ["INVITE_ONLY", { mode: "INVITE_ONLY" }],
+    ["disabled", { regionEnabled: false }],
+    ["admissions paused", { admitsPaused: true }],
+    ["invites paused", { invitesPaused: true }],
+    ["daily cap reached", { newMemberDailyCap: 1 }],
+    ["active cap reached", { activeMemberCap: 1 }],
+  ])("never blocks Texas admission for %s", async (_label, overrides) => {
+    activeMemberCountMock.mockResolvedValue(1);
+    newMemberCountMock.mockResolvedValue(1);
+
+    const result = await evaluateAdmissionControls({
+      region: {
+        ...baseRegion,
+        regionKey: "texas",
+        mode: "PUBLIC",
+        regionEnabled: true,
+        ...overrides,
+      } as any,
+      path: "admit",
+    });
+
+    expect(result).toMatchObject({
+      blocked: false,
+      reason: null,
+      fallbackMessage: null,
+    });
+  });
+
+  it("does not query KPI counts for Texas when storage is unavailable", async () => {
+    activeMemberCountMock.mockRejectedValue(new Error("active KPI table unavailable"));
+    newMemberCountMock.mockRejectedValue(new Error("daily KPI table unavailable"));
+
+    const result = await evaluateAdmissionControls({
+      region: {
+        ...baseRegion,
+        regionKey: "texas",
+        mode: "WAITLIST_ONLY",
+        regionEnabled: false,
+        admitsPaused: true,
+        invitesPaused: true,
+        newMemberDailyCap: 1,
+        activeMemberCap: 1,
+      } as any,
+      path: "admit",
+    });
+
+    expect(result).toEqual({
+      blocked: false,
+      reason: null,
+      fallbackMessage: null,
+      counts: {
+        activeMembers: 0,
+        newMembersToday: 0,
+      },
+    });
+    expect(activeMemberCountMock).not.toHaveBeenCalled();
+    expect(newMemberCountMock).not.toHaveBeenCalled();
+  });
+
+  it("projects every persisted Texas launch control to public statewide access", () => {
+    const projected = projectEffectiveRegionLaunchConfig({
+      ...baseRegion,
+      regionKey: "dfw",
+      mode: "WAITLIST_ONLY",
+      regionEnabled: false,
+      admitsPaused: true,
+      invitesPaused: true,
+      newMemberDailyCap: 1,
+      activeMemberCap: 1,
+      fallbackMessage: "Do not admit",
+    } as any);
+
+    expect(projected).toMatchObject({
+      regionKey: "texas",
+      name: "Texas",
+      mode: "PUBLIC",
+      regionEnabled: true,
+      admitsPaused: false,
+      invitesPaused: false,
+      newMemberDailyCap: null,
+      activeMemberCap: null,
+      fallbackMessage: null,
     });
   });
 

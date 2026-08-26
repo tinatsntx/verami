@@ -48,8 +48,8 @@ export async function mockAuthenticatedUser(page: Page, options: MockAuthOptions
         status: 200,
         headers: JSON_HEADERS,
         body: JSON.stringify({
-          regionKey: "dfw",
-          name: "Dallas-Fort Worth",
+          regionKey: "texas",
+          name: "Texas",
           mode: "PUBLIC",
           inviteRequired: false,
           radiusMiles: 40,
@@ -70,7 +70,7 @@ export async function mockAuthenticatedUser(page: Page, options: MockAuthOptions
         riskFlags: [],
         reasonCodes: ["GPS_IN_PILOT"],
         recommendedNextStep: "CONTINUE",
-        pilotRegionName: "Dallas-Fort Worth",
+        pilotRegionName: "Texas",
       }),
     });
   });

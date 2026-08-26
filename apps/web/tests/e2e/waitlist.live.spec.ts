@@ -21,7 +21,7 @@ test.describe('Live waitlist smoke', () => {
 
     await expect(page.getByText('You’re on the list ✅')).toBeVisible();
     await expect(
-      page.getByText('We’ll email you as soon as Verami opens in your area.'),
+      page.getByText('We’ll email you when Verami opens outside Texas or access changes in your area.'),
     ).toBeVisible();
   });
 });

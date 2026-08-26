@@ -127,7 +127,7 @@ test.describe("Concierge turn flow", () => {
               {
                 id: "candidate-1",
                 displayName: "Jamie",
-                summary: "Dallas-based and values aligned.",
+                summary: "Texas-based and values aligned.",
               },
             ],
             explanations: ["Stop reason: confidence_target_met"],

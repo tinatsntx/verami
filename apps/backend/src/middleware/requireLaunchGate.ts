@@ -3,7 +3,13 @@ import { Prisma } from "../prismaClient";
 
 import { prisma } from "../db/prisma";
 import { launchGateConfig } from "../config/launchGate";
-import { buildLaunchGateConfigForRegion, getRegionLaunchConfig, isInviteRequired, isWaitlistOnly } from "../services/launchConfig";
+import {
+  buildLaunchGateConfigForRegion,
+  getRegionLaunchConfig,
+  isInviteRequired,
+  isWaitlistOnly,
+  projectEffectiveRegionLaunchConfig,
+} from "../services/launchConfig";
 import { rcfaEnabled } from "../config/flags";
 import { buildRiskFlagRecords, normalizeRiskFlags } from "../services/launchRisk";
 import { evaluateLaunchGate, type LaunchMode } from "../services/launchGate";
@@ -207,7 +213,7 @@ export const requireLaunchAccess = (regionKey: string = launchGateConfig.pilotRe
       return;
     }
 
-    const region = await getRegionLaunchConfig(regionKey);
+    const region = projectEffectiveRegionLaunchConfig(await getRegionLaunchConfig(regionKey));
     const pilotRegionName = region.name;
 
     const user = await prisma.user.findUnique({

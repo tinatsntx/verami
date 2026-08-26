@@ -1310,7 +1310,13 @@ router.post("/openers", async (req, res) => {
 router.post("/intro/draft", async (req, res) => {
   try {
     const { yourName, theirName, brief } = req.body || {};
-    const city = DEFAULTS.pilotCity || "Dallas";
+    const requestedCity =
+      typeof req.body?.city === "string"
+        ? req.body.city
+        : typeof req.body?.profile?.city === "string"
+          ? req.body.profile.city
+          : "";
+    const city = requestedCity.trim() || DEFAULTS.pilotCity || "Texas";
     const draft = await draftIntroPlan(city, yourName || "You", theirName || "Them", brief || "");
     res.json({ ok: true, draft });
   } catch (error: any) {

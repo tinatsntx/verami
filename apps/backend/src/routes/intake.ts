@@ -412,6 +412,20 @@ function splitCityState(value: unknown): { city: string | null; state: string | 
   };
 }
 
+function normalizeLocationState(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.length) return null;
+  const compact = trimmed.replace(/\./g, "").replace(/\s+/g, " ");
+  if (/^[a-z]{2}$/i.test(compact)) {
+    return compact.toUpperCase();
+  }
+  if (compact.toLowerCase() === "texas") {
+    return "TX";
+  }
+  return compact;
+}
+
 function normalizeStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return Array.from(new Set(value.map((entry) => (typeof entry === "string" ? entry.trim() : "")).filter((entry) => entry.length > 0)));
@@ -463,6 +477,7 @@ function buildPoliticsPayload(submission: IntakeSubmitInput): Record<string, unk
 
 function buildLocationValues(submission: IntakeSubmitInput): Record<string, unknown> {
   const normalizedCityState = splitCityState(submission.location.city);
+  const explicitState = normalizeLocationState(submission.location.state);
   const availability = submission.location.availability;
   const coordinates = normalizeCoordinates(submission.location.coordinates);
   const dealbreakers = buildDealbreakersPayload(submission);
@@ -470,7 +485,9 @@ function buildLocationValues(submission: IntakeSubmitInput): Record<string, unkn
 
   return {
     city: normalizedCityState.city ?? null,
-    state: normalizedCityState.state ?? null,
+    // Prefer the independently captured/geocoded state. Fall back to the
+    // legacy "City, ST" format so older clients remain launch-checkable.
+    state: explicitState ?? normalizeLocationState(normalizedCityState.state) ?? null,
     postal_code: submission.location.postalCode ?? null,
     coordinates: coordinates ?? null,
     distance_km: submission.location.willingToTravelKm ?? null,

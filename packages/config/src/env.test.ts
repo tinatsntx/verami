@@ -8,7 +8,7 @@ describe("loadEnv", () => {
     expect(env.PORT).toBe(4000);
     expect(env.OPENAI_MODEL).toBe("gpt-5.2");
     expect(env.STAKE_DEFAULT_CENTS).toBe(500);
-    expect(env.PILOT_CITY).toBe("Dallas");
+    expect(env.PILOT_CITY).toBe("Texas");
     expect(env.LOG_LEVEL).toBe("info");
     expect(env.OTP_RATE_LIMIT_PER_MIN).toBe(5);
   });

@@ -1,6 +1,7 @@
 import type { LaunchAccessMode, RegionLaunchConfig } from "../prismaClient";
 
 import { getPilotActiveMemberCount, getPilotNewMemberCountToday } from "./pilotHealth";
+import { projectEffectiveRegionLaunchConfig } from "./launchConfig";
 
 export type LaunchControlReason =
   | "REGION_DISABLED"
@@ -268,29 +269,49 @@ export async function evaluateAdmissionControls(
   input: AdmissionControlInput,
 ): Promise<AdmissionControlResult> {
   const now = input.now ?? new Date();
+  // Admission controls are operator-facing state.  Always evaluate the
+  // member-facing decision against the effective region projection so a
+  // stale/paused/capped Texas row cannot turn away a Texas registrant or
+  // returning member.  Non-Texas regions retain their configured behavior.
+  const region = projectEffectiveRegionLaunchConfig(input.region);
+  if (region.regionKey === "texas") {
+    // Texas is always open for member-facing admission.  Do not even touch
+    // KPI/count storage on this path: a metrics outage must not become an
+    // accidental registration or login outage.
+    return {
+      blocked: false,
+      reason: null,
+      fallbackMessage: null,
+      counts: {
+        activeMembers: 0,
+        newMembersToday: 0,
+      },
+    };
+  }
+
   const [activeMembers, newMembersToday] = await Promise.all([
-    getPilotActiveMemberCount(input.region.regionKey),
-    getPilotNewMemberCountToday(input.region.regionKey, now),
+    getPilotActiveMemberCount(region.regionKey),
+    getPilotNewMemberCountToday(region.regionKey, now),
   ]);
 
   let reason: LaunchControlReason | null = null;
 
-  if (!input.region.regionEnabled) {
+  if (!region.regionEnabled) {
     reason = "REGION_DISABLED";
-  } else if (input.path === "invite" && input.region.invitesPaused) {
+  } else if (input.path === "invite" && region.invitesPaused) {
     reason = "INVITES_PAUSED";
-  } else if (input.path === "admit" && input.region.admitsPaused) {
+  } else if (input.path === "admit" && region.admitsPaused) {
     reason = "ADMITS_PAUSED";
   } else if (
-    typeof input.region.newMemberDailyCap === "number" &&
-    input.region.newMemberDailyCap > 0 &&
-    newMembersToday >= input.region.newMemberDailyCap
+    typeof region.newMemberDailyCap === "number" &&
+    region.newMemberDailyCap > 0 &&
+    newMembersToday >= region.newMemberDailyCap
   ) {
     reason = "NEW_MEMBER_CAP_REACHED";
   } else if (
-    typeof input.region.activeMemberCap === "number" &&
-    input.region.activeMemberCap > 0 &&
-    activeMembers >= input.region.activeMemberCap
+    typeof region.activeMemberCap === "number" &&
+    region.activeMemberCap > 0 &&
+    activeMembers >= region.activeMemberCap
   ) {
     reason = "ACTIVE_MEMBER_CAP_REACHED";
   }
@@ -298,7 +319,7 @@ export async function evaluateAdmissionControls(
   return {
     blocked: reason !== null,
     reason,
-    fallbackMessage: reason ? input.region.fallbackMessage ?? defaultMessageForReason(reason) : null,
+    fallbackMessage: reason ? region.fallbackMessage ?? defaultMessageForReason(reason) : null,
     counts: {
       activeMembers,
       newMembersToday,

@@ -68,7 +68,8 @@ function buildSubmission(email = USER_EMAIL) {
       relationshipStyles: ["monogamous"],
     },
     location: {
-      city: "Dallas, TX",
+      city: "Dallas",
+      state: "TX",
       availability: { timezone: "America/Chicago" },
     },
     preferences: {
@@ -355,6 +356,7 @@ describe("authenticated durable intake", () => {
     expect(userUpdate.data.profile.upsert.update.photos).toEqual(["https://example.com/new-photo.jpg"]);
     expect(userUpdate.data.valuesMap.upsert.update.map).toMatchObject({
       existing_key: "kept",
+      state: "TX",
       matchmaker_notes: "Please prioritize kindness.",
     });
     expect(txDraftUpsertMock).toHaveBeenCalledWith(expect.objectContaining({

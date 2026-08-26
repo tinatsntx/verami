@@ -36,6 +36,7 @@ export type IntakeQuestionId =
   | "basics.sexualOrientations"
   | "basics.relationshipStyles"
   | "location.city"
+  | "location.state"
   | "location.postalCode"
   | "location.coordinates"
   | "location.willingToTravelKm"
@@ -168,6 +169,15 @@ export const intakeQuestions: IntakeQuestion[] = [
     required: true,
     groupKey: "location",
     order: 30
+  },
+  {
+    id: "location.state",
+    type: "free_text",
+    title: "Which state or region are you based in?",
+    description: "Optional; this helps us keep your launch eligibility accurate.",
+    required: false,
+    groupKey: "location",
+    order: 30.5
   },
   {
     id: "location.postalCode",
@@ -443,6 +453,7 @@ export const conversationSteps: ConversationStep[] = [
     title: "Where and how you date.",
     questionIds: [
       "location.city",
+      "location.state",
       "location.postalCode",
       "location.coordinates",
       "location.willingToTravelKm",

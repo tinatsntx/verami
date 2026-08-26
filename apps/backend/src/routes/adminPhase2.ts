@@ -46,6 +46,12 @@ import { getRetentionHealthSnapshot } from "../services/retentionOps";
 import { getRegionLaunchConfig } from "../services/launchConfig";
 import { collectTrustRegistryIssues, getTrustFeatureStatuses } from "../services/trustRegistry";
 import { prisma } from "../db/prisma";
+import {
+  normalizeLaunchRegionKey,
+  TEXAS_LAUNCH_REGION_KEY,
+  TEXAS_LAUNCH_REGION_NAME,
+} from "../config/launchGate";
+import { LaunchAccessMode, type RegionLaunchConfig } from "../prismaClient";
 
 const router = express.Router();
 
@@ -432,6 +438,71 @@ function requestId(req: express.Request): string | null {
   return ((req as any).requestId as string | undefined) ?? null;
 }
 
+function isTexasLaunchRegion(regionKey?: string | null): boolean {
+  return normalizeLaunchRegionKey(regionKey) === TEXAS_LAUNCH_REGION_KEY;
+}
+
+function texasAdminControlsLockedResponse(regionKey: string) {
+  return {
+    error: "TEXAS_PUBLIC_BETA_CONTROLS_LOCKED",
+    regionKey: TEXAS_LAUNCH_REGION_KEY,
+    requestedRegionKey: regionKey,
+    message: "Texas is a statewide public beta; launch controls are always enabled, unpaused, and uncapped.",
+  };
+}
+
+function normalizeTexasAdminRegion(region: RegionLaunchConfig): RegionLaunchConfig {
+  if (!isTexasLaunchRegion(region.regionKey)) {
+    return region;
+  }
+
+  return {
+    ...region,
+    regionKey: TEXAS_LAUNCH_REGION_KEY,
+    name: TEXAS_LAUNCH_REGION_NAME,
+    mode: LaunchAccessMode.PUBLIC,
+    regionEnabled: true,
+    admitsPaused: false,
+    invitesPaused: false,
+    newMemberDailyCap: null,
+    activeMemberCap: null,
+    fallbackMessage: null,
+  };
+}
+
+function normalizeTexasPilotHealthSnapshot(
+  snapshot: Awaited<ReturnType<typeof getPilotHealthSnapshot>>,
+): Awaited<ReturnType<typeof getPilotHealthSnapshot>> {
+  if (!isTexasLaunchRegion(snapshot.region.regionKey)) {
+    return snapshot;
+  }
+
+  return {
+    ...snapshot,
+    region: {
+      ...snapshot.region,
+      regionKey: TEXAS_LAUNCH_REGION_KEY,
+      name: TEXAS_LAUNCH_REGION_NAME,
+      mode: LaunchAccessMode.PUBLIC,
+      regionEnabled: true,
+      admitsPaused: false,
+      invitesPaused: false,
+      newMemberDailyCap: null,
+      activeMemberCap: null,
+      fallbackMessage: null,
+    },
+    launch: {
+      ...snapshot.launch,
+      effectiveMode: "public_open",
+      effectiveLabel: "Public open",
+      admissionsOpen: true,
+      invitesOpen: false,
+      reasons: [],
+      suggestedPresets: [],
+    },
+  };
+}
+
 function pilotModeRank(mode: string): number {
   switch (mode) {
     case "pilot_paused":
@@ -710,9 +781,9 @@ router.get(
   validateResource({ query: pilotHealthQuerySchema }),
   asyncHandler(async (req, res) => {
     const regionKey = pilotHealthQuerySchema.parse(req.query).region;
-    const region = await getRegionLaunchConfig(regionKey);
+    const region = normalizeTexasAdminRegion(await getRegionLaunchConfig(regionKey));
     res.json({
-      item: await getPilotHealthSnapshot(region),
+      item: normalizeTexasPilotHealthSnapshot(await getPilotHealthSnapshot(region)),
     });
   }),
 );
@@ -813,8 +884,8 @@ router.post(
   validateResource({ body: releaseHealthCaptureRequestSchema }),
   asyncHandler(async (req, res) => {
     const payload = releaseHealthCaptureRequestSchema.parse(req.body ?? {});
-    const region = await getRegionLaunchConfig(payload.regionKey);
-    const snapshot = await getPilotHealthSnapshot(region);
+    const region = normalizeTexasAdminRegion(await getRegionLaunchConfig(payload.regionKey));
+    const snapshot = normalizeTexasPilotHealthSnapshot(await getPilotHealthSnapshot(region));
     const capturedAt = payload.capturedAt ?? new Date().toISOString();
     const item: ReleaseHealthCaptureRecord = {
       schemaVersion: "phase_2_10_health_capture",
@@ -1025,6 +1096,9 @@ router.post(
   asyncHandler(async (req, res) => {
     const { regionKey } = regionParamSchema.parse(req.params);
     const payload = activateFirstCohortSchema.parse(req.body ?? {});
+    if (isTexasLaunchRegion(regionKey)) {
+      return res.status(409).json(texasAdminControlsLockedResponse(regionKey));
+    }
     const expectedConfirmation = activationConfirmationToken(regionKey);
 
     if (payload.confirmationText !== expectedConfirmation) {
@@ -1145,6 +1219,9 @@ router.post(
   asyncHandler(async (req, res) => {
     const { regionKey } = regionParamSchema.parse(req.params);
     const payload = freezePilotSchema.parse(req.body ?? {});
+    if (isTexasLaunchRegion(regionKey)) {
+      return res.status(409).json(texasAdminControlsLockedResponse(regionKey));
+    }
     const expectedConfirmation = freezeConfirmationToken(regionKey);
 
     if (payload.confirmationText !== expectedConfirmation) {
@@ -1259,6 +1336,9 @@ router.post(
   asyncHandler(async (req, res) => {
     const { regionKey } = regionParamSchema.parse(req.params);
     const payload = pilotControlsSchema.parse(req.body ?? {});
+    if (isTexasLaunchRegion(regionKey)) {
+      return res.status(409).json(texasAdminControlsLockedResponse(regionKey));
+    }
     const actor = adminActor(req);
     const region = await getRegionLaunchConfig(regionKey);
     const [activeMembers, newMembersToday] = await Promise.all([

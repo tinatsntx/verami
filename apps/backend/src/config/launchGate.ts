@@ -16,6 +16,29 @@ type LaunchGateConfig = {
   promoteMinConsecutiveDays: number;
 };
 
+export const TEXAS_LAUNCH_REGION_KEY = "texas";
+export const TEXAS_LAUNCH_REGION_NAME = "Texas";
+
+const LEGACY_TEXAS_REGION_KEYS = new Set(["dfw", "dallas", "dallas-fort-worth"]);
+const LEGACY_TEXAS_REGION_NAMES = new Set(["dfw", "dallas", "dallas-fort-worth", "dallas fort worth"]);
+
+/**
+ * Keep old links, environment values, and operator bookmarks working while
+ * ensuring the persisted launch region has one canonical statewide key.
+ */
+export const normalizeLaunchRegionKey = (value?: string | null): string => {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (!normalized) return TEXAS_LAUNCH_REGION_KEY;
+  return LEGACY_TEXAS_REGION_KEYS.has(normalized) ? TEXAS_LAUNCH_REGION_KEY : normalized;
+};
+
+const normalizeLaunchRegionName = (value?: string | null): string => {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return LEGACY_TEXAS_REGION_NAMES.has(normalized)
+    ? TEXAS_LAUNCH_REGION_NAME
+    : (value ?? "").trim() || TEXAS_LAUNCH_REGION_NAME;
+};
+
 const parseNumber = (value: string | undefined, fallback: number): number => {
   if (!value) return fallback;
   const parsed = Number.parseFloat(value);
@@ -41,27 +64,10 @@ const normalizePilotCity = (value: string): string => {
 
 const parsePilotCities = (value: string | undefined): string[] => {
   if (!value) {
-    return [
-      "dallas",
-      "dallas-fort worth",
-      "fort worth",
-      "fortworth",
-      "arlington",
-      "garland",
-      "plano",
-      "irving",
-      "frisco",
-      "mesquite",
-      "grand prairie",
-      "mckinney",
-      "carrollton",
-      "allen",
-      "richardson",
-      "lewisville",
-      "addison",
-      "farmers branch",
-      "southlake",
-    ].map(normalizePilotCity);
+    // City names are not a statewide boundary. Texas eligibility is based on
+    // the state polygon, a Texas ZIP, or a trusted state/IP signal instead of
+    // maintaining the former metro-only city allow-list.
+    return [];
   }
 
   return value
@@ -95,15 +101,23 @@ const defaultMode =
 
 export const launchGateConfig: LaunchGateConfig = {
   allowedCountryCodes: parseList(process.env.ALLOWED_COUNTRY_CODES ?? "US"),
-  pilotRegionKey: (process.env.PILOT_REGION_KEY ?? "dfw").trim().toLowerCase(),
-  pilotRegionName: (process.env.PILOT_REGION_NAME ?? "Dallas-Fort Worth").trim(),
-  pilotCenterLat: parseNumber(process.env.PILOT_CENTER_LAT, 32.7767),
-  pilotCenterLng: parseNumber(process.env.PILOT_CENTER_LNG, -96.797),
-  pilotRadiusMiles: parseNumber(process.env.PILOT_RADIUS_MILES, 40),
+  pilotRegionKey: normalizeLaunchRegionKey(process.env.PILOT_REGION_KEY),
+  pilotRegionName: normalizeLaunchRegionName(process.env.PILOT_REGION_NAME),
+  // These coordinates remain a stable centroid for distance display and
+  // legacy operator metrics. Eligibility uses the statewide outline below,
+  // rather than expanding a radius around one Texas city.
+  pilotCenterLat: parseNumber(process.env.PILOT_CENTER_LAT, 31.0),
+  pilotCenterLng: parseNumber(process.env.PILOT_CENTER_LNG, -99.9),
+  // Retained for distance display and non-statewide legacy regions. For the
+  // canonical Texas region, the evaluator uses the state outline, not this
+  // radius (the API exposes coverage explicitly). The statewide value keeps
+  // older clients' distance metadata from looking metro-limited during rollout.
+  pilotRadiusMiles: parseNumber(process.env.PILOT_RADIUS_MILES, 450),
   geoMismatchThresholdMiles: parseNumber(process.env.GEO_MISMATCH_THRESHOLD_MILES, 100),
   maxGpsAccuracyMeters: parseNumber(process.env.GEO_MAX_ACCURACY_METERS, 5000),
   zipPrefixesInPilot: parseList(
-    process.env.PILOT_ZIP_PREFIXES ?? "750,751,752,753,754,760,761,762,763,764,765",
+    process.env.PILOT_ZIP_PREFIXES ??
+      "733,750,751,752,753,754,755,756,757,758,759,760,761,762,763,764,765,766,767,768,769,770,771,772,773,774,775,776,777,778,779,780,781,782,783,784,785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,885",
   ),
   pilotCities: parsePilotCities(process.env.PILOT_CITIES),
   defaultLaunchMode: defaultMode,

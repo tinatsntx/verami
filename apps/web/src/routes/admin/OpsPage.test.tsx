@@ -1683,7 +1683,7 @@ describe('OpsPage', () => {
                     schemaVersion: 'phase_2_10_health_capture',
                     environmentLabel: 'staging',
                     environmentTag: 'staging-live',
-                    regionKey: 'dfw',
+                    regionKey: 'texas',
                     capturedAt: '2026-03-16T11:32:00.000Z',
                     freshnessWindowMinutes: 20,
                     backendHealth: {
@@ -1775,11 +1775,11 @@ describe('OpsPage', () => {
                     schemaVersion: 'phase_2_10_cohort_event',
                     eventType: 'activation',
                     environmentLabel: 'staging',
-                    regionKey: 'dfw',
+                    regionKey: 'texas',
                     effectiveModeBefore: 'waitlist_only',
                     effectiveModeAfter: 'invite_only_small_cohort',
                     cohortSizeCap: 25,
-                    confirmationToken: 'ACTIVATE FIRST COHORT DFW',
+                    confirmationToken: 'ACTIVATE FIRST COHORT TEXAS',
                     reason: 'Launch coverage staffed.',
                     linkedSignoffCommitSha: '4191981',
                     linkedSignoffRecordedAt: '2026-03-16T12:00:00.000Z',
@@ -1940,8 +1940,8 @@ describe('OpsPage', () => {
                     reasons: ['Latest signoff requires rollout restrictions.'],
                   },
                   region: {
-                    regionKey: 'dfw',
-                    name: 'Dallas-Fort Worth',
+                    regionKey: 'texas',
+                    name: 'Texas',
                     mode: 'INVITE_ONLY',
                     regionEnabled: true,
                     admitsPaused: false,
@@ -2371,7 +2371,7 @@ describe('OpsPage', () => {
                     recentBatches: [
                       {
                         id: 'campaign-1',
-                        name: 'DFW Cohort Batch 1',
+                        name: 'Texas Cohort Batch 1',
                         source: 'manual',
                         createdAt: '2026-03-16T11:35:00.000Z',
                         expiresAt: null,
@@ -2446,7 +2446,7 @@ describe('OpsPage', () => {
     expect(screen.getByText('Pilot KPIs')).toBeInTheDocument();
     expect(screen.getByText('Trust registry')).toBeInTheDocument();
     expect(screen.getByText('Verification, moderation, and concierge')).toBeInTheDocument();
-    expect(screen.getByText('Dallas-Fort Worth')).toBeInTheDocument();
+    expect(screen.getByText('Texas')).toBeInTheDocument();
     expect(
       screen.getByText('pilot go with restrictions · Invite only · small cohort'),
     ).toBeInTheDocument();
@@ -2483,7 +2483,7 @@ describe('OpsPage', () => {
     expect(screen.getByText('No-show rate')).toBeInTheDocument();
     expect(screen.getByText('Invites sent')).toBeInTheDocument();
     expect(screen.getAllByText('ops-admin').length).toBeGreaterThan(0);
-    expect(screen.getByText('DFW Cohort Batch 1')).toBeInTheDocument();
+    expect(screen.getByText('Texas Cohort Batch 1')).toBeInTheDocument();
     expect(screen.getAllByText('Report spike').length).toBeGreaterThan(0);
     expect(screen.getAllByText('28.57').length).toBeGreaterThan(0);
     expect(screen.getByText('Capture attestation')).toBeInTheDocument();
@@ -2579,7 +2579,7 @@ describe('OpsPage', () => {
     renderOpsPage();
 
     await screen.findByText('Member dossier');
-    await screen.findByText('Dallas-Fort Worth');
+    await screen.findByText('Texas');
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockClear();
 
@@ -2655,7 +2655,7 @@ describe('OpsPage', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('stability_rcfa')).toBeInTheDocument();
-    expect(screen.getByText('Dallas-Fort Worth')).toBeInTheDocument();
+    expect(screen.getByText('Texas')).toBeInTheDocument();
     expect(screen.getByText('Member dossier')).toBeInTheDocument();
     expect(
       fetchMock.mock.calls.some(([input]) =>

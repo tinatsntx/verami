@@ -1,6 +1,8 @@
 // file: src/config/launchGate.ts
 type LaunchGateConfig = {
   allowedCountryCodes: string[];
+  pilotRegionKey: string;
+  pilotStateCodes: string[];
   pilotRegionName: string;
   pilotCenterLat: number;
   pilotCenterLng: number;
@@ -8,6 +10,13 @@ type LaunchGateConfig = {
   geoMismatchThresholdMiles: number;
   maxGpsAccuracyMeters: number;
   zipPrefixesInPilot: string[];
+  defaultLaunchMode: 'WAITLIST_ONLY' | 'INVITE_ONLY' | 'PUBLIC';
+  regionEnabled: boolean;
+  admitsPaused: boolean;
+  invitesPaused: boolean;
+  newMemberDailyCap: number | null;
+  activeMemberCap: number | null;
+  fallbackMessage: string | null;
 };
 
 const parseNumber = (value: string | undefined, fallback: number): number => {
@@ -24,17 +33,74 @@ const parseList = (value: string | undefined): string[] => {
     .filter((entry) => entry.length > 0);
 };
 
+const parseBoolean = (value: string | undefined): boolean => {
+  if (!value) return false;
+  const normalized = value.trim().toLowerCase();
+  return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
+};
+
+const parseOptionalPositiveInt = (value: string | undefined): number | null => {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+
+const parseLaunchMode = (
+  value: string | undefined,
+  fallback: LaunchGateConfig['defaultLaunchMode']
+): LaunchGateConfig['defaultLaunchMode'] => {
+  const normalized = (value ?? '').trim().toUpperCase();
+  if (normalized === 'WAITLIST_ONLY' || normalized === 'INVITE_ONLY' || normalized === 'PUBLIC') {
+    return normalized;
+  }
+  return fallback;
+};
+
+/** Texas ZIP prefixes: the 733 and 885 special ranges plus 750-799. */
+export const TEXAS_ZIP_PREFIXES = [
+  '733',
+  ...Array.from({ length: 50 }, (_, index) => String(750 + index)),
+  '885'
+];
+
+const configuredRegionKey = (process.env.PILOT_REGION_KEY ?? 'texas').trim().toLowerCase();
+const configuredRegionName = (process.env.PILOT_REGION_NAME ?? 'Texas').trim();
+const configuredStateCodes = parseList(process.env.PILOT_STATE_CODES ?? 'TX');
+const isTexasLaunch =
+  configuredRegionKey === 'texas' ||
+  configuredRegionName.toLowerCase() === 'texas' ||
+  configuredStateCodes.includes('TX');
+
+/**
+ * Texas is a public statewide beta. These effective controls deliberately
+ * ignore stale waitlist, invite, pause, disabled, and cap environment values;
+ * non-Texas regions keep their configured controls for the legacy service.
+ */
+const configuredLaunchMode = parseBoolean(process.env.PILOT_WAITLIST_ONLY)
+  ? 'WAITLIST_ONLY'
+  : parseLaunchMode(process.env.LAUNCH_MODE_DEFAULT, 'PUBLIC');
+
 export const launchGateConfig: LaunchGateConfig = {
   allowedCountryCodes: parseList(process.env.ALLOWED_COUNTRY_CODES ?? 'US'),
-  pilotRegionName: (process.env.PILOT_REGION_NAME ?? 'Dallas-Fort Worth').trim(),
-  pilotCenterLat: parseNumber(process.env.PILOT_CENTER_LAT, 32.7767),
-  pilotCenterLng: parseNumber(process.env.PILOT_CENTER_LNG, -96.797),
-  pilotRadiusMiles: parseNumber(process.env.PILOT_RADIUS_MILES, 40),
+  pilotRegionKey: isTexasLaunch ? 'texas' : configuredRegionKey,
+  pilotStateCodes: isTexasLaunch ? ['TX'] : configuredStateCodes,
+  pilotRegionName: isTexasLaunch ? 'Texas' : configuredRegionName,
+  // Retained for legacy distance display and non-statewide consumers. Texas
+  // eligibility uses the state outline below, never this radius.
+  pilotCenterLat: parseNumber(process.env.PILOT_CENTER_LAT, 31.0),
+  pilotCenterLng: parseNumber(process.env.PILOT_CENTER_LNG, -99.9),
+  pilotRadiusMiles: parseNumber(process.env.PILOT_RADIUS_MILES, 450),
   geoMismatchThresholdMiles: parseNumber(process.env.GEO_MISMATCH_THRESHOLD_MILES, 100),
   maxGpsAccuracyMeters: parseNumber(process.env.GEO_MAX_ACCURACY_METERS, 5000),
   zipPrefixesInPilot: parseList(
-    process.env.PILOT_ZIP_PREFIXES ?? '750,751,752,753,754,760,761,762,763,764,765'
-  )
+    isTexasLaunch ? TEXAS_ZIP_PREFIXES.join(',') : process.env.PILOT_ZIP_PREFIXES ?? TEXAS_ZIP_PREFIXES.join(',')
+  ),
+  defaultLaunchMode: isTexasLaunch ? 'PUBLIC' : configuredLaunchMode,
+  regionEnabled: isTexasLaunch ? true : !parseBoolean(process.env.PILOT_REGION_DISABLED),
+  admitsPaused: isTexasLaunch ? false : parseBoolean(process.env.PILOT_ADMITS_PAUSED),
+  invitesPaused: isTexasLaunch ? false : parseBoolean(process.env.PILOT_INVITES_PAUSED),
+  newMemberDailyCap: isTexasLaunch ? null : parseOptionalPositiveInt(process.env.PILOT_NEW_MEMBER_DAILY_CAP),
+  activeMemberCap: isTexasLaunch ? null : parseOptionalPositiveInt(process.env.PILOT_ACTIVE_MEMBER_CAP),
+  fallbackMessage: isTexasLaunch ? null : process.env.PILOT_FALLBACK_MESSAGE?.trim() || null
 };
 
 export type { LaunchGateConfig };

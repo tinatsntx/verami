@@ -31,7 +31,7 @@ body:
     attributes:
       label: Scope
       description: Systems, services, or users impacted.
-      placeholder: "Backend auth, admin console, DFW pilot"
+      placeholder: "Backend auth, admin console, statewide Texas public beta"
     validations:
       required: true
   - type: textarea

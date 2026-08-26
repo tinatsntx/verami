@@ -11,12 +11,12 @@ Do **not** split to a different primary domain right now.
 1. **Brand trust:** one canonical URL is easier to remember and share.
 2. **SEO concentration:** backlinks/content authority compound on one domain.
 3. **Lower complexity:** no split analytics stack, no split messaging drift.
-4. **Pilot safety already solved:** your pilot flow is isolated on `intake.verami.app`.
+4. **Beta safety already solved:** your beta flow is isolated on `intake.verami.app`.
 
 ## Proposed architecture
 
 - `verami.app` → polished marketing site (this v3 package)
-- `intake.verami.app` → pilot/signup/login app flow (unchanged)
+- `intake.verami.app` → Texas beta signup/login app flow (unchanged)
 
 ## Competitor-led interpretation
 
@@ -28,5 +28,5 @@ Do **not** split to a different primary domain right now.
 
 1. Keep current production file as rollback.
 2. QA `site-v3` in preview/staging.
-3. Promote only after CTA + pilot-safe checks pass.
+3. Promote only after CTA + Texas-beta checks pass.
 4. Monitor conversion and error telemetry for 48h.

@@ -3,7 +3,7 @@
 const { chromium } = require("playwright");
 
 const DEFAULT_WEB_URL = "https://verami-intake-web-node.onrender.com";
-const DEFAULT_ZIP = "75201";
+const DEFAULT_ZIP = "77002";
 const DEFAULT_TIMEOUT_MS = 20_000;
 
 const webBaseUrl = (process.env.VERAMI_WEB_URL ?? DEFAULT_WEB_URL).replace(/\/+$/, "");
@@ -23,9 +23,9 @@ async function main() {
 
   try {
     await page.goto(`${webBaseUrl}/launch-gate`, { waitUntil: "networkidle" });
-    const eligibleHeading = page.getByRole("heading", { name: /dallas.?fort worth beta|you.?re in/i });
-    const needsGeoHeading = page.getByRole("heading", { name: /precise location.*dallas access/i });
-    const ineligibleHeading = page.getByRole("heading", { name: /not live in your area yet/i });
+    const eligibleHeading = page.getByRole("heading", { name: /texas.*beta|you.?re in|ready to start/i });
+    const needsGeoHeading = page.getByRole("heading", { name: /precise location.*texas access|precise location|re-check with zip/i });
+    const ineligibleHeading = page.getByRole("heading", { name: /not live in your area yet|outside texas|couldn.?t open access here yet/i });
     const loginCta = page.getByRole("button", { name: /log in to existing account|log in instead/i });
     const zipFallbackInput = page.getByRole("textbox", { name: /re-check with zip/i });
     const zipFallbackButton = page.getByRole("button", { name: /check zip/i });
@@ -76,7 +76,7 @@ async function main() {
         .isVisible()
         .catch(() => false);
     } else if (ineligibleVisible) {
-      throw new Error("[live-ui] Launch gate stayed in the out-of-pilot state before ZIP fallback.");
+      throw new Error("[live-ui] Launch gate stayed in the outside-Texas state before ZIP fallback.");
     } else {
       throw new Error("[live-ui] Launch gate did not reach a recognized ready state.");
     }
@@ -109,7 +109,7 @@ async function main() {
 
     console.log("[live-ui] PASS");
     console.log(` - launch gate URL: ${webBaseUrl}/launch-gate`);
-    console.log(` - pilot zip: ${zipCode}`);
+    console.log(` - Texas beta ZIP: ${zipCode}`);
     console.log(` - initial ready state: ${readyState}`);
     console.log(` - zip fallback used: ${zipFallbackUsed}`);
     console.log(` - final URL: ${finalUrl}`);

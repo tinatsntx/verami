@@ -10,10 +10,11 @@ vi.mock("./http", () => ({
   postJSON: httpMocks.postJSON,
 }));
 
-import { joinWaitlist } from "./launch";
+import { fetchLaunchStatus, joinWaitlist } from "./launch";
 
 describe("joinWaitlist", () => {
   beforeEach(() => {
+    httpMocks.getJSON.mockReset();
     httpMocks.postJSON.mockReset();
     httpMocks.postJSON.mockResolvedValue({ ok: true });
   });
@@ -29,5 +30,18 @@ describe("joinWaitlist", () => {
 
     await expect(joinWaitlist(input)).resolves.toEqual({ ok: true });
     expect(httpMocks.postJSON).toHaveBeenCalledWith("/v1/launch/waitlist", input);
+  });
+
+  it("uses the statewide Texas region when loading launch controls", async () => {
+    httpMocks.getJSON.mockResolvedValue({
+      regionKey: "texas",
+      name: "Texas",
+      mode: "PUBLIC",
+      inviteRequired: false,
+      radiusMiles: 450,
+    });
+
+    await expect(fetchLaunchStatus()).resolves.toMatchObject({ regionKey: "texas", name: "Texas" });
+    expect(httpMocks.getJSON).toHaveBeenCalledWith("/v1/launch/status?region=texas");
   });
 });

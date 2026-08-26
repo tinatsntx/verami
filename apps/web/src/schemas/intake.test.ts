@@ -31,6 +31,13 @@ describe("evaluateBirthdate", () => {
 });
 
 describe("intake submit schema", () => {
+  it("preserves a separately captured state for launch re-checks", () => {
+    const draft = buildValidDraft();
+    draft.location.state = "TX";
+
+    expect(buildSubmitPayload(draft).location.state).toBe("TX");
+  });
+
   it("rejects under-18 birthdates", () => {
     const draft = buildValidDraft();
     draft.basics.birthdate = "2010-01-01";

@@ -4,6 +4,7 @@ import { API, HttpError, getJSON, postJSON } from '../../api/http';
 import { clearLocalIntakeDraft, clearLocalIntakeStatus } from '../../api/intakeStorage';
 import { useAuthSession } from '../../hooks/useAuthSession';
 import { ensureBackendToken } from '../../lib/authClient';
+import { TEXAS_LAUNCH_REGION_KEY, TEXAS_LAUNCH_REGION_NAME } from '../../lib/launchRegion';
 import { ModerationQueuePanel, PilotControlsPanel, TrustStatusPanel } from './Phase2Panels';
 
 type Verification = {
@@ -274,23 +275,23 @@ export const AdminConsole: React.FC = () => {
   const [pilotState, setPilotState] = useState<LoadState>('idle');
   const [pilotError, setPilotError] = useState<string | null>(null);
   const [pilotRegions, setPilotRegions] = useState<PilotRegionSummary[]>([]);
-  const [selectedPilotRegionKey, setSelectedPilotRegionKey] = useState('dfw');
+  const [selectedPilotRegionKey, setSelectedPilotRegionKey] = useState(TEXAS_LAUNCH_REGION_KEY);
   const [pilotStatus, setPilotStatus] = useState<PilotStatus | null>(null);
   const [pilotRegionSaveState, setPilotRegionSaveState] = useState<LoadState>('idle');
   const [pilotRegionSaveError, setPilotRegionSaveError] = useState<string | null>(null);
   const [pilotRegionForm, setPilotRegionForm] = useState({
-    regionKey: 'dfw',
-    name: 'Dallas-Fort Worth',
-    centerLat: '32.7767',
-    centerLng: '-96.7970',
-    radiusMiles: '40',
+    regionKey: TEXAS_LAUNCH_REGION_KEY,
+    name: TEXAS_LAUNCH_REGION_NAME,
+    centerLat: '31.0000',
+    centerLng: '-99.9000',
+    radiusMiles: '450',
     pilotCitiesCsv: '',
     zipPrefixesCsv: '',
   });
   const [pilotInviteResult, setPilotInviteResult] = useState<InviteResult | null>(null);
   const [pilotInviteError, setPilotInviteError] = useState<string | null>(null);
   const [pilotInviteBusy, setPilotInviteBusy] = useState(false);
-  const [pilotCampaignName, setPilotCampaignName] = useState('DFW Pilot');
+  const [pilotCampaignName, setPilotCampaignName] = useState('Texas Pilot');
   const [pilotCampaignSource, setPilotCampaignSource] = useState<'qr' | 'partner' | 'manual'>('qr');
   const [pilotCampaignMaxUses, setPilotCampaignMaxUses] = useState('25');
   const [pilotCampaignInviteUses, setPilotCampaignInviteUses] = useState('1');
@@ -461,7 +462,7 @@ export const AdminConsole: React.FC = () => {
     [adminBase, userQuery],
   );
 
-  const pilotRegionKey = selectedPilotRegionKey.trim().toLowerCase() || 'dfw';
+  const pilotRegionKey = selectedPilotRegionKey.trim().toLowerCase() || TEXAS_LAUNCH_REGION_KEY;
 
   const syncPilotRegionForm = useCallback((pilot: PilotStatus) => {
     setPilotRegionForm({
@@ -1689,7 +1690,7 @@ export const AdminConsole: React.FC = () => {
 
         <Card
           title="Region geography"
-          description="Add or update regions with city and ZIP coverage lists."
+          description="Add or update regions with city, state, and ZIP coverage lists."
         >
           <div className="admin-pilot__form">
             <label>
@@ -1755,7 +1756,7 @@ export const AdminConsole: React.FC = () => {
                 onChange={(event) =>
                   setPilotRegionForm((prev) => ({ ...prev, pilotCitiesCsv: event.target.value }))
                 }
-                placeholder="dallas, fort worth, arlington"
+                placeholder="Austin, Houston, San Antonio (optional)"
               />
             </label>
             <label>
@@ -1766,7 +1767,7 @@ export const AdminConsole: React.FC = () => {
                 onChange={(event) =>
                   setPilotRegionForm((prev) => ({ ...prev, zipPrefixesCsv: event.target.value }))
                 }
-                placeholder="750, 751, 752"
+                  placeholder="733, 750, 770, 799, 885 (optional)"
               />
             </label>
             <div className="admin-pilot__region-actions">

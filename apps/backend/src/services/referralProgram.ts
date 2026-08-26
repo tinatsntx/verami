@@ -1,6 +1,6 @@
 import { Prisma, type CreditType, type MembershipSource, type Referral, type ReferralConfig, type User } from "../prismaClient";
 
-import { launchGateConfig } from "../config/launchGate";
+import { launchGateConfig, normalizeLaunchRegionKey } from "../config/launchGate";
 import { prisma } from "../db/prisma";
 import { normalizeRiskFlags } from "./launchRisk";
 import { ACTIVE_MEMBERSHIP_STATUSES, isMembershipActive, normalizeMembershipStatus } from "./membershipService";
@@ -22,8 +22,7 @@ const DEFAULT_REFERRAL_CONFIG: Omit<ReferralConfig, "updatedAt" | "updatedByAdmi
 };
 
 const normalizeRegionKey = (regionKey?: string | null): string => {
-  const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
-  return key.length ? key : launchGateConfig.pilotRegionKey;
+  return normalizeLaunchRegionKey(regionKey ?? launchGateConfig.pilotRegionKey);
 };
 
 const addMonths = (value: Date, months: number): Date => {

@@ -45,6 +45,25 @@
   let inviteValid = false;
   let inviteToken = "";
   let statusLoaded = false;
+  const TEXAS_ADMISSION_REASON_CODES = new Set([
+    "GPS_IN_TEXAS",
+    "GPS_IN_TEXAS_COARSE",
+    "IP_IN_TEXAS",
+    "IP_IN_TEXAS_COARSE",
+    "IP_STATE_IN_TEXAS_COARSE",
+    "STATE_IN_TEXAS",
+    "STATE_IN_TEXAS_COARSE",
+    "ZIP_IN_TEXAS"
+  ]);
+
+  function hasTexasAdmissionReason(decision) {
+    if (!decision || !Array.isArray(decision.reasonCodes)) {
+      return false;
+    }
+    return decision.reasonCodes.some((code) =>
+      TEXAS_ADMISSION_REASON_CODES.has(typeof code === "string" ? code.trim().toUpperCase() : "")
+    );
+  }
 
   function track(event, payload) {
     if (typeof window !== "undefined" && typeof window.veramiTrack === "function") {
@@ -91,7 +110,7 @@
     }
     statusLoaded = true;
     try {
-      const response = await fetch(`${API_BASE_URL}/v1/launch/status?region=dfw`);
+      const response = await fetch(`${API_BASE_URL}/v1/launch/status?region=texas`);
       if (!response.ok) {
         return;
       }
@@ -164,7 +183,7 @@
     setMessage(waitlistMessage, reason || "", false);
   }
 
-  function buildLaunchGateUrl(gateParam) {
+  function buildLaunchGateUrl(gateParam, coarseState) {
     const params = new URLSearchParams({
       src: "landing",
       gate: gateParam
@@ -174,21 +193,50 @@
       params.set("invite", inviteToken);
     }
 
+    // Carry only the coarse, server-issued state signal into the app. Raw GPS
+    // coordinates should not live in URLs or auth callbacks.
+    if (coarseState === "TX" || hasTexasAdmissionReason(lastDecision)) {
+      params.set("state", "TX");
+    }
+
     if (typeof lastGeo.zip === "string" && /^[0-9]{5}$/.test(lastGeo.zip)) {
       params.set("zip", lastGeo.zip);
-    } else {
-      if (typeof lastGeo.lat === "number" && Number.isFinite(lastGeo.lat)) {
-        params.set("lat", String(Number(lastGeo.lat.toFixed(6))));
-      }
-      if (typeof lastGeo.lng === "number" && Number.isFinite(lastGeo.lng)) {
-        params.set("lng", String(Number(lastGeo.lng.toFixed(6))));
-      }
-      if (typeof lastGeo.accuracyMeters === "number" && Number.isFinite(lastGeo.accuracyMeters)) {
-        params.set("accuracyMeters", String(Math.round(lastGeo.accuracyMeters)));
-      }
     }
 
     return `${INTAKE_APP_URL}/launch-gate?${params.toString()}`;
+  }
+
+  function isTexasEligibleWaitlistResponse(data) {
+    if (!data || typeof data !== "object") {
+      return false;
+    }
+    const response = data;
+    const error = response.error && typeof response.error === "object" ? response.error : response;
+    const details = error.details && typeof error.details === "object" ? error.details : response.details;
+    const code = typeof error.code === "string" ? error.code.trim().toUpperCase() : "";
+    const reason = typeof error.reason === "string"
+      ? error.reason.trim().toUpperCase()
+      : details && typeof details.reason === "string"
+        ? details.reason.trim().toUpperCase()
+        : "";
+    const nextStep = typeof response.recommendedNextStep === "string"
+      ? response.recommendedNextStep.trim().toUpperCase()
+      : details && typeof details.recommendedNextStep === "string"
+        ? details.recommendedNextStep.trim().toUpperCase()
+        : "";
+    return Boolean(
+      response.allowed === true ||
+      (details && details.allowed === true) ||
+      nextStep === "CONTINUE" ||
+      reason === "TEXAS_ELIGIBLE" ||
+      code === "TEXAS_ALREADY_LIVE" ||
+      code === "TEXAS_ACCESS_AVAILABLE" ||
+      code === "WAITLIST_NOT_REQUIRED"
+    );
+  }
+
+  function redirectToTexasLaunchGate() {
+    window.location.assign(buildLaunchGateUrl("waitlist_texas_available", "TX"));
   }
 
   async function runGeoCheck(payload, sourceLabel) {
@@ -362,7 +410,7 @@
         },
         () => {
           setBusy(false);
-          setMessage(stepMessage, "No worries - enter your ZIP to check pilot availability.", true);
+          setMessage(stepMessage, "No worries - enter your ZIP to check Texas availability.", true);
         },
         {
           enableHighAccuracy: true,
@@ -420,7 +468,9 @@
         phone,
         lat: typeof lastGeo.lat === "number" ? lastGeo.lat : null,
         lng: typeof lastGeo.lng === "number" ? lastGeo.lng : null,
+        accuracyMeters: typeof lastGeo.accuracyMeters === "number" ? lastGeo.accuracyMeters : null,
         zip: typeof lastGeo.zip === "string" ? lastGeo.zip : null,
+        state: hasTexasAdmissionReason(lastDecision) ? "TX" : null,
         source: "landing"
       };
 
@@ -431,8 +481,26 @@
         response = null;
       }
 
+      let data = null;
+      if (response) {
+        try {
+          data = await response.json();
+        } catch (error) {
+          data = null;
+        }
+      }
+
       if (!response || !response.ok) {
+        if (isTexasEligibleWaitlistResponse(data)) {
+          redirectToTexasLaunchGate();
+          return;
+        }
         setMessage(waitlistMessage, "We could not join the waitlist right now. You can still join at the waitlist page.", true);
+        return;
+      }
+
+      if (isTexasEligibleWaitlistResponse(data)) {
+        redirectToTexasLaunchGate();
         return;
       }
 

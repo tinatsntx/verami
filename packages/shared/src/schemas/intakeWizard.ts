@@ -27,6 +27,8 @@ export const intakeWizardDraftSchema = z.object({
   }),
   location: z.object({
     city: z.string().min(1, "City is required"),
+    // Optional for backward-compatible drafts; geocoding/intake may fill TX.
+    state: z.string().trim().max(64).optional(),
     postalCode: z.string().min(3).max(16).optional(),
     coordinates: z
       .union([

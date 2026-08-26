@@ -2,7 +2,7 @@
 
 AI-first dating app with an **AI concierge** front door and escrow-backed date stakes. This repo runs as an npm workspace: backend API (Express + TypeScript), web intake wizard (Vite + React), Expo mobile client, and shared packages.
 
-> Defaults: **Pilot city: Dallas**, **Stake: $5**, **Plan: $19/mo trial**, **Trial length: `TRIAL_DAYS = 7` (from `@duet/shared`)**. Override via environment variables validated by `@duet/config`.
+> Defaults: **Beta region: Texas statewide**, **Stake: $5**, **Plan: $19/mo trial**, **Trial length: `TRIAL_DAYS = 7` (from `@duet/shared`)**. Override via environment variables validated by `@duet/config`.
 
 ## Canonical backend
 
@@ -98,28 +98,30 @@ Stub-backed ID-age and selfie-age features are blocked in production by default.
 - OTP: set `OTP_TEST_MODE=true` only for automated tests to return debug codes. In production this must remain `false`; OTP endpoints are rate limited and lock out after repeated failures.
 Web intake expects `VITE_API_BASE_URL` (see `apps/web/.env.example`). Mobile `.env` mirrors `API_URL` pointing to the backend.
 
-### Launch gating (pilot)
-Launch gating keeps the web experience limited to the Dallas-Fort Worth pilot and a US-only rollout. The backend evaluates GPS first, then ZIP, then IP as a fallback. VPNs are not blocked automatically; IP and GPS mismatches are flagged for risk-based gating.
+### Launch gating (Texas statewide beta)
+The public beta is open across Texas. The backend evaluates GPS first, then a Texas ZIP/state signal, then IP as a fallback. People outside Texas may still use the nationwide waitlist when access is not yet available in their state. VPNs are not blocked automatically; IP and GPS mismatches are flagged for risk-based step-up review.
 
 Backend env config (apps/backend):
 ```
 ALLOWED_COUNTRY_CODES=US
-PILOT_REGION_NAME=Dallas-Fort Worth
-PILOT_CENTER_LAT=32.7767
-PILOT_CENTER_LNG=-96.7970
-PILOT_RADIUS_MILES=40
+PILOT_REGION_KEY=texas
+PILOT_REGION_NAME=Texas
+PILOT_CENTER_LAT=31.0000
+PILOT_CENTER_LNG=-99.9000
+PILOT_RADIUS_MILES=450
 GEO_MISMATCH_THRESHOLD_MILES=100
 GEO_MAX_ACCURACY_METERS=5000
-PILOT_ZIP_PREFIXES=750,751,752,753,754,760,761,762,763,764,765
+PILOT_STATE_CODES=TX
+PILOT_ZIP_PREFIXES=733,750,751,752,753,754,755,756,757,758,759,760,761,762,763,764,765,766,767,768,769,770,771,772,773,774,775,776,777,778,779,780,781,782,783,784,785,786,787,788,789,790,791,792,793,794,795,796,797,798,799,885
 ```
 
 Key endpoints:
 - `POST /v1/launch/geo-check` to evaluate the current location.
-- `POST /v1/launch/waitlist` to register out-of-pilot users.
+- `POST /v1/launch/waitlist` to register users outside Texas when access is not yet available in their state.
 
 Frontend routes:
 - `/launch-gate` prompts for location or ZIP before onboarding.
-- `/waitlist` captures email/phone for users outside the pilot.
+- `/waitlist` captures email/phone for users outside Texas.
 
 ### 4. Run services
 ```bash

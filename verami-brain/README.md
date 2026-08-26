@@ -93,7 +93,7 @@ Then move downloaded file into `threads/inbox/` and run `npm run thread-sync`.
 
 1. **Weekly cron** for `npm run thread-sync` (Mon 3:00 AM)
 2. **Idea Radar** ingestion sources (Reddit/X/competitor updates) to `threads/inbox/`
-3. **Liquidity Engine board** (DFW cluster metrics + launch wave planner)
+3. **Liquidity Engine board** (Texas coverage metrics + city-cluster capacity planner)
 4. **Codex implementation loop** for issues with label `verami-brain`
 
 ## Safety

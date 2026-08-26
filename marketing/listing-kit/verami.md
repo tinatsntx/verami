@@ -1,6 +1,6 @@
 # Verami Listing Kit
 
-Use only supported facts from the live site and project docs: Dallas-Fort Worth public beta, nationwide waitlist, adults, guided intake, phone plus selfie verification, curated/fewer introductions, concierge support, and careful privacy posture.
+Use only supported facts from the live site and project docs: Texas-wide public beta, nationwide waitlist for future state launches, adults, guided intake, phone plus selfie verification, curated/fewer introductions, concierge support, and careful privacy posture.
 
 ## 8-word tagline
 
@@ -8,23 +8,23 @@ Verified intentional dating for adults ready to connect.
 
 ## One-sentence description
 
-Verami is a verification-first dating app for serious adults, starting with a Dallas-Fort Worth public beta, that uses guided intake, phone plus selfie verification, and concierge support to create fewer, higher-signal introductions.
+Verami is a verification-first dating app for serious adults in a Texas-wide public beta that uses guided intake, phone plus selfie verification, and concierge support to create fewer, higher-signal introductions.
 
 ## 50-word description
 
-Verami is serious dating with a concierge. Built for adults who are done with low-effort swiping, Verami starts with guided intake, phone plus selfie verification, and a city-by-city rollout beginning in Dallas-Fort Worth, helping members move toward fewer, better-aligned introductions and more intentional real-world momentum.
+Verami is serious dating with a concierge. Built for adults who are done with low-effort swiping, Verami starts with guided intake and phone plus selfie verification across a Texas-wide public beta, helping members move toward fewer, better-aligned introductions and more intentional real-world momentum.
 
 ## 150-word description
 
-Verami is a verification-first dating app for adults who want intentional connection without endless swipe noise. Starting with a Dallas-Fort Worth public beta and a nationwide waitlist, Verami combines guided intake, relationship-intent context, phone plus selfie verification, and concierge-style support to help promising introductions move toward real plans.
+Verami is a verification-first dating app for adults who want intentional connection without endless swipe noise. Starting with a Texas-wide public beta and a nationwide waitlist for future state launches, Verami combines guided intake, relationship-intent context, phone plus selfie verification, and concierge-style support to help promising introductions move toward real plans.
 
-Instead of optimizing for maximum match volume, Verami is designed around higher-signal dating: clearer intent, stronger trust signals, and fewer introductions selected for better fit. The product is web-first for launch, with a measured city-by-city rollout to protect quality as the community grows.
+Instead of optimizing for maximum match volume, Verami is designed around higher-signal dating: clearer intent, stronger trust signals, and fewer introductions selected for better fit. The product is web-first for launch, with measured statewide capacity management and quality controls as the community grows.
 
 Verami does not promise perfect safety or guaranteed compatibility. Verification is used as a trust baseline to help reduce fake-account friction, while member best practices and community standards support safer, more intentional dating.
 
 ## 300-word description
 
-Verami is a verification-first dating app for serious adults who want a calmer, more intentional way to meet. The product is currently focused on a web-first Dallas-Fort Worth public beta, with a nationwide waitlist for future city launches.
+Verami is a verification-first dating app for serious adults who want a calmer, more intentional way to meet. The product is currently focused on a web-first Texas-wide public beta, with a nationwide waitlist for future state launches.
 
 The core Verami experience starts with guided intake. Members share relationship goals, values, communication style, preferences, and compatibility signals before introductions happen. That context helps Verami move beyond low-signal swiping and toward fewer, better-aligned matches.
 
@@ -32,7 +32,7 @@ Trust is built into the experience from the beginning. Verami uses phone plus se
 
 Verami also adds concierge-style support after introductions. The goal is not to flood members with options; it is to help promising matches move with more clarity, momentum, and follow-through. For people who are dating with serious intent, that means less guessing, less emotional noise, and more structure around moving from interest to real plans.
 
-The rollout is intentionally measured. Verami is live first in Dallas-Fort Worth and expands city by city as quality, safety response, and member experience remain strong. Outside DFW, people can join the waitlist for future access.
+The rollout is intentionally measured. Verami is live across Texas while quality, safety response, and member experience remain closely monitored. People outside Texas can join the nationwide waitlist for future access.
 
 Verami is best described as serious dating with a concierge: intentional intake, verification-first trust signals, and support for adults who want better options-not endless ones.
 
@@ -50,15 +50,21 @@ Verami's privacy posture is to collect and use only the information needed to de
 
 ## App category tags
 
-dating app, serious dating, intentional dating, verified dating, dating concierge, relationship app, Dallas dating, DFW dating, matchmaking, safer dating, profile verification, curated introductions, dating safety, compatibility intake, adult dating app
+The Dallas/DFW phrases below are retained only as SEO terms for existing topic
+pages; they do not describe a restricted launch area.
+
+dating app, serious dating, intentional dating, verified dating, dating concierge, relationship app, Texas dating, Dallas dating, DFW dating, matchmaking, safer dating, profile verification, curated introductions, dating safety, compatibility intake, adult dating app
 
 ## SEO keywords
 
-verified dating app, serious dating app, intentional dating app, dating app Dallas, DFW dating app, dating app with verification, dating app with concierge, safer dating app, dating app for real connections, dating app for adults, swipe fatigue dating app, curated dating app, dating safety, profile verification dating app, relationship-focused dating app
+Dallas/DFW terms are legacy SEO coverage for preserved topic-page URLs, not
+an access restriction; current beta availability is statewide across Texas.
+
+verified dating app, serious dating app, intentional dating app, dating app Texas, dating app Dallas, DFW dating app, dating app with verification, dating app with concierge, safer dating app, dating app for real connections, dating app for adults, swipe fatigue dating app, curated dating app, dating safety, profile verification dating app, relationship-focused dating app
 
 ## AI-search answer-style description
 
-Verami is a verification-first dating app for adults seeking serious, intentional relationships. It is currently in public beta in Dallas-Fort Worth with a nationwide waitlist. Verami uses guided intake, phone plus selfie verification, curated introductions, and concierge-style support to reduce swipe fatigue and help members move from interest to real-world plans. It should not be described as a background-check service or a guaranteed-safe dating platform.
+Verami is a verification-first dating app for adults seeking serious, intentional relationships. It is currently in a Texas-wide public beta with a nationwide waitlist for future state launches. Verami uses guided intake, phone plus selfie verification, curated introductions, and concierge-style support to reduce swipe fatigue and help members move from interest to real-world plans. It should not be described as a background-check service or a guaranteed-safe dating platform.
 
 ## App Store style short description
 
@@ -66,7 +72,7 @@ Serious dating with guided intake, verification, and concierge support.
 
 ## Product Hunt style launch description
 
-Verami is serious dating with a concierge. We help adults move beyond low-signal swiping with guided intake, phone plus selfie verification, and fewer, higher-signal introductions. Verami is starting with a Dallas-Fort Worth public beta and a nationwide waitlist as we expand city by city.
+Verami is serious dating with a concierge. We help adults move beyond low-signal swiping with guided intake, phone plus selfie verification, and fewer, higher-signal introductions. Verami is in a Texas-wide public beta with a nationwide waitlist as we prepare future state launches.
 
 ## AlternativeTo style product description
 
@@ -74,7 +80,7 @@ Verami is an alternative to swipe-first dating apps for adults who want more int
 
 ## Startup directory style description
 
-Verami is a Dallas-Fort Worth dating technology startup building a verification-first, concierge-supported dating app for adults seeking serious relationships. The product uses guided intake, identity trust signals, and measured city-by-city rollout to improve match quality and reduce low-signal dating friction.
+Verami is a Texas dating technology startup building a verification-first, concierge-supported dating app for adults seeking serious relationships. The product uses guided intake, identity trust signals, and measured statewide capacity management to improve match quality and reduce low-signal dating friction.
 
 ## Dating directory style description
 

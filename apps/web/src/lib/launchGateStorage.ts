@@ -5,6 +5,8 @@ export type LaunchGateState = {
   allowed: boolean;
   checkedAt: number;
   userId?: string | null;
+  /** Coarse server-issued state signal used for the first post-auth recheck. */
+  verifiedState?: "TX";
   reasonCodes?: string[];
   riskFlags?: string[];
   vpnLikely?: boolean;

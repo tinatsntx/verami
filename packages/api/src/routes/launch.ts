@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { launchGateConfig, isInviteRequired } from "../config/launchGate";
-import { evaluateLaunchGate } from "../services/launchGate";
+import { evaluateLaunchGate, isTexasStatewideLaunch } from "../services/launchGate";
 import { lookupIpGeo } from "../services/ipGeo";
 import { getRequestIp } from "../services/requestIp";
 import { prisma } from "../lib/prisma";
@@ -16,7 +16,9 @@ const geoCheckSchema = z
     lat: z.number().finite().nullable().optional(),
     lng: z.number().finite().nullable().optional(),
     accuracyMeters: z.number().finite().nullable().optional(),
-    zip: z.string().trim().nullable().optional()
+    zip: z.string().trim().nullable().optional(),
+    city: z.string().trim().nullable().optional(),
+    state: z.string().trim().nullable().optional()
   })
   .strict();
 
@@ -26,7 +28,10 @@ const waitlistSchema = z
     phone: z.string().trim().min(5).nullable().optional(),
     lat: z.number().finite().nullable().optional(),
     lng: z.number().finite().nullable().optional(),
+    accuracyMeters: z.number().finite().nullable().optional(),
     zip: z.string().trim().nullable().optional(),
+    city: z.string().trim().nullable().optional(),
+    state: z.string().trim().nullable().optional(),
     source: z.enum(["landing", "app", "unknown"]).optional()
   })
   .strict();
@@ -53,8 +58,20 @@ router.get("/v1/launch/status", async (_req, res) => {
     regionKey: launchGateConfig.pilotRegionKey,
     name: launchGateConfig.pilotRegionName,
     mode: launchGateConfig.defaultLaunchMode,
+    // Keep the status contract explicit so clients and operators cannot infer
+    // a closed Texas launch from stale legacy controls.
+    regionEnabled: launchGateConfig.regionEnabled,
+    enabled: launchGateConfig.regionEnabled,
+    admitsPaused: launchGateConfig.admitsPaused,
+    invitesPaused: launchGateConfig.invitesPaused,
+    newMemberDailyCap: launchGateConfig.newMemberDailyCap,
+    activeMemberCap: launchGateConfig.activeMemberCap,
+    fallbackMessage: launchGateConfig.fallbackMessage,
     inviteRequired: isInviteRequired(launchGateConfig.defaultLaunchMode),
-    radiusMiles: launchGateConfig.pilotRadiusMiles
+    radiusMiles: launchGateConfig.pilotRadiusMiles,
+    statewide: launchGateConfig.pilotRegionKey === "texas",
+    stateCodes: launchGateConfig.pilotStateCodes,
+    coverage: launchGateConfig.pilotRegionKey === "texas" ? "STATEWIDE" : "RADIUS"
   });
 });
 
@@ -73,6 +90,8 @@ router.post("/v1/launch/geo-check", async (req, res) => {
       lng: parsed.data.lng ?? null,
       accuracyMeters: parsed.data.accuracyMeters ?? null,
       zip: parsed.data.zip ?? null,
+      city: parsed.data.city ?? null,
+      state: parsed.data.state ?? null,
       ipGeo
     },
     launchGateConfig
@@ -123,6 +142,45 @@ router.post("/v1/launch/waitlist", async (req, res) => {
 
   const latTrunc = truncateCoord(parsed.data.lat ?? null);
   const lngTrunc = truncateCoord(parsed.data.lng ?? null);
+  const ip = getRequestIp(req);
+  const ipGeo = lookupIpGeo(ip);
+  const locationDecision = evaluateLaunchGate(
+    {
+      lat: parsed.data.lat ?? null,
+      lng: parsed.data.lng ?? null,
+      accuracyMeters: parsed.data.accuracyMeters ?? null,
+      zip: parsed.data.zip ?? null,
+      city: parsed.data.city ?? null,
+      state: parsed.data.state ?? null,
+      ipGeo
+    },
+    launchGateConfig
+  );
+  if (isTexasStatewideLaunch(launchGateConfig) && locationDecision.allowed) {
+    // A Texas member should never be persisted as a waitlist lead because a
+    // stale client or an older deployment routed them through this endpoint.
+    res.status(409).json({
+      error: {
+        code: "TEXAS_ALREADY_LIVE",
+        message: "Texas access is open; continue to registration.",
+        details: {
+          reason: "TEXAS_ELIGIBLE",
+          eligible: true,
+          allowed: true,
+          mode: locationDecision.mode,
+          needsWaitlist: false,
+          continueUrl: "/launch-gate?callbackUrl=%2Fintake%2Faccount",
+          pilotRegionName: locationDecision.pilotRegionName,
+          reasonCodes: locationDecision.reasonCodes,
+          riskFlags: locationDecision.riskFlags,
+           recommendedAction: locationDecision.recommendedAction,
+          recommendedNextStep: "CONTINUE",
+          coverage: "STATEWIDE"
+        }
+      }
+    });
+    return;
+  }
 
   try {
     const waitlistDelegate = (prisma as unknown as { waitlistEntry?: { create: (args: any) => Promise<unknown> } })

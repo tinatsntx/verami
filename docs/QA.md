@@ -61,7 +61,7 @@ Manual UI verification:
    - Confirm auth succeeds and session persists across refresh.
 2. Launch gate:
    - In-pilot user reaches onboarding/intake path.
-   - Out-of-pilot user is clearly routed to waitlist.
+   - Outside-Texas user is clearly routed to the waitlist while Texas users continue into registration.
 3. Intake + RCFA:
    - Intake submit transitions into RCFA quick check-in.
    - RCFA incomplete users cannot access matches.

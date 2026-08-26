@@ -659,6 +659,142 @@ describe("admin phase 2 routes", () => {
     });
   });
 
+  it("reports the canonical Texas launch as public, enabled, unpaused, and uncapped", async () => {
+    getRegionLaunchConfigMock.mockResolvedValueOnce({
+      regionKey: "texas",
+      name: "Dallas-Fort Worth",
+      centerLat: 32.8,
+      centerLng: -96.8,
+      radiusMiles: 40,
+      mode: "WAITLIST_ONLY",
+      regionEnabled: false,
+      admitsPaused: true,
+      invitesPaused: true,
+      newMemberDailyCap: 2,
+      activeMemberCap: 10,
+      fallbackMessage: "Pilot paused",
+      autoPromoteEnabled: false,
+      promoteCriteriaJson: null,
+      zipPrefixesJson: ["750"],
+      pilotCitiesJson: ["dallas"],
+      updatedAt: new Date("2026-04-16T00:00:00.000Z"),
+      updatedByAdminId: "old-admin",
+    });
+    getPilotHealthSnapshotMock.mockResolvedValueOnce({
+      region: {
+        regionKey: "texas",
+        name: "Dallas-Fort Worth",
+        mode: "WAITLIST_ONLY",
+        regionEnabled: false,
+        admitsPaused: true,
+        invitesPaused: true,
+        newMemberDailyCap: 2,
+        activeMemberCap: 10,
+        fallbackMessage: "Pilot paused",
+        effectiveMode: "waitlist_only",
+        effectiveLabel: "Waitlist only",
+      },
+      launch: {
+        effectiveMode: "waitlist_only",
+        effectiveLabel: "Waitlist only",
+        admissionsOpen: false,
+        invitesOpen: false,
+        reasons: ["Launch gate is routing new demand to the waitlist."],
+        suggestedPresets: [{ effectiveMode: "waitlist_only" }],
+      },
+    } as any);
+
+    const response = await request(app).get("/api/admin/pilot/health?region=texas").expect(200);
+
+    expect(response.body.item.region).toMatchObject({
+      regionKey: "texas",
+      name: "Texas",
+      mode: "PUBLIC",
+      regionEnabled: true,
+      admitsPaused: false,
+      invitesPaused: false,
+      newMemberDailyCap: null,
+      activeMemberCap: null,
+      fallbackMessage: null,
+    });
+    expect(response.body.item.launch).toMatchObject({
+      effectiveMode: "public_open",
+      effectiveLabel: "Public open",
+      admissionsOpen: true,
+      invitesOpen: false,
+      reasons: [],
+      suggestedPresets: [],
+    });
+  });
+
+  it.each([
+    ["controls", { mode: "WAITLIST_ONLY" }],
+    ["controls", { mode: "INVITE_ONLY" }],
+    ["controls", { regionEnabled: false }],
+    ["controls", { admitsPaused: true }],
+    ["controls", { invitesPaused: true }],
+    ["controls", { newMemberDailyCap: 1 }],
+    ["controls", { activeMemberCap: 1 }],
+  ])("rejects unsafe Texas %s mutation %j", async (route, body) => {
+    const response = await request(app)
+      .post(`/api/admin/pilot/texas/${route}`)
+      .send(body)
+      .expect(409);
+
+    expect(response.body).toMatchObject({
+      error: "TEXAS_PUBLIC_BETA_CONTROLS_LOCKED",
+      regionKey: "texas",
+    });
+    expect(regionLaunchConfigUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects Texas activation and freeze workflows before they can change controls", async () => {
+    await request(app)
+      .post("/api/admin/pilot/texas/activate-first-cohort")
+      .send({
+        confirmationText: "ACTIVATE FIRST COHORT TEXAS",
+        reason: "The statewide beta is already open.",
+      })
+      .expect(409);
+    await request(app)
+      .post("/api/admin/pilot/dfw/freeze")
+      .send({
+        confirmationText: "FREEZE PILOT DFW",
+        reason: "The statewide beta is already open.",
+      })
+      .expect(409);
+
+    expect(regionLaunchConfigUpdateMock).not.toHaveBeenCalled();
+    expect(recordReleaseCohortEventMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps non-Texas launch controls available to operators", async () => {
+    const response = await request(app)
+      .post("/api/admin/pilot/test-region/controls")
+      .send({
+        mode: "WAITLIST_ONLY",
+        regionEnabled: false,
+        admitsPaused: true,
+        invitesPaused: true,
+        newMemberDailyCap: 1,
+        activeMemberCap: 10,
+      })
+      .expect(200);
+
+    expect(response.body.ok).toBe(true);
+    expect(regionLaunchConfigUpdateMock).toHaveBeenCalledWith({
+      where: { regionKey: "test-region" },
+      data: expect.objectContaining({
+        mode: "WAITLIST_ONLY",
+        regionEnabled: false,
+        admitsPaused: true,
+        invitesPaused: true,
+        newMemberDailyCap: 1,
+        activeMemberCap: 10,
+      }),
+    });
+  });
+
   it("requires explicit confirmation for first cohort activation", async () => {
     const response = await request(app)
       .post("/api/admin/pilot/test-region/activate-first-cohort")

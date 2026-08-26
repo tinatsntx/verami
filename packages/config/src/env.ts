@@ -13,7 +13,7 @@ const envSchema = z.object({
   STRIPE_PRICE_MONTHLY: z.string().optional(),
   STRIPE_VERAMI_MONTHLY_PRICE_ID: z.string().optional(),
   STAKE_DEFAULT_CENTS: z.coerce.number().int().positive().default(500),
-  PILOT_CITY: z.string().default("Dallas"),
+  PILOT_CITY: z.string().default("Texas"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   OTP_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(5),
 });

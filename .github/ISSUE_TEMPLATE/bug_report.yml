@@ -45,7 +45,7 @@ body:
     attributes:
       label: Environment
       description: App version, device, OS, browser, region, any flags.
-      placeholder: "Web 1.2.3, Chrome 121, MacOS 14.2, DFW"
+      placeholder: "Web 1.2.3, Chrome 121, MacOS 14.2, Texas public beta"
     validations:
       required: true
   - type: textarea

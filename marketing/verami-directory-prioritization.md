@@ -15,7 +15,7 @@ Use 1-5 for every scored field.
 
 ## Priority definitions
 
-- `P0`: high-fit entity, launch, or Dallas/Texas ecosystem profile worth preparing now.
+- `P0`: high-fit entity, launch, or Texas ecosystem profile worth preparing now.
 - `P1`: useful selective directories/editorial opportunities after assets and copy are ready.
 - `P2`: conditional opportunities that require more proof, policy maturity, or live product availability.
 - `avoid`: risky, low-quality, manipulative, or incompatible directories.
@@ -25,7 +25,7 @@ Use 1-5 for every scored field.
 ### P0
 - Startup/company profiles: Crunchbase, Wellfound, F6S.
 - Product discovery launch prep: Product Hunt, BetaList.
-- Dallas/Texas startup ecosystem: Built In Dallas, StartupBlink Dallas, Dallas Innovates opportunities/news tips.
+- Texas startup ecosystem: Built In Dallas, StartupBlink Dallas, and Dallas Innovates opportunities/news tips (directory names retained; launch coverage is statewide).
 
 ### P1
 - Software/app alternatives: AlternativeTo, SaaSHub.

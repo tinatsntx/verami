@@ -2,7 +2,7 @@
 
 Use these labels to keep work discoverable.
 
-- pilot-blocker: blocks DFW pilot progress or launch readiness.
+- pilot-blocker: blocks Texas beta progress or launch readiness.
 - security: security risk or compliance impact.
 - data-migration: requires schema or data migration.
 - ops-runbook: operational change or runbook update.

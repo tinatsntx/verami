@@ -242,7 +242,7 @@ export function ConciergeTurnPage() {
               case 'waitlist_only':
               case 'geo_required': {
                 message =
-                  'We are currently rolling out in Dallas-Fort Worth. Join the waitlist or re-check eligibility.';
+                  'Texas geographic access is open. Re-check the launch gate or sign in again so we can restore your access.';
                 actionLabel = 'Go to launch gate';
                 actionPath = `/launch-gate?callbackUrl=${callbackUrl}`;
                 break;

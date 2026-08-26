@@ -195,6 +195,7 @@ describe("concierge intake drafts", () => {
       basics: { displayName: "Taylor", birthdate: "", pronouns: "", relationshipIntent: "long_term" },
       location: {
         city: "Dallas",
+        state: "TX",
         coordinates: undefined,
         willingToTravelKm: 25,
         availability: { timezone: "America/Chicago", typicalWeek: ["Weeknights"], budget: "$$" },

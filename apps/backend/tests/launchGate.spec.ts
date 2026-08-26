@@ -62,11 +62,10 @@ describe("launch gate utilities", () => {
     expect(decision.riskFlags).toContain("GPS_IP_MISMATCH");
   });
 
-  it("requires precise geo confirmation when ZIP is in pilot but coarse signals are incomplete", () => {
+  it("allows a valid Texas ZIP without precise geo confirmation", () => {
     const decision = evaluateLaunchGate({ zip: "75201" }, config);
-    expect(decision.allowed).toBe(false);
-    expect(decision.mode).toBe("UNKNOWN");
-    expect(decision.reasonCodes).toContain("ZIP_IN_PILOT_COARSE");
-    expect(decision.reasonCodes).toContain("COARSE_SIGNAL_NEEDS_GEO_CONFIRMATION");
+    expect(decision.allowed).toBe(true);
+    expect(decision.mode).toBe("IN_PILOT");
+    expect(decision.reasonCodes).toContain("ZIP_IN_TEXAS");
   });
 });

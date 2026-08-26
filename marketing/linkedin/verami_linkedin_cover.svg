@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1128" height="191" viewBox="0 0 1128 191">
+  <rect width="1128" height="191" fill="#F8FAFC"/>
+  <rect x="0" y="0" width="12" height="191" fill="#4F46E5"/>
+
+  <circle cx="1040" cy="23" r="118" fill="#4F46E5" opacity="0.08"/>
+  <circle cx="1090" cy="171" r="105" fill="#FF6B57" opacity="0.10"/>
+  <circle cx="946" cy="182" r="82" fill="#2ED7B5" opacity="0.10"/>
+
+  <g transform="translate(48 27)">
+    <text x="0" y="14" fill="#4F46E5" font-family="Poppins, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.4">VERAMI</text>
+    <text x="0" y="61" fill="#111827" font-family="Poppins, Segoe UI, Arial, sans-serif" font-size="34" font-weight="650">Serious dating, with a concierge.</text>
+    <text x="205" y="92" fill="#4B5563" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16">Guided intake  ·  Phone + selfie verification  ·  Curated introductions</text>
+    <g transform="translate(205 108)">
+      <rect width="290" height="31" rx="15.5" fill="#EEF2FF" stroke="#C7D2FE"/>
+      <circle cx="17" cy="15.5" r="4" fill="#2ED7B5"/>
+      <text x="29" y="21" fill="#3730A3" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="650">Texas public beta · Nationwide waitlist</text>
+    </g>
+  </g>
+
+  <g transform="translate(892 23)">
+    <rect width="144" height="144" rx="28" fill="#FFFFFF" stroke="#E5E7EB"/>
+    <rect x="9" y="9" width="126" height="126" rx="23" fill="#4F46E5"/>
+    <image href="../../landing/verami_app_icon_1024.png" x="9" y="9" width="126" height="126" preserveAspectRatio="xMidYMid slice"/>
+  </g>
+</svg>

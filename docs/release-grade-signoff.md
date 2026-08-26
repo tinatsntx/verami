@@ -110,6 +110,11 @@ npm run release:smoke:live
 npm run release:smoke:live-ui
 ```
 
+The live API smoke is read-only for member data: it checks representative Texas
+ZIPs (Austin 78701, Houston 77002, El Paso 79901, Brownsville 78520,
+Amarillo 79101, and Texarkana 75501) through the launch geo-check and requires
+each to return `CONTINUE`. An Atlanta 30301 control must not be admitted.
+
 Required live suites are not allowed to skip silently. Any required-suite skip or failure produces `NO_GO/FREEZE`.
 
 ## Persistence and artifacts

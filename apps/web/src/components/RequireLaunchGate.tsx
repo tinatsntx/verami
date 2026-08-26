@@ -8,6 +8,7 @@ import { isLaunchGateFresh, readLaunchGateState, writeLaunchGateState } from "..
 import { readInviteToken } from "../lib/inviteStorage";
 import { checkLaunchStatus } from "../api/launch";
 import { launchCopy } from "../content/launchCopy";
+import { hasTexasAdmissionSignal } from "../lib/launchRegion";
 
 type RequireLaunchGateProps = {
   children?: ReactNode;
@@ -35,25 +36,32 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
       (stored?.userId == null && userId));
 
   const intakeLocation = useMemo(() => {
+    const queryParams = new URLSearchParams(location.search);
+    const queryZip = queryParams.get("zip")?.trim() || undefined;
+    const queryState = queryParams.get("state")?.trim() || undefined;
     const payload = apiSession?.intake?.payload;
     if (!payload || typeof payload !== "object") {
-      return {};
+      return {
+        zip: queryZip ?? null,
+        city: null,
+        state: queryState ?? stored?.verifiedState ?? null,
+      };
     }
     const record = payload as Record<string, unknown>;
-    const location = (record.location as Record<string, unknown> | null) ?? null;
+    const intakeRecordLocation = (record.location as Record<string, unknown> | null) ?? null;
     const zip =
-      typeof location?.postalCode === "string"
-        ? location.postalCode
+      typeof intakeRecordLocation?.postalCode === "string"
+        ? intakeRecordLocation.postalCode
         : typeof record.postalCode === "string"
         ? record.postalCode
         : typeof record.postal_code === "string"
         ? record.postal_code
-        : typeof location?.postal_code === "string"
-        ? location.postal_code
+        : typeof intakeRecordLocation?.postal_code === "string"
+        ? intakeRecordLocation.postal_code
         : undefined;
     const city =
-      typeof location?.city === "string"
-        ? location.city
+      typeof intakeRecordLocation?.city === "string"
+        ? intakeRecordLocation.city
         : typeof record.city === "string"
         ? record.city
         : typeof record.cityName === "string"
@@ -62,8 +70,8 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
         ? record.city_name
         : undefined;
     const state =
-      typeof location?.state === "string"
-        ? location.state
+      typeof intakeRecordLocation?.state === "string"
+        ? intakeRecordLocation.state
         : typeof record.state === "string"
         ? record.state
         : undefined;
@@ -73,11 +81,11 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     const trimmedState = typeof state === "string" ? state.trim() : "";
 
     return {
-      zip: trimmedZip || null,
+      zip: queryZip || trimmedZip || null,
       city: trimmedCity || null,
-      state: trimmedState || null,
+      state: queryState || stored?.verifiedState || trimmedState || null,
     };
-  }, [apiSession?.intake?.payload]);
+  }, [apiSession?.intake?.payload, location.search, stored?.verifiedState]);
 
   const recheckSignature = useMemo(
     () =>
@@ -117,6 +125,7 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
           allowed: decision.allowed,
           checkedAt: Date.now(),
           userId,
+          verifiedState: hasTexasAdmissionSignal(decision.reasonCodes) ? ("TX" as const) : undefined,
           reasonCodes: decision.reasonCodes ?? [],
           riskFlags: decision.riskFlags,
           recommendedAction: decision.allowed ? ("ALLOW" as const) : ("WAITLIST" as const),
@@ -143,7 +152,10 @@ export function RequireLaunchGate({ children }: RequireLaunchGateProps) {
     };
   }, [attemptedRecheck, recheckSignature, shouldRecheck, userId, intakeLocation, inviteToken]);
 
-  if (isRechecking) {
+  const waitingForRecheck =
+    Boolean(shouldRecheck) && Boolean(userId) && attemptedRecheck.current !== recheckSignature;
+
+  if (isRechecking || waitingForRecheck) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-brand-50/30 to-slate-200 px-4">
         <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-md">

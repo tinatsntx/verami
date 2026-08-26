@@ -1,6 +1,11 @@
 import { Prisma, type LaunchAccessMode, type RegionLaunchConfig } from "../prismaClient";
 
-import { launchGateConfig } from "../config/launchGate";
+import {
+  launchGateConfig,
+  normalizeLaunchRegionKey,
+  TEXAS_LAUNCH_REGION_KEY,
+  TEXAS_LAUNCH_REGION_NAME,
+} from "../config/launchGate";
 import { prisma } from "../db/prisma";
 
 type RegionConfigDefaults = Prisma.RegionLaunchConfigCreateInput;
@@ -8,8 +13,7 @@ type RegionConfigDefaults = Prisma.RegionLaunchConfigCreateInput;
 const truthy = new Set(["1", "true", "yes", "on"]);
 
 const normalizeRegionKey = (regionKey?: string | null): string => {
-  const key = (regionKey ?? launchGateConfig.pilotRegionKey).trim().toLowerCase();
-  return key.length ? key : launchGateConfig.pilotRegionKey;
+  return normalizeLaunchRegionKey(regionKey ?? launchGateConfig.pilotRegionKey);
 };
 
 const normalizePilotCity = (value: string): string | null => {
@@ -134,14 +138,48 @@ const buildDefaultRegionRecord = (regionKey: string): RegionLaunchConfig => ({
 export const buildLaunchGateConfigForRegion = (region: RegionLaunchConfig) => {
   const regionZipPrefixes = parseStringListJson(region.zipPrefixesJson, normalizeZipPrefix);
   const regionPilotCities = parseStringListJson(region.pilotCitiesJson, normalizePilotCity);
+  const normalizedRegionKey = normalizeRegionKey(region.regionKey);
   return {
     ...launchGateConfig,
-    pilotRegionName: region.name,
+    pilotRegionKey: normalizedRegionKey,
+    pilotRegionName:
+      normalizedRegionKey === TEXAS_LAUNCH_REGION_KEY ? TEXAS_LAUNCH_REGION_NAME : region.name,
     pilotCenterLat: region.centerLat,
     pilotCenterLng: region.centerLng,
     pilotRadiusMiles: region.radiusMiles,
     zipPrefixesInPilot: regionZipPrefixes.length ? regionZipPrefixes : launchGateConfig.zipPrefixesInPilot,
     pilotCities: regionPilotCities.length ? regionPilotCities : launchGateConfig.pilotCities,
+  };
+};
+
+/**
+ * Return the controls that apply to a member-facing launch decision.
+ *
+ * Texas is the canonical statewide beta region.  Keep the persisted launch
+ * controls available to operators for audit/history, but never allow an
+ * operator toggle (mode, pause, disable, invite requirement, or capacity
+ * cap) to close registration or returning-member access for this region.
+ * Callers that make an admission decision should use this projection before
+ * reading launch controls.
+ */
+export const projectEffectiveRegionLaunchConfig = (
+  region: RegionLaunchConfig,
+): RegionLaunchConfig => {
+  if (normalizeRegionKey(region.regionKey) !== TEXAS_LAUNCH_REGION_KEY) {
+    return region;
+  }
+
+  return {
+    ...region,
+    regionKey: TEXAS_LAUNCH_REGION_KEY,
+    name: TEXAS_LAUNCH_REGION_NAME,
+    mode: "PUBLIC",
+    regionEnabled: true,
+    admitsPaused: false,
+    invitesPaused: false,
+    newMemberDailyCap: null,
+    activeMemberCap: null,
+    fallbackMessage: null,
   };
 };
 
@@ -191,7 +229,28 @@ export async function listRegionLaunchConfigs(): Promise<RegionLaunchConfig[]> {
     orderBy: { regionKey: "asc" },
   });
   if (regions.length) {
-    return regions;
+    // Migrations canonicalize legacy DFW rows, but normalize here as well so
+    // stale data cannot cause a new `dfw` row or persist that key on a user
+    // during a rolling deployment. Prefer an already-canonical row if both
+    // keys briefly coexist.
+    const canonical = new Map<string, RegionLaunchConfig>();
+    for (const region of regions) {
+      const normalizedKey = normalizeRegionKey(region.regionKey);
+      const normalizedRegion =
+        normalizedKey === region.regionKey
+          ? region
+          : {
+              ...region,
+              regionKey: normalizedKey,
+              name:
+                normalizedKey === TEXAS_LAUNCH_REGION_KEY ? TEXAS_LAUNCH_REGION_NAME : region.name,
+            };
+      const existing = canonical.get(normalizedKey);
+      if (!existing || region.regionKey === normalizedKey) {
+        canonical.set(normalizedKey, normalizedRegion);
+      }
+    }
+    return Array.from(canonical.values()).sort((a, b) => a.regionKey.localeCompare(b.regionKey));
   }
   return [await ensureRegionLaunchConfig(launchGateConfig.pilotRegionKey)];
 }

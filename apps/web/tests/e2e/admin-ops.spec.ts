@@ -465,7 +465,7 @@ test.describe('Admin ops health', () => {
               schemaVersion: 'phase_2_10_health_capture',
               environmentLabel: 'staging',
               environmentTag: 'staging-live',
-              regionKey: 'dfw',
+              regionKey: 'texas',
               capturedAt: new Date().toISOString(),
               freshnessWindowMinutes: 20,
               backendHealth: {
@@ -1718,8 +1718,8 @@ test.describe('Admin ops health', () => {
               ],
             },
             region: {
-              regionKey: 'dfw',
-              name: 'Dallas-Fort Worth',
+              regionKey: 'texas',
+              name: 'Texas',
               mode: 'INVITE_ONLY',
               regionEnabled: true,
               admitsPaused: false,
@@ -2081,7 +2081,7 @@ test.describe('Admin ops health', () => {
               recentBatches: [
                 {
                   id: 'campaign-1',
-                  name: 'DFW Cohort Batch 1',
+                  name: 'Texas Cohort Batch 1',
                   source: 'manual',
                   createdAt: new Date().toISOString(),
                   expiresAt: null,
@@ -2146,7 +2146,7 @@ test.describe('Admin ops health', () => {
       page.getByRole('heading', { name: 'Verification, moderation, and concierge' }),
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Launch control audit' })).toBeVisible();
-    await expect(page.getByText('Dallas-Fort Worth')).toBeVisible();
+    await expect(page.getByText('Texas', { exact: true })).toBeVisible();
     await expect(page.getByText('Phone verification')).toBeVisible();
     await expect(page.getByText('Concierge load')).toBeVisible();
     await expect(page.getByText('Operator message support')).toBeVisible();

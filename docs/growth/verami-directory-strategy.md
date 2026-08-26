@@ -6,17 +6,17 @@ Verami should be distributed as a software/app/startup product, not as a storefr
 
 ## Why Verami belongs in software/app/startup directories
 
-Verami is an online dating product with a Dallas-Fort Worth public beta and nationwide waitlist. Product discovery platforms, startup databases, software/app alternative directories, Dallas/Texas startup ecosystem profiles, and selective dating/safety-tech editorial opportunities fit the product honestly.
+Verami is an online dating product with a Texas-wide public beta and nationwide waitlist for future state launches. Product discovery platforms, startup databases, software/app alternative directories, Texas startup ecosystem profiles, and selective dating/safety-tech editorial opportunities fit the product honestly.
 
 ## Why not fake physical local listings
 
-Dallas targeting should come from organic landing pages, Dallas startup profiles, local tech press, and community partnerships - not fake NAP citations, fake map listings, fake service-area claims, or storefront listings.
+Texas targeting should come from organic landing pages, relevant Texas startup profiles, local tech press, and community partnerships - not fake NAP citations, fake map listings, fake service-area claims, or storefront listings.
 
 ## Approved directory types
 
 - Startup/company profiles.
 - Product discovery and launch platforms.
-- Dallas/Texas startup ecosystem profiles.
+- Texas startup ecosystem profiles.
 - Selective software/app alternative directories.
 - Selective dating/relationship editorial opportunities.
 - Selective safety-tech/trust-tech editorial opportunities.
@@ -32,7 +32,7 @@ Dallas targeting should come from organic landing pages, Dallas startup profiles
 
 ## Positioning rules
 
-Use: "Verami is a verification-first, intentional dating app for adults, starting with a Dallas-Fort Worth public beta and nationwide waitlist."
+Use: "Verami is a verification-first, intentional dating app for adults in a Texas-wide public beta, with a nationwide waitlist for future state launches."
 
 Use: "phone plus selfie verification helps reduce fake-profile friction."
 
@@ -40,12 +40,12 @@ Do not use: background-check language, safety guarantees, scammer-proof/catfish-
 
 ## SEO and AI-search visibility rules
 
-Each directory listing should use consistent entity facts: product name, domain, beta status, DFW launch geography, adult eligibility, category tags, safety disclaimers, and canonical descriptions. Link to the most relevant public page, not always the homepage.
+Each directory listing should use consistent entity facts: product name, domain, beta status, Texas launch geography, adult eligibility, category tags, safety disclaimers, and canonical descriptions. Link to the most relevant public page, not always the homepage.
 
 Recommended routing:
 
 - Product discovery: `/` or `/how-it-works`.
-- Dallas startup/local tech: `/dating-app-dallas/`.
+- Texas startup/local tech: `/dating-app-dallas/` (the Dallas path remains as an SEO-compatible route; its beta copy is statewide).
 - Verification/safety: `/verified-dating-app/`, `/how-verification-works/`, or `/dating-safety/`.
 - Concierge positioning: `/dating-app-concierge/`.
 - Broad national intent: `/dating-app-for-real-connections/`.

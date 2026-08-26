@@ -1,0 +1,175 @@
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { LaunchGatePage } from "./LaunchGatePage";
+
+const mocks = vi.hoisted(() => ({
+  checkLaunchStatus: vi.fn(),
+  fetchIntakeStatus: vi.fn(),
+  readInviteToken: vi.fn(),
+  writeInviteToken: vi.fn(),
+  writeLaunchGateState: vi.fn(),
+}));
+
+vi.mock("../../api/launch", () => ({
+  checkLaunchStatus: mocks.checkLaunchStatus,
+}));
+
+vi.mock("../../api/intakeStatus", () => ({
+  fetchIntakeStatus: mocks.fetchIntakeStatus,
+}));
+
+vi.mock("../../hooks/useAuthSession", () => ({
+  useAuthSession: () => ({
+    session: null,
+    loading: false,
+  }),
+}));
+
+vi.mock("../../hooks/useSession", () => ({
+  useSession: () => ({
+    session: {
+      intake: {
+        payload: null,
+      },
+    },
+  }),
+}));
+
+vi.mock("../../lib/inviteStorage", () => ({
+  readInviteToken: mocks.readInviteToken,
+  writeInviteToken: mocks.writeInviteToken,
+}));
+
+vi.mock("../../lib/launchGateStorage", () => ({
+  writeLaunchGateState: mocks.writeLaunchGateState,
+}));
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location-probe">{location.pathname}{location.search}</output>;
+}
+
+describe("LaunchGatePage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.readInviteToken.mockReturnValue(null);
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: true,
+      mode: "IN_PILOT",
+      reason: "IN_PILOT",
+      needsWaitlist: false,
+      inviteAccepted: false,
+      reasonCodes: ["GPS_IN_TEXAS"],
+      riskFlags: [],
+      recommendedNextStep: "CONTINUE",
+      pilotRegionName: "Texas",
+    });
+    Object.defineProperty(navigator, "geolocation", {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_success: PositionCallback, error: PositionErrorCallback) => {
+          error({ code: 1, message: "permission denied" } as GeolocationPositionError);
+        },
+      },
+    });
+  });
+
+  it("consumes a coarse Texas state handoff and preserves it through login", async () => {
+    render(
+      <MemoryRouter initialEntries={["/launch-gate?state=TX"]}>
+        <LaunchGatePage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(mocks.checkLaunchStatus).toHaveBeenCalledWith({
+        zip: null,
+        city: null,
+        state: "TX",
+        inviteCode: null,
+      });
+    });
+    expect(mocks.writeLaunchGateState).toHaveBeenCalledWith(
+      expect.objectContaining({
+        allowed: true,
+        verifiedState: "TX",
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Log in to existing account" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        "/login?callbackUrl=%2Fdashboard%3Fstate%3DTX",
+      );
+    });
+  });
+
+  it("does not offer a waitlist CTA when Texas evidence is present but access needs re-checking", async () => {
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: false,
+      mode: "IN_PILOT",
+      reason: "ADMITS_PAUSED",
+      needsWaitlist: true,
+      inviteAccepted: false,
+      reasonCodes: ["STATE_IN_TEXAS"],
+      riskFlags: [],
+      recommendedNextStep: "JOIN_WAITLIST",
+      pilotRegionName: "Texas",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/launch-gate?state=TX"]}>
+        <LaunchGatePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Let’s confirm your Texas access" })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+  });
+
+  it("does not offer a waitlist CTA for a transient launch-check error", async () => {
+    mocks.checkLaunchStatus.mockRejectedValue(new Error("temporary network failure"));
+
+    render(
+      <MemoryRouter initialEntries={["/launch-gate"]}>
+        <LaunchGatePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "We couldn’t check your location." })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /waitlist/i })).not.toBeInTheDocument();
+  });
+
+  it("offers the waitlist only after the server confirms the location is outside Texas", async () => {
+    mocks.checkLaunchStatus.mockResolvedValue({
+      allowed: false,
+      mode: "OUT_OF_PILOT",
+      reason: "OUT_OF_PILOT",
+      needsWaitlist: true,
+      inviteAccepted: false,
+      reasonCodes: ["GPS_OUT_OF_TEXAS"],
+      riskFlags: [],
+      recommendedNextStep: "JOIN_WAITLIST",
+      pilotRegionName: "Texas",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/launch-gate"]}>
+        <LaunchGatePage />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /waitlist/i }).length).toBeGreaterThan(0);
+    });
+  });
+});
