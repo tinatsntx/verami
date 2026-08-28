@@ -45,6 +45,7 @@ describe("GET /me intake migration fallback", () => {
 
   it.each(["P2021", "P2022"])("returns minimal session metadata after %s", async (code) => {
     findUniqueMock
+      .mockResolvedValueOnce({ id: USER_ID } as never)
       .mockRejectedValueOnce({ code } as never)
       .mockResolvedValueOnce(minimalUser as never);
 
@@ -59,6 +60,6 @@ describe("GET /me intake migration fallback", () => {
       intakeComplete: true,
     });
     expect(response.body?.intake).toBeNull();
-    expect(findUniqueMock).toHaveBeenCalledTimes(2);
+    expect(findUniqueMock).toHaveBeenCalledTimes(3);
   });
 });

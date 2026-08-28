@@ -95,6 +95,7 @@ describe("launch gate API", () => {
   it("does not downgrade an admitted member after an out-of-state geo check", async () => {
     const userId = "00000000-0000-4000-8000-000000000003";
     const token = jwt.sign({ sub: userId }, "test-jwt-secret");
+    userFindUniqueMock.mockResolvedValueOnce({ id: userId } as any);
     userFindUniqueMock.mockResolvedValueOnce({ valuesMap: null } as any);
     userFindUniqueMock.mockResolvedValueOnce({ launchMode: "IN_PILOT" } as any);
     userUpdateMock.mockResolvedValue({} as any);
@@ -191,6 +192,7 @@ describe("launch gate API", () => {
   it("keeps an admitted member allowed after the launch-state TTL and without new geo input", async () => {
     const userId = "00000000-0000-4000-8000-000000000001";
     const token = jwt.sign({ sub: userId }, "test-jwt-secret");
+    userFindUniqueMock.mockResolvedValueOnce({ id: userId } as any);
     userFindUniqueMock.mockResolvedValue({
       valuesMap: null,
       launchMode: "IN_PILOT",
@@ -238,6 +240,7 @@ describe("launch gate API", () => {
     } as any;
     regionFindManyMock.mockResolvedValue([pausedRegion]);
     regionFindUniqueMock.mockResolvedValue(pausedRegion);
+    userFindUniqueMock.mockResolvedValueOnce({ id: userId } as any);
     userFindUniqueMock.mockResolvedValue({
       valuesMap: null,
       launchMode: "IN_PILOT",

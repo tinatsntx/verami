@@ -182,9 +182,10 @@ describe("concierge intake drafts", () => {
 
   it("saves and retrieves draft payload", async () => {
     const email = `draft-${Date.now()}@example.com`;
-    const userId = "draft-user";
+    const userId = "00000000-0000-4000-8000-000000000004";
     userFindUniqueMock.mockResolvedValue({
       id: userId,
+      email,
       planStatus: "active_paid",
       launchMode: "IN_PILOT",
       launchRiskFlags: [],
