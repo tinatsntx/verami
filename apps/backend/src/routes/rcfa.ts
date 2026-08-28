@@ -11,6 +11,50 @@ import type { RcfaResponsePayload } from "../services/rcfa/types";
 
 export const router = Router();
 
+export function toClientResultSummary(latest: any) {
+  if (!latest || typeof latest !== "object") return null;
+  return {
+    form: latest.form ?? null,
+    completedAt: latest.completedAt ?? null,
+    interpretability: latest.interpretability ?? null,
+    useStatus: latest.useStatus ?? null,
+    dataQualityScore: typeof latest.dataQualityScore === "number" ? latest.dataQualityScore : null,
+    normStatus: latest.normStatus ?? null,
+    profileSummary: latest.profileSummary ?? null,
+  };
+}
+
+export function toClientSessionSummary(session: any) {
+  if (!session || typeof session !== "object") return null;
+  return {
+    sessionId: session.id ?? session.sessionId ?? null,
+    form: session.form ?? null,
+    status: session.status ?? null,
+    totalItems: typeof session.totalItems === "number" ? session.totalItems : null,
+    answered:
+      typeof session.responseCount === "number"
+        ? session.responseCount
+        : Array.isArray(session.responses)
+          ? session.responses.length
+          : null,
+    startedAt: session.startedAt ?? null,
+    completedAt: session.completedAt ?? null,
+  };
+}
+
+export function toClientValiditySummary(latest: any) {
+  if (!latest || typeof latest !== "object") return null;
+  const report = latest.validityReport && typeof latest.validityReport === "object"
+    ? latest.validityReport as { flags?: unknown[] }
+    : null;
+  return {
+    interpretability: latest.interpretability ?? null,
+    dataQualityScore: typeof latest.dataQualityScore === "number" ? latest.dataQualityScore : null,
+    recheckSuggested:
+      latest.interpretability !== "INTERPRETABLE" || Boolean(report && Array.isArray(report.flags) && report.flags.length > 0),
+  };
+}
+
 function isRcfaStorageError(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === "P2021") {
@@ -104,8 +148,8 @@ router.get(
     const status = await getRcfaStatus(userId);
     res.json({
       ok: true,
-      latest: status.latest,
-      session: status.session,
+      latest: toClientResultSummary(status.latest),
+      session: toClientSessionSummary(status.session),
     });
   }),
 );
@@ -123,7 +167,11 @@ router.get(
         where: { userId },
         orderBy: { completedAt: "desc" },
       });
-      res.json({ ok: true, profile: latest?.profileSummary ?? null, validity: latest?.validityReport ?? null });
+      res.json({
+        ok: true,
+        profile: latest?.profileSummary ?? null,
+        validity: toClientValiditySummary(latest),
+      });
     } catch (error) {
       if (isRcfaStorageError(error)) {
         res.json({ ok: true, profile: null, validity: null });

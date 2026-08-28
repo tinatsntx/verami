@@ -51,6 +51,27 @@ describe('bearer authentication after account deletion', () => {
     expect(userCreateMock).not.toHaveBeenCalled();
   });
 
+  it('rejects a stale deleted-admin token after a same-email account is registered again', async () => {
+    userFindUniqueMock.mockResolvedValue({ id: UUID_SUBJECT } as any);
+    deletionFindFirstMock.mockResolvedValue({ completedAt: new Date() } as any);
+    const token = jwt.sign(
+      { sub: 'deleted-admin@example.com', email: 'deleted-admin@example.com', roles: ['admin'], iat: 1_700_000_000 },
+      'test-jwt-secret',
+      { noTimestamp: true },
+    );
+
+    await request(app).get('/member').set('Authorization', `Bearer ${token}`).expect(401);
+
+    expect(userCreateMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an opaque subject when no active account exists', async () => {
+    userFindUniqueMock.mockResolvedValue(null);
+    const token = jwt.sign({ sub: 'deleted-opaque-user', roles: ['admin'] }, 'test-jwt-secret');
+
+    await request(app).get('/member').set('Authorization', `Bearer ${token}`).expect(401);
+  });
+
   it('allows deliberate re-registration with a token issued after deletion', async () => {
     userFindUniqueMock.mockResolvedValue(null);
     deletionFindFirstMock.mockResolvedValue({ completedAt: new Date('2020-01-01T00:00:00Z') } as any);

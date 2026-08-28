@@ -218,12 +218,47 @@ function parseMatchSlatePayload(value: unknown): MatchSlatePayload | null {
   }
   const payload: MatchSlatePayload = {
     ok: true,
-    items: record.items,
+    items: record.items.map(sanitizeMemberMatchItem),
   };
   if (typeof record.nextCursor === "string" && record.nextCursor.trim().length > 0) {
     payload.nextCursor = record.nextCursor;
   }
   return payload;
+}
+
+function sanitizeMemberCompatibility(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  return {
+    vector: Array.isArray(record.vector) ? record.vector : [],
+    foundationalFit:
+      record.foundationalFit && typeof record.foundationalFit === "object"
+        ? record.foundationalFit
+        : { mismatches: [], notes: [] },
+  };
+}
+
+function sanitizeMemberMatchItem(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  return {
+    id: record.id,
+    reasons: Array.isArray(record.reasons) ? record.reasons : [],
+    conflicts: Array.isArray(record.conflicts) ? record.conflicts : [],
+    safeProfileSummary:
+      record.safeProfileSummary && typeof record.safeProfileSummary === "object"
+        ? record.safeProfileSummary
+        : {},
+    chemistryRerank:
+      record.chemistryRerank && typeof record.chemistryRerank === "object"
+        ? record.chemistryRerank
+        : null,
+    whyYoureSeeingThis: Array.isArray(record.whyYoureSeeingThis) ? record.whyYoureSeeingThis : [],
+    explanations:
+      record.explanations && typeof record.explanations === "object" ? record.explanations : {},
+    compatibility: sanitizeMemberCompatibility(record.compatibility),
+    chat: record.chat ?? null,
+  };
 }
 
 function buildMatchDropMeta(
@@ -1113,7 +1148,6 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
       });
       return {
         id: snapshot.id,
-        score: Math.max(0, Math.min(100, Math.round(entry.adjustedScore))),
         reasons,
         conflicts,
         safeProfileSummary: {
@@ -1125,14 +1159,7 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
         chemistryRerank,
         whyYoureSeeingThis,
         explanations: {},
-        compatibility: rcfaCompatibility,
-        scoreBreakdown: {
-          baseScore: Math.max(0, Math.min(100, Math.round(entry.score))),
-          laneBoost: Number((entry.baseAdjustedScore - entry.score).toFixed(3)),
-          chemistryBoost: Number((entry.chemistryRerank.boost ?? 0).toFixed(3)),
-          rcfaBoost: Number((entry.rcfaBoost ?? 0).toFixed(3)),
-          relationshipProfileBoost: Number((entry.relationshipProfileBoost ?? 0).toFixed(3)),
-        },
+        compatibility: sanitizeMemberCompatibility(rcfaCompatibility),
         chat,
       };
     });
@@ -1217,10 +1244,10 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
         : chemistryRerankApplied
         ? ["Optional chemistry settings lightly fine-tuned this curated match."]
         : ["This match aligns with your intent and profile preferences."];
-      return {
+      return sanitizeMemberMatchItem({
         ...entry,
         whyYoureSeeingThis,
-      };
+      });
     });
     res.json({
       ok: true,

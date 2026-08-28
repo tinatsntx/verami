@@ -38,7 +38,6 @@ type RcfaSessionResponse = {
   recheckSuggested: boolean;
   completed: boolean;
   profileSummary?: RcfaProfileSummary;
-  validity?: RcfaValidityReport;
 };
 
 type MemoryResponse = {
@@ -287,9 +286,6 @@ function buildCompletedSessionResponse(params: {
     completed: true,
   };
 
-  if (params.validity) {
-    response.validity = params.validity;
-  }
   if (params.profileSummary) {
     response.profileSummary = params.profileSummary;
   }
@@ -402,7 +398,6 @@ async function submitRcfaResponseInMemory(
       recheckSuggested: result ? shouldSuggestCompletedRecheck(result.validityReport) : false,
       completed: true,
       profileSummary: result?.profileSummary,
-      validity: result?.validityReport,
     };
   }
 
@@ -482,7 +477,6 @@ async function submitRcfaResponseInMemory(
       recheckSuggested: shouldSuggestCompletedRecheck(validity),
       completed: true,
       profileSummary,
-      validity,
     };
   }
 
@@ -736,7 +730,6 @@ export async function submitRcfaResponse(
         recheckSuggested: shouldSuggestCompletedRecheck(validity),
         completed: true,
         profileSummary,
-        validity,
       };
     }
 

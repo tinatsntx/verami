@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { prisma } from '../db/prisma';
 import { errorHandler } from '../middleware/errors';
-import { router } from './rcfa';
+import {
+  router,
+  toClientResultSummary,
+  toClientSessionSummary,
+  toClientValiditySummary,
+} from './rcfa';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
@@ -62,5 +67,58 @@ describe('RCFA compatibility authorization', () => {
     expect(response.body.compatibility.vector).toHaveLength(9);
     expect(response.body.compatibility).not.toHaveProperty('rankValue');
     expect(response.body.compatibility).not.toHaveProperty('eligibleForRanking');
+  });
+});
+
+describe('RCFA participant-safe response views', () => {
+  const rawResult = {
+    form: 'QUICK',
+    completedAt: new Date('2026-08-27T12:00:00Z'),
+    interpretability: 'CAUTION',
+    useStatus: 'CAUTION',
+    dataQualityScore: 72,
+    normStatus: 'PRE_CALIBRATION',
+    constructScores: { attachment_anxiety: { score: 4.2 } },
+    preferenceProfile: { wants_kids: 'yes' },
+    validityReport: {
+      flags: [{ id: 'attention_failed', itemIds: ['Q045'] }],
+      attentionFailed: ['Q045'],
+      inconsistencyPairs: [{ a: 'Q003', b: 'Q031' }],
+    },
+    profileSummary: { constructs: [], interpretability: 'CAUTION', dataQualityScore: 72 },
+  };
+
+  it('omits scoring keys and validity item identifiers from completed results', () => {
+    const result = toClientResultSummary(rawResult);
+    const validity = toClientValiditySummary(rawResult);
+
+    expect(result).not.toHaveProperty('constructScores');
+    expect(result).not.toHaveProperty('preferenceProfile');
+    expect(result).not.toHaveProperty('validityReport');
+    expect(validity).toEqual({
+      interpretability: 'CAUTION',
+      dataQualityScore: 72,
+      recheckSuggested: true,
+    });
+    expect(JSON.stringify(validity)).not.toContain('Q045');
+  });
+
+  it('omits session randomization and response timing internals', () => {
+    const session = toClientSessionSummary({
+      id: 'session-1',
+      userId: USER_ID,
+      seed: 12345,
+      form: 'QUICK',
+      status: 'IN_PROGRESS',
+      totalItems: 44,
+      responseCount: 3,
+      totalResponseTimeMs: 1234,
+      medianResponseTimeMs: 400,
+    });
+
+    expect(session).not.toHaveProperty('seed');
+    expect(session).not.toHaveProperty('userId');
+    expect(session).not.toHaveProperty('totalResponseTimeMs');
+    expect(session).toMatchObject({ sessionId: 'session-1', answered: 3 });
   });
 });

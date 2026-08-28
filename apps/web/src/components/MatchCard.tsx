@@ -22,7 +22,6 @@ export type MatchCardProps = {
   viewerVerificationNextSteps?: string[];
   item: {
     id: string;
-    score: number;
     reasons: string[];
     conflicts: string[];
     whyYoureSeeingThis?: string[];
@@ -58,16 +57,7 @@ export type MatchCardProps = {
         mismatches?: string[];
         notes?: string[];
       };
-      rankValue?: number | null;
-      eligibleForRanking?: boolean;
     } | null;
-    scoreBreakdown?: {
-      baseScore?: number;
-      laneBoost?: number;
-      chemistryBoost?: number;
-      rcfaBoost?: number;
-      relationshipProfileBoost?: number;
-    };
     explanations?: {
       personaNarrative?: string;
       personaReasons?: string[];

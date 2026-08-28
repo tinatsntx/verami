@@ -10,7 +10,6 @@ import * as reportsApi from "../../api/reports";
 
 const baseItem: MatchCardProps["item"] = {
   id: "match-1",
-  score: 88,
   reasons: [],
   conflicts: [],
   safeProfileSummary: {

@@ -109,6 +109,7 @@ describe("matches API", () => {
       },
     };
 
+    userFindUniqueMock.mockResolvedValueOnce({ id: "seeker-1" } as any);
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       email,
@@ -148,6 +149,7 @@ describe("matches API", () => {
       valuesMap.lifestyle = sanitized.dealbreakers.lifestyle;
     }
 
+    userFindUniqueMock.mockResolvedValueOnce({ id: "seeker-1" } as any);
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "active_paid",
@@ -206,6 +208,7 @@ describe("matches API", () => {
     const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
     const now = Date.now();
 
+    userFindUniqueMock.mockResolvedValueOnce({ id: "seeker-1" } as any);
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "inactive",
@@ -242,6 +245,7 @@ describe("matches API", () => {
           {
             id: "cached-candidate-1",
             score: 88,
+            scoreBreakdown: { baseScore: 80, rcfaBoost: 8 },
             reasons: ["Cached slate result"],
             conflicts: [],
             safeProfileSummary: { displayName: "Jordan", city: "Austin", photoVerified: false, verifiedLane: false },
@@ -254,7 +258,12 @@ describe("matches API", () => {
               boostBand: "small",
             },
             explanations: {},
-            compatibility: null,
+            compatibility: {
+              vector: [],
+              foundationalFit: { mismatches: [], notes: [] },
+              rankValue: 8.5,
+              eligibleForRanking: true,
+            },
             chat: null,
           },
         ],
@@ -270,6 +279,10 @@ describe("matches API", () => {
     expect(matchesRes.body.ok).toBe(true);
     expect(matchesRes.body.items).toHaveLength(1);
     expect(matchesRes.body.items[0]?.id).toBe("cached-candidate-1");
+    expect(matchesRes.body.items[0]).not.toHaveProperty("score");
+    expect(matchesRes.body.items[0]).not.toHaveProperty("scoreBreakdown");
+    expect(matchesRes.body.items[0]?.compatibility).not.toHaveProperty("rankValue");
+    expect(matchesRes.body.items[0]?.compatibility).not.toHaveProperty("eligibleForRanking");
     expect(matchesRes.body.items[0]?.chemistryRerank).toEqual({
       eligible: true,
       applied: true,
@@ -288,6 +301,7 @@ describe("matches API", () => {
     const email = `drop-fail-open-${Date.now()}@example.com`;
     const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
 
+    userFindUniqueMock.mockResolvedValueOnce({ id: "seeker-1" } as any);
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "inactive",
@@ -350,6 +364,7 @@ describe("matches API", () => {
     const email = `self-filter-${Date.now()}@example.com`;
     const token = jwt.sign({ sub: "seeker-1" }, JWT_SECRET);
 
+    userFindUniqueMock.mockResolvedValueOnce({ id: "seeker-1" } as any);
     userFindUniqueMock.mockResolvedValueOnce({
       id: "seeker-1",
       planStatus: "active_paid",

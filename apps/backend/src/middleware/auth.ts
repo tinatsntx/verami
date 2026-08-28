@@ -55,43 +55,64 @@ const resolveUserId = async (
   emailClaim?: string | null,
   issuedAtSeconds?: number | null,
 ): Promise<string | null> => {
+  const tokenPredatesCompletedDeletion = async (email: string): Promise<boolean> => {
+    const completedDeletion = await prisma.accountDeletionRequest.findFirst({
+      where: {
+        status: "completed",
+        metadata: {
+          path: ["deletedIdentityHash"],
+          equals: hashDeletedIdentity(email),
+        },
+      },
+      orderBy: { completedAt: "desc" },
+      select: { completedAt: true },
+    });
+    return Boolean(
+      completedDeletion &&
+        !tokenWasIssuedAfterDeletion(issuedAtSeconds, completedDeletion.completedAt),
+    );
+  };
+
   if (UUID_PATTERN.test(subject)) {
     const existing = await prisma.user.findUnique({
       where: { id: subject },
-      select: { id: true },
+      select: { id: true, email: true },
     });
-    return existing?.id ?? null;
+    if (!existing) {
+      return null;
+    }
+    const persistedEmail = normalizeEmail(existing.email);
+    if (persistedEmail && (await tokenPredatesCompletedDeletion(persistedEmail))) {
+      return null;
+    }
+    return existing.id;
   }
 
   const email = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
   if (!email) {
-    return subject;
+    const existing = await prisma.user.findUnique({
+      where: { id: subject },
+      select: { id: true, email: true },
+    });
+    if (!existing) {
+      return null;
+    }
+    const persistedEmail = normalizeEmail(existing.email);
+    if (persistedEmail && (await tokenPredatesCompletedDeletion(persistedEmail))) {
+      return null;
+    }
+    return existing.id;
   }
 
+  if (await tokenPredatesCompletedDeletion(email)) {
+    return null;
+  }
   const existing = await prisma.user.findUnique({
     where: { email },
     select: { id: true },
   });
   if (existing) {
     return existing.id;
-  }
-
-  const completedDeletion = await prisma.accountDeletionRequest.findFirst({
-    where: {
-      status: "completed",
-      metadata: {
-        path: ["deletedIdentityHash"],
-        equals: hashDeletedIdentity(email),
-      },
-    },
-    orderBy: { completedAt: "desc" },
-    select: { completedAt: true },
-  });
-  if (
-    completedDeletion &&
-    !tokenWasIssuedAfterDeletion(issuedAtSeconds, completedDeletion.completedAt)
-  ) {
-    return null;
   }
 
   const created = await prisma.user.create({
