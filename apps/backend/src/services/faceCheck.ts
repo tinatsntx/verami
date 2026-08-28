@@ -888,6 +888,12 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
     if (!current || current.status !== "processing") {
       return null;
     }
+    const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "users" WHERE "id" = ${current.userId}::uuid FOR UPDATE
+    `;
+    if (lockedUsers.length !== 1) {
+      return null;
+    }
     const transitioned = await tx.faceCheckAttempt.updateMany({
       where: { id: attemptId, status: "processing" },
       data: {
@@ -1134,6 +1140,12 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
     const checkedAt = new Date();
 
     await prisma.$transaction(async (tx) => {
+      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "users" WHERE "id" = ${attempt.userId}::uuid FOR UPDATE
+      `;
+      if (lockedUsers.length !== 1) {
+        throw new Error("facecheck_attempt_stale");
+      }
       const latestAttempt = await tx.faceCheckAttempt.findFirst({
         where: { userId: attempt.userId },
         orderBy: { createdAt: "desc" },

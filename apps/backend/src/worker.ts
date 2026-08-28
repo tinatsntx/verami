@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { assertRuntimeSafety } from "./bootstrap/runtimeSafety";
 import { startDomainEventPublisher } from "./services/domainEventPublisher";
+import { startFaceCheckQueueRecovery } from "./services/faceCheckQueue";
 
 function registerShutdown(stop: () => void) {
   let shuttingDown = false;
@@ -21,5 +22,9 @@ function registerShutdown(stop: () => void) {
 
 assertRuntimeSafety();
 
-const handle = startDomainEventPublisher();
-registerShutdown(handle.stop);
+const domainEventPublisher = startDomainEventPublisher();
+const faceCheckQueueRecovery = startFaceCheckQueueRecovery();
+registerShutdown(() => {
+  domainEventPublisher.stop();
+  faceCheckQueueRecovery.stop();
+});

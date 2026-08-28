@@ -35,6 +35,7 @@ type TestMatch = {
   aChatConfirmedAt: Date | null;
   bChatConfirmedAt: Date | null;
   chatOpenedAt: Date | null;
+  closesAt: Date | null;
 };
 
 type TestMessage = {
@@ -59,6 +60,7 @@ const adminAuditFindFirstMock = vi.spyOn(prisma.adminAudit, "findFirst");
 const adminAuditCreateMock = vi.spyOn(prisma.adminAudit, "create");
 const domainEventCreateMock = vi.spyOn(prisma.domainEvent, "create");
 const transactionMock = vi.spyOn(prisma, "$transaction");
+const queryRawMock = vi.spyOn(prisma, "$queryRaw");
 
 const pickFields = (source: Record<string, unknown>, select: Record<string, unknown>) => {
   const result: Record<string, unknown> = {};
@@ -162,6 +164,7 @@ describe("matches + messaging flow", () => {
     adminAuditCreateMock.mockReset();
     domainEventCreateMock.mockReset();
     transactionMock.mockReset();
+    queryRawMock.mockReset();
 
     userFindUniqueMock.mockImplementation(async (args: any) => {
       const where = args?.where ?? {};
@@ -206,6 +209,7 @@ describe("matches + messaging flow", () => {
         aChatConfirmedAt: null,
         bChatConfirmedAt: null,
         chatOpenedAt: null,
+        closesAt: args.data.closesAt ?? null,
       };
       return {
         ...matchState,
@@ -268,6 +272,7 @@ describe("matches + messaging flow", () => {
     adminAuditCreateMock.mockResolvedValue({ id: "audit-1" } as any);
     domainEventCreateMock.mockResolvedValue({ id: "event-1" } as any);
     transactionMock.mockImplementation(async (callback: any) => callback(prisma));
+    queryRawMock.mockResolvedValue([{ id: MATCH_ID }] as never);
   });
 
   it("does not create a match for a target outside the caller's curated slate", async () => {
@@ -282,6 +287,55 @@ describe("matches + messaging flow", () => {
 
     expect(response.body.error).toBe("match_not_found");
     expect(matchCreateMock).not.toHaveBeenCalled();
+  });
+
+  it("stores reciprocal pairs in one canonical order", async () => {
+    matchSlateFindUniqueMock.mockResolvedValue({ data: { ok: true, items: [{ id: USER_A_ID }] } } as any);
+    const tokenB = jwt.sign({ sub: USER_B_ID }, JWT_SECRET);
+
+    await request(app)
+      .post("/v1/matches/chat/consent")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send({ email: USER_B_EMAIL, targetUserId: USER_A_ID, confirm: true })
+      .expect(200);
+
+    expect(matchCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ a: USER_A_ID, b: USER_B_ID }),
+      }),
+    );
+  });
+
+  it("recovers the match created by a simultaneous reciprocal consent", async () => {
+    matchSlateFindUniqueMock.mockResolvedValue({ data: { ok: true, items: [{ id: USER_A_ID }] } } as any);
+    matchFindFirstMock
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockImplementationOnce(async () => {
+        matchState = {
+          id: MATCH_ID,
+          a: USER_A_ID,
+          b: USER_B_ID,
+          status: "chat_pending",
+          aChatConfirmedAt: null,
+          bChatConfirmedAt: null,
+          chatOpenedAt: null,
+          closesAt: new Date(Date.now() + 60_000),
+        };
+        return { ...matchState } as any;
+      });
+    matchCreateMock.mockRejectedValueOnce({ code: "P2002" });
+    const tokenB = jwt.sign({ sub: USER_B_ID }, JWT_SECRET);
+
+    const response = await request(app)
+      .post("/v1/matches/chat/consent")
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send({ email: USER_B_EMAIL, targetUserId: USER_A_ID, confirm: true })
+      .expect(200);
+
+    expect(response.body.ok).toBe(true);
+    expect(matchCreateMock).toHaveBeenCalledOnce();
+    expect(matchFindFirstMock).toHaveBeenCalledTimes(3);
   });
 
   it("requires mutual consent before messages, then allows two-way chat", async () => {
@@ -379,5 +433,33 @@ describe("matches + messaging flow", () => {
     expect(threadForA.body.messages[0].isYou).toBe(true);
     expect(threadForA.body.messages[1].body).toBe("Likewise!");
     expect(threadForA.body.messages[1].isYou).toBe(false);
+  });
+
+  it("rechecks mutual consent while holding the match row lock", async () => {
+    const now = new Date();
+    matchState = {
+      id: MATCH_ID,
+      a: USER_A_ID,
+      b: USER_B_ID,
+      status: "chat_open",
+      aChatConfirmedAt: now,
+      bChatConfirmedAt: now,
+      chatOpenedAt: now,
+      closesAt: new Date(now.getTime() + 60_000),
+    };
+    queryRawMock.mockImplementationOnce(async () => {
+      matchState = { ...matchState!, bChatConfirmedAt: null, status: "chat_pending", chatOpenedAt: null };
+      return [{ id: MATCH_ID }] as never;
+    });
+    const tokenA = jwt.sign({ sub: USER_A_ID }, JWT_SECRET);
+
+    const response = await request(app)
+      .post("/v1/matches/chat/messages")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ email: USER_A_EMAIL, matchId: MATCH_ID, body: "This must not be sent." })
+      .expect(403);
+
+    expect(response.body.error).toBe("chat_not_ready");
+    expect(messageCreateMock).not.toHaveBeenCalled();
   });
 });

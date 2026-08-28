@@ -646,25 +646,37 @@ async function ensureMatch(userId: string, otherUserId: string) {
   if (existing) {
     return existing;
   }
+  const [a, b] = [userId, otherUserId].sort();
   const closesAt = computeIntroClosesAt();
-  return prisma.$transaction(async (tx) => {
-    const match = await tx.match.create({
-      data: {
-        a: userId,
-        b: otherUserId,
-        status: "chat_pending",
-        closesAt,
-      },
-    });
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const match = await tx.match.create({
+        data: {
+          a,
+          b,
+          status: "chat_pending",
+          closesAt,
+        },
+      });
 
-    await emitMatchCreated(tx, {
-      matchId: match.id,
-      userIds: [match.a, match.b].filter(Boolean) as string[],
-      status: match.status ?? "chat_pending",
-    });
+      await emitMatchCreated(tx, {
+        matchId: match.id,
+        userIds: [match.a, match.b].filter(Boolean) as string[],
+        status: match.status ?? "chat_pending",
+      });
 
-    return match;
-  });
+      return match;
+    });
+  } catch (error) {
+    if ((error as { code?: string } | null)?.code !== "P2002") {
+      throw error;
+    }
+    const concurrentlyCreated = await findMatchBetween(userId, otherUserId);
+    if (!concurrentlyCreated) {
+      throw error;
+    }
+    return concurrentlyCreated;
+  }
 }
 
 function computeIntroClosesAt(now = new Date()): Date {
@@ -1294,7 +1306,7 @@ router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "q
   }
 });
 
-router.post("/suggestions", async (req, res) => {
+router.post("/suggestions", requireFaceCheck("matching"), async (req, res) => {
   try {
     const { snapshot: rawSnapshot, yourName } = req.body || {};
     const snapshot = ensureSnapshot(rawSnapshot);
@@ -1795,17 +1807,49 @@ router.post(
     }
 
     const now = new Date();
-    const message = await prisma.$transaction(async (tx) => {
-      if (!match.chatOpenedAt) {
+    const sendResult = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "matches" WHERE "id" = ${match.id}::uuid FOR UPDATE
+      `;
+      const currentMatch = await tx.match.findUnique({ where: { id: match.id } });
+      if (!currentMatch || (currentMatch.a !== viewer.id && currentMatch.b !== viewer.id)) {
+        return { error: "not_part_of_match" as const };
+      }
+      const currentViewerIsA = currentMatch.a === viewer.id;
+      const currentYouConfirmed = Boolean(
+        currentViewerIsA ? currentMatch.aChatConfirmedAt : currentMatch.bChatConfirmedAt,
+      );
+      const currentThemConfirmed = Boolean(
+        currentViewerIsA ? currentMatch.bChatConfirmedAt : currentMatch.aChatConfirmedAt,
+      );
+      if (!(currentYouConfirmed && currentThemConfirmed)) {
+        return { error: "chat_not_ready" as const };
+      }
+
+      const currentPriorCount = await tx.matchMessage.count({ where: { matchId: currentMatch.id } });
+      if (isIntroWindowClosed(currentMatch, currentPriorCount > 0, now)) {
+        if (currentMatch.status !== "chat_closed") {
+          await tx.match.update({
+            where: { id: currentMatch.id },
+            data: { status: "chat_closed" },
+          });
+        }
+        return {
+          error: "chat_window_closed" as const,
+          closesAt: currentMatch.closesAt,
+        };
+      }
+
+      if (!currentMatch.chatOpenedAt) {
         await tx.match.update({
-          where: { id: match.id },
+          where: { id: currentMatch.id },
           data: { chatOpenedAt: now, status: "chat_open" },
         });
       }
 
       const created = await tx.matchMessage.create({
         data: {
-          matchId: match.id,
+          matchId: currentMatch.id,
           senderId: viewer.id,
           body: trimmedBody,
           createdAt: now,
@@ -1814,16 +1858,16 @@ router.post(
 
       await emitMessageReceived(tx, {
         messageId: created.id,
-        matchId: match.id,
+        matchId: currentMatch.id,
         senderId: viewer.id,
         createdAt: now.toISOString(),
       });
 
-      if (priorCount === 0) {
+      if (currentPriorCount === 0) {
         const warmIntroAction = await tx.conciergeAction.findFirst({
           where: {
             targetType: "match",
-            targetId: match.id,
+            targetId: currentMatch.id,
             actionType: WARM_INTRO_ACTION_TYPE,
             workflowStatus: "ready",
           },
@@ -1874,10 +1918,26 @@ router.post(
         }
       }
 
-      return created;
+      return { message: created, isFirstMessage: currentPriorCount === 0 };
     });
 
-    if (priorCount === 0) {
+    if ("error" in sendResult) {
+      if (sendResult.error === "chat_window_closed") {
+        res.status(410).json({
+          ok: false,
+          error: "chat_window_closed",
+          code: "CHAT_WINDOW_CLOSED",
+          userMessage: "This intro window expired before the first message. Wait for the next match drop.",
+          closesAt: sendResult.closesAt ? sendResult.closesAt.toISOString() : null,
+        });
+        return;
+      }
+      res.status(403).json({ ok: false, error: sendResult.error });
+      return;
+    }
+
+    const message = sendResult.message;
+    if (sendResult.isFirstMessage) {
       await recordMatchRankingOutcomeForUsers({
         userIds: [match.a, match.b],
         type: "first_message_sent",

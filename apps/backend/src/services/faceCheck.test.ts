@@ -128,6 +128,7 @@ describe("faceCheck processing", () => {
       status: "processing",
     } as never);
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
       faceCheckAttempt: {
         findUnique: vi.fn().mockResolvedValue({
           id: attemptId,
@@ -194,6 +195,7 @@ describe("faceCheck processing", () => {
       .mockResolvedValueOnce([0.98, 0.06, 0] as never);
 
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
       faceCheckAttempt: {
         findFirst: vi.fn().mockResolvedValue({ id: attemptId }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -213,6 +215,10 @@ describe("faceCheck processing", () => {
     expect(result.status).toBe("passed");
     expect(result.reasonCodes).toEqual([]);
     expect(result.profileMatchScore).toBe(0);
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.faceCheckAttempt.findFirst.mock.invocationCallOrder[0],
+    );
     expect(tx.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: userId },
@@ -263,6 +269,7 @@ describe("faceCheck processing", () => {
       .mockResolvedValueOnce([0.98, 0.06, 0] as never);
 
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: userId }]),
       faceCheckAttempt: {
         findFirst: vi.fn().mockResolvedValue({ id: attemptId }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
