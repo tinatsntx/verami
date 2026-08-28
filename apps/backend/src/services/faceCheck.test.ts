@@ -107,6 +107,11 @@ describe("faceCheck processing", () => {
         left: "facecheck/left.jpg",
         right: "facecheck/right.jpg",
       },
+      stepCapturedAt: {
+        front: "2026-03-05T12:00:01.000Z",
+        left: "2026-03-05T12:00:02.000Z",
+        right: "2026-03-05T12:00:03.000Z",
+      },
       createdAt: new Date("2026-03-05T12:00:00.000Z"),
       status: "pending",
     } as never);
@@ -168,6 +173,11 @@ describe("faceCheck processing", () => {
         front: "facecheck/front.jpg",
         left: "facecheck/left.jpg",
         smile: "facecheck/smile.jpg",
+      },
+      stepCapturedAt: {
+        front: "2026-03-05T12:00:01.000Z",
+        left: "2026-03-05T12:00:02.000Z",
+        smile: "2026-03-05T12:00:03.000Z",
       },
       createdAt: new Date("2026-03-05T12:00:00.000Z"),
       status: "pending",

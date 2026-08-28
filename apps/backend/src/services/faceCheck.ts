@@ -534,11 +534,10 @@ export async function saveFaceCheckStepKey(
     step: FaceCheckStep;
     key: string;
     nonce: string;
-    capturedAt?: Date;
     contentHash?: string | null;
   },
 ): Promise<{ capturedSteps: number; totalSteps: number }> {
-  const { attemptId, userId, step, key, nonce, capturedAt, contentHash } = input;
+  const { attemptId, userId, step, key, nonce, contentHash } = input;
   const attempt = await prisma.faceCheckAttempt.findUnique({
     where: { id: attemptId },
     select: {
@@ -546,7 +545,6 @@ export async function saveFaceCheckStepKey(
       status: true,
       challengeSteps: true,
       stepNonces: true,
-      stepCapturedAt: true,
       stepHashes: true,
       selfieKeys: true,
       expiresAt: true,
@@ -562,7 +560,7 @@ export async function saveFaceCheckStepKey(
   if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
     throw new Error("facecheck_attempt_expired");
   }
-  if (attempt.status === "passed") {
+  if (attempt.status !== "pending") {
     throw new Error("facecheck_already_complete");
   }
 
@@ -588,14 +586,11 @@ export async function saveFaceCheckStepKey(
     }
     currentHashes[step] = normalizedHash;
   }
-  const currentCapturedAt = parseCapturedAtMap(attempt.stepCapturedAt);
-  currentCapturedAt[step] = (capturedAt ?? new Date()).toISOString();
   current[step] = key;
   const reserved = await prisma.faceCheckAttempt.updateMany({
     where: { id: attemptId, userId, updatedAt: attempt.updatedAt },
     data: {
       selfieKeys: current as unknown as Prisma.InputJsonValue,
-      stepCapturedAt: currentCapturedAt as unknown as Prisma.InputJsonValue,
       stepHashes: currentHashes as unknown as Prisma.InputJsonValue,
       status: "pending",
       processingError: null,
@@ -608,6 +603,95 @@ export async function saveFaceCheckStepKey(
     capturedSteps: Object.keys(current).length,
     totalSteps: challengeSteps.length,
   };
+}
+
+export async function finalizeFaceCheckStepUpload(input: {
+  attemptId: string;
+  userId: string;
+  step: FaceCheckStep;
+  key: string;
+  capturedAt?: Date;
+}): Promise<{ capturedSteps: number; totalSteps: number }> {
+  const attempt = await prisma.faceCheckAttempt.findUnique({
+    where: { id: input.attemptId },
+    select: {
+      userId: true,
+      status: true,
+      challengeSteps: true,
+      stepCapturedAt: true,
+      selfieKeys: true,
+      expiresAt: true,
+      updatedAt: true,
+    },
+  });
+  if (!attempt || attempt.userId !== input.userId) {
+    throw new Error("facecheck_attempt_not_found");
+  }
+  if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
+    throw new Error("facecheck_attempt_expired");
+  }
+  if (attempt.status !== "pending") {
+    throw new Error("facecheck_already_complete");
+  }
+  const stepMap = parseAttemptStepMap(attempt.selfieKeys);
+  if (stepMap[input.step] !== input.key) {
+    throw new Error("facecheck_upload_not_reserved");
+  }
+  const capturedAtMap = parseCapturedAtMap(attempt.stepCapturedAt);
+  capturedAtMap[input.step] = (input.capturedAt ?? new Date()).toISOString();
+  const finalized = await prisma.faceCheckAttempt.updateMany({
+    where: {
+      id: input.attemptId,
+      userId: input.userId,
+      status: "pending",
+      updatedAt: attempt.updatedAt,
+    },
+    data: {
+      stepCapturedAt: capturedAtMap as unknown as Prisma.InputJsonValue,
+    },
+  });
+  if (finalized.count !== 1) {
+    throw new Error("facecheck_upload_not_finalized");
+  }
+  return {
+    capturedSteps: Object.keys(capturedAtMap).length,
+    totalSteps: parseChallengeSteps(attempt.challengeSteps).length,
+  };
+}
+
+export async function validateFaceCheckAttemptReadyForSubmit(input: {
+  attemptId: string;
+  userId: string;
+}): Promise<void> {
+  const attempt = await prisma.faceCheckAttempt.findUnique({
+    where: { id: input.attemptId },
+    select: {
+      userId: true,
+      status: true,
+      challengeSteps: true,
+      stepCapturedAt: true,
+      selfieKeys: true,
+      expiresAt: true,
+    },
+  });
+  if (!attempt || attempt.userId !== input.userId) {
+    throw new Error("facecheck_attempt_not_found");
+  }
+  if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
+    throw new Error("facecheck_attempt_expired");
+  }
+  if (attempt.status !== "pending") {
+    throw new Error("facecheck_already_complete");
+  }
+  const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
+  const stepMap = parseAttemptStepMap(attempt.selfieKeys);
+  const capturedAtMap = parseCapturedAtMap(attempt.stepCapturedAt);
+  if (challengeSteps.some((step) => !stepMap[step])) {
+    throw new Error("facecheck_missing_steps");
+  }
+  if (challengeSteps.some((step) => !capturedAtMap[step])) {
+    throw new Error("facecheck_upload_in_progress");
+  }
 }
 
 export async function clearFaceCheckStepKey(input: {
@@ -648,7 +732,6 @@ export async function clearFaceCheckStepKey(input: {
     },
     data: {
       selfieKeys: current as unknown as Prisma.InputJsonValue,
-      stepCapturedAt: currentCapturedAt as unknown as Prisma.InputJsonValue,
       stepHashes: currentHashes as unknown as Prisma.InputJsonValue,
     },
   });
@@ -766,17 +849,10 @@ async function computeDuplicateRisk(challengeEmbedding: number[], userId: string
   return Number(maxSimilarity.toFixed(3));
 }
 
-async function cleanupAttemptImages(stepMap: FaceCheckAttemptStepMap): Promise<void> {
+async function cleanupAttemptImages(stepMap: FaceCheckAttemptStepMap): Promise<boolean> {
   const keys = Object.values(stepMap).filter((value): value is string => typeof value === "string" && value.length > 0);
-  await Promise.all(
-    keys.map(async (key) => {
-      try {
-        await deleteTrustMedia("facecheck", key);
-      } catch {
-        // Best-effort cleanup.
-      }
-    }),
-  );
+  const results = await Promise.allSettled(keys.map((key) => deleteTrustMedia("facecheck", key)));
+  return results.every((result) => result.status === "fulfilled");
 }
 
 async function updateAttemptFailure(attemptId: string, reasonCodes: string[], error?: unknown): Promise<void> {
@@ -802,14 +878,18 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
   if (attempt) {
     const stepMap = parseAttemptStepMap(attempt.selfieKeys);
     if (Object.keys(stepMap).length) {
-      await cleanupAttemptImages(stepMap);
-      await prisma.faceCheckAttempt.update({
-        where: { id: attemptId },
-        data: {
-          selfieKeys: Prisma.JsonNull,
-          mediaDeletedAt: new Date(),
-        },
-      });
+      const mediaDeleted = await cleanupAttemptImages(stepMap);
+      if (mediaDeleted) {
+        await prisma.faceCheckAttempt.update({
+          where: { id: attemptId },
+          data: {
+            selfieKeys: Prisma.JsonNull,
+            mediaDeletedAt: new Date(),
+          },
+        });
+      } else {
+        console.error("facecheck rejected media cleanup incomplete", { attemptId });
+      }
     }
     await prisma.user.update({
       where: { id: attempt.userId },
@@ -859,7 +939,7 @@ export async function validateFaceCheckStepUpload(input: {
   if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
     throw new Error("facecheck_attempt_expired");
   }
-  if (attempt.status === "passed") {
+  if (attempt.status !== "pending") {
     throw new Error("facecheck_already_complete");
   }
   const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
@@ -894,6 +974,7 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       userId: true,
       challengeSteps: true,
       selfieKeys: true,
+      stepCapturedAt: true,
       createdAt: true,
       status: true,
     },
@@ -904,6 +985,10 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
 
   const stepMap = parseAttemptStepMap(attempt.selfieKeys);
   const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
+  const capturedAtMap = parseCapturedAtMap(attempt.stepCapturedAt);
+  if (challengeSteps.some((step) => stepMap[step] && !capturedAtMap[step])) {
+    throw new Error("facecheck_upload_in_progress");
+  }
   const missingRequiredStep = challengeSteps.find((step) => !stepMap[step]);
   if (missingRequiredStep) {
     await updateAttemptFailure(attempt.id, [`missing_step_${missingRequiredStep}`]);
@@ -1070,14 +1155,18 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
     });
 
     if (!shouldStoreRawFaceCheckImages()) {
-      await cleanupAttemptImages(stepMap);
-      await prisma.faceCheckAttempt.update({
-        where: { id: attempt.id },
-        data: {
-          selfieKeys: Prisma.JsonNull,
-          mediaDeletedAt: new Date(),
-        },
-      });
+      const mediaDeleted = await cleanupAttemptImages(stepMap);
+      if (mediaDeleted) {
+        await prisma.faceCheckAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            selfieKeys: Prisma.JsonNull,
+            mediaDeletedAt: new Date(),
+          },
+        });
+      } else {
+        console.error("facecheck processed media cleanup incomplete", { attemptId: attempt.id });
+      }
     }
 
     return {

@@ -283,7 +283,12 @@ async function purgeFaceCheckMedia(now = new Date(), dryRun = false): Promise<nu
       continue;
     }
     if (!dryRun) {
-      await Promise.all(keys.map((key) => deleteTrustMedia("facecheck", key).catch(() => undefined)));
+      const deletionResults = await Promise.allSettled(
+        keys.map((key) => deleteTrustMedia("facecheck", key)),
+      );
+      if (deletionResults.some((result) => result.status === "rejected")) {
+        continue;
+      }
       await prisma.faceCheckAttempt.update({
         where: { id: attempt.id },
         data: {

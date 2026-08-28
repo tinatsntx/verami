@@ -29,8 +29,10 @@ import {
   clearFaceCheckStepKey,
   createFaceCheckAttempt,
   faceCheckEnabled,
+  finalizeFaceCheckStepUpload,
   getFaceCheckState,
   saveFaceCheckStepKey,
+  validateFaceCheckAttemptReadyForSubmit,
   validateFaceCheckStepUpload,
 } from "../services/faceCheck";
 import {
@@ -496,7 +498,14 @@ function mapFaceCheckStepUploadError(error: unknown): Error {
   if (reason === "facecheck_attempt_not_found") {
     return new AppError(404, "NOT_FOUND", "Face Check attempt not found.", { reason });
   }
-  if (reason === "facecheck_already_complete" || reason === "facecheck_step_already_uploaded") {
+  if (
+    reason === "facecheck_already_complete" ||
+    reason === "facecheck_step_already_uploaded" ||
+    reason === "facecheck_missing_steps" ||
+    reason === "facecheck_upload_in_progress" ||
+    reason === "facecheck_upload_not_reserved" ||
+    reason === "facecheck_upload_not_finalized"
+  ) {
     return new AppError(409, "CONFLICT", "This face capture step was already submitted.", { reason });
   }
   if (reason === "facecheck_attempt_expired") {
@@ -1085,7 +1094,6 @@ router.post(
         step,
         key: storageKey,
         nonce,
-        capturedAt: new Date(),
         contentHash,
       });
     } catch (error) {
@@ -1093,6 +1101,13 @@ router.post(
     }
     try {
       await uploadFaceCheckMediaAtKey(storageKey, file);
+      await finalizeFaceCheckStepUpload({
+        attemptId,
+        userId,
+        step,
+        key: storageKey,
+        capturedAt: new Date(),
+      });
     } catch (error: any) {
       let mediaRemoved = false;
       try {
@@ -1149,19 +1164,10 @@ router.post(
     }
 
     const attemptId = (req.params as { attemptId: string }).attemptId;
-    const attempt = await prisma.faceCheckAttempt.findUnique({
-      where: { id: attemptId },
-      select: { id: true, userId: true, expiresAt: true },
-    });
-    if (!attempt || attempt.userId !== userId) {
-      throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", {
-        reason: "facecheck_attempt_not_found",
-      });
-    }
-    if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
-      throw new AppError(410, "GONE", "This Face Check session expired. Start a new check.", {
-        reason: "facecheck_attempt_expired",
-      });
+    try {
+      await validateFaceCheckAttemptReadyForSubmit({ attemptId, userId });
+    } catch (error) {
+      throw mapFaceCheckStepUploadError(error);
     }
 
     enqueueFaceCheckAttempt(attemptId);

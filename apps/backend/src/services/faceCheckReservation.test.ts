@@ -1,7 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "../db/prisma";
-import { clearFaceCheckStepKey, saveFaceCheckStepKey } from "./faceCheck";
+import {
+  clearFaceCheckStepKey,
+  finalizeFaceCheckStepUpload,
+  saveFaceCheckStepKey,
+  validateFaceCheckAttemptReadyForSubmit,
+} from "./faceCheck";
 
 const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userId = "11111111-1111-4111-8111-111111111111";
@@ -61,6 +66,7 @@ describe("Face Check media reservations", () => {
         }),
       }),
     );
+    expect(updateManyMock.mock.calls[0]?.[0]?.data).not.toHaveProperty("stepCapturedAt");
   });
 
   it("rejects a reservation when another request wins the optimistic update", async () => {
@@ -76,6 +82,54 @@ describe("Face Check media reservations", () => {
         nonce: "nonce-front",
       }),
     ).rejects.toThrow("facecheck_step_already_uploaded");
+  });
+
+  it("marks a reserved step complete only after its media upload succeeds", async () => {
+    findUniqueMock.mockResolvedValue(
+      pendingAttempt({
+        selfieKeys: { front: storageKey },
+      }),
+    );
+    updateManyMock.mockResolvedValue({ count: 1 });
+
+    await expect(
+      finalizeFaceCheckStepUpload({
+        attemptId,
+        userId,
+        step: "front",
+        key: storageKey,
+        capturedAt: updatedAt,
+      }),
+    ).resolves.toEqual({ capturedSteps: 1, totalSteps: 3 });
+
+    expect(updateManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: "pending", updatedAt }),
+        data: {
+          stepCapturedAt: { front: updatedAt.toISOString() },
+        },
+      }),
+    );
+  });
+
+  it("rejects submit while a reserved upload lacks completion metadata", async () => {
+    findUniqueMock.mockResolvedValue(
+      pendingAttempt({
+        selfieKeys: {
+          front: storageKey,
+          left: "verification/facecheck/left.jpg",
+          right: "verification/facecheck/right.jpg",
+        },
+        stepCapturedAt: {
+          left: "2026-08-28T01:00:01.000Z",
+          right: "2026-08-28T01:00:02.000Z",
+        },
+      }),
+    );
+
+    await expect(
+      validateFaceCheckAttemptReadyForSubmit({ attemptId, userId }),
+    ).rejects.toThrow("facecheck_upload_in_progress");
   });
 
   it("only clears the reservation that still references the failed upload key", async () => {
