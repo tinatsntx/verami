@@ -24,6 +24,19 @@ const allowDevImpersonation =
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const BEARER_PROVISIONING_MAX_AGE_SECONDS = 5 * 60;
+const BEARER_PROVISIONING_CLOCK_SKEW_SECONDS = 60;
+
+const isFreshProvisioningToken = (issuedAtSeconds?: number | null): boolean => {
+  if (typeof issuedAtSeconds !== "number" || !Number.isFinite(issuedAtSeconds)) {
+    return false;
+  }
+  const ageSeconds = Date.now() / 1000 - issuedAtSeconds;
+  return (
+    ageSeconds >= -BEARER_PROVISIONING_CLOCK_SKEW_SECONDS &&
+    ageSeconds <= BEARER_PROVISIONING_MAX_AGE_SECONDS
+  );
+};
 
 const isEmail = (value: string | null | undefined): value is string => {
   if (!value) return false;
@@ -99,6 +112,12 @@ const resolveUserId = async (
   });
   if (existing) {
     return existing.id;
+  }
+
+  // Account creation is limited to the immediate sign-in exchange. A long-lived
+  // bearer must never become an implicit recovery credential after deletion.
+  if (!isFreshProvisioningToken(issuedAtSeconds)) {
+    return null;
   }
 
   const created = await prisma.user.create({

@@ -91,6 +91,20 @@ function toRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+export function ensureDeletedIdentityMetadata(
+  existing: unknown,
+  deletingEmail: string | null | undefined,
+): Record<string, unknown> {
+  const current = toRecord(existing);
+  if (typeof current.deletedIdentityHash === "string" && current.deletedIdentityHash.length > 0) {
+    return current;
+  }
+  if (deletingEmail) {
+    return { ...current, deletedIdentityHash: hashDeletedIdentity(deletingEmail) };
+  }
+  throw new Error("deleted_identity_hash_missing");
+}
+
 function serializeJobError(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
@@ -239,9 +253,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           where: { id: current.userId },
           select: { email: true },
         });
-        const deletionMetadata = deletingUser?.email
-          ? { ...toRecord(current.metadata), deletedIdentityHash: hashDeletedIdentity(deletingUser.email) }
-          : current.metadata;
+        const deletionMetadata = ensureDeletedIdentityMetadata(current.metadata, deletingUser?.email);
 
         await tx.accountDeletionRequest.update({
           where: { id: request.id },

@@ -65,6 +65,20 @@ describe('bearer authentication after account deletion', () => {
     expect(userCreateMock).not.toHaveBeenCalled();
   });
 
+  it('does not provision a missing account from an old email bearer without deletion metadata', async () => {
+    userFindUniqueMock.mockResolvedValue(null);
+    deletionFindFirstMock.mockResolvedValue(null);
+    const token = jwt.sign(
+      { sub: 'legacy-deleted@example.com', email: 'legacy-deleted@example.com', iat: 1_700_000_000 },
+      'test-jwt-secret',
+      { noTimestamp: true },
+    );
+
+    await request(app).get('/member').set('Authorization', `Bearer ${token}`).expect(401);
+
+    expect(userCreateMock).not.toHaveBeenCalled();
+  });
+
   it('rejects an opaque subject when no active account exists', async () => {
     userFindUniqueMock.mockResolvedValue(null);
     const token = jwt.sign({ sub: 'deleted-opaque-user', roles: ['admin'] }, 'test-jwt-secret');
