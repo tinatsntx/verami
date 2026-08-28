@@ -39,15 +39,15 @@ export const createApp = () => {
     res.json({ status: 'ok', environment: env.NODE_ENV });
   });
   app.post('/webhooks/ping', (req, res) => {
-    logger.info('[PING]', { headers: req.headers, body: req.body });
+    logger.info('[PING]', { method: req.method, path: req.path });
     res.status(200).send('ok');
   });
   app.post('/webhooks/twilio/sms', (req, res) => {
-    logger.info('[TWILIO SMS INBOUND]', { body: req.body });
+    logger.info('[TWILIO SMS INBOUND]', { method: req.method, path: req.path });
     res.type('text/xml').status(200).send('<Response></Response>');
   });
   app.post('/webhooks/twilio/voice', (req, res) => {
-    logger.info('[TWILIO VOICE INBOUND]', { body: req.body });
+    logger.info('[TWILIO VOICE INBOUND]', { method: req.method, path: req.path });
     res
       .type('text/xml')
       .status(200)

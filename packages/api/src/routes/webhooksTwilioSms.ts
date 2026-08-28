@@ -56,7 +56,7 @@ router.post("/webhooks/twilio/sms", async (req, res) => {
   const requestUrl = `${env.PUBLIC_BASE_URL}${req.originalUrl}`;
   const valid = twilio.validateRequest(env.TWILIO_AUTH_TOKEN, signature, requestUrl, req.body);
   if (!valid) {
-    logger.warn({ path: req.originalUrl }, "Twilio signature validation failed");
+    logger.warn({ path: req.path }, "Twilio signature validation failed");
     return res.type("text/xml").status(403).send("<Response></Response>");
   }
 

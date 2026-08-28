@@ -59,12 +59,12 @@ export function createApp() {
     })
   );
   app.post("/webhooks/ping", (req, res) => {
-    logger.info({ headers: req.headers, body: req.body }, "[PING]");
+    logger.info({ method: req.method, path: req.path }, "[PING]");
     res.status(200).send("ok");
   });
   app.use("/", twilioSmsWebhookRouter as unknown as express.RequestHandler);
   app.post("/webhooks/twilio/voice", (req, res) => {
-    logger.info({ body: req.body }, "[TWILIO VOICE INBOUND]");
+    logger.info({ method: req.method, path: req.path }, "[TWILIO VOICE INBOUND]");
     res
       .type("text/xml")
       .status(200)

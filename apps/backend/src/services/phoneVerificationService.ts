@@ -157,7 +157,15 @@ export function resolveProvider() {
   return provider;
 }
 
+export function assertPhoneVerificationProviderAvailable(): void {
+  if (process.env.NODE_ENV !== "production") return;
+  if (!isTwilio || !accountSid || !authToken || !serviceSid) {
+    throw buildPhoneError("phone_provider_unavailable");
+  }
+}
+
 export async function startPhoneVerification(input: PhoneVerificationStartInput): Promise<StartResult> {
+  assertPhoneVerificationProviderAvailable();
   const payload = phoneVerificationStartSchema.parse(input);
   const normalizedEmail = payload.email.trim().toLowerCase();
   const normalizedPhone = normalizePhone(payload.phone, payload.country);
@@ -317,6 +325,7 @@ export async function startPhoneVerification(input: PhoneVerificationStartInput)
 }
 
 export async function checkPhoneVerification(input: PhoneVerificationCheckInput): Promise<CheckResult> {
+  assertPhoneVerificationProviderAvailable();
   const payload = phoneVerificationCheckSchema.parse(input);
   const normalizedEmail = payload.email.trim().toLowerCase();
   const normalizedPhone = normalizePhone(payload.phone, payload.country);

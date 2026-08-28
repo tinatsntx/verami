@@ -23,6 +23,7 @@ import {
   generateChemistryInsightsV2,
   parseChemistryConsentV2,
   sanitizeChemistryInsightsV2,
+  downloadChemistrySourcePhotoBytes,
 } from "./chemistryV2";
 
 afterEach(() => {
@@ -45,9 +46,20 @@ describe("chemistry v2 helpers", () => {
       12,
     );
 
-    expect(photos).toHaveLength(2);
+    expect(photos).toHaveLength(1);
     expect(photos[0]?.id).toBe(buildChemistryProfilePhotoId("profile-photos/user-1/photo-a.jpg"));
-    expect(photos[1]?.kind).toBe("remote");
+    expect(photos[0]?.kind).toBe("stored");
+  });
+
+  it("never fetches member-controlled remote photo URLs", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    await expect(
+      downloadChemistrySourcePhotoBytes("https://cdn.example.com/photo-b.jpg"),
+    ).rejects.toThrow("chemistry_remote_photo_blocked");
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fetchSpy.mockRestore();
   });
 
   it("filters unavailable photo ids from consent payloads", () => {

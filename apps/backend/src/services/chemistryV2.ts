@@ -1,5 +1,4 @@
 import { createHash } from "crypto";
-import { isIP } from "net";
 
 import sharp from "sharp";
 import { z } from "zod";
@@ -16,8 +15,6 @@ export const CHEMISTRY_V2_EXCLUSIONS = [
 ] as const;
 
 const DEFAULT_CONFIDENCE = 0.42;
-const REMOTE_FETCH_TIMEOUT_MS = 10_000;
-const REMOTE_FETCH_MAX_BYTES = 12 * 1024 * 1024;
 const PROVIDER_IMAGE_MAX_DIMENSION = 1280;
 const PROVIDER_IMAGE_QUALITY = 72;
 const OPENAI_PROVIDER_NAME = "openai_visual_profile_v1";
@@ -42,7 +39,6 @@ const bannedStringPatterns = [
   /ethnicity/i,
 ];
 
-const remoteBlockedHosts = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
 const CHEMISTRY_ALLOWED_AESTHETICS = [
   "polished",
   "minimalist",
@@ -411,42 +407,6 @@ function sanitizeTokenList(values: unknown, max = 8): string[] {
   return output;
 }
 
-function isPrivateIp(hostname: string): boolean {
-  const ipVersion = isIP(hostname);
-  if (ipVersion === 4) {
-    if (hostname.startsWith("10.") || hostname.startsWith("127.") || hostname.startsWith("192.168.")) {
-      return true;
-    }
-    const secondOctet = Number.parseInt(hostname.split(".")[1] ?? "", 10);
-    if (hostname.startsWith("172.") && secondOctet >= 16 && secondOctet <= 31) {
-      return true;
-    }
-    if (hostname.startsWith("169.254.")) {
-      return true;
-    }
-  }
-  if (ipVersion === 6) {
-    const normalized = hostname.toLowerCase();
-    return normalized === "::1" || normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80:");
-  }
-  return false;
-}
-
-function assertSafeRemoteUrl(rawValue: string): URL {
-  const parsed = new URL(rawValue);
-  if (!/^https?:$/i.test(parsed.protocol)) {
-    throw new Error("chemistry_remote_photo_invalid");
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error("chemistry_remote_photo_invalid");
-  }
-  const hostname = parsed.hostname.trim().toLowerCase();
-  if (!hostname.length || remoteBlockedHosts.has(hostname) || hostname.endsWith(".local") || isPrivateIp(hostname)) {
-    throw new Error("chemistry_remote_photo_blocked");
-  }
-  return parsed;
-}
-
 export function buildChemistryProfilePhotoId(value: string): string {
   const digest = createHash("sha256").update(value.trim()).digest("hex").slice(0, 16);
   return `chem_${digest}`;
@@ -468,17 +428,13 @@ export function buildChemistrySelectableProfilePhotos(values: unknown, maxPhotos
     }
     const key = normalizeProfilePhotoStorageKey(trimmed);
     if (!key) {
-      try {
-        assertSafeRemoteUrl(trimmed);
-      } catch {
-        continue;
-      }
+      continue;
     }
     seen.add(trimmed);
     output.push({
       id: buildChemistryProfilePhotoId(trimmed),
       sourceValue: trimmed,
-      kind: key ? "stored" : "remote",
+      kind: "stored",
     });
     if (output.length >= maxPhotos) {
       break;
@@ -557,30 +513,7 @@ export async function downloadChemistrySourcePhotoBytes(sourceValue: string): Pr
   if (key) {
     return downloadProfilePhotoBytes(key);
   }
-  const url = assertSafeRemoteUrl(sourceValue);
-  const response = await fetch(url, {
-    headers: {
-      accept: "image/*",
-      "user-agent": "verami-chemistry-v2/1.0",
-    },
-    signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new Error("chemistry_remote_photo_unavailable");
-  }
-  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-  if (!contentType.startsWith("image/")) {
-    throw new Error("chemistry_remote_photo_invalid");
-  }
-  const contentLength = Number.parseInt(response.headers.get("content-length") ?? "", 10);
-  if (Number.isFinite(contentLength) && contentLength > REMOTE_FETCH_MAX_BYTES) {
-    throw new Error("chemistry_remote_photo_too_large");
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length > REMOTE_FETCH_MAX_BYTES) {
-    throw new Error("chemistry_remote_photo_too_large");
-  }
-  return bytes;
+  throw new Error("chemistry_remote_photo_blocked");
 }
 
 export async function analyzeChemistryV2Photo(input: {
