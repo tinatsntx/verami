@@ -154,9 +154,9 @@ describe("admin chemistry rerank evaluation route", () => {
 
   beforeEach(() => {
     buildChemistryRerankEvaluationMock.mockReset();
-    userFindUniqueMock.mockReset().mockImplementation(async (args: any) => ({
+    userFindUniqueMock.mockReset().mockImplementation((async (args: any) => ({
       id: args.where.id,
-    }) as any);
+    })) as any);
   });
 
   it("requires authentication before exposing the evaluation contract", async () => {

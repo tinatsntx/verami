@@ -19,9 +19,9 @@ describe("admin waitlist contact export", () => {
   });
 
   const mockActivePrincipal = () =>
-    vi.spyOn(prisma.user, "findUnique").mockImplementation(async (args: any) => ({
+    vi.spyOn(prisma.user, "findUnique").mockImplementation((async (args: any) => ({
       id: args.where.id,
-    }) as any);
+    })) as any);
 
   it("requires admin authorization before reading waitlist contacts", async () => {
     mockActivePrincipal();

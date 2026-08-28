@@ -196,9 +196,9 @@ describe('admin journey experiment readout route', () => {
 
   beforeEach(() => {
     buildJourneyExperimentReadoutMock.mockReset();
-    userFindUniqueMock.mockReset().mockImplementation(async (args: any) => ({
+    userFindUniqueMock.mockReset().mockImplementation((async (args: any) => ({
       id: args.where.id,
-    }) as any);
+    })) as any);
   });
 
   it('requires authentication before exposing experiment readouts', async () => {

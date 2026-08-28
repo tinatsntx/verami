@@ -18,9 +18,9 @@ describe("admin route security headers and authorization", () => {
   const app = createApp();
 
   beforeEach(() => {
-    vi.spyOn(prisma.user, "findUnique").mockImplementation(async (args: any) => ({
+    vi.spyOn(prisma.user, "findUnique").mockImplementation((async (args: any) => ({
       id: args.where.id,
-    }) as any);
+    })) as any);
   });
 
   afterEach(() => {
