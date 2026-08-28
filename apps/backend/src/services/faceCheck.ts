@@ -785,6 +785,58 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
   }
 }
 
+export async function validateFaceCheckStepUpload(input: {
+  attemptId: string;
+  userId: string;
+  step: FaceCheckStep;
+  nonce: string;
+  contentHash?: string | null;
+}): Promise<void> {
+  const attempt = await prisma.faceCheckAttempt.findUnique({
+    where: { id: input.attemptId },
+    select: {
+      userId: true,
+      status: true,
+      challengeSteps: true,
+      stepNonces: true,
+      stepHashes: true,
+      selfieKeys: true,
+      expiresAt: true,
+    },
+  });
+  if (!attempt || attempt.userId !== input.userId) {
+    throw new Error("facecheck_attempt_not_found");
+  }
+  if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
+    throw new Error("facecheck_attempt_expired");
+  }
+  if (attempt.status === "passed") {
+    throw new Error("facecheck_already_complete");
+  }
+  const challengeSteps = parseChallengeSteps(attempt.challengeSteps);
+  if (!challengeSteps.includes(input.step)) {
+    throw new Error("facecheck_step_not_requested");
+  }
+  const expectedNonce = parseStepNonces(attempt.stepNonces)[input.step];
+  if (expectedNonce && expectedNonce !== input.nonce) {
+    throw new Error("facecheck_invalid_nonce");
+  }
+  if (parseAttemptStepMap(attempt.selfieKeys)[input.step]) {
+    throw new Error("facecheck_step_already_uploaded");
+  }
+  const normalizedHash = typeof input.contentHash === "string" ? input.contentHash.trim() : "";
+  if (normalizedHash.length > 0) {
+    const priorHashes = new Set(
+      Object.values(parseStepHashes(attempt.stepHashes)).filter(
+        (entry): entry is string => Boolean(entry),
+      ),
+    );
+    if (priorHashes.has(normalizedHash)) {
+      throw new Error("facecheck_replay_detected");
+    }
+  }
+}
+
 export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCheckProcessResult> {
   const attempt = await prisma.faceCheckAttempt.findUnique({
     where: { id: attemptId },

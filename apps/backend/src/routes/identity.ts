@@ -30,6 +30,7 @@ import {
   faceCheckEnabled,
   getFaceCheckState,
   saveFaceCheckStepKey,
+  validateFaceCheckStepUpload,
 } from "../services/faceCheck";
 import {
   addChemistryPhotoFromScanSession,
@@ -47,7 +48,7 @@ import {
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
 } from "../services/profilePhotoStorage";
-import { uploadFaceCheckMedia } from "../services/trustMediaStorage";
+import { deleteTrustMedia, uploadFaceCheckMedia } from "../services/trustMediaStorage";
 import {
   checkPhoneVerification,
   startPhoneVerification,
@@ -484,6 +485,30 @@ const chemistryScanCompleteSchema = z
     uploadedAssets: z.coerce.number().int().min(0).max(300).optional(),
   })
   .strict();
+
+function mapFaceCheckStepUploadError(error: unknown): Error {
+  const reason = (error as { message?: string })?.message ?? "facecheck_upload_rejected";
+  if (reason === "facecheck_attempt_not_found") {
+    return new AppError(404, "NOT_FOUND", "Face Check attempt not found.", { reason });
+  }
+  if (reason === "facecheck_already_complete" || reason === "facecheck_step_already_uploaded") {
+    return new AppError(409, "CONFLICT", "This face capture step was already submitted.", { reason });
+  }
+  if (reason === "facecheck_attempt_expired") {
+    return new AppError(410, "GONE", "This Face Check session expired. Start a new check.", { reason });
+  }
+  if (reason === "facecheck_invalid_nonce" || reason === "facecheck_step_not_requested") {
+    return new AppError(400, "VALIDATION_ERROR", "This capture does not match the active Face Check challenge.", {
+      reason,
+    });
+  }
+  if (reason === "facecheck_replay_detected") {
+    return new AppError(409, "CONFLICT", "Duplicate capture detected. Please take a fresh photo.", {
+      reason,
+    });
+  }
+  return error instanceof Error ? error : new Error(reason);
+}
 
 const chemistryScanSelectionSchema = z
   .object({
@@ -1041,6 +1066,12 @@ router.post(
     const attemptId = (req.params as { attemptId: string }).attemptId;
     const step = parsedBody.data.step;
     const nonce = parsedBody.data.nonce;
+    const contentHash = createHash("sha256").update(file.buffer).digest("hex");
+    try {
+      await validateFaceCheckStepUpload({ attemptId, userId, step, nonce, contentHash });
+    } catch (error) {
+      throw mapFaceCheckStepUploadError(error);
+    }
     let storageKey: string;
     try {
       storageKey = await uploadFaceCheckMedia(userId, attemptId, step, file);
@@ -1050,7 +1081,6 @@ router.post(
         retryable: true,
       });
     }
-    const contentHash = createHash("sha256").update(file.buffer).digest("hex");
     try {
       await saveFaceCheckStepKey({
         attemptId,
@@ -1062,27 +1092,16 @@ router.post(
         contentHash,
       });
     } catch (error: any) {
-      const reason = error?.message ?? "facecheck_upload_rejected";
-      if (reason === "facecheck_attempt_not_found") {
-        throw new AppError(404, "NOT_FOUND", "Face Check attempt not found.", { reason });
-      }
-      if (reason === "facecheck_already_complete" || reason === "facecheck_step_already_uploaded") {
-        throw new AppError(409, "CONFLICT", "This face capture step was already submitted.", { reason });
-      }
-      if (reason === "facecheck_attempt_expired") {
-        throw new AppError(410, "GONE", "This Face Check session expired. Start a new check.", { reason });
-      }
-      if (reason === "facecheck_invalid_nonce" || reason === "facecheck_step_not_requested") {
-        throw new AppError(400, "VALIDATION_ERROR", "This capture does not match the active Face Check challenge.", {
-          reason,
+      try {
+        await deleteTrustMedia("facecheck", storageKey);
+      } catch (cleanupError: any) {
+        console.error("facecheck rejected upload cleanup failed", {
+          attemptId,
+          step,
+          reason: cleanupError?.message ?? "facecheck_cleanup_failed",
         });
       }
-      if (reason === "facecheck_replay_detected") {
-        throw new AppError(409, "CONFLICT", "Duplicate capture detected. Please take a fresh photo.", {
-          reason,
-        });
-      }
-      throw error;
+      throw mapFaceCheckStepUploadError(error);
     }
 
     res.json({
