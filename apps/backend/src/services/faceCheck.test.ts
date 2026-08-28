@@ -29,11 +29,13 @@ function buildDetection(noseX: number) {
 describe("faceCheck processing", () => {
   const faceCheckCountMock = vi.spyOn(prisma.faceCheckAttempt, "count");
   const faceCheckCreateMock = vi.spyOn(prisma.faceCheckAttempt, "create");
+  const faceCheckUpdateManyMock = vi.spyOn(prisma.faceCheckAttempt, "updateMany");
   const faceCheckFindUniqueMock = vi.spyOn(prisma.faceCheckAttempt, "findUnique");
   const userFindManyMock = vi.spyOn(prisma.user, "findMany");
   const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
   const userUpdateMock = vi.spyOn(prisma.user, "update");
   const transactionMock = vi.spyOn(prisma, "$transaction");
+  const queryRawMock = vi.spyOn(prisma, "$queryRaw");
   const downloadTrustMediaMock = vi.spyOn(trustMediaStorage, "downloadTrustMedia");
   const verifySelfieMock = vi.spyOn(selfieVerification, "verifySelfie");
   const detectFaceAndLandmarksMock = vi.spyOn(shared, "detectFaceAndLandmarks");
@@ -52,12 +54,15 @@ describe("faceCheck processing", () => {
 
     faceCheckCountMock.mockReset();
     faceCheckCreateMock.mockReset();
+    faceCheckUpdateManyMock.mockReset();
     faceCheckFindUniqueMock.mockReset();
     userFindManyMock.mockReset();
     userFindUniqueMock.mockReset();
     userUpdateMock.mockReset();
     transactionMock.mockReset();
     transactionMock.mockImplementation(async (callback: any) => callback(prisma) as never);
+    queryRawMock.mockReset();
+    queryRawMock.mockResolvedValue([{ id: userId }] as never);
     downloadTrustMediaMock.mockReset();
     verifySelfieMock.mockReset();
     detectFaceAndLandmarksMock.mockReset();
@@ -67,6 +72,7 @@ describe("faceCheck processing", () => {
     recordDomainEventMock.mockReset();
 
     userFindManyMock.mockResolvedValue([]);
+    faceCheckUpdateManyMock.mockResolvedValue({ count: 0 });
     maybeHandleAcceptedUserMock.mockResolvedValue(undefined as never);
     emitUserVerificationUpdatedMock.mockResolvedValue(undefined as never);
     recordDomainEventMock.mockResolvedValue(undefined as never);
@@ -88,6 +94,24 @@ describe("faceCheck processing", () => {
     expect(result.attemptId).toBe(attemptId);
     expect(result.challengeSteps).toHaveLength(3);
     expect(faceCheckCountMock).not.toHaveBeenCalled();
+    expect(queryRawMock).toHaveBeenCalledOnce();
+    expect(faceCheckUpdateManyMock).toHaveBeenCalledWith({
+      where: {
+        userId,
+        status: { in: ["pending", "processing"] },
+      },
+      data: {
+        status: "needs_retry",
+        reasonCodes: ["facecheck_superseded"],
+        processingError: null,
+      },
+    });
+    expect(queryRawMock.mock.invocationCallOrder[0]).toBeLessThan(
+      faceCheckCreateMock.mock.invocationCallOrder[0],
+    );
+    expect(faceCheckUpdateManyMock.mock.invocationCallOrder[0]).toBeLessThan(
+      faceCheckCreateMock.mock.invocationCallOrder[0],
+    );
     expect(userUpdateMock).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: userId },

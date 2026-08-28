@@ -482,6 +482,23 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
   const expiresAt = new Date(Date.now() + parseAttemptTtlMs());
 
   const attempt = await prisma.$transaction(async (tx) => {
+    const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "users" WHERE "id" = ${userId}::uuid FOR UPDATE
+    `;
+    if (lockedUsers.length !== 1) {
+      throw new Error("facecheck_user_not_found");
+    }
+    await tx.faceCheckAttempt.updateMany({
+      where: {
+        userId,
+        status: { in: ["pending", "processing"] },
+      },
+      data: {
+        status: "needs_retry",
+        reasonCodes: ["facecheck_superseded"],
+        processingError: null,
+      },
+    });
     const created = await tx.faceCheckAttempt.create({
       data: {
         userId,
