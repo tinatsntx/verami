@@ -1,10 +1,11 @@
-import type { NextFunction, Request, Response } from "express";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "../db/prisma";
+import { Prisma } from "../prismaClient";
 import * as launchConfig from "../services/launchConfig";
 import * as pilotHealth from "../services/pilotHealth";
-import { requireLaunchAccess } from "./requireLaunchGate";
+import { requireLaunchAccess, requireRcfaComplete } from "./requireLaunchGate";
 
 const TEXAS_CONTROLS = {
   regionKey: "texas",
@@ -27,7 +28,7 @@ const TEXAS_CONTROLS = {
   pilotCitiesJson: [],
 } as any;
 
-const runMiddleware = (handler: ReturnType<typeof requireLaunchAccess>, req: Request): Promise<void> =>
+const runMiddleware = (handler: RequestHandler, req: Request): Promise<void> =>
   new Promise((resolve, reject) => {
     handler(req, {} as Response, ((error?: unknown) => {
       if (error) {
@@ -88,6 +89,41 @@ describe("requireLaunchAccess", () => {
       expect(newCountMock).not.toHaveBeenCalled();
     } finally {
       process.env.NODE_ENV = previousNodeEnv;
+    }
+  });
+});
+
+describe("requireRcfaComplete", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("fails closed when the RCFA status schema cannot be queried", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousFlag = process.env.FEATURE_RCFA_ENABLED;
+    process.env.NODE_ENV = "production";
+    process.env.FEATURE_RCFA_ENABLED = "true";
+    vi.spyOn(prisma.user, "findUnique").mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("missing rcfa_status", {
+        code: "P2022",
+        clientVersion: "5.22.0",
+      }),
+    );
+
+    try {
+      const req = {
+        headers: {},
+        user: { id: "00000000-0000-4000-8000-000000000009" },
+      } as unknown as Request;
+
+      await expect(runMiddleware(requireRcfaComplete(), req)).rejects.toMatchObject({
+        statusCode: 503,
+        code: "RCFA_UNAVAILABLE",
+        details: { reason: "RCFA_STATUS_SCHEMA_UNAVAILABLE", retryable: true },
+      });
+    } finally {
+      process.env.NODE_ENV = previousNodeEnv;
+      process.env.FEATURE_RCFA_ENABLED = previousFlag;
     }
   });
 });

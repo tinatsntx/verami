@@ -226,6 +226,18 @@ function parseMatchSlatePayload(value: unknown): MatchSlatePayload | null {
   return payload;
 }
 
+function matchSlateIncludesUser(value: unknown, targetUserId: string): boolean {
+  const payload = parseMatchSlatePayload(value);
+  return Boolean(
+    payload?.items.some(
+      (item) =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        (item as Record<string, unknown>).id === targetUserId,
+    ),
+  );
+}
+
 function sanitizeMemberCompatibility(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
@@ -1381,13 +1393,25 @@ router.post(
       return;
     }
 
+    let match = await findMatchBetween(viewer.id, payload.targetUserId);
+    if (!match) {
+      const slate = await prisma.matchSlate.findUnique({
+        where: { userId: viewer.id },
+        select: { data: true },
+      });
+      if (!matchSlateIncludesUser(slate?.data ?? null, payload.targetUserId)) {
+        res.status(404).json({ ok: false, error: "match_not_found" });
+        return;
+      }
+    }
+
     const target = await prisma.user.findUnique({ where: { id: payload.targetUserId } });
     if (!target) {
       res.status(404).json({ ok: false, error: "target_not_found" });
       return;
     }
 
-    let match = await ensureMatch(viewer.id, target.id);
+    match ??= await ensureMatch(viewer.id, target.id);
     const hasMessages = (await prisma.matchMessage.count({
       where: { matchId: match.id },
     })) > 0;

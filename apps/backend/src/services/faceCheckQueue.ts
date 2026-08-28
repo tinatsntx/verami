@@ -6,6 +6,7 @@ type FaceCheckJob = {
 };
 
 const queue: FaceCheckJob[] = [];
+const queuedOrRunningAttemptIds = new Set<string>();
 let running = 0;
 let drainScheduled = false;
 
@@ -65,16 +66,22 @@ async function drainQueue(): Promise<void> {
         });
       })
       .finally(() => {
+        queuedOrRunningAttemptIds.delete(job.attemptId);
         running -= 1;
         scheduleDrain();
       });
   }
 }
 
-export function enqueueFaceCheckAttempt(attemptId: string): void {
+export function enqueueFaceCheckAttempt(attemptId: string): boolean {
+  if (queuedOrRunningAttemptIds.has(attemptId)) {
+    return false;
+  }
+  queuedOrRunningAttemptIds.add(attemptId);
   queue.push({
     attemptId,
     enqueuedAt: Date.now(),
   });
   scheduleDrain();
+  return true;
 }

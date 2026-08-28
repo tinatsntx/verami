@@ -57,6 +57,7 @@ describe("faceCheck processing", () => {
     userFindUniqueMock.mockReset();
     userUpdateMock.mockReset();
     transactionMock.mockReset();
+    transactionMock.mockImplementation(async (callback: any) => callback(prisma) as never);
     downloadTrustMediaMock.mockReset();
     verifySelfieMock.mockReset();
     detectFaceAndLandmarksMock.mockReset();
@@ -97,6 +98,64 @@ describe("faceCheck processing", () => {
     );
   });
 
+  it("refuses to process an attempt that was not atomically claimed", async () => {
+    faceCheckFindUniqueMock.mockResolvedValueOnce({
+      id: attemptId,
+      userId,
+      challengeSteps: ["front", "left", "right"],
+      selfieKeys: {},
+      stepCapturedAt: {},
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+      status: "pending",
+    } as never);
+
+    await expect(faceCheck.processFaceCheckAttempt(attemptId)).rejects.toThrow(
+      "facecheck_attempt_not_claimed",
+    );
+    expect(downloadTrustMediaMock).not.toHaveBeenCalled();
+  });
+
+  it("expires a claimed attempt without running image inference", async () => {
+    faceCheckFindUniqueMock.mockResolvedValueOnce({
+      id: attemptId,
+      userId,
+      challengeSteps: ["front", "left", "right"],
+      selfieKeys: {},
+      stepCapturedAt: {},
+      createdAt: new Date(Date.now() - 120_000),
+      expiresAt: new Date(Date.now() - 60_000),
+      status: "processing",
+    } as never);
+    const tx = {
+      faceCheckAttempt: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: attemptId,
+          userId,
+          selfieKeys: {},
+          status: "processing",
+        }),
+        findFirst: vi.fn().mockResolvedValue({ id: attemptId }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      user: {
+        update: vi.fn().mockResolvedValue(undefined),
+      },
+    };
+    transactionMock.mockImplementation(async (callback: any) => callback(tx) as never);
+
+    const result = await faceCheck.processFaceCheckAttempt(attemptId);
+
+    expect(result).toMatchObject({
+      status: "needs_retry",
+      reasonCodes: ["facecheck_attempt_expired"],
+    });
+    expect(downloadTrustMediaMock).not.toHaveBeenCalled();
+    expect(tx.faceCheckAttempt.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: attemptId, status: "processing" } }),
+    );
+  });
+
   it("passes a first-time face check without requiring a prior profile photo baseline", async () => {
     faceCheckFindUniqueMock.mockResolvedValueOnce({
       id: attemptId,
@@ -113,7 +172,8 @@ describe("faceCheck processing", () => {
         right: "2026-03-05T12:00:03.000Z",
       },
       createdAt: new Date("2026-03-05T12:00:00.000Z"),
-      status: "pending",
+      status: "processing",
+      expiresAt: new Date(Date.now() + 60_000),
     } as never);
     userFindUniqueMock.mockResolvedValueOnce({
       selfieUrl: null,
@@ -135,7 +195,8 @@ describe("faceCheck processing", () => {
 
     const tx = {
       faceCheckAttempt: {
-        update: vi.fn().mockResolvedValue(undefined),
+        findFirst: vi.fn().mockResolvedValue({ id: attemptId }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({
@@ -180,7 +241,8 @@ describe("faceCheck processing", () => {
         smile: "2026-03-05T12:00:03.000Z",
       },
       createdAt: new Date("2026-03-05T12:00:00.000Z"),
-      status: "pending",
+      status: "processing",
+      expiresAt: new Date(Date.now() + 60_000),
     } as never);
     userFindUniqueMock.mockResolvedValueOnce({
       selfieUrl: null,
@@ -202,7 +264,8 @@ describe("faceCheck processing", () => {
 
     const tx = {
       faceCheckAttempt: {
-        update: vi.fn().mockResolvedValue(undefined),
+        findFirst: vi.fn().mockResolvedValue({ id: attemptId }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({

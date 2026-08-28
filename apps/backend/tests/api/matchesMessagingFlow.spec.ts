@@ -50,6 +50,7 @@ const matchFindFirstMock = vi.spyOn(prisma.match, "findFirst");
 const matchFindUniqueMock = vi.spyOn(prisma.match, "findUnique");
 const matchCreateMock = vi.spyOn(prisma.match, "create");
 const matchUpdateMock = vi.spyOn(prisma.match, "update");
+const matchSlateFindUniqueMock = vi.spyOn(prisma.matchSlate, "findUnique");
 const messageCreateMock = vi.spyOn(prisma.matchMessage, "create");
 const messageCountMock = vi.spyOn(prisma.matchMessage, "count");
 const messageFindManyMock = vi.spyOn(prisma.matchMessage, "findMany");
@@ -152,6 +153,7 @@ describe("matches + messaging flow", () => {
     matchFindUniqueMock.mockReset();
     matchCreateMock.mockReset();
     matchUpdateMock.mockReset();
+    matchSlateFindUniqueMock.mockReset();
     messageCreateMock.mockReset();
     messageCountMock.mockReset();
     messageFindManyMock.mockReset();
@@ -186,6 +188,13 @@ describe("matches + messaging flow", () => {
       );
       return found ? { ...matchState } : null;
     });
+
+    matchSlateFindUniqueMock.mockImplementation(async (args: any) => ({
+      data: {
+        ok: true,
+        items: args?.where?.userId === USER_A_ID ? [{ id: USER_B_ID }] : [],
+      },
+    }) as any);
 
     matchCreateMock.mockImplementation(async (args: any) => {
       const now = new Date();
@@ -259,6 +268,20 @@ describe("matches + messaging flow", () => {
     adminAuditCreateMock.mockResolvedValue({ id: "audit-1" } as any);
     domainEventCreateMock.mockResolvedValue({ id: "event-1" } as any);
     transactionMock.mockImplementation(async (callback: any) => callback(prisma));
+  });
+
+  it("does not create a match for a target outside the caller's curated slate", async () => {
+    matchSlateFindUniqueMock.mockResolvedValue({ data: { ok: true, items: [] } } as any);
+    const tokenA = jwt.sign({ sub: USER_A_ID }, JWT_SECRET);
+
+    const response = await request(app)
+      .post("/v1/matches/chat/consent")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ email: USER_A_EMAIL, targetUserId: USER_B_ID, confirm: true })
+      .expect(404);
+
+    expect(response.body.error).toBe("match_not_found");
+    expect(matchCreateMock).not.toHaveBeenCalled();
   });
 
   it("requires mutual consent before messages, then allows two-way chat", async () => {

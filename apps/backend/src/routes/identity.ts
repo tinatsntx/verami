@@ -27,12 +27,12 @@ import {
 } from "../services/selfieAgeGate";
 import {
   clearFaceCheckStepKey,
+  claimFaceCheckAttemptForProcessing,
   createFaceCheckAttempt,
   faceCheckEnabled,
   finalizeFaceCheckStepUpload,
   getFaceCheckState,
   saveFaceCheckStepKey,
-  validateFaceCheckAttemptReadyForSubmit,
   validateFaceCheckStepUpload,
 } from "../services/faceCheck";
 import {
@@ -1165,7 +1165,7 @@ router.post(
 
     const attemptId = (req.params as { attemptId: string }).attemptId;
     try {
-      await validateFaceCheckAttemptReadyForSubmit({ attemptId, userId });
+      await claimFaceCheckAttemptForProcessing({ attemptId, userId });
     } catch (error) {
       throw mapFaceCheckStepUploadError(error);
     }

@@ -11,9 +11,9 @@ let createFaceCheckAttemptMock: any;
 let faceCheckEnabledMock: any;
 let getFaceCheckStateMock: any;
 let clearFaceCheckStepKeyMock: any;
+let claimFaceCheckAttemptForProcessingMock: any;
 let finalizeFaceCheckStepUploadMock: any;
 let saveFaceCheckStepKeyMock: any;
-let validateFaceCheckAttemptReadyForSubmitMock: any;
 let validateFaceCheckStepUploadMock: any;
 let createFaceCheckMediaKeyMock: any;
 let uploadFaceCheckMediaAtKeyMock: any;
@@ -48,12 +48,12 @@ describe("facecheck identity routes", () => {
     faceCheckEnabledMock = vi.spyOn(faceCheckServiceModule, "faceCheckEnabled");
     getFaceCheckStateMock = vi.spyOn(faceCheckServiceModule, "getFaceCheckState");
     clearFaceCheckStepKeyMock = vi.spyOn(faceCheckServiceModule, "clearFaceCheckStepKey");
+    claimFaceCheckAttemptForProcessingMock = vi.spyOn(
+      faceCheckServiceModule,
+      "claimFaceCheckAttemptForProcessing",
+    );
     finalizeFaceCheckStepUploadMock = vi.spyOn(faceCheckServiceModule, "finalizeFaceCheckStepUpload");
     saveFaceCheckStepKeyMock = vi.spyOn(faceCheckServiceModule, "saveFaceCheckStepKey");
-    validateFaceCheckAttemptReadyForSubmitMock = vi.spyOn(
-      faceCheckServiceModule,
-      "validateFaceCheckAttemptReadyForSubmit",
-    );
     validateFaceCheckStepUploadMock = vi.spyOn(faceCheckServiceModule, "validateFaceCheckStepUpload");
     createFaceCheckMediaKeyMock = vi.spyOn(trustMediaStorageModule, "createFaceCheckMediaKey");
     uploadFaceCheckMediaAtKeyMock = vi.spyOn(trustMediaStorageModule, "uploadFaceCheckMediaAtKey");
@@ -66,9 +66,9 @@ describe("facecheck identity routes", () => {
     faceCheckEnabledMock.mockReset();
     getFaceCheckStateMock.mockReset();
     clearFaceCheckStepKeyMock.mockReset();
+    claimFaceCheckAttemptForProcessingMock.mockReset();
     finalizeFaceCheckStepUploadMock.mockReset();
     saveFaceCheckStepKeyMock.mockReset();
-    validateFaceCheckAttemptReadyForSubmitMock.mockReset();
     validateFaceCheckStepUploadMock.mockReset();
     createFaceCheckMediaKeyMock.mockReset();
     uploadFaceCheckMediaAtKeyMock.mockReset();
@@ -77,7 +77,7 @@ describe("facecheck identity routes", () => {
     faceCheckEnabledMock.mockReturnValue(true);
     validateFaceCheckStepUploadMock.mockResolvedValue(undefined);
     finalizeFaceCheckStepUploadMock.mockResolvedValue({ capturedSteps: 1, totalSteps: 3 });
-    validateFaceCheckAttemptReadyForSubmitMock.mockResolvedValue(undefined);
+    claimFaceCheckAttemptForProcessingMock.mockResolvedValue(undefined);
     clearFaceCheckStepKeyMock.mockResolvedValue(true);
     createFaceCheckMediaKeyMock.mockReturnValue(
       `verification/facecheck/${userId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-front.jpg`,
@@ -228,7 +228,7 @@ describe("facecheck identity routes", () => {
 
   it("does not queue an attempt while a reserved upload is unfinished", async () => {
     const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    validateFaceCheckAttemptReadyForSubmitMock.mockRejectedValue(
+    claimFaceCheckAttemptForProcessingMock.mockRejectedValue(
       new Error("facecheck_upload_in_progress"),
     );
 
@@ -238,7 +238,7 @@ describe("facecheck identity routes", () => {
       .send({})
       .expect(409);
 
-    expect(validateFaceCheckAttemptReadyForSubmitMock).toHaveBeenCalledWith({ attemptId, userId });
+    expect(claimFaceCheckAttemptForProcessingMock).toHaveBeenCalledWith({ attemptId, userId });
   });
 
   it("returns facecheck status payload", async () => {

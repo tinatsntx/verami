@@ -20,7 +20,7 @@ import {
 
 export type FaceCheckMode = "off" | "optional" | "required_for_matching" | "required_for_messaging";
 export type FaceCheckGateScope = "matching" | "messaging";
-type FaceCheckStatus = "not_started" | "pending" | "passed" | "failed" | "needs_retry";
+type FaceCheckStatus = "not_started" | "pending" | "processing" | "passed" | "failed" | "needs_retry";
 
 type FaceCheckState = {
   enabled: boolean;
@@ -229,7 +229,7 @@ function getModeFromUserOverride(value: unknown): FaceCheckMode | null {
 }
 
 function normalizeFaceCheckStatus(value: unknown): FaceCheckStatus {
-  if (value === "pending" || value === "passed" || value === "failed" || value === "needs_retry" || value === "not_started") {
+  if (value === "pending" || value === "processing" || value === "passed" || value === "failed" || value === "needs_retry" || value === "not_started") {
     return value;
   }
   return "not_started";
@@ -428,7 +428,7 @@ export async function getFaceCheckState(userId: string): Promise<FaceCheckState>
     const nextAction: FaceCheckState["nextAction"] =
       status === "passed"
         ? "complete"
-        : status === "pending"
+        : status === "pending" || status === "processing"
         ? "wait"
         : status === "failed" || status === "needs_retry"
         ? "retry"
@@ -481,28 +481,30 @@ export async function createFaceCheckAttempt(userId: string): Promise<{
   const stepNonces = buildStepNonces(challengeSteps);
   const expiresAt = new Date(Date.now() + parseAttemptTtlMs());
 
-  const attempt = await prisma.faceCheckAttempt.create({
-    data: {
-      userId,
-      status: "pending",
-      challengeSteps: challengeSteps as unknown as Prisma.InputJsonValue,
-      stepNonces: stepNonces as unknown as Prisma.InputJsonValue,
-      stepCapturedAt: {} as Prisma.InputJsonValue,
-      stepHashes: {} as Prisma.InputJsonValue,
-      selfieKeys: {} as Prisma.InputJsonValue,
-      resultJson: Prisma.JsonNull,
-      processingError: null,
-      expiresAt,
-    },
-    select: { id: true },
-  });
-
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      faceCheckStatus: "pending",
-      faceCheckLastReason: null,
-    },
+  const attempt = await prisma.$transaction(async (tx) => {
+    const created = await tx.faceCheckAttempt.create({
+      data: {
+        userId,
+        status: "pending",
+        challengeSteps: challengeSteps as unknown as Prisma.InputJsonValue,
+        stepNonces: stepNonces as unknown as Prisma.InputJsonValue,
+        stepCapturedAt: {} as Prisma.InputJsonValue,
+        stepHashes: {} as Prisma.InputJsonValue,
+        selfieKeys: {} as Prisma.InputJsonValue,
+        resultJson: Prisma.JsonNull,
+        processingError: null,
+        expiresAt,
+      },
+      select: { id: true },
+    });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        faceCheckStatus: "pending",
+        faceCheckLastReason: null,
+      },
+    });
+    return created;
   });
 
   await recordDomainEvent(prisma, {
@@ -694,6 +696,26 @@ export async function validateFaceCheckAttemptReadyForSubmit(input: {
   }
 }
 
+export async function claimFaceCheckAttemptForProcessing(input: {
+  attemptId: string;
+  userId: string;
+}): Promise<void> {
+  await validateFaceCheckAttemptReadyForSubmit(input);
+  const now = new Date();
+  const claimed = await prisma.faceCheckAttempt.updateMany({
+    where: {
+      id: input.attemptId,
+      userId: input.userId,
+      status: "pending",
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    },
+    data: { status: "processing" },
+  });
+  if (claimed.count !== 1) {
+    throw new Error("facecheck_already_complete");
+  }
+}
+
 export async function clearFaceCheckStepKey(input: {
   attemptId: string;
   userId: string;
@@ -858,22 +880,58 @@ async function cleanupAttemptImages(stepMap: FaceCheckAttemptStepMap): Promise<b
 async function updateAttemptFailure(attemptId: string, reasonCodes: string[], error?: unknown): Promise<void> {
   const reason = reasonCodes[0] ?? "facecheck_failed";
   const errorMessage = error instanceof Error ? error.message : error ? String(error) : null;
-  await prisma.faceCheckAttempt.update({
-    where: { id: attemptId },
-    data: {
-      status: "needs_retry",
-      score: 0,
-      reasonCodes,
-      processingError: errorMessage,
-      resultJson: {
+  const attempt = await prisma.$transaction(async (tx) => {
+    const current = await tx.faceCheckAttempt.findUnique({
+      where: { id: attemptId },
+      select: { id: true, userId: true, selfieKeys: true, status: true },
+    });
+    if (!current || current.status !== "processing") {
+      return null;
+    }
+    const transitioned = await tx.faceCheckAttempt.updateMany({
+      where: { id: attemptId, status: "processing" },
+      data: {
+        status: "needs_retry",
+        score: 0,
         reasonCodes,
-        error: errorMessage,
-      } as Prisma.InputJsonValue,
-    },
-  });
-  const attempt = await prisma.faceCheckAttempt.findUnique({
-    where: { id: attemptId },
-    select: { userId: true, selfieKeys: true },
+        processingError: errorMessage,
+        resultJson: {
+          reasonCodes,
+          error: errorMessage,
+        } as Prisma.InputJsonValue,
+      },
+    });
+    if (transitioned.count !== 1) {
+      return null;
+    }
+    const latestAttempt = await tx.faceCheckAttempt.findFirst({
+      where: { userId: current.userId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    if (latestAttempt?.id === current.id) {
+      await tx.user.update({
+        where: { id: current.userId },
+        data: {
+          faceCheckStatus: "needs_retry",
+          faceCheckLastReason: reason,
+        },
+      });
+      await recordDomainEvent(tx, {
+        type: DOMAIN_EVENT_TYPES.agentSentinelFaceCheckRejected,
+        aggregateType: "face_check_attempt",
+        aggregateId: attemptId,
+        payload: {
+          memberId: current.userId,
+          attemptId,
+          actor: "system",
+          timestamp: new Date().toISOString(),
+          thresholdVersion: getFaceCheckThresholdsVersion(),
+          reasons: reasonCodes,
+        },
+      });
+    }
+    return current;
   });
   if (attempt) {
     const stepMap = parseAttemptStepMap(attempt.selfieKeys);
@@ -891,26 +949,6 @@ async function updateAttemptFailure(attemptId: string, reasonCodes: string[], er
         console.error("facecheck rejected media cleanup incomplete", { attemptId });
       }
     }
-    await prisma.user.update({
-      where: { id: attempt.userId },
-      data: {
-        faceCheckStatus: "needs_retry",
-        faceCheckLastReason: reason,
-      },
-    });
-    await recordDomainEvent(prisma, {
-      type: DOMAIN_EVENT_TYPES.agentSentinelFaceCheckRejected,
-      aggregateType: "face_check_attempt",
-      aggregateId: attemptId,
-      payload: {
-        memberId: attempt.userId,
-        attemptId,
-        actor: "system",
-        timestamp: new Date().toISOString(),
-        thresholdVersion: getFaceCheckThresholdsVersion(),
-        reasons: reasonCodes,
-      },
-    });
   }
 }
 
@@ -977,10 +1015,29 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
       stepCapturedAt: true,
       createdAt: true,
       status: true,
+      expiresAt: true,
     },
   });
   if (!attempt) {
     throw new Error("facecheck_attempt_not_found");
+  }
+  if (attempt.status !== "processing") {
+    throw new Error("facecheck_attempt_not_claimed");
+  }
+  if (attempt.expiresAt && attempt.expiresAt.getTime() <= Date.now()) {
+    const reasonCodes = ["facecheck_attempt_expired"];
+    await updateAttemptFailure(attempt.id, reasonCodes);
+    return {
+      status: "needs_retry",
+      reasonCodes,
+      profileMatchScore: 0,
+      duplicateRiskScore: 0,
+      liveness: {
+        passed: false,
+        reasonCodes,
+        scores: { identityMinSimilarity: 0, yawLeftDelta: 0, yawRightDelta: 0, pitchUpDelta: 0, pitchDownDelta: 0 },
+      },
+    };
   }
 
   const stepMap = parseAttemptStepMap(attempt.selfieKeys);
@@ -1077,8 +1134,20 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
     const checkedAt = new Date();
 
     await prisma.$transaction(async (tx) => {
-      await tx.faceCheckAttempt.update({
-        where: { id: attempt.id },
+      const latestAttempt = await tx.faceCheckAttempt.findFirst({
+        where: { userId: attempt.userId },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (latestAttempt?.id !== attempt.id) {
+        throw new Error("facecheck_attempt_stale");
+      }
+      const finalized = await tx.faceCheckAttempt.updateMany({
+        where: {
+          id: attempt.id,
+          status: "processing",
+          OR: [{ expiresAt: null }, { expiresAt: { gt: checkedAt } }],
+        },
         data: {
           status: nextStatus,
           score: profileMatchScore,
@@ -1094,6 +1163,9 @@ export async function processFaceCheckAttempt(attemptId: string): Promise<FaceCh
           } as Prisma.InputJsonValue,
         },
       });
+      if (finalized.count !== 1) {
+        throw new Error("facecheck_attempt_stale");
+      }
 
       const previousUser = await tx.user.findUnique({
         where: { id: attempt.userId },

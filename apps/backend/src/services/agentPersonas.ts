@@ -14,7 +14,7 @@ import {
   type ConciergeMode,
   type RiskEngineMode,
 } from "../config/flags";
-import { getFaceCheckMode, processFaceCheckAttempt } from "./faceCheck";
+import { claimFaceCheckAttemptForProcessing, getFaceCheckMode, processFaceCheckAttempt } from "./faceCheck";
 import { DOMAIN_EVENT_TYPES, recordDomainEvent } from "./domainEvents";
 
 export type ConciergeSurface = "discovery" | "inbox" | "post_match";
@@ -667,6 +667,7 @@ export async function submitSentinelFaceCheck(input: { memberId: string; attempt
   if (attempt.expiresAt && attempt.expiresAt.getTime() < Date.now()) {
     throw new Error("facecheck_attempt_expired");
   }
+  await claimFaceCheckAttemptForProcessing({ attemptId: input.attemptId, userId: input.memberId });
   const result = await processFaceCheckAttempt(input.attemptId);
   return {
     status: result.status === "passed" ? ("approved" as const) : ("rejected" as const),

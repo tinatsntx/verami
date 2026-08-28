@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { prisma } from "../db/prisma";
 import {
+  claimFaceCheckAttemptForProcessing,
   clearFaceCheckStepKey,
   finalizeFaceCheckStepUpload,
   saveFaceCheckStepKey,
@@ -130,6 +131,55 @@ describe("Face Check media reservations", () => {
     await expect(
       validateFaceCheckAttemptReadyForSubmit({ attemptId, userId }),
     ).rejects.toThrow("facecheck_upload_in_progress");
+  });
+
+  it("atomically claims a complete, unexpired attempt exactly once", async () => {
+    findUniqueMock.mockResolvedValue(
+      pendingAttempt({
+        selfieKeys: {
+          front: storageKey,
+          left: "verification/facecheck/left.jpg",
+          right: "verification/facecheck/right.jpg",
+        },
+        stepCapturedAt: {
+          front: "2026-08-28T01:00:00.000Z",
+          left: "2026-08-28T01:00:01.000Z",
+          right: "2026-08-28T01:00:02.000Z",
+        },
+      }),
+    );
+    updateManyMock.mockResolvedValue({ count: 1 });
+
+    await expect(claimFaceCheckAttemptForProcessing({ attemptId, userId })).resolves.toBeUndefined();
+
+    expect(updateManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: attemptId, userId, status: "pending" }),
+        data: { status: "processing" },
+      }),
+    );
+  });
+
+  it("rejects a duplicate claim when another submit already won", async () => {
+    findUniqueMock.mockResolvedValue(
+      pendingAttempt({
+        selfieKeys: {
+          front: storageKey,
+          left: "verification/facecheck/left.jpg",
+          right: "verification/facecheck/right.jpg",
+        },
+        stepCapturedAt: {
+          front: "2026-08-28T01:00:00.000Z",
+          left: "2026-08-28T01:00:01.000Z",
+          right: "2026-08-28T01:00:02.000Z",
+        },
+      }),
+    );
+    updateManyMock.mockResolvedValue({ count: 0 });
+
+    await expect(claimFaceCheckAttemptForProcessing({ attemptId, userId })).rejects.toThrow(
+      "facecheck_already_complete",
+    );
   });
 
   it("only clears the reservation that still references the failed upload key", async () => {

@@ -121,6 +121,7 @@ enum RcfaUseStatus {
 enum FaceCheckStatus {
   not_started
   pending
+  processing
   passed
   failed
   needs_retry

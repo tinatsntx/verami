@@ -433,12 +433,14 @@ export const requireRcfaComplete = (): RequestHandler => {
     } catch (error) {
       if (isDbSchemaMissingError(error)) {
         const safeError = error instanceof Error ? error : new Error(String(error));
-        console.warn("[rcfa] rcfaStatus column missing, skipping RCFA requirement", {
+        console.error("[rcfa] rcfaStatus column missing, failing closed", {
           userId,
           error: safeError.message,
         });
-        next();
-        return;
+        throw new AppError(503, "RCFA_UNAVAILABLE", "RCFA completion cannot be verified", {
+          reason: "RCFA_STATUS_SCHEMA_UNAVAILABLE",
+          retryable: true,
+        });
       }
       throw error;
     }
