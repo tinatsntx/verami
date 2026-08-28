@@ -6,6 +6,7 @@ import { AppError } from "../middleware/errors";
 import { isMembershipActive } from "./membershipService";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
 import { finishRetentionJobRun, purgeUserSensitiveArtifacts } from "./retentionOps";
+import { hashDeletedIdentity } from "./deletedIdentity";
 
 const DEFAULT_GRACE_DAYS = 30;
 const DEFAULT_EXPORT_TTL_DAYS = 7;
@@ -234,6 +235,14 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           };
         }
 
+        const deletingUser = await tx.user.findUnique({
+          where: { id: current.userId },
+          select: { email: true },
+        });
+        const deletionMetadata = deletingUser?.email
+          ? { ...toRecord(current.metadata), deletedIdentityHash: hashDeletedIdentity(deletingUser.email) }
+          : current.metadata;
+
         await tx.accountDeletionRequest.update({
           where: { id: request.id },
           data: {
@@ -255,7 +264,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
               data: {
                 status: "completed",
                 completedAt: now,
-                metadata: buildDeletionMetadata(current.metadata, {
+                metadata: buildDeletionMetadata(deletionMetadata, {
                   status: "completed",
                   processedAt: now,
                   artifactPurge,
@@ -277,7 +286,7 @@ async function processDueAccountDeletionRequestsDetailed(limit = 20): Promise<Ac
           data: {
             status: "completed",
             completedAt: now,
-            metadata: buildDeletionMetadata(current.metadata, {
+            metadata: buildDeletionMetadata(deletionMetadata, {
               status: "completed",
               processedAt: now,
               artifactPurge,
@@ -521,6 +530,7 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
     select: {
       planStatus: true,
       membershipActiveUntil: true,
+      email: true,
     },
   });
   if (!user) {
@@ -562,6 +572,9 @@ export async function requestAccountDeletion(userId: string, reason?: string, fo
       force,
       requestedAt: now,
       executableAt,
+      metadata: {
+        deletedIdentityHash: hashDeletedIdentity(user.email),
+      },
     },
     select: {
       id: true,

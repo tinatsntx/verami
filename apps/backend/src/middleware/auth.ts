@@ -5,6 +5,7 @@ import { getOptionalEnv } from "../shared/env.js";
 import { prisma } from "../db/prisma";
 import { AppError } from "./errors";
 import { notifyNewAccountSignup } from "../services/signupNotification";
+import { hashDeletedIdentity, tokenWasIssuedAfterDeletion } from "../services/deletedIdentity";
 
 export type AuthUser = {
   id: string;
@@ -49,9 +50,17 @@ const adminEmailSet = new Set<string>([
   ...parseAdminEmails(process.env.ADMIN_EMAIL),
 ]);
 
-const resolveUserId = async (subject: string, emailClaim?: string | null): Promise<string> => {
+const resolveUserId = async (
+  subject: string,
+  emailClaim?: string | null,
+  issuedAtSeconds?: number | null,
+): Promise<string | null> => {
   if (UUID_PATTERN.test(subject)) {
-    return subject;
+    const existing = await prisma.user.findUnique({
+      where: { id: subject },
+      select: { id: true },
+    });
+    return existing?.id ?? null;
   }
 
   const email = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
@@ -65,6 +74,24 @@ const resolveUserId = async (subject: string, emailClaim?: string | null): Promi
   });
   if (existing) {
     return existing.id;
+  }
+
+  const completedDeletion = await prisma.accountDeletionRequest.findFirst({
+    where: {
+      status: "completed",
+      metadata: {
+        path: ["deletedIdentityHash"],
+        equals: hashDeletedIdentity(email),
+      },
+    },
+    orderBy: { completedAt: "desc" },
+    select: { completedAt: true },
+  });
+  if (
+    completedDeletion &&
+    !tokenWasIssuedAfterDeletion(issuedAtSeconds, completedDeletion.completedAt)
+  ) {
+    return null;
   }
 
   const created = await prisma.user.create({
@@ -122,7 +149,11 @@ const verifyBearerToken = async (token: string, secrets: string[]): Promise<Auth
   }
   const roles = typeof payload === "string" ? [] : (payload.roles as string[] | undefined);
   const emailClaim = typeof payload === "string" ? null : (payload.email as string | undefined);
-  const userId = await resolveUserId(subject, emailClaim);
+  const issuedAt = typeof payload === "string" ? null : payload.iat;
+  const userId = await resolveUserId(subject, emailClaim, issuedAt);
+  if (!userId) {
+    return null;
+  }
   const normalizedEmail = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
   let resolvedRoles = roles ?? [];
   if (normalizedEmail && adminEmailSet.has(normalizedEmail)) {
