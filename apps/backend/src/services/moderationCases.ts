@@ -580,6 +580,26 @@ export async function applyModerationCaseAction(
       throw new Error("moderation_case_not_found");
     }
 
+    if (action === "reverify_user" && current.subjectUserId) {
+      const lockedUsers = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "users" WHERE "id" = ${current.subjectUserId}::uuid FOR UPDATE
+      `;
+      if (lockedUsers.length !== 1) {
+        throw new Error("moderation_subject_not_found");
+      }
+      await tx.faceCheckAttempt.updateMany({
+        where: {
+          userId: current.subjectUserId,
+          status: { in: ["pending", "processing"] },
+        },
+        data: {
+          status: "needs_retry",
+          reasonCodes: ["reverify_required"],
+          processingError: null,
+        },
+      });
+    }
+
     const subjectBefore = await tx.user.findUnique({
       where: { id: current.subjectUserId },
       select: {
