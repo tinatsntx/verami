@@ -29,7 +29,6 @@ export type MatchSuggestion = {
   name: string;
   age: number;
   distance_km: number;
-  score: number;
   brief: string;
   chat?: MatchChatState | null;
 };

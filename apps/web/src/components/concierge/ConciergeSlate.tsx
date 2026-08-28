@@ -41,10 +41,8 @@ export function ConciergeSlate({
         {topCards.map((card) => {
           const isPending = pendingId === card.id;
           const isDisabled = disabled || Boolean(pendingId && pendingId !== card.id) || isPending;
-          const rawDistanceMiles =
-            typeof card.extras?.distanceMiles === "number" ? card.extras.distanceMiles : null;
-          const rawDistanceKm =
-            typeof card.extras?.distanceKm === "number" ? card.extras.distanceKm : null;
+          const rawDistanceMiles = typeof card.distanceMiles === "number" ? card.distanceMiles : null;
+          const rawDistanceKm = typeof card.distanceKm === "number" ? card.distanceKm : null;
           const distanceKm =
             rawDistanceMiles !== null
               ? rawDistanceMiles * MILES_TO_KM
@@ -82,14 +80,7 @@ export function ConciergeSlate({
                     {card.displayName.slice(0, 2).toUpperCase()}
                   </div>
                 )}
-                <div className="flex flex-col">
-                  <span className="text-sm font-semibold text-slate-900">{card.displayName}</span>
-                  {typeof card.score === "number" ? (
-                    <span className="text-xs text-slate-500">
-                      Reciprocal score {Math.round(card.score * 100)}%
-                    </span>
-                  ) : null}
-                </div>
+                <span className="text-sm font-semibold text-slate-900">{card.displayName}</span>
               </div>
               {card.summary ? <p className="text-xs text-slate-600">{card.summary}</p> : null}
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">

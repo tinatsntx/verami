@@ -1286,7 +1286,7 @@ router.post("/suggestions", async (req, res) => {
 
     const results: Array<Record<string, unknown>> = [];
 
-    for (const { candidate, score } of ranked) {
+    for (const { candidate } of ranked) {
       let brief = "";
       try {
         brief = await whyThisCouldWork(snapshot, candidate);
@@ -1299,7 +1299,6 @@ router.post("/suggestions", async (req, res) => {
 
       results.push({
         ...candidate,
-        score,
         brief,
         yourName: yourName || null,
       });
@@ -1307,7 +1306,6 @@ router.post("/suggestions", async (req, res) => {
 
     const limited = results.length >= 3 ? results : CANDIDATES.slice(0, 3).map((candidate) => ({
       ...candidate,
-      score: scoreSnapshot(snapshot, candidate),
       brief:
         `You and ${candidate.name} share compatible pacing and priorities. Suggest a relaxed coffee nearby to confirm the vibe.`,
       yourName: yourName || null,

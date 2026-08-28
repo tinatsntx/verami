@@ -35,6 +35,7 @@ import {
 import { runProfilerTurn, type TurnInput } from "../lib/profilerRuntime";
 import { createPipelineLogger } from "../lib/pipelineDiagnostics";
 import { readStableRuntimeSecret } from "../config/runtimeSecrets";
+import { sanitizeMemberProfilerMeta, sanitizeMemberSlate } from "../services/memberSlate";
 
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 
@@ -275,9 +276,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
       });
 
       const responsePayload = {
-        meta: output.meta,
+        meta: sanitizeMemberProfilerMeta(output.meta),
         insights: output.insights,
-        slates: output.slates,
+        slates: sanitizeMemberSlate(output.slates),
         nextQuestionId: output.nextQuestionId
       };
       diagnostics.emit({ svc: "profiler", stage: "persist", payload: output.meta });
@@ -619,9 +620,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
           ? `${acknowledgement} ${turn.message}`
           : acknowledgement,
         question: flowClosed ? null : payloadQuestion,
-        slate: flowClosed ? null : payloadSlate ?? null,
+        slate: flowClosed ? null : sanitizeMemberSlate(payloadSlate),
         stateToken: stateTokenResponse,
-        meta: baseMeta
+        meta: sanitizeMemberProfilerMeta(baseMeta)
       };
       diagnostics.emit({
         svc: "matcher",
@@ -637,9 +638,9 @@ conciergeProfilerRouter.post("/turn", async (req, res) => {
     const responsePayload = {
       message: turn.message,
       question: flowClosed ? null : payloadQuestion,
-      slate: flowClosed ? null : payloadSlate ?? null,
+      slate: flowClosed ? null : sanitizeMemberSlate(payloadSlate),
       stateToken: stateTokenResponse,
-      meta: baseMeta
+      meta: sanitizeMemberProfilerMeta(baseMeta)
     };
     diagnostics.emit({
       svc: "matcher",
@@ -1190,7 +1191,7 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
 
   if (question.kind === "triad") {
     if (question.cards && question.cards.length) {
-      return { ...base, cards: question.cards };
+      return { ...base, cards: sanitizeMemberSlate(question.cards) };
     }
     const preview = index.query(state.latentVector, 3).map((candidate) => ({
       id: candidate.id,
@@ -1200,7 +1201,7 @@ function serializeQuestion(question: (typeof questionBank)[number], state: Profi
       photoUrl: candidate.photoUrl,
       distanceKm: candidate.distanceKm
     }));
-    return { ...base, cards: preview };
+    return { ...base, cards: sanitizeMemberSlate(preview) };
   }
 
   return base;

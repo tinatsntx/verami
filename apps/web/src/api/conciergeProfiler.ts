@@ -26,10 +26,10 @@ export type ConciergeProfilerQuestion =
         displayName: string;
         summary?: string;
         age?: number;
-        distanceKm?: number;
         photoUrl?: string;
-        score?: number;
-        extras?: Record<string, unknown>;
+        distanceKm?: number;
+        distanceMiles?: number;
+        whyYoureSeeingThis?: string[];
       }>;
     });
 
@@ -39,8 +39,9 @@ export type ConciergeProfilerSlateCard = {
   summary?: string;
   age?: number;
   photoUrl?: string;
-  score?: number;
-  extras?: Record<string, unknown>;
+  distanceKm?: number;
+  distanceMiles?: number;
+  whyYoureSeeingThis?: string[];
 };
 
 export type ConciergeProfilerTurn = {

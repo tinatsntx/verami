@@ -18,6 +18,7 @@ import {
 import { prisma } from "../db/prisma";
 import { CANDIDATES as LEGACY_CANDIDATES } from "../data/candidates";
 import { decodeConciergeTurnState, encodeConciergeTurnState } from "../services/conciergeTurnState";
+import { sanitizeMemberSlate } from "../services/memberSlate";
 
 const router = Router();
 
@@ -275,7 +276,7 @@ function serializeQuestion(question: Question, state: ProfileState) {
 
   if (question.kind === "triad") {
     if (question.cards && question.cards.length) {
-      return { ...base, cards: question.cards };
+      return { ...base, cards: sanitizeMemberSlate(question.cards) };
     }
     const preview = index.query(state.latentVector, 3).map((candidate) => ({
       id: candidate.id,
@@ -285,7 +286,7 @@ function serializeQuestion(question: Question, state: ProfileState) {
       photoUrl: candidate.photoUrl,
       distanceKm: candidate.distanceKm
     }));
-    return { ...base, cards: preview };
+    return { ...base, cards: sanitizeMemberSlate(preview) };
   }
 
   return base;
@@ -727,6 +728,7 @@ router.post("/", async (req, res) => {
     })
   );
   const payloadSlate = ensureSlateSize(initialSlate, state);
+  const memberSlate = sanitizeMemberSlate(payloadSlate);
   const stopReason = typeof turn.meta?.stopReason === "string" ? turn.meta.stopReason : null;
   const hasSlate = Boolean(payloadSlate && payloadSlate.length);
   const terminalStop = stopReason ? TERMINAL_STOP_REASONS.has(stopReason) : false;
@@ -774,7 +776,7 @@ router.post("/", async (req, res) => {
       ? {
           type: "done",
           snapshot,
-          slate: payloadSlate ?? null,
+          slate: memberSlate.length ? memberSlate : null,
           explanations: [
             "We have enough signal to draft your profile and start matching.",
             stopReason ? `Stop reason: ${stopReason}` : "Stop reason: confidence_target_met"
@@ -783,11 +785,11 @@ router.post("/", async (req, res) => {
       : payloadQuestion
       ? { type: "question", question: payloadQuestion }
       : hasSlate
-      ? { type: "slate", slate: payloadSlate }
+      ? { type: "slate", slate: memberSlate }
       : {
           type: "done",
           snapshot,
-          slate: payloadSlate ?? null,
+          slate: memberSlate.length ? memberSlate : null,
           explanations: ["We paused here because there are no higher-value prompts left."]
         },
     requestId

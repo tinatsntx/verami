@@ -622,11 +622,10 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     if (card) {
       setSlateSelections((prev) => {
         const filtered = prev.filter((entry) => entry.id !== card.id);
-        const distanceKm =
-          typeof card.extras?.distanceKm === "number" ? (card.extras.distanceKm as number) : undefined;
+        const distanceKm = typeof card.distanceKm === "number" ? card.distanceKm : undefined;
         const distanceMi =
-          typeof card.extras?.distanceMiles === "number"
-            ? (card.extras.distanceMiles as number)
+          typeof card.distanceMiles === "number"
+            ? card.distanceMiles
             : distanceKm != null
             ? Math.max(1, Math.round(distanceKm * 0.621371))
             : undefined;
@@ -822,12 +821,6 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
     </div>
   );
 
-  const topSlateScorePercent = useMemo(() => {
-    if (!turn?.slate?.length) return 0;
-    const topScore = turn.slate.reduce((max, entry) => (typeof entry.score === "number" && entry.score > max ? entry.score : max), 0);
-    return Math.round(Math.max(0, Math.min(1, topScore)) * 100);
-  }, [turn?.slate]);
-
   const currentStopReason = turn?.meta?.stopReason as string | undefined;
   const isTerminalStop = currentStopReason ? TERMINAL_STOP_REASONS.has(currentStopReason) : false;
   const rawInfoGain = turn?.meta?.infoGain as unknown;
@@ -841,7 +834,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       case "confidence_target_met":
         return "We have everything we need. Head to Review & Consent to lock it in, then use concierge chat to coordinate intros.";
       case "confidence_target_met_low_slate":
-        return `Confidence is locked, but the best intro is hovering around ${topSlateScorePercent}% reciprocity. Pick the closest match or loosen filters before you submit.`;
+        return "Confidence is locked, but the current introductions have tradeoffs. Pick the closest fit or loosen filters before you submit.";
       case "low_information_gain":
         return "Further questions won't materially change the slate. Choose the match that feels best or adjust preferences for a new pass.";
       case "question_limit_reached":
@@ -851,7 +844,7 @@ export function UnifiedProfilerPanel({ intakeDraft, snapshot, onCalibrationUpdat
       default:
         return "Confidence is steady. Review the slate and submit when you're ready.";
     }
-  }, [flowComplete, topSlateScorePercent, currentStopReason]);
+  }, [flowComplete, currentStopReason]);
 
 
   useEffect(() => {

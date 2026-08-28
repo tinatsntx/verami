@@ -3706,14 +3706,6 @@ export function ConciergeChatPage() {
                           </p>
                           <p className="text-xs text-slate-500">{distance}</p>
                         </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-semibold text-indigo-600">
-                            {suggestion.score}
-                          </div>
-                          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                            Match score
-                          </div>
-                        </div>
                       </div>
                       <p className="text-sm leading-6 text-slate-700">{suggestion.brief}</p>
                       <div className="flex flex-wrap gap-3">

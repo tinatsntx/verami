@@ -10,10 +10,7 @@ describe("ConciergeSlate", () => {
     summary: "Weekend hikes and coffee chats",
     photoUrl: undefined,
     age: 32,
-    score: 0.84,
-    extras: {
-      distanceMiles: 12
-    }
+    distanceMiles: 12
   };
 
   it("shows miles-first distance and explains insight", () => {
@@ -26,6 +23,7 @@ describe("ConciergeSlate", () => {
 
     expect(screen.getByText(/Alex/)).toBeInTheDocument();
     expect(screen.getByText(/12 mi \(19 km\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/score|reciprocal/i)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Why this matters/i)).toHaveTextContent(
       "Why this matters: Matches your distance comfort zone"
     );

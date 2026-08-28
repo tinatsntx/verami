@@ -269,14 +269,8 @@ export function ConciergeQuestion({ question, onSubmit, onSkip, busy = false, in
       <div className="grid gap-4 sm:grid-cols-3">
         {(["A", "B", "C"] as const).map((choice, index) => {
           const card = cards[index];
-          const rawDistanceMiles =
-            typeof card?.extras?.distanceMiles === "number" ? (card.extras.distanceMiles as number) : null;
-          const rawDistanceKm =
-            typeof card?.distanceKm === "number"
-              ? card.distanceKm
-              : typeof card?.extras?.distanceKm === "number"
-              ? (card.extras.distanceKm as number)
-              : null;
+          const rawDistanceMiles = typeof card?.distanceMiles === "number" ? card.distanceMiles : null;
+          const rawDistanceKm = typeof card?.distanceKm === "number" ? card.distanceKm : null;
           const distanceKm =
             rawDistanceMiles !== null
               ? rawDistanceMiles * MILES_TO_KM
