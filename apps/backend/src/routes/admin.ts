@@ -40,6 +40,7 @@ import {
   sanitizeZipPrefixes,
 } from "../services/launchConfig";
 import { hashInviteToken } from "../services/inviteService";
+import { hashDeletedIdentity } from "../services/deletedIdentity";
 import { evaluatePromotionEligibility, refreshPilotKpis } from "../services/pilotKpi";
 import { summarizeMatchRankingAllocation } from "../services/matchRankingRollout";
 import { buildChemistryRerankEvaluation } from "../services/chemistryRerankEvaluation";
@@ -1000,6 +1001,29 @@ async function purgeUserAssociations(params: { userId: string; email?: string | 
   await deleteUserAssociations(prisma, userId, normalizedEmail);
 }
 
+async function deleteUserWithIdentityTombstone(user: { id: string; email: string }): Promise<void> {
+  const completedAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.user.delete({ where: { id: user.id }, select: { id: true } });
+    await tx.accountDeletionRequest.create({
+      data: {
+        userId: user.id,
+        status: "completed",
+        reason: "admin_delete",
+        requestedAt: completedAt,
+        executableAt: completedAt,
+        startedAt: completedAt,
+        completedAt,
+        force: true,
+        metadata: {
+          deletedIdentityHash: hashDeletedIdentity(user.email),
+          source: "admin_delete",
+        },
+      },
+    });
+  });
+}
+
 async function resetUserData(params: { userId: string; email?: string | null }) {
   const { userId } = params;
   const normalizedEmail = normalizeEmail(params.email);
@@ -1954,7 +1978,7 @@ router.post(
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
     try {
-      await prisma.user.delete({ where: { id: user.id }, select: { id: true } });
+      await deleteUserWithIdentityTombstone(user);
     } catch (error) {
       if (!isForeignKeyConstraintError(error)) {
         throw error;
@@ -1994,7 +2018,7 @@ router.post(
 
     await purgeUserAssociations({ userId: user.id, email: user.email });
     try {
-      await prisma.user.delete({ where: { id: user.id }, select: { id: true } });
+      await deleteUserWithIdentityTombstone(user);
     } catch (error) {
       if (!isForeignKeyConstraintError(error)) {
         throw error;
