@@ -1,10 +1,11 @@
 import { API_URL } from "../services/config";
+import { authHeaders } from "./authHeaders";
 
 /* existing */
 export async function confirmPlan(email: string, withName: string, plan: any, notes?: string) {
   const r = await fetch(`${API_URL}/v1/calendar/confirm`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ email, withName, plan, notes }),
   });
   return r.json();
@@ -14,7 +15,7 @@ export async function confirmPlan(email: string, withName: string, plan: any, no
 export async function listPlans(email: string) {
   const u = new URL(`${API_URL}/v1/calendar/list`);
   u.searchParams.set("email", email);
-  const r = await fetch(u.toString());
+  const r = await fetch(u.toString(), { headers: authHeaders() });
   return r.json();
 }
 
@@ -22,23 +23,24 @@ export async function listPlans(email: string) {
 export async function cancelPlan(email: string, id: string) {
   const r = await fetch(`${API_URL}/v1/calendar/cancel`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ email, id }),
   });
   return r.json();
 }
 
 /* existing */
-export function planIcsUrl(email: string, id: string) {
+export function planIcsUrl(email: string, id: string, exportToken: string) {
   const u = new URL(`${API_URL}/v1/calendar/ics`);
   u.searchParams.set("email", email);
   u.searchParams.set("id", id);
+  u.searchParams.set("token", exportToken);
   return u.toString();
 }
 
 /* existing */
-export function planAppleUrl(email: string, id: string) {
-  const httpUrl = planIcsUrl(email, id);
+export function planAppleUrl(email: string, id: string, exportToken: string) {
+  const httpUrl = planIcsUrl(email, id, exportToken);
   try {
     const url = new URL(httpUrl);
     url.protocol = "webcal:";
@@ -108,19 +110,19 @@ export async function setReminder(email: string, id: string, minutesBeforeOrPres
   if (typeof minutesBeforeOrPreset === "number") body.minutesBefore = minutesBeforeOrPreset;
   else body.preset = minutesBeforeOrPreset;
   const r = await fetch(`${API_URL}/v1/calendar/reminder/set`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body),
   });
   return r.json();
 }
 export async function clearReminder(email: string, id: string) {
   const r = await fetch(`${API_URL}/v1/calendar/reminder/clear`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+    method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ email, id }),
   });
   return r.json();
 }
 export async function dismissReminder(email: string, id: string) {
   const r = await fetch(`${API_URL}/v1/calendar/reminder/dismiss`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, id }),
+    method: "POST", headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ email, id }),
   });
   return r.json();
 }
@@ -130,7 +132,7 @@ export async function reschedulePlan(email: string, id: string, fields: { day?: 
   const body: any = { email, id, ...fields };
   const r = await fetch(`${API_URL}/v1/calendar/reschedule`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
   });
   return r.json();
@@ -140,7 +142,7 @@ export async function reschedulePlan(email: string, id: string, fields: { day?: 
 export async function suggestTimes(email: string, withName: string, base: any, constraints?: any) {
   const r = await fetch(`${API_URL}/v1/calendar/suggest`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ email, withName, base, constraints }),
   });
   return r.json();

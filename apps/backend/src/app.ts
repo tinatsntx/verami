@@ -46,7 +46,7 @@ import { router as safetySignals } from "./routes/safetySignals";
 import { router as rcfa } from "./routes/rcfa";
 import { accountDeletionRouter } from "./routes/accountDeletion";
 import { router as photos } from "./routes/photos";
-import { router as calendar } from "./routes/calendar";
+import { publicRouter as calendarPublic, router as calendar } from "./routes/calendar";
 import { agentRouter } from "./routes/agent";
 
 type CsrfRequest = Request & { csrfToken?: () => string };
@@ -202,8 +202,9 @@ export function createApp(): Express {
   app.use("/v1/onboarding", authGuard, trackActivity, launchGate, onboarding);
   app.use("/v1/invites", invites);
   app.use("/v1/verify", verify);
-  app.use("/v1/photos", photos);
-  app.use("/v1/calendar", calendar);
+  app.use("/v1/photos", authGuard, trackActivity, photos);
+  app.use("/v1/calendar", calendarPublic);
+  app.use("/v1/calendar", authGuard, trackActivity, calendar);
   app.use("/v1/referrals", authGuard, trackActivity, referrals);
   app.use("/v1/intake", authGuard, trackActivity, launchGate, intake);
   app.use("/v1/geo", geo);
@@ -238,7 +239,7 @@ export function createApp(): Express {
   app.use("/v1/rcfa", authGuard, trackActivity, launchGate, rcfa);
   app.use("/v1/me", authGuard, trackActivity, launchGate, dashboardRouter);
   app.use("/v1/account", authGuard, trackActivity, accountDeletionRouter);
-  app.use("/v1", feedback);
+  app.use("/v1", authGuard, trackActivity, launchGate, feedback);
   if (stripeEnabled) {
     app.use("/api/stripe", authGuard, trackActivity, launchGate, highTrust, stripe);
   }

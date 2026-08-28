@@ -1,12 +1,34 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { z } from "zod";
 import { prisma } from "../db/prisma";
 import { createResponse, parseResponseJson } from "../ai/responsesClient";
+import { asyncHandler } from "../middleware/errors";
+import { validate } from "../middleware/validate";
+import {
+  assertAuthenticatedAccountEmail,
+  requireAuthenticatedAccount,
+} from "../services/authenticatedAccount";
 
 export const router = Router();
 
-function normalizeEmail(e?: string) {
-  return (e || "").trim().toLowerCase();
-}
+const photoAnalyzeSchema = z
+  .object({
+    imageUrl: z.string().trim().url().max(2_000_000),
+    email: z.string().trim().email().max(254).optional(),
+  })
+  .strict();
+
+const photoAnalyzeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const userId = (req as { user?: { id?: string } }).user?.id;
+    return userId ? `user:${userId}` : ipKeyGenerator(req.ip ?? "unknown");
+  },
+}) as unknown as RequestHandler;
 
 async function upsertPhotoTags(email: string, tags: any) {
   const row = await prisma.conciergeSnapshot.findUnique({ where: { email } }).catch(() => null);
@@ -19,13 +41,14 @@ async function upsertPhotoTags(email: string, tags: any) {
   }
 }
 
-router.post("/analyze-url", async (req, res) => {
-  try {
-    const { imageUrl, email } = req.body || {};
-    if (!imageUrl || typeof imageUrl !== "string") {
-      return res.status(400).json({ ok: false, error: "missing imageUrl" });
-    }
+router.post("/analyze-url", photoAnalyzeLimiter, validate(photoAnalyzeSchema), asyncHandler(async (req, res) => {
+  const account = await requireAuthenticatedAccount(req);
+  const { imageUrl, email } = req.body as z.infer<typeof photoAnalyzeSchema>;
+  if (email !== undefined) {
+    assertAuthenticatedAccountEmail(account, email);
+  }
 
+  try {
     const resp = await createResponse({
       tag: "photo_analyze",
       model: process.env.OPENAI_MODEL || "gpt-5.2",
@@ -81,14 +104,11 @@ router.post("/analyze-url", async (req, res) => {
       dominant_colors: Array.isArray(out.dominant_colors) ? out.dominant_colors.slice(0, 5) : [],
     };
 
-    const normEmail = normalizeEmail(email);
-    if (normEmail) {
-      await upsertPhotoTags(normEmail, clean);
-    }
+    await upsertPhotoTags(account.email, clean);
 
     res.json({ ok: true, tags: clean });
   } catch (err: any) {
     console.error("photo analyze-url error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
   }
-});
+}));

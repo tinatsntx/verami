@@ -3579,7 +3579,7 @@ export function ConciergeChatPage() {
                         onClick={() => {
                           const email = requireEmailForPlans();
                           if (!email) return;
-                          openExternalUrl(planAppleUrl(email, plan.id));
+                          openExternalUrl(planAppleUrl(email, plan.id, plan.exportToken));
                         }}
                       >
                         Add to Apple
@@ -3590,7 +3590,7 @@ export function ConciergeChatPage() {
                         onClick={() => {
                           const email = requireEmailForPlans();
                           if (!email) return;
-                          openExternalUrl(planIcsUrl(email, plan.id));
+                          openExternalUrl(planIcsUrl(email, plan.id, plan.exportToken));
                         }}
                       >
                         Download .ics

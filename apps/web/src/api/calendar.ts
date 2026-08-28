@@ -20,6 +20,7 @@ export type PlanEvent = {
   status: 'confirmed' | 'canceled';
   createdAt: string;
   reminder?: PlanReminder | null;
+  exportToken: string;
 };
 
 export type SuggestedTimeOption = {
@@ -124,15 +125,16 @@ export async function suggestTimes(
   return Array.isArray(result.suggestions) ? result.suggestions : [];
 }
 
-export function planIcsUrl(email: string, id: string): string {
+export function planIcsUrl(email: string, id: string, exportToken: string): string {
   const url = new URL(`${API}/v1/calendar/ics`);
   url.searchParams.set('email', email);
   url.searchParams.set('id', id);
+  url.searchParams.set('token', exportToken);
   return url.toString();
 }
 
-export function planAppleUrl(email: string, id: string): string {
-  const webcal = planIcsUrl(email, id);
+export function planAppleUrl(email: string, id: string, exportToken: string): string {
+  const webcal = planIcsUrl(email, id, exportToken);
   try {
     const parsed = new URL(webcal);
     parsed.protocol = 'webcal:';

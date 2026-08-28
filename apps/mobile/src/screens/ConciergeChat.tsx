@@ -16,6 +16,7 @@ type PlanEvent = {
   id: string; withName: string; title: string;
   day: string | null; window: string | null; vibe: string | null; area: string | null;
   notes: string | null; status: "confirmed" | "canceled"; createdAt: string;
+  exportToken: string;
   reminder?: { minutesBefore: number; preset?: string | null; triggerAtUtc: string; dismissed?: boolean; createdAt: string } | null;
 };
 
@@ -664,10 +665,10 @@ export default function ConciergeChat() {
                   <TouchableOpacity onPress={() => { const url = planGoogleUrl(ev); Linking.openURL(url); }} style={{ backgroundColor:"#22c55e", padding:8, borderRadius:8 }}>
                     <Text style={{ color:"white", fontWeight:"600" }}>Add to Google</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { const url = planAppleUrl(email.trim(), ev.id); Linking.openURL(url); }} style={{ backgroundColor:"#111827", padding:8, borderRadius:8 }}>
+                  <TouchableOpacity onPress={() => { const url = planAppleUrl(email.trim(), ev.id, ev.exportToken); Linking.openURL(url); }} style={{ backgroundColor:"#111827", padding:8, borderRadius:8 }}>
                     <Text style={{ color:"white", fontWeight:"600" }}>Add to Apple</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { const url = planIcsUrl(email.trim(), ev.id); Linking.openURL(url); }} style={{ backgroundColor:"#0ea5e9", padding:8, borderRadius:8 }}>
+                  <TouchableOpacity onPress={() => { const url = planIcsUrl(email.trim(), ev.id, ev.exportToken); Linking.openURL(url); }} style={{ backgroundColor:"#0ea5e9", padding:8, borderRadius:8 }}>
                     <Text style={{ color:"white", fontWeight:"600" }}>Download .ics</Text>
                   </TouchableOpacity>
                   {ev.status === "confirmed" && (

@@ -3,11 +3,54 @@ import { prisma } from "../db/prisma";
 import crypto from "crypto";
 import { DEFAULTS } from "../config/defaults";
 import { createResponse, parseResponseJson, toResponseInput } from "../ai/responsesClient";
+import { asyncHandler } from "../middleware/errors";
+import {
+  assertAuthenticatedAccountEmail,
+  requireAuthenticatedAccount,
+} from "../services/authenticatedAccount";
 
 export const router = Router();
+export const publicRouter = Router();
+
+router.use(
+  asyncHandler(async (req, _res, next) => {
+    const account = await requireAuthenticatedAccount(req);
+    const suppliedEmail = req.method === "GET" ? req.query.email : req.body?.email;
+    assertAuthenticatedAccountEmail(account, suppliedEmail);
+    next();
+  }),
+);
 
 function normalizeEmail(e?: string) {
   return (e || "").trim().toLowerCase();
+}
+
+function calendarExportSecret(): string {
+  const configured = process.env.CALENDAR_EXPORT_SECRET || process.env.JWT_SECRET;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("CALENDAR_EXPORT_SECRET or JWT_SECRET is required in production");
+  }
+  return "verami-calendar-test-secret";
+}
+
+export function createCalendarExportToken(email: string, id: string): string {
+  return crypto
+    .createHmac("sha256", calendarExportSecret())
+    .update(`${normalizeEmail(email)}\0${id}`)
+    .digest("base64url");
+}
+
+function isValidCalendarExportToken(email: string, id: string, suppliedToken: string): boolean {
+  if (!suppliedToken) return false;
+  const expected = Buffer.from(createCalendarExportToken(email, id));
+  const supplied = Buffer.from(suppliedToken);
+  return expected.length === supplied.length && crypto.timingSafeEqual(expected, supplied);
+}
+
+function withCalendarExportToken(email: string, event: any) {
+  if (!event?.id) return event;
+  return { ...event, exportToken: createCalendarExportToken(email, String(event.id)) };
 }
 
 const firstNonEmptyText = (...values: unknown[]): string => {
@@ -180,7 +223,7 @@ router.post("/confirm", async (req, res) => {
       return { ...data, calendar: { ...cal, confirmations: [entry, ...arr] } };
     });
 
-    res.json({ ok: true, event: entry });
+    res.json({ ok: true, event: withCalendarExportToken(email, entry) });
   } catch (err: any) {
     console.error("calendar confirm error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -194,7 +237,7 @@ router.get("/list", async (req, res) => {
     if (!email) return res.status(400).json({ ok: false, error: "missing email" });
     const row = await prisma.conciergeSnapshot.findUnique({ where: { email } }).catch(() => null);
     const list = ((row?.data as any)?.calendar?.confirmations) || [];
-    res.json({ ok: true, events: list });
+    res.json({ ok: true, events: list.map((event: any) => withCalendarExportToken(email, event)) });
   } catch (err: any) {
     console.error("calendar list error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -216,7 +259,7 @@ router.post("/cancel", async (req, res) => {
     });
 
     const ev = (next.calendar?.confirmations || []).find((e: any) => e.id === id);
-    res.json({ ok: true, event: ev || null });
+    res.json({ ok: true, event: withCalendarExportToken(email, ev || null) });
   } catch (err: any) {
     console.error("calendar cancel error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -255,7 +298,7 @@ router.post("/reminder/set", async (req, res) => {
       return { ...data, calendar: { ...cal, confirmations: mapped } };
     });
 
-    res.json({ ok: true, event: updated });
+    res.json({ ok: true, event: withCalendarExportToken(email, updated) });
   } catch (err: any) {
     console.error("calendar reminder set error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -277,7 +320,7 @@ router.post("/reminder/clear", async (req, res) => {
       return { ...data, calendar: { ...cal, confirmations: mapped } };
     });
 
-    res.json({ ok: true, event: updated });
+    res.json({ ok: true, event: withCalendarExportToken(email, updated) });
   } catch (err: any) {
     console.error("calendar reminder clear error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -304,7 +347,7 @@ router.post("/reminder/dismiss", async (req, res) => {
       return { ...data, calendar: { ...cal, confirmations: mapped } };
     });
 
-    res.json({ ok: true, event: updated });
+    res.json({ ok: true, event: withCalendarExportToken(email, updated) });
   } catch (err: any) {
     console.error("calendar reminder dismiss error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -360,7 +403,7 @@ router.post("/reschedule", async (req, res) => {
       return { ...data, calendar: { ...cal, confirmations: mapped } };
     });
 
-    res.json({ ok: true, event: updated });
+    res.json({ ok: true, event: withCalendarExportToken(email, updated) });
   } catch (err: any) {
     console.error("calendar reschedule error:", err?.message || err);
     res.status(500).json({ ok: false, error: "server error" });
@@ -490,11 +533,14 @@ router.post("/suggest", async (req, res) => {
 /* ============================== ICS EXPORT ============================== */
 
 /** GET /v1/calendar/ics?email=...&id=... ? .ics download (includes VALARM if reminder exists) */
-router.get("/ics", async (req, res) => {
+publicRouter.get("/ics", async (req, res) => {
   try {
     const email = normalizeEmail(String(req.query?.email || ""));
     const id = String(req.query?.id || "");
-    if (!email || !id) return res.status(400).send("missing email/id");
+    const token = String(req.query?.token || "");
+    if (!email || !id || !isValidCalendarExportToken(email, id, token)) {
+      return res.status(404).send("not found");
+    }
 
     const row = await prisma.conciergeSnapshot.findUnique({ where: { email } }).catch(() => null);
     const events = ((row?.data as any)?.calendar?.confirmations) || [];
