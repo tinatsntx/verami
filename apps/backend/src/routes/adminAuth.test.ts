@@ -14,6 +14,7 @@ const adminUserId = "10000000-0000-0000-0000-000000000099";
 const adminToken = jwt.sign({ sub: adminUserId, roles: ["admin"] }, JWT_SECRET);
 const userToken = jwt.sign({ sub: "regular-user", roles: ["member"] }, JWT_SECRET);
 const adminRoutePrefixes = ["/api/admin", "/admin"] as const;
+const realUserFindUnique = prisma.user.findUnique.bind(prisma.user);
 
 describe("admin route security headers and authorization", () => {
   const app = createApp();
@@ -26,6 +27,11 @@ describe("admin route security headers and authorization", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.defineProperty(prisma.user, "findUnique", {
+      configurable: true,
+      writable: true,
+      value: realUserFindUnique,
+    });
   });
 
   it.each(adminRoutePrefixes)("returns 401 with no-store for unauthenticated %s requests", async (prefix) => {
