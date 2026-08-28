@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
@@ -16,6 +16,16 @@ const adminRoutePrefixes = ["/api/admin", "/admin"] as const;
 
 describe("admin route security headers and authorization", () => {
   const app = createApp();
+
+  beforeEach(() => {
+    vi.spyOn(prisma.user, "findUnique").mockImplementation(async (args: any) => ({
+      id: args.where.id,
+    }) as any);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it.each(adminRoutePrefixes)("returns 401 with no-store for unauthenticated %s requests", async (prefix) => {
     const response = await request(app).get(`${prefix}/security-probe-not-found`).expect(401);

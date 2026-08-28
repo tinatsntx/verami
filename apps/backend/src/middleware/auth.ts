@@ -76,32 +76,18 @@ const resolveUserId = async (
   if (UUID_PATTERN.test(subject)) {
     const existing = await prisma.user.findUnique({
       where: { id: subject },
-      select: { id: true, email: true },
+      select: { id: true },
     });
-    if (!existing) {
-      return null;
-    }
-    const persistedEmail = normalizeEmail(existing.email);
-    if (persistedEmail && (await tokenPredatesCompletedDeletion(persistedEmail))) {
-      return null;
-    }
-    return existing.id;
+    return existing?.id ?? null;
   }
 
   const email = normalizeEmail(emailClaim) ?? normalizeEmail(subject);
   if (!email) {
     const existing = await prisma.user.findUnique({
       where: { id: subject },
-      select: { id: true, email: true },
+      select: { id: true },
     });
-    if (!existing) {
-      return null;
-    }
-    const persistedEmail = normalizeEmail(existing.email);
-    if (persistedEmail && (await tokenPredatesCompletedDeletion(persistedEmail))) {
-      return null;
-    }
-    return existing.id;
+    return existing?.id ?? null;
   }
 
   if (await tokenPredatesCompletedDeletion(email)) {

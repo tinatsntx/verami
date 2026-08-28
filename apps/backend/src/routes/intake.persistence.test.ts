@@ -31,6 +31,7 @@ const app = createApp();
 const tokenFor = (userId: string) => jwt.sign({ sub: userId }, JWT_SECRET);
 
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
+const deletionFindFirstMock = vi.spyOn(prisma.accountDeletionRequest, "findFirst");
 const draftFindUniqueMock = vi.spyOn(prisma.intakeDraft, "findUnique");
 const transactionMock = vi.spyOn(prisma, "$transaction");
 const faceCheckEnabledMock = vi.spyOn(faceCheckService, "faceCheckEnabled");
@@ -110,6 +111,7 @@ function draftRecord(overrides: Record<string, unknown> = {}) {
 describe("authenticated durable intake", () => {
   beforeEach(() => {
     userFindUniqueMock.mockReset();
+    deletionFindFirstMock.mockReset().mockResolvedValue(null);
     draftFindUniqueMock.mockReset();
     transactionMock.mockReset();
     txUserUpdateMock.mockReset();

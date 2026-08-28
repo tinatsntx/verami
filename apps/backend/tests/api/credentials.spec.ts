@@ -24,6 +24,7 @@ const credentialFindUniqueMock = vi.spyOn(prisma.credentialClaim, "findUnique");
 const credentialFindFirstMock = vi.spyOn(prisma.credentialClaim, "findFirst");
 const credentialUpdateMock = vi.spyOn(prisma.credentialClaim, "update");
 const credentialDeleteManyMock = vi.spyOn(prisma.credentialClaim, "deleteMany");
+const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
 const userUpdateMock = vi.spyOn(prisma.user, "update");
 const userActivityCreateManyMock = vi.spyOn(prisma.userActivityDay, "createMany");
 
@@ -40,6 +41,7 @@ describe("credentials API", () => {
     credentialFindFirstMock.mockReset();
     credentialUpdateMock.mockReset();
     credentialDeleteManyMock.mockReset();
+    userFindUniqueMock.mockReset().mockResolvedValue({ id: userId } as never);
     userUpdateMock.mockReset();
     userActivityCreateManyMock.mockReset();
     userActivityCreateManyMock.mockResolvedValue({ count: 1 } as any);

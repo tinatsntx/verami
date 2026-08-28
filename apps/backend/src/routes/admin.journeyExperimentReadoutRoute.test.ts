@@ -12,12 +12,14 @@ vi.mock('../services/journeyExperimentReadout', () => ({
 }));
 
 import { authMiddleware } from '../middleware/auth';
+import { prisma } from '../db/prisma';
 import { errorHandler } from '../middleware/errors';
 import { adminRouter } from './admin';
 
 const JWT_SECRET = 'test-jwt-secret';
 const ADMIN_ID = '50000000-0000-0000-0000-000000000001';
 const MEMBER_ID = '50000000-0000-0000-0000-000000000002';
+const userFindUniqueMock = vi.spyOn(prisma.user, 'findUnique');
 
 process.env.JWT_SECRET = JWT_SECRET;
 
@@ -194,6 +196,9 @@ describe('admin journey experiment readout route', () => {
 
   beforeEach(() => {
     buildJourneyExperimentReadoutMock.mockReset();
+    userFindUniqueMock.mockReset().mockImplementation(async (args: any) => ({
+      id: args.where.id,
+    }) as any);
   });
 
   it('requires authentication before exposing experiment readouts', async () => {

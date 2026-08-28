@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../app";
 import { prisma } from "../db/prisma";
@@ -63,6 +63,21 @@ describe("PayPal subscription rate limiting", () => {
   const rateLimitUserId = "30000000-0000-0000-0000-000000009999";
   const rateLimitToken = jwt.sign({ sub: rateLimitUserId }, process.env.JWT_SECRET!);
   const mismatchedPathUserId = "30000000-0000-0000-0000-000000008888";
+  let userFindUniqueMock: ReturnType<typeof vi.spyOn>;
+  let deletionFindFirstMock: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    userFindUniqueMock = vi.spyOn(prisma.user, "findUnique").mockResolvedValue({
+      id: rateLimitUserId,
+      email: "paypal-rate-limit@example.com",
+    } as never);
+    deletionFindFirstMock = vi.spyOn(prisma.accountDeletionRequest, "findFirst").mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    userFindUniqueMock.mockRestore();
+    deletionFindFirstMock.mockRestore();
+  });
 
   it("rate limits repeated mismatched user lookups", async () => {
     let lastResponse: request.Response | null = null;

@@ -18,7 +18,13 @@ describe("admin waitlist contact export", () => {
     vi.restoreAllMocks();
   });
 
+  const mockActivePrincipal = () =>
+    vi.spyOn(prisma.user, "findUnique").mockImplementation(async (args: any) => ({
+      id: args.where.id,
+    }) as any);
+
   it("requires admin authorization before reading waitlist contacts", async () => {
+    mockActivePrincipal();
     const findManyMock = vi.spyOn(prisma.waitlistEntry, "findMany");
 
     await request(app).get("/api/admin/waitlist/contacts").expect(401);
@@ -31,6 +37,7 @@ describe("admin waitlist contact export", () => {
   });
 
   it("returns only consented, privacy-minimal email contact fields", async () => {
+    mockActivePrincipal();
     const createdAt = new Date("2026-08-07T12:00:00.000Z");
     const consentedAt = new Date("2026-08-07T12:01:00.000Z");
     const findManyMock = vi.spyOn(prisma.waitlistEntry, "findMany").mockResolvedValue([
