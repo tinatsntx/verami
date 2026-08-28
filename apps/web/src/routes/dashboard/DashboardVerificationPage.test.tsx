@@ -205,7 +205,7 @@ describe("DashboardVerificationPage", () => {
         /Phone verification is required\. When member photo review is enabled/i,
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Member journey")).toBeInTheDocument();
+    expect(await screen.findByText("Member journey")).toBeInTheDocument();
     expect(await screen.findByText("Verification checklist")).toBeInTheDocument();
     expect(await screen.findByText("Sentinel Face Check")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start live selfie check/i })).toBeInTheDocument();
