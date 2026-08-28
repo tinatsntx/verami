@@ -10,7 +10,8 @@ import { ensureDatabaseReady } from "../testUtils/ensureDatabaseReady";
 const JWT_SECRET = "test-jwt-secret";
 process.env.JWT_SECRET = JWT_SECRET;
 
-const adminToken = jwt.sign({ sub: "admin-user", roles: ["admin"] }, JWT_SECRET);
+const adminUserId = "10000000-0000-0000-0000-000000000099";
+const adminToken = jwt.sign({ sub: adminUserId, roles: ["admin"] }, JWT_SECRET);
 const userToken = jwt.sign({ sub: "regular-user", roles: ["member"] }, JWT_SECRET);
 const adminRoutePrefixes = ["/api/admin", "/admin"] as const;
 
@@ -147,6 +148,14 @@ describeDb("admin auth and audit", () => {
 
   beforeAll(async () => {
     await ensureDatabaseReady();
+    await prisma.user.upsert({
+      where: { id: adminUserId },
+      update: {},
+      create: {
+        id: adminUserId,
+        email: "audit-admin@example.com",
+      },
+    });
     await resetSensitiveUser();
   });
 
@@ -157,7 +166,7 @@ describeDb("admin auth and audit", () => {
 
   afterAll(async () => {
     await prisma.adminAudit.deleteMany({ where: selfieAuditWhere });
-    await prisma.user.deleteMany({ where: { id: targetUserId } });
+    await prisma.user.deleteMany({ where: { id: { in: [targetUserId, adminUserId] } } });
   });
 
   it("writes only the selfie status transition for approval", async () => {
@@ -174,7 +183,7 @@ describeDb("admin auth and audit", () => {
       orderBy: { createdAt: "desc" },
     });
     expect(audit).toBeTruthy();
-    expect(audit?.actor).toBe("admin-user");
+    expect(audit?.actor).toBe(adminUserId);
     expect(audit?.before).toEqual({ selfieStatus: "pending" });
     expect(audit?.after).toEqual({ selfieStatus: "approved" });
     expectNoSensitiveUserData(audit);
@@ -194,7 +203,7 @@ describeDb("admin auth and audit", () => {
       orderBy: { createdAt: "desc" },
     });
     expect(audit).toBeTruthy();
-    expect(audit?.actor).toBe("admin-user");
+    expect(audit?.actor).toBe(adminUserId);
     expect(audit?.before).toEqual({ selfieStatus: "pending" });
     expect(audit?.after).toEqual({ selfieStatus: "rejected" });
     expectNoSensitiveUserData(audit);

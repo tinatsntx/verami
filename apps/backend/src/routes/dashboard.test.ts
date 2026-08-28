@@ -52,6 +52,15 @@ describeDb('dashboard hub routes', () => {
       },
     });
 
+    await prisma.user.upsert({
+      where: { id: outsiderUserId },
+      update: {},
+      create: {
+        id: outsiderUserId,
+        email: 'dashboard-outsider@example.com',
+      },
+    });
+
     await prisma.profile.upsert({
       where: { userId },
       update: {
@@ -217,7 +226,7 @@ describeDb('dashboard hub routes', () => {
     await prisma.preferences.deleteMany({ where: { userId } });
     await prisma.valuesMap.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
     await prisma.profile.deleteMany({ where: { userId: { in: [userId, otherUserId] } } });
-    await prisma.user.deleteMany({ where: { id: { in: [userId, otherUserId] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [userId, otherUserId, outsiderUserId] } } });
     await fs.rm(path.resolve(process.cwd(), 'uploads', 'profile-photos', userId), {
       recursive: true,
       force: true,
