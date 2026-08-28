@@ -265,6 +265,18 @@ describe("matches + messaging flow", () => {
     const tokenA = jwt.sign({ sub: USER_A_ID }, JWT_SECRET);
     const tokenB = jwt.sign({ sub: USER_B_ID }, JWT_SECRET);
 
+    const forgedConsent = await request(app)
+      .post("/v1/matches/chat/consent")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({
+        email: USER_B_EMAIL,
+        targetUserId: USER_A_ID,
+        confirm: true,
+      })
+      .expect(400);
+
+    expect(forgedConsent.body.error).toBe("cannot_chat_with_self");
+
     const consentA = await request(app)
       .post("/v1/matches/chat/consent")
       .set("Authorization", `Bearer ${tokenA}`)
@@ -284,7 +296,7 @@ describe("matches + messaging flow", () => {
       .post("/v1/matches/chat/messages")
       .set("Authorization", `Bearer ${tokenA}`)
       .send({
-        email: USER_A_EMAIL,
+        email: USER_B_EMAIL,
         matchId: MATCH_ID,
         body: "Hey there",
       })
@@ -334,7 +346,7 @@ describe("matches + messaging flow", () => {
     const threadForA = await request(app)
       .get("/v1/matches/chat/messages")
       .set("Authorization", `Bearer ${tokenA}`)
-      .query({ email: USER_A_EMAIL, matchId: MATCH_ID, limit: 50 })
+      .query({ email: USER_B_EMAIL, matchId: MATCH_ID, limit: 50 })
       .expect(200);
 
     expect(threadForA.body.ok).toBe(true);

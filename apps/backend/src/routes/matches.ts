@@ -661,11 +661,10 @@ options?: {
 
 router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
   try {
-    const { email, limit, force } = req.query as unknown as MatchQueryInput;
-    const normalizedEmail = email.trim().toLowerCase();
+    const { limit, force } = req.query as unknown as MatchQueryInput;
 
     const seeker = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+      where: { id: req.user!.id },
       include: {
         profile: true,
         preferences: true,
@@ -1181,10 +1180,8 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
 
 router.get("/drops", requireFaceCheck("matching"), validate(matchQuerySchema, "query"), async (req, res) => {
   try {
-    const { email } = req.query as unknown as MatchQueryInput;
-    const normalizedEmail = email.trim().toLowerCase();
     const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+      where: { id: req.user!.id },
       select: {
         id: true,
       },
@@ -1333,10 +1330,8 @@ router.post(
   validate(chatConsentSchema),
   async (req, res) => {
   const payload = req.body as z.infer<typeof chatConsentSchema>;
-  const normalizedEmail = payload.email.toLowerCase();
-
   try {
-    const viewer = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    const viewer = await prisma.user.findUnique({ where: { id: req.user!.id } });
     if (!viewer) {
       res.status(404).json({ ok: false, error: "viewer_not_found" });
       return;
@@ -1433,11 +1428,9 @@ router.post(
 
 router.get("/chat/messages", requireFaceCheck("messaging"), validate(chatMessagesQuerySchema, "query"), async (req, res) => {
   const payload = req.query as unknown as z.infer<typeof chatMessagesQuerySchema>;
-  const normalizedEmail = payload.email.toLowerCase();
-
   try {
     const viewer = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+      where: { id: req.user!.id },
       select: {
         id: true,
         solicitationStrikes: true,
@@ -1503,11 +1496,9 @@ router.post(
   validate(chatMessageSendSchema),
   async (req, res) => {
   const payload = req.body as z.infer<typeof chatMessageSendSchema>;
-  const normalizedEmail = payload.email.toLowerCase();
-
   try {
     const viewer = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+      where: { id: req.user!.id },
       select: {
         id: true,
         solicitationStrikes: true,

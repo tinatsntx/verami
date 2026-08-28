@@ -6,7 +6,12 @@ import { conciergeChat, extractSnapshotFromTranscript, type Msg } from "../ai/op
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db/prisma";
 import { validate } from "../middleware/validate";
-import { AppError } from "../middleware/errors";
+import { AppError, asyncHandler } from "../middleware/errors";
+import {
+  assertAuthenticatedAccountEmail,
+  requireAuthenticatedAccount,
+  type AuthenticatedAccount,
+} from "../services/authenticatedAccount";
 import {
   conciergeIntakeStartSchema,
   conciergeIntakeReplySchema,
@@ -24,6 +29,18 @@ import {
 } from "../services/dashboardConcierge";
 import { buildConciergeOperatorContext } from "../services/conciergeOperatorContext";
 export const router = Router();
+
+router.use(
+  asyncHandler(async (req, res, next) => {
+    const account = await requireAuthenticatedAccount(req);
+    const suppliedEmail = req.method === "GET" ? req.query.email : req.body?.email;
+    if (suppliedEmail !== undefined) {
+      assertAuthenticatedAccountEmail(account, suppliedEmail);
+    }
+    res.locals.authenticatedAccount = account;
+    next();
+  }),
+);
 
 const memberScopedKey = (req: { user?: { id?: string }; ip?: string | undefined }) =>
   req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip ?? "unknown");
@@ -45,6 +62,7 @@ const conciergeIntakeLimiter = rateLimit({
 }) as unknown as RequestHandler;
 
 type Session = {
+  userId: string;
   messages: Msg[];
   name?: string;
   intakeSummary?: string;
@@ -449,15 +467,15 @@ router.post("/intake/draft", validate(conciergeDraftSaveSchema), (req, res) => {
 
 router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeStartSchema), async (req, res) => {
   try {
+    const account = res.locals.authenticatedAccount as AuthenticatedAccount;
     const {
       name: providedName,
       intakeSummary,
-      email: providedEmail,
       calibrationSummary,
       calibrationHighlights
     } = req.body as ConciergeIntakeStartInput;
     const name = providedName && providedName.trim().length ? providedName.trim() : "there";
-    const email = normalizeEmail(providedEmail);
+    const email = account.email;
 
     let existingSnapshot: any = null;
     let existingUpdatedAt: Date | null = null;
@@ -507,6 +525,7 @@ router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeSta
       : `My name is ${name}. Help me start shaping my snapshot.`;
 
     const session: Session = {
+      userId: account.id,
       messages: [{ role: "user", content: kickoff }],
       name,
       intakeSummary: summary || undefined,
@@ -547,14 +566,16 @@ router.post("/intake/start", conciergeIntakeLimiter, validate(conciergeIntakeSta
   }
 });
 
-router.post("/intake/reply", conciergeIntakeLimiter, validate(conciergeIntakeReplySchema), async (req, res) => {
+router.post("/intake/reply", conciergeIntakeLimiter, validate(conciergeIntakeReplySchema), asyncHandler(async (req, res) => {
   try {
     const { sessionId, text: rawText, directive, context } =
       req.body as ConciergeIntakeReplyInput;
     const session = SESSIONS.get(sessionId);
-    if (!session) {
-      res.status(400).json({ ok: false, error: "invalid sessionId" });
-      return;
+    const account = res.locals.authenticatedAccount as AuthenticatedAccount;
+    if (!session || session.userId !== account.id) {
+      throw new AppError(404, "NOT_FOUND", "Intake session not found.", {
+        reason: "session_not_found",
+      });
     }
 
     const text = typeof rawText === "string" ? rawText.trim() : "";
@@ -591,24 +612,24 @@ router.post("/intake/reply", conciergeIntakeLimiter, validate(conciergeIntakeRep
 
     res.json({ ok: true, reply });
   } catch (err: any) {
+    if (err instanceof AppError) throw err;
     console.error("concierge reply error:", err?.message || err);
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
-});
+}));
 
-router.post("/intake/complete", conciergeIntakeLimiter, validate(conciergeIntakeCompleteSchema), async (req, res) => {
+router.post("/intake/complete", conciergeIntakeLimiter, validate(conciergeIntakeCompleteSchema), asyncHandler(async (req, res) => {
   try {
-    const { sessionId, email: providedEmail } = req.body as ConciergeIntakeCompleteInput;
+    const { sessionId } = req.body as ConciergeIntakeCompleteInput;
     const session = SESSIONS.get(sessionId);
-    if (!session) {
-      res.status(400).json({ ok: false, error: "invalid sessionId" });
-      return;
+    const account = res.locals.authenticatedAccount as AuthenticatedAccount;
+    if (!session || session.userId !== account.id) {
+      throw new AppError(404, "NOT_FOUND", "Intake session not found.", {
+        reason: "session_not_found",
+      });
     }
 
-    const normalizedEmail = normalizeEmail(providedEmail);
-    if (normalizedEmail) {
-      session.email = normalizedEmail;
-    }
+    session.email = account.email;
 
     const transcript = session.messages
       .filter((m) => m.role !== "system")
@@ -648,10 +669,11 @@ router.post("/intake/complete", conciergeIntakeLimiter, validate(conciergeIntake
 
     res.json({ ok: true, snapshot });
   } catch (err: any) {
+    if (err instanceof AppError) throw err;
     console.error("concierge complete error:", err?.message || err);
     res.status(500).json({ ok: false, error: err?.message || "server error" });
   }
-});
+}));
 
 router.post("/snapshot/update", validate(conciergeSnapshotUpdateSchema), async (req, res) => {
   try {
