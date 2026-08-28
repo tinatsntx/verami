@@ -30,8 +30,18 @@ describeDb("rcfa session flow", () => {
     expect(start.item).toBeTruthy();
     if (!start.item) return;
 
-    const submit = await submitRcfaResponse(start.sessionId, start.item.id, { value: 3 }, 1500);
+    const submit = await submitRcfaResponse(userId, start.sessionId, start.item.id, { value: 3 }, 1500);
     expect(submit.answered).toBeGreaterThan(0);
     expect(submit.completed).toBe(false);
+
+    await expect(
+      submitRcfaResponse(
+        "00000000-0000-0000-0000-00000000dcba",
+        start.sessionId,
+        start.item.id,
+        { value: 4 },
+        1200,
+      ),
+    ).rejects.toThrow("RCFA session not found");
   });
 });

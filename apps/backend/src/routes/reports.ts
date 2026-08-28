@@ -43,9 +43,13 @@ router.post("/", authMiddleware(), reportLimiter, validate(reportSchema), async 
   } else if (payload.targetType === "message") {
     const message = await prisma.matchMessage.findUnique({
       where: { id: payload.targetId },
-      select: { senderId: true, matchId: true }
+      select: {
+        senderId: true,
+        matchId: true,
+        match: { select: { a: true, b: true } },
+      }
     });
-    if (!message) {
+    if (!message || (message.match.a !== reporterId && message.match.b !== reporterId)) {
       res.status(404).json({ ok: false, error: "message_not_found" });
       return;
     }

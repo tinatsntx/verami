@@ -73,8 +73,23 @@ router.post(
       response: RcfaResponsePayload;
       responseTimeMs?: number;
     };
-    const session = await submitRcfaResponse(sessionId, itemId, response as RcfaResponsePayload, responseTimeMs);
-    res.json({ ok: true, session });
+    try {
+      const session = await submitRcfaResponse(
+        userId,
+        sessionId,
+        itemId,
+        response as RcfaResponsePayload,
+        responseTimeMs,
+      );
+      res.json({ ok: true, session });
+    } catch (error) {
+      if ((error as Error)?.message === "RCFA session not found") {
+        throw new AppError(404, "NOT_FOUND", "RCFA session not found.", {
+          reason: "rcfa_session_not_found",
+        });
+      }
+      throw error;
+    }
   }),
 );
 
@@ -130,6 +145,20 @@ router.get(
     }
     const { otherUserId } = req.query as { otherUserId: string };
     try {
+      const match = await prisma.match.findFirst({
+        where: {
+          OR: [
+            { a: userId, b: otherUserId },
+            { a: otherUserId, b: userId },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!match) {
+        throw new AppError(404, "NOT_FOUND", "Match not found.", {
+          reason: "match_not_found",
+        });
+      }
       const [resultA, resultB] = await Promise.all([
         prisma.rcfaAssessmentResult.findFirst({ where: { userId }, orderBy: { completedAt: "desc" } }),
         prisma.rcfaAssessmentResult.findFirst({ where: { userId: otherUserId }, orderBy: { completedAt: "desc" } }),
@@ -152,7 +181,13 @@ router.get(
           validity: resultB.validityReport as any,
         },
       );
-      res.json({ ok: true, compatibility });
+      res.json({
+        ok: true,
+        compatibility: {
+          vector: compatibility.vector,
+          foundationalFit: compatibility.foundationalFit,
+        },
+      });
     } catch (error) {
       if (isRcfaStorageError(error)) {
         res.json({ ok: true, compatibility: null });

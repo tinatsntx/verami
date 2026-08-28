@@ -378,6 +378,7 @@ function startRcfaSessionInMemory(
 }
 
 async function submitRcfaResponseInMemory(
+  userId: string,
   sessionId: string,
   itemId: string,
   payload: RcfaResponsePayload,
@@ -386,7 +387,7 @@ async function submitRcfaResponseInMemory(
   const participantView = loadParticipantView();
   const scoringKey = loadScoringKey();
   const session = memorySessionsById.get(sessionId);
-  if (!session) {
+  if (!session || session.userId !== userId) {
     throw new Error("RCFA session not found");
   }
   if (session.status === "COMPLETED") {
@@ -595,21 +596,22 @@ export async function startRcfaSession(
 }
 
 export async function submitRcfaResponse(
+  userId: string,
   sessionId: string,
   itemId: string,
   payload: RcfaResponsePayload,
   responseTimeMs?: number,
 ): Promise<RcfaSessionResponse> {
   if (sessionId.startsWith(MEMORY_SESSION_PREFIX)) {
-    return submitRcfaResponseInMemory(sessionId, itemId, payload, responseTimeMs);
+    return submitRcfaResponseInMemory(userId, sessionId, itemId, payload, responseTimeMs);
   }
 
   const participantView = loadParticipantView();
   const scoringKey = loadScoringKey();
 
   try {
-    const session = await prisma.rcfaAssessmentSession.findUnique({
-      where: { id: sessionId },
+    const session = await prisma.rcfaAssessmentSession.findFirst({
+      where: { id: sessionId, userId },
       include: { responses: true, result: true },
     });
     if (!session) {
@@ -641,8 +643,8 @@ export async function submitRcfaResponse(
       });
     }
 
-    const updated = await prisma.rcfaAssessmentSession.findUnique({
-      where: { id: sessionId },
+    const updated = await prisma.rcfaAssessmentSession.findFirst({
+      where: { id: sessionId, userId },
       include: { responses: true, result: true },
     });
     if (!updated) {
@@ -754,7 +756,7 @@ export async function submitRcfaResponse(
       throw error;
     }
     console.warn("[rcfa] persistent response storage unavailable; using in-memory fallback");
-    return submitRcfaResponseInMemory(sessionId, itemId, payload, responseTimeMs);
+    return submitRcfaResponseInMemory(userId, sessionId, itemId, payload, responseTimeMs);
   }
 }
 
