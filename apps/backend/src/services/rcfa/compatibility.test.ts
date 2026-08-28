@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { buildCompatibilityVector } from "./compatibility";
 
-function makeProfile(preferenceProfile: Record<string, string | null> = {}) {
+function makeProfile(
+  preferenceProfile: Record<string, string | null> = {},
+  interpretability: "INTERPRETABLE" | "CAUTION" | "NOT_INTERPRETABLE" = "INTERPRETABLE",
+) {
   return {
     userId: "user",
     constructScores: {
@@ -24,7 +27,7 @@ function makeProfile(preferenceProfile: Record<string, string | null> = {}) {
       responsePatternFlags: [],
       speedingFlag: false,
       dataQualityScore: 95,
-      interpretability: "INTERPRETABLE" as const,
+      interpretability,
       flags: [],
     },
   };
@@ -36,6 +39,20 @@ describe("rcfa compatibility", () => {
 
     expect(result.vector.length).toBeGreaterThanOrEqual(6);
     expect(result.foundationalFit).toBeDefined();
+  });
+
+  it("suppresses all compatibility output when either profile is not interpretable", () => {
+    const result = buildCompatibilityVector(
+      makeProfile({ kids_preference: "I want kids" }),
+      makeProfile({ kids_preference: "I don’t want kids" }, "NOT_INTERPRETABLE"),
+    );
+
+    expect(result).toEqual({
+      vector: [],
+      foundationalFit: { mismatches: [], notes: [] },
+      rankValue: null,
+      eligibleForRanking: false,
+    });
   });
 
   it("uses the shipped RCFA preference keys and values for explicit mismatch detection", () => {

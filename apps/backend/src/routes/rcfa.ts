@@ -195,6 +195,7 @@ router.get(
     try {
       const match = await prisma.match.findFirst({
         where: {
+          status: { in: ["chat_pending", "chat_open"] },
           OR: [
             { a: userId, b: otherUserId },
             { a: otherUserId, b: userId },
@@ -229,6 +230,10 @@ router.get(
           validity: resultB.validityReport as any,
         },
       );
+      if (!compatibility.eligibleForRanking) {
+        res.json({ ok: true, compatibility: null, recheckSuggested: true });
+        return;
+      }
       res.json({
         ok: true,
         compatibility: {

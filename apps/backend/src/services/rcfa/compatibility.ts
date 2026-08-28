@@ -98,6 +98,15 @@ export function buildCompatibilityVector(
     profileA.validity.interpretability !== "NOT_INTERPRETABLE" &&
     profileB.validity.interpretability !== "NOT_INTERPRETABLE";
 
+  if (!eligible) {
+    return {
+      vector: [],
+      foundationalFit: { mismatches: [], notes: [] },
+      rankValue: null,
+      eligibleForRanking: false,
+    };
+  }
+
   const vector: RcfaCompatibilityResult["vector"] = [];
   const foundationalNotes: string[] = [];
   const mismatches: string[] = [];

@@ -67,6 +67,46 @@ describe('RCFA compatibility authorization', () => {
     expect(response.body.compatibility.vector).toHaveLength(9);
     expect(response.body.compatibility).not.toHaveProperty('rankValue');
     expect(response.body.compatibility).not.toHaveProperty('eligibleForRanking');
+    expect(matchFindFirstMock).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: { in: ['chat_pending', 'chat_open'] } }),
+    }));
+  });
+
+  it('does not expose compatibility from a closed match', async () => {
+    matchFindFirstMock.mockResolvedValue(null);
+
+    await request(app)
+      .get('/v1/rcfa/compatibility')
+      .query({ otherUserId: OTHER_ID })
+      .expect(404);
+
+    expect(matchFindFirstMock).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: { in: ['chat_pending', 'chat_open'] } }),
+    }));
+    expect(resultFindFirstMock).not.toHaveBeenCalled();
+  });
+
+  it('returns only a neutral recheck signal for non-interpretable results', async () => {
+    matchFindFirstMock.mockResolvedValue({ id: 'match-1' } as any);
+    resultFindFirstMock.mockImplementation(
+      ((args: any) => Promise.resolve({
+        constructScores: { AG: { score: 4 } },
+        preferenceProfile: { kids_preference: args.where.userId === USER_ID ? 'I want kids' : 'I don’t want kids' },
+        validityReport: {
+          dataQualityScore: 20,
+          interpretability: args.where.userId === USER_ID ? 'INTERPRETABLE' : 'NOT_INTERPRETABLE',
+          flags: [],
+        },
+      })) as any,
+    );
+
+    const response = await request(app)
+      .get('/v1/rcfa/compatibility')
+      .query({ otherUserId: OTHER_ID })
+      .expect(200);
+
+    expect(response.body).toEqual({ ok: true, compatibility: null, recheckSuggested: true });
+    expect(JSON.stringify(response.body)).not.toContain('Kids preference mismatch');
   });
 });
 

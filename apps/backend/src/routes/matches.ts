@@ -313,7 +313,7 @@ function computeRcfaBoost(compatibility: RcfaCompatibility | null, rcfaRankingAc
 }
 
 function buildRcfaExplanationBullets(compatibility: RcfaCompatibility | null): string[] {
-  if (!compatibility?.vector?.length) {
+  if (!compatibility?.eligibleForRanking || !compatibility.vector.length) {
     return [];
   }
   const strong = compatibility.vector
@@ -892,15 +892,22 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           });
         });
 
-        const cacheVersion = "rcfa_v1";
-        const cacheRecords = await prisma.rcfaCompatibilityCache.findMany({
-          where: {
-            OR: candidateIdsForRcfa.map((candidateId) => {
-              const [userAId, userBId] = [seeker.id, candidateId].sort();
-              return { userAId, userBId, version: cacheVersion };
-            }),
-          },
+        const cacheVersionFor = (resultA: typeof rcfaResults[number], resultB: typeof rcfaResults[number]) => {
+          const orderedResultIds = [resultA, resultB]
+            .sort((left, right) => left.userId.localeCompare(right.userId))
+            .map((result) => result.id);
+          return `rcfa_v1:${orderedResultIds.join(":")}`;
+        };
+        const cacheSelectors = candidateIdsForRcfa.flatMap((candidateId) => {
+          const resultA = latestByUser.get(seeker.id);
+          const resultB = latestByUser.get(candidateId);
+          if (!resultA || !resultB) return [];
+          const [userAId, userBId] = [seeker.id, candidateId].sort();
+          return [{ userAId, userBId, version: cacheVersionFor(resultA, resultB) }];
         });
+        const cacheRecords = cacheSelectors.length
+          ? await prisma.rcfaCompatibilityCache.findMany({ where: { OR: cacheSelectors } })
+          : [];
         const cacheMap = new Map<string, typeof cacheRecords[number]>();
         cacheRecords.forEach((record) => {
           cacheMap.set(`${record.userAId}:${record.userBId}`, record);
@@ -912,9 +919,13 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
           const resultB = latestByUser.get(candidateId);
           if (!resultA || !resultB) continue;
           const [userAId, userBId] = [seeker.id, candidateId].sort();
+          const cacheVersion = cacheVersionFor(resultA, resultB);
           const cacheKey = `${userAId}:${userBId}`;
           const cached = cacheMap.get(cacheKey);
-          if (cached) {
+          const currentResultsAreInterpretable =
+            resultA.interpretability !== "NOT_INTERPRETABLE" &&
+            resultB.interpretability !== "NOT_INTERPRETABLE";
+          if (cached && currentResultsAreInterpretable) {
             rcfaCompatibilityMap.set(candidateId, {
               vector: cached.vector as any,
               foundationalFit: cached.foundational as any,
@@ -938,6 +949,9 @@ router.get("/", requireFaceCheck("matching"), validate(matchQuerySchema, "query"
             },
           );
           rcfaCompatibilityMap.set(candidateId, compatibility);
+          if (!compatibility.eligibleForRanking) {
+            continue;
+          }
           await prisma.rcfaCompatibilityCache.create({
             data: {
               userAId,
