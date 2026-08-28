@@ -10,9 +10,11 @@ let app: Express;
 let createFaceCheckAttemptMock: any;
 let faceCheckEnabledMock: any;
 let getFaceCheckStateMock: any;
+let clearFaceCheckStepKeyMock: any;
 let saveFaceCheckStepKeyMock: any;
 let validateFaceCheckStepUploadMock: any;
-let uploadFaceCheckMediaMock: any;
+let createFaceCheckMediaKeyMock: any;
+let uploadFaceCheckMediaAtKeyMock: any;
 let deleteTrustMediaMock: any;
 const userFindUniqueMock = vi.spyOn(prisma.user, "findUnique");
 
@@ -43,9 +45,11 @@ describe("facecheck identity routes", () => {
     createFaceCheckAttemptMock = vi.spyOn(faceCheckServiceModule, "createFaceCheckAttempt");
     faceCheckEnabledMock = vi.spyOn(faceCheckServiceModule, "faceCheckEnabled");
     getFaceCheckStateMock = vi.spyOn(faceCheckServiceModule, "getFaceCheckState");
+    clearFaceCheckStepKeyMock = vi.spyOn(faceCheckServiceModule, "clearFaceCheckStepKey");
     saveFaceCheckStepKeyMock = vi.spyOn(faceCheckServiceModule, "saveFaceCheckStepKey");
     validateFaceCheckStepUploadMock = vi.spyOn(faceCheckServiceModule, "validateFaceCheckStepUpload");
-    uploadFaceCheckMediaMock = vi.spyOn(trustMediaStorageModule, "uploadFaceCheckMedia");
+    createFaceCheckMediaKeyMock = vi.spyOn(trustMediaStorageModule, "createFaceCheckMediaKey");
+    uploadFaceCheckMediaAtKeyMock = vi.spyOn(trustMediaStorageModule, "uploadFaceCheckMediaAtKey");
     deleteTrustMediaMock = vi.spyOn(trustMediaStorageModule, "deleteTrustMedia");
   });
 
@@ -54,13 +58,22 @@ describe("facecheck identity routes", () => {
     createFaceCheckAttemptMock.mockReset();
     faceCheckEnabledMock.mockReset();
     getFaceCheckStateMock.mockReset();
+    clearFaceCheckStepKeyMock.mockReset();
     saveFaceCheckStepKeyMock.mockReset();
     validateFaceCheckStepUploadMock.mockReset();
-    uploadFaceCheckMediaMock.mockReset();
+    createFaceCheckMediaKeyMock.mockReset();
+    uploadFaceCheckMediaAtKeyMock.mockReset();
     deleteTrustMediaMock.mockReset();
     userFindUniqueMock.mockReset().mockResolvedValue({ id: userId } as any);
     faceCheckEnabledMock.mockReturnValue(true);
     validateFaceCheckStepUploadMock.mockResolvedValue(undefined);
+    clearFaceCheckStepKeyMock.mockResolvedValue(true);
+    createFaceCheckMediaKeyMock.mockReturnValue(
+      `verification/facecheck/${userId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-front.jpg`,
+    );
+    uploadFaceCheckMediaAtKeyMock.mockResolvedValue(
+      `verification/facecheck/${userId}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa-front.jpg`,
+    );
     deleteTrustMediaMock.mockResolvedValue(undefined);
   });
 
@@ -99,7 +112,9 @@ describe("facecheck identity routes", () => {
 
   it("uploads a facecheck step with nonce and saves step metadata", async () => {
     const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    uploadFaceCheckMediaMock.mockResolvedValue(`verification/facecheck/${userId}/${attemptId}/front.jpg`);
+    const storageKey = `verification/facecheck/${userId}/${attemptId}-front.jpg`;
+    createFaceCheckMediaKeyMock.mockReturnValue(storageKey);
+    uploadFaceCheckMediaAtKeyMock.mockResolvedValue(storageKey);
     saveFaceCheckStepKeyMock.mockResolvedValue({ capturedSteps: 1, totalSteps: 3 });
 
     const response = await request(app)
@@ -114,14 +129,20 @@ describe("facecheck identity routes", () => {
       step: "front",
       uploaded: true,
     });
-    expect(uploadFaceCheckMediaMock).toHaveBeenCalledTimes(1);
     expect(saveFaceCheckStepKeyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         attemptId,
         userId,
         step: "front",
         nonce: "nonce-front",
+        key: storageKey,
       }),
+    );
+    expect(uploadFaceCheckMediaAtKeyMock).toHaveBeenCalledWith(storageKey, expect.objectContaining({
+      mimetype: "image/jpeg",
+    }));
+    expect(saveFaceCheckStepKeyMock.mock.invocationCallOrder[0]).toBeLessThan(
+      uploadFaceCheckMediaAtKeyMock.mock.invocationCallOrder[0],
     );
   });
 
@@ -135,13 +156,12 @@ describe("facecheck identity routes", () => {
       .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
       .expect(410);
 
-    expect(uploadFaceCheckMediaMock).not.toHaveBeenCalled();
+    expect(saveFaceCheckStepKeyMock).not.toHaveBeenCalled();
+    expect(uploadFaceCheckMediaAtKeyMock).not.toHaveBeenCalled();
   });
 
-  it("removes an uploaded object when a concurrent step save is rejected", async () => {
+  it("does not upload when a concurrent step reservation is rejected", async () => {
     const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const storageKey = `verification/facecheck/${userId}/${attemptId}/front.jpg`;
-    uploadFaceCheckMediaMock.mockResolvedValue(storageKey);
     saveFaceCheckStepKeyMock.mockRejectedValue(new Error("facecheck_step_already_uploaded"));
 
     await request(app)
@@ -150,7 +170,45 @@ describe("facecheck identity routes", () => {
       .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
       .expect(409);
 
+    expect(uploadFaceCheckMediaAtKeyMock).not.toHaveBeenCalled();
+    expect(deleteTrustMediaMock).not.toHaveBeenCalled();
+  });
+
+  it("deletes failed upload media before releasing its reservation", async () => {
+    const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const storageKey = `verification/facecheck/${userId}/${attemptId}-front.jpg`;
+    createFaceCheckMediaKeyMock.mockReturnValue(storageKey);
+    saveFaceCheckStepKeyMock.mockResolvedValue({ capturedSteps: 1, totalSteps: 3 });
+    uploadFaceCheckMediaAtKeyMock.mockRejectedValue(new Error("s3_timeout"));
+
+    await request(app)
+      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front&nonce=nonce-front`)
+      .set("Authorization", authHeader())
+      .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
+      .expect(503);
+
     expect(deleteTrustMediaMock).toHaveBeenCalledWith("facecheck", storageKey);
+    expect(clearFaceCheckStepKeyMock).toHaveBeenCalledWith({
+      attemptId,
+      userId,
+      step: "front",
+      key: storageKey,
+    });
+  });
+
+  it("preserves the reservation when remote deletion cannot be confirmed", async () => {
+    const attemptId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    saveFaceCheckStepKeyMock.mockResolvedValue({ capturedSteps: 1, totalSteps: 3 });
+    uploadFaceCheckMediaAtKeyMock.mockRejectedValue(new Error("s3_timeout"));
+    deleteTrustMediaMock.mockRejectedValue(new Error("s3_delete_failed"));
+
+    await request(app)
+      .post(`/api/identity/facecheck/attempt/${attemptId}/upload?step=front&nonce=nonce-front`)
+      .set("Authorization", authHeader())
+      .attach("file", Buffer.from("front-image"), { filename: "front.jpg", contentType: "image/jpeg" })
+      .expect(503);
+
+    expect(clearFaceCheckStepKeyMock).not.toHaveBeenCalled();
   });
 
   it("returns facecheck status payload", async () => {

@@ -26,6 +26,7 @@ import {
   selfieAgeGateEnabled,
 } from "../services/selfieAgeGate";
 import {
+  clearFaceCheckStepKey,
   createFaceCheckAttempt,
   faceCheckEnabled,
   getFaceCheckState,
@@ -48,7 +49,11 @@ import {
   normalizeProfilePhotoStorageKey,
   resolveProfilePhotoDisplayUrl,
 } from "../services/profilePhotoStorage";
-import { deleteTrustMedia, uploadFaceCheckMedia } from "../services/trustMediaStorage";
+import {
+  createFaceCheckMediaKey,
+  deleteTrustMedia,
+  uploadFaceCheckMediaAtKey,
+} from "../services/trustMediaStorage";
 import {
   checkPhoneVerification,
   startPhoneVerification,
@@ -1072,15 +1077,7 @@ router.post(
     } catch (error) {
       throw mapFaceCheckStepUploadError(error);
     }
-    let storageKey: string;
-    try {
-      storageKey = await uploadFaceCheckMedia(userId, attemptId, step, file);
-    } catch (error: any) {
-      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Could not upload Face Check image right now.", {
-        reason: error?.message ?? "facecheck_upload_failed",
-        retryable: true,
-      });
-    }
+    const storageKey = createFaceCheckMediaKey(userId, attemptId, step, file.mimetype);
     try {
       await saveFaceCheckStepKey({
         attemptId,
@@ -1091,17 +1088,46 @@ router.post(
         capturedAt: new Date(),
         contentHash,
       });
+    } catch (error) {
+      throw mapFaceCheckStepUploadError(error);
+    }
+    try {
+      await uploadFaceCheckMediaAtKey(storageKey, file);
     } catch (error: any) {
+      let mediaRemoved = false;
       try {
         await deleteTrustMedia("facecheck", storageKey);
+        mediaRemoved = true;
       } catch (cleanupError: any) {
-        console.error("facecheck rejected upload cleanup failed", {
+        console.error("facecheck failed upload cleanup could not confirm media deletion", {
           attemptId,
           step,
           reason: cleanupError?.message ?? "facecheck_cleanup_failed",
         });
       }
-      throw mapFaceCheckStepUploadError(error);
+      if (mediaRemoved) {
+        try {
+          const reservationCleared = await clearFaceCheckStepKey({ attemptId, userId, step, key: storageKey });
+          if (!reservationCleared) {
+            console.warn("facecheck failed upload reservation could not be cleared", { attemptId, step });
+          }
+        } catch (cleanupError: any) {
+          console.error("facecheck failed upload reservation cleanup failed", {
+            attemptId,
+            step,
+            reason: cleanupError?.message ?? "facecheck_reservation_cleanup_failed",
+          });
+        }
+      }
+      console.error("facecheck image upload failed", {
+        attemptId,
+        step,
+        reason: error?.message ?? "facecheck_upload_failed",
+      });
+      throw new AppError(503, "UPSTREAM_UNAVAILABLE", "Could not upload Face Check image right now.", {
+        reason: "facecheck_upload_failed",
+        retryable: true,
+      });
     }
 
     res.json({

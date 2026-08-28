@@ -550,6 +550,7 @@ export async function saveFaceCheckStepKey(
       stepHashes: true,
       selfieKeys: true,
       expiresAt: true,
+      updatedAt: true,
     },
   });
   if (!attempt) {
@@ -590,8 +591,8 @@ export async function saveFaceCheckStepKey(
   const currentCapturedAt = parseCapturedAtMap(attempt.stepCapturedAt);
   currentCapturedAt[step] = (capturedAt ?? new Date()).toISOString();
   current[step] = key;
-  await prisma.faceCheckAttempt.update({
-    where: { id: attemptId },
+  const reserved = await prisma.faceCheckAttempt.updateMany({
+    where: { id: attemptId, userId, updatedAt: attempt.updatedAt },
     data: {
       selfieKeys: current as unknown as Prisma.InputJsonValue,
       stepCapturedAt: currentCapturedAt as unknown as Prisma.InputJsonValue,
@@ -600,10 +601,58 @@ export async function saveFaceCheckStepKey(
       processingError: null,
     },
   });
+  if (reserved.count !== 1) {
+    throw new Error("facecheck_step_already_uploaded");
+  }
   return {
     capturedSteps: Object.keys(current).length,
     totalSteps: challengeSteps.length,
   };
+}
+
+export async function clearFaceCheckStepKey(input: {
+  attemptId: string;
+  userId: string;
+  step: FaceCheckStep;
+  key: string;
+}): Promise<boolean> {
+  const attempt = await prisma.faceCheckAttempt.findUnique({
+    where: { id: input.attemptId },
+    select: {
+      userId: true,
+      selfieKeys: true,
+      stepCapturedAt: true,
+      stepHashes: true,
+      updatedAt: true,
+    },
+  });
+  if (!attempt || attempt.userId !== input.userId) {
+    return false;
+  }
+
+  const current = parseAttemptStepMap(attempt.selfieKeys);
+  if (current[input.step] !== input.key) {
+    return false;
+  }
+  const currentCapturedAt = parseCapturedAtMap(attempt.stepCapturedAt);
+  const currentHashes = parseStepHashes(attempt.stepHashes);
+  delete current[input.step];
+  delete currentCapturedAt[input.step];
+  delete currentHashes[input.step];
+
+  const cleared = await prisma.faceCheckAttempt.updateMany({
+    where: {
+      id: input.attemptId,
+      userId: input.userId,
+      updatedAt: attempt.updatedAt,
+    },
+    data: {
+      selfieKeys: current as unknown as Prisma.InputJsonValue,
+      stepCapturedAt: currentCapturedAt as unknown as Prisma.InputJsonValue,
+      stepHashes: currentHashes as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return cleared.count === 1;
 }
 
 async function loadProfileEmbeddingBuffers(userId: string): Promise<Buffer[]> {

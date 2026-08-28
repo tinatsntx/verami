@@ -34,8 +34,7 @@ function resolveStorageProvider(): "s3" | "local" {
   }
   const bucket = resolveS3Bucket();
   if (!bucket) {
-    console.warn("[trust-media] missing S3 bucket; falling back to local storage");
-    return "local";
+    throw new Error("trust_media_s3_bucket_missing");
   }
   return "s3";
 }
@@ -112,20 +111,29 @@ async function uploadLocal(domain: TrustMediaDomain, key: string, file: Express.
   return key;
 }
 
-async function uploadMedia(
+function createMediaKey(
   domain: TrustMediaDomain,
   userId: string,
   filenamePrefix: string,
+  mimeType?: string | null,
+): string {
+  return assertSafeKey(
+    domain,
+    `${getDomainPrefix(domain)}${userId}/${filenamePrefix}-${Date.now()}-${randomUUID()}${deriveExtension(mimeType)}`,
+  );
+}
+
+async function uploadMediaAtKey(
+  domain: TrustMediaDomain,
+  key: string,
   file: Express.Multer.File,
 ): Promise<string> {
-  const key = `${getDomainPrefix(domain)}${userId}/${filenamePrefix}-${Date.now()}-${randomUUID()}${deriveExtension(file.mimetype)}`;
   const safe = assertSafeKey(domain, key);
   const provider = resolveStorageProvider();
   if (provider === "s3") {
     const bucket = resolveS3Bucket();
     if (!bucket) {
-      console.warn("[trust-media] missing S3 bucket during upload; using local fallback", { domain });
-      return uploadLocal(domain, safe, file);
+      throw new Error("trust_media_s3_bucket_missing");
     }
     const client = getS3Client();
     try {
@@ -139,15 +147,41 @@ async function uploadMedia(
       );
       return safe;
     } catch (error: any) {
-      console.error("[trust-media] s3 upload failed, falling back to local storage", {
+      console.error("[trust-media] s3 upload failed", {
         domain,
         key: safe,
         error: error?.message || String(error),
       });
-      return uploadLocal(domain, safe, file);
+      throw error;
     }
   }
   return uploadLocal(domain, safe, file);
+}
+
+async function uploadMedia(
+  domain: TrustMediaDomain,
+  userId: string,
+  filenamePrefix: string,
+  file: Express.Multer.File,
+): Promise<string> {
+  const key = createMediaKey(domain, userId, filenamePrefix, file.mimetype);
+  return uploadMediaAtKey(domain, key, file);
+}
+
+export function createFaceCheckMediaKey(
+  userId: string,
+  attemptId: string,
+  step: FaceCheckStep,
+  mimeType?: string | null,
+): string {
+  return createMediaKey("facecheck", userId, `${attemptId}-${step}`, mimeType);
+}
+
+export async function uploadFaceCheckMediaAtKey(
+  key: string,
+  file: Express.Multer.File,
+): Promise<string> {
+  return uploadMediaAtKey("facecheck", key, file);
 }
 
 export async function uploadFaceCheckMedia(
@@ -156,7 +190,8 @@ export async function uploadFaceCheckMedia(
   step: FaceCheckStep,
   file: Express.Multer.File,
 ): Promise<string> {
-  return uploadMedia("facecheck", userId, `${attemptId}-${step}`, file);
+  const key = createFaceCheckMediaKey(userId, attemptId, step, file.mimetype);
+  return uploadFaceCheckMediaAtKey(key, file);
 }
 
 export async function uploadChemistryMedia(userId: string, file: Express.Multer.File): Promise<string> {
@@ -186,13 +221,25 @@ export async function deleteTrustMedia(domain: TrustMediaDomain, key: string): P
           Key: safe,
         }),
       );
-      return;
     } catch (error: any) {
-      console.warn("[trust-media] s3 delete failed; attempting local cleanup", {
+      console.error("[trust-media] s3 delete failed", {
         domain,
         key: safe,
         error: error?.message || String(error),
       });
+      const fullPath = toLocalPath(domain, safe);
+      try {
+        await fs.unlink(fullPath);
+      } catch (localError: any) {
+        if (localError?.code !== "ENOENT") {
+          console.error("[trust-media] local cleanup after s3 delete failure also failed", {
+            domain,
+            key: safe,
+            error: localError?.message || String(localError),
+          });
+        }
+      }
+      throw error;
     }
     const fullPath = toLocalPath(domain, safe);
     try {
