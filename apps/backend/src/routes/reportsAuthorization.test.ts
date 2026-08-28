@@ -22,6 +22,7 @@ const SUBJECT_ID = '33333333-3333-4333-8333-333333333333';
 const token = jwt.sign({ sub: REPORTER_ID }, 'test-jwt-secret');
 
 const messageFindUniqueMock = vi.spyOn(prisma.matchMessage, 'findUnique');
+const userFindUniqueMock = vi.spyOn(prisma.user, 'findUnique');
 
 const app = express();
 app.use(express.json());
@@ -31,6 +32,8 @@ app.use(errorHandler({ error: vi.fn() }));
 describe('message report authorization', () => {
   beforeEach(() => {
     messageFindUniqueMock.mockReset();
+    userFindUniqueMock.mockReset();
+    userFindUniqueMock.mockResolvedValue({ id: REPORTER_ID } as any);
     vi.mocked(createModerationCaseFromReport).mockClear();
   });
 
